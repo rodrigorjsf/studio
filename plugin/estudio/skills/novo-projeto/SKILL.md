@@ -97,7 +97,7 @@ A Narrado Projeto has no recording of hers, so the camera, framing, Prints and i
 | 11 | Som | Sound effects: none, subtle or striking. | `som.efeitos` |
 | 12 | Música | The music comes from a folder of tracks she downloaded and is licensed to use. The folder is `musica/` inside the Projeto: copy the tracks she gives you into it. | `canal.pastaDeMusica`; `musica.politica` stays `arquivo-dela` |
 | 13 | Entregáveis | The long Vídeo is 16:9 and its Shorts are 9:16. Logo and end card. | `formato`, `entregaveis`, `ativos` |
-| 14 | Custos e segunda opinião | The most she accepts to spend, in dollars, per Vídeo and per month (`null` means "not set"; the month's ceiling cannot be below one Vídeo's). Whether a second AI (Gemini) watches each finished Vídeo; it needs a Gemini key, so the default is off. | `canal.custo`, `canal.segundaOpiniaoGemini` |
+| 14 | Custos e segunda opinião | The most she accepts to spend, in dollars, per Vídeo and per month (`null` means "not set"; the month's ceiling cannot be below one Vídeo's). Whether a second AI (Gemini) watches each finished Vídeo; it needs a Gemini key, and without one a Claude Crítico gives that opinion in its place. The default is off. | `canal.custo`, `canal.segundaOpiniaoGemini` |
 
 The channel's voice (`canal.voz`) and the template measured from reference videos (`canal.template`) are not asked in the catalogue: only [the channel's voice step](#the-channels-voice-narrado-only) fills the voice, through `escolher-voz`, after [the channel's keys](#the-channels-keys-narrado-only), and only [the channel's template step](#the-channels-template-narrado-only) fills the template. Never invent values for either.
 

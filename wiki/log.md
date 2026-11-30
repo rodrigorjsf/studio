@@ -219,3 +219,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | An Estúdio created before the Remotion upgrade is reported outdated and updated by the Preparação
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `plugin/estudio/scripts/lib/ferramentas.sh`, `plugin/estudio/scripts/lib/ferramentas.ps1`, `plugin/estudio/scripts/alinhar-remotion.mjs`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/skills/estudio/SKILL.md`, `tests/preparar.test.mjs`.
+
+## [2026-11-30] update | The second opinion joins the Pacote de provas: Gemini watches the MP4, a Claude Crítico when there is no key
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/output-verification](concepts/output-verification.md), [overview](overview.md). Evidence: `plugin/estudio/mcp/video-review.mjs`, `plugin/estudio/mcp/pacote.mjs`, `plugin/estudio/mcp/mp4-duration.mjs`, `plugin/estudio/mcp/prices.mjs`, `plugin/estudio/scripts/lib/segunda-opiniao.mjs`, `plugin/estudio/scripts/lib/prova.mjs`, `tests/mcp-review-video.test.mjs`, `tests/segunda-opiniao.test.mjs`.

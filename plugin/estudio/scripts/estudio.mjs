@@ -35,6 +35,7 @@ import { pausas, precorte } from './lib/precorte.mjs';
 import { historico, publicar, registrarDesempenho } from './lib/publicado.mjs';
 import { lerOutliers } from './lib/outliers.mjs';
 import { prova } from './lib/prova.mjs';
+import { segundaOpiniao } from './lib/segunda-opiniao.mjs';
 import { qc } from './lib/qc.mjs';
 import { qcInterno } from './lib/qc-interno.mjs';
 import { revisarTexto } from './lib/revisar-texto.mjs';
@@ -77,6 +78,7 @@ const COMMANDS = {
   'registrar-desempenho': { run: registrarDesempenho, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   historico: { run: historico, args: ['"<projeto>"'] },
   prova: { run: prova, args: ['"<projeto>"', '"<vídeo>"', '"<render>"', '"<ffmpeg>"', '"<ffprobe>"', '"<python>"', '"<modelos>"'] },
+  'segunda-opiniao': { run: segundaOpiniao, args: ['"<projeto>"', '"<vídeo>"', '"<render>"', "'<json>'"] },
   qc: { run: qc, args: ['"<projeto>"', '"<vídeo>"', '"<render>"', '"<ffmpeg>"', '"<ffprobe>"'] },
   'qc-interno': { run: qcInterno, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   dissecar: { run: dissecar, args: ['"<projeto>"', "'<json>'", '"<ffmpeg>"', '"<ffprobe>"', '"<python>"', '"<yt-dlp>"', '"<modelos>"'] },

@@ -49,7 +49,7 @@ A Narrado Kit holds a `canal` block with the channel's settings. A Gravado Kit m
 | `canal.visual` | `{receita ("A", "B" or "C"), estilo (text: the sentence that fixes the look), ancoras (asset[]: one or two reference images in the kit folder)}`. **A**: AI stills with camera moves. **B**: stills plus a few dozen AI clips. **C**: free-licence archive and stock first, AI stills where no record exists, about ten hero clips. | `"C"`, `""`, `[]` | Receita visual e estilo |
 | `canal.pastaDeMusica` | a folder inside the Projeto holding her music tracks, written from the Projeto folder (`"musica"`); it must exist. `novo-projeto` creates it. | `"musica"` | Música |
 | `canal.custo` | `{porVideo, porMes}`: the cost ceilings in dollars (0 or more), or `null` when not set. When both are set, `porMes` is not below `porVideo`. | both `null` | Custos e segunda opinião |
-| `canal.segundaOpiniaoGemini` | `true` or `false`: whether Gemini watches the finished Vídeo as a second opinion | `false` | Custos e segunda opinião |
+| `canal.segundaOpiniaoGemini` | `true` or `false`: whether Gemini watches the finished Vídeo as a second opinion (a Claude Crítico gives it when Gemini has no key) | `false` | Custos e segunda opinião |
 
 `editar-kit` changes the block like any other field: `{"canal": {"cadencia": {"videosPorSemana": 2}}}` changes one field and keeps the rest, and a list (`arco`, `ancoras`, `mixDeAtivos`) is replaced whole. A Vídeo already started keeps the Kit it began with, so a changed ceiling or voice applies to the next Vídeos.
 

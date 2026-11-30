@@ -11,7 +11,7 @@ export const ASPECT_RATIOS = ['1:1', '1:4', '1:8', '2:3', '3:2', '3:4', '4:1', '
 export const IMAGE_SIZES = ['1K', '2K', '4K'];
 export const SHOWS = ['place', 'object', 'scene', 'crowd', 'invented-figure', 'abstract'];
 
-const API_REVISION = '2026-05-20';
+export const API_REVISION = '2026-05-20';
 const DEFAULT_ASPECT_RATIO = '16:9';
 const DEFAULT_IMAGE_SIZE = '2K';
 const IMAGE_TIMEOUT_MS = 120000;

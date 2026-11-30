@@ -6,6 +6,12 @@ const GEMINI_AUDIO_TOKENS_PER_SECOND = 25;
 const GEMINI_RATE_CHANGE_DATE = '2027-01-01';
 const AZURE_HIGH_DEFINITION_VOICE = /DragonHD|MAI-Voice/i;
 const GEMINI_IMAGE_USD = { '1K': 0.0336, '2K': 0.0504, '4K': 0.113 };
+const REVIEW_TOKENS_PER_SECOND = 290;
+const REVIEW_OUTPUT_ALLOWANCE_TOKENS = 4000;
+const REVIEW_USD_PER_MILLION = {
+  before: { input: 0.75, output: 3.75 },
+  after: { input: 1.5, output: 7.5 },
+};
 
 const dollars = (amount) => Number(amount.toFixed(6));
 
@@ -39,6 +45,25 @@ export function todayOf(environment) {
 
 export function speechCost({ provider, voice, characters, audioSeconds, today }) {
   return { ...pricing[provider]({ voice, characters, audioSeconds, today }), currency: 'USD', priceDate: PRICE_DATE };
+}
+
+export function reviewCost({ durationSeconds, today }) {
+  const rates = REVIEW_USD_PER_MILLION[today < GEMINI_RATE_CHANGE_DATE ? 'before' : 'after'];
+  const inputTokens = Math.ceil(durationSeconds * REVIEW_TOKENS_PER_SECOND);
+  return {
+    usd: dollars((inputTokens * rates.input + REVIEW_OUTPUT_ALLOWANCE_TOKENS * rates.output) / MILLION),
+    basis: `${inputTokens} video and audio tokens (${REVIEW_TOKENS_PER_SECOND} per second: one 258-token frame plus 32 audio tokens) at ${rates.input} USD per million, plus ${REVIEW_OUTPUT_ALLOWANCE_TOKENS} output tokens at ${rates.output} USD per million: Gemini 3.8 Flash list price`,
+    currency: 'USD',
+    priceDate: PRICE_DATE,
+  };
+}
+
+export function reviewListPrices() {
+  const listedOn = (today) => {
+    const perReview = reviewCost({ durationSeconds: 0, today }).usd;
+    return { perMinute: dollars(reviewCost({ durationSeconds: 60, today }).usd - perReview), perReview };
+  };
+  return { now: listedOn(PRICE_DATE), laterFrom: GEMINI_RATE_CHANGE_DATE, later: listedOn(GEMINI_RATE_CHANGE_DATE) };
 }
 
 export const imageCost = ({ imageSize }) => ({

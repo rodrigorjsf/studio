@@ -1,16 +1,19 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { SECOND_OPINION } from '../../mcp/pacote.mjs';
 import { nfc } from './estado.mjs';
 import { PACOTE } from './layout.mjs';
 import { sha256Of } from './licencas.mjs';
-import { checksWithStatus, insideVideo, pacoteFolderOf, verdictOf } from './pacote.mjs';
+import {
+  checksWithStatus, insideVideo, locateRender, pacoteFolderOf, verdictOf,
+} from './pacote.mjs';
 import { audioEntries, measureAudio } from './prova-audio.mjs';
 import { speechEntry } from './prova-fala.mjs';
 import { frameEntry } from './prova-quadros.mjs';
 import { probe } from './qc.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
-import { nowOf } from './valores.mjs';
+import { nowOf, readJson } from './valores.mjs';
 
 const AUDIO_CHECKS = ['loudness', 'clipping', 'silence'];
 const MEASURING_TOOLS_MISSING = 'needs ffmpeg and ffprobe, which are not installed here';
@@ -19,14 +22,6 @@ const works = (program, flag) => typeof program === 'string' && program !== ''
   && spawnSync(program, [flag], { stdio: 'ignore' }).status === 0;
 
 const inconclusive = (check, message) => ({ check, status: 'inconclusive', message });
-
-function locateRender(dir, renderPath) {
-  const file = path.resolve(dir, renderPath);
-  const relative = path.relative(dir, file).split(path.sep).join('/');
-  if (relative.startsWith('..') || path.isAbsolute(relative)) return { reason: 'render-outside-video', file };
-  if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return { reason: 'no-render', file };
-  return { file, relative };
-}
 
 function measuredMaster(tools, dir, record) {
   const file = typeof record.master === 'string' ? path.join(dir, ...record.master.split('/')) : null;
@@ -50,20 +45,28 @@ function runChecks({ tools, modelos, tipo, dir, record, renderFile, media, pacot
   return { checks: [...entries, frames, speech], audio, folhaDeContato: frames.folhaDeContato ?? null };
 }
 
+function keptSecondOpinion(file, sha256) {
+  const earlier = readJson(file);
+  return earlier?.sha256 === sha256 ? (earlier.checks ?? []).filter((entry) => entry.check === SECOND_OPINION) : [];
+}
+
 function writePacote({ dir, pacoteFolder, tipo, renderFile, renderRelative, media, ran }) {
+  const file = path.join(dir, ...pacoteFolder.split('/'), PACOTE);
+  const sha256 = sha256Of(renderFile);
+  const checks = [...ran.checks, ...keptSecondOpinion(file, sha256)];
   const pacote = {
     schemaVersion: 1,
     tipo,
     render: nfc(renderRelative),
-    sha256: sha256Of(renderFile),
+    sha256,
     geradoEm: nowOf().toISOString(),
-    veredito: verdictOf(ran.checks),
-    checks: ran.checks,
+    veredito: verdictOf(checks),
+    checks,
     medidas: { duracao: media?.duracao ?? null, largura: media?.largura ?? null, altura: media?.altura ?? null, ...(ran.audio ?? {}) },
     folhaDeContato: ran.folhaDeContato,
   };
-  fs.mkdirSync(path.join(dir, ...pacoteFolder.split('/')), { recursive: true });
-  fs.writeFileSync(path.join(dir, ...pacoteFolder.split('/'), PACOTE), `${JSON.stringify(pacote, null, 2)}\n`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, `${JSON.stringify(pacote, null, 2)}\n`);
   return pacote;
 }
 

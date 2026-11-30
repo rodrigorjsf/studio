@@ -85,7 +85,8 @@ export async function startProvider(respond) {
     const body = [];
     request.on('data', (chunk) => body.push(chunk));
     request.on('end', () => {
-      requests.push({ method: request.method, url: request.url, headers: request.headers, body: Buffer.concat(body).toString('utf8') });
+      const bytes = Buffer.concat(body);
+      requests.push({ method: request.method, url: request.url, headers: request.headers, body: bytes.toString('utf8'), bytes });
       respond(request, response, requests.at(-1));
     });
   });
