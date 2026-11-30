@@ -130,15 +130,20 @@ function recordProblem(record) {
 // The Vídeo `videoNome` of the Projeto `projetoNome`, with its folder on disk (a Mac may
 // store names decomposed), or the refusal to return.
 export function findVideo(folder, projetoNome, videoNome) {
-  const state = estado(folder);
-  const projeto = state.isEstudio && state.projetos?.find((p) => p.id === nfc(projetoNome));
-  if (!projeto) return { refusal: { reason: 'unknown-projeto' } };
-  const videosDir = path.join(folder, PROJETOS, findProjeto(folder, projetoNome), VIDEOS);
+  const { projeto, videosDir, refusal } = findProjetoVideos(folder, projetoNome);
+  if (refusal) return { refusal };
   const videoFolder = subfolders(videosDir).find((name) => nfc(name) === nfc(videoNome));
   if (!videoFolder || !fs.existsSync(path.join(videosDir, videoFolder, VIDEO_DOC))) {
     return { refusal: { reason: 'unknown-video', projeto: projeto.id } };
   }
   return { projeto: projeto.id, tipo: projeto.tipo, video: nfc(videoFolder), dir: path.join(videosDir, videoFolder) };
+}
+
+export function findProjetoVideos(folder, projetoNome) {
+  const state = estado(folder);
+  const projeto = state.isEstudio && state.projetos?.find((p) => p.id === nfc(projetoNome));
+  if (!projeto) return { refusal: { reason: 'unknown-projeto' } };
+  return { projeto, videosDir: path.join(folder, PROJETOS, findProjeto(folder, projetoNome), VIDEOS) };
 }
 
 export function findRecordedVideo(folder, projetoNome, videoNome) {

@@ -10,6 +10,8 @@ export const isNonNegativeNumber = (v) => typeof v === 'number' && Number.isFini
 // A date string Date.parse reads (ISO).
 export const isIsoDate = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
 
+export const wholeCount = (v) => Number.isInteger(v) && v >= 0;
+
 export const isPercentage = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
 
 export const isLine = (v) => typeof v === 'string' && v.trim() !== '' && !/[\r\n]/.test(v);

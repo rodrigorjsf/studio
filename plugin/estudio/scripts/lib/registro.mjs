@@ -1,8 +1,6 @@
 import {
-  isHttpUrl, isIsoDate, isLine, isPercentage,
+  isHttpUrl, isIsoDate, isLine, isPercentage, wholeCount,
 } from './valores.mjs';
-
-const isViewCount = (v) => Number.isInteger(v) && v >= 0;
 
 export const PUBLICATION_RECORD = [
   ['publicadoEm', isIsoDate, 'must be a date (ISO)'],
@@ -10,8 +8,8 @@ export const PUBLICATION_RECORD = [
 ];
 
 export const PERFORMANCE_RECORD = [
-  ['visualizacoes7dias', isViewCount, 'must be a whole number of views, 0 or more'],
-  ['visualizacoes28dias', isViewCount, 'must be a whole number of views, 0 or more'],
+  ['visualizacoes7dias', wholeCount, 'must be a whole number of views, 0 or more'],
+  ['visualizacoes28dias', wholeCount, 'must be a whole number of views, 0 or more'],
   ['retencao', isPercentage, 'must be a percentage, 0 to 100'],
   ['ctr', isPercentage, 'must be a percentage, 0 to 100'],
 ];

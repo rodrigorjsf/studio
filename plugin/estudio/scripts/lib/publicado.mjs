@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { estado, nfc, subfolders } from './estado.mjs';
-import { parseFrontmatter } from './frontmatter.mjs';
+import { nfc, subfolders } from './estado.mjs';
 import { PROJETOS, VIDEOS, VIDEO_DOC } from './layout.mjs';
-import { findProjeto } from './projeto.mjs';
 import { PERFORMANCE_RECORD } from './registro.mjs';
 import { isHttpUrl, isIsoDate, isObject, parseJson } from './valores.mjs';
-import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
+import {
+  findProjetoVideos, findVideo, readVideoRecord, updateVideoRecord,
+} from './video.mjs';
 
 const PUBLISHABLE = new Set(['Entregue', 'Publicado', 'Arquivado']);
 const PUBLICATION_INPUT = ['url', 'publicadoEm'];
@@ -83,33 +83,27 @@ export function registrarDesempenho(folder, projetoNome, videoNome, inputText) {
 const startedAt = (entry) => (Number.isNaN(Date.parse(entry.iniciadoEm)) ? Infinity : Date.parse(entry.iniciadoEm));
 
 export function historico(folder, projetoNome) {
-  const state = estado(folder);
-  const projeto = state.isEstudio && state.projetos?.find((p) => p.id === nfc(projetoNome));
-  if (!projeto) return { read: false, reason: 'unknown-projeto' };
-  const videosDir = path.join(folder, PROJETOS, findProjeto(folder, projetoNome), VIDEOS);
+  const { projeto, videosDir, refusal } = findProjetoVideos(folder, projetoNome);
+  if (refusal) return { read: false, ...refusal };
   const entries = [];
   for (const name of subfolders(videosDir)) {
-    const doc = path.join(videosDir, name, VIDEO_DOC);
-    if (!fs.existsSync(doc)) continue;
-    let data;
-    try {
-      data = parseFrontmatter(fs.readFileSync(doc, 'utf8'));
-    } catch (err) {
-      return { read: false, reason: 'invalid-document', projeto: projeto.id, video: nfc(name), message: err.message };
-    }
+    if (!fs.existsSync(path.join(videosDir, name, VIDEO_DOC))) continue;
+    const video = nfc(name);
+    const { record, refusal: unreadable } = readVideoRecord({ dir: path.join(videosDir, name), projeto: projeto.id, video });
+    if (unreadable) return { read: false, ...unreadable };
     entries.push({
-      video: nfc(name),
-      iniciadoEm: data.iniciadoEm,
-      status: typeof data.status === 'string' ? nfc(data.status) : null,
-      tema: data.tema ?? null,
-      foco: data.foco ?? null,
-      fontes: data.fontes ?? [],
-      titulo: data.titulo ?? null,
-      miniatura: data.miniatura ?? null,
-      publicadoEm: data.publicadoEm ?? null,
-      url: data.url ?? null,
-      desempenho: performanceOf(data),
-      path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${nfc(name)}`,
+      video,
+      iniciadoEm: record.iniciadoEm,
+      status: statusOf(record),
+      tema: record.tema ?? null,
+      foco: record.foco ?? null,
+      fontes: record.fontes ?? [],
+      titulo: record.titulo ?? null,
+      miniatura: record.miniatura ?? null,
+      publicadoEm: record.publicadoEm ?? null,
+      url: record.url ?? null,
+      desempenho: performanceOf(record),
+      path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}`,
     });
   }
   const videos = entries

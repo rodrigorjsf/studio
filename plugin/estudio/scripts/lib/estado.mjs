@@ -15,7 +15,7 @@ import {
   APROVACOES_AUTOMATICAS, CADERNO, DECISAO, KIT, MARKER, PALAVRAS, PERFIL, PLANO, PROJETO_DOC, PROJETOS, REVISAO, SCHEMA_VERSION, VIDEO_DOC, VIDEO_KIT, VIDEOS, ZONA_DO_ROSTO,
 } from './layout.mjs';
 import { HISTORY_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD } from './registro.mjs';
-import { isIsoDate, isNonNegativeNumber } from './valores.mjs';
+import { isIsoDate, isNonNegativeNumber, wholeCount } from './valores.mjs';
 
 // Files an OS or Claude drops into any folder; they do not make a folder "not empty".
 const IGNORABLE = new Set(['Thumbs.db', 'desktop.ini']);
@@ -54,7 +54,8 @@ export const statusNames = (tipo) => STATUS_NAMES.filter((name) => {
   if (tipo === 'gravado') return !NARRADO_ONLY_STATUSES.includes(name);
   return true;
 });
-export const wholeCount = (v) => Number.isInteger(v) && v >= 0;
+export { wholeCount };
+export const DELIVERED_STATUSES = new Set(['Entregue', 'Publicado']);
 
 // The Vídeo document's record fields other than Status, Rodada and Nível, each checked only
 // when present and not empty (older Vídeo documents have none of them).
@@ -309,7 +310,7 @@ export function estado(folder) {
 
   // Delivered Vídeos whose Kit learnings she has not answered yet (`arquivar` archives them).
   const aprendizadosPendentes = projetos.flatMap((projeto) => projeto.videos
-    .filter((video) => video.status === 'Entregue' || video.status === 'Publicado')
+    .filter((video) => DELIVERED_STATUSES.has(video.status))
     .map((video) => ({ projeto: projeto.id, video: video.id })));
 
   // The Rascunhos de issue with no decision yet: the close of a Vídeo offers them to her (never a Gate Autonomia approves).
