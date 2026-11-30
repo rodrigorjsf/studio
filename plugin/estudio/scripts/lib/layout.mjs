@@ -109,6 +109,7 @@ export const NOTION_PAGINAS = 'notion/paginas.json';
 export const NOTION_RESUMO = 'notion/resumo.md';
 export const GERADOS = 'gerados';
 export const GERADOS_REGISTRO = 'gerados/gerados.json';
+export const FOLHA_DO_FLOW = 'flow.json';
 export const CUSTO_REGISTRO = 'custo.json';
 export const HIGGSEDIT = 'higgsedit';
 export const HIGGSEDIT_PEDIDOS = 'higgsedit/pedidos.json';

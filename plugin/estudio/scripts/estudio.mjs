@@ -24,6 +24,7 @@ import { aprovarCusto, custo, gastarCusto } from './lib/custo.mjs';
 import { concluirDissecacao, dissecar } from './lib/dissecar.mjs';
 import { aprovarRoteiro, dossie } from './lib/dossie.mjs';
 import { entregar } from './lib/entrega.mjs';
+import { folhaDoFlow, ingerirFlow } from './lib/flow.mjs';
 import { estado } from './lib/estado.mjs';
 import { atualizarKitVideo, editarKit } from './lib/editar.mjs';
 import { blocoDeCreditos, registrarLicenca } from './lib/licencas.mjs';
@@ -96,6 +97,8 @@ const COMMANDS = {
   'aprovar-creditos': { run: aprovarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'gastar-creditos': { run: gastarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'aprovar-custo': { run: aprovarCusto, args: ['"<projeto>"', '"<vídeo>"'], optional: ["'<json>'"] },
+  'folha-do-flow': { run: folhaDoFlow, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'ingerir-flow': { run: ingerirFlow, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'gastar-custo': { run: gastarCusto, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   custo: { run: custo, args: ['"<projeto>"'] },
   'aprovar-higgsedit': { run: aprovarHiggsedit, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },

@@ -99,6 +99,14 @@ A Narrado Vídeo has no Higgsfield credits to spend: its Nível 2 images come fr
 - **The report.** `custo "." "<projeto>"` gives, for the month, each Vídeo's estimate and actual cost by category (`voz`, `imagem`, `clipe`, `revisao`), what the month spent and what is left of the Kit's monthly ceiling.
 - **The credit commands are the model.** `aprovar-custo` and `gastar-custo` share the stop margin, the input checks and the Vídeo lookup with `aprovar-creditos` and `gastar-creditos` (`lib/creditos.mjs`). Closing a stop of one never closes the Gate another stop holds open.
 
+### Google Flow by hand (her Flow allowance)
+
+When she prefers to generate a Vídeo's images or clips herself in Google Flow, the studio writes the prompts and takes the downloads back; it never drives Flow. Nothing is paid through the studio, so there is no cost Gate for these shots.
+
+1. **The prompt sheet.** Run `folha-do-flow "." "<projeto>" "<nome do vídeo>" '{"planos": [{"nome": "03_porto.png", "mostra": "place", "prompt": "<the scene, in English>"}]}'`, one entry per shot. `nome` is the name the file will have in `gerados/` (an image `.png`, `.jpg`, `.webp`; a clip `.mp4`, `.mov`); `mostra` is one of the `shows` values of `generate_image`. The sheet adds the Kit's `canal.visual.estilo` and the clause that forbids text, keeps the truth rules of the Gemini images (`reason: "forbidden"` with `nome`: no document, no face of a real person; show her the real archive item instead), and refuses a name already in `gerados/` (`exists`). `written: true` gives `folha`: show her each `nome` with its `prompt` to paste into Flow.
+2. **The ingest.** For each file she downloads, ask for its path and run `ingerir-flow "." "<projeto>" "<nome do vídeo>" '{"nome": "03_porto.png", "baixado": "<path of the download>"}'`. It copies the file into `gerados/` under the sheet's name and answers `ingested: true` with `faltam`, the shots still missing. It refuses, copying nothing: `no-folha` (write the sheet first), `not-in-folha` (`folha` lists the names), `wrong-kind` (an image given for a clip, or the reverse), `file-not-found`, `exists` (that shot was already ingested: name a redo anew in a new sheet).
+3. **Look at each file** as the Artista generativo does: any letter, logo or watermark, a face that looks like a real person, anything that reads as a document, or a style far from the Kit is redone, never edited to hide it.
+
 ## 4. Reference models and costs
 
 | Use | Model | Approx. cost | Note |

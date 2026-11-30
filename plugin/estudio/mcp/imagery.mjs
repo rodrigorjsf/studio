@@ -43,12 +43,18 @@ function referencesOf(paths) {
   });
 }
 
-function requestOf(args) {
-  const { prompt, shows, folder, fileName, style } = args;
+export function drawablePrompt({ prompt, shows, style }) {
   if (typeof prompt !== 'string' || prompt.trim() === '') throw refuseInput('There is no prompt to draw.');
   if (!SHOWS.includes(shows) && !Object.hasOwn(FORBIDDEN, shows ?? '')) throw refuseInput(`Say what the image shows: one of ${SHOWS.join(', ')}.`);
   if (Object.hasOwn(FORBIDDEN, shows)) throw forbid(shows);
   if (DOCUMENT_WORDS.test(prompt)) throw forbid('document');
+  const styleText = typeof style === 'string' ? style.trim() : '';
+  return [prompt.trim(), styleText, NO_TEXT_CLAUSE].filter(Boolean).join(' ');
+}
+
+function requestOf(args) {
+  const { folder, fileName } = args;
+  const text = drawablePrompt(args);
   requireVideoFolder(folder);
   if (typeof fileName !== 'string' || !OUTPUT_FILE_NAME.test(fileName)) throw refuseInput('The file name must be a plain name ending in .png or .jpg, without folders.');
   const aspectRatio = args.aspectRatio ?? DEFAULT_ASPECT_RATIO;
@@ -58,9 +64,8 @@ function requestOf(args) {
   const references = referencesOf(args.references);
   const target = path.join(folder, GENERATED_FOLDER, fileName);
   if (fs.existsSync(target)) throw new Refusal('exists', 'A file with that name is already in the Vídeo\'s gerados folder. Use a new name for a redo.');
-  const styleText = typeof style === 'string' ? style.trim() : '';
   return {
-    text: [prompt.trim(), styleText, NO_TEXT_CLAUSE].filter(Boolean).join(' '),
+    text,
     references,
     aspectRatio,
     imageSize,

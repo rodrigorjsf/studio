@@ -95,6 +95,12 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - `artista-generativo` gains the Gemini route (its tools add `mcp__plugin_estudio_services__generate_image`, a name still unverified in a real session). `roteirista-estrategista` writes `custoEstimado` in the Plano of a Narrado Vídeo. `plano/SKILL.md` and `references/level-2-higgsfield.md` describe the cost Gate.
 - Proof: `tests/mcp-generate-image.test.mjs` (seam 4: a fake Gemini endpoint, the written file, the cost, the forbidden cases, every provider failure), `tests/custo.test.mjs` (seam 1: approving, spending within the estimate, the stop past the margin, the ceilings, the staleness warning).
 
+## Built: the Google Flow prompt sheet and its ingest (review of spec #48)
+
+- Google Flow has no API, so the studio never drives it. `folha-do-flow "<projeto>" "<vídeo>" '{"planos": [{nome, mostra, prompt}]}'` (`plugin/estudio/scripts/lib/flow.mjs`) writes the Vídeo's `flow.json`: each shot's prompt with the Kit's `canal.visual.estilo` and the clause that forbids text, built by the same `drawablePrompt` as `generate_image` (`plugin/estudio/mcp/imagery.mjs`), so a document or a real face is refused `forbidden` here too. A name already in `gerados/` is refused `exists`.
+- `ingerir-flow "<projeto>" "<vídeo>" '{nome, baixado}'` copies a file she downloaded from Flow into `gerados/<nome>` and answers `faltam`, the shots still missing. It refuses `no-folha`, `not-in-folha`, `wrong-kind` (image for clip or the reverse), `file-not-found` and `exists`. No cost is recorded: Flow is paid from her own allowance.
+- `skills/estudio/references/level-2-higgsfield.md` describes the route for the Diretor. Proof: `tests/flow.test.mjs` (seam 1: the commands as a process).
+
 ## Built: the Prova and the Pacote de provas (ticket #65, spec #48)
 
 - CLI `prova "<folder>" "<projeto>" "<vídeo>" "<render>" "<ffmpeg>" "<ffprobe>" "<python>" "<modelos>"` (`plugin/estudio/scripts/lib/prova.mjs`, with `prova-audio.mjs`, `prova-quadros.mjs`, `prova-fala.mjs`): watches and hears one render (a path inside the Vídeo folder) and writes its **Pacote de provas** beside it, in `<the render's folder>/prova/<render>/` (`pacote.json`, `quadros/cena-NN.png`, `folha-de-contato.png`, `transcricao/`). `revisao/vNN/` and `entrega/` hold the Pacotes of their renders, so the Entrega carries its own.
