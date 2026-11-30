@@ -173,10 +173,7 @@ install_ytdlp() {
   echo "yt-dlp: pronto."
 }
 
-# fetch_model_file <url> <partial file>: downloads into the partial file, continuing it when an
-# earlier run was interrupted, and prints a progress line every $PROGRESS_SECONDS so a download of
-# minutes never looks frozen. A server that cannot continue (curl 33, HTTP 416) restarts it once.
-fetch_model_file() {
+fetch_release_file() {
   command -v curl >/dev/null 2>&1 || return 1
   name=${2##*/}
   curl -fL --retry 3 --silent --show-error -C - -w '%{http_code}' -o "$2" "$1" > "$2.code" &
@@ -198,7 +195,7 @@ fetch_model_file() {
   [ "$status" = 0 ] && return 0
   if [ -z "$3" ] && { [ "$status" = 33 ] || [ "$code" = 416 ]; }; then
     rm -f "$2"
-    fetch_model_file "$1" "$2" again
+    fetch_release_file "$1" "$2" again
     return
   fi
   return 1
@@ -235,7 +232,7 @@ END
     fi
     rm -f "$dir/$name"
     if [ ! -s "$partial" ] || [ "$(sha256_of "$partial")" != "$sha" ]; then
-      if ! fetch_model_file "$url" "$partial"; then
+      if ! fetch_release_file "$url" "$partial"; then
         [ -s "$partial" ] || rm -rf "${partial_dir%/*}"
         fail "baixar o arquivo $name $of_what"
       fi

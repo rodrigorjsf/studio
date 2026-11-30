@@ -181,7 +181,7 @@ function InstallYtdlp {
 # the tests serve fixtures) is read the same way, from the same offset. A server that cannot
 # continue (HTTP 416) restarts the file once. Progress goes straight to the console, because
 # anything a function outputs would become part of its return value.
-function FetchModelFile([string]$Url, [string]$Partial, [bool]$Again = $false) {
+function FetchReleaseFile([string]$Url, [string]$Partial, [bool]$Again = $false) {
   $name = Split-Path -Leaf $Partial
   $offset = 0L
   if (Test-Path -LiteralPath $Partial -PathType Leaf) { $offset = (Get-Item -LiteralPath $Partial).Length }
@@ -200,7 +200,7 @@ function FetchModelFile([string]$Url, [string]$Partial, [bool]$Again = $false) {
         while ($e -and -not ($e -is [Net.WebException])) { $e = $e.InnerException }
         if (-not $Again -and $e -and $e.Response -and [int]$e.Response.StatusCode -eq 416) {
           Remove-Item -LiteralPath $Partial -Force -ErrorAction SilentlyContinue
-          return (FetchModelFile $Url $Partial $true)
+          return (FetchReleaseFile $Url $Partial $true)
         }
         return $false
       }
@@ -251,7 +251,7 @@ function InstallFiles($Files, [string]$Dir, [string]$PartialDir, [string]$Label,
     $destination = Join-Path $Dir $file.name
     Remove-Item -LiteralPath $destination -Force -ErrorAction SilentlyContinue
     if (-not $started -or (Sha256Of $partial) -ne $file.sha256) {
-      if (-not (FetchModelFile $file.url $partial)) {
+      if (-not (FetchReleaseFile $file.url $partial)) {
         $arrived = (Test-Path -LiteralPath $partial -PathType Leaf) -and (Get-Item -LiteralPath $partial).Length -gt 0
         if (-not $arrived) { Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue }
         Fail "baixar o arquivo $($file.name) $OfWhat"
@@ -279,12 +279,7 @@ function InstallVoice {
     'Voz offline (narra sem chave e sem internet), o programa: baixando cerca de 50 MB…'
     InstallUv
     KeepUvInDataFolder
-    $venv = Join-Path $Runtime 'python'
-    if (-not (Works $PortablePython @('--version'))) {
-      Remove-Item -LiteralPath $venv -Recurse -Force -ErrorAction SilentlyContinue
-      & $Uv venv --quiet --python $PythonVersion $venv 2>&1 | Out-Null
-      if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $venv -Recurse -Force -ErrorAction SilentlyContinue; Fail 'baixar o Python' }
-    }
+    if (-not (Works $PortablePython @('--version'))) { CreatePrivatePython }
     & $Uv pip install --quiet --python $PortablePython "piper-tts==$PiperVersion" 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) { Fail 'baixar o programa da voz offline' }
     if (-not (FindPiper)) { Fail 'fazer o programa da voz offline funcionar' }
