@@ -1,7 +1,7 @@
 ---
 title: Brand kit per front
 type: concept
-updated: 2026-09-30
+updated: 2026-11-30
 sources: [../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md]
 ---
 
@@ -46,3 +46,9 @@ After the Entrega the Diretor proposes at most three learnings from the Vídeo (
 ## Built: the Kit records the Projeto's platforms (ticket #41, spec #39)
 
 The Kit gained an optional `plataformas` field, a non-empty list without repeats of `reels`, `tiktok` and `shorts`, validated in `plugin/estudio/scripts/lib/kit.mjs`; a Kit without it reads as all three (`plataformasDoKit`). New Projetos get all three from `kit-padrao.json`. The Projeto Grilling asks it after the topic catalogue (`plugin/estudio/skills/novo-projeto/SKILL.md`) and `editar-kit` changes it, reporting the effective list as `plataformas`. Vídeos in progress keep their Kit as with any edit. Proof: `tests/plataformas.test.mjs`. The Social media persona that reads it is a later ticket of the same spec.
+
+## Built: the Narrado kind and the channel block of its Kit (ticket #53, spec #48)
+
+A Projeto is Gravado or Narrado (ADR 0010). The kind is `tipo` in the frontmatter of `projeto.md`, written by `novo-projeto "<folder>" "<projeto>" ["<tipo>"]`; a briefing without it reads as `gravado`, so no Estúdio is migrated, and `estado` reports `tipo` on each Projeto (`plugin/estudio/scripts/lib/tipo.mjs`, `estado.mjs`). A different kind on an existing Projeto is refused (`tipo-differs`), and `editar-kit` refuses to edit `tipo`.
+
+A Narrado Kit carries a validated `canal` block (`plugin/estudio/scripts/lib/kit.mjs`): niche, sub-niche, language (`pt-BR` default), cadence, the template measured from reference videos and the voice (both empty until their own tickets fill them), visual recipe A/B/C with style and anchor images, the music folder (`musica/`, created by `novo-projeto`), cost ceilings in dollars per Vídeo and per month, and the Gemini second-opinion flag. A Gravado Kit must not have the block. `novo-projeto` also defaults a Narrado Kit to 16:9, deliverables `16:9` and `9:16`, `plataformas: ["shorts"]` and `musica.politica: "arquivo-dela"`. `aprovar-kit` and `editar-kit` refuse an empty niche or sub-niche; `editar-kit` merges `canal` field by field and Vídeos already started keep the Kit they began with. Field list: `plugin/estudio/skills/novo-projeto/references/kit-schema.md`. Proof: `tests/projeto-narrado.test.mjs`.

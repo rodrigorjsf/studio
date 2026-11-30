@@ -26,9 +26,28 @@ export const BRIEFING_SECTIONS = [
 // The same placeholder marks the unanswered sections of a Vídeo's short briefing (video.mjs).
 export const PLACEHOLDER = '_A preencher na entrevista._';
 
-export function briefingTemplate(nome, createdAt) {
-  const sections = BRIEFING_SECTIONS.map((title) => `## ${title}\n\n${PLACEHOLDER}\n`).join('\n');
-  return `---\nnome: "${nome}"\ncriadoEm: ${createdAt}\n---\n# ${nome}\n\n${sections}`;
+export const NARRADO_BRIEFING_SECTIONS = [
+  'Nicho e idioma',
+  'Público',
+  'Tom de voz',
+  'Referências',
+  'Cadência',
+  'Receita visual e estilo',
+  'Animações',
+  'Ritmo',
+  'Legendas',
+  'Cores',
+  'Som',
+  'Música',
+  'Entregáveis',
+  'Custos e segunda opinião',
+];
+
+export const briefingSections = (tipo) => (tipo === 'narrado' ? NARRADO_BRIEFING_SECTIONS : BRIEFING_SECTIONS);
+
+export function briefingTemplate(nome, createdAt, tipo = 'gravado') {
+  const sections = briefingSections(tipo).map((title) => `## ${title}\n\n${PLACEHOLDER}\n`).join('\n');
+  return `---\nnome: "${nome}"\ntipo: ${tipo}\ncriadoEm: ${createdAt}\n---\n# ${nome}\n\n${sections}`;
 }
 
 // How many sections still wait for her answer.

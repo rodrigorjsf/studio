@@ -29,6 +29,10 @@ Ideation (outlier and demand signals, history dedupe) → research packet with s
 
 YouTube's monetization policy page now has four sections: Generic or Repetitive, Reused, Unsatisfying or Off-putting, AI Personas on Sensitive Topics [verified]. The research turns them into checks [unverified: thresholds are proposals]: R-ORIG (cited research, no competitor transcript as input), R-VAR (template distance against the channel's history, distinct focus per episode), R-NARR (arc, every shot tied to a beat, context for tragedy), R-PERS (no AI expert persona on health, legal, finance, politics), R-VIS (visual variety per minute). Realistic depictions of real events need the Studio "AI use" disclosure [verified].
 
+## Built so far
+
+A canal dark is created as a Narrado Projeto whose Kit holds the channel block ([brand kit](brand-kit-per-front.md), ticket #53); the stages, the server and the Prova are later tickets of spec #48.
+
 ## Decisions
 
 The open questions were settled in the [Narrado grilling](../sources/grilling-canal-dark-narrado-2026-11-30.md): a canal dark is a **Narrado** Projeto (ADR 0010), scripts rest on a Dossiê de fontes (ADR 0011), every render is watched and heard (ADR 0012), keys enter through the plugin configuration (ADR 0009).

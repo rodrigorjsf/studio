@@ -4,7 +4,7 @@ The Kit de marca is the Projeto's machine-readable identity: `projetos/<projeto>
 
 In the Estúdio's Remotion template, `src/_shared/kit.ts` loads this file for every composition and `src/kit/PreviaDoKit.tsx` draws it on one frame (the "Prévia do Kit"); the defaults below live in `src/_shared/kit-padrao.json`, the one file both `novo-projeto` and the template read.
 
-`novo-projeto` writes a complete, valid Kit with the defaults below. Those defaults are also what "decide você" means when the Criadora has no preference. Change only the fields her answers settle, and keep the rest. Keys are pt-BR, like every document in the Estúdio. Unknown extra keys are allowed but are not read by anything yet, so do not invent new ones. Every field below is required except `plataformas`.
+`novo-projeto` writes a complete, valid Kit with the defaults below. Those defaults are also what "decide você" means when the Criadora has no preference. Change only the fields her answers settle, and keep the rest. Keys are pt-BR, like every document in the Estúdio. Unknown extra keys are allowed but are not read by anything yet, so do not invent new ones. Every field below is required except `plataformas`, and `canal`, which only a Narrado Projeto has (see "The channel block of a Narrado Projeto").
 
 ## Fields
 
@@ -32,6 +32,26 @@ In the Estúdio's Remotion template, `src/_shared/kit.ts` loads this file for ev
 | `ativos` | `{logos: asset[], fontes: asset[], cartaoFinal: asset or null, outros: asset[]}` | all empty | Referências, Entregáveis |
 
 An **asset** is a path from the Projeto folder into its `kit/` folder, with `/` separators. Examples: `"kit/logo.png"`, `"kit/referencias/estilo.jpg"`. The file must exist; `estado` reports a missing one as `file not found`.
+
+## The channel block of a Narrado Projeto
+
+A Projeto is **Gravado** or **Narrado**. The kind is written once, as `tipo` in the frontmatter of the briefing `projeto.md` (`novo-projeto` writes it); a briefing without `tipo` is a Gravado Projeto, with no migration. `estado` reports it as `tipo` on each Projeto, and it is not a Kit field: `editar-kit` refuses to change it.
+
+A Narrado Kit holds a `canal` block with the channel's settings. A Gravado Kit must not have one (`estado` reports `canal is only for a Narrado Projeto`), and a Narrado Kit must have it (`canal is missing`). `novo-projeto` writes the block with the defaults below, plus the Narrado defaults of the fields around it: `formato` `"16:9"`, `entregaveis.formatos` `["16:9", "9:16"]` (the long Vídeo and its Shorts), `plataformas` `["shorts"]` and `musica.politica` `"arquivo-dela"`.
+
+| Field | Type | Default | Grilling topic that fills it |
+|---|---|---|---|
+| `canal.nicho`, `canal.subnicho` | text; empty until answered. `aprovar-kit` and `editar-kit` refuse an empty one. | `""` | Nicho e idioma |
+| `canal.idioma` | language code such as `"pt-BR"` | `"pt-BR"` | Nicho e idioma |
+| `canal.cadencia` | `{videosPorSemana (number above 0 or null), horario (text, such as "sábado, 18h")}` | `null`, `""` | Cadência |
+| `canal.template` | the template measured from reference videos, all empty until its own step fills it: `duracaoMin`, `palavrasPorMinuto`, `aberturaSeg` (cold open), `teseSeg` (when the thesis is stated), `rehookMin` (spacing of re-hooks), `planosPorMinuto` (shots per minute) (each a number above 0 or `null`); `arco` (text[]: the arc's beats); `mixDeAtivos` (`[{ativo, parte}]`: each kind of asset with its share from 0 to 1; when not empty the shares add up to 1 and no kind repeats); `loudnessLufs` (target loudness, -40 to 0, or `null`); `formulaDoTitulo` (text). This is the channel's template, not the Remotion template. | all `null`, `[]` or `""` | none: a later step |
+| `canal.voz` | the chosen voice, empty until its own step fills it: `{provedor (name or null), voz (name of the voice or null), estilo (text: style prompt or settings)}` | `null`, `null`, `""` | none: a later step |
+| `canal.visual` | `{receita ("A", "B" or "C"), estilo (text: the sentence that fixes the look), ancoras (asset[]: one or two reference images in the kit folder)}`. **A**: AI stills with camera moves. **B**: stills plus a few dozen AI clips. **C**: free-licence archive and stock first, AI stills where no record exists, about ten hero clips. | `"C"`, `""`, `[]` | Receita visual e estilo |
+| `canal.pastaDeMusica` | a folder inside the Projeto holding her music tracks, written from the Projeto folder (`"musica"`); it must exist. `novo-projeto` creates it. | `"musica"` | Música |
+| `canal.custo` | `{porVideo, porMes}`: the cost ceilings in dollars (0 or more), or `null` when not set. When both are set, `porMes` is not below `porVideo`. | both `null` | Custos e segunda opinião |
+| `canal.segundaOpiniaoGemini` | `true` or `false`: whether Gemini watches the finished Vídeo as a second opinion | `false` | Custos e segunda opinião |
+
+`editar-kit` changes the block like any other field: `{"canal": {"cadencia": {"videosPorSemana": 2}}}` changes one field and keeps the rest, and a list (`arco`, `ancoras`, `mixDeAtivos`) is replaced whole. A Vídeo already started keeps the Kit it began with, so a changed ceiling or voice applies to the next Vídeos.
 
 ## Changing an approved Kit, and each Vídeo's own Kit
 

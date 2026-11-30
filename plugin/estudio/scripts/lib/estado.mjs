@@ -8,6 +8,7 @@ import { transcriptProblem, zonaProblem } from './ingest.mjs';
 import { validateKit } from './kit.mjs';
 import { readNotion } from './notion.mjs';
 import { readPerfil } from './perfil.mjs';
+import { TIPO_PADRAO, tipoProblem } from './tipo.mjs';
 import { platformReferenceState } from './plataforma.mjs';
 import { readRascunhos } from './rascunho-issue.mjs';
 import {
@@ -183,8 +184,15 @@ export function estado(folder) {
     const briefing = path.join(dir, PROJETO_DOC);
     // `incompleto` while a section still waits for her answer: the Grilling was interrupted.
     let briefingState = 'incompleto';
+    let tipo = null;
     if (fs.existsSync(briefing)) {
-      if (readDoc(briefing) && unansweredSections(fs.readFileSync(briefing, 'utf8')) === 0) briefingState = 'completo';
+      const briefingData = readDoc(briefing);
+      if (briefingData) {
+        const declared = briefingData.tipo ?? TIPO_PADRAO;
+        if (tipoProblem(declared)) fail(briefing, `tipo ${JSON.stringify(declared)} ${tipoProblem(declared)}`);
+        else tipo = declared;
+        if (unansweredSections(fs.readFileSync(briefing, 'utf8')) === 0) briefingState = 'completo';
+      }
     } else fail(briefing, 'missing: every Projeto needs its briefing document');
 
     // The Kit's state: `pendente` (no kit.json yet), `invalido`, `aguardando-aprovacao`
@@ -193,7 +201,7 @@ export function estado(folder) {
     let kit = 'pendente';
     if (fs.existsSync(kitFile)) {
       const data = readJson(kitFile);
-      const problems = data === null ? null : validateKit(data, dir);
+      const problems = data === null ? null : validateKit(data, dir, tipo);
       problems?.forEach((message) => fail(kitFile, message));
       if (problems === null || problems.length > 0) kit = 'invalido';
       else kit = data.aprovadoEm ? 'ok' : 'aguardando-aprovacao';
@@ -242,7 +250,7 @@ export function estado(folder) {
       // The Vídeo's own Kit (its Kit snapshot), when it has one, is held to the same schema.
       const ownKit = path.join(dir, VIDEOS, videoName, VIDEO_KIT);
       const ownKitData = fs.existsSync(ownKit) ? readJson(ownKit) : null;
-      if (ownKitData !== null) validateKit(ownKitData, dir).forEach((message) => fail(ownKit, message));
+      if (ownKitData !== null) validateKit(ownKitData, dir, tipo).forEach((message) => fail(ownKit, message));
       if (!fs.existsSync(doc)) {
         fail(doc, 'missing: every Vídeo needs its document');
         return video;
@@ -273,7 +281,7 @@ export function estado(folder) {
       return video;
     });
     return {
-      id: nfc(name), briefing: briefingState, kit, caderno: cadernoOf(dir), notion: notion(dir), videos, metricas: metrics(measured),
+      id: nfc(name), tipo, briefing: briefingState, kit, caderno: cadernoOf(dir), notion: notion(dir), videos, metricas: metrics(measured),
     };
   });
 
