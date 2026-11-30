@@ -235,3 +235,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Eviden
 ## [2026-11-30] update | a later Google Flow sheet adds to the earlier one instead of replacing it
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `plugin/estudio/scripts/lib/flow.mjs`, `plugin/estudio/skills/estudio/references/level-2-higgsfield.md`, `tests/flow.test.mjs`.
+
+## [2026-11-30] ingest | Spikes #52 (key path in the WSL CLI) and #58 (whisper alignment per voice)
+
+Touched: [sources/key-path-spike-wsl](sources/key-path-spike-wsl.md), [sources/whisper-alignment-spike](sources/whisper-alignment-spike.md), [concepts/narration-tts](concepts/narration-tts.md), [concepts/output-verification](concepts/output-verification.md), [concepts/plugin-architecture](concepts/plugin-architecture.md), [overview](overview.md), [index](index.md). ADR 0009 accepted, ADR 0012 amended.

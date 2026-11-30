@@ -24,7 +24,7 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 
 > **Settled (grilling 2026-09-29):** plugin name `estudio`, entry skill `/estudio:estudio` (not `/studio:dirigir`); package in `plugin/estudio/`; Higgsfield API-key path dropped for v1. See [estudio-plugin-decisions](../analyses/estudio-plugin-decisions.md).
 
-> **Contradiction:** the [Narrado grilling](../sources/grilling-canal-dark-narrado-2026-11-30.md) (2026-11-30, not built) allows API keys plugin-wide through sensitive `userConfig` consumed by a local MCP server (ADR 0009, proposed, amends 0002); the built plugin still has no key path. The Críticos below are three for a Vídeo's edit; a fourth, the Verificador de fatos, judges a Narrado script (built in ticket #61, below).
+> **Contradiction:** the [Narrado grilling](../sources/grilling-canal-dark-narrado-2026-11-30.md) (2026-11-30, not built) allows API keys plugin-wide through sensitive `userConfig` consumed by a local MCP server (ADR 0009, accepted after the [key path spike](../sources/key-path-spike-wsl.md), amends 0002); the `services` server (ticket #51) is that path. The Críticos below are three for a Vídeo's edit; a fourth, the Verificador de fatos, judges a Narrado script (built in ticket #61, below).
 
 ## Built: Estúdio folder and `estado` (ticket #3)
 

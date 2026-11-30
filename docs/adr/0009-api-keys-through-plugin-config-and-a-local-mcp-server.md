@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # API keys enter through the plugin's configuration and are used only by a local MCP server
@@ -16,9 +16,10 @@ So keys are allowed across the whole plugin, through one path: the Criadora past
 
 ## Consequences
 
-- Proposed until a spike in the WSL CLI proves the path end to end: a sensitive `userConfig` value reaches the local MCP server's `env`, and a narration call succeeds with it. The Desktop dialog and the credential store on Windows/WSL are unconfirmed in the docs.
+- Accepted after the spike of ticket #52 ([note](../../raw/research/canal-dark/notes/key-path-spike-wsl.md)): in the WSL CLI a sensitive `userConfig` value reached the local MCP server's `env`, the Gemini key test answered `works` and a Gemini narration call succeeded with it.
+- On WSL the "system credential store" is the plain file `.credentials.json` (mode 600) in the Claude Code configuration folder: there is no keychain. Keys stay out of the model, the Estúdio and every Projeto file, but any process of the same user, a Bash command included, can read that file. The rejection of a key file in the Estúdio or `${CLAUDE_PLUGIN_DATA}` still holds: those are files Projetos, backups and the model handle every day, the credentials file is not.
 
 - The plugin ships and maintains a local MCP server, and each service's hosts join `hosts.json`.
-- Whether the configuration dialog behaves the same in the Desktop Code tab is unverified; the Desktop app does not load plugins in WSL sessions, so the maintainer tests from the CLI there.
+- Unverified: the masked `/plugin configure` dialog itself (the spike wrote the value with `claude plugin configure --values-stdin`, the non-interactive path to the same store), the Desktop Code tab (the Desktop app does not load plugins in WSL sessions), and native Windows and macOS.
 
 Amends [0002](0002-remotion-is-the-only-montage-engine.md).

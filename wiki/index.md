@@ -15,6 +15,8 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 
 - [Research — post copy and hashtags (2026)](sources/post-copy-and-hashtags-2026.md) — what post text and hashtags do on Reels/TikTok/Shorts; Instagram 5-tag cap, YouTube 60 (updated 2026-09-30)
 - [Grilling record — Narrado Projetos (2026-11-30)](sources/grilling-canal-dark-narrado-2026-11-30.md) — 27 decisions for faceless-channel Projetos: keys, kinds, truth, proof (updated 2026-11-30)
+- [Spike — a sensitive plugin key reaches the local MCP server (WSL CLI)](sources/key-path-spike-wsl.md) — ticket #52: key path proven with a real Gemini key; plain `.credentials.json` on WSL (updated 2026-11-30)
+- [Spike — whisper alignment of a known script, per voice](sources/whisper-alignment-spike.md) — ticket #58: whisper timings on six voices, Vosk as the sync-check instrument (updated 2026-11-30)
 - [Research — canal dark (faceless long-form YouTube) mode](sources/canal-dark-research.md) — case study, measured template, TTS tiers, visuals, free media, policy checks, Remotion at 25 min, Google AI Pro credit, verification (updated 2026-11-30)
 - [Grilling record — Caderno and Social media (2026-09-30)](sources/grilling-caderno-and-social-media-2026-09-30.md) — 17 planned decisions: feedback memory, issue drafts, Texto do post (updated 2026-09-30)
 
