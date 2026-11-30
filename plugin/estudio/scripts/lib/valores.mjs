@@ -46,7 +46,7 @@ export function parseJsonObject(text, shape) {
 
 export const foldedText = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
-export const normalizedWords = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+export const normalizedWords = (text) => foldedText(text).match(/[\p{L}\p{N}]+/gu) ?? [];
 
 // Text on one line: every run of whitespace, line breaks included, becomes one space.
 export const oneLine = (text) => text.replace(/\s+/g, ' ').trim();
