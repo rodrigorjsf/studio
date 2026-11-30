@@ -8,8 +8,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KIT, KIT_ASSETS, VIDEO_KIT } from './layout.mjs';
-import { TIPO_PADRAO } from './tipo.mjs';
+import { KIT, KIT_ASSETS, MUSICA, VIDEO_KIT } from './layout.mjs';
+import { DEFAULT_TIPO } from './tipo.mjs';
 import { isIsoDate, isObject, readJson } from './valores.mjs';
 
 const KIT_SCHEMA_VERSION = 1;
@@ -27,7 +27,7 @@ export const plataformasDoKit = (kit) => [...(kit?.plataformas ?? PLATAFORMAS)];
 // Remotion template, which previews it before any Projeto exists, so both read one file.
 const DEFAULT_KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'template', 'src', '_shared', 'kit-padrao.json');
 
-const NARRADO_PADRAO = {
+const NARRADO_DEFAULTS = {
   formato: '16:9',
   entregaveis: { formatos: ['16:9', '9:16'], overlays: false },
   musica: { politica: 'arquivo-dela' },
@@ -51,15 +51,15 @@ const NARRADO_PADRAO = {
     },
     voz: { provedor: null, voz: null, estilo: '' },
     visual: { receita: 'C', estilo: '', ancoras: [] },
-    pastaDeMusica: 'musica',
+    pastaDeMusica: MUSICA,
     custo: { porVideo: null, porMes: null },
     segundaOpiniaoGemini: false,
   },
 };
 
-export function defaultKit(tipo = TIPO_PADRAO) {
+export function defaultKit(tipo = DEFAULT_TIPO) {
   const kit = JSON.parse(fs.readFileSync(DEFAULT_KIT, 'utf8'));
-  return tipo === 'narrado' ? { ...kit, ...structuredClone(NARRADO_PADRAO) } : kit;
+  return tipo === 'narrado' ? { ...kit, ...structuredClone(NARRADO_DEFAULTS) } : kit;
 }
 
 // ---- checkers: each returns null when the value is fine, or a plain problem ----
@@ -74,8 +74,9 @@ const language = (v) => (typeof v === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8}
 const nameOrNull = (what) => (v) => (v === null || (typeof v === 'string' && v.trim() !== '') ? null : `must be the name of a ${what}, or null`);
 const share = (v) => (typeof v === 'number' && v >= 0 && v <= 1 ? null : 'must be a share from 0 to 1');
 const loudness = (v) => (v === null || (typeof v === 'number' && v >= -40 && v <= 0) ? null : 'must be a loudness in LUFS from -40 to 0, or null');
-const dollars = (v) => (v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0) ? null : 'must be an amount in dollars (0 or more), or null');
-const budget = (v) => (v === null || (typeof v === 'number' && v >= 0) ? null : 'must be a number of credits (0 or more) or null');
+const amountOrNull = (message) => (v) => (v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0) ? null : message);
+const dollars = amountOrNull('must be an amount in dollars (0 or more), or null');
+const budget = amountOrNull('must be a number of credits (0 or more) or null');
 const color = (v) => (typeof v === 'string' && /^#[0-9A-Fa-f]{6}$/.test(v) ? null : 'must be a color like "#1A2B3C"');
 const isoDateOrNull = (v) => (v === null || isIsoDate(v) ? null : 'must be a date (ISO) or null');
 const orNull = (check) => (v, ...rest) => (v === null ? null : check(v, ...rest));
@@ -129,7 +130,7 @@ export function plataformasValidas(kit) {
   return ok;
 }
 
-const RECEITAS_VISUAIS = ['A', 'B', 'C'];
+const VISUAL_RECIPES = ['A', 'B', 'C'];
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 
 const musicFolder = (v, ctx) => {
@@ -168,13 +169,13 @@ const CANAL_SHAPE = shape({
     formulaDoTitulo: text,
   }),
   voz: shape({ provedor: nameOrNull('provider'), voz: nameOrNull('voice'), estilo: text }),
-  visual: shape({ receita: oneOf(RECEITAS_VISUAIS), estilo: text, ancoras: listOf(asset) }),
+  visual: shape({ receita: oneOf(VISUAL_RECIPES), estilo: text, ancoras: listOf(asset) }),
   pastaDeMusica: musicFolder,
   custo: shape({ porVideo: dollars, porMes: dollars }),
   segundaOpiniaoGemini: flag,
 });
 
-const CANAL = (v, ctx, where) => {
+const checkCanal = (v, ctx, where) => {
   const message = CANAL_SHAPE(v, ctx, where);
   const custo = isObject(v?.custo) ? v.custo : {};
   if (!message && isNumber(custo.porVideo) && isNumber(custo.porMes) && custo.porMes < custo.porVideo) {
@@ -222,7 +223,7 @@ const KIT_SHAPE = shape({
 
 // Every problem of a parsed kit.json, as plain `field: problem` messages. `projetoDir`
 // is the Projeto folder, where asset paths must resolve.
-export function validateKit(kit, projetoDir, tipo = TIPO_PADRAO) {
+export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
   const problems = [];
   const ctx = {
     projetoDir,
@@ -234,7 +235,7 @@ export function validateKit(kit, projetoDir, tipo = TIPO_PADRAO) {
     },
   };
   ctx.check(KIT_SHAPE, kit, '');
-  if (isObject(kit) && tipo === 'narrado') ctx.check(CANAL, kit.canal, '.canal', 'canal' in kit);
+  if (isObject(kit) && tipo === 'narrado') ctx.check(checkCanal, kit.canal, '.canal', 'canal' in kit);
   if (isObject(kit) && tipo === 'gravado' && 'canal' in kit) ctx.problem('.canal', 'is only for a Narrado Projeto');
   // The default Formato is the one every Vídeo gets unless she asks, so it must be delivered.
   const formatos = kit?.entregaveis?.formatos;

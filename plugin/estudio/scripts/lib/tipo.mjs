@@ -2,14 +2,15 @@ import fs from 'node:fs';
 import { parseFrontmatter } from './frontmatter.mjs';
 
 export const TIPOS = ['gravado', 'narrado'];
-export const TIPO_PADRAO = 'gravado';
+export const DEFAULT_TIPO = 'gravado';
 
 export const tipoProblem = (value) => (TIPOS.includes(value) ? null : `must be one of: ${TIPOS.join(', ')}`);
 
-export function tipoDoBriefing(file) {
+export const declaredTipo = (frontmatter) => frontmatter?.tipo ?? DEFAULT_TIPO;
+
+export function briefingTipo(file) {
   try {
-    const { tipo } = parseFrontmatter(fs.readFileSync(file, 'utf8'));
-    const value = tipo ?? TIPO_PADRAO;
+    const value = declaredTipo(parseFrontmatter(fs.readFileSync(file, 'utf8')));
     return tipoProblem(value) ? null : value;
   } catch {
     return null;

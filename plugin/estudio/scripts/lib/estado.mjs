@@ -8,7 +8,7 @@ import { transcriptProblem, zonaProblem } from './ingest.mjs';
 import { validateKit } from './kit.mjs';
 import { readNotion } from './notion.mjs';
 import { readPerfil } from './perfil.mjs';
-import { TIPO_PADRAO, tipoProblem } from './tipo.mjs';
+import { declaredTipo, tipoProblem } from './tipo.mjs';
 import { platformReferenceState } from './plataforma.mjs';
 import { readRascunhos } from './rascunho-issue.mjs';
 import {
@@ -188,7 +188,7 @@ export function estado(folder) {
     if (fs.existsSync(briefing)) {
       const briefingData = readDoc(briefing);
       if (briefingData) {
-        const declared = briefingData.tipo ?? TIPO_PADRAO;
+        const declared = declaredTipo(briefingData);
         if (tipoProblem(declared)) fail(briefing, `tipo ${JSON.stringify(declared)} ${tipoProblem(declared)}`);
         else tipo = declared;
         if (unansweredSections(fs.readFileSync(briefing, 'utf8')) === 0) briefingState = 'completo';

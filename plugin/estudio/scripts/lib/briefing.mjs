@@ -2,6 +2,8 @@
 // Each section starts as a placeholder; a section still holding it has not been answered,
 // which is how `estado` tells an interrupted Grilling from one ready for the Kit approval Gate.
 
+import { DEFAULT_TIPO } from './tipo.mjs';
+
 // The Grilling's catalogue, in the order the Entrevistador asks it. The Criadora reads this
 // file, so the headings are pt-BR.
 export const BRIEFING_SECTIONS = [
@@ -45,7 +47,7 @@ export const NARRADO_BRIEFING_SECTIONS = [
 
 export const briefingSections = (tipo) => (tipo === 'narrado' ? NARRADO_BRIEFING_SECTIONS : BRIEFING_SECTIONS);
 
-export function briefingTemplate(nome, createdAt, tipo = 'gravado') {
+export function briefingTemplate(nome, createdAt, tipo = DEFAULT_TIPO) {
   const sections = briefingSections(tipo).map((title) => `## ${title}\n\n${PLACEHOLDER}\n`).join('\n');
   return `---\nnome: "${nome}"\ntipo: ${tipo}\ncriadoEm: ${createdAt}\n---\n# ${nome}\n\n${sections}`;
 }

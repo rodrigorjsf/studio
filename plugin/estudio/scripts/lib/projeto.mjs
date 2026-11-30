@@ -7,7 +7,7 @@ import { briefingTemplate, unansweredSections } from './briefing.mjs';
 import { estado, nfc, subfolders } from './estado.mjs';
 import { channelAnswerProblems, defaultKit } from './kit.mjs';
 import { KIT, KIT_ASSETS, MARKER, MUSICA, PROJETO_DOC, PROJETOS, VIDEO_KIT, VIDEOS } from './layout.mjs';
-import { tipoDoBriefing, tipoProblem } from './tipo.mjs';
+import { DEFAULT_TIPO, briefingTipo, tipoProblem } from './tipo.mjs';
 
 // A Projeto is a folder named as she calls it ("Minha Empresa"), so the name must be a
 // single, portable folder name on Mac and Windows.
@@ -38,11 +38,11 @@ export function novoProjeto(folder, nome, requestedTipo) {
   const projeto = nfc(existing ?? nome);
   const dir = path.join(folder, PROJETOS, existing ?? projeto);
   const briefingFile = path.join(dir, PROJETO_DOC);
-  const tipoOnDisk = fs.existsSync(briefingFile) ? tipoDoBriefing(briefingFile) : null;
+  const tipoOnDisk = fs.existsSync(briefingFile) ? briefingTipo(briefingFile) : null;
   if (tipoOnDisk && requestedTipo && tipoOnDisk !== requestedTipo) {
     return { created: false, reason: 'tipo-differs', projeto, tipo: tipoOnDisk };
   }
-  const tipo = requestedTipo ?? tipoOnDisk ?? 'gravado';
+  const tipo = requestedTipo ?? tipoOnDisk ?? DEFAULT_TIPO;
   // Each file is written only when absent: an interrupted Projeto is completed, never reset.
   const files = [
     [briefingFile, () => briefingTemplate(projeto, new Date().toISOString(), tipo)],
