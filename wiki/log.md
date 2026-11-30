@@ -195,3 +195,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | Ideia: vidIQ outliers, brainstorm with sources and the topic Gate
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/outliers.mjs`, `plugin/estudio/scripts/lib/tema.mjs`, `plugin/estudio/skills/novo-video/SKILL.md`, `tests/ideia.test.mjs`.
+
+## [2026-11-30] update | Registro de licenças, free-licence media and the music folder
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [concepts/licence-ledger](concepts/licence-ledger.md), [overview](overview.md), [index](index.md). Evidence: `plugin/estudio/scripts/lib/licencas.mjs`, `plugin/estudio/scripts/lib/musica.mjs`, `plugin/estudio/fontes-de-midia.json`, `plugin/estudio/hosts.json`, `scripts/check-plugin.mjs`, `tests/licencas.test.mjs`, `tests/plugin-structure.test.mjs`.

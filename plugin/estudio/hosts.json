@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "note": "Every host the Preparação reaches, in one list. The Diretor gives it to the Criadora only after a Preparação download fails because her Claude cloud workspace blocks a host (see skills/estudio/references/getting-started.md). No Hugging Face host is here on purpose: the speech model is served from this repository's own GitHub Release. Keep it in step with the installers and with vendor.json: every literal host in them must be listed (uv's and npm's hosts are not literal, so they are listed by hand). The hosts yt-dlp reaches to download a reference video she pastes (the channel template's dissection) are listed too, YouTube's with a * wildcard for its per-server media hosts, and so are the hosts the plugin's local services server reaches (mcp/), a templated one such as Azure's regional host with a * wildcard. GitHub, PyPI and uv change their redirect and download hosts over time: measure again on a real Preparação before editing.",
+  "note": "Every host the Preparação reaches, in one list. The Diretor gives it to the Criadora only after a Preparação download fails because her Claude cloud workspace blocks a host (see skills/estudio/references/getting-started.md). No Hugging Face host is here on purpose: the speech model is served from this repository's own GitHub Release. Keep it in step with the installers and with vendor.json: every literal host in them must be listed (uv's and npm's hosts are not literal, so they are listed by hand). The hosts yt-dlp reaches to download a reference video she pastes (the channel template's dissection) are listed too, YouTube's with a * wildcard for its per-server media hosts, and so are the hosts the plugin's local services server reaches (mcp/), a templated one such as Azure's regional host with a * wildcard, and the hosts of the free-licence media sources the Diretor fetches from (fontes-de-midia.json). GitHub, PyPI and uv change their redirect and download hosts over time: measure again on a real Preparação before editing.",
   "measured": {
     "date": "2026-09-30",
     "method": "instalar.sh run on Linux for the ffmpeg, python and remotion steps with HTTPS_PROXY pointing at a logging CONNECT proxy that prints every host a client opens. The node and macOS ffmpeg steps found a program already on the machine, so their exact download URLs were requested through the same proxy instead (curl -sIL / -r 0-1023). The Location header of a GitHub Release download was read with curl -sIL.",
@@ -35,7 +35,32 @@
         "api.elevenlabs.io": 401
       },
       "redirect: GitHub Release download (astral-sh/uv sha256 asset)": "302 Location: https://release-assets.githubusercontent.com/github-production-release-asset/...",
-      "redirect: martin-riedl /redirect/latest/macos/arm64/release/ffmpeg.zip": "redirects to https://ffmpeg.martin-riedl.de/download/macos/arm64/<build>/ffmpeg.zip (same host)"
+      "redirect: martin-riedl /redirect/latest/macos/arm64/release/ffmpeg.zip": "redirects to https://ffmpeg.martin-riedl.de/download/macos/arm64/<build>/ffmpeg.zip (same host)",
+      "request: the media sources' endpoints, probed on 2026-11-30 (HTTP status)": {
+        "pixabay.com": 200,
+        "cdn.pixabay.com": 200,
+        "api.pexels.com": 401,
+        "images.pexels.com": 200,
+        "videos.pexels.com": 206,
+        "commons.wikimedia.org": 200,
+        "upload.wikimedia.org": 206,
+        "archive.org": 200,
+        "dn790002.ca.archive.org (the redirect target of a download)": 206,
+        "images-api.nasa.gov": 200,
+        "images-assets.nasa.gov": 206,
+        "api.si.edu": 200,
+        "ids.si.edu": 200,
+        "collectionapi.metmuseum.org": 200,
+        "images.metmuseum.org": 206,
+        "www.naturalearthdata.com": 200,
+        "naciscdn.org": 206,
+        "esahubble.org": 200,
+        "cdn.esahubble.org": 206,
+        "esawebb.org": 200,
+        "cdn.esawebb.org": 206,
+        "www.eso.org": 200,
+        "cdn.eso.org": 206
+      }
     },
     "notYetMeasured": "The model download itself: this repository's Release modelo-large-v3-turbo-0a363e9 is not published yet (its URL answers 404), so its redirect was measured on another GitHub Release download, which uses the same path form. After the maintainer runs scripts/espelhar-modelo.sh, run one Preparação (instalar.sh modelo) through the proxy to confirm. instalar.ps1 was not run; its literal hosts are the same as instalar.sh's."
   },
@@ -123,6 +148,144 @@
       "usedFor": "The manifest and the bytes of that reference video, which yt-dlp downloads for a moment and the studio deletes after measuring it; one host per media server, so it is listed with a wildcard.",
       "evidence": "verified",
       "observedIn": "run: yt-dlp downloading one public video through a logging proxy (manifest.googlevideo.com and rr2---sn-oxunxg8pjvn-gxjl.googlevideo.com)"
+    },
+    {
+      "host": "pixabay.com",
+      "usedFor": "Pixabay: its image and video API and the pages of its images, videos and music, which the Diretor searches for free-licence media and gives the Criadora as a link to download a music track by hand.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: the API documentation page answered HTTP 200; a music search page answered 403 to the script, so the Criadora opens that link in her own browser"
+    },
+    {
+      "host": "cdn.pixabay.com",
+      "usedFor": "Pixabay: the files of its images and videos.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image file answered HTTP 200"
+    },
+    {
+      "host": "api.pexels.com",
+      "usedFor": "Pexels: its search API for photos and videos.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a search without a key answered HTTP 401"
+    },
+    {
+      "host": "images.pexels.com",
+      "usedFor": "Pexels: the files of its photos.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a photo file answered HTTP 200"
+    },
+    {
+      "host": "videos.pexels.com",
+      "usedFor": "Pexels: the files of its videos.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a video file answered HTTP 206 to a range request"
+    },
+    {
+      "host": "commons.wikimedia.org",
+      "usedFor": "Wikimedia Commons: its API, which returns each file's licence and credit data.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: the API answered HTTP 200"
+    },
+    {
+      "host": "upload.wikimedia.org",
+      "usedFor": "Wikimedia Commons: the files themselves.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a file answered HTTP 206 to a range request"
+    },
+    {
+      "host": "archive.org",
+      "usedFor": "Internet Archive: its search and metadata API and the download address of each item.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: the search answered HTTP 200 and a download answered HTTP 302 to a media server"
+    },
+    {
+      "host": "*.archive.org",
+      "usedFor": "Internet Archive: the media servers a download redirects to, one host per server.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a download redirected to dn790002.ca.archive.org, which answered HTTP 206"
+    },
+    {
+      "host": "images-api.nasa.gov",
+      "usedFor": "NASA Image and Video Library: its search API.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a search answered HTTP 200"
+    },
+    {
+      "host": "images-assets.nasa.gov",
+      "usedFor": "NASA Image and Video Library: the files themselves.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a file answered HTTP 206 to a range request"
+    },
+    {
+      "host": "api.si.edu",
+      "usedFor": "Smithsonian Open Access: its search API.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a search with the public demo key answered HTTP 200"
+    },
+    {
+      "host": "ids.si.edu",
+      "usedFor": "Smithsonian Open Access: the images themselves.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image answered HTTP 200"
+    },
+    {
+      "host": "collectionapi.metmuseum.org",
+      "usedFor": "The Met Open Access: its collection API.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an object record answered HTTP 200"
+    },
+    {
+      "host": "images.metmuseum.org",
+      "usedFor": "The Met Open Access: the images themselves.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image answered HTTP 206 to a range request"
+    },
+    {
+      "host": "www.naturalearthdata.com",
+      "usedFor": "Natural Earth: the pages that link its public-domain map data.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: the downloads page answered HTTP 200"
+    },
+    {
+      "host": "naciscdn.org",
+      "usedFor": "Natural Earth: the map data files the site links to.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a map data file answered HTTP 206 to a range request"
+    },
+    {
+      "host": "esahubble.org",
+      "usedFor": "ESA/Hubble: the page of each image, with its credit line.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image page answered HTTP 200"
+    },
+    {
+      "host": "cdn.esahubble.org",
+      "usedFor": "ESA/Hubble: the image files.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image file answered HTTP 206 to a range request"
+    },
+    {
+      "host": "esawebb.org",
+      "usedFor": "ESA/Webb: the page of each image, with its credit line.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image page answered HTTP 200"
+    },
+    {
+      "host": "cdn.esawebb.org",
+      "usedFor": "ESA/Webb: the image files.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image file answered HTTP 206 to a range request"
+    },
+    {
+      "host": "www.eso.org",
+      "usedFor": "ESO: the page of each image, with its credit line.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image page answered HTTP 200"
+    },
+    {
+      "host": "cdn.eso.org",
+      "usedFor": "ESO: the image files.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image file answered HTTP 206 to a range request"
     }
   ]
 }

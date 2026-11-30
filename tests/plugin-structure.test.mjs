@@ -808,6 +808,77 @@ test('the host list holds the hosts a reference video is downloaded from, each b
   }
 });
 
+const shippedMediaSources = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'fontes-de-midia.json'), 'utf8'));
+
+test('the media sources list names every free-licence and archive source of the spec', () => {
+  assert.deepEqual(
+    shippedMediaSources.fontes.map((source) => source.id),
+    ['pexels', 'pixabay', 'nasa', 'wikimedia-commons', 'internet-archive', 'smithsonian', 'the-met', 'esa-eso', 'natural-earth'],
+  );
+  for (const [need, order] of Object.entries(shippedMediaSources.busca)) {
+    assert.ok(order.every((id) => shippedMediaSources.fontes.some((source) => source.id === id)), `${need} names a source that is not listed`);
+  }
+});
+
+test('the host list holds every host a media source is fetched from, each backed by a measurement', () => {
+  const listed = new Map(hostList.hosts.map((entry) => [entry.host, entry]));
+  const hosts = [...shippedMediaSources.fontes.flatMap((source) => source.hosts), new URL(shippedMediaSources.musica.busca).hostname];
+  assert.ok(hosts.length >= 18);
+  for (const host of hosts) {
+    assert.ok(listed.has(host), `the list lacks ${host}`);
+    assert.equal(listed.get(host).evidence, 'verified', `${host} is backed by a measurement`);
+    assert.ok(listed.get(host).observedIn.trim() !== '', `${host} says where it was observed`);
+  }
+});
+
+const mediaSourcesFixture = ({ catalogue, hosts }) => fixture({
+  'plugin/estudio/fontes-de-midia.json': JSON.stringify(catalogue),
+  'plugin/estudio/hosts.json': hosts === null ? null : JSON.stringify({ hosts: hosts.map((host) => ({ host })) }),
+});
+
+const demoCatalogue = (changes = {}) => ({
+  schemaVersion: 1,
+  fontes: [{ id: 'demo', nome: 'Demo', hosts: ['api.demo.example', '*.cdn.demo.example'] }],
+  busca: { 'b-roll': ['demo'] },
+  musica: { busca: 'https://music.demo.example/search/{termo}/', humores: { tenso: 'tense' } },
+  ...changes,
+});
+
+test('a media source whose hosts, and a music search page whose host, the host list holds passes', () => {
+  const { code, verdict } = check(mediaSourcesFixture({ catalogue: demoCatalogue(), hosts: ['api.demo.example', '*.cdn.demo.example', 'music.demo.example'] }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
+test('a media source host the host list lacks is rejected', () => {
+  assertRejected(
+    mediaSourcesFixture({ catalogue: demoCatalogue(), hosts: ['api.demo.example', 'music.demo.example'] }),
+    'fontes-de-midia.json: demo reaches *.cdn.demo.example, which hosts.json lacks',
+  );
+});
+
+test('a music search page whose host the host list lacks is rejected', () => {
+  assertRejected(
+    mediaSourcesFixture({ catalogue: demoCatalogue(), hosts: ['api.demo.example', '*.cdn.demo.example'] }),
+    'fontes-de-midia.json: musica.busca reaches music.demo.example, which hosts.json lacks',
+  );
+});
+
+test('media sources without any host list are rejected', () => {
+  assertRejected(
+    mediaSourcesFixture({ catalogue: demoCatalogue(), hosts: null }),
+    'the media sources are fetched from the network but hosts.json (the host list) is missing',
+  );
+});
+
+test('a search order that names a source the list does not hold, a source without hosts and a repeated source id are rejected', () => {
+  const hosts = ['api.demo.example', '*.cdn.demo.example', 'music.demo.example'];
+  assertRejected(mediaSourcesFixture({ catalogue: demoCatalogue({ busca: { 'b-roll': ['demo', 'ausente'] } }), hosts }), 'busca b-roll names ausente, which is not a source');
+  assertRejected(mediaSourcesFixture({ catalogue: demoCatalogue({ fontes: [{ id: 'demo', nome: 'Demo', hosts: [] }] }), hosts }), 'source demo lists no host');
+  const twice = demoCatalogue({ fontes: [{ id: 'demo', hosts: ['api.demo.example'] }, { id: 'demo', hosts: ['api.demo.example'] }] });
+  assertRejected(mediaSourcesFixture({ catalogue: twice, hosts }), 'every source needs an id of its own');
+});
+
 test('an ffmpeg encode that sets -crf with a single dash is not a Remotion render and passes', () => {
   const { code, verdict } = check(fixture({
     'plugin/estudio/scripts/lib/encode.mjs': "export const args = ['-c:v', 'libx264', '-crf', '18'];\n",

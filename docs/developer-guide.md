@@ -78,7 +78,7 @@ A usage test only means something when the plugin is really loaded and the sessi
 
 ## Test seams (spec #1, Testing Decisions)
 
-1. **The deterministic CLI** (`plugin/estudio/scripts/estudio.mjs`: `estado`, `qc`, `precorte`, `caderno`, `rascunho-issue`, `texto-do-post`, `revisar-texto`, `dissecar` / `concluir-dissecacao`, `escolher-voz`, `ler-outliers`, `conferir-temas`, `escolher-tema`, `dossie` and
+1. **The deterministic CLI** (`plugin/estudio/scripts/estudio.mjs`: `estado`, `qc`, `precorte`, `caderno`, `rascunho-issue`, `texto-do-post`, `revisar-texto`, `dissecar` / `concluir-dissecacao`, `escolher-voz`, `ler-outliers`, `conferir-temas`, `escolher-tema`, `dossie`, `registrar-licenca` / `bloco-de-creditos`, `importar-musica` / `escolher-musica` and
    the Gate commands), driven with fixture Estúdio folders and synthetic ffmpeg clips. `tests/dissecar.test.mjs` swaps only the network and the speech model: a stand-in `yt-dlp` copies a synthetic clip with known cuts, and a stand-in Python answers `transcrever.py` with known words; ffmpeg and the frame sampler run for real.
 2. **The Remotion template**: typecheck plus still renders that prove the Kit reaches the frame.
 3. **The plugin structure**: `scripts/check-plugin.mjs`, covered by `tests/plugin-structure.test.mjs`.
@@ -94,6 +94,8 @@ A Narrado Vídeo's script and sources are two files of its folder: `roteiro.md` 
 and `tests/dossie.test.mjs` drives both with fixture Estúdio folders.
 
 A Narrado Vídeo's Ideia stage is three commands: `ler-outliers` reads the vidIQ data she pasted (or the rows the Diretor read off her Print) from a file and refuses malformed rows, `conferir-temas` flags topics the channel history already covers, and `escolher-tema` is the topic Gate that moves the Vídeo from Ideia to Pesquisa. `tests/ideia.test.mjs` drives all three as processes; the brainstorm itself is in the [novo-video skill](../plugin/estudio/skills/novo-video/SKILL.md).
+
+A Narrado Projeto's third-party assets are recorded in `licencas.json` (the Registro de licenças) by `registrar-licenca` and `importar-musica`, which refuse a licence that forbids commercial use or lets an asset only be linked; `bloco-de-creditos` generates a Vídeo's credits block and `escolher-musica` picks a track of the Projeto's music folder by mood. `plugin/estudio/fontes-de-midia.json` holds the free-licence sources, their search order and the music search link; `tests/licencas.test.mjs` drives the commands with fixture Estúdio folders.
 
 A good test drives one of these public entry points and asserts only on observable output (JSON,
 files, exit codes), never on prompt wording.
@@ -123,7 +125,7 @@ files, exit codes), never on prompt wording.
 - **Remotion attribution and version**: the `description` of `plugin/estudio/template/package.json` says "Built with Remotion" and links https://www.remotion.dev/docs/license/pricing; its Remotion packages and the repo's own share one exact version, 4.0.540 or later (`tests/remotion-pin.test.mjs`). An Estúdio scaffolded before that version keeps its old pins (#73).
 - **Preparação host list**: every literal https host in `scripts/instalar.sh`, `scripts/instalar.ps1`
   and the `vendor.json` file URLs is in `plugin/estudio/hosts.json`, and no Hugging Face host is.
-  The Diretor hands that list to the Criadora when a download is blocked by her cloud workspace. The hosts yt-dlp reaches to download a reference video (`www.youtube.com`, `*.googlevideo.com`) are not literal in the installers: they are listed by hand, each measured with a logging proxy (`tests/plugin-structure.test.mjs`).
+  The Diretor hands that list to the Criadora when a download is blocked by her cloud workspace. The hosts yt-dlp reaches to download a reference video (`www.youtube.com`, `*.googlevideo.com`) are not literal in the installers: they are listed by hand, each measured with a logging proxy (`tests/plugin-structure.test.mjs`). Every host of `fontes-de-midia.json` (the media sources and the music search page) is in the list too, each probed with a descriptive User-Agent, and the structure check rejects one the list lacks.
 - **Platform reference provenance**: the file must exist, and every rule of `skills/estudio/references/platform-rules.md`
   (a top-level bullet) carries a source label (`[official]`, `[study]` or `[marketing]`), a
   `sourced: YYYY-MM-DD` date and an https URL, and the file links nothing outside the package.

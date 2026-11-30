@@ -25,6 +25,8 @@ import { aprovarRoteiro, dossie } from './lib/dossie.mjs';
 import { entregar } from './lib/entrega.mjs';
 import { estado } from './lib/estado.mjs';
 import { atualizarKitVideo, editarKit } from './lib/editar.mjs';
+import { blocoDeCreditos, registrarLicenca } from './lib/licencas.mjs';
+import { escolherMusica, importarMusica } from './lib/musica.mjs';
 import { conferirNotion, resumoNotion, vincularNotion } from './lib/notion.mjs';
 import { aprovarKit, novoProjeto } from './lib/projeto.mjs';
 import { aprovarPlano, plano } from './lib/plano.mjs';
@@ -82,6 +84,10 @@ const COMMANDS = {
   'escolher-voz': { run: escolherVoz, args: ['"<projeto>"', "'<json>'"] },
   dossie: { run: dossie, args: ['"<projeto>"', '"<vídeo>"'] },
   'aprovar-roteiro': { run: aprovarRoteiro, args: ['"<projeto>"', '"<vídeo>"'] },
+  'registrar-licenca': { run: registrarLicenca, args: ['"<projeto>"', "'<json>'"] },
+  'bloco-de-creditos': { run: blocoDeCreditos, args: ['"<projeto>"', '"<vídeo>"'] },
+  'importar-musica': { run: importarMusica, args: ['"<projeto>"', "'<json>'"] },
+  'escolher-musica': { run: escolherMusica, args: ['"<projeto>"', '"<humor>"'] },
   'aprovar-creditos': { run: aprovarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'gastar-creditos': { run: gastarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'aprovar-higgsedit': { run: aprovarHiggsedit, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
