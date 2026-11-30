@@ -42,7 +42,7 @@ Sort each change she asks for:
 
 - **Briefing** (business, audience, tone of voice, and any prose in `projeto.md`): the section headings are the Grilling topics listed in the [novo-projeto skill](../novo-projeto/SKILL.md).
 - **Páginas Notion** (linking, unlinking or changing the Notion pages of the Projeto): go to [Páginas Notion](#páginas-notion). They change neither the briefing nor the Kit.
-- **Kit** (anything a composition or a Crítico applies mechanically: Formato, colors, fonts, captions, motion, sound, music policy, deliverables, the platforms she posts on (`plataformas`), credit budget, do/don't lists, glossary, references, assets): [kit-schema.md](../novo-projeto/references/kit-schema.md) maps each topic to its fields. Most topics touch both: then change both.
+- **Kit** (anything a composition or a Crítico applies mechanically: Formato, colors, fonts, captions, motion, sound, music policy, deliverables, the platforms she posts on (`plataformas`), credit budget, do/don't lists, glossary, references, assets; for a Narrado Projeto (`tipo` in `estado`) also the channel block `canal`: niche and sub-niche, language, cadence, visual recipe and style, music folder, cost ceilings in dollars, the Gemini second opinion): [kit-schema.md](../novo-projeto/references/kit-schema.md) maps each topic to its fields. Most topics touch both: then change both.
 
 New files she gives you (a new logo, a font, a reference image, an end card): **copy** them into the Projeto's `kit/` folder under a **new name** (e.g. `kit/logo-2026.png`). Never overwrite or delete a file already in `kit/`: a Vídeo that keeps the old Kit still points at it.
 
@@ -66,7 +66,7 @@ Her "aplicar" is her approval of the changed Kit. Never apply a change she did n
 "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" editar-kit "." "<projeto>" '{"legendas": {"cor": "#00FF88"}, "fazer": ["logo no fim"]}'
 ```
 
-Objects merge field by field, so `{"legendas": {"cor": …}}` keeps every other caption field. Any other value replaces the old one whole: a list is the **complete new list**, so to add one item to `fazer`, send the old items plus the new one. Write an apostrophe inside a text as the JSON escape `\u0027`, never as a bare `'`, which would end the quoted argument. Never send `aprovadoEm` or `schemaVersion`.
+Objects merge field by field, so `{"legendas": {"cor": …}}` keeps every other caption field, and `{"canal": {"custo": {"porMes": 120}}}` changes one ceiling of a Narrado Projeto and keeps the rest. Any other value replaces the old one whole: a list is the **complete new list**, so to add one item to `fazer`, send the old items plus the new one. Write an apostrophe inside a text as the JSON escape `\u0027`, never as a bare `'`, which would end the quoted argument. Never send `aprovadoEm`, `schemaVersion` or `tipo`: a Projeto's kind (Gravado or Narrado) never changes.
 
 | Result | What to do |
 |---|---|

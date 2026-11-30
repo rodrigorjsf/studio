@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { estado, isFinished, nfc, subfolders } from './estado.mjs';
-import { plataformasDoKit, validateKit } from './kit.mjs';
+import { channelAnswerProblems, plataformasDoKit, validateKit } from './kit.mjs';
 import { KIT, PROJETOS, VIDEO_KIT, VIDEOS } from './layout.mjs';
 import { findProjeto, freezeVideoKits } from './projeto.mjs';
 import { isObject, parseJson } from './valores.mjs';
@@ -23,7 +23,7 @@ export function merge(base, edit) {
 
 // Fields the edit may not set: the approval stamp belongs to this command, and the schema
 // version to the studio.
-export const LOCKED = ['schemaVersion', 'aprovadoEm'];
+export const LOCKED = ['schemaVersion', 'aprovadoEm', 'tipo'];
 
 function parseEdit(editText) {
   const { value: edit, problem: notJson } = parseJson(editText);
@@ -52,7 +52,8 @@ export function editarKit(folder, nome, editText) {
   if (refusal) return { edited: false, ...refusal };
   const kitFile = path.join(dir, KIT);
   const kit = merge(JSON.parse(fs.readFileSync(kitFile, 'utf8')), edit);
-  const errors = validateKit(kit, dir);
+  const errors = validateKit(kit, dir, projeto.tipo);
+  if (errors.length === 0 && projeto.tipo === 'narrado') errors.push(...channelAnswerProblems(kit));
   if (errors.length > 0) return { edited: false, reason: 'invalid', projeto: projeto.id, errors };
 
   const videosKeepingTheirKit = freezeVideoKits(dir);

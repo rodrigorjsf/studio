@@ -5,8 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { briefingTemplate, unansweredSections } from './briefing.mjs';
 import { estado, nfc, subfolders } from './estado.mjs';
-import { defaultKit } from './kit.mjs';
-import { KIT, KIT_ASSETS, MARKER, PROJETO_DOC, PROJETOS, VIDEO_KIT, VIDEOS } from './layout.mjs';
+import { channelAnswerProblems, defaultKit } from './kit.mjs';
+import { KIT, KIT_ASSETS, MARKER, MUSICA, PROJETO_DOC, PROJETOS, VIDEO_KIT, VIDEOS } from './layout.mjs';
+import { DEFAULT_TIPO, briefingTipo, tipoProblem } from './tipo.mjs';
 
 // A Projeto is a folder named as she calls it ("Minha Empresa"), so the name must be a
 // single, portable folder name on Mac and Windows.
@@ -26,25 +27,35 @@ export function findProjeto(folder, nome) {
     .find((entry) => entry.isDirectory() && nfc(entry.name) === nfc(nome))?.name ?? null;
 }
 
-export function novoProjeto(folder, nome) {
+export function novoProjeto(folder, nome, requestedTipo) {
   if (!fs.existsSync(path.join(folder, MARKER))) return { created: false, reason: 'not-estudio' };
   const problem = nameProblem(nome);
   if (problem) return { created: false, reason: 'invalid-name', message: problem };
+  if (requestedTipo !== undefined && tipoProblem(requestedTipo)) {
+    return { created: false, reason: 'invalid-tipo', message: tipoProblem(requestedTipo) };
+  }
   const existing = findProjeto(folder, nome);
   const projeto = nfc(existing ?? nome);
   const dir = path.join(folder, PROJETOS, existing ?? projeto);
+  const briefingFile = path.join(dir, PROJETO_DOC);
+  const tipoOnDisk = fs.existsSync(briefingFile) ? briefingTipo(briefingFile) : null;
+  if (tipoOnDisk && requestedTipo && tipoOnDisk !== requestedTipo) {
+    return { created: false, reason: 'tipo-differs', projeto, tipo: tipoOnDisk };
+  }
+  const tipo = requestedTipo ?? tipoOnDisk ?? DEFAULT_TIPO;
   // Each file is written only when absent: an interrupted Projeto is completed, never reset.
   const files = [
-    [path.join(dir, PROJETO_DOC), () => briefingTemplate(projeto, new Date().toISOString())],
-    [path.join(dir, KIT), () => `${JSON.stringify(defaultKit(), null, 2)}\n`],
+    [briefingFile, () => briefingTemplate(projeto, new Date().toISOString(), tipo)],
+    [path.join(dir, KIT), () => `${JSON.stringify(defaultKit(tipo), null, 2)}\n`],
   ];
   const missing = files.filter(([file]) => !fs.existsSync(file));
-  const assetsMissing = !fs.existsSync(path.join(dir, KIT_ASSETS));
-  if (existing && missing.length === 0 && !assetsMissing) return { created: false, reason: 'already-exists', projeto };
+  const folders = [KIT_ASSETS, ...(tipo === 'narrado' ? [MUSICA] : [])];
+  const foldersMissing = folders.filter((name) => !fs.existsSync(path.join(dir, name)));
+  if (existing && missing.length === 0 && foldersMissing.length === 0) return { created: false, reason: 'already-exists', projeto };
 
-  fs.mkdirSync(path.join(dir, KIT_ASSETS), { recursive: true });
+  for (const name of folders) fs.mkdirSync(path.join(dir, name), { recursive: true });
   for (const [file, content] of missing) fs.writeFileSync(file, content());
-  return { created: true, ...(existing && { resumed: true }), projeto, path: `${PROJETOS}/${projeto}` };
+  return { created: true, ...(existing && { resumed: true }), projeto, tipo, path: `${PROJETOS}/${projeto}` };
 }
 
 // Before an approved Kit changes, every Vídeo of the Projeto that has no Kit of its own gets
@@ -71,6 +82,9 @@ export function aprovarKit(folder, nome) {
     .map((e) => `${e.file.slice(prefix.length)}: ${e.message}`);
   if (projeto.kit === 'pendente') errors.push(`${KIT}: missing`);
   const dir = path.join(folder, PROJETOS, findProjeto(folder, nome));
+  if (projeto.tipo === 'narrado' && ['aguardando-aprovacao', 'ok'].includes(projeto.kit)) {
+    channelAnswerProblems(JSON.parse(fs.readFileSync(path.join(dir, KIT), 'utf8'))).forEach((message) => errors.push(`${KIT}: ${message}`));
+  }
   const briefingFile = path.join(dir, PROJETO_DOC);
   const unanswered = fs.existsSync(briefingFile) ? unansweredSections(fs.readFileSync(briefingFile, 'utf8')) : 0;
   if (unanswered > 0) errors.push(`${PROJETO_DOC}: ${unanswered} sections still to fill in the interview`);

@@ -75,6 +75,7 @@ export const CADERNO = 'caderno.md';
 export const ISSUES = 'issues';
 export const KIT = 'kit.json';
 export const KIT_ASSETS = 'kit';
+export const MUSICA = 'musica';
 export const VIDEOS = 'videos';
 export const VIDEO_DOC = 'video.md';
 export const VIDEO_KIT = 'kit.json';

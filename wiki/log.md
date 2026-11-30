@@ -167,3 +167,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Eviden
 ## [2026-11-30] update | Long-form render readiness: Remotion 4.0.547, bitrate instead of crf, attribution, Higgsfield prices
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `plugin/estudio/template/package.json`, `scripts/check-plugin.mjs`, `plugin/estudio/skills/estudio/references/level-2-higgsfield.md`, `tests/remotion-pin.test.mjs`, `tests/higgsfield-costs.test.mjs`.
+
+## [2026-11-30] update | Narrado Projeto kind and the channel block of its Kit
+
+Touched: [concepts/brand-kit-per-front](concepts/brand-kit-per-front.md), [concepts/grilling-catalogue](concepts/grilling-catalogue.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/kit.mjs`, `plugin/estudio/scripts/lib/tipo.mjs`, `tests/projeto-narrado.test.mjs`.

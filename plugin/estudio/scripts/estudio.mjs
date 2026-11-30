@@ -39,7 +39,7 @@ import { novoVideo, registrarVideo, zonaDoRosto } from './lib/video.mjs';
 const COMMANDS = {
   estado: { run: estado, args: [] },
   criar: { run: criar, args: [] },
-  'novo-projeto': { run: novoProjeto, args: ['"<projeto>"'] },
+  'novo-projeto': { run: novoProjeto, args: ['"<projeto>"'], optional: ['"<tipo>"'] },
   'aprovar-kit': { run: aprovarKit, args: ['"<projeto>"'] },
   'editar-kit': { run: editarKit, args: ['"<projeto>"', "'<json>'"] },
   'atualizar-kit-video': { run: atualizarKitVideo, args: ['"<projeto>"', '"<vídeo>"'] },
@@ -76,10 +76,13 @@ function usageError(error) {
   process.exit(2);
 }
 
-const usage = Object.entries(COMMANDS).map(([name, { args }]) => [name, '"<folder>"', ...args].join(' ')).join(' | ');
+const usage = Object.entries(COMMANDS)
+  .map(([name, { args, optional = [] }]) => [name, '"<folder>"', ...args, ...optional.map((arg) => `[${arg}]`)].join(' '))
+  .join(' | ');
 const [command, folder, ...args] = process.argv.slice(2);
 const entry = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : null;
-if (!entry || !folder || args.length !== entry.args.length) usageError(`usage: estudio.mjs ${usage}`);
+const maxArgs = entry ? entry.args.length + (entry.optional?.length ?? 0) : 0;
+if (!entry || !folder || args.length < entry.args.length || args.length > maxArgs) usageError(`usage: estudio.mjs ${usage}`);
 const target = path.resolve(folder);
 if (!fs.statSync(target, { throwIfNoEntry: false })?.isDirectory()) usageError(`not a folder: ${target}`);
 process.stdout.write(`${JSON.stringify(entry.run(target, ...args), null, 2)}\n`);

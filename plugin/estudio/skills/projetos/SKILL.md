@@ -28,7 +28,7 @@ Run, with every path quoted, where `<node>` is `tools.node` from the computer ch
 
 One block per Projeto, in the order `estado` gives. Plain text, no JSON and no field names:
 
-- **The Projeto's name**, and one short note when it is not ready for Vídeos: `kit: "aguardando-aprovacao"` → "Kit de marca esperando sua aprovação"; `kit: "pendente"` or `briefing: "incompleto"` → "entrevista não terminada"; `kit: "invalido"` → "Kit com um problema para eu corrigir".
+- **The Projeto's name** and its kind in her words (`tipo`: "gravado" or "narrado, sem gravação sua"), and one short note when it is not ready for Vídeos: `kit: "aguardando-aprovacao"` → "Kit de marca esperando sua aprovação"; `kit: "pendente"` or `briefing: "incompleto"` → "entrevista não terminada"; `kit: "invalido"` → "Kit com um problema para eu corrigir".
 - **Each Vídeo on one line**: its name, its Status in her words, and the Rodada when there is one ("Revisão, rodada 2"). Group them: first the Vídeos that wait for her (`waitingForCriadora: true`), then the ones in progress, then the finished ones (`Entregue`, `Arquivado`). When a Projeto has many finished Vídeos, name only three and say how many more there are.
 - **A Projeto with no Vídeo** gets "nenhum vídeo ainda".
 
