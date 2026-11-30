@@ -175,6 +175,14 @@ for (const prompt of [
   });
 }
 
+test('a prompt refused as a document names the words that read as one, so the prompt can be rephrased', async () => {
+  const { result } = await generateWith({ prompt: 'The front page of a newspaper announcing the flood' });
+
+  assert.equal(refusalOf(result).reason, 'forbidden');
+  assert.equal(result.structuredContent.matched, 'front page');
+  assert.match(refusalOf(result).message, /"front page"/);
+});
+
 test('a scene with no document in it is not mistaken for one', async () => {
   const { result } = await generateWith({ prompt: 'A fisherman mending a net on the dock at dawn', shows: 'scene' });
 

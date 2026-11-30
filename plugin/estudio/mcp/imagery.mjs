@@ -47,7 +47,10 @@ export function drawablePrompt({ prompt, shows, style }) {
   if (typeof prompt !== 'string' || prompt.trim() === '') throw refuseInput('There is no prompt to draw.');
   if (!SHOWS.includes(shows) && !Object.hasOwn(FORBIDDEN, shows ?? '')) throw refuseInput(`Say what the image shows: one of ${SHOWS.join(', ')}.`);
   if (Object.hasOwn(FORBIDDEN, shows)) throw forbid(shows);
-  if (DOCUMENT_WORDS.test(prompt)) throw forbid('document');
+  const documentWords = DOCUMENT_WORDS.exec(prompt)?.[0];
+  if (documentWords) {
+    throw new Refusal('forbidden', `The prompt reads as a document ("${documentWords}"). ${FORBIDDEN.document}`, { matched: documentWords });
+  }
   const styleText = typeof style === 'string' ? style.trim() : '';
   return [prompt.trim(), styleText, NO_TEXT_CLAUSE].filter(Boolean).join(' ');
 }
