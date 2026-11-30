@@ -62,7 +62,6 @@ function fixture(files = {}) {
     'plugin/estudio/mcp/launch.sh': 'exec true\n',
     'plugin/estudio/mcp/server.mjs': 'export {};\n',
     'plugin/estudio/skills/estudio/SKILL.md': '---\nname: estudio\ndescription: Entry.\nmodel: claude-opus-5-5\neffort: medium\n---\nBody\n',
-    // Required by the check: the Social media, the Verificador de fatos and the bundled platform reference.
     'plugin/estudio/agents/social-media.md':
       '---\nname: social-media\nmodel: claude-sonnet-5-5\neffort: medium\ntools: Bash, Read, Write\ncolor: cyan\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/agents/verificador-de-fatos.md':
@@ -550,12 +549,6 @@ test('estudio installs from the local marketplace via the CLI, with its skills a
   assert.equal(installed.code, 0, installed.out);
 
   const details = claude(['plugin', 'details', 'estudio@studio'], env);
-  // The entry skill, the Perfil interview (/estudio:perfil), the Projeto interview (/estudio:novo-projeto),
-  // the Projeto list (/estudio:projetos), the Projeto edit (/estudio:editar-projeto), the new Vídeo
-  // (/estudio:novo-video), its Plano (plano) and its edit (edicao), plus the Assistente
-  // de edição, the Roteirista-estrategista, the Diretor de arte, the Editor de pré-corte, the Motion
-  // designer, the Finalizador, the Artista generativo and the Montador Higgsedit personas, and the three
-  // Críticos: QC técnico, Guardião da marca, Revisor de plataforma and Verificador de fatos.
   const skills = /Skills \(\d+\)([\s\S]*?)\n\s*Agents \(/.exec(details.out)?.[1] ?? '';
   for (const skill of ['estudio', 'perfil', 'novo-projeto', 'projetos', 'editar-projeto', 'novo-video', 'plano', 'edicao']) assert.match(skills, new RegExp(`\\b${skill}\\b`), details.out);
   for (const agent of ['assistente-de-edicao', 'roteirista-estrategista', 'diretor-de-arte', 'editor-de-pre-corte', 'motion-designer', 'finalizador', 'qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'verificador-de-fatos', 'artista-generativo', 'montador-higgsedit', 'social-media']) {
