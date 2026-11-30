@@ -45,6 +45,13 @@ export const lockOf = (dir) => {
   return isObject(record) && typeof record.aprovadoEm === 'string' ? record : null;
 };
 
+export function intactLock(dir) {
+  const lock = lockOf(dir);
+  if (!lock) return { reason: 'narracao-not-locked' };
+  const audio = videoPath(dir, NARRACAO_AUDIO);
+  return fs.existsSync(audio) && sha256Of(audio) === lock.sha256 ? { lock } : { reason: 'narracao-changed' };
+}
+
 export function narracaoStage(folder, projetoNome, videoNome, { changes = false, assembled = false } = {}) {
   const found = findVideo(folder, projetoNome, videoNome);
   if (found.refusal) return { refusal: found.refusal };

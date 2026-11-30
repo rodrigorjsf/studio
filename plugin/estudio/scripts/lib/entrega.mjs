@@ -24,16 +24,16 @@ import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
 const extension = (name) => path.extname(name).toLowerCase();
 const DELIVERABLE = new Set(['.mp4', '.mov']);
 
-function fileProblems(name, file, master, { ffmpeg, ffprobe, tipo }) {
+function fileProblems(name, file, reference, { ffmpeg, ffprobe, tipo }) {
   if (extension(name) === '.mp4') {
     const media = measure(ffmpeg, ffprobe, file);
     if (!media) return [`${name}: cannot be read as a video`];
-    return renderProblems(media, master, tipo).map(({ message }) => `${name}: ${message}`);
+    return renderProblems(media, reference, tipo).map(({ message }) => `${name}: ${message}`);
   }
   const media = probe(ffprobe, file);
   if (!media) return [`${name}: cannot be read as a video`];
   const problems = [];
-  const duration = durationProblem(media, master);
+  const duration = durationProblem(media, reference);
   if (duration) problems.push(`${name}: ${duration}`);
   if (media.faixasDeAudio > 0) {
     problems.push(`${name}: an overlay carries no audio (${media.faixasDeAudio} track${media.faixasDeAudio > 1 ? 's' : ''}); her voice is in the Master`);
@@ -69,9 +69,9 @@ export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
   if (arquivos.length === 0) return refuse('no-deliverable', { pasta });
   // Overlays finish an edit elsewhere; the Entrega itself is always a full MP4 with her voice.
   if (!arquivos.some((name) => extension(name) === '.mp4')) return refuse('no-main-video', { pasta, arquivos });
-  const { reference: master, refusal: noReference } = referenceOf(ffmpeg, ffprobe, dir, record, tipo);
+  const { reference, refusal: noReference } = referenceOf(ffmpeg, ffprobe, dir, record, tipo);
   if (noReference) return refuse(noReference.reason, noReference);
-  const problemas = arquivos.flatMap((name) => fileProblems(name, path.join(pasta, name), master, { ffmpeg, ffprobe, tipo }));
+  const problemas = arquivos.flatMap((name) => fileProblems(name, path.join(pasta, name), reference, { ffmpeg, ffprobe, tipo }));
   if (problemas.length > 0) return refuse('not-ready', { problemas });
   const proof = provaProblem(dir, ENTREGA, arquivos.filter((name) => extension(name) === '.mp4'));
   if (proof.reason) return refuse(proof.reason, proof);

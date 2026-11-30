@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { mixedAudioProblem } from './audio-narrado.mjs';
+import { narradoBuildStage } from './construcao-narrado.mjs';
 import { nfc } from './estado.mjs';
 import { NARRADO_FPS, ONE_FRAME } from './plano-narrado.mjs';
 import {
@@ -13,9 +14,7 @@ import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { plano } from './plano.mjs';
 import { works } from './programa.mjs';
 import { roundMs } from './qc.mjs';
-import { BUILDING } from './revisao.mjs';
-import { isObject, parseJsonObject, readJson } from './valores.mjs';
-import { findVideo, readVideoRecord } from './video.mjs';
+import { isObject, parseSingleInput, readJson } from './valores.mjs';
 
 export const COMPOSITION = 'NarradoLongo';
 export const FRAMES_PER_PART = 9000;
@@ -31,14 +30,10 @@ const partName = (number, digits) => `parte-${String(number).padStart(digits, '0
 const framesOf = (seconds) => Math.round(seconds * NARRADO_FPS);
 
 function buildContext(folder, projetoNome, videoNome) {
-  const found = findVideo(folder, projetoNome, videoNome);
-  if (found.refusal) return { refusal: found.refusal };
-  const { projeto, video, dir, tipo } = found;
+  const stage = narradoBuildStage(folder, projetoNome, videoNome);
+  if (stage.refusal) return { refusal: stage.refusal };
+  const { projeto, video, dir } = stage;
   const refuse = (reason, extra = {}) => ({ refusal: { reason, projeto, video, ...extra } });
-  if (tipo !== 'narrado') return refuse('not-narrado');
-  const { record, refusal } = readVideoRecord(found);
-  if (refusal) return { refusal };
-  if (!BUILDING.has(nfc(record.status ?? ''))) return refuse('not-building', { status: record.status ?? null });
   const checked = plano(folder, projetoNome, videoNome);
   if (!checked.checked) return refuse(checked.reason);
   const document = readJson(videoPath(dir, PLANO));
@@ -47,7 +42,9 @@ function buildContext(folder, projetoNome, videoNome) {
   const lock = lockOf(dir);
   const mixProblem = mixedAudioProblem(dir, lock);
   if (mixProblem) return refuse(mixProblem);
-  return { projeto, video, dir, document, lock, folder, projetoNome };
+  return {
+    projeto, video, dir, document, lock, folder, projetoNome,
+  };
 }
 
 function assetProblems({ dir, document, video, folder, projetoNome }) {
@@ -81,12 +78,11 @@ function partsPlan(totalFrames, framesPerPart) {
 
 function framesPerPartOf(requestText) {
   if (requestText === undefined) return { framesPerPart: FRAMES_PER_PART };
-  const { value, problem } = parseJsonObject(requestText, 'quadrosPorParte');
-  const invalid = (message) => ({ refusal: { reason: 'invalid-request', message } });
-  if (problem) return invalid(problem);
-  const unknown = Object.keys(value).find((key) => key !== 'quadrosPorParte');
-  if (unknown) return invalid(`${unknown} is not an input of the plan (quadrosPorParte)`);
-  if ('quadrosPorParte' in value && !(Number.isInteger(value.quadrosPorParte) && value.quadrosPorParte > 0)) return invalid('quadrosPorParte must be a whole number above 0');
+  const { value, problem } = parseSingleInput(requestText, 'quadrosPorParte', {
+    of: 'the plan',
+    problemOf: (frames) => (Number.isInteger(frames) && frames > 0 ? null : 'quadrosPorParte must be a whole number above 0'),
+  });
+  if (problem) return { refusal: { reason: 'invalid-request', message: problem } };
   return { framesPerPart: value.quadrosPorParte ?? FRAMES_PER_PART };
 }
 

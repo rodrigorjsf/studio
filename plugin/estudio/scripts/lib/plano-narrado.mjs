@@ -1,9 +1,7 @@
-import fs from 'node:fs';
-import { sha256Of } from '../../mcp/file-hash.mjs';
 import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
-import { NARRACAO_AUDIO, PALAVRAS } from './layout.mjs';
+import { PALAVRAS } from './layout.mjs';
 import { MEDIA_CATALOGUE } from './licencas.mjs';
-import { lockOf, videoPath } from './narracao-estagio.mjs';
+import { intactLock, videoPath } from './narracao-estagio.mjs';
 import { isText, readJson } from './valores.mjs';
 
 export const NARRADO_SCENES = ['arquivo', 'ia', 'cartao'];
@@ -18,11 +16,10 @@ const round = (value, places = 2) => Math.round(value * 10 ** places) / 10 ** pl
 const isInsideVideo = (value) => typeof value === 'string' && value.trim() !== ''
   && !value.startsWith('/') && !value.includes('\\') && !value.split('/').includes('..');
 
-export function narradoReference(dir) {
-  const lock = lockOf(dir);
-  if (!lock || !isNumber(lock.duracaoSeg) || lock.duracaoSeg <= 0) return { reason: 'narracao-not-locked' };
-  const audio = videoPath(dir, NARRACAO_AUDIO);
-  if (!fs.existsSync(audio) || sha256Of(audio) !== lock.sha256) return { reason: 'narracao-changed' };
+export function narradoShotReference(dir) {
+  const { lock, reason } = intactLock(dir);
+  if (reason) return { reason };
+  if (!isNumber(lock.duracaoSeg) || lock.duracaoSeg <= 0) return { reason: 'narracao-not-locked' };
   const palavras = readJson(videoPath(dir, PALAVRAS));
   if (!Array.isArray(palavras) || palavras.length === 0) return { reason: 'ingest-incomplete' };
   return { palavras, duracao: lock.duracaoSeg };

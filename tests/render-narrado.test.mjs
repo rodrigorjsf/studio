@@ -224,3 +224,13 @@ test('a whole Narrado build, cards and photos rendered in one chunk, passes the 
   assert.equal(judged.medidas.render.largura, 1920);
   assert.equal(judged.medidas.render.fps, 30);
 });
+
+test('a chunk size that is not a whole number above 0, or another input, is refused before anything is planned', needsFfmpeg, () => {
+  const prepared = fixture();
+  mix(prepared.dir);
+  const refused = (input) => run('partes-do-render', prepared.dir, PROJETO, VIDEO, input).out;
+  assert.deepEqual([refused('{"quadrosPorParte": 0}').reason, refused('{"quadrosPorParte": 0}').message], ['invalid-request', 'quadrosPorParte must be a whole number above 0']);
+  assert.equal(refused('{"quadrosPorParte": 1.5}').reason, 'invalid-request');
+  assert.equal(refused('{"partes": 2}').message, 'partes is not an input of the plan (quadrosPorParte)');
+  assert.equal(fs.existsSync(inVideo(prepared.video, 'construcao/partes.json')), false);
+});

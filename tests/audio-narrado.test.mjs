@@ -120,3 +120,13 @@ test('a missing ffmpeg is refused, never answered with a file', () => {
   assert.equal(out.mixed, false);
   assert.equal(out.reason, 'no-ffmpeg');
 });
+
+test('a request that is not a recorded track path, or names another input, is refused with the field to fix', needsFfmpeg, () => {
+  const { dir } = construindo();
+  const wrongType = mix(dir, '{"musica": 3}');
+  assert.deepEqual([wrongType.reason, wrongType.message], ['invalid-request', 'musica must be the path of a recorded track, as `escolher-musica` gives it']);
+  const other = mix(dir, '{"volume": 3}');
+  assert.deepEqual([other.reason, other.message], ['invalid-request', 'volume is not an input of the mix (musica)']);
+  assert.equal(mix(dir, 'não é JSON').reason, 'invalid-request');
+  assert.equal(fs.existsSync(mixedFile(dir)), false);
+});

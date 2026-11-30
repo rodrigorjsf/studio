@@ -110,21 +110,21 @@ export const formatStretch = (s) => `${s.inicio}–${s.fim} s`;
 
 // Why a file does not last as long as the Master, within one frame of the file itself plus a
 // millisecond for the rounding of the timestamps; null when it does.
-export function durationProblem(media, master, source = 'the Master') {
-  if (Math.abs(media.duracao - master.duracao) <= 1 / media.fps + 0.001) return null;
-  return `lasts ${roundMs(media.duracao)} s, ${source} ${roundMs(master.duracao)} s (more than one frame apart)`;
+export function durationProblem(media, reference, source = 'the Master') {
+  if (Math.abs(media.duracao - reference.duracao) <= 1 / media.fps + 0.001) return null;
+  return `lasts ${roundMs(media.duracao)} s, ${source} ${roundMs(reference.duracao)} s (more than one frame apart)`;
 }
 
 const WORDING = {
   gravado: {
-    source: 'the Master', reference: 'the Master', voice: 'her original audio', playedOnce: 'her voice must play once, as recorded', exception: ', where the Master does not',
+    source: 'the Master', loudnessAgainst: 'the Master', voice: 'her original audio', playedOnce: 'her voice must play once, as recorded', exception: ', where the Master does not',
   },
   narrado: {
-    source: 'the Narração', reference: 'the Kit target', voice: 'the Narração', playedOnce: 'the Narração and its music bed must play once, mixed to the Kit target', exception: '',
+    source: 'the Narração', loudnessAgainst: 'the Kit target', voice: 'the Narração', playedOnce: 'the Narração and its music bed must play once, mixed to the Kit target', exception: '',
   },
 };
 
-function narradoReference(dir) {
+function narradoQcReference(dir) {
   const lock = lockOf(dir);
   if (!lock) return { refusal: { reason: 'narracao-not-locked' } };
   return {
@@ -136,18 +136,18 @@ function narradoReference(dir) {
 }
 
 export function referenceOf(ffmpeg, ffprobe, dir, record, tipo) {
-  if (tipo === 'narrado') return narradoReference(dir);
+  if (tipo === 'narrado') return narradoQcReference(dir);
   const masterFile = typeof record.master === 'string' ? path.join(dir, ...record.master.split('/')) : null;
   const master = masterFile && measure(ffmpeg, ffprobe, masterFile);
   return master ? { reference: master, name: record.master } : { refusal: { reason: 'probe-failed', master: record.master ?? null } };
 }
 
 // The reasons one measured render fails against the measured Master: [{check, message}].
-export function renderProblems(render, master, tipo = 'gravado') {
+export function renderProblems(render, reference, tipo = 'gravado') {
   const wording = WORDING[tipo];
   const problems = [];
   const fail = (check, message) => problems.push({ check, message });
-  const duration = durationProblem(render, master, wording.source);
+  const duration = durationProblem(render, reference, wording.source);
   if (duration) fail('duration', duration);
   if (!CANVASES.includes(`${render.largura}x${render.altura}`)) {
     fail('resolution', `is ${render.largura}×${render.altura}; a Formato's canvas is 1080×1920 (9:16), 1920×1080 (16:9) or 1080×1080 (1:1)`);
@@ -157,18 +157,18 @@ export function renderProblems(render, master, tipo = 'gravado') {
   }
   if (render.faixasDeAudio !== 1) {
     fail('audio-tracks', `has ${render.faixasDeAudio} audio tracks; ${wording.voice} must play exactly once`);
-  } else if (master.faixasDeAudio > 0) {
-    const [heard, recorded] = [render.loudnessIntegrado, master.loudnessIntegrado];
+  } else if (reference.faixasDeAudio > 0) {
+    const [heard, recorded] = [render.loudnessIntegrado, reference.loudnessIntegrado];
     // Silence on both sides is her recording as it is; silence on one side only is a fault.
     const same = heard === null || recorded === null ? heard === recorded : Math.abs(heard - recorded) <= LOUDNESS_TOLERANCE_LU;
     if (!same) {
-      fail('loudness', `measures ${render.loudnessIntegrado ?? 'silence'} LUFS, ${wording.reference} ${master.loudnessIntegrado ?? 'silence'} LUFS (more than ${LOUDNESS_TOLERANCE_LU} LU apart): ${wording.playedOnce}`);
+      fail('loudness', `measures ${render.loudnessIntegrado ?? 'silence'} LUFS, ${wording.loudnessAgainst} ${reference.loudnessIntegrado ?? 'silence'} LUFS (more than ${LOUDNESS_TOLERANCE_LU} LU apart): ${wording.playedOnce}`);
     }
   }
-  const pretos = render.pretos.filter((s) => !master.pretos.some((m) => overlaps(s, m)));
+  const pretos = render.pretos.filter((s) => !reference.pretos.some((m) => overlaps(s, m)));
   if (pretos.length > 0) fail('black-frames', `turns black at ${pretos.map(formatStretch).join(', ')}${wording.exception}`);
   const congelados = render.congelados
-    .filter((s) => !master.congelados.some((m) => overlaps(s, m)))
+    .filter((s) => !reference.congelados.some((m) => overlaps(s, m)))
     .filter((s) => !render.pretos.some((p) => overlaps(s, p)));
   if (congelados.length > 0) fail('frozen-frames', `stands still at ${congelados.map(formatStretch).join(', ')}${wording.exception}`);
   return problems;
@@ -187,19 +187,19 @@ export function qc(folder, projetoNome, videoNome, renderPath, ffmpeg, ffprobe) 
   if (unreadable) return refuse(unreadable.reason, { message: unreadable.message });
   const renderFile = path.resolve(dir, renderPath);
   if (!fs.existsSync(renderFile)) return refuse('no-render', { render: renderFile });
-  const { reference: master, name: masterName, refusal: noReference } = referenceOf(ffmpeg, ffprobe, dir, record, tipo);
+  const { reference, name: referenceName, refusal: noReference } = referenceOf(ffmpeg, ffprobe, dir, record, tipo);
   if (noReference) return refuse(noReference.reason, noReference);
   const medido = measure(ffmpeg, ffprobe, renderFile);
   if (!medido) return refuse('probe-failed', { render: renderFile });
-  const problemas = renderProblems(medido, master, tipo);
+  const problemas = renderProblems(medido, reference, tipo);
   return {
     passed: problemas.length === 0,
     projeto,
     video,
     render: nfc(renderFile),
-    master: masterName,
+    master: referenceName,
     problemas,
-    medidas: { render: medido, master },
+    medidas: { render: medido, master: reference },
     verificacaoManual: [PHOTOSENSITIVITY],
   };
 }

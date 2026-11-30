@@ -48,6 +48,15 @@ export function parseJsonObject(text, shape) {
   return { value };
 }
 
+export function parseSingleInput(text, key, { of, problemOf }) {
+  const { value, problem } = parseJsonObject(text, key);
+  if (problem) return { problem };
+  const unknown = Object.keys(value).find((name) => name !== key);
+  if (unknown) return { problem: `${unknown} is not an input of ${of} (${key})` };
+  const message = key in value ? problemOf(value[key]) : null;
+  return message ? { problem: message } : { value };
+}
+
 export const foldedText = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 export const normalizedWords = (text) => foldedText(text).match(/[\p{L}\p{N}]+/gu) ?? [];

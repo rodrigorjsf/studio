@@ -36,7 +36,7 @@ import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
 import { boxProblem } from './ingest.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { PALAVRAS, PLANO, PRINTS, VIDEO_DOC, ZONA_DO_ROSTO } from './layout.mjs';
-import { narradoProblems, narradoReference } from './plano-narrado.mjs';
+import { narradoProblems, narradoShotReference } from './plano-narrado.mjs';
 import { notionLevels } from './notion.mjs';
 import { findVideo, kitGaps, registrarVideo } from './video.mjs';
 import { readJson } from './valores.mjs';
@@ -178,7 +178,7 @@ export function plano(folder, projetoNome, videoNome) {
   const data = readJson(planoFile);
   if (data === null || typeof data !== 'object' || Array.isArray(data)) return { checked: false, reason: 'invalid-plano', projeto, video };
   const narrado = tipo === 'narrado';
-  const reference = narrado ? narradoReference(dir) : recordedReference(dir);
+  const reference = narrado ? narradoShotReference(dir) : recordedReference(dir);
   if (reference.reason) return { checked: false, reason: reference.reason, projeto, video };
 
   // The Vídeo follows its own Kit (its Kit snapshot) when it has one, else the Projeto's.

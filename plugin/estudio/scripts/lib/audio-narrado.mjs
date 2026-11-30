@@ -2,19 +2,18 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
+import { narradoBuildStage } from './construcao-narrado.mjs';
 import { nfc } from './estado.mjs';
 import { kitOfVideo, loudnessTargetOf } from './kit.mjs';
 import {
   AUDIO_MIXADO, AUDIO_MIXADO_REGISTRO, CONSTRUCAO, NARRACAO_AUDIO,
 } from './layout.mjs';
 import { addPlacement, openProjeto } from './licencas.mjs';
-import { lockOf, videoPath } from './narracao-estagio.mjs';
+import { intactLock, videoPath } from './narracao-estagio.mjs';
 import { ONE_FRAME } from './plano-narrado.mjs';
 import { works } from './programa.mjs';
 import { roundMs, summaryLevel } from './qc.mjs';
-import { BUILDING } from './revisao.mjs';
-import { nowOf, parseJsonObject, readJson } from './valores.mjs';
-import { findVideo, readVideoRecord } from './video.mjs';
+import { nowOf, parseSingleInput, readJson } from './valores.mjs';
 
 export const MIX_SAMPLE_RATE = 48000;
 const TRUE_PEAK_DB = -1;
@@ -90,14 +89,11 @@ function musicOf(context, request) {
 
 function parseRequest(text) {
   if (text === undefined) return { request: {} };
-  const { value, problem } = parseJsonObject(text, 'musica');
-  if (problem) return { refusal: { reason: 'invalid-request', message: problem } };
-  const unknown = Object.keys(value).find((key) => key !== 'musica');
-  if (unknown) return { refusal: { reason: 'invalid-request', message: `${unknown} is not an input of the mix (musica)` } };
-  if ('musica' in value && (typeof value.musica !== 'string' || value.musica.trim() === '')) {
-    return { refusal: { reason: 'invalid-request', message: 'musica must be the path of a recorded track, as `escolher-musica` gives it' } };
-  }
-  return { request: value };
+  const { value, problem } = parseSingleInput(text, 'musica', {
+    of: 'the mix',
+    problemOf: (musica) => (typeof musica === 'string' && musica.trim() !== '' ? null : 'musica must be the path of a recorded track, as `escolher-musica` gives it'),
+  });
+  return problem ? { refusal: { reason: 'invalid-request', message: problem } } : { request: value };
 }
 
 export function mixedAudioProblem(dir, lock) {
@@ -107,19 +103,58 @@ export function mixedAudioProblem(dir, lock) {
   return current ? null : 'stale-mix';
 }
 
-export function mixarAudio(folder, projetoNome, videoNome, ffmpeg, ffprobe, requestText) {
-  const found = findVideo(folder, projetoNome, videoNome);
-  if (found.refusal) return { mixed: false, ...found.refusal };
-  const { projeto, video, dir, tipo } = found;
-  const refuse = (reason, extra = {}) => ({ mixed: false, reason, projeto, video, ...extra });
-  if (tipo !== 'narrado') return refuse('not-narrado');
-  const { record, refusal: unreadable } = readVideoRecord(found);
-  if (unreadable) return refuse(unreadable.reason, { message: unreadable.message });
-  if (!BUILDING.has(nfc(record.status ?? ''))) return refuse('not-building', { status: record.status ?? null });
-  const lock = lockOf(dir);
-  if (!lock) return refuse('narracao-not-locked');
+function produceMix({
+  ffmpeg, ffprobe, dir, lock, music, target,
+}) {
+  fs.mkdirSync(videoPath(dir, CONSTRUCAO), { recursive: true });
+  const raw = videoPath(dir, RAW_MIX);
+  const output = videoPath(dir, AUDIO_MIXADO);
+  const failed = (reason, extra = {}) => {
+    fs.rmSync(raw, { force: true });
+    fs.rmSync(output, { force: true });
+    return { failure: { reason, extra } };
+  };
   const narration = videoPath(dir, NARRACAO_AUDIO);
-  if (!fs.existsSync(narration) || sha256Of(narration) !== lock.sha256) return refuse('narracao-changed');
+  if (renderRawMix({
+    ffmpeg, narration, music: music?.file ?? null, seconds: lock.duracaoSeg, raw,
+  }).status !== 0) return failed('mix-failed');
+  const measured = measureLoudnorm(ffmpeg, raw, target);
+  if (!measured) return failed('silent-mix');
+  if (normalise({
+    ffmpeg, raw, target, measured, output,
+  }).status !== 0) return failed('mix-failed');
+  fs.rmSync(raw, { force: true });
+
+  const duracaoSeg = durationOf(ffprobe, output);
+  if (duracaoSeg === null || Math.abs(duracaoSeg - lock.duracaoSeg) > ONE_FRAME) return failed('duration-off', { duracaoSeg, narracao: lock.duracaoSeg });
+  const level = measureMix(ffmpeg, output);
+  if (!level || level.integrado === null || Math.abs(level.integrado - target) > LOUDNESS_TOLERANCE_LU) {
+    return failed('loudness-off-target', { alvo: target, medido: level?.integrado ?? null });
+  }
+  return { duracaoSeg, level, output };
+}
+
+function recordMix({
+  dir, lock, music, target, duracaoSeg, output,
+}) {
+  fs.writeFileSync(videoPath(dir, AUDIO_MIXADO_REGISTRO), `${JSON.stringify({
+    schemaVersion: 1,
+    geradoEm: nowOf().toISOString(),
+    narracaoSha256: lock.sha256,
+    arquivoSha256: sha256Of(output),
+    duracaoSeg: roundMs(duracaoSeg),
+    alvoLufs: target,
+    musica: music ? { id: music.entry.id, sha256: music.entry.hash } : null,
+  }, null, 2)}\n`);
+}
+
+export function mixarAudio(folder, projetoNome, videoNome, ffmpeg, ffprobe, requestText) {
+  const stage = narradoBuildStage(folder, projetoNome, videoNome);
+  if (stage.refusal) return { mixed: false, ...stage.refusal };
+  const { projeto, video, dir } = stage;
+  const refuse = (reason, extra = {}) => ({ mixed: false, reason, projeto, video, ...extra });
+  const { lock, reason: lockProblem } = intactLock(dir);
+  if (lockProblem) return refuse(lockProblem);
   if (!works(ffmpeg, '-version') || !works(ffprobe, '-version')) return refuse('no-ffmpeg');
   const { request, refusal: invalid } = parseRequest(requestText);
   if (invalid) return refuse(invalid.reason, { message: invalid.message });
@@ -132,44 +167,21 @@ export function mixarAudio(folder, projetoNome, videoNome, ffmpeg, ffprobe, requ
   if (missing) return refuse(missing.reason, missing);
 
   const target = loudnessTargetOf(kit);
-  fs.mkdirSync(videoPath(dir, CONSTRUCAO), { recursive: true });
-  const raw = videoPath(dir, RAW_MIX);
-  const output = videoPath(dir, AUDIO_MIXADO);
-  const discardRaw = () => fs.rmSync(raw, { force: true });
-  const failed = (reason, extra = {}) => {
-    discardRaw();
-    fs.rmSync(output, { force: true });
-    return refuse(reason, extra);
-  };
-  if (renderRawMix({ ffmpeg, narration, music: music?.file ?? null, seconds: lock.duracaoSeg, raw }).status !== 0) return failed('mix-failed');
-  const measured = measureLoudnorm(ffmpeg, raw, target);
-  if (!measured) return failed('silent-mix');
-  if (normalise({ ffmpeg, raw, target, measured, output }).status !== 0) return failed('mix-failed');
-  discardRaw();
-
-  const duracaoSeg = durationOf(ffprobe, output);
-  if (duracaoSeg === null || Math.abs(duracaoSeg - lock.duracaoSeg) > ONE_FRAME) return failed('duration-off', { duracaoSeg, narracao: lock.duracaoSeg });
-  const level = measureMix(ffmpeg, output);
-  if (!level || level.integrado === null || Math.abs(level.integrado - target) > LOUDNESS_TOLERANCE_LU) {
-    return failed('loudness-off-target', { alvo: target, medido: level?.integrado ?? null });
-  }
-  fs.writeFileSync(videoPath(dir, AUDIO_MIXADO_REGISTRO), `${JSON.stringify({
-    schemaVersion: 1,
-    geradoEm: nowOf().toISOString(),
-    narracaoSha256: lock.sha256,
-    arquivoSha256: sha256Of(output),
-    duracaoSeg: roundMs(duracaoSeg),
-    alvoLufs: target,
-    musica: music ? { id: music.entry.id, sha256: music.entry.hash } : null,
-  }, null, 2)}\n`);
+  const made = produceMix({
+    ffmpeg, ffprobe, dir, lock, music, target,
+  });
+  if (made.failure) return refuse(made.failure.reason, made.failure.extra);
+  recordMix({
+    dir, lock, music, target, duracaoSeg: made.duracaoSeg, output: made.output,
+  });
   if (music) addPlacement(context, music.entry.id, video, MUSIC_PLACEMENT);
   return {
     mixed: true,
     projeto,
     video,
     arquivo: AUDIO_MIXADO,
-    duracaoSeg: roundMs(duracaoSeg),
-    loudness: { alvo: target, medido: level.integrado, truePeak: level.truePeak },
+    duracaoSeg: roundMs(made.duracaoSeg),
+    loudness: { alvo: target, medido: made.level.integrado, truePeak: made.level.truePeak },
     musica: music ? { id: music.entry.id, arquivo: music.entry.arquivo } : null,
   };
 }
