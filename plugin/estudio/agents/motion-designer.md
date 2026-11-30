@@ -74,7 +74,7 @@ Look at every still: her face free (eyes, mouth, outline), text inside the Área
 The QC técnico checks every version before she sees its stills, on the whole edit. Render it in full into `<versao>`, in the Kit's Formato (`9x16` unless the Kit says otherwise), with no `--frames` and no speed change:
 
 ```bash
-cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "<versao>/<nome do vídeo> <formato>.mp4" --codec=h264 --crf=17
+cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "<versao>/<nome do vídeo> <formato>.mp4" --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M
 ```
 
 ## Ajustes: her notes

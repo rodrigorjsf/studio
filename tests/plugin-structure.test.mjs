@@ -676,6 +676,26 @@ test('a service key name inside the local server\'s folder, or a longer word tha
   assert.equal(code, 0);
 });
 
+const HARDWARE_FRIENDLY_RENDER = '"<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "out.mp4" --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M\n';
+
+for (const [label, rel, text] of [
+  ['a reference', 'plugin/estudio/skills/estudio/references/delivery.md', `# Delivery\n\n\`\`\`bash\n"<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "out.mp4" --codec=h264 --crf=17\n\`\`\`\n`],
+  ['a table row of a persona', 'plugin/estudio/agents/finalizador.md', `${persona({ name: 'finalizador', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read, Write', color: 'green' })}| The MP4 | \`"out.mp4" --codec=h264 --crf=17\` |\n`],
+  ['a script', 'plugin/estudio/scripts/entregar.sh', '#!/bin/sh\nremotion render src/index.ts Main out.mp4 --codec=h264 --crf 17\n'],
+]) {
+  test(`a delivery render instruction in ${label} that passes --crf is rejected`, () => {
+    assertRejected(fixture({ [rel]: text }), 'passes "--crf" to a render');
+  });
+}
+
+test('a delivery render that sets a video bitrate and allows hardware encoding passes', () => {
+  const { code, verdict } = check(fixture({
+    'plugin/estudio/skills/estudio/references/delivery.md': `# Delivery\n\n\`\`\`bash\n${HARDWARE_FRIENDLY_RENDER}\`\`\`\n`,
+  }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
 const serverHostsFixture = ({ source, hosts }) => fixture({
   'plugin/estudio/mcp/server.mjs': source,
   'plugin/estudio/hosts.json': hosts === null ? null : JSON.stringify({ hosts: hosts.map((host) => ({ host })) }),
@@ -736,4 +756,30 @@ test('the host list holds every service host the local server reaches, each back
     assert.ok(listed.has(host), `the list lacks ${host}`);
     assert.equal(listed.get(host).evidence, 'verified');
   }
+});
+
+test('an ffmpeg encode that sets -crf with a single dash is not a Remotion render and passes', () => {
+  const { code, verdict } = check(fixture({
+    'plugin/estudio/scripts/lib/encode.mjs': "export const args = ['-c:v', 'libx264', '-crf', '18'];\n",
+  }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
+const TEMPLATE_PACKAGE = 'plugin/estudio/template/package.json';
+const LICENSING_PAGE = 'https://www.remotion.dev/docs/license/pricing';
+const templatePackage = (description) => JSON.stringify({ name: 'estudio', version: '1.0.0', description });
+
+test('a template package that says it is built with Remotion and links the licensing page passes', () => {
+  const { code, verdict } = check(fixture({ [TEMPLATE_PACKAGE]: templatePackage(`Video studio. Built with Remotion, licensing: ${LICENSING_PAGE}`) }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
+test('a template package that does not say it is built with Remotion is rejected', () => {
+  assertRejected(fixture({ [TEMPLATE_PACKAGE]: templatePackage(`Video studio. Licensing: ${LICENSING_PAGE}`) }), 'template/package.json lacks the Remotion attribution');
+});
+
+test('a template package that names Remotion without the licensing page link is rejected', () => {
+  assertRejected(fixture({ [TEMPLATE_PACKAGE]: templatePackage('Video studio. Built with Remotion.') }), 'template/package.json lacks the Remotion attribution');
 });

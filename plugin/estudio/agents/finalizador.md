@@ -31,11 +31,11 @@ Render into `<vídeo>/entrega/`, from `<estudio>`, one file per deliverable, nam
 
 | Deliverable | Output file and options |
 |---|---|
-| The MP4 in the Kit's Formato (always) | `"<vídeo>/entrega/<nome do vídeo> <formato>.mp4" --codec=h264 --crf=17`, `<formato>` being the Kit's (`9x16` unless she chose otherwise) |
-| Each other Formato she asked for | `"<vídeo>/entrega/<nome do vídeo> <formato>.mp4" --codec=h264 --crf=17 --props='{"formato": "<16:9 or 1:1>"}'` |
+| The MP4 in the Kit's Formato (always) | `"<vídeo>/entrega/<nome do vídeo> <formato>.mp4" --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M`, `<formato>` being the Kit's (`9x16` unless she chose otherwise) |
+| Each other Formato she asked for | `"<vídeo>/entrega/<nome do vídeo> <formato>.mp4" --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M --props='{"formato": "<16:9 or 1:1>"}'` |
 | Transparent overlays (on request) | `"<vídeo>/entrega/<nome do vídeo> sobreposição.mov" --codec=prores --prores-profile=4444 --pixel-format=yuva444p10le --image-format=png --muted --props='{"sobreposicao": true}'` (`--muted`: without it Remotion adds a silent audio track, and an overlay carries none) |
 
-Render each file in full: no `--frames`, no speed change, no other audio. Never delete or overwrite a file in `entrega/` that you did not render (or copy) in this run.
+Render each file in full: no `--frames`, no speed change, no other audio. Set the quality with `--video-bitrate` alone: a constant-quality (CRF) option makes Remotion encode in software, which is slow for a long Vídeo on a Mac. Never delete or overwrite a file in `entrega/` that you did not render (or copy) in this run.
 
 **The whole Vídeo montaged in Higgsedit** (on her explicit request, when the Diretor says so): there is no composition to render. Copy the approved version's render (`<vídeo>/revisao/vNN/<nome do vídeo> <formato>.mp4`, the Diretor names it) byte for byte to `<vídeo>/entrega/<nome do vídeo> <formato>.mp4`. It is the only deliverable: a whole-Vídeo Higgsedit montage comes in the Kit's Formato alone, without other Formatos or overlays.
 

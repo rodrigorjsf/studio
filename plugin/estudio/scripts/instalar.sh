@@ -46,12 +46,10 @@ mkdir -p "$DATA_DIR" && DATA_DIR=$(cd "$DATA_DIR" && pwd) || { echo "uso: pasta 
 # the list the Diretor hands the Criadora when her cloud workspace blocks a download. Add a
 # host there when a URL here gains one.
 # Node, uv and Python are pinned: a re-run months later installs the same, tested programs.
-# ffmpeg follows its 9.0 release branch (BtbN rebuilds it; martin-riedl on macOS serves its
-# latest release), because neither host keeps a fixed per-version download link.
 NODE_VERSION=v22.23.3
 UV_VERSION=0.12.21
 PYTHON_VERSION=3.12
-FFMPEG_BRANCH=9.0 # BtbN release branch n9.0 (Linux)
+FFMPEG_BRANCH=9.1
 
 case "$(uname -m)" in
   arm64 | aarch64) ARM=1 ;;

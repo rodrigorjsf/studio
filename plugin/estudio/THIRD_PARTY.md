@@ -62,7 +62,7 @@ SOFTWARE.
 | | |
 |---|---|
 | Upstream | https://github.com/remotion-dev/remotion, `packages/skills/skills/remotion/` (`SKILL.md` and `rules/*.md`) |
-| Pinned | tag `v4.0.451`, commit `a06ca6db658a5d14de2a15c491c8cce546c4ed1d` (the Remotion version the Estúdio template pins) |
+| Pinned | tag `v4.0.451`, commit `a06ca6db658a5d14de2a15c491c8cce546c4ed1d` (the Remotion version the Estúdio template pinned when the rules were distilled; the template now pins a newer one, see `template/package.json`, and the rules were not re-checked against it) |
 | License | Remotion License, https://github.com/remotion-dev/remotion/blob/main/LICENSE.md |
 | In this plugin | `skills/estudio/references/remotion/*.md` |
 
@@ -70,6 +70,8 @@ SOFTWARE.
 upstream rule it names, checked against the Remotion 4.0.451 type definitions, and links the
 matching page of https://www.remotion.dev/docs/. Only topics a talking-head edit uses were kept; 3D,
 maps, Lottie, Tailwind, voiceover, SaaS and Lambda were left out.
+
+**Attribution.** The Remotion terms ask a project built on Remotion that a user can download to say so and to link the licensing page. The Estúdio template says "Built with Remotion" and links https://www.remotion.dev/docs/license/pricing in the `description` of `template/package.json`, which `criar` copies into every Estúdio; the repository's structure check fails without it.
 
 **License note.** The Remotion License lets eligible users use and modify Remotion for their own use
 and forbids selling derivatives, but it does not clearly grant redistribution of copies of its files

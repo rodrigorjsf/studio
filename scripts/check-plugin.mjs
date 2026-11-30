@@ -73,6 +73,7 @@ function checkPlugin(dir, expectedName, errors) {
   checkPlatformReference(dir, expectedName, errors);
   checkNotionServers(dir, manifest, expectedName, errors);
   checkPreparacaoHosts(dir, expectedName, errors);
+  checkRemotionAttribution(dir, expectedName, errors);
 }
 
 // The bundled platform reference of the Texto do post (spec #39, ADR 0008): every rule keeps its
@@ -115,6 +116,27 @@ const HIGGSFIELD_KEY_PATH = /\bHF_(?:API_)?(?:KEY|SECRET)\b|\bhf_api\.py\b/;
 function checkHiggsfieldKeyPath(file, rel, pluginName, errors) {
   const found = HIGGSFIELD_KEY_PATH.exec(fs.readFileSync(file, 'utf8'));
   if (found) errors.push(`${pluginName}: ${rel} names the Higgsfield API-key path ("${found[0]}"); Higgsfield is reached only through her connector`);
+}
+
+const REMOTION_CRF_FLAG = /(?<![\w-])--crf\b/;
+
+function checkRenderWithoutCrf(file, rel, pluginName, errors) {
+  if (REMOTION_CRF_FLAG.test(fs.readFileSync(file, 'utf8'))) {
+    errors.push(`${pluginName}: ${rel} passes "--crf" to a render, which silently disables hardware encoding on a Mac; set a video bitrate instead`);
+  }
+}
+
+const REMOTION_LICENSING_PAGE = 'https://www.remotion.dev/docs/license/pricing';
+
+function checkRemotionAttribution(dir, pluginName, errors) {
+  const file = path.join(dir, 'template', 'package.json');
+  if (!fs.existsSync(file)) return;
+  const manifest = readJson(file, errors, `${pluginName}: template/package.json`);
+  if (!manifest) return;
+  const description = String(manifest.description ?? '');
+  if (!/built with remotion/i.test(description) || !description.includes(REMOTION_LICENSING_PAGE)) {
+    errors.push(`${pluginName}: template/package.json lacks the Remotion attribution ("Built with Remotion" and a link to ${REMOTION_LICENSING_PAGE} in its description)`);
+  }
 }
 
 // The package describes the plugin, not the upstream repo it was forked from (ticket #18): the
@@ -321,6 +343,7 @@ function checkPackageContents(dir, pluginName, errors, serviceKeyNames) {
         if (TEXT_FILE.test(entry.name)) {
           checkNotionTools(full, relPath, pluginName, errors);
           checkHiggsfieldKeyPath(full, relPath, pluginName, errors);
+          checkRenderWithoutCrf(full, relPath, pluginName, errors);
           checkUpstreamLeftovers(full, relPath, pluginName, errors);
           if (relPath !== MANIFEST_FILE && !relPath.startsWith(`${SERVER_DIR}/`)) {
             checkServiceKeyNames(full, relPath, serviceKeyNames, pluginName, errors);

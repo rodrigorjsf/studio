@@ -41,12 +41,10 @@ if ($Step -notin @('node', 'ffmpeg', 'python', 'modelo', 'remotion', 'tudo') -or
 # the list the Diretor hands the Criadora when her cloud workspace blocks a download. Add a
 # host there when a URL here gains one.
 # Node, uv and Python are pinned: a re-run months later installs the same, tested programs.
-# ffmpeg follows its 9.0 release branch (BtbN rebuilds it; martin-riedl on macOS serves its
-# latest release), because neither host keeps a fixed per-version download link.
 $NodeVersion = 'v22.23.3'
 $UvVersion = '0.12.21'
 $PythonVersion = '3.12'
-$FfmpegBranch = '9.0' # BtbN release branch n9.0
+$FfmpegBranch = '9.1'
 $Arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'
 
 $Tmp = Join-Path $DataDir 'tmp'

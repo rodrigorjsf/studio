@@ -80,7 +80,7 @@ The [edicao skill](../../edicao/SKILL.md): the Motion designer builds the Vídeo
 The Finalizador renders into `entrega/`:
 
 - **Final MP4:**
-  `npx remotion render src/index.ts <Composicao> "<vídeo>/entrega/<nome> 9x16.mp4" --codec=h264 --crf=17`
+  `npx remotion render src/index.ts <Composicao> "<vídeo>/entrega/<nome> 9x16.mp4" --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M`
 - **Transparent overlay** (on request):
   `npx remotion render src/index.ts <Composicao> "<vídeo>/entrega/<nome> sobreposição.mov" --props='{"sobreposicao": true}' --image-format=png --pixel-format=yuva444p10le --codec=prores --prores-profile=4444 --muted` (`--muted`: without it Remotion adds a silent audio track, and an overlay carries none)
 - **Validation:** the `qc` command on each MP4 (duration equal to the Master's ±1 frame, a Formato's canvas, 30 fps, a single audio track, loudness equal to the Master's with integrated loudness and true peak reported, no black or frozen stretch the Master does not have; photosensitivity flagged for a person to check), then `entregar`, which runs the same checks on every MP4 and, on an overlay, the duration and no audio track. A failed QC blocks the Entrega.

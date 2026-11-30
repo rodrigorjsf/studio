@@ -97,10 +97,12 @@ Higgsedit, Higgsfield's own cloud editor, is **not** used to assemble the edit, 
 | Isolated object | `nano_banana_pro`, 1:1 | 2 cr | then remove the background |
 | Variation of the same scene | `nano_banana_pro` + `image_references` = generation id | 2 cr | e.g. full desk → empty desk |
 | Remove background | `image_background_remover` | — | **requires `prompt`** ("remove background, keep only the X") |
-| Standard image → video | `kling3_0`, mode `pro`, sound `off` | ~1.75 cr/s | `start_image`; accepts `end_image` for transformation |
-| "Hero" image → video | `seedance_2_0`, 1080p, `generate_audio: false` | ~9 cr/s | main scenes |
+| Standard image → video | `kling3_0`, mode `pro`, sound `off` | ~2.5 cr/s | 1080p (2 cr/s at 720p); `start_image`; accepts `end_image` for transformation |
+| "Hero" image → video | `seedance_2_0`, 1080p, `generate_audio: false` | ~12 cr/s | main scenes; 60 credits for 5 s (one Higgsfield post says 45) |
+| Newest "hero" image → video | Seedance 2.5, 1080p (read its id with `models_explore`) | ~16 cr/s | 80 credits for 5 s; Higgsfield's default for a new clip |
 | Realistic scene | `veo3_1`, `veo-3-1-fast`, quality `high`, 8 s | 22 cr | text → video, no identifiable people |
 
+- Prices checked: 2026-11-30, from Higgsfield's pricing and credit pages (https://higgsfield.ai/pricing.md, https://higgsfield.ai/blog/higgsfield-pricing-explained, https://higgsfield.ai/blog/ai-video-credits-explained).
 - Costs change. Claude confirms with `models_explore` when the model or the parameter changes, and uses `models_explore(action: "recommend")` when in doubt about which model to use.
 - If a batch comes back with `submission_failed` suggesting a preset, resubmit with `declined_preset_id` equal to the suggested id.
 - Diagrams, flows, chips and texts are built at assembly (0 credits). Higgsfield generates illustrations, objects and B-rolls.
