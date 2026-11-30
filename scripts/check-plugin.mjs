@@ -65,11 +65,11 @@ function checkPlugin(dir, expectedName, errors) {
   if (!/^\d+\.\d+\.\d+$/.test(manifest.version ?? '')) {
     errors.push(`${expectedName}: plugin.json "version" must be semver`);
   }
-  const serviceKeyNames = checkLocalServer(dir, manifest, expectedName, errors);
+  checkLocalServer(dir, manifest, expectedName, errors);
   checkServerHosts(dir, expectedName, errors);
   checkPersonas(dir, expectedName, errors);
   checkSkills(dir, expectedName, errors);
-  checkPackageContents(dir, expectedName, errors, serviceKeyNames);
+  checkPackageContents(dir, expectedName, errors, serviceKeyNames(manifest));
   checkPlatformReference(dir, expectedName, errors);
   checkNotionServers(dir, manifest, expectedName, errors);
   checkPreparacaoHosts(dir, expectedName, errors);
@@ -138,17 +138,21 @@ function urlHosts(text) {
   return new Set([...text.matchAll(/https?:\/\/([a-z0-9][a-z0-9.-]*)/gi)].map((m) => m[1].toLowerCase()));
 }
 
-function checkPreparacaoHosts(dir, pluginName, errors) {
-  const installers = ['instalar.sh', 'instalar.ps1'].filter((name) => fs.existsSync(path.join(dir, 'scripts', name)));
+function listedHosts(dir, pluginName, errors, whoReachesTheNetwork) {
   const listFile = path.join(dir, 'hosts.json');
-  if (!installers.length && !fs.existsSync(listFile)) return;
   if (!fs.existsSync(listFile)) {
-    errors.push(`${pluginName}: the installers download from the network but hosts.json (the host list) is missing`);
-    return;
+    errors.push(`${pluginName}: ${whoReachesTheNetwork} but hosts.json (the host list) is missing`);
+    return null;
   }
   const list = readJson(listFile, errors, `${pluginName}: hosts.json`);
-  if (!list) return;
-  const listed = new Set((list.hosts ?? []).map((entry) => String(entry.host).toLowerCase()));
+  return list ? new Set((list.hosts ?? []).map((entry) => String(entry.host).toLowerCase())) : null;
+}
+
+function checkPreparacaoHosts(dir, pluginName, errors) {
+  const installers = ['instalar.sh', 'instalar.ps1'].filter((name) => fs.existsSync(path.join(dir, 'scripts', name)));
+  if (!installers.length && !fs.existsSync(path.join(dir, 'hosts.json'))) return;
+  const listed = listedHosts(dir, pluginName, errors, 'the installers download from the network');
+  if (!listed) return;
   for (const host of listed) {
     if (HUGGING_FACE_HOST.test(host.replace(/^\*\./, ''))) {
       errors.push(`${pluginName}: hosts.json lists the Hugging Face host ${host}; the speech model comes from our GitHub Release`);
@@ -191,34 +195,49 @@ function runsFileOfServerFolder(dir, server) {
   return !path.relative(serverFolder, resolved).startsWith('..') && fs.existsSync(resolved);
 }
 
+const sensitiveKeyIds = (manifest) => Object.entries(manifest.userConfig ?? {})
+  .filter(([, option]) => option.sensitive === true)
+  .map(([id]) => id);
+
+function variablesOfKeys(manifest) {
+  const sensitiveIds = sensitiveKeyIds(manifest);
+  const variables = new Map();
+  for (const [, server] of declaredServers(manifest)) {
+    for (const [variable, value] of Object.entries(server.env ?? {})) {
+      for (const [, id] of String(value).matchAll(USER_CONFIG_REFERENCE)) {
+        if (sensitiveIds.includes(id)) variables.set(id, variable);
+      }
+    }
+  }
+  return variables;
+}
+
+function serviceKeyNames(manifest) {
+  const spellings = [...sensitiveKeyIds(manifest), ...variablesOfKeys(manifest).values()];
+  return [...new Map(spellings.map((name) => [name.toLowerCase(), name])).values()];
+}
+
 function checkLocalServer(dir, manifest, pluginName, errors) {
   const where = `${pluginName}: plugin.json`;
   const options = Object.entries(manifest.userConfig ?? {});
-  const sensitiveIds = options.filter(([, option]) => option.sensitive === true).map(([id]) => id);
+  const sensitiveIds = sensitiveKeyIds(manifest);
   if (sensitiveIds.length === 0) errors.push(`${where} declares no sensitive userConfig key (the service keys)`);
   for (const [id, option] of options) {
     if (SECRET_OPTION_ID.test(id) && option.sensitive !== true) errors.push(`${where}: userConfig "${id}" looks like a key but is not "sensitive": true`);
   }
   const servers = declaredServers(manifest);
   if (servers.length === 0) errors.push(`${where} declares no local MCP server`);
-  const variableOfKey = new Map();
   for (const [name, server] of servers) {
     const entry = `${where}: mcpServers "${name}"`;
     if (!runsFileOfServerFolder(dir, server)) errors.push(`${entry} must run a file of the package's ${SERVER_DIR}/ folder`);
-    for (const [variable, value] of Object.entries(server.env ?? {})) {
-      for (const [, id] of String(value).matchAll(USER_CONFIG_REFERENCE)) {
-        if (sensitiveIds.includes(id)) variableOfKey.set(id, variable);
-      }
-    }
     for (const [, id] of [server.command, ...(server.args ?? [])].join(' ').matchAll(USER_CONFIG_REFERENCE)) {
       if (sensitiveIds.includes(id)) errors.push(`${entry} passes the key "${id}" on its command line; keys reach the server through env only`);
     }
   }
-  for (const id of sensitiveIds.filter((candidate) => !variableOfKey.has(candidate))) {
+  const variables = variablesOfKeys(manifest);
+  for (const id of sensitiveIds.filter((candidate) => !variables.has(candidate))) {
     errors.push(`${where}: userConfig "${id}" is never passed to the local server's env`);
   }
-  const spellings = [...sensitiveIds, ...variableOfKey.values()];
-  return [...new Map(spellings.map((name) => [name.toLowerCase(), name])).values()];
 }
 
 const escapeForPattern = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -251,14 +270,8 @@ function checkServerHosts(dir, pluginName, errors) {
     }
   }
   if (reached.size === 0) return;
-  const listFile = path.join(dir, 'hosts.json');
-  if (!fs.existsSync(listFile)) {
-    errors.push(`${pluginName}: the local server reaches the network but hosts.json (the host list) is missing`);
-    return;
-  }
-  const list = readJson(listFile, errors, `${pluginName}: hosts.json`);
-  if (!list) return;
-  const listed = new Set((list.hosts ?? []).map((entry) => String(entry.host).toLowerCase()));
+  const listed = listedHosts(dir, pluginName, errors, 'the local server reaches the network');
+  if (!listed) return;
   for (const [host, rel] of reached) {
     if (!listed.has(host)) errors.push(`${pluginName}: ${rel} reaches ${host}, which hosts.json lacks`);
   }
