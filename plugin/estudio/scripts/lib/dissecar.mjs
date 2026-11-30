@@ -278,15 +278,16 @@ function writeTemplate(folder, nome, projeto, dir, template) {
 export function concluirDissecacao(folder, projetoNome, requestText) {
   const { value: request, problem } = parseJsonObject(requestText, 'sessao and the readings of each reference');
   if (problem) return { dissected: false, reason: 'invalid-request', message: problem };
+  if (request.desistir === true) {
+    const projetoId = nfc(projetoNome);
+    if (!readSession(request.sessao, projetoId)) return { dissected: false, reason: 'unknown-session', sessao: request.sessao ?? null };
+    discard(request.sessao);
+    return { dissected: false, reason: 'given-up', projeto: projetoId, discarded: true };
+  }
   const { projeto, dir, refusal } = narradoProjeto(folder, projetoNome);
   if (refusal) return { dissected: false, ...refusal };
   const session = readSession(request.sessao, projeto.id);
   if (!session) return { dissected: false, reason: 'unknown-session', sessao: request.sessao ?? null };
-
-  if (request.desistir === true) {
-    discard(request.sessao);
-    return { dissected: false, reason: 'given-up', projeto: projeto.id, discarded: true };
-  }
   const refused = judgmentProblem(request, session);
   if (refused) return { dissected: false, projeto: projeto.id, sessao: request.sessao, ...refused };
   const transcripts = session.referencias.map((reference) => {

@@ -40,7 +40,7 @@ export function download({ ytdlp, ffmpeg, link, folder }) {
     '--no-playlist', '--no-warnings', '--no-simulate', '--no-cache-dir',
     '--ffmpeg-location', ffmpeg,
     '--js-runtimes', `node:${process.execPath}`,
-    '--match-filters', `!is_live & duration<=${LONGEST_REFERENCE_SECONDS}`,
+    '--match-filters', `!is_live & duration<=?${LONGEST_REFERENCE_SECONDS}`,
     '-f', `bv*[height<=${LONGEST_HEIGHT}]+ba/b[height<=${LONGEST_HEIGHT}]/b`,
     '-o', path.join(folder, `${VIDEO_STEM}.%(ext)s`),
     '--print', '%(title)s',

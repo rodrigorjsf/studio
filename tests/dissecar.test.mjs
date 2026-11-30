@@ -318,6 +318,15 @@ test('giving up discards the references, and a session that is not the Projeto\'
   assert.deepEqual(fs.readdirSync(sessions), []);
 });
 
+test('giving up still erases the references when the Kit has become unusable meanwhile', needs, () => {
+  const dir = canalNarrado();
+  const { sessao } = dissecar(dir, 'Minutos Finais', { link: LINK_A });
+  fs.writeFileSync(path.join(dir, 'projetos', 'Minutos Finais', 'kit.json'), '{}');
+  assert.equal(concluir(dir, 'Minutos Finais', closing(sessao)).reason, 'kit-unusable');
+  assert.equal(concluir(dir, 'Minutos Finais', { sessao, desistir: true }).discarded, true);
+  assert.deepEqual(fs.readdirSync(sessions), []);
+});
+
 test('on an approved Kit the template is a Kit edit: it is stamped again and a Vídeo already started keeps its Kit', needs, () => {
   const dir = canalAprovado();
   addVideo(dir, 'Minutos Finais', 'Pompeia', 'Roteiro');
