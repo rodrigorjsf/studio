@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { GERADOS } from '../scripts/lib/layout.mjs';
 import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
 import { imageCost } from './prices.mjs';
 import { post } from './provider-call.mjs';
@@ -15,7 +16,6 @@ export const API_REVISION = '2026-05-20';
 const DEFAULT_ASPECT_RATIO = '16:9';
 const DEFAULT_IMAGE_SIZE = '2K';
 const IMAGE_TIMEOUT_MS = 120000;
-const GENERATED_FOLDER = 'gerados';
 const MAX_REFERENCES = 14;
 const NO_TEXT_CLAUSE = 'Absolutely no text, no letters, no numbers, no logos, no watermark.';
 const IMAGE_MIME_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
@@ -62,7 +62,7 @@ function requestOf(args) {
   const imageSize = args.imageSize ?? DEFAULT_IMAGE_SIZE;
   if (!IMAGE_SIZES.includes(imageSize)) throw refuseInput(`The size must be one of: ${IMAGE_SIZES.join(', ')}.`);
   const references = referencesOf(args.references);
-  const target = path.join(folder, GENERATED_FOLDER, fileName);
+  const target = path.join(folder, GERADOS, fileName);
   if (fs.existsSync(target)) throw new Refusal('exists', 'A file with that name is already in the Vídeo\'s gerados folder. Use a new name for a redo.');
   return {
     text,
@@ -116,7 +116,7 @@ export async function generateImage(args, environment) {
     provider: 'gemini',
     model: IMAGE_MODEL,
     path: request.target,
-    relativePath: `${GENERATED_FOLDER}/${request.fileName}`,
+    relativePath: `${GERADOS}/${request.fileName}`,
     mimeType: request.mimeType,
     bytes: bytes.length,
     aspectRatio: request.aspectRatio,
