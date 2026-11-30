@@ -662,6 +662,11 @@ for (const [label, file, text] of [
   });
 }
 
+test('one key named in both its option id and its environment variable spelling is reported once per file', () => {
+  const { verdict } = check(fixture({ 'plugin/estudio/scripts/estudio.mjs': 'const key = process.env.DEMO_API_KEY;\nconst id = "demo_api_key";\n' }));
+  assert.equal(verdict.errors.filter((error) => error.includes('names the service key')).length, 1);
+});
+
 test('a service key name inside the local server\'s folder, or a longer word that only contains it, passes', () => {
   const { code, verdict } = check(fixture({
     'plugin/estudio/mcp/server.mjs': 'export const key = process.env.DEMO_API_KEY;\n',

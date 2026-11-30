@@ -217,7 +217,8 @@ function checkLocalServer(dir, manifest, pluginName, errors) {
   for (const id of sensitiveIds.filter((candidate) => !variableOfKey.has(candidate))) {
     errors.push(`${where}: userConfig "${id}" is never passed to the local server's env`);
   }
-  return [...sensitiveIds, ...variableOfKey.values()];
+  const spellings = [...sensitiveIds, ...variableOfKey.values()];
+  return [...new Map(spellings.map((name) => [name.toLowerCase(), name])).values()];
 }
 
 const escapeForPattern = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
