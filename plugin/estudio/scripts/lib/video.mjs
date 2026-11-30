@@ -13,6 +13,7 @@ import { measureZone } from './ingest.mjs';
 import {
   AMOSTRAS_ROSTO, FRAMES_ROSTO, FRAMES_VISAO_GERAL, KIT, MEDICOES_ROSTO, ORIGINAL, PRINTS, PROJETOS, VIDEO_DOC, VIDEOS, ZONA_DO_ROSTO,
 } from './layout.mjs';
+import { HISTORY_RECORD } from './registro.mjs';
 import { isObject, parseJson } from './valores.mjs';
 
 // The Vídeo briefing asks only what a Kit de marca never answers — these five, every time —
@@ -104,7 +105,7 @@ export function novoVideo(folder, projetoNome, videoNome, recording) {
 // What the Diretor records on a Vídeo as it moves: the Nível she chose, a new Status, a Gate
 // opened (`"aberto"`: the Vídeo waits for her decision) or closed (`null`), and what to add to
 // the metric counters. Anything else in the record is not hers to change here.
-const RECORDABLE = ['nivel', 'status', 'gate', 'somar'];
+const RECORDABLE = ['nivel', 'status', 'gate', 'somar', ...HISTORY_RECORD.map(([key]) => key)];
 const GATE_STATES = ['aberto', null];
 
 function recordProblem(record) {
@@ -113,6 +114,9 @@ function recordProblem(record) {
   if (other) return `${other} cannot be recorded here (${RECORDABLE.join(', ')})`;
   if ('nivel' in record && !NIVEIS.has(record.nivel)) return 'nivel must be 1 or 2';
   if ('gate' in record && !GATE_STATES.includes(record.gate)) return 'gate must be "aberto" (waiting for her) or null (closed)';
+  for (const [key, check, problem] of HISTORY_RECORD) {
+    if (record[key] != null && !check(record[key])) return `${key} ${problem}`;
+  }
   if ('somar' in record) {
     if (!isObject(record.somar)) return 'somar must be an object of counters';
     for (const [key, value] of Object.entries(record.somar)) {
@@ -171,6 +175,10 @@ export function updateVideoRecord(dir, change) {
   return { data };
 }
 
+const isFileInside = (dir, relative) => !path.isAbsolute(relative)
+  && !relative.split('/').includes('..')
+  && fs.statSync(path.join(dir, ...relative.split('/')), { throwIfNoEntry: false })?.isFile() === true;
+
 export function registrarVideo(folder, projetoNome, videoNome, recordText) {
   const { value: record, problem: notJson } = parseJson(recordText);
   if (notJson) return { recorded: false, reason: 'invalid-record', message: notJson };
@@ -182,11 +190,18 @@ export function registrarVideo(folder, projetoNome, videoNome, recordText) {
   if ('status' in record && !allowed.includes(record.status)) {
     return { recorded: false, reason: 'invalid-record', message: `status must be one of: ${allowed.join(', ')}` };
   }
+  if (record.miniatura != null && !isFileInside(dir, record.miniatura)) {
+    return { recorded: false, reason: 'invalid-record', message: 'miniatura must be a file inside the Vídeo folder, as entrega/miniatura-1.png' };
+  }
+  if (record.status === 'Publicado') {
+    return { recorded: false, reason: 'invalid-record', message: 'status Publicado is recorded by publicar, with the URL of the published Vídeo' };
+  }
 
   const { data, message } = updateVideoRecord(dir, (current) => {
     if ('nivel' in record) current.nivel = record.nivel;
     if ('status' in record) current.status = record.status;
     if ('gate' in record) current.gate = record.gate;
+    for (const [key] of HISTORY_RECORD) if (key in record) current[key] = record[key];
     for (const [key, value] of Object.entries(record.somar ?? {})) current[key] = (current[key] ?? 0) + value;
   });
   if (!data) return { recorded: false, reason: 'invalid-document', projeto, video, message };

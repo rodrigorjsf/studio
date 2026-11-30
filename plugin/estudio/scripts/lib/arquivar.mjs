@@ -43,7 +43,7 @@ export function arquivar(folder, projetoNome, videoNome, inputText) {
   if (problem) return { archived: false, reason: 'invalid-input', message: problem };
   const { projeto, video, dir, status, refusal } = locate(folder, projetoNome, videoNome);
   if (refusal) return { archived: false, ...refusal };
-  if (status !== 'Entregue') return { archived: false, reason: 'not-delivered', projeto, video, status };
+  if (status !== 'Entregue' && status !== 'Publicado') return { archived: false, reason: 'not-delivered', projeto, video, status };
 
   const aprovados = aprendizados.filter((item) => item.aprovado);
   let kitAprovadoEm = null;

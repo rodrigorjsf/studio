@@ -73,7 +73,7 @@ test('novo-video accepts at most the Projeto, the Vídeo and the recording', () 
   assert.match(JSON.parse(r.stdout).error, /novo-video "<folder>" "<projeto>" "<vídeo>" \["<gravação>"\]/);
 });
 
-const FLOW = ['Ideia', 'Pesquisa', 'Roteiro', 'Narração', 'Planejamento', 'Construção', 'QC interno', 'Revisão', 'Ajustes', 'Aprovado', 'Entregue', 'Arquivado'];
+const FLOW = ['Ideia', 'Pesquisa', 'Roteiro', 'Narração', 'Planejamento', 'Construção', 'QC interno', 'Revisão', 'Ajustes', 'Aprovado', 'Entregue', 'Publicado', 'Arquivado'];
 
 test('a Narrado Vídeo moves through Ideia, Pesquisa, Roteiro and Narração before the Plano, and estado names the next step at each', () => {
   const dir = canalAprovado();
@@ -81,14 +81,16 @@ test('a Narrado Vídeo moves through Ideia, Pesquisa, Roteiro and Narração bef
   const stay = { action: 'continuar-video', projeto: PROJETO, video: 'Pompeia' };
 
   for (const status of FLOW) {
-    const recorded = run('registrar-video', dir, PROJETO, 'Pompeia', JSON.stringify({ status })).out;
-    assert.equal(recorded.recorded, true, status);
+    const recorded = status === 'Publicado'
+      ? run('publicar', dir, PROJETO, 'Pompeia', '{"url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}').out
+      : run('registrar-video', dir, PROJETO, 'Pompeia', JSON.stringify({ status })).out;
+    assert.equal(recorded.recorded ?? recorded.published, true, status);
     assert.equal(recorded.status, status);
 
     const state = run('estado', dir).out;
     assert.deepEqual(state.errors, [], status);
     assert.equal(videoOf(dir, 'Pompeia').status, status);
-    const finished = ['Entregue', 'Arquivado'].includes(status);
+    const finished = ['Entregue', 'Publicado', 'Arquivado'].includes(status);
     assert.deepEqual(state.nextStep, finished ? { action: 'novo-video' } : { ...stay, status }, status);
   }
 });
@@ -129,7 +131,7 @@ test('a Narrado Vídeo is never put in Briefing, and a Gravado Vídeo never in a
   assert.deepEqual(gravado, {
     recorded: false,
     reason: 'invalid-record',
-    message: 'status must be one of: Briefing, Planejamento, Construção, QC interno, Revisão, Ajustes, Aprovado, Entregue, Arquivado',
+    message: 'status must be one of: Briefing, Planejamento, Construção, QC interno, Revisão, Ajustes, Aprovado, Entregue, Publicado, Arquivado',
   });
 });
 

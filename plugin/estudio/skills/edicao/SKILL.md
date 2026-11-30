@@ -29,8 +29,9 @@ Run `estado` and find the Vídeo: its `status`, `rodada` and `versao` (`{nome, d
 | `Ajustes` | Step 2, with her notes of the version she reviewed. |
 | `Revisão` | Step 4: her review is open. |
 | `Aprovado` | Step 5: the Entrega. |
-| `Entregue` | Tell her where the files are (`entrega` folder of the Vídeo), then step 6: the Kit learnings and the archive. When she asks for its Texto do post, step 7 first. |
-| `Arquivado` | Done. Tell her where the files are; the learnings she approved are already in her Kit. When she asks for its Texto do post, step 7. |
+| `Entregue` | Tell her where the files are (`entrega` folder of the Vídeo), then step 6: the Kit learnings and the archive. When she says she published it, step 8. When she asks for its Texto do post, step 7 first. |
+| `Publicado` | Tell her where the files are. Step 8 when she corrects its link or pastes its performance; step 6 for the Kit learnings and the archive, as for `Entregue`. When she asks for its Texto do post, step 7. |
+| `Arquivado` | Done. Tell her where the files are; the learnings she approved are already in her Kit. When she gives its link or performance, step 8. When she asks for its Texto do post, step 7. |
 
 ## 2. A version is built
 
@@ -165,19 +166,39 @@ The studio gets better at her style one Vídeo at a time: what this Vídeo taugh
    "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" arquivar "." "<projeto>" "<nome do vídeo>" '{"aprendizados": [{"descricao": "<pt-BR sentence>", "kit": {<Kit fields that change>}, "aprovado": true | false}]}'
    ```
 
-   It applies only the approved ones to the Projeto's Kit (re-validated and re-approved, as `editar-kit` does; existing Vídeos keep their Kit), keeps every proposal in the Vídeo's `aprendizados.json` and moves the Vídeo to **Arquivado**. It refuses, changing nothing: `invalid-learning` (with `errors`: the change would break the Kit; fix it and ask again only if the meaning changed), `invalid-input`, `not-delivered` (the Vídeo is not `Entregue`), `kit-not-approved`.
-6. Tell her in one line what went into the Kit (`aplicados`), what happened to each draft, and what she can ask now: a 16:9 version, the overlays, another Vídeo (`/estudio:novo-video`).
+   It applies only the approved ones to the Projeto's Kit (re-validated and re-approved, as `editar-kit` does; existing Vídeos keep their Kit), keeps every proposal in the Vídeo's `aprendizados.json` and moves the Vídeo to **Arquivado**. It refuses, changing nothing: `invalid-learning` (with `errors`: the change would break the Kit; fix it and ask again only if the meaning changed), `invalid-input`, `not-delivered` (the Vídeo is neither `Entregue` nor `Publicado`), `kit-not-approved`.
+6. Tell her in one line what went into the Kit (`aplicados`), what happened to each draft, and what she can ask now: a 16:9 version, the overlays, another Vídeo (`/estudio:novo-video`), and, once she posts it, to give you its link (step 8).
 
 ## 7. The Texto do post of an older Vídeo, on request
 
-She may ask for the Texto do post of a Vídeo delivered earlier: `estado` says its `status` is `Entregue` or `Arquivado` ("quero o texto para postar daquele vídeo"). For any other Status the text is written when the edit is approved (step 5), so tell her so in one line.
+She may ask for the Texto do post of a Vídeo delivered earlier: `estado` says its `status` is `Entregue`, `Publicado` or `Arquivado` ("quero o texto para postar daquele vídeo"). For any other Status the text is written when the edit is approved (step 5), so tell her so in one line.
 
 1. **Before anything**, when `entrega/texto-do-post.md` already exists, it goes straight to the Revisor (item 3) and is rewritten only when she asks for a new one; otherwise the next item writes it.
 2. Tell her in one sentence that the studio is writing it. Start the **Social media** (the `social-media` agent) as in step 5 item 2, with the same paths and the two Caderno paths (the Vídeo's `entrega` folder is where the file lands; the `<kit>`'s `plataformas` are the platforms it writes for). No Finalizador, no render and no `entregar` are involved.
 3. Run **the same loop** as step 5 item 2: the Revisor de plataforma judges the text, at most three turns, each one recorded with `revisar-texto` as above, the same question with two options at the cap. She is asked in the conversation: never open a Gate.
 4. Show the approved text as step 5 item 6 says. Tell her in one line where the file is (`entrega`).
 
-**The Vídeo's Status does not change**, and nothing else of it does: never pass a `status` or a `gate` to `registrar-video` here, never run `entregar`, `arquivar` or the Kit learnings, never touch the delivered files. An `Entregue` Vídeo stays `Entregue` and waits for its step 6 as before; an `Arquivado` one stays `Arquivado`. The personas' `caderno-proposto` lines are written, or skipped, as the [caderno reference](../estudio/references/caderno.md) says; a draft you save stays pending until the close of a Vídeo offers it.
+**The Vídeo's Status does not change**, and nothing else of it does: never pass a `status` or a `gate` to `registrar-video` here, never run `entregar`, `arquivar` or the Kit learnings, never touch the delivered files. An `Entregue` Vídeo stays `Entregue` and waits for its step 6 as before; a `Publicado` one stays `Publicado`; an `Arquivado` one stays `Arquivado`. The personas' `caderno-proposto` lines are written, or skipped, as the [caderno reference](../estudio/references/caderno.md) says; a draft you save stays pending until the close of a Vídeo offers it.
+
+## 8. Publicado: the link and the performance
+
+Once she posts a Vídeo, the studio keeps where it went up and, later, how it did. Both are part of the channel's history. She says it in her words ("publiquei", "o link é…", "teve 12 mil visualizações"); never ask for the link before she has posted.
+
+1. **The link.** When she gives the web address of the published Vídeo (and its date, when it was not today):
+
+   ```bash
+   "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" publicar "." "<projeto>" "<nome do vídeo>" '{"url": "<address>", "publicadoEm": "<date, optional>"}'
+   ```
+
+   An `Entregue` Vídeo moves to **Publicado**, holding the URL and the date. Run again on a `Publicado` Vídeo, it corrects them; on an `Arquivado` one it records them and the Status stays. It refuses, changing nothing: `invalid-url` (not a web address: ask her for the link as the app shows it), `invalid-input`, `not-delivered` (the Vídeo is not delivered yet: tell her it still waits for its Entrega). Only `publicar` moves a Vídeo to Publicado; `registrar-video` refuses that Status.
+2. **The performance.** When she pastes numbers from the platform, any of them, at any time (views at 7 and at 28 days, the average percentage viewed, the click-through rate):
+
+   ```bash
+   "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" registrar-desempenho "." "<projeto>" "<nome do vídeo>" '{"visualizacoes7dias": 12400, "visualizacoes28dias": 58000, "retencao": 41.5, "ctr": 5.2}'
+   ```
+
+   Views are whole numbers; `retencao` and `ctr` are percentages from 0 to 100. A number she does not give stays as it was, and `null` clears one. It refuses `not-published` (no link yet: ask for it first) and `invalid-input` (name which number is wrong).
+3. **The history.** `"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" historico "." "<projeto>"` lists every Vídeo of the Projeto, oldest started first: its `status`, `tema`, `foco`, `fontes`, `titulo`, `miniatura` (a path inside the Vídeo's `path` folder), `publicadoEm`, `url` and `desempenho`. A brainstorm reads it to avoid a topic the channel already covered. The topic, focus and sources are recorded with `registrar-video` (`tema`, `foco`, `fontes`), the title and thumbnail the same way (`titulo`, `miniatura`), by the stage that settles each.
 
 ## Rules
 

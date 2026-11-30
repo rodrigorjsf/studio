@@ -10,6 +10,20 @@ export const isNonNegativeNumber = (v) => typeof v === 'number' && Number.isFini
 // A date string Date.parse reads (ISO).
 export const isIsoDate = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
 
+export const isPercentage = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
+
+export const isLine = (v) => typeof v === 'string' && v.trim() !== '' && !/[\r\n]/.test(v);
+
+export function isHttpUrl(v) {
+  if (typeof v !== 'string' || /\s/.test(v)) return false;
+  try {
+    const { protocol, hostname, pathname, search } = new URL(v);
+    return (protocol === 'http:' || protocol === 'https:') && hostname.includes('.') && (pathname !== '/' || search !== '');
+  } catch {
+    return false;
+  }
+}
+
 // Text parsed as JSON: { value }, or { problem } saying why it is not valid JSON.
 export function parseJson(text) {
   try {

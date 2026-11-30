@@ -231,10 +231,10 @@ test('registrar-video refuses what is not a valid record and changes nothing', (
 
   for (const [edit, message] of [
     ['{"nivel": 3}', 'nivel must be 1 or 2'],
-    ['{"status": "Pronto"}', 'status must be one of: Briefing, Planejamento, Construção, QC interno, Revisão, Ajustes, Aprovado, Entregue, Arquivado'],
+    ['{"status": "Pronto"}', 'status must be one of: Briefing, Planejamento, Construção, QC interno, Revisão, Ajustes, Aprovado, Entregue, Publicado, Arquivado'],
     ['{"somar": {"perguntas": -1}}', 'somar.perguntas must be a whole number, 0 or more'],
     ['{"somar": {"minutos": 3}}', 'somar.minutos is not a counter (perguntas, gates, aprovacoesAutomaticas, turnosInternos, tokensInternos, segundosInternos)'],
-    ['{"original": "outro.mp4"}', 'original cannot be recorded here (nivel, status, gate, somar)'],
+    ['{"original": "outro.mp4"}', 'original cannot be recorded here (nivel, status, gate, somar, tema, foco, titulo, miniatura, fontes)'],
     ['{"gate": "fechado"}', 'gate must be "aberto" (waiting for her) or null (closed)'],
     ['nível um', 'not valid JSON'],
   ]) {
