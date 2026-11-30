@@ -1,6 +1,7 @@
 import { createInterface } from 'node:readline';
 import { readFileSync } from 'node:fs';
-import { tools, failure } from './tools.mjs';
+import { Refusal } from './refusal.mjs';
+import { tools, failure, refusal } from './tools.mjs';
 
 const SUPPORTED_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 const PARSE_ERROR = -32700;
@@ -29,7 +30,8 @@ const methods = {
     if (!tool) throw rpcError(INVALID_PARAMS, 'Unknown tool.');
     try {
       return await tool.run(params.arguments ?? {}, process.env);
-    } catch {
+    } catch (error) {
+      if (error instanceof Refusal) return refusal(error);
       return failure('The tool failed unexpectedly.');
     }
   },

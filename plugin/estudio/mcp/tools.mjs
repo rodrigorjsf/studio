@@ -1,7 +1,6 @@
 import { ASPECT_RATIOS, IMAGE_SIZES, SHOWS, generateImage } from './imagery.mjs';
 import { narrate } from './narration.mjs';
 import { PRICE_DATE, imageCost, reviewListPrices } from './prices.mjs';
-import { Refusal } from './refusal.mjs';
 import { SERVICES, testKey } from './services.mjs';
 import { VOICES } from './voices.mjs';
 import { REVIEW_MODEL, reviewVideo } from './video-review.mjs';
@@ -16,7 +15,7 @@ export const failure = (message) => ({
   isError: true,
 });
 
-const refusal = ({ reason, message, details }) => ({
+export const refusal = ({ reason, message, details }) => ({
   content: [{ type: 'text', text: message }],
   structuredContent: { ok: false, reason, message, ...details },
   isError: true,
@@ -62,12 +61,7 @@ export const tools = [
       additionalProperties: false,
     },
     async run(args, environment) {
-      try {
-        return structured(await narrate(args, environment));
-      } catch (error) {
-        if (error instanceof Refusal) return refusal(error);
-        throw error;
-      }
+      return structured(await narrate(args, environment));
     },
   },
   {
@@ -89,12 +83,7 @@ export const tools = [
       additionalProperties: false,
     },
     async run(args, environment) {
-      try {
-        return structured(await generateImage(args, environment));
-      } catch (error) {
-        if (error instanceof Refusal) return refusal(error);
-        throw error;
-      }
+      return structured(await generateImage(args, environment));
     },
   },
   {
@@ -112,12 +101,7 @@ export const tools = [
       additionalProperties: false,
     },
     async run(args, environment) {
-      try {
-        return structured(await reviewVideo(args, environment));
-      } catch (error) {
-        if (error instanceof Refusal) return refusal(error);
-        throw error;
-      }
+      return structured(await reviewVideo(args, environment));
     },
   },
 ];
