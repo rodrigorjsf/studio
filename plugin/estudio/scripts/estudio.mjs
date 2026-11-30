@@ -30,11 +30,13 @@ import { aprovarKit, novoProjeto } from './lib/projeto.mjs';
 import { aprovarPlano, plano } from './lib/plano.mjs';
 import { pausas, precorte } from './lib/precorte.mjs';
 import { historico, publicar, registrarDesempenho } from './lib/publicado.mjs';
+import { lerOutliers } from './lib/outliers.mjs';
 import { qc } from './lib/qc.mjs';
 import { qcInterno } from './lib/qc-interno.mjs';
 import { revisarTexto } from './lib/revisar-texto.mjs';
 import { rascunhoIssue } from './lib/rascunho-issue.mjs';
 import { abrirRevisao, decidirRevisao, novaVersao } from './lib/revisao.mjs';
+import { conferirTemas, escolherTema } from './lib/tema.mjs';
 import { textoDoPost } from './lib/texto-do-post.mjs';
 import { novoVideo, recordingFits, registrarVideo, zonaDoRosto } from './lib/video.mjs';
 import { escolherVoz } from './lib/voz.mjs';
@@ -74,6 +76,9 @@ const COMMANDS = {
   'qc-interno': { run: qcInterno, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   dissecar: { run: dissecar, args: ['"<projeto>"', "'<json>'", '"<ffmpeg>"', '"<ffprobe>"', '"<python>"', '"<yt-dlp>"', '"<modelos>"'] },
   'concluir-dissecacao': { run: concluirDissecacao, args: ['"<projeto>"', "'<json>'"] },
+  'ler-outliers': { run: lerOutliers, args: ['"<arquivo>"'] },
+  'conferir-temas': { run: conferirTemas, args: ['"<projeto>"', "'<json>'"] },
+  'escolher-tema': { run: escolherTema, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'escolher-voz': { run: escolherVoz, args: ['"<projeto>"', "'<json>'"] },
   dossie: { run: dossie, args: ['"<projeto>"', '"<vídeo>"'] },
   'aprovar-roteiro': { run: aprovarRoteiro, args: ['"<projeto>"', '"<vídeo>"'] },
