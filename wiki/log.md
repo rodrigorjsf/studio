@@ -199,3 +199,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | Registro de licenças, free-licence media and the music folder
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [concepts/licence-ledger](concepts/licence-ledger.md), [overview](overview.md), [index](index.md). Evidence: `plugin/estudio/scripts/lib/licencas.mjs`, `plugin/estudio/scripts/lib/musica.mjs`, `plugin/estudio/fontes-de-midia.json`, `plugin/estudio/hosts.json`, `scripts/check-plugin.mjs`, `tests/licencas.test.mjs`, `tests/plugin-structure.test.mjs`.
+
+## [2026-11-30] update | Gemini images and the cost ledger
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [concepts/approval-gate](concepts/approval-gate.md). Evidence: `plugin/estudio/mcp/imagery.mjs`, `plugin/estudio/mcp/prices.mjs`, `plugin/estudio/scripts/lib/custo.mjs`, `plugin/estudio/scripts/lib/precos.mjs`, `tests/mcp-generate-image.test.mjs`, `tests/custo.test.mjs`.

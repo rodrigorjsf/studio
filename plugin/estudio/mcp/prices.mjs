@@ -5,6 +5,7 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const GEMINI_AUDIO_TOKENS_PER_SECOND = 25;
 const GEMINI_RATE_CHANGE_DATE = '2027-01-01';
 const AZURE_HIGH_DEFINITION_VOICE = /DragonHD|MAI-Voice/i;
+const GEMINI_IMAGE_USD = { '1K': 0.0336, '2K': 0.0504, '4K': 0.113 };
 
 const dollars = (amount) => Number(amount.toFixed(6));
 
@@ -38,3 +39,10 @@ export function todayOf(environment) {
 export function speechCost({ provider, voice, characters, audioSeconds, today }) {
   return { ...pricing[provider]({ voice, characters, audioSeconds, today }), currency: 'USD', priceDate: PRICE_DATE };
 }
+
+export const imageCost = ({ imageSize }) => ({
+  usd: dollars(GEMINI_IMAGE_USD[imageSize]),
+  basis: `One ${imageSize} image at ${GEMINI_IMAGE_USD[imageSize]} USD: Gemini Nano Banana 2.1 list price, input tokens are not counted`,
+  currency: 'USD',
+  priceDate: PRICE_DATE,
+});

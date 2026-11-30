@@ -85,7 +85,7 @@ With `gate: "unico"`, first have the Quadros rendered and reviewed (step 5, up t
    - a table: `# | quando (m:ss–m:ss) | cena | na palavra | o que aparece | print`, with the word as she says it;
    - her requests (`pedidosDela`) and how the Plano follows each;
    - when the Plano drew on Notion (`resumosNotion`), one line naming each Resumo Notion and its date;
-   - the expected time (`tempoEstimadoMin`) and, in Nível 2, the credits (`creditosEstimados`) next to her **balance**, read just now with the Higgsfield connector's `balance` tool (when it does not answer, say so in one line: the Plano can wait, nothing is generated without it);
+   - the expected time (`tempoEstimadoMin`) and, in Nível 2, the credits (`creditosEstimados`) next to her **balance**, read just now with the Higgsfield connector's `balance` tool (when it does not answer, say so in one line: the Plano can wait, nothing is generated without it); in a Narrado Projeto, the cost in dollars (`custoEstimado`: voice, images, clips and review) next to what the month already spent and the Kit's ceilings, from `estudio.mjs custo "." "<projeto>"`, which also says in `precos.aviso` when the price table is over three months old: tell her in one line that every estimate is then approximate;
    - at the single Gate, the Quadros too (step 5, "Show the Quadros").
 3. **Ask one question** (`AskUserQuestion` when available): **aprovar**; **aprovar com pequenos ajustes** (she says them now); **pedir mudanças**; and, when she has not picked, which direction. Offer **"decide você"** (the recommended direction, approved as it is). Count the question: `registrar-video` with `{"somar": {"perguntas": 1}}`.
 4. **Her answer:**
@@ -103,6 +103,13 @@ With `gate: "unico"`, first have the Quadros rendered and reviewed (step 5, up t
      ```
 
      It records the estimate and counts the Gate. It refuses, changing nothing: `insufficient-balance` (tell her how many credits are missing; she tops up or the Roteirista cuts generated scenes), `over-budget` (over her Kit's budget per Vídeo or per month: the Roteirista cuts, or she raises the budget with `/estudio:editar-projeto`). **Autonomia never approves credits for her.** Details: [level-2-higgsfield.md](../estudio/references/level-2-higgsfield.md#the-credit-gate-approval-point).
+   - *Nível 2 in a Narrado Projeto:* the images are paid in dollars, so her approval of the cost is a **cost Gate** in place of the credit Gate, asked in the same question ("aprovar o plano e o custo de US$ N"):
+
+     ```bash
+     "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" aprovar-custo "." "<projeto>" "<nome do vídeo>"
+     ```
+
+     It takes the Plano's `custoEstimado` (or `'{"custoEstimado": {"voz": …, "imagens": …, "clipes": …, "revisao": …}}'` to replace it), records the estimate and the limit 20% over it, and counts the Gate. It refuses, changing nothing: `over-budget` (over the Kit's ceiling per Vídeo, or per month counting what the Projeto's other Vídeos spent or approved this month: the Roteirista cuts images, or she raises the ceiling with `/estudio:editar-projeto`), `no-estimate`, `not-nivel-2` (images or clips in a Vídeo that is not Nível 2), `below-spent`, `plano-not-approved`, `finished`. **Autonomia never approves a cost for her.** The answer carries `precos`, with the date of the price table. Details: [level-2-higgsfield.md](../estudio/references/level-2-higgsfield.md#gemini-images-and-the-cost-in-dollars-narrado-vídeos).
    - *another direction* or *changes*: hand her notes, consolidated into one list, back to the Roteirista (step 2), then check again (step 3) and hold the Gate again. When a change is a new idea rather than a fix (a new concept, new footage, another version), tell her so in one sentence: it costs more time.
    - Record what she asked for in her own words: the Roteirista adds it to `pedidosDela`. Her request wins over the editorial repertoire, always.
 
