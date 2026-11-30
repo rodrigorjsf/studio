@@ -23,6 +23,7 @@ flowchart TB
       C["scripts/estudio.mjs — deterministic CLI"]
       R["template/ — Remotion template"]
       H["hooks/ — session-start computer check"]
+      V["mcp/ — local services server, the only holder of service keys"]
     end
   end
   M --> pkg
@@ -32,7 +33,7 @@ flowchart TB
 
   classDef ship fill:#DCEBFF,stroke:#2A6FDB,color:#111
   classDef dev fill:#F2F2F2,stroke:#888,color:#111
-  class S,A,C,R,H ship
+  class S,A,C,R,H,V ship
   class M,T,W dev
 ```
 
@@ -55,6 +56,7 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 | Full test suite | `node --test "tests/**/*.test.mjs"` (`npm test`; add `--test-concurrency=1` when the render tests contend) |
 | Typecheck (TypeScript + split-layout guard) | `tsc --noEmit -p tsconfig.json && node scripts/check-split-layouts.mjs` (`npm run typecheck`); the split rule lives in the template's own guard, `plugin/estudio/template/scripts/guard.mjs`, which every Estúdio's `npm run typecheck` also runs (plus the brand-value check on `src/videos/`) |
 | Plugin structure check | `node scripts/check-plugin.mjs .` |
+| Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs` |
 | Validate with Claude Code | `claude plugin validate --strict --json .` and `… plugin/estudio` |
 | Mirror the speech model on the GitHub Release (maintainer; publishing is outward, see the script header) | `sh scripts/espelhar-modelo.sh [--dry-run]` |
 | Wiki and raw integrity | `node scripts/check-wiki.mjs .`: every `raw/research/<topic>/` file listed in its README, every wiki page in `wiki/index.md`, no broken relative link |
@@ -80,6 +82,9 @@ A usage test only means something when the plugin is really loaded and the sessi
    the Gate commands), driven with fixture Estúdio folders and synthetic ffmpeg clips.
 2. **The Remotion template**: typecheck plus still renders that prove the Kit reaches the frame.
 3. **The plugin structure**: `scripts/check-plugin.mjs`, covered by `tests/plugin-structure.test.mjs`.
+4. **The local services server** (spec #48, ADR 0009): `plugin/estudio/mcp/server.mjs` started over stdio, with every
+   provider's base URL (`ESTUDIO_<SERVICE>_BASE_URL`) pointed at a local fake HTTP server, covered by
+   `tests/mcp-server.test.mjs`. It asserts the tools' results and that no key appears in any output.
 
 A good test drives one of these public entry points and asserts only on observable output (JSON,
 files, exit codes), never on prompt wording.
@@ -109,6 +114,11 @@ files, exit codes), never on prompt wording.
 - **Platform reference provenance**: the file must exist, and every rule of `skills/estudio/references/platform-rules.md`
   (a top-level bullet) carries a source label (`[official]`, `[study]` or `[marketing]`), a
   `sourced: YYYY-MM-DD` date and an https URL, and the file links nothing outside the package.
+- **Local services server** (`plugin/estudio/mcp/`, ADR 0009): the manifest declares sensitive `userConfig` keys and
+  the server that runs a file of `mcp/`; each key reaches the server through its `env` only, never its command line; a
+  `userConfig` option named like a key (`*_key`, `*_token`, `*_secret`, `*_password`) must be `sensitive`; no key id or
+  environment variable name appears in any text file outside `mcp/` and the manifest; every literal host in `mcp/`
+  (a templated one such as Azure's regional host as `*.host`) is in `hosts.json`.
 - Size cap: 5,000 files and 200 MB.
 
 ## Quarterly refresh of the platform reference

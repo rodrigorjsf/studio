@@ -27,6 +27,27 @@ import fs from 'node:fs';
 import os from 'node:os';
 
 const fixtureRoots = [];
+
+function manifestWithServer(changes = {}) {
+  return {
+    name: 'estudio',
+    version: '0.1.0',
+    userConfig: {
+      demo_api_key: { type: 'string', title: 'Demo key', description: 'A demo service key.', sensitive: true },
+      demo_region: { type: 'string', title: 'Demo region', description: 'A demo region.' },
+    },
+    mcpServers: {
+      services: {
+        command: 'sh',
+        args: ['${CLAUDE_PLUGIN_ROOT}/mcp/launch.sh'],
+        env: { DEMO_API_KEY: '${user_config.demo_api_key}', DEMO_REGION: '${user_config.demo_region}' },
+      },
+    },
+    ...changes,
+  };
+}
+
+const manifestFile = 'plugin/estudio/.claude-plugin/plugin.json';
 after(() => fixtureRoots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 
 function fixture(files = {}) {
@@ -37,7 +58,9 @@ function fixture(files = {}) {
       name: 'fixture', owner: { name: 'Fixture' },
       plugins: [{ name: 'estudio', source: './plugin/estudio' }],
     }),
-    'plugin/estudio/.claude-plugin/plugin.json': JSON.stringify({ name: 'estudio', version: '0.1.0' }),
+    'plugin/estudio/.claude-plugin/plugin.json': JSON.stringify(manifestWithServer()),
+    'plugin/estudio/mcp/launch.sh': 'exec true\n',
+    'plugin/estudio/mcp/server.mjs': 'export {};\n',
     'plugin/estudio/skills/estudio/SKILL.md': '---\nname: estudio\ndescription: Entry.\nmodel: claude-opus-5-5\neffort: medium\n---\nBody\n',
     // Required by the check: the Social media persona and the bundled platform reference.
     'plugin/estudio/agents/social-media.md':
@@ -588,3 +611,124 @@ for (const host of ['huggingface.co', 'cdn-lfs.huggingface.co', 'cas-bridge.xeth
     assertRejected(hostsFixture({ hosts: ['github.com', host] }), `hosts.json lists the Hugging Face host ${host}`);
   });
 }
+
+const serverDeclaration = (changes) => ({ command: 'sh', args: ['${CLAUDE_PLUGIN_ROOT}/mcp/launch.sh'], env: { DEMO_API_KEY: '${user_config.demo_api_key}' }, ...changes });
+
+test('a package without the local MCP server declared is rejected', () => {
+  assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ mcpServers: undefined })) }), 'declares no local MCP server');
+});
+
+test('a package without a sensitive userConfig key is rejected', () => {
+  assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ userConfig: undefined })) }), 'declares no sensitive userConfig key');
+});
+
+for (const id of ['demo_api_key', 'demo_token', 'demo_secret', 'demo_password']) {
+  test(`a userConfig option "${id}" that is not sensitive is rejected`, () => {
+    const userConfig = { demo_api_key: { type: 'string', title: 'Key', description: 'A key.', sensitive: true }, [id === 'demo_api_key' ? 'other_api_key' : id]: { type: 'string', title: 'Other', description: 'Another.' } };
+    assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ userConfig })) }), 'looks like a key but is not "sensitive": true');
+  });
+}
+
+test('a sensitive key that never reaches the local server\'s environment is rejected', () => {
+  const mcpServers = { services: serverDeclaration({ env: {} }) };
+  assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ mcpServers })) }), 'userConfig "demo_api_key" is never passed to the local server');
+});
+
+test('a sensitive key on the local server\'s command line is rejected', () => {
+  const mcpServers = { services: serverDeclaration({ args: ['${CLAUDE_PLUGIN_ROOT}/mcp/launch.sh', '--key=${user_config.demo_api_key}'] }) };
+  assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ mcpServers })) }), 'passes the key "demo_api_key" on its command line');
+});
+
+for (const [label, args] of [
+  ['a file that does not exist', ['${CLAUDE_PLUGIN_ROOT}/mcp/missing.sh']],
+  ['a file outside the mcp folder', ['${CLAUDE_PLUGIN_ROOT}/skills/estudio/SKILL.md']],
+  ['a path that climbs out of the mcp folder', ['${CLAUDE_PLUGIN_ROOT}/mcp/../skills/estudio/SKILL.md']],
+  ['no file of the package at all', ['--version']],
+]) {
+  test(`a local server that runs ${label} is rejected`, () => {
+    const mcpServers = { services: serverDeclaration({ args }) };
+    assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ mcpServers })) }), 'must run a file of the package\'s mcp/ folder');
+  });
+}
+
+for (const [label, file, text] of [
+  ['a skill', 'plugin/estudio/skills/estudio/references/keys.md', 'Paste the key into demo_api_key.\n'],
+  ['an agent', 'plugin/estudio/agents/helper.md', '---\nname: helper\nmodel: claude-sonnet-5-5\neffort: medium\ntools: Read\ncolor: cyan\n---\nRead $DEMO_API_KEY.\n'],
+  ['a script', 'plugin/estudio/scripts/estudio.mjs', 'const key = process.env.DEMO_API_KEY;\n'],
+  ['a shell script, in another letter case', 'plugin/estudio/scripts/probe.sh', 'echo "$demo_api_key"\n'],
+]) {
+  test(`a service key name in ${label} outside the local server is rejected`, () => {
+    assertRejected(fixture({ [file]: text }), 'names the service key');
+  });
+}
+
+test('a service key name inside the local server\'s folder, or a longer word that only contains it, passes', () => {
+  const { code, verdict } = check(fixture({
+    'plugin/estudio/mcp/server.mjs': 'export const key = process.env.DEMO_API_KEY;\n',
+    'plugin/estudio/scripts/estudio.mjs': 'const unrelated = process.env.DEMO_API_KEY_OTHER_THING;\n',
+  }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
+const serverHostsFixture = ({ source, hosts }) => fixture({
+  'plugin/estudio/mcp/server.mjs': source,
+  'plugin/estudio/hosts.json': hosts === null ? null : JSON.stringify({ hosts: hosts.map((host) => ({ host })) }),
+});
+
+test('a service host the local server reaches and the host list holds passes, a templated one needs its wildcard entry', () => {
+  const { verdict } = check(serverHostsFixture({
+    source: 'export const a = "https://api.demo.example/v1";\nexport const b = (region) => `https://${region}.speech.demo.example`;\n',
+    hosts: ['api.demo.example', '*.speech.demo.example'],
+  }));
+  assert.deepEqual(verdict.errors, []);
+});
+
+test('a service host the local server reaches and the host list lacks is rejected', () => {
+  assertRejected(
+    serverHostsFixture({ source: 'export const a = "https://api.demo.example/v1";\n', hosts: ['github.com'] }),
+    'mcp/server.mjs reaches api.demo.example, which hosts.json lacks',
+  );
+});
+
+test('a templated service host without its wildcard entry is rejected', () => {
+  assertRejected(
+    serverHostsFixture({ source: 'export const b = (region) => `https://${region}.speech.demo.example`;\n', hosts: ['eastus.speech.demo.example'] }),
+    'reaches *.speech.demo.example, which hosts.json lacks',
+  );
+});
+
+test('a local server that reaches the network without any host list is rejected', () => {
+  assertRejected(
+    serverHostsFixture({ source: 'export const a = "https://api.demo.example/v1";\n', hosts: null }),
+    'the local server reaches the network but hosts.json (the host list) is missing',
+  );
+});
+
+const shippedManifest = JSON.parse(fs.readFileSync(path.join(repoRoot, manifestFile), 'utf8'));
+
+test('the shipped manifest declares every service key as sensitive and hands it to the local server through its environment only', () => {
+  const keys = {
+    gemini_api_key: 'GEMINI_API_KEY',
+    google_tts_api_key: 'GOOGLE_TTS_API_KEY',
+    azure_speech_key: 'AZURE_SPEECH_KEY',
+    elevenlabs_api_key: 'ELEVENLABS_API_KEY',
+  };
+  const server = shippedManifest.mcpServers.services;
+  for (const [id, variable] of Object.entries(keys)) {
+    assert.equal(shippedManifest.userConfig[id].sensitive, true, `${id} is sensitive`);
+    assert.equal(server.env[variable], `\${user_config.${id}}`, `${variable} carries ${id}`);
+  }
+  assert.notEqual(shippedManifest.userConfig.azure_speech_region.sensitive, true);
+  assert.equal(server.env.AZURE_SPEECH_REGION, '${user_config.azure_speech_region}');
+  assert.deepEqual(server.args, ['${CLAUDE_PLUGIN_ROOT}/mcp/launch.sh']);
+  assert.ok(!JSON.stringify([server.command, server.args]).includes('user_config'));
+});
+
+test('the host list holds every service host the local server reaches, each backed by a measurement', () => {
+  const listed = new Map(hostList.hosts.map((entry) => [entry.host, entry]));
+  for (const host of ['generativelanguage.googleapis.com', 'texttospeech.googleapis.com', '*.tts.speech.microsoft.com', 'api.elevenlabs.io']) {
+    assert.ok(listed.has(host), `the list lacks ${host}`);
+    assert.equal(listed.get(host).evidence, 'verified');
+  }
+});

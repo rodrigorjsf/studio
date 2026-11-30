@@ -65,9 +65,11 @@ function checkPlugin(dir, expectedName, errors) {
   if (!/^\d+\.\d+\.\d+$/.test(manifest.version ?? '')) {
     errors.push(`${expectedName}: plugin.json "version" must be semver`);
   }
+  const serviceKeyNames = checkLocalServer(dir, manifest, expectedName, errors);
+  checkServerHosts(dir, expectedName, errors);
   checkPersonas(dir, expectedName, errors);
   checkSkills(dir, expectedName, errors);
-  checkPackageContents(dir, expectedName, errors);
+  checkPackageContents(dir, expectedName, errors, serviceKeyNames);
   checkPlatformReference(dir, expectedName, errors);
   checkNotionServers(dir, manifest, expectedName, errors);
   checkPreparacaoHosts(dir, expectedName, errors);
@@ -169,6 +171,98 @@ function checkPreparacaoHosts(dir, pluginName, errors) {
   }
 }
 
+const SERVER_DIR = 'mcp';
+const SERVER_ROOT_REFERENCE = `\${CLAUDE_PLUGIN_ROOT}/${SERVER_DIR}/`;
+const SECRET_OPTION_ID = /(?:^|_)(?:key|token|secret|password)$/i;
+const USER_CONFIG_REFERENCE = /\$\{user_config\.([A-Za-z0-9_]+)\}/g;
+const MANIFEST_FILE = '.claude-plugin/plugin.json';
+const SERVER_HOST = /https?:\/\/([a-z0-9$][a-z0-9.${}_-]*)/gi;
+
+function declaredServers(manifest) {
+  const { mcpServers } = manifest;
+  return mcpServers && typeof mcpServers === 'object' && !Array.isArray(mcpServers) ? Object.entries(mcpServers) : [];
+}
+
+function runsFileOfServerFolder(dir, server) {
+  const script = (server.args ?? []).map(String).find((arg) => arg.startsWith(SERVER_ROOT_REFERENCE));
+  if (!script) return false;
+  const serverFolder = path.join(dir, SERVER_DIR);
+  const resolved = path.resolve(serverFolder, script.slice(SERVER_ROOT_REFERENCE.length));
+  return !path.relative(serverFolder, resolved).startsWith('..') && fs.existsSync(resolved);
+}
+
+function checkLocalServer(dir, manifest, pluginName, errors) {
+  const where = `${pluginName}: plugin.json`;
+  const options = Object.entries(manifest.userConfig ?? {});
+  const sensitiveIds = options.filter(([, option]) => option.sensitive === true).map(([id]) => id);
+  if (sensitiveIds.length === 0) errors.push(`${where} declares no sensitive userConfig key (the service keys)`);
+  for (const [id, option] of options) {
+    if (SECRET_OPTION_ID.test(id) && option.sensitive !== true) errors.push(`${where}: userConfig "${id}" looks like a key but is not "sensitive": true`);
+  }
+  const servers = declaredServers(manifest);
+  if (servers.length === 0) errors.push(`${where} declares no local MCP server`);
+  const variableOfKey = new Map();
+  for (const [name, server] of servers) {
+    const entry = `${where}: mcpServers "${name}"`;
+    if (!runsFileOfServerFolder(dir, server)) errors.push(`${entry} must run a file of the package's ${SERVER_DIR}/ folder`);
+    for (const [variable, value] of Object.entries(server.env ?? {})) {
+      for (const [, id] of String(value).matchAll(USER_CONFIG_REFERENCE)) {
+        if (sensitiveIds.includes(id)) variableOfKey.set(id, variable);
+      }
+    }
+    for (const [, id] of [server.command, ...(server.args ?? [])].join(' ').matchAll(USER_CONFIG_REFERENCE)) {
+      if (sensitiveIds.includes(id)) errors.push(`${entry} passes the key "${id}" on its command line; keys reach the server through env only`);
+    }
+  }
+  for (const id of sensitiveIds.filter((candidate) => !variableOfKey.has(candidate))) {
+    errors.push(`${where}: userConfig "${id}" is never passed to the local server's env`);
+  }
+  return [...sensitiveIds, ...variableOfKey.values()];
+}
+
+const escapeForPattern = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function checkServiceKeyNames(file, rel, keyNames, pluginName, errors) {
+  const text = fs.readFileSync(file, 'utf8');
+  for (const name of keyNames) {
+    if (new RegExp(`(?<![A-Za-z0-9_])${escapeForPattern(name)}(?![A-Za-z0-9_])`, 'i').test(text)) {
+      errors.push(`${pluginName}: ${rel} names the service key "${name}" outside the local server`);
+    }
+  }
+}
+
+function textFilesUnder(folder) {
+  return fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(folder, entry.name);
+    if (entry.isDirectory()) return textFilesUnder(full);
+    return TEXT_FILE.test(entry.name) ? [full] : [];
+  });
+}
+
+function checkServerHosts(dir, pluginName, errors) {
+  const serverFolder = path.join(dir, SERVER_DIR);
+  if (!fs.existsSync(serverFolder)) return;
+  const reached = new Map();
+  for (const file of textFilesUnder(serverFolder)) {
+    const rel = path.relative(dir, file).split(path.sep).join('/');
+    for (const [, host] of fs.readFileSync(file, 'utf8').matchAll(SERVER_HOST)) {
+      reached.set(host.toLowerCase().replace(/\$\{[^}]*\}/g, '*'), rel);
+    }
+  }
+  if (reached.size === 0) return;
+  const listFile = path.join(dir, 'hosts.json');
+  if (!fs.existsSync(listFile)) {
+    errors.push(`${pluginName}: the local server reaches the network but hosts.json (the host list) is missing`);
+    return;
+  }
+  const list = readJson(listFile, errors, `${pluginName}: hosts.json`);
+  if (!list) return;
+  const listed = new Set((list.hosts ?? []).map((entry) => String(entry.host).toLowerCase()));
+  for (const [host, rel] of reached) {
+    if (!listed.has(host)) errors.push(`${pluginName}: ${rel} reaches ${host}, which hosts.json lacks`);
+  }
+}
+
 // The plugin declares no Notion server: Notion comes only from her own connector.
 function checkNotionServers(dir, manifest, pluginName, errors) {
   const declared = [];
@@ -190,7 +284,7 @@ const TEST_FILE = /\.(test|spec|seam)\.[^.]+$/;
 const MAX_FILES = 5000;
 const MAX_BYTES = 200 * 1024 * 1024;
 
-function checkPackageContents(dir, pluginName, errors) {
+function checkPackageContents(dir, pluginName, errors, serviceKeyNames) {
   let files = 0;
   let bytes = 0;
   const markdown = [];
@@ -214,6 +308,9 @@ function checkPackageContents(dir, pluginName, errors) {
           checkNotionTools(full, relPath, pluginName, errors);
           checkHiggsfieldKeyPath(full, relPath, pluginName, errors);
           checkUpstreamLeftovers(full, relPath, pluginName, errors);
+          if (relPath !== MANIFEST_FILE && !relPath.startsWith(`${SERVER_DIR}/`)) {
+            checkServiceKeyNames(full, relPath, serviceKeyNames, pluginName, errors);
+          }
         }
       }
     }
