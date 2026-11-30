@@ -173,6 +173,13 @@ export function recordAsset(context, request, hash) {
   return { entry, entradas: entradas.map((have) => (have === existing ? entry : have)), updated: true };
 }
 
+export function addPlacement({ dir, entradas }, id, video, onde) {
+  const entry = entradas.find((candidate) => candidate.id === id);
+  if (entry.colocacoes.some((place) => place.video === video && place.onde === onde)) return;
+  entry.colocacoes.push({ video, onde });
+  saveRegistro(dir, entradas);
+}
+
 export function recordedReport(projeto, { entry, updated }) {
   return {
     projeto, id: entry.id, arquivo: entry.arquivo, hash: entry.hash, tipo: entry.tipo, colocacoes: entry.colocacoes, ...(entry.humores && { humores: entry.humores }), updated,

@@ -243,3 +243,7 @@ Touched: [sources/key-path-spike-wsl](sources/key-path-spike-wsl.md), [sources/w
 ## [2026-11-30] update | The Narração stage: narrate by stretch, listen, fix a stretch, lock with word timings
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/narracao.mjs`, `plugin/estudio/scripts/lib/narracao-alinhar.mjs`, `plugin/estudio/scripts/lib/alinhamento.mjs`, `plugin/estudio/scripts/lib/autonomia.mjs`, `tests/narracao.test.mjs`, `tests/mcp-narrate-stretch.test.mjs`.
+
+## [2026-11-30] update | The Narrado long-form build: shot list on the Narração, 16:9 composition, pre-mixed audio, chunked render, Críticos against the Narração
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/plano-narrado.mjs`, `plugin/estudio/scripts/lib/audio-narrado.mjs`, `plugin/estudio/scripts/lib/render-narrado.mjs`, `plugin/estudio/scripts/lib/qc.mjs`, `plugin/estudio/template/src/_shared/narrado.tsx`, `tests/render-narrado.test.mjs`, `tests/narrado-composicao.test.mjs`, `tests/plano-narrado.test.mjs`.

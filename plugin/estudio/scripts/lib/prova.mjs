@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { SECOND_OPINION } from '../../mcp/pacote.mjs';
@@ -8,6 +7,7 @@ import { sha256Of } from '../../mcp/file-hash.mjs';
 import {
   checksWithStatus, inconclusive, insideVideo, locateRender, pacoteFolderOf, verdictOf,
 } from './pacote.mjs';
+import { works } from './programa.mjs';
 import { audioEntries, measureAudio } from './prova-audio.mjs';
 import { speechEntry } from './prova-fala.mjs';
 import { frameEntry } from './prova-quadros.mjs';
@@ -17,10 +17,6 @@ import { nowOf, readJson } from './valores.mjs';
 
 const AUDIO_CHECKS = ['loudness', 'clipping', 'silence'];
 const MEASURING_TOOLS_MISSING = 'needs ffmpeg and ffprobe, which are not installed here';
-
-const works = (program, flag) => typeof program === 'string' && program !== ''
-  && spawnSync(program, [flag], { stdio: 'ignore' }).status === 0;
-
 
 function measuredMaster(tools, dir, record) {
   const file = typeof record.master === 'string' ? path.join(dir, ...record.master.split('/')) : null;

@@ -23,7 +23,7 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 | `<master>` | the Master, relative to `<vídeo>` (the `master` field of `video.md`) |
 | `<versao>` | the version folder to fill, from `nova-versao` (e.g. `<vídeo>/revisao/v02`) |
 | `<plugin>` | the plugin's root folder |
-| `<node>`, `<ffprobe>` | the programs from the computer check |
+| `<node>`, `<ffmpeg>`, `<ffprobe>` | the programs from the computer check (`<ffmpeg>` only a Narrado Vídeo needs) |
 | her notes | Ajustes only: the consolidated list of the previous version (`revisao/vNN/decisao.json`), or the small fixes of an approval with changes |
 
 ## Read first
@@ -58,6 +58,30 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
    ```bash
    cd "<estudio>" && "<node>" "node_modules/typescript/bin/tsc" --noEmit
    ```
+
+## A Narrado Vídeo: no composition to write
+
+When the Diretor says the Vídeo is Narrado, it has no Master: the Narração is the locked layer and the template's `NarradoLongo` composition draws the whole Vídeo from the Plano's shots, their files (`ativo`), the Kit and the Narração's words, so you write no composition and no `<slug>`. The Diretor has sourced each shot's file and mixed the audio (`construcao/audio.wav`). Render the key stills of `<versao>` as below with `NarradoLongo` in place of `<slug>` and `--props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}'`, then render the Vídeo in chunks, never in one piece:
+
+1. Plan the chunks. It refuses when a shot has no file or no record in the Registro de licenças, or when the audio is not mixed: report `reason` and `cenas` word for word.
+
+   ```bash
+   "<node>" "<plugin>/scripts/estudio.mjs" partes-do-render "<estudio>" "<projeto>" "<nome do vídeo>"
+   ```
+
+2. Render each part of `partes`, one after the other, muted and in its frame range:
+
+   ```bash
+   cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts NarradoLongo "<vídeo>/<arquivo of the part>" --props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}' --muted --frames=<quadros of the part> --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M
+   ```
+
+3. Join them with the mixed audio, without encoding the picture again:
+
+   ```bash
+   "<node>" "<plugin>/scripts/estudio.mjs" juntar-render "<estudio>" "<projeto>" "<nome do vídeo>" "<versao relative to the Vídeo>/<nome do vídeo> 16x9.mp4" "<ffmpeg>" "<ffprobe>"
+   ```
+
+   `reason` `missing-parts`, `part-frames-mismatch`, `part-has-audio` or `part-format-differs` names the parts (`partes`) to render again; `drift` means the picture and the sound are not on one clock: report it. A part that is only missing or wrong is rendered again, once, before you report.
 
 ## Render the key stills
 

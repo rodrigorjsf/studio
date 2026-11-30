@@ -10,6 +10,10 @@ export const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
 export const cli = path.join(pluginRoot, 'scripts', 'estudio.mjs');
 
 const tempRoots = [];
+export const keepForCleanup = (root) => {
+  tempRoots.push(root);
+  return root;
+};
 export const cleanup = () => tempRoots.forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
 
 export function runWithEnv(env, ...args) {
@@ -50,16 +54,15 @@ export function answerChannel(dir, nome, canal = {}) {
   writeKit(dir, nome, kit);
 }
 
-export function canalNarrado(nome = 'Minutos Finais') {
-  const dir = estudio();
+export function canalNarrado(nome = 'Minutos Finais', dir = estudio()) {
   assert.equal(run('novo-projeto', dir, nome, 'narrado').out.created, true);
   answerBriefing(dir, nome);
   answerChannel(dir, nome);
   return dir;
 }
 
-export function canalAprovado(nome = 'Minutos Finais') {
-  const dir = canalNarrado(nome);
+export function canalAprovado(nome = 'Minutos Finais', dir = estudio()) {
+  canalNarrado(nome, dir);
   assert.equal(run('aprovar-kit', dir, nome).out.approved, true);
   return dir;
 }

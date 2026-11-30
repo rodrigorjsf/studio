@@ -44,6 +44,8 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 
 Loudness (LUFS) and true peak (dBTP) are measured and reported, never changed: report both numbers, render and Master. A refusal (`reason`: `no-render`, `probe-failed`, `unknown-video`) is a failed check too: report it as it is.
 
+**A Narrado Vídeo** has no Master: `qc` holds the render against its Narração (`master` in the answer is `narracao/narracao.wav`) and against the loudness target of its Kit (`canal.template.loudnessLufs`, -14 when the Kit has none). The checks are the same: the render lasts as long as the Narração, one audio track (the Narração and its music bed mixed, once), loudness within 1.5 LU of the target, and no black or frozen stretch at all. The messages say "the Narração" and "the Kit target". `narracao-not-locked` means the Narração is not locked: report it.
+
 `verificacaoManual` always holds `photosensitivity`: flashes are not measured. Pass it on as a check left to a person; never call it passed.
 
 ## Prove each render

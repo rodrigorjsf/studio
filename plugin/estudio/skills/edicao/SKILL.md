@@ -33,6 +33,21 @@ Run `estado` and find the Vídeo: its `status`, `rodada` and `versao` (`{nome, d
 | `Publicado` | Tell her where the files are. Step 8 when she corrects its link or pastes its performance; step 6 for the Kit learnings and the archive, as for `Entregue`. When she asks for its Texto do post, step 7. |
 | `Arquivado` | Done. Tell her where the files are; the learnings she approved are already in her Kit. When she gives its link or performance, step 8. When she asks for its Texto do post, step 7. |
 
+### A Narrado Vídeo is built on its Narração
+
+A Narrado Vídeo (`tipo: "narrado"` in `estado`) has no Master and no recording: the locked Narração (`narracao/narracao.wav`) takes the Master's place, and the template's `NarradoLongo` composition draws the whole Vídeo from the Plano's shots. Steps 2 to 5 hold with these changes, and the Plano is `aprovado` with its Quadros `aprovados` as for any Vídeo:
+
+1. **Source every shot, once the Plano is approved and before the first version.** Go through `cenas` of `plano.json`:
+   - `arquivo`: find the file in the sources `fontes-de-midia.json` names for it, save it in `ativos/` and record it in the Registro de licenças with the placement `{"video": "<nome do vídeo>", "onde": "cena <N>"}`, as the [novo-video skill](../novo-video/SKILL.md) ("Free-licence media") says. A shot no source can show goes back to the Roteirista as an `ia` shot, which is a new Plano Gate;
+   - `ia`: the **Artista generativo** generates it into `gerados/`, behind the cost Gate (`aprovar-custo`), as the [level-2 reference](../estudio/references/level-2-higgsfield.md) says;
+   - `cartao`: nothing to source.
+
+   Then write each `arquivo` and `ia` shot's file into its scene as `ativo`, the path from the Vídeo folder (`ativos/vesuvio.jpg`, `gerados/03.png`), and change nothing else in `plano.json`.
+2. **Mix the audio, once.** The music is the Projeto's own (the [novo-video skill](../novo-video/SKILL.md), "Music comes from her folder"). Run `mixar-audio "." "<projeto>" "<nome do vídeo>" "<ffmpeg>" "<ffprobe>" '{"musica": "<faixa.arquivo>"}'`, or without the last argument for the Narração alone. It writes `construcao/audio.wav`, the Narração and the music bed (ducked under the voice) brought to the Kit's target loudness (`canal.template.loudnessLufs`, -14 when the Kit has none), and records the track's placement in this Vídeo so its credit reaches the description. It refuses, changing nothing: `music-not-recorded`, `music-unavailable`, `music-not-allowed` (the Kit has no music), `not-building`, `narracao-not-locked`, `narracao-changed`, `no-ffmpeg`, `loudness-off-target`, `duration-off`, `silent-mix`.
+3. **The Motion designer** gets the same paths as step 2 with `<ffmpeg>` and with no `<master>`, and says the Vídeo is Narrado. It renders the stills and the whole Vídeo as muted chunks joined with the mixed audio into `<versao>/<nome do vídeo> 16x9.mp4`; there is no `<slug>`. A mixed audio or a Plano that changed after its chunks were planned makes them `stale-partes`: it plans and renders them again.
+4. **The Críticos judge it as they judge a Gravado Vídeo.** The QC técnico's reference is the Narração and the Kit's target loudness (`qc` answers with `master: "narracao/narracao.wav"`), and the render's name is `<nome do vídeo> 16x9.mp4`.
+5. **The Entrega copies the approved render.** The Finalizador copies the approved version's render byte for byte into `entrega/` instead of rendering it again, and the QC técnico proves that copy as in step 5, item 3. `entregar` holds it against the same reference.
+
 ## 2. A version is built
 
 1. Get the version folder:

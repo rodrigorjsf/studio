@@ -53,6 +53,16 @@ When a direction needs more than this composition draws (a split screen, a Print
 
 Then look at every still you rendered. Her face must be free (eyes, mouth and the outline of the face), text inside the Área livre, no black border, any Print whole. Render again what fails.
 
+## A Narrado Vídeo
+
+A Narrado Vídeo has no Master and no face: its Quadros are stills of the long composition, which draws the Plano's shots on the Narração with the Kit's colors, fonts and card style. Pick the moments from `plano.json`'s shots (a card, an archive shot, an AI shot) and render each from `<estudio>`:
+
+```bash
+cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" still src/index.ts NarradoLongo "<vídeo>/quadros/A.png" --frame=<tempo × 30> --props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}'
+```
+
+`NarradoLongo` is 16:9 whatever the Kit's Formato and reads the Plano, the Narração and its words itself. A shot of kind `arquivo` or `ia` shows its file only once the shot has its `ativo`, which comes after the Plano is approved: before that, render the Quadro on a `cartao` shot, or give the props `cenas` of your own, `[{"tipo": "cartao", "inicio": <s>, "fim": <s>, "texto": "<text>"}]` over the Plano's moment, to show the card's look. Never write a color or a font by hand.
+
 ## Record them
 
 Write the Quadros into `plano.json`'s `quadros`, keeping every other field as it is:

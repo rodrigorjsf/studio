@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { arquivar } from './lib/arquivar.mjs';
+import { mixarAudio } from './lib/audio-narrado.mjs';
 import { aprovarAutomatico } from './lib/autonomia.mjs';
 import { caderno } from './lib/caderno.mjs';
 import { criar } from './lib/criar.mjs';
@@ -38,6 +39,7 @@ import { pausas, precorte } from './lib/precorte.mjs';
 import { historico, publicar, registrarDesempenho } from './lib/publicado.mjs';
 import { lerOutliers } from './lib/outliers.mjs';
 import { prova } from './lib/prova.mjs';
+import { juntarRender, partesDoRender } from './lib/render-narrado.mjs';
 import { segundaOpiniao } from './lib/segunda-opiniao.mjs';
 import { qc } from './lib/qc.mjs';
 import { qcInterno } from './lib/qc-interno.mjs';
@@ -100,6 +102,9 @@ const COMMANDS = {
   'bloco-de-creditos': { run: blocoDeCreditos, args: ['"<projeto>"', '"<vídeo>"'] },
   'importar-musica': { run: importarMusica, args: ['"<projeto>"', "'<json>'"] },
   'escolher-musica': { run: escolherMusica, args: ['"<projeto>"', '"<humor>"'] },
+  'mixar-audio': { run: mixarAudio, args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'], optional: ["'<json>'"] },
+  'partes-do-render': { run: partesDoRender, args: ['"<projeto>"', '"<vídeo>"'], optional: ["'<json>'"] },
+  'juntar-render': { run: juntarRender, args: ['"<projeto>"', '"<vídeo>"', '"<destino>"', '"<ffmpeg>"', '"<ffprobe>"'] },
   'aprovar-creditos': { run: aprovarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'gastar-creditos': { run: gastarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'aprovar-custo': { run: aprovarCusto, args: ['"<projeto>"', '"<vídeo>"'], optional: ["'<json>'"] },

@@ -253,6 +253,10 @@ export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
   return problems;
 }
 
+export const DEFAULT_LOUDNESS_LUFS = -14;
+
+export const loudnessTargetOf = (kit) => kit?.canal?.template?.loudnessLufs ?? DEFAULT_LOUDNESS_LUFS;
+
 // The Kit a Vídeo follows, given its folder (`projetos/<p>/videos/<v>`): its own Kit snapshot when
 // it has one, else its Projeto's. Undefined when the file is missing or not JSON.
 export function kitOfVideo(videoDir) {

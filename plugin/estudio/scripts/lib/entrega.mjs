@@ -16,17 +16,19 @@ import path from 'node:path';
 import { nfc } from './estado.mjs';
 import { ENTREGA } from './layout.mjs';
 import { provaProblem } from './pacote.mjs';
-import { durationProblem, measure, PHOTOSENSITIVITY, probe, renderProblems } from './qc.mjs';
+import {
+  durationProblem, measure, PHOTOSENSITIVITY, probe, referenceOf, renderProblems,
+} from './qc.mjs';
 import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
 
 const extension = (name) => path.extname(name).toLowerCase();
 const DELIVERABLE = new Set(['.mp4', '.mov']);
 
-function fileProblems(name, file, master, { ffmpeg, ffprobe }) {
+function fileProblems(name, file, master, { ffmpeg, ffprobe, tipo }) {
   if (extension(name) === '.mp4') {
     const media = measure(ffmpeg, ffprobe, file);
     if (!media) return [`${name}: cannot be read as a video`];
-    return renderProblems(media, master).map(({ message }) => `${name}: ${message}`);
+    return renderProblems(media, master, tipo).map(({ message }) => `${name}: ${message}`);
   }
   const media = probe(ffprobe, file);
   if (!media) return [`${name}: cannot be read as a video`];
@@ -52,7 +54,7 @@ function opener(folder) {
 }
 
 export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
-  const { projeto, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
+  const { projeto, video, dir, tipo, refusal } = findVideo(folder, projetoNome, videoNome);
   if (refusal) return { delivered: false, ...refusal };
   const refuse = (reason, extra = {}) => ({ delivered: false, reason, projeto, video, ...extra });
   const { record, refusal: unreadable } = readVideoRecord({ dir, projeto, video });
@@ -67,9 +69,9 @@ export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
   if (arquivos.length === 0) return refuse('no-deliverable', { pasta });
   // Overlays finish an edit elsewhere; the Entrega itself is always a full MP4 with her voice.
   if (!arquivos.some((name) => extension(name) === '.mp4')) return refuse('no-main-video', { pasta, arquivos });
-  const master = typeof record.master === 'string' ? measure(ffmpeg, ffprobe, path.join(dir, ...record.master.split('/'))) : null;
-  if (!master) return refuse('probe-failed', { master: record.master ?? null });
-  const problemas = arquivos.flatMap((name) => fileProblems(name, path.join(pasta, name), master, { ffmpeg, ffprobe }));
+  const { reference: master, refusal: noReference } = referenceOf(ffmpeg, ffprobe, dir, record, tipo);
+  if (noReference) return refuse(noReference.reason, noReference);
+  const problemas = arquivos.flatMap((name) => fileProblems(name, path.join(pasta, name), master, { ffmpeg, ffprobe, tipo }));
   if (problemas.length > 0) return refuse('not-ready', { problemas });
   const proof = provaProblem(dir, ENTREGA, arquivos.filter((name) => extension(name) === '.mp4'));
   if (proof.reason) return refuse(proof.reason, proof);

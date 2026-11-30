@@ -1,0 +1,122 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { cleanup, projetoDir, run } from './support/narrado.mjs';
+import { PROJETO, VIDEO, videoPlanejando } from './support/construcao.mjs';
+import { toneSamples } from './support/narracao.mjs';
+import {
+  ffmpeg, loudnessOf, meanVolumeOf, needsFfmpeg, streamsOf, tools,
+} from './support/tools.mjs';
+
+after(cleanup);
+
+const SECONDS = 8;
+const SAMPLE_RATE = 24000;
+const TARGET_LUFS = -16;
+const MUSIC_REQUEST = {
+  fonte: 'outra',
+  urls: { pagina: 'https://musica.example/faixa' },
+  licenca: 'CC0-1.0',
+  textoDaLicenca: 'Public domain dedication',
+  credito: 'Faixa de teste, domínio público',
+  usoComercial: true,
+  somenteHotlink: false,
+  modificado: false,
+  humores: ['calmo'],
+};
+
+function narrationAfterSilence(silentSeconds) {
+  const tone = toneSamples(SECONDS - silentSeconds, 440, SAMPLE_RATE);
+  const samples = new Int16Array(SECONDS * SAMPLE_RATE);
+  samples.set(tone, silentSeconds * SAMPLE_RATE);
+  return samples;
+}
+
+function construindo() {
+  return videoPlanejando({
+    duracao: SECONDS,
+    samples: narrationAfterSilence(3),
+    sampleRate: SAMPLE_RATE,
+    status: 'Construção',
+    kit: { canal: { template: { planosPorMinuto: 9, loudnessLufs: TARGET_LUFS } } },
+  });
+}
+
+function importTrack(dir) {
+  const source = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio música ')), 'faixa calma.wav');
+  ffmpeg('-f', 'lavfi', '-i', 'sine=frequency=220:duration=3:sample_rate=44100', '-ac', '2', source);
+  const imported = run('importar-musica', dir, PROJETO, JSON.stringify({ ...MUSIC_REQUEST, arquivo: source })).out;
+  assert.equal(imported.imported, true, JSON.stringify(imported));
+  return imported;
+}
+
+const mix = (dir, ...extra) => run('mixar-audio', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe, ...extra).out;
+const mixedFile = (dir) => path.join(projetoDir(dir, PROJETO), 'videos', VIDEO, 'construcao', 'audio.wav');
+
+test('the Narração and the music bed become one file, at the Kit target loudness, as long as the Narração', needsFfmpeg, () => {
+  const { dir } = construindo();
+  const track = importTrack(dir);
+  const out = mix(dir, JSON.stringify({ musica: track.arquivo }));
+  assert.equal(out.mixed, true, JSON.stringify(out));
+  assert.equal(out.arquivo, 'construcao/audio.wav');
+  assert.equal(out.musica.id, track.id);
+
+  const [audio] = streamsOf(mixedFile(dir));
+  assert.deepEqual([audio.codec_name, Number(audio.sample_rate), audio.channels], ['pcm_s16le', 48000, 2]);
+  assert.ok(Math.abs(Number(audio.duration) - SECONDS) <= 1 / 30, `lasts ${audio.duration} s, the Narração ${SECONDS} s`);
+  const { integrated, truePeak } = loudnessOf(mixedFile(dir));
+  assert.ok(Math.abs(integrated - TARGET_LUFS) <= 1, `${integrated} LUFS, the target ${TARGET_LUFS}`);
+  assert.ok(truePeak <= -0.5, `true peak ${truePeak} dBTP`);
+  assert.ok(Math.abs(out.loudness.medido - integrated) <= 0.5);
+});
+
+test('the music is a bed under the voice: heard where the Narração is silent, quieter than the voice', needsFfmpeg, () => {
+  const { dir } = construindo();
+  mix(dir, JSON.stringify({ musica: importTrack(dir).arquivo }));
+  const bed = meanVolumeOf(mixedFile(dir), 0.5, 2.5);
+  const voiced = meanVolumeOf(mixedFile(dir), 4, 7);
+  assert.ok(bed > -60, `the bed is silent (${bed} dB)`);
+  assert.ok(voiced - bed >= 6, `the voice is only ${voiced - bed} dB above the bed`);
+});
+
+test('without a music track the Narração alone is brought to the target loudness', needsFfmpeg, () => {
+  const { dir } = construindo();
+  const out = mix(dir);
+  assert.equal(out.mixed, true, JSON.stringify(out));
+  assert.equal(out.musica, null);
+  assert.ok(Math.abs(loudnessOf(mixedFile(dir)).integrated - TARGET_LUFS) <= 1);
+});
+
+test('the track is recorded as used in this Vídeo, so its credit reaches the description', needsFfmpeg, () => {
+  const { dir } = construindo();
+  const track = importTrack(dir);
+  mix(dir, JSON.stringify({ musica: track.arquivo }));
+  const credits = run('bloco-de-creditos', dir, PROJETO, VIDEO).out;
+  assert.deepEqual(credits.linhas, ['Faixa de teste, domínio público']);
+});
+
+test('a track the Registro de licenças does not hold is refused', needsFfmpeg, () => {
+  const { dir } = construindo();
+  fs.writeFileSync(path.join(projetoDir(dir, PROJETO), 'musica', 'solta.wav'), 'x');
+  const out = mix(dir, JSON.stringify({ musica: 'musica/solta.wav' }));
+  assert.equal(out.mixed, false);
+  assert.equal(out.reason, 'music-not-recorded');
+  assert.equal(fs.existsSync(mixedFile(dir)), false);
+});
+
+test('the mix is refused before the Vídeo is being built and before the Narração is locked', needsFfmpeg, () => {
+  const planning = videoPlanejando({ duracao: SECONDS, sampleRate: SAMPLE_RATE });
+  assert.equal(mix(planning.dir).reason, 'not-building');
+  const { dir, video } = construindo();
+  fs.rmSync(path.join(video, 'narracao', 'narracao.json'));
+  assert.equal(mix(dir).reason, 'narracao-not-locked');
+});
+
+test('a missing ffmpeg is refused, never answered with a file', () => {
+  const { dir } = construindo();
+  const out = run('mixar-audio', dir, PROJETO, VIDEO, '', '').out;
+  assert.equal(out.mixed, false);
+  assert.equal(out.reason, 'no-ffmpeg');
+});

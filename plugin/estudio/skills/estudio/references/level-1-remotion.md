@@ -87,6 +87,18 @@ The Finalizador renders into `entrega/`:
 - The Diretor tells her where the files are, opens the `entrega/` folder, and names duration, Formato and timecodes (for overlays).
 - Delete only the intermediates the studio created itself. Her recording and her Prints are never deleted.
 
+### A long Narrado Vídeo
+
+A Narrado Vídeo (up to 30 minutes, 16:9) is rendered as parts, never in one piece, so a crash costs one part and a Windows computer never builds one command with hundreds of audio files:
+
+1. **The audio is mixed once, outside Remotion.** `mixar-audio` joins the Narração and the music bed (ducked under the voice) into `construcao/audio.wav` at the Kit's target loudness, and the picture is rendered `--muted`.
+2. **The picture is rendered in parts.** `partes-do-render` splits the Narração's frames into parts of 9000 (five minutes at 30 fps), the last one shorter, and gives each part's file and `--frames` range. Each part is rendered with the same options:
+   `npx remotion render src/index.ts NarradoLongo "<vídeo>/construcao/partes/parte-01.mp4" --props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}' --muted --frames=0-8999 --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M`
+3. **The parts are joined without encoding the picture again.** `juntar-render` checks every part (its frame count, no audio track, one codec, size and frame rate), joins them with ffmpeg's concat demuxer and `-c copy`, encodes the mixed audio once as AAC, and measures the result: one frame every 1/30 s from the first to the last, each part boundary on its place, and the audio starting and ending within one frame of the picture. A join that drifts is deleted and refused (`drift`).
+4. **The Entrega copies the approved version's render**; it is not rendered again.
+
+`NarradoLongo` reads the Plano's shots, the Narração's length and its words, and the Kit, so it needs no composition of its own: stills with `npx remotion still src/index.ts NarradoLongo "<vídeo>/revisao/v01/01-abertura.png" --frame=450 --props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}'`.
+
 ---
 
 ## Requests she may make
