@@ -2,15 +2,12 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { canalAprovado, cleanup as cleanupNarrado } from './support/narrado.mjs';
+import {
+  canalAprovado, cleanup as cleanupNarrado, estudio as estudioVazio, gravadoAprovado, pluginRoot, run,
+} from './support/narrado.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
-const cli = path.join(pluginRoot, 'scripts', 'estudio.mjs');
 
 const check = spawnSync('/bin/sh', [path.join(pluginRoot, 'scripts', 'verificar.sh'), '--json', process.env.ESTUDIO_DADOS ?? '', '.'], { encoding: 'utf8' });
 const { tools } = JSON.parse(check.stdout || '{"tools":{}}');
@@ -45,12 +42,6 @@ function script(file, body) {
   return file;
 }
 
-function run(...args) {
-  const r = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
-  assert.equal(r.stderr, '', `stderr: ${r.stderr}`);
-  return { code: r.status, out: JSON.parse(r.stdout) };
-}
-
 function ffmpeg(...args) {
   const r = spawnSync(tools.ffmpeg, ['-v', 'error', '-y', ...args], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
@@ -62,14 +53,8 @@ function gravar(arquivo, ...audioFilter) {
 }
 
 function estudioCom(gravacao, palavras) {
-  const dir = fs.mkdtempSync(path.join(root, 'estúdio '));
-  fs.writeFileSync(path.join(dir, 'estudio.json'), '{"schemaVersion": 1}\n');
-  fs.mkdirSync(path.join(dir, 'projetos'));
-  fs.copyFileSync(path.join(repoRoot, 'tests', 'fixtures', 'estudios', 'valido', 'perfil.md'), path.join(dir, 'perfil.md'));
-  run('novo-projeto', dir, PROJETO);
-  const briefing = path.join(dir, 'projetos', PROJETO, 'projeto.md');
-  fs.writeFileSync(briefing, fs.readFileSync(briefing, 'utf8').replaceAll('_A preencher na entrevista._', 'Respondido.'));
-  assert.equal(run('aprovar-kit', dir, PROJETO).out.approved, true);
+  const dir = estudioVazio();
+  gravadoAprovado(dir, PROJETO);
   assert.equal(run('novo-video', dir, PROJETO, VIDEO, gravacao).out.created, true);
   const video = path.join(dir, 'projetos', PROJETO, 'videos', VIDEO);
   fs.mkdirSync(path.join(video, 'transcricao'), { recursive: true });
