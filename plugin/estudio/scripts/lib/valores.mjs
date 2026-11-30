@@ -12,7 +12,7 @@ export const isIsoDate = (v) => typeof v === 'string' && !Number.isNaN(Date.pars
 
 export const wholeCount = (v) => Number.isInteger(v) && v >= 0;
 
-export const nowOf = () => new Date(process.env.ESTUDIO_NOW ?? Date.now());
+export const nowOf = (environment = process.env) => new Date(environment.ESTUDIO_NOW ?? Date.now());
 
 export const isPercentage = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
 

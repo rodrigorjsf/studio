@@ -432,8 +432,8 @@ test('Google Text-to-Speech is asked for the locale the voice name carries', asy
 });
 
 test('Gemini 3.8 Flash TTS costs twice as much from 2027-01-01, the day its price changes', async () => {
-  const before = await narrateWith(GEMINI, { text: SHORT_SCRIPT }, { extraEnvironment: { ESTUDIO_TODAY: '2026-12-31' } });
-  const after = await narrateWith(GEMINI, { text: SHORT_SCRIPT }, { extraEnvironment: { ESTUDIO_TODAY: '2027-01-01' } });
+  const before = await narrateWith(GEMINI, { text: SHORT_SCRIPT }, { extraEnvironment: { ESTUDIO_NOW: '2026-12-31' } });
+  const after = await narrateWith(GEMINI, { text: SHORT_SCRIPT }, { extraEnvironment: { ESTUDIO_NOW: '2027-01-01' } });
 
   assert.equal(narrationOf(before.result).cost.usd, 0.000225);
   assert.equal(narrationOf(after.result).cost.usd, 0.00045);

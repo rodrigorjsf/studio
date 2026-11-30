@@ -280,7 +280,7 @@ test('the review reports its cost in dollars, priced from the length of the file
 });
 
 test('the Gemini rate that doubles on 2027-01-01 is the rate charged from that day', async () => {
-  const { result } = await reviewWith({}, { extraEnvironment: { ESTUDIO_TODAY: '2027-01-01' } });
+  const { result } = await reviewWith({}, { extraEnvironment: { ESTUDIO_NOW: '2027-01-01' } });
 
   assert.equal(resultOf(result).cost.usd, COST_OF_TEN_MINUTES.after);
 });

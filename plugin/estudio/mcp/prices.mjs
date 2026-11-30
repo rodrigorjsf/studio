@@ -1,7 +1,8 @@
+import { nowOf } from '../scripts/lib/valores.mjs';
+
 export const PRICE_DATE = '2026-11-30';
 
 const MILLION = 1e6;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const GEMINI_AUDIO_TOKENS_PER_SECOND = 25;
 const GEMINI_RATE_CHANGE_DATE = '2027-01-01';
 const AZURE_HIGH_DEFINITION_VOICE = /DragonHD|MAI-Voice/i;
@@ -39,8 +40,8 @@ const pricing = {
 };
 
 export function todayOf(environment) {
-  const override = (environment.ESTUDIO_TODAY ?? '').trim();
-  return ISO_DATE.test(override) ? override : new Date().toISOString().slice(0, 10);
+  const now = nowOf(environment);
+  return (Number.isNaN(now.getTime()) ? new Date() : now).toISOString().slice(0, 10);
 }
 
 export function speechCost({ provider, voice, characters, audioSeconds, today }) {
