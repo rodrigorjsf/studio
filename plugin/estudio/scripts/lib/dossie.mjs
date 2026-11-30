@@ -3,7 +3,7 @@ import path from 'node:path';
 import { nfc } from './estado.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { DOSSIE, ROTEIRO } from './layout.mjs';
-import { isObject, parseJson } from './valores.mjs';
+import { isObject, normalizedWords, parseJson } from './valores.mjs';
 import { findVideo, readVideoRecord, registrarVideo } from './video.mjs';
 
 const SOURCE_KINDS = ['primaria', 'secundaria'];
@@ -15,8 +15,7 @@ const SENTENCE_BREAK = /(?<=[.!?…]["”»')’]*)\s+/u;
 const TOKEN = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
 
 const problem = (codigo, mensagem, where = {}) => ({ codigo, ...where, mensagem });
-const words = (text) => nfc(String(text)).toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-const paddedWords = (text) => ` ${words(text).join(' ')} `;
+const paddedWords = (text) => ` ${normalizedWords(String(text)).join(' ')} `;
 
 function hostOf(url) {
   try {
@@ -83,7 +82,7 @@ function claimProblems(claim) {
   const hasPrimary = counting.some((source) => source.tipo === 'primaria');
   const independentPublishers = new Set(counting
     .filter((source) => source.tipo === 'secundaria' && source.independente === true)
-    .map((source) => words(source.editora).join(' ')));
+    .map((source) => normalizedWords(source.editora).join(' ')));
   if (!hasPrimary && independentPublishers.size < 2) {
     found.push(problem(
       'insufficient-sources',
@@ -107,7 +106,7 @@ function scriptSentences(text) {
     .filter((line) => line.trim() !== '' && !/^\s*#/.test(line))
     .flatMap((line) => line.split(SENTENCE_BREAK))
     .map((sentence) => sentence.trim())
-    .filter((sentence) => words(sentence).length > 0);
+    .filter((sentence) => normalizedWords(sentence).length > 0);
 }
 
 function properNames(sentences) {
@@ -129,7 +128,7 @@ function factualSign(sentence, names) {
 }
 
 function sizeReport(sentences, videoDir) {
-  const palavras = sentences.reduce((sum, sentence) => sum + words(sentence).length, 0);
+  const palavras = sentences.reduce((sum, sentence) => sum + normalizedWords(sentence).length, 0);
   const { duracaoMin, palavrasPorMinuto } = kitOfVideo(videoDir)?.canal?.template ?? {};
   if (!Number.isFinite(duracaoMin) || !Number.isFinite(palavrasPorMinuto)) return { palavras, alvo: null, minimo: null, maximo: null };
   const alvo = Math.round(duracaoMin * palavrasPorMinuto);
@@ -180,7 +179,7 @@ function inspect(folder, projetoNome, videoNome) {
   }
   const status = typeof record.status === 'string' ? nfc(record.status) : null;
   return {
-    found,
+    data,
     dossieFile,
     report: {
       checked: true, projeto, video, status, afirmacoes: data.afirmacoes.length, pronto: problemas.length === 0, problemas, frasesSemAfirmacao, tamanho,
@@ -194,7 +193,7 @@ export function dossie(folder, projetoNome, videoNome) {
 }
 
 export function aprovarRoteiro(folder, projetoNome, videoNome) {
-  const { refusal, report, dossieFile } = inspect(folder, projetoNome, videoNome);
+  const { refusal, report, data, dossieFile } = inspect(folder, projetoNome, videoNome);
   if (refusal) return { approved: false, ...refusal };
   const { projeto, video, status, problemas, frasesSemAfirmacao } = report;
   if (status !== 'Roteiro') return { approved: false, reason: 'not-roteiro', projeto, video, status };
@@ -202,7 +201,6 @@ export function aprovarRoteiro(folder, projetoNome, videoNome) {
   const moved = registrarVideo(folder, projetoNome, videoNome, JSON.stringify({ status: 'Narração', gate: null, somar: { gates: 1 } }));
   if (!moved.recorded) return { approved: false, ...moved };
   const aprovadoEm = new Date().toISOString();
-  const data = JSON.parse(fs.readFileSync(dossieFile, 'utf8'));
   fs.writeFileSync(dossieFile, `${JSON.stringify({ ...data, aprovadoEm }, null, 2)}\n`);
   return { approved: true, projeto, video, status: moved.status, gates: moved.gates, aprovadoEm };
 }

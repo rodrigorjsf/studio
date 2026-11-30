@@ -315,13 +315,13 @@ test('approving the script with its Dossiê moves the Vídeo from Roteiro to Nar
 });
 
 test('the script Gate refuses a Dossiê that is not ready, and a Vídeo that is not in Roteiro, and changes nothing', () => {
-  const pronto = videoComDossie({ dossie: comAfirmacoes([primeira({ fontes: [] }), DOSSIE.afirmacoes[1]]) });
-  const antes = [documento(pronto), fs.readFileSync(path.join(folderOf(pronto), 'dossie.json'), 'utf8')];
-  const refused = run('aprovar-roteiro', pronto, PROJETO, VIDEO).out;
+  const semFonte = videoComDossie({ dossie: comAfirmacoes([primeira({ fontes: [] }), DOSSIE.afirmacoes[1]]) });
+  const antes = [documento(semFonte), fs.readFileSync(path.join(folderOf(semFonte), 'dossie.json'), 'utf8')];
+  const refused = run('aprovar-roteiro', semFonte, PROJETO, VIDEO).out;
   assert.equal(refused.approved, false);
   assert.equal(refused.reason, 'not-ready');
   assert.deepEqual(refused.problemas.map((p) => p.codigo), ['missing-source']);
-  assert.deepEqual([documento(pronto), fs.readFileSync(path.join(folderOf(pronto), 'dossie.json'), 'utf8')], antes);
+  assert.deepEqual([documento(semFonte), fs.readFileSync(path.join(folderOf(semFonte), 'dossie.json'), 'utf8')], antes);
 
   const emPesquisa = videoComDossie({ status: 'Pesquisa' });
   assert.deepEqual(run('aprovar-roteiro', emPesquisa, PROJETO, VIDEO).out, { approved: false, reason: 'not-roteiro', projeto: PROJETO, video: VIDEO, status: 'Pesquisa' });

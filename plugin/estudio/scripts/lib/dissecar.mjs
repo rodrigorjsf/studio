@@ -10,7 +10,7 @@ import {
   FRAMES_FOLDER, TRANSCRIPT_FILE, TRANSCRIPTION_FOLDER, WORDS_FILE,
   download, measureReference, sampleFrames, transcribe,
 } from './referencia.mjs';
-import { parseJsonObject, readJson } from './valores.mjs';
+import { normalizedWords, parseJsonObject, readJson } from './valores.mjs';
 
 const SESSION_PREFIX = 'estudio-dissecacao-';
 const SESSION_NAME = /^estudio-dissecacao-[A-Za-z0-9]{6}$/;
@@ -169,8 +169,6 @@ export function dissecar(folder, projetoNome, requestText, ffmpeg, ffprobe, pyth
     },
   };
 }
-
-const normalizedWords = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
 function runsOf(words, length) {
   const runs = new Set();
