@@ -159,3 +159,7 @@ Touched: [overview](overview.md), [concepts/plugin-architecture](concepts/plugin
 ## [2026-11-30] ingest | Narrado grilling round 4
 
 Touched: [sources/grilling-canal-dark-narrado-2026-11-30](sources/grilling-canal-dark-narrado-2026-11-30.md).
+
+## [2026-11-30] update | Done-gate script, CI, wiki/raw integrity check, plugin-loaded guard
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `scripts/check.mjs`, `scripts/check-wiki.mjs`, `.github/workflows/check.yml`, `plugin/estudio/skills/estudio/SKILL.md`.

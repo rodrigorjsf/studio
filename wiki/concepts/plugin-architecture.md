@@ -178,6 +178,11 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 
 - `caderno.md` joins the Estúdio layout at the root and in each Projeto folder (contract: `plugin/estudio/scripts/lib/layout.mjs`). The CLI command `caderno` (`plugin/estudio/scripts/lib/caderno.mjs`) is the only writer; `estado` reports both paths (`caderno: {caminho, existe}`); every persona prompt has a "The Caderno" section with `<caderno-estudio>`, `<caderno-projeto>` and the `caderno-proposto` report field. Full description: [caderno](caderno.md). Tests: `tests/caderno.test.mjs`.
 
+## Built: one done-gate, CI and a plugin-loaded guard (2026-11-30 retro)
+
+- `scripts/check.mjs` (`npm run check`) is the single done-gate: tests, typecheck, split layouts, plugin structure, and `scripts/check-wiki.mjs`, which fails when a `raw/research/<topic>/` file is missing from its README, a wiki page is missing from `index.md`, or a wiki link is broken (`tests/check-wiki.test.mjs`). `.github/workflows/check.yml` runs it on every PR and push to `main`; before this the repo had no CI or git hook.
+- The estudio `SKILL.md` now starts by checking that the plugin is loaded: an empty or literal `${CLAUDE_PLUGIN_ROOT}` makes the Diretor stop and explain how to install and enable it (plugin 0.4.1). The README gained a "comando não reconhecido" note, and `docs/developer-guide.md` a "Test as a user" recipe (plugin really loaded, folder outside git, clean config), after a usage test failed because the Desktop app does not load plugins in WSL sessions.
+
 ## Findings from the canal dark research (2026-11-30)
 
 Research only, nothing changed in code ([source](../sources/canal-dark-research.md)):

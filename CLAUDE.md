@@ -5,9 +5,9 @@ The video-director persona lives inside the plugin (`plugin/estudio/skills/estud
 
 - Talk to the maintainer in pt-BR; write code, comments, commits, issues, ADRs and wiki pages in English.
 - Start with [docs/developer-guide.md](docs/developer-guide.md): layout, commands, packaging rules, how to release.
-- Vocabulary: [CONTEXT.md](CONTEXT.md). Decisions: [docs/adr/](docs/adr/). Criadora-facing overview: [README.md](README.md).
+- Vocabulary: [CONTEXT.md](CONTEXT.md). Decisions: [docs/adr/](docs/adr/). User-facing overview: [README.md](README.md); the Criadora is its example persona, not the only user.
 - Edit only what ships under `plugin/estudio/`; the package must not reference repo docs outside it.
-- Before calling work done: `node --test "tests/**/*.test.mjs"`, `npm run typecheck` and `node scripts/check-plugin.mjs .` are green.
+- Before calling work done: `node scripts/check.mjs` is green (tests, typecheck, plugin structure, wiki and raw integrity); CI runs it on every PR.
 
 ## Agent skills
 
@@ -34,4 +34,3 @@ When something fails repeatedly, when User has to re-explain, or when a workarou
 - Tickets editing `CLAUDE.md` or deleting root folders: run in main session, not subagents.
 - `core.autocrlf=true` here: tests reading repo files must normalize CRLF to LF.
 - `npm` broken on the WSL box: run script bodies with `node` directly.
-- `grep` is ugrep here: `.{0,N}` context regexes fail; use `/usr/bin/grep -oE`.
