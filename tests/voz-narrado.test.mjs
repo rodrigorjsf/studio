@@ -143,3 +143,15 @@ test('the Grilling and the Kit edit skills name the key test, the narration, the
   }
   assert.ok(edit.includes('escolher-voz'), 'the Kit edit skill never names escolher-voz');
 });
+
+test('the voice command the Grilling shows runs as written and records the voice', () => {
+  const voiceStep = skillText('novo-projeto', 'SKILL.md').split("### The channel's voice (Narrado only)\n")[1]?.split('\n### ')[0] ?? '';
+  const request = /escolher-voz "\." "<projeto>" '(\{.+\})'/.exec(voiceStep)[1];
+  const dir = canalNarrado();
+
+  const { out } = escolher(dir, request);
+
+  assert.equal(out.chosen, true);
+  assert.deepEqual(readKit(dir, PROJETO).canal.voz, out.voz);
+  assert.deepEqual(errorMessages(dir), []);
+});

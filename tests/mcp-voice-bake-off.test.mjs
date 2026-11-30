@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { SPEECH_PROVIDERS } from '../plugin/estudio/scripts/lib/kit.mjs';
+import { pluginRoot } from './support/narrado.mjs';
 import { callTool, openSession, startProvider } from './support/mcp-session.mjs';
 import { environmentOf } from './support/service-access.mjs';
 import {
@@ -151,4 +152,19 @@ test('no key reaches a result, an audition file or what the server prints', asyn
   assert.ok(!session.server.output().stdout.includes(KEY));
   assert.equal(session.server.output().stderr, '');
   fs.readdirSync(session.folder).forEach((name) => assert.ok(!fs.readFileSync(path.join(session.folder, name)).includes(KEY)));
+});
+
+const grillingSkill = fs.readFileSync(path.join(pluginRoot, 'skills', 'novo-projeto', 'SKILL.md'), 'utf8').replaceAll('\r\n', '\n');
+const voiceStep = grillingSkill.split("### The channel's voice (Narrado only)\n")[1]?.split('\n### ')[0] ?? '';
+
+test('the narration call the Grilling shows for the audition uses the arguments the tool takes', async () => {
+  const example = JSON.parse(/```json\n(\{.+\})\n```/.exec(voiceStep)[1]);
+  const { server } = await openSession({});
+
+  const { result } = await server.request('tools/list', {});
+
+  const { properties, required } = result.tools.find((tool) => tool.name === 'narrate').inputSchema;
+  assert.deepEqual(Object.keys(example).filter((name) => !(name in properties)), []);
+  assert.deepEqual(required.filter((name) => !(name in example)), []);
+  assert.ok(properties.provider.enum.includes(example.provider));
 });
