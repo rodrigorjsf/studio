@@ -1,0 +1,16 @@
+---
+title: Licence ledger
+type: concept
+updated: 2026-11-30
+sources: [../sources/canal-dark-research.md, ../../raw/research/canal-dark/notes/free-media-sources.md]
+---
+
+# Licence ledger
+
+One record per downloaded third-party asset (image, video, music, SFX, map), kept beside the Projeto, so the video description's credits block can be generated and any claim answered. Proposed by the canal dark research; not built ([source](../sources/canal-dark-research.md)).
+
+- Fields: asset id, local path and sha256, kind, source and item id, landing and download URL, download time, title, creator, licence id and URL, raw licence snapshot, attribution flag, `credit_line` verbatim, placement, `commercial_ok`, `modified`, restriction flags, Content ID status, proof files, usage [sourced].
+- Script-usable sources with commercial-safe licences: Pexels, Pixabay (24 h cache, download not hotlink), NASA Image and Video Library, Wikimedia Commons (per-file `extmetadata`), Internet Archive/Prelinger, Smithsonian CC0, The Met v1.1, ESA/Hubble, ESA/Webb and ESO (CC BY 4.0, credit unaltered) [verified/sourced].
+- Out: Unsplash API (hotlinking required), Freesound API (non-commercial), Mixkit Restricted video, BBC Sound Effects, Wikimedia Maps tiles, bulk OSM tiles, BY-SA/NC/ND music.
+- Music and most SFX are manual downloads (no API or bots banned); the plugin guides the download and records the licence.
+- Default maps: Natural Earth (public domain) rendered locally.
