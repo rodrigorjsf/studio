@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const DEPENDENCY_SECTIONS = ['dependencies', 'devDependencies'];
-const TOKENS = /"(?:[^"\\]|\\.)*"|[{}[\],:]|[^\s"{}[\],:]+/g;
+const JSON_TOKEN_PATTERN = /"(?:[^"\\]|\\.)*"|[{}[\],:]|[^\s"{}[\],:]+/g;
 
 const isRemotionPackage = (name) => name === 'remotion' || name.startsWith('@remotion/');
 
@@ -18,7 +18,7 @@ function readManifest(file) {
 function dependencyVersionSpans(text) {
   const spans = [];
   const stack = [];
-  for (const match of text.matchAll(TOKENS)) {
+  for (const match of text.matchAll(JSON_TOKEN_PATTERN)) {
     const [token] = match;
     const top = stack.at(-1);
     if (token === '{' || token === '[') {
@@ -51,7 +51,10 @@ try {
   const estudioPackage = path.join(estudioFolder, 'package.json');
   const { text } = readManifest(estudioPackage);
   const aligned = alignedText(text, pin);
-  if (aligned !== text) fs.writeFileSync(estudioPackage, aligned);
+  if (aligned !== text) {
+    fs.writeFileSync(estudioPackage, aligned);
+    process.stdout.write(`Remotion: as versões do Remotion deste Estúdio agora são as do plugin (${pin}).\n`);
+  }
 } catch (error) {
   process.stderr.write(`${error.message}\n`);
   process.exit(1);
