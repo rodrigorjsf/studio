@@ -1,4 +1,3 @@
-import { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -6,17 +5,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const cli = path.join(repoRoot, 'plugin', 'estudio', 'scripts', 'estudio.mjs');
+export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
+export const cli = path.join(pluginRoot, 'scripts', 'estudio.mjs');
 
 const tempRoots = [];
-after(() => tempRoots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
+export const cleanup = () => tempRoots.forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
 
-export function run(...args) {
-  const r = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
+export function runWithEnv(env, ...args) {
+  const r = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
   assert.equal(r.stderr, '', `stderr: ${r.stderr}`);
   return { code: r.status, out: JSON.parse(r.stdout) };
 }
+
+export const run = (...args) => runWithEnv({}, ...args);
 
 export function estudio() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio narrado '));

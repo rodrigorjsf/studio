@@ -17,6 +17,7 @@ $PortableNode = Join-Path $Runtime 'node\node.exe'
 $PortableFfmpeg = Join-Path $Runtime 'ffmpeg\ffmpeg.exe'
 $PortableFfprobe = Join-Path $Runtime 'ffmpeg\ffprobe.exe'
 $PortablePython = Join-Path $Runtime 'python\Scripts\python.exe'
+$PortableYtdlp = Join-Path $Runtime 'python\Scripts\yt-dlp.exe'
 
 # The speech model: transcrever.py loads it from modelos\<model name> by path. The list of its
 # files (name, sha256, download URL) is the `speech-model` source of vendor.json; the
@@ -52,6 +53,8 @@ function FindFfprobe { FindWorking @($PortableFfprobe, (OnPath 'ffprobe')) @('-v
 function FindPython {
   FindWorking @($PortablePython, (OnPath 'python')) @('-c', 'import importlib.util, sys; sys.exit(importlib.util.find_spec(''faster_whisper'') is None)')
 }
+
+function FindYtdlp { FindWorking @($PortableYtdlp, (OnPath 'yt-dlp')) @('--version') }
 
 # ok | missing | not-an-estudio
 function RemotionState([string]$Folder) {

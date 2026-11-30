@@ -35,6 +35,7 @@ NODE=$(find_node)
 FFMPEG=$(find_ffmpeg)
 FFPROBE=$(find_ffprobe)
 PYTHON=$(find_python)
+YTDLP=$(find_ytdlp)
 MODEL=$(model_state)
 REMOTION=$(remotion_state "$ESTUDIO")
 
@@ -43,6 +44,7 @@ MISSING=
 [ -z "$FFMPEG" ] && MISSING="$MISSING ffmpeg"
 [ -z "$FFPROBE" ] && MISSING="$MISSING ffprobe"
 [ -z "$PYTHON" ] && MISSING="$MISSING python"
+[ -z "$YTDLP" ] && MISSING="$MISSING yt-dlp"
 [ "$MODEL" = missing ] && MISSING="$MISSING speech-model"
 [ "$REMOTION" = missing ] && MISSING="$MISSING remotion"
 
@@ -53,8 +55,8 @@ json_text() {
 if [ -n "$JSON" ]; then
   LIST=
   for item in $MISSING; do LIST="$LIST${LIST:+, }\"$item\""; done
-  printf '{"os": "%s", "missing": [%s], "tools": {"node": %s, "ffmpeg": %s, "ffprobe": %s, "python": %s}, "remotion": "%s"}\n' \
-    "$OS_ID" "$LIST" "$(json_text "$NODE")" "$(json_text "$FFMPEG")" "$(json_text "$FFPROBE")" "$(json_text "$PYTHON")" "$REMOTION"
+  printf '{"os": "%s", "missing": [%s], "tools": {"node": %s, "ffmpeg": %s, "ffprobe": %s, "python": %s, "ytdlp": %s}, "remotion": "%s"}\n' \
+    "$OS_ID" "$LIST" "$(json_text "$NODE")" "$(json_text "$FFMPEG")" "$(json_text "$FFPROBE")" "$(json_text "$PYTHON")" "$(json_text "$YTDLP")" "$REMOTION"
 elif [ -n "$MISSING" ]; then
   echo "Estúdio setup check (nothing was installed): missing$MISSING. Before editing, the estudio skill asks the Criadora its one preparation question; never install anything without her yes."
 fi

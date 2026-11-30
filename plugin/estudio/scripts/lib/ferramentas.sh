@@ -20,6 +20,7 @@ PORTABLE_NODE="$RUNTIME/node/bin/node"
 PORTABLE_FFMPEG="$RUNTIME/ffmpeg/ffmpeg"
 PORTABLE_FFPROBE="$RUNTIME/ffmpeg/ffprobe"
 PORTABLE_PYTHON="$RUNTIME/python/bin/python"
+PORTABLE_YTDLP="$RUNTIME/python/bin/yt-dlp"
 
 # The speech model: transcrever.py loads it from modelos/<model name> by path. The list of its
 # files (name, sha256, download URL) is the `speech-model` source of vendor.json; the
@@ -53,6 +54,7 @@ find_working() {
 find_node() { find_working --version "$PORTABLE_NODE" "$(on_path node)"; }
 find_ffmpeg() { find_working -version "$PORTABLE_FFMPEG" "$(on_path ffmpeg)"; }
 find_ffprobe() { find_working -version "$PORTABLE_FFPROBE" "$(on_path ffprobe)"; }
+find_ytdlp() { find_working --version "$PORTABLE_YTDLP" "$(on_path yt-dlp)"; }
 
 # Python counts only with faster-whisper installed. On macOS /usr/bin/python3 is a stub
 # that opens a system window offering the developer tools, so it is never touched.

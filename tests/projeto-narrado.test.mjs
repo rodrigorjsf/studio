@@ -1,11 +1,14 @@
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  addVideo, answerBriefing, answerChannel, briefingOf, canalAprovado, canalNarrado, cli, errorMessages, estudio, kitFile, projetoDir, readKit, repoRoot, run, writeKit,
-} from './narrado-helpers.mjs';
+  addVideo, answerBriefing, answerChannel, briefingOf, canalAprovado, canalNarrado, cleanup, cli, errorMessages, estudio,
+  kitFile, projetoDir, readKit, repoRoot, run, writeKit,
+} from './support/narrado.mjs';
+
+after(cleanup);
 
 test('a Narrado Projeto is created with a Kit holding its channel block, a music folder and the Narrado interview', () => {
   const dir = estudio();

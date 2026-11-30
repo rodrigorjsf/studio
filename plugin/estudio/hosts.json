@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "note": "Every host the Preparação reaches, in one list. The Diretor gives it to the Criadora only after a Preparação download fails because her Claude cloud workspace blocks a host (see skills/estudio/references/getting-started.md). No Hugging Face host is here on purpose: the speech model is served from this repository's own GitHub Release. Keep it in step with the installers and with vendor.json: every literal host in them must be listed (uv's and npm's hosts are not literal, so they are listed by hand). The hosts the plugin's local services server reaches (mcp/) are listed too, a templated one such as Azure's regional host with a * wildcard. GitHub, PyPI and uv change their redirect and download hosts over time: measure again on a real Preparação before editing.",
+  "note": "Every host the Preparação reaches, in one list. The Diretor gives it to the Criadora only after a Preparação download fails because her Claude cloud workspace blocks a host (see skills/estudio/references/getting-started.md). No Hugging Face host is here on purpose: the speech model is served from this repository's own GitHub Release. Keep it in step with the installers and with vendor.json: every literal host in them must be listed (uv's and npm's hosts are not literal, so they are listed by hand). The hosts yt-dlp reaches to download a reference video she pastes (the channel template's dissection) are listed too, YouTube's with a * wildcard for its per-server media hosts, and so are the hosts the plugin's local services server reaches (mcp/), a templated one such as Azure's regional host with a * wildcard. GitHub, PyPI and uv change their redirect and download hosts over time: measure again on a real Preparação before editing.",
   "measured": {
     "date": "2026-09-30",
     "method": "instalar.sh run on Linux for the ffmpeg, python and remotion steps with HTTPS_PROXY pointing at a logging CONNECT proxy that prints every host a client opens. The node and macOS ffmpeg steps found a program already on the machine, so their exact download URLs were requested through the same proxy instead (curl -sIL / -r 0-1023). The Location header of a GitHub Release download was read with curl -sIL.",
@@ -11,6 +11,15 @@
         "releases.astral.sh": 1,
         "pypi.org": 2,
         "files.pythonhosted.org": 2
+      },
+      "run: uv pip install \"yt-dlp[default]\" into a fresh venv (hosts opened, count)": {
+        "pypi.org": 1,
+        "files.pythonhosted.org": 1
+      },
+      "run: yt-dlp downloading one public video of 19 s, 480p or lower, through a logging CONNECT proxy (hosts opened, count)": {
+        "www.youtube.com": 1,
+        "manifest.googlevideo.com": 1,
+        "rr2---sn-oxunxg8pjvn-gxjl.googlevideo.com": 1
       },
       "run: instalar.sh remotion (hosts opened, count)": {
         "registry.npmjs.org": 429
@@ -63,13 +72,13 @@
     },
     {
       "host": "pypi.org",
-      "usedFor": "The package index uv reads to install faster-whisper.",
+      "usedFor": "The package index uv reads to install faster-whisper and yt-dlp.",
       "evidence": "verified",
       "observedIn": "run: python (uv installing faster-whisper)"
     },
     {
       "host": "files.pythonhosted.org",
-      "usedFor": "Where the faster-whisper packages are downloaded from.",
+      "usedFor": "Where the faster-whisper and yt-dlp packages are downloaded from.",
       "evidence": "verified",
       "observedIn": "run: python (uv installing faster-whisper)"
     },
@@ -102,6 +111,18 @@
       "usedFor": "ElevenLabs, called by the plugin's local services server.",
       "evidence": "verified",
       "observedIn": "request: the key test's endpoint answered HTTP 401 to an invalid probe key"
+    },
+    {
+      "host": "www.youtube.com",
+      "usedFor": "The page and player data of a reference video the Criadora pastes, read by yt-dlp when the studio measures the video's structure for her channel's template.",
+      "evidence": "verified",
+      "observedIn": "run: yt-dlp downloading one public video through a logging proxy"
+    },
+    {
+      "host": "*.googlevideo.com",
+      "usedFor": "The manifest and the bytes of that reference video, which yt-dlp downloads for a moment and the studio deletes after measuring it; one host per media server, so it is listed with a wildcard.",
+      "evidence": "verified",
+      "observedIn": "run: yt-dlp downloading one public video through a logging proxy (manifest.googlevideo.com and rr2---sn-oxunxg8pjvn-gxjl.googlevideo.com)"
     }
   ]
 }

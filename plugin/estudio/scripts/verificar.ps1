@@ -22,11 +22,12 @@ $tools = [ordered]@{
   ffmpeg = FindFfmpeg
   ffprobe = FindFfprobe
   python = FindPython
+  ytdlp = FindYtdlp
 }
 $model = ModelState
 $remotion = RemotionState $Estudio
 $missing = New-Object System.Collections.Generic.List[string]
-foreach ($name in $tools.Keys) { if (-not $tools[$name]) { $missing.Add($name) } }
+foreach ($name in $tools.Keys) { if (-not $tools[$name]) { $missing.Add($(if ($name -eq 'ytdlp') { 'yt-dlp' } else { $name })) } }
 if ($model -eq 'missing') { $missing.Add('speech-model') }
 if ($remotion -eq 'missing') { $missing.Add('remotion') }
 
