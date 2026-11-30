@@ -26,7 +26,7 @@ const LOUDNESS_TOLERANCE_LU = 1.5;
 const BLACK_MIN_S = 0.5;
 const FROZEN_MIN_S = 2;
 
-const roundMs = (v) => Math.round(v * 1000) / 1000;
+export const roundMs = (v) => Math.round(v * 1000) / 1000;
 const rate = (fraction) => {
   const [num, den] = (fraction ?? '0/0').split('/').map(Number);
   return num / den > 0 ? num / den : 0;
@@ -59,7 +59,7 @@ export function probe(ffprobe, file) {
 }
 
 // Stretches [{inicio, fim}] a detector printed; a stretch still open at the end runs to `fim`.
-function stretches(log, startKey, endKey, fim) {
+export function stretches(log, startKey, endKey, fim) {
   const found = [];
   for (const [, key, value] of log.matchAll(new RegExp(`(${startKey}|${endKey})[:=]\\s*(-?[\\d.]+)`, 'g'))) {
     if (key === startKey) found.push({ inicio: Number(value), fim });
@@ -69,7 +69,7 @@ function stretches(log, startKey, endKey, fim) {
 }
 
 // A level from the ebur128 summary; null for silence (-inf, or the -70 LUFS absolute gate).
-const summaryLevel = (log, label) => {
+export const summaryLevel = (log, label) => {
   const m = log.match(new RegExp(`${label}:\\s+(-?[\\d.]+|-inf)`));
   const value = m && m[1] !== '-inf' ? Number(m[1]) : null;
   return value !== null && value > -70 ? value : null;

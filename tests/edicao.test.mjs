@@ -88,6 +88,7 @@ before(async () => {
     renderizar(sobreposicao, [`--props=${JSON.stringify({ ...props, sobreposicao: true })}`,
       '--codec=prores', '--prores-profile=4444', '--pixel-format=yuva444p10le', '--image-format=png', '--muted']),
   ]);
+  run('prova', estudio, PROJETO, VIDEO, 'entrega/Dica rápida 9x16.mp4', tools.ffmpeg, tools.ffprobe, '', '');
   entregue = run('entregar', estudio, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe);
 });
 

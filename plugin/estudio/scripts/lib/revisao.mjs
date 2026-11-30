@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DECISIONS, decisionFile, nfc, versionName, versionNumber, versions } from './estado.mjs';
 import { NOTAS_MD, QC_INTERNO, REVISAO } from './layout.mjs';
+import { provaProblem, rendersIn } from './pacote.mjs';
 import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
 import { parseJson } from './valores.mjs';
 
@@ -73,6 +74,9 @@ export function abrirRevisao(folder, projetoNome, videoNome) {
   if (problem) return { opened: false, reason: 'invalid-turns', projeto, video, message: problem };
   const last = turnos.at(-1);
   if (!last?.aprovado && !last?.escalado) return { opened: false, reason: 'not-reviewed', projeto, video, versao: latest };
+  const folderRelative = `${REVISAO}/${latest}`;
+  const proof = provaProblem(dir, folderRelative, rendersIn(dir, folderRelative));
+  if (proof.reason) return { opened: false, projeto, video, versao: latest, ...proof };
   const rodada = versionNumber(latest);
   const { data, message } = updateVideoRecord(dir, (current) => {
     current.status = 'Revisão';
@@ -80,7 +84,7 @@ export function abrirRevisao(folder, projetoNome, videoNome) {
     current.gate = 'aberto';
   });
   if (!data) return { opened: false, reason: 'invalid-document', projeto, video, message };
-  return { opened: true, projeto, video, status: data.status, rodada, versao: latest, stills };
+  return { opened: true, projeto, video, status: data.status, rodada, versao: latest, stills, provasInconclusivas: proof.inconclusivos };
 }
 
 // Her notes as one list: trimmed, blanks dropped, and a note she repeated (same words, any

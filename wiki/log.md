@@ -203,3 +203,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | Gemini images and the cost ledger
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [concepts/approval-gate](concepts/approval-gate.md). Evidence: `plugin/estudio/mcp/imagery.mjs`, `plugin/estudio/mcp/prices.mjs`, `plugin/estudio/scripts/lib/custo.mjs`, `plugin/estudio/scripts/lib/precos.mjs`, `tests/mcp-generate-image.test.mjs`, `tests/custo.test.mjs`.
+
+## [2026-11-30] update | The Prova and the Pacote de provas for Gravado renders
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/output-verification](concepts/output-verification.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/prova.mjs`, `plugin/estudio/scripts/lib/pacote.mjs`, `plugin/estudio/scripts/lib/revisao.mjs`, `plugin/estudio/scripts/lib/entrega.mjs`, `plugin/estudio/agents/qc-tecnico.md`, `tests/prova.test.mjs`.

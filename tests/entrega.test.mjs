@@ -74,6 +74,7 @@ function videoAprovado({ status = 'Aprovado' } = {}) {
 }
 
 const entregar = (dir) => run('entregar', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe).out;
+const provar = (dir, relativo) => run('prova', dir, PROJETO, VIDEO, relativo, tools.ffmpeg, tools.ffprobe, '', '').out;
 const noEstado = (dir) => run('estado', dir).out.projetos[0].videos[0];
 // A render of the edit: her Master with its audio re-encoded, as a render would, plus `extra` options.
 const render = (arquivo, ...extra) => ffmpeg('-i', gravacao, ...extra, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', arquivo);
@@ -81,6 +82,7 @@ const render = (arquivo, ...extra) => ffmpeg('-i', gravacao, ...extra, '-c:v', '
 test('a render as long as the Master, with her audio once, is delivered: Entregue, dated, the folder to open', needs, () => {
   const { dir, entrega } = videoAprovado();
   render(path.join(entrega, 'Dica rápida 9x16.mp4'));
+  provar(dir, 'entrega/Dica rápida 9x16.mp4');
   const out = entregar(dir);
   assert.equal(out.delivered, true, JSON.stringify(out));
   assert.equal(out.status, 'Entregue');
@@ -96,6 +98,7 @@ test('a render as long as the Master, with her audio once, is delivered: Entregu
   assert.ok(!Number.isNaN(Date.parse(out.entregueEm)));
   // Flashes are not measured: the delivery names the check left to a person.
   assert.deepEqual(out.verificacaoManual.map((v) => v.check), ['photosensitivity']);
+  assert.deepEqual(out.provasInconclusivas.map(({ render: arquivo, check }) => [arquivo, check]), [['Dica rápida 9x16.mp4', 'frames'], ['Dica rápida 9x16.mp4', 'speech']]);
 });
 
 test('a render shorter than the Master by more than one frame is refused, and the Vídeo stays Aprovado', needs, () => {
@@ -142,6 +145,7 @@ test('transparent overlays she asked for are delivered silent, as long as the Ma
   // Overlays alone are not an Entrega: the full MP4 always goes with them.
   assert.equal(entregar(dir).reason, 'no-main-video');
   render(path.join(entrega, 'Dica rápida 9x16.mp4'));
+  provar(dir, 'entrega/Dica rápida 9x16.mp4');
   const out = entregar(dir);
   assert.deepEqual(out.problemas, ['overlay com som.mov: an overlay carries no audio (1 track); her voice is in the Master']);
   fs.rmSync(path.join(entrega, 'overlay com som.mov'));
@@ -156,4 +160,29 @@ test('nothing rendered yet, or a Vídeo she has not approved, is refused unchang
   const out = entregar(emRevisao.dir);
   assert.equal(out.reason, 'not-approved');
   assert.equal(noEstado(emRevisao.dir).status, 'Revisão');
+});
+
+test('a render with no Pacote de provas is refused, naming it, and the Vídeo stays Aprovado', needs, () => {
+  const { dir, entrega } = videoAprovado();
+  render(path.join(entrega, 'Dica rápida 9x16.mp4'));
+  const out = entregar(dir);
+  assert.deepEqual([out.delivered, out.reason, out.renders], [false, 'no-prova', ['Dica rápida 9x16.mp4']]);
+  assert.equal(noEstado(dir).status, 'Aprovado');
+});
+
+test('a Pacote with a failed check blocks the Entrega, and a render changed after its Prova is not proved', needs, () => {
+  const { dir, entrega } = videoAprovado();
+  const video = path.dirname(entrega);
+  fs.writeFileSync(path.join(video, 'plano.json'), JSON.stringify({ schemaVersion: 1, cenas: [{ tipo: 'camera', inicio: 0, fim: 2, visual: 'A tela verde' }] }));
+  render(path.join(entrega, 'Dica rápida 9x16.mp4'));
+  assert.equal(provar(dir, 'entrega/Dica rápida 9x16.mp4').veredito, 'reprovado');
+  const blocked = entregar(dir);
+  assert.deepEqual([blocked.delivered, blocked.reason], [false, 'prova-failed']);
+  assert.deepEqual(blocked.problemas.map(({ render: arquivo, check }) => [arquivo, check]), [['Dica rápida 9x16.mp4', 'frames']]);
+  fs.rmSync(path.join(video, 'plano.json'));
+  assert.equal(provar(dir, 'entrega/Dica rápida 9x16.mp4').veredito, 'inconclusivo');
+  render(path.join(entrega, 'Dica rápida 9x16.mp4'), '-af', 'volume=-1dB');
+  const stale = entregar(dir);
+  assert.deepEqual([stale.delivered, stale.reason, stale.renders], [false, 'prova-stale', ['Dica rápida 9x16.mp4']]);
+  assert.equal(noEstado(dir).status, 'Aprovado');
 });

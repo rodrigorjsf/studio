@@ -72,7 +72,7 @@ The [edicao skill](../../edicao/SKILL.md): the Motion designer builds the Vídeo
 1. `npm run typecheck`.
 2. Stills at the start, middle and end of each layout change, into the version folder:
    `npx remotion still src/index.ts <Composicao> "<vídeo>/revisao/v01/01-abertura.png" --frame=450`
-3. The three Críticos judge the version before she sees it: the QC técnico runs `qc` on the full render, the Guardião da marca holds the frames against the Kit, the Revisor de plataforma checks the Área livre, the hook and caption readability. None of them made the version.
+3. The three Críticos judge the version before she sees it: the QC técnico runs `qc` and the Prova (`prova`, which writes the Pacote de provas `abrir-revisao` requires) on the full render, the Guardião da marca holds the frames against the Kit, the Revisor de plataforma checks the Área livre, the hook and caption readability. None of them made the version.
 4. The Diretor shows her the key stills and holds her review in Rodadas (`abrir-revisao`, `decidir-revisao`).
 
 ### 5. Render and Entrega
