@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { verdictOf } from '../../mcp/pacote.mjs';
+import { locateRender, verdictOf } from '../../mcp/pacote.mjs';
 import { nfc } from './estado.mjs';
 import { PACOTE, PROVA } from './layout.mjs';
 import { sha256Of } from './licencas.mjs';
@@ -16,15 +16,7 @@ export const checksWithStatus = (checks, status) => (checks ?? [])
   .filter((entry) => entry.status === status)
   .map(({ check, message }) => ({ check, message }));
 
-export { verdictOf };
-
-export function locateRender(dir, renderPath) {
-  const file = path.resolve(dir, renderPath);
-  const relative = path.relative(dir, file).split(path.sep).join('/');
-  if (relative.startsWith('..') || path.isAbsolute(relative)) return { reason: 'render-outside-video', file };
-  if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return { reason: 'no-render', file };
-  return { file, relative };
-}
+export { locateRender, verdictOf };
 
 export function rendersIn(dir, folderRelative) {
   return fs.readdirSync(path.join(dir, ...folderRelative.split('/')))

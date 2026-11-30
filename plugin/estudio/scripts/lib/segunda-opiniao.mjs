@@ -7,7 +7,9 @@ import { sha256Of } from './licencas.mjs';
 import { locateRender, pacoteFolderOf } from './pacote.mjs';
 import { updateVideoRecord } from './video.mjs';
 import { isObject, readJson } from './valores.mjs';
-import { SECOND_OPINION, findingsText, withSecondOpinion } from '../../mcp/pacote.mjs';
+import {
+  SECOND_OPINION, findingsText, isPacote, withSecondOpinion,
+} from '../../mcp/pacote.mjs';
 
 const JUDGE = 'claude-critico';
 const FALLBACK_REASONS = ['no-key', 'unavailable'];
@@ -58,7 +60,7 @@ export function segundaOpiniao(folder, projetoNome, videoNome, renderPath, input
   const pacoteFile = path.join(dir, ...pacoteRelative.split('/'));
   if (!fs.existsSync(pacoteFile)) return refuse('no-prova', { render: located.relative });
   const pacote = readJson(pacoteFile);
-  if (!Array.isArray(pacote?.checks) || typeof pacote.sha256 !== 'string') return refuse('invalid-pacote', { pacote: pacoteRelative });
+  if (!isPacote(pacote)) return refuse('invalid-pacote', { pacote: pacoteRelative });
   if (pacote.sha256 !== sha256Of(located.file)) return refuse('prova-stale', { render: located.relative });
   if (pacote.checks.some((own) => own.check === SECOND_OPINION && own.judge === 'gemini')) return refuse('gemini-already-judged', { render: located.relative });
 

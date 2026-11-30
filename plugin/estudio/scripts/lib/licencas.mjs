@@ -1,7 +1,7 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sha256Of } from '../../mcp/file-hash.mjs';
 import { narradoProjeto } from './canal.mjs';
 import { nfc } from './estado.mjs';
 import { KIT, REGISTRO_DE_LICENCAS } from './layout.mjs';
@@ -32,19 +32,7 @@ export const moodKey = (text) => normalizedWords(String(text)).join('-');
 
 export const isAudioFile = (file) => AUDIO_EXTENSIONS.includes(path.extname(file).toLowerCase());
 
-export function sha256Of(file) {
-  const hash = crypto.createHash('sha256');
-  const buffer = Buffer.alloc(1 << 20);
-  const descriptor = fs.openSync(file, 'r');
-  try {
-    for (let read = fs.readSync(descriptor, buffer, 0, buffer.length, null); read > 0; read = fs.readSync(descriptor, buffer, 0, buffer.length, null)) {
-      hash.update(buffer.subarray(0, read));
-    }
-  } finally {
-    fs.closeSync(descriptor);
-  }
-  return hash.digest('hex');
-}
+export { sha256Of };
 
 const isText = (value) => typeof value === 'string' && value.trim() !== '';
 

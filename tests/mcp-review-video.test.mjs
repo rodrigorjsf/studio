@@ -28,11 +28,16 @@ const resultOf = (result) => JSON.parse(result.content[0].text);
 const refusalOf = (result) => ({ reason: result.structuredContent.reason, message: result.content[0].text });
 const sha256 = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 
+const SECOND_OPINION_ON = { canal: { segundaOpiniaoGemini: true } };
+
 function videoWithPacote({
-  seconds = 600, checks = PASSED_CHECKS, veredito = 'aprovado', bytes = mp4Of(seconds),
+  seconds = 600, checks = PASSED_CHECKS, veredito = 'aprovado', bytes = mp4Of(seconds), kit = SECOND_OPINION_ON, kitOf = 'video',
 } = {}) {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-segunda-opiniao-'));
-  temporaryFolders.push(folder);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-segunda-opiniao-'));
+  temporaryFolders.push(root);
+  const folder = kitOf === 'projeto' ? path.join(root, 'projetos', 'Minutos Finais', 'videos', 'Pompeia') : root;
+  fs.mkdirSync(folder, { recursive: true });
+  if (kit) fs.writeFileSync(kitOf === 'projeto' ? path.join(folder, '..', '..', 'kit.json') : path.join(folder, 'kit.json'), JSON.stringify(kit));
   const file = path.join(folder, ...RENDER.split('/'));
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, bytes);
@@ -89,6 +94,31 @@ test('Gemini watches the whole MP4 and its verdict enters the Pacote as the seco
     cost: review.cost,
   });
 });
+
+test('the Projeto\'s Kit decides when the Vídeo has no Kit of its own', async () => {
+  const { result, video } = await reviewWith({}, { video: videoWithPacote({ kitOf: 'projeto' }) });
+
+  assert.equal(resultOf(result).ok, true);
+  assert.equal(pacoteOf(video).checks.at(-1).check, 'second-opinion');
+});
+
+for (const [label, kit] of [
+  ['a Kit that leaves the second opinion off', { canal: { segundaOpiniaoGemini: false } }],
+  ['a Kit with no channel block, as every Gravado Projeto has', { formato: '9:16' }],
+  ['a Vídeo with no Kit at all', null],
+]) {
+  for (const estimateOnly of [false, true]) {
+    test(`${label} is refused as not enabled, ${estimateOnly ? 'even for the estimate, ' : ''}and nobody is called`, async () => {
+      const video = videoWithPacote({ kit, kitOf: 'projeto' });
+      const { result, provider } = await reviewWith({ estimateOnly }, { video });
+
+      assert.equal(result.isError, true);
+      assert.equal(refusalOf(result).reason, 'not-enabled');
+      assert.equal(provider.requests.length, 0);
+      assert.deepEqual(pacoteOf(video), video.pacote);
+    });
+  }
+}
 
 test('the whole file goes up through the resumable upload, byte for byte, with the key only on the calls that need it', async () => {
   const { provider, video } = await reviewWith();
