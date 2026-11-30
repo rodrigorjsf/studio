@@ -62,6 +62,12 @@ export function canalAprovado(nome = 'Minutos Finais') {
   return dir;
 }
 
+export function gravadoAprovado(dir, nome = 'Minha Empresa') {
+  assert.equal(run('novo-projeto', dir, nome).out.created, true);
+  answerBriefing(dir, nome);
+  assert.equal(run('aprovar-kit', dir, nome).out.approved, true);
+}
+
 export function addVideo(dir, projeto, video, status) {
   const folder = path.join(projetoDir(dir, projeto), 'videos', video);
   fs.mkdirSync(folder, { recursive: true });

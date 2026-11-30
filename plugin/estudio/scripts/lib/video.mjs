@@ -67,13 +67,16 @@ function novoVideoNarrado(projeto, projetoDir, videoNome, recording) {
   return { created: true, projeto: projeto.id, video, tipo: 'narrado', status: 'Ideia', path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}` };
 }
 
+export function recordingFits(folder, projetoNome, videoNome, recording) {
+  return recording !== undefined || estado(folder).projetos?.find((p) => p.id === nfc(projetoNome))?.tipo === 'narrado';
+}
+
 export function novoVideo(folder, projetoNome, videoNome, recording) {
   const { projeto, dir: projetoDir, refusal } = approvedProjeto(folder, projetoNome);
   if (refusal) return { created: false, ...refusal };
   const problem = nameProblem(videoNome);
   if (problem) return { created: false, reason: 'invalid-name', message: problem };
   if (projeto.tipo === 'narrado') return novoVideoNarrado(projeto, projetoDir, videoNome, recording);
-  if (recording === undefined) return { created: false, reason: 'recording-required', projeto: projeto.id };
   const source = path.resolve(recording);
   if (!fs.statSync(source, { throwIfNoEntry: false })?.isFile()) return { created: false, reason: 'recording-not-found', recording: source };
 

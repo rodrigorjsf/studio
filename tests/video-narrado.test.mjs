@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  canalAprovado, cli, estudio, projetoDir, run,
+  canalAprovado, cli, estudio, gravadoAprovado, projetoDir, run,
 } from './narrado-helpers.mjs';
 
 const PROJETO = 'Minutos Finais';
@@ -55,14 +55,13 @@ test('a Narrado Vídeo that exists keeps its record when its name is used again'
   assert.equal(videoDoc(dir, 'Pompeia'), before);
 });
 
-test('a Gravado Vídeo still needs its recording', () => {
+test('a Gravado Vídeo still needs its recording: without one the call is a usage error, as before', () => {
   const dir = estudio();
-  run('novo-projeto', dir, 'Minha Empresa');
-  const file = path.join(projetoDir(dir, 'Minha Empresa'), 'projeto.md');
-  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('_A preencher na entrevista._', 'Respondido.'));
-  assert.equal(run('aprovar-kit', dir, 'Minha Empresa').out.approved, true);
+  gravadoAprovado(dir);
 
-  assert.deepEqual(run('novo-video', dir, 'Minha Empresa', 'Dica rápida').out, { created: false, reason: 'recording-required', projeto: 'Minha Empresa' });
+  const r = spawnSync(process.execPath, [cli, 'novo-video', dir, 'Minha Empresa', 'Dica rápida'], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(JSON.parse(r.stdout).error, /^usage: estudio\.mjs /);
   assert.equal(fs.existsSync(path.join(projetoDir(dir, 'Minha Empresa'), 'videos')), false);
 });
 
@@ -120,10 +119,7 @@ test('a Narrado Vídeo is never put in Briefing, and a Gravado Vídeo never in a
   });
   assert.equal(videoDoc(dir, 'Pompeia'), before);
 
-  run('novo-projeto', dir, 'Minha Empresa');
-  const file = path.join(projetoDir(dir, 'Minha Empresa'), 'projeto.md');
-  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replaceAll('_A preencher na entrevista._', 'Respondido.'));
-  run('aprovar-kit', dir, 'Minha Empresa');
+  gravadoAprovado(dir);
   const folder = path.join(projetoDir(dir, 'Minha Empresa'), 'videos', 'Dica rápida');
   fs.mkdirSync(folder, { recursive: true });
   fs.writeFileSync(path.join(folder, 'video.md'), '---\nstatus: Briefing\nnivel: 1\n---\n# Dica rápida\n');
