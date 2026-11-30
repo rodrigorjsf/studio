@@ -5,8 +5,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { callTool, openSession, startProvider } from './support/mcp-session.mjs';
+import { SERVICE_ACCESS, environmentOf } from './support/service-access.mjs';
 import {
-  CLIP_FRAMES, CLIP_SECONDS, SAMPLE_RATE, VOICE_PROVIDERS, environmentOf, providerVoicing, readWavFile, scriptOf, toneClip, wavBytes,
+  CLIP_FRAMES, CLIP_SECONDS, SAMPLE_RATE, VOICE_PROVIDERS, providerVoicing, readWavFile, scriptOf, toneClip, wavBytes,
 } from './support/fake-voices.mjs';
 
 const temporaryFolders = [];
@@ -217,7 +218,7 @@ const answeringWith = (status) => (request, response) => {
   response.writeHead(status, { 'content-type': 'application/json' });
   response.end(JSON.stringify({ error: `trouble with key ${request.headers[keyHeaderOf(request)]}` }));
 };
-const keyHeaderOf = (request) => ['x-goog-api-key', 'ocp-apim-subscription-key', 'xi-api-key'].find((name) => request.headers[name]);
+const keyHeaderOf = (request) => Object.values(SERVICE_ACCESS).map((access) => access.keyHeader).find((name) => request.headers[name]);
 
 function assertPlainRefusal({ result, server, folder }, reason) {
   assert.equal(result.isError, true);

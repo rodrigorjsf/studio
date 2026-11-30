@@ -1,4 +1,5 @@
 import { startProvider } from './mcp-session.mjs';
+import { SERVICE_ACCESS } from './service-access.mjs';
 
 export const SAMPLE_RATE = 24000;
 export const CLIP_SECONDS = 1;
@@ -61,10 +62,7 @@ const unescapeXml = (text) => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').r
 export const VOICE_PROVIDERS = [
   {
     id: 'google-tts',
-    keyVariable: 'GOOGLE_TTS_API_KEY',
-    baseUrlVariable: 'ESTUDIO_GOOGLE_TTS_BASE_URL',
-    keyHeader: 'x-goog-api-key',
-    environment: {},
+    ...SERVICE_ACCESS['google-tts'],
     voice: 'pt-BR-Chirp3-HD-Aoede',
     limit: { unit: 'bytes', max: 5000 },
     sentencesPerChunk: 100,
@@ -83,10 +81,7 @@ export const VOICE_PROVIDERS = [
   },
   {
     id: 'azure-speech',
-    keyVariable: 'AZURE_SPEECH_KEY',
-    baseUrlVariable: 'ESTUDIO_AZURE_SPEECH_BASE_URL',
-    keyHeader: 'ocp-apim-subscription-key',
-    environment: { AZURE_SPEECH_REGION: 'brazilsouth' },
+    ...SERVICE_ACCESS['azure-speech'],
     voice: 'pt-BR-FranciscaNeural',
     limit: { unit: 'characters', max: 6000 },
     sentencesPerChunk: 125,
@@ -106,10 +101,7 @@ export const VOICE_PROVIDERS = [
   },
   {
     id: 'elevenlabs',
-    keyVariable: 'ELEVENLABS_API_KEY',
-    baseUrlVariable: 'ESTUDIO_ELEVENLABS_BASE_URL',
-    keyHeader: 'xi-api-key',
-    environment: {},
+    ...SERVICE_ACCESS.elevenlabs,
     voice: 'voice-id-123',
     limit: { unit: 'characters', max: 10000 },
     sentencesPerChunk: 208,
@@ -138,10 +130,7 @@ export const VOICE_PROVIDERS = [
   },
   {
     id: 'gemini',
-    keyVariable: 'GEMINI_API_KEY',
-    baseUrlVariable: 'ESTUDIO_GEMINI_BASE_URL',
-    keyHeader: 'x-goog-api-key',
-    environment: {},
+    ...SERVICE_ACCESS.gemini,
     voice: 'Kore',
     limit: { unit: 'bytes', max: 4000 },
     sentencesPerChunk: 80,
@@ -177,10 +166,6 @@ export function providerVoicing(spec, goodKey, { clip = toneClip() } = {}) {
     heardRequests.push(heard);
     spec.answer(response, clip, heard);
   }).then((provider) => ({ ...provider, heardTexts, heardRequests }));
-}
-
-export function environmentOf(spec, key, providerUrl) {
-  return { ...spec.environment, [spec.keyVariable]: key, [spec.baseUrlVariable]: providerUrl };
 }
 
 export const SENTENCE_BYTES = 49;

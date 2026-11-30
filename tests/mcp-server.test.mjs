@@ -5,13 +5,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { callTool, launcherFile, openSession, startProvider, startServer } from './support/mcp-session.mjs';
+import { SERVICE_ACCESS, environmentOf } from './support/service-access.mjs';
 
-const SERVICES = [
-  { id: 'gemini', keyVariable: 'GEMINI_API_KEY', baseUrlVariable: 'ESTUDIO_GEMINI_BASE_URL', keyHeader: 'x-goog-api-key', path: '/v1beta/models', environment: {} },
-  { id: 'google-tts', keyVariable: 'GOOGLE_TTS_API_KEY', baseUrlVariable: 'ESTUDIO_GOOGLE_TTS_BASE_URL', keyHeader: 'x-goog-api-key', path: '/v1/voices', environment: {} },
-  { id: 'azure-speech', keyVariable: 'AZURE_SPEECH_KEY', baseUrlVariable: 'ESTUDIO_AZURE_SPEECH_BASE_URL', keyHeader: 'ocp-apim-subscription-key', path: '/cognitiveservices/voices/list', environment: { AZURE_SPEECH_REGION: 'brazilsouth' } },
-  { id: 'elevenlabs', keyVariable: 'ELEVENLABS_API_KEY', baseUrlVariable: 'ESTUDIO_ELEVENLABS_BASE_URL', keyHeader: 'xi-api-key', path: '/v1/models', environment: {} },
-];
+const KEY_TEST_PATHS = { gemini: '/v1beta/models', 'google-tts': '/v1/voices', 'azure-speech': '/cognitiveservices/voices/list', elevenlabs: '/v1/models' };
+const SERVICES = Object.entries(SERVICE_ACCESS).map(([id, access]) => ({ id, ...access, path: KEY_TEST_PATHS[id] }));
 
 const temporaryFolders = [];
 after(() => {
@@ -29,14 +26,10 @@ function providerAccepting(service, goodKey) {
   });
 }
 
-function environmentFor(service, key, providerUrl) {
-  return { ...service.environment, [service.keyVariable]: key, [service.baseUrlVariable]: providerUrl };
-}
-
 for (const service of SERVICES) {
   test(`${service.id}: a key the provider accepts passes the key test`, async () => {
     const provider = await providerAccepting(service, 'good-key-123');
-    const { server } = await openSession(environmentFor(service, 'good-key-123', provider.url));
+    const { server } = await openSession(environmentOf(service, 'good-key-123', provider.url));
 
     const outcome = keyTestOf(await callTool(server, 'test_key', { service: service.id }));
 
@@ -54,7 +47,7 @@ const SECRET = 'sk-never-leak-THIS-0123456789';
 for (const service of SERVICES) {
   test(`${service.id}: a key the provider rejects fails the key test and the provider's echo of it never reaches the output`, async () => {
     const provider = await providerAccepting(service, 'some-other-key');
-    const { server } = await openSession(environmentFor(service, SECRET, provider.url));
+    const { server } = await openSession(environmentOf(service, SECRET, provider.url));
 
     const outcome = keyTestOf(await callTool(server, 'test_key', { service: service.id }));
     const listed = await server.request('tools/list', {});
@@ -73,7 +66,7 @@ for (const service of SERVICES) {
 
   test(`${service.id}: a key the provider accepts is never in the output either`, async () => {
     const provider = await providerAccepting(service, SECRET);
-    const { server, handshake } = await openSession(environmentFor(service, SECRET, provider.url));
+    const { server, handshake } = await openSession(environmentOf(service, SECRET, provider.url));
 
     await callTool(server, 'test_key', { service: service.id });
     await server.stop();
@@ -85,7 +78,7 @@ for (const service of SERVICES) {
 
   test(`${service.id}: with no key set the key test says so and calls nobody`, async () => {
     const provider = await providerAccepting(service, 'unused');
-    const { [service.keyVariable]: _omitted, ...withoutKey } = environmentFor(service, 'unused', provider.url);
+    const { [service.keyVariable]: _omitted, ...withoutKey } = environmentOf(service, 'unused', provider.url);
     const { server } = await openSession(withoutKey);
 
     const outcome = keyTestOf(await callTool(server, 'test_key', { service: service.id }));
@@ -99,7 +92,7 @@ for (const service of SERVICES) {
 test('a key pasted with spaces or a newline around it is tested without them', async () => {
   const [gemini] = SERVICES;
   const provider = await providerAccepting(gemini, 'good-key-123');
-  const { server } = await openSession(environmentFor(gemini, '  good-key-123\n', provider.url));
+  const { server } = await openSession(environmentOf(gemini, '  good-key-123\n', provider.url));
 
   const outcome = keyTestOf(await callTool(server, 'test_key', { service: 'gemini' }));
 
@@ -109,7 +102,7 @@ test('a key pasted with spaces or a newline around it is tested without them', a
 test('a key made only of spaces counts as not set', async () => {
   const [gemini] = SERVICES;
   const provider = await providerAccepting(gemini, 'unused');
-  const { server } = await openSession(environmentFor(gemini, '   ', provider.url));
+  const { server } = await openSession(environmentOf(gemini, '   ', provider.url));
 
   const outcome = keyTestOf(await callTool(server, 'test_key', { service: 'gemini' }));
 
@@ -120,7 +113,7 @@ test('a key made only of spaces counts as not set', async () => {
 test('a provider that answers with a server error leaves the key unconfirmed, not rejected', async () => {
   const [gemini] = SERVICES;
   const provider = await startProvider((_request, response) => { response.writeHead(503).end(); });
-  const { server } = await openSession(environmentFor(gemini, SECRET, provider.url));
+  const { server } = await openSession(environmentOf(gemini, SECRET, provider.url));
 
   const outcome = keyTestOf(await callTool(server, 'test_key', { service: 'gemini' }));
 
@@ -134,7 +127,7 @@ test('a provider nobody listens at is reported unreachable, naming the host', as
   const closed = await startProvider(() => {});
   const closedUrl = closed.url;
   await closed.close();
-  const { server } = await openSession(environmentFor(gemini, SECRET, closedUrl));
+  const { server } = await openSession(environmentOf(gemini, SECRET, closedUrl));
 
   const outcome = keyTestOf(await callTool(server, 'test_key', { service: 'gemini' }));
 
@@ -147,7 +140,7 @@ test('a provider nobody listens at is reported unreachable, naming the host', as
 test('a provider that never answers is reported unreachable once the request timeout passes', async () => {
   const [gemini] = SERVICES;
   const provider = await startProvider(() => {});
-  const { server } = await openSession({ ...environmentFor(gemini, SECRET, provider.url), ESTUDIO_REQUEST_TIMEOUT_MS: '200' });
+  const { server } = await openSession({ ...environmentOf(gemini, SECRET, provider.url), ESTUDIO_REQUEST_TIMEOUT_MS: '200' });
 
   const outcome = keyTestOf(await callTool(server, 'test_key', { service: 'gemini' }));
 

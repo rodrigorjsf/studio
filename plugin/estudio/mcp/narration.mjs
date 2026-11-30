@@ -40,65 +40,74 @@ function writeAtomically(file, data) {
   }
 }
 
-export async function narrate(args, environment) {
-  const request = requestOf(args);
-  const { provider, voice, text, folder, fileName, style } = request;
-  const { key, baseUrl, missing } = credentialsOf(provider, environment);
-  if (missing) throw new Refusal('missing', missing);
+const costOf = ({ provider, voice }, spoken, today) => speechCost({
+  provider, voice, characters: spoken.characters, audioSeconds: spoken.frames / spoken.sampleRate, today,
+});
 
-  const chunks = chunkText(text, VOICES[provider].limit);
-  const today = todayOf(environment);
-  const clips = [];
-  const words = [];
-  let sampleRate = null;
-  let frames = 0;
-  let characters = 0;
-  let timed = true;
-  const costOfWhatWasSpoken = () => speechCost({ provider, voice, characters, audioSeconds: frames / sampleRate, today });
+function take(spoken, chunk, part) {
+  const offset = spoken.frames / part.sampleRate;
+  if (part.words) {
+    spoken.words.push(...part.words.map(({ w, s, e }) => ({ w, s: roundedSeconds(offset + s), e: roundedSeconds(offset + e) })));
+  } else {
+    spoken.timed = false;
+  }
+  spoken.sampleRate = part.sampleRate;
+  spoken.clips.push(part.samples);
+  spoken.frames += part.samples.length;
+  spoken.characters += [...chunk].length;
+}
 
+async function synthesizeChunks(chunks, request, access, today) {
+  const spoken = { clips: [], words: [], timed: true, sampleRate: null, frames: 0, characters: 0 };
   for (const chunk of chunks) {
-    let spoken;
     try {
-      spoken = await VOICES[provider].synthesize({
-        serviceId: provider, baseUrl, key, text: chunk, voice, style, timeoutMs: requestTimeoutMs(environment, NARRATION_TIMEOUT_MS),
+      const part = await VOICES[request.provider].synthesize({
+        serviceId: request.provider, ...access, text: chunk, voice: request.voice, style: request.style,
       });
-      if (sampleRate !== null && spoken.sampleRate !== sampleRate) {
-        throw new Refusal('unexpected', `${SERVICES[provider].label} changed the sample rate between parts of the narration.`);
+      if (spoken.sampleRate !== null && part.sampleRate !== spoken.sampleRate) {
+        throw new Refusal('unexpected', `${SERVICES[request.provider].label} changed the sample rate between parts of the narration.`);
       }
+      take(spoken, chunk, part);
     } catch (error) {
-      if (error instanceof Refusal && clips.length > 0) {
-        error.details = { ...error.details, completedChunks: clips.length, totalChunks: chunks.length, cost: costOfWhatWasSpoken() };
+      if (error instanceof Refusal && spoken.clips.length > 0) {
+        error.details = { ...error.details, completedChunks: spoken.clips.length, totalChunks: chunks.length, cost: costOf(request, spoken, today) };
       }
       throw error;
     }
-    sampleRate = spoken.sampleRate;
-    if (spoken.words) {
-      const offset = frames / sampleRate;
-      words.push(...spoken.words.map(({ w, s, e }) => ({ w, s: roundedSeconds(offset + s), e: roundedSeconds(offset + e) })));
-    } else {
-      timed = false;
-    }
-    clips.push(spoken.samples);
-    frames += spoken.samples.length;
-    characters += [...chunk].length;
   }
+  return spoken;
+}
 
+function writeNarration({ folder, fileName }, spoken) {
   const audioFile = path.join(folder, fileName);
   const timingsFile = path.join(folder, `${fileName.slice(0, -'.wav'.length)}${TIMINGS_SUFFIX}`);
   fs.rmSync(timingsFile, { force: true });
-  if (timed) writeAtomically(timingsFile, `${JSON.stringify(words)}\n`);
-  writeAtomically(audioFile, encodeWav(joinWithoutClicks(clips, sampleRate), sampleRate));
+  if (spoken.timed) writeAtomically(timingsFile, `${JSON.stringify(spoken.words)}\n`);
+  writeAtomically(audioFile, encodeWav(joinWithoutClicks(spoken.clips, spoken.sampleRate), spoken.sampleRate));
+  return { audioFile, timings: spoken.timed ? { path: timingsFile, words: spoken.words.length } : null };
+}
+
+export async function narrate(args, environment) {
+  const request = requestOf(args);
+  const { key, baseUrl, missing } = credentialsOf(request.provider, environment);
+  if (missing) throw new Refusal('missing', missing);
+
+  const chunks = chunkText(request.text, VOICES[request.provider].limit);
+  const today = todayOf(environment);
+  const timeoutMs = requestTimeoutMs(environment, NARRATION_TIMEOUT_MS);
+  const spoken = await synthesizeChunks(chunks, request, { key, baseUrl, timeoutMs }, today);
+  const { audioFile, timings } = writeNarration(request, spoken);
 
   return {
     ok: true,
-    provider,
-    voice,
+    provider: request.provider,
+    voice: request.voice,
     path: audioFile,
-    durationSeconds: roundedSeconds(frames / sampleRate),
-    sampleRate,
+    durationSeconds: roundedSeconds(spoken.frames / spoken.sampleRate),
+    sampleRate: spoken.sampleRate,
     chunks: chunks.length,
-    characters,
-    timings: timed ? { path: timingsFile, words: words.length } : null,
-    cost: costOfWhatWasSpoken(),
+    characters: spoken.characters,
+    timings,
+    cost: costOf(request, spoken, today),
   };
 }
