@@ -65,7 +65,7 @@ export function folhaDoFlow(folder, projetoNome, videoNome, inputText) {
   };
 }
 
-const missingOf = (dir, sheet) => sheet.planos.map(({ nome }) => nome).filter((nome) => !fs.existsSync(path.join(dir, GERADOS, nome)));
+const missingOf = (dir, planos) => planos.map(({ nome }) => nome).filter((nome) => !fs.existsSync(path.join(dir, GERADOS, nome)));
 
 export function ingerirFlow(folder, projetoNome, videoNome, inputText) {
   const { input, problem } = readInput(inputText, ['nome', 'baixado'], ['nome', 'baixado']);
@@ -74,11 +74,11 @@ export function ingerirFlow(folder, projetoNome, videoNome, inputText) {
   if (found.refusal) return { ingested: false, ...found.refusal };
   const { projeto, video, dir } = found;
   const refuse = (reason, extra = {}) => ({ ingested: false, reason, projeto, video, ...extra });
-  const sheet = readJson(path.join(dir, FOLHA_DO_FLOW));
-  if (!isObject(sheet) || !Array.isArray(sheet.planos)) return refuse('no-folha', { message: 'There is no Google Flow prompt sheet for this Vídeo: write one with folha-do-flow first.' });
+  const sheetPlanos = sheetPlanosOf(readJson(path.join(dir, FOLHA_DO_FLOW)));
+  if (sheetPlanos.length === 0) return refuse('no-folha', { message: 'There is no Google Flow prompt sheet for this Vídeo: write one with folha-do-flow first.' });
   const nome = typeof input.nome === 'string' ? nfc(input.nome) : '';
-  const plano = sheet.planos.find((entry) => entry.nome === nome);
-  if (!plano) return refuse('not-in-folha', { nome, folha: sheet.planos.map((entry) => entry.nome) });
+  const plano = sheetPlanos.find((entry) => entry.nome === nome);
+  if (!plano) return refuse('not-in-folha', { nome, folha: sheetPlanos.map((entry) => entry.nome) });
   const baixado = typeof input.baixado === 'string' ? path.resolve(input.baixado) : '';
   if (!fs.statSync(baixado, { throwIfNoEntry: false })?.isFile()) return refuse('file-not-found', { baixado });
   if (generatedKindOf(baixado) !== generatedKindOf(nome)) return refuse('wrong-kind', { nome, baixado, message: `${nome} is ${generatedKindOf(nome) === 'clip' ? 'a clip' : 'an image'}, and the download is not` });
@@ -87,6 +87,6 @@ export function ingerirFlow(folder, projetoNome, videoNome, inputText) {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.copyFileSync(baixado, target, fs.constants.COPYFILE_EXCL);
   return {
-    ingested: true, projeto, video, arquivo: `${GERADOS}/${nome}`, faltam: missingOf(dir, sheet),
+    ingested: true, projeto, video, arquivo: `${GERADOS}/${nome}`, faltam: missingOf(dir, sheetPlanos),
   };
 }
