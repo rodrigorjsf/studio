@@ -78,7 +78,7 @@ A usage test only means something when the plugin is really loaded and the sessi
 
 ## Test seams (spec #1, Testing Decisions)
 
-1. **The deterministic CLI** (`plugin/estudio/scripts/estudio.mjs`: `estado`, `qc`, `precorte`, `caderno`, `rascunho-issue`, `texto-do-post`, `revisar-texto`, `dissecar` / `concluir-dissecacao` and
+1. **The deterministic CLI** (`plugin/estudio/scripts/estudio.mjs`: `estado`, `qc`, `precorte`, `caderno`, `rascunho-issue`, `texto-do-post`, `revisar-texto`, `dissecar` / `concluir-dissecacao`, `dossie` and
    the Gate commands), driven with fixture Estúdio folders and synthetic ffmpeg clips. `tests/dissecar.test.mjs` swaps only the network and the speech model: a stand-in `yt-dlp` copies a synthetic clip with known cuts, and a stand-in Python answers `transcrever.py` with known words; ffmpeg and the frame sampler run for real.
 2. **The Remotion template**: typecheck plus still renders that prove the Kit reaches the frame.
 3. **The plugin structure**: `scripts/check-plugin.mjs`, covered by `tests/plugin-structure.test.mjs`.
@@ -88,6 +88,10 @@ A usage test only means something when the plugin is really loaded and the sessi
    (`tests/mcp-narrate.test.mjs`) share the session helpers in `tests/support/` and give each provider a fake endpoint
    that speaks its wire contract (`tests/support/fake-voices.mjs`): a provider's request or response format changes in the
    server and in its fake together.
+
+A Narrado Vídeo's script and sources are two files of its folder: `roteiro.md` and `dossie.json` (the Dossiê de fontes; its fields are in the
+[novo-video skill](../plugin/estudio/skills/novo-video/SKILL.md)). `estudio.mjs dossie` checks them, `aprovar-roteiro` moves the Vídeo from Roteiro to Narração,
+and `tests/dossie.test.mjs` drives both with fixture Estúdio folders.
 
 A good test drives one of these public entry points and asserts only on observable output (JSON,
 files, exit codes), never on prompt wording.
@@ -99,11 +103,13 @@ files, exit codes), never on prompt wording.
   `green`, `yellow`, `purple`, `orange`, `pink`, `cyan`). Colors group the Esteira stages: cyan
   ingest and Pré-corte, purple Plano and Quadros de estilo, blue the Remotion build, orange the two
   personas that spend Higgsfield credits, green render and Entrega, and one warm color per Crítico
-  (red QC técnico, yellow Guardião da marca, pink Revisor de plataforma), because the three run side
-  by side. The package must ship the Social media (`agents/social-media.md`).
+  (red QC técnico, yellow Guardião da marca, pink Revisor de plataforma, orange Verificador de fatos), because the three
+  version Críticos run side by side. The Verificador judges the script before any credit is spent, so it shares orange with
+  the two credit spenders without ever running beside them. The package must ship the Social media (`agents/social-media.md`).
 - **Skills** (`plugin/estudio/skills/*/SKILL.md`) pin the same way: `model: claude-opus-5-5` and
   `effort: medium`, the spec's setting for the Diretor and the Entrevistador on the main thread.
-- **Críticos** (`qc-tecnico`, `guardiao-da-marca`, `revisor-de-plataforma`) hold no editing tool.
+- **Críticos** (`qc-tecnico`, `guardiao-da-marca`, `revisor-de-plataforma`, `verificador-de-fatos`) hold no editing tool, and no two of them share a color. The package must ship the Verificador de fatos
+  (`agents/verificador-de-fatos.md`).
 - **Self-contained package**: every relative link resolves inside `plugin/estudio/`; skills call
   scripts through `${CLAUDE_PLUGIN_ROOT}`.
 - **Notion is read-only**: only `notion-fetch`, no Notion server, no persona with a Notion tool.

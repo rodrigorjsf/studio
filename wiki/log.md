@@ -179,3 +179,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | Reference dissection into the channel's template; yt-dlp joins the Preparação
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/grilling-catalogue](concepts/grilling-catalogue.md), [concepts/brand-kit-per-front](concepts/brand-kit-per-front.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/dissecar.mjs`, `plugin/estudio/scripts/lib/referencia.mjs`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/hosts.json`, `tests/dissecar.test.mjs`.
+
+## [2026-11-30] update | Dossiê de fontes, the Verificador de fatos and the script Gate
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [entities/studio-personas](entities/studio-personas.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/dossie.mjs`, `plugin/estudio/agents/verificador-de-fatos.md`, `scripts/check-plugin.mjs`, `tests/dossie.test.mjs`, `tests/plugin-structure.test.mjs`.

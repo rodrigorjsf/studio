@@ -1,7 +1,7 @@
 ---
 title: Studio personas
 type: entity
-updated: 2026-09-30
+updated: 2026-11-30
 sources: [../sources/estudio-profissional-de-video-report.md, ../sources/modelos-opus-sonnet-5-5.md, ../sources/grilling-estudio-plugin-2026-09-29.md]
 ---
 
@@ -44,3 +44,5 @@ Who calls whom, what each persona hands back, what it does on approval and on re
 Added after the grilling: **Montador Higgsedit** (subagent, Sonnet 5.5 · high, `plugin/estudio/agents/montador-higgsedit.md`, ticket #16). It montages a stretch or the whole Vídeo in Higgsedit only on her explicit request, behind its own cost Gate; the cast is now 13 personas.
 
 **Social media** (subagent, Sonnet 5.5 · medium, `plugin/estudio/agents/social-media.md`, ticket #44; cast now 14). The Diretor spawns it from the edicao skill beside the Finalizador once the Vídeo is Aprovado. It writes the [Texto do post](../concepts/post-copy.md) into `entrega/texto-do-post.md`, reruns the `texto-do-post` check until it passes (three rounds at most) and has no Gate; the Revisor de plataforma judges it (Texto do post mode, ticket #45) before she sees it, and the Social media fixes what it rejects, three turns at most. She may also ask for the text of a Vídeo already Entregue or Arquivado, which leaves its Status unchanged. Every persona may also originate [Caderno](../concepts/caderno.md) entries in its report ([source](../sources/grilling-caderno-and-social-media-2026-09-30.md)).
+
+**Verificador de fatos** (Crítico, subagent, Sonnet 5.5 · high, `plugin/estudio/agents/verificador-de-fatos.md`, ticket #61 of spec #48; the fourth Crítico, color orange, tools Bash/Read/WebFetch). It judges a Narrado Vídeo's script against its Dossiê de fontes before anything is narrated: first the `dossie` command, then its own reading of every source and of the drama rules (ADR 0011), and it escalates judgment calls to the Criadora through the Diretor. The Diretor is the Autor of the Dossiê and the script ([plugin architecture](../concepts/plugin-architecture.md)).
