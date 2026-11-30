@@ -56,7 +56,7 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 | Full test suite | `node --test "tests/**/*.test.mjs"` (`npm test`; add `--test-concurrency=1` when the render tests contend) |
 | Typecheck (TypeScript + split-layout guard) | `tsc --noEmit -p tsconfig.json && node scripts/check-split-layouts.mjs` (`npm run typecheck`); the split rule lives in the template's own guard, `plugin/estudio/template/scripts/guard.mjs`, which every Estúdio's `npm run typecheck` also runs (plus the brand-value check on `src/videos/`) |
 | Plugin structure check | `node scripts/check-plugin.mjs .` |
-| Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs` |
+| Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs` |
 | Validate with Claude Code | `claude plugin validate --strict --json .` and `… plugin/estudio` |
 | Mirror the speech model on the GitHub Release (maintainer; publishing is outward, see the script header) | `sh scripts/espelhar-modelo.sh [--dry-run]` |
 | Wiki and raw integrity | `node scripts/check-wiki.mjs .`: every `raw/research/<topic>/` file listed in its README, every wiki page in `wiki/index.md`, no broken relative link |
@@ -84,7 +84,10 @@ A usage test only means something when the plugin is really loaded and the sessi
 3. **The plugin structure**: `scripts/check-plugin.mjs`, covered by `tests/plugin-structure.test.mjs`.
 4. **The local services server** (spec #48, ADR 0009): `plugin/estudio/mcp/server.mjs` started over stdio, with every
    provider's base URL (`ESTUDIO_<SERVICE>_BASE_URL`) pointed at a local fake HTTP server, covered by
-   `tests/mcp-server.test.mjs`. It asserts the tools' results and that no key appears in any output.
+   `tests/mcp-server.test.mjs`. It asserts the tools' results and that no key appears in any output. The narration tool's tests
+   (`tests/mcp-narrate.test.mjs`) share the session helpers in `tests/support/` and give each provider a fake endpoint
+   that speaks its wire contract (`tests/support/fake-voices.mjs`): a provider's request or response format changes in the
+   server and in its fake together.
 
 A good test drives one of these public entry points and asserts only on observable output (JSON,
 files, exit codes), never on prompt wording.

@@ -41,21 +41,28 @@ export const SERVICES = {
 
 const outcome = (service, ok, reason, message, extra = {}) => ({ service, ok, reason, message, ...extra });
 
-function requestTimeoutMs(environment) {
+export function requestTimeoutMs(environment, fallbackMs = DEFAULT_REQUEST_TIMEOUT_MS) {
   const configured = Number(environment.ESTUDIO_REQUEST_TIMEOUT_MS);
-  return configured > 0 ? configured : DEFAULT_REQUEST_TIMEOUT_MS;
+  return configured > 0 ? configured : fallbackMs;
+}
+
+export function credentialsOf(serviceId, environment) {
+  const service = SERVICES[serviceId];
+  const key = trimmed(environment[service.keyVariable]);
+  if (!key) {
+    return { missing: `No ${service.label} key is set yet. It is pasted in the plugin configuration (/plugin configure).` };
+  }
+  const baseUrl = trimmed(environment[service.baseUrlVariable]) || service.defaultBaseUrl(environment);
+  if (!baseUrl) return { missing: service.missingBaseUrlMessage };
+  return { key, baseUrl: baseUrl.replace(/\/+$/, '') };
 }
 
 export async function testKey(serviceId, environment) {
   const service = SERVICES[serviceId];
-  const key = trimmed(environment[service.keyVariable]);
-  if (!key) {
-    return outcome(serviceId, false, 'missing', `No ${service.label} key is set yet. It is pasted in the plugin configuration (/plugin configure).`);
-  }
-  const baseUrl = trimmed(environment[service.baseUrlVariable]) || service.defaultBaseUrl(environment);
-  if (!baseUrl) return outcome(serviceId, false, 'missing', service.missingBaseUrlMessage);
+  const { key, baseUrl, missing } = credentialsOf(serviceId, environment);
+  if (missing) return outcome(serviceId, false, 'missing', missing);
 
-  const url = `${baseUrl.replace(/\/+$/, '')}${service.keyTest.path}`;
+  const url = `${baseUrl}${service.keyTest.path}`;
   let response;
   try {
     response = await fetch(url, {
