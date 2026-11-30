@@ -169,6 +169,48 @@ function remainingOf({ limite, orcamento, spent, monthSpent }) {
   return amounts.length === 0 ? null : roundUsd(Math.min(...amounts));
 }
 
+function limitStop(dir, record, {
+  limite, spent, usd, now,
+}) {
+  if (limite === null || spent + usd <= limite + USD_TOLERANCE) return null;
+  const { data, message } = stopForApproval(dir, now);
+  if (!data) return { reason: 'invalid-document', details: { message } };
+  return {
+    reason: 'over-limit',
+    details: {
+      usd, custoGasto: spent, custoEstimado: record.custoEstimado, limite,
+    },
+  };
+}
+
+const costApproved = (record) => Boolean(record.custoAprovadoEm) && isNonNegativeNumber(record.custoEstimado);
+
+function gateRefusal(record, categoria) {
+  if (GENERATED_CATEGORIES.has(categoria) && record.nivel !== 2) return 'not-nivel-2';
+  if (!costApproved(record) && categoria !== 'voz') return 'no-cost-approval';
+  if (record.custoParadoEm || (categoria !== 'voz' && record.gate === 'aberto')) return 'awaiting-approval';
+  return null;
+}
+
+function recordSpend(dir, ledger, {
+  input, arquivo, newSpent, now,
+}) {
+  const { data, message } = updateVideoRecord(dir, (current) => {
+    current.custoGasto = newSpent;
+  });
+  if (!data) return message;
+  ledger.gastos.push({
+    categoria: input.categoria,
+    servico: input.servico.trim(),
+    usd: input.usd,
+    ...(arquivo === undefined ? {} : { arquivo }),
+    ...(input.descricao === undefined ? {} : { descricao: input.descricao }),
+    registradoEm: now.toISOString(),
+  });
+  writeLedger(dir, ledger);
+  return null;
+}
+
 export function gastarCusto(folder, projetoNome, videoNome, inputText) {
   const { input, problem } = readInput(inputText, SPEND_FIELDS, SPEND_REQUIRED);
   const invalid = problem ?? spendProblem(input);
@@ -179,10 +221,9 @@ export function gastarCusto(folder, projetoNome, videoNome, inputText) {
   const refuse = (reason, extra = {}) => ({ authorized: false, reason, projeto, video, ...extra });
   const { categoria, usd } = input;
 
-  if (GENERATED_CATEGORIES.has(categoria) && record.nivel !== 2) return refuse('not-nivel-2');
-  const approved = Boolean(record.custoAprovadoEm) && isNonNegativeNumber(record.custoEstimado);
-  if (!approved && categoria !== 'voz') return refuse('no-cost-approval');
-  if (record.custoParadoEm || (categoria !== 'voz' && record.gate === 'aberto')) return refuse('awaiting-approval');
+  const closedGate = gateRefusal(record, categoria);
+  if (closedGate) return refuse(closedGate);
+  const approved = costApproved(record);
   const { ledger, problem: unreadable } = readLedger(dir);
   if (unreadable) return refuse('invalid-ledger', { message: unreadable });
   const arquivo = typeof input.arquivo === 'string' ? nfc(input.arquivo) : undefined;
@@ -196,28 +237,16 @@ export function gastarCusto(folder, projetoNome, videoNome, inputText) {
   const breach = ceilingBreach(orcamento, { spent, monthSpent, usd });
   if (breach) return refuse(breach.reason, breach.details);
   const limite = approved ? stopLimit(record.custoEstimado, roundUsd) : null;
-  if (limite !== null && spent + usd > limite + USD_TOLERANCE) {
-    const { data, message } = stopForApproval(dir, now);
-    if (!data) return refuse('invalid-document', { message });
-    return refuse('over-limit', {
-      usd, custoGasto: spent, custoEstimado: record.custoEstimado, limite,
-    });
-  }
+  const stop = limitStop(dir, record, {
+    limite, spent, usd, now,
+  });
+  if (stop) return refuse(stop.reason, stop.details);
 
   const newSpent = roundUsd(spent + usd);
-  const { data, message } = updateVideoRecord(dir, (current) => {
-    current.custoGasto = newSpent;
+  const unrecorded = recordSpend(dir, ledger, {
+    input, arquivo, newSpent, now,
   });
-  if (!data) return refuse('invalid-document', { message });
-  ledger.gastos.push({
-    categoria,
-    servico: input.servico.trim(),
-    usd,
-    ...(arquivo === undefined ? {} : { arquivo }),
-    ...(input.descricao === undefined ? {} : { descricao: input.descricao }),
-    registradoEm: now.toISOString(),
-  });
-  writeLedger(dir, ledger);
+  if (unrecorded) return refuse('invalid-document', { message: unrecorded });
 
   const newMonthSpent = roundUsd(monthSpent + usd);
   return {
