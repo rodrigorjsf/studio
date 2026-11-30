@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { OVERSPEND_MARGIN, readInput, videoWithKit } from './creditos.mjs';
-import { isFinished, nfc, subfolders } from './estado.mjs';
-import { parseFrontmatter } from './frontmatter.mjs';
 import {
-  CUSTO_REGISTRO, GERADOS, KIT, PLANO, VIDEO_DOC,
+  approvedInMonth, readInput, stopLimit, videoRecordsIn, videoWithKit,
+} from './creditos.mjs';
+import { isFinished, nfc } from './estado.mjs';
+import {
+  CUSTO_REGISTRO, GERADOS, KIT, PLANO,
 } from './layout.mjs';
 import { priceTableState } from './precos.mjs';
 import {
@@ -24,7 +25,6 @@ const SPEND_REQUIRED = ['categoria', 'servico', 'usd'];
 const GENERATED_FILE = /^[^/\\.][^/\\]*\.(png|jpe?g|webp|mp4|mov)$/i;
 
 const roundUsd = (amount) => Math.round(amount * MICRODOLLARS) / MICRODOLLARS;
-const limitFor = (estimated) => roundUsd(estimated * (1 + OVERSPEND_MARGIN));
 const amountOr0 = (value) => (isNonNegativeNumber(value) ? value : 0);
 const monthOf = (now) => now.toISOString().slice(0, 7);
 const sum = (amounts) => roundUsd(amounts.reduce((total, amount) => total + amount, 0));
@@ -59,23 +59,13 @@ const spentIn = (ledger, month, category) => sum(ledger.gastos
 
 const spentOn = (ledger, category) => sum(ledger.gastos.filter((entry) => entry.categoria === category).map((entry) => amountOr0(entry.usd)));
 
-const approvedIn = (record, month) => typeof record.custoAprovadoEm === 'string' && record.custoAprovadoEm.startsWith(month);
-
-function videoCostRecords(videosDir) {
-  return subfolders(videosDir).flatMap((name) => {
-    try {
-      const record = parseFrontmatter(fs.readFileSync(path.join(videosDir, name, VIDEO_DOC), 'utf8'));
-      return [{ name, record, ledger: readLedger(path.join(videosDir, name)).ledger ?? { gastos: [] } }];
-    } catch {
-      return [];
-    }
-  });
-}
+const videoCostRecords = (videosDir) => videoRecordsIn(videosDir)
+  .map(({ name, record }) => ({ name, record, ledger: readLedger(path.join(videosDir, name)).ledger ?? { gastos: [] } }));
 
 const otherVideos = (dir) => videoCostRecords(path.dirname(dir)).filter(({ name }) => name !== path.basename(dir));
 
 const committedByOthers = (dir, month) => sum(otherVideos(dir)
-  .map(({ record, ledger }) => Math.max(approvedIn(record, month) ? amountOr0(record.custoEstimado) : 0, spentIn(ledger, month))));
+  .map(({ record, ledger }) => Math.max(approvedInMonth(record, 'custoAprovadoEm', month) ? amountOr0(record.custoEstimado) : 0, spentIn(ledger, month))));
 
 const spentByOthers = (dir, month) => sum(otherVideos(dir).map(({ ledger }) => spentIn(ledger, month)));
 
@@ -128,7 +118,7 @@ export function aprovarCusto(folder, projetoNome, videoNome, inputText = '{}') {
     video,
     custoEstimado: total,
     porCategoria,
-    limite: limitFor(total),
+    limite: stopLimit(total, roundUsd),
     custoGasto: spent,
     orcamento,
     gates: data.gates,
@@ -205,7 +195,7 @@ export function gastarCusto(folder, projetoNome, videoNome, inputText) {
   const monthSpent = sum([spentByOthers(dir, month), spentIn(ledger, month)]);
   const breach = ceilingBreach(orcamento, { spent, monthSpent, usd });
   if (breach) return refuse(breach.reason, breach.details);
-  const limite = approved ? limitFor(record.custoEstimado) : null;
+  const limite = approved ? stopLimit(record.custoEstimado, roundUsd) : null;
   if (limite !== null && spent + usd > limite + USD_TOLERANCE) {
     const { data, message } = stopForApproval(dir, now);
     if (!data) return refuse('invalid-document', { message });
