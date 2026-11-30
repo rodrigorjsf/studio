@@ -2,6 +2,7 @@ import path from 'node:path';
 import { transcriptProblem } from './ingest.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { PALAVRAS, TRANSCRICAO_DA_PROVA } from './layout.mjs';
+import { inconclusive } from './pacote.mjs';
 import { transcribe } from './referencia.mjs';
 import { normalizedWords, readJson } from './valores.mjs';
 
@@ -10,7 +11,6 @@ const ERROR_RATE_LIMIT = 0.1;
 const MAX_ALIGNMENT_CELLS = 60e6;
 const DEFAULT_LANGUAGE = 'pt';
 
-const inconclusive = (message) => ({ check: 'speech', status: 'inconclusive', message });
 const roundTo = (digits, value) => Math.round(value * 10 ** digits) / 10 ** digits;
 
 function tokensOf(words) {
@@ -95,9 +95,9 @@ function omittedRuns(ops) {
 function compare(masterWords, heardWords) {
   const reference = tokensOf(masterWords);
   const heard = tokensOf(heardWords);
-  if (reference.length === 0) return inconclusive('the Master transcript has no words to compare with');
+  if (reference.length === 0) return inconclusive('speech', 'the Master transcript has no words to compare with');
   const ops = alignmentOps(reference, heard);
-  if (!ops) return inconclusive('the transcripts are too long to compare word by word');
+  if (!ops) return inconclusive('speech', 'the transcripts are too long to compare word by word');
   const count = (kind) => ops.filter(({ op }) => op === kind).length;
   const errors = count('substituted') + count('omitted') + count('added');
   const omitidas = omittedRuns(ops);
@@ -120,13 +120,13 @@ function compare(masterWords, heardWords) {
 }
 
 export function speechEntry({ python, modelos, tipo, dir, renderFile, pacoteFolder }) {
-  if (tipo === 'narrado') return inconclusive('the reference of a Narrado Vídeo is its approved script, not a Master transcript');
-  if (!python) return inconclusive('needs the computer\'s Python with the speech model, which the computer check did not find');
+  if (tipo === 'narrado') return inconclusive('speech', 'the reference of a Narrado Vídeo is its approved script, not a Master transcript');
+  if (!python) return inconclusive('speech', 'needs the computer\'s Python with the speech model, which the computer check did not find');
   const masterWords = readJson(path.join(dir, PALAVRAS));
-  if (masterWords === undefined || transcriptProblem(masterWords)) return inconclusive(`the Master has no usable transcript (${PALAVRAS}): the ingest writes it`);
+  if (masterWords === undefined || transcriptProblem(masterWords)) return inconclusive('speech', `the Master has no usable transcript (${PALAVRAS}): the ingest writes it`);
   const idioma = String(kitOfVideo(dir)?.canal?.idioma ?? DEFAULT_LANGUAGE).split('-')[0].toLowerCase();
   const folder = path.join(dir, ...pacoteFolder.split('/'), TRANSCRICAO_DA_PROVA);
   const heard = transcribe({ python, video: renderFile, folder, modelos, idioma });
-  if (heard.reason) return inconclusive(`the speech model could not transcribe the render (${heard.reason}): ${heard.message}`);
+  if (heard.reason) return inconclusive('speech', `the speech model could not transcribe the render (${heard.reason}): ${heard.message}`);
   return compare(masterWords, heard.words);
 }

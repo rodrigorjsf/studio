@@ -6,7 +6,7 @@ import { nfc } from './estado.mjs';
 import { PACOTE } from './layout.mjs';
 import { sha256Of } from './licencas.mjs';
 import {
-  checksWithStatus, insideVideo, locateRender, pacoteFolderOf, verdictOf,
+  checksWithStatus, inconclusive, insideVideo, locateRender, pacoteFolderOf, verdictOf,
 } from './pacote.mjs';
 import { audioEntries, measureAudio } from './prova-audio.mjs';
 import { speechEntry } from './prova-fala.mjs';
@@ -21,7 +21,6 @@ const MEASURING_TOOLS_MISSING = 'needs ffmpeg and ffprobe, which are not install
 const works = (program, flag) => typeof program === 'string' && program !== ''
   && spawnSync(program, [flag], { stdio: 'ignore' }).status === 0;
 
-const inconclusive = (check, message) => ({ check, status: 'inconclusive', message });
 
 function measuredMaster(tools, dir, record) {
   const file = typeof record.master === 'string' ? path.join(dir, ...record.master.split('/')) : null;

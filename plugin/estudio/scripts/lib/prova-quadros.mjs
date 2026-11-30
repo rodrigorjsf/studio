@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FOLHA_DE_CONTATO, PLANO, QUADROS_DA_PROVA } from './layout.mjs';
-import { insideVideo } from './pacote.mjs';
+import { inconclusive, insideVideo } from './pacote.mjs';
 import { roundMs } from './qc.mjs';
 import { readJson } from './valores.mjs';
 
@@ -68,7 +68,7 @@ function contactSheet({ ffmpeg, folder, files }) {
 
 export function frameEntry({ ffmpeg, renderFile, media, dir, pacoteFolder }) {
   const scenes = planoScenes(dir);
-  if (scenes.length === 0) return { check: 'frames', status: 'inconclusive', message: 'the Vídeo has no Plano with scenes (plano.json) to hold the frames against' };
+  if (scenes.length === 0) return inconclusive('frames', 'the Vídeo has no Plano with scenes (plano.json) to hold the frames against');
   const folder = path.join(dir, ...pacoteFolder.split('/'), QUADROS_DA_PROVA);
   fs.rmSync(folder, { recursive: true, force: true });
   fs.mkdirSync(folder, { recursive: true });

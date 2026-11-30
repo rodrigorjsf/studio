@@ -12,6 +12,8 @@ export const insideVideo = (...parts) => nfc(path.posix.join(...parts));
 
 export const pacoteFolderOf = (renderRelative) => insideVideo(path.posix.dirname(renderRelative), PROVA, path.posix.basename(renderRelative));
 
+export const inconclusive = (check, message) => ({ check, status: 'inconclusive', message });
+
 export const checksWithStatus = (checks, status) => (checks ?? [])
   .filter((entry) => entry.status === status)
   .map(({ check, message }) => ({ check, message }));
