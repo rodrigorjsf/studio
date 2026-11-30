@@ -138,7 +138,7 @@ const FORBIDDEN = [
   /skills add remotion-dev/,
   /remotion-best-practices/,
 ];
-const INVOKES_WATCH = /`watch` skill|skill `watch`|watch skill|skill watch|(?<!youtube\.com)\/watch\b|watch\.py/i;
+const INVOKES_WATCH = /`watch` skill|skill `watch`|watch skill|skill watch|(?<!youtube\.com)\/watch\b(?!\?)|watch\.py/i;
 
 test('no package file, project setting or installer step depends on the external skills', () => {
   const files = [

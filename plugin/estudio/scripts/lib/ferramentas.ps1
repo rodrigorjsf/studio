@@ -62,12 +62,27 @@ function FindPython {
 function FindYtdlp { FindWorking @($PortableYtdlp, (OnPath 'yt-dlp')) @('--version') }
 function FindPiper { FindWorking @($PortablePiper) @('--help') }
 
-# ok | missing | not-an-estudio
+$TemplatePackage = Join-Path $PSScriptRoot '..\..\template\package.json'
+$RemotionChecked = @('remotion', '@remotion/cli')
+
+function PackageVersion([string]$PackageFile) {
+  try { (Get-Content -LiteralPath $PackageFile -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json).version } catch { $null }
+}
+
+function TemplatePin([string]$Name) {
+  (Get-Content -LiteralPath $TemplatePackage -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json).dependencies.$Name
+}
+
 function RemotionState([string]$Folder) {
   if (-not (Test-Path -LiteralPath (Join-Path $Folder 'estudio.json'))) { return 'not-an-estudio' }
-  if ((Test-Path -LiteralPath (Join-Path $Folder 'node_modules\remotion\package.json')) -and
-      (Test-Path -LiteralPath (Join-Path $Folder 'node_modules\@remotion\cli\package.json'))) { return 'ok' }
-  return 'missing'
+  $packageFiles = @{}
+  foreach ($name in $RemotionChecked) { $packageFiles[$name] = Join-Path $Folder ('node_modules\' + $name.Replace('/', '\') + '\package.json') }
+  foreach ($name in $RemotionChecked) { if (-not (Test-Path -LiteralPath $packageFiles[$name])) { return 'missing' } }
+  foreach ($name in $RemotionChecked) {
+    $installed = PackageVersion $packageFiles[$name]
+    if (-not $installed -or $installed -ne (TemplatePin $name)) { return 'outdated' }
+  }
+  return 'ok'
 }
 
 function SourceFiles([string]$Id) {

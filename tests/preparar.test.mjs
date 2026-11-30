@@ -97,17 +97,23 @@ function withCurl(bin) {
   fs.symlinkSync(spawnSync('/bin/sh', ['-c', 'command -v curl'], { encoding: 'utf8' }).stdout.trim(), path.join(bin, 'curl'));
 }
 
+const TEMPLATE_PACKAGE = path.join(pluginRoot, 'template', 'package.json');
+const REMOTION_PIN = JSON.parse(fs.readFileSync(TEMPLATE_PACKAGE, 'utf8')).dependencies.remotion;
+const OLD_REMOTION = '4.0.451';
+
+function installFakeRemotionPackages(dir, versions) {
+  for (const [pkg, version] of Object.entries(versions)) {
+    const pkgDir = path.join(dir, 'node_modules', pkg);
+    fs.mkdirSync(pkgDir, { recursive: true });
+    fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name: pkg, version }, null, 2));
+  }
+}
+
 function estudioFolder(root, { remotion = false } = {}) {
   const dir = path.join(root, 'Meu Estúdio de Vídeos');
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'estudio.json'), '{"schemaVersion": 1}\n');
-  if (remotion) {
-    for (const pkg of ['remotion', '@remotion/cli']) {
-      const pkgDir = path.join(dir, 'node_modules', pkg);
-      fs.mkdirSync(pkgDir, { recursive: true });
-      fs.writeFileSync(path.join(pkgDir, 'package.json'), '{}');
-    }
-  }
+  if (remotion) installFakeRemotionPackages(dir, remotion === true ? { remotion: REMOTION_PIN, '@remotion/cli': REMOTION_PIN } : remotion);
   return dir;
 }
 
@@ -247,6 +253,62 @@ test('the session-start hook stays silent when nothing is missing', () => {
   const r = runHook(m.data, { ...m.env, CLAUDE_PROJECT_DIR: estudio }, m.root);
   assert.equal(r.code, 0, r.err);
   assert.equal(r.out, '');
+});
+
+function preparedMachine() {
+  const m = freshMachine();
+  portableRuntimes(m.data);
+  preparedModel(m.data, modelFixture(m.root).upstream);
+  return m;
+}
+
+test('the check reports Remotion as ok when both packages are at the template pin, and missing when they are absent', () => {
+  const m = preparedMachine();
+  const current = json(run(verificar, ['--json', m.data, estudioFolder(tempRoot(), { remotion: true })], m.env));
+  assert.equal(current.remotion, 'ok');
+  assert.deepEqual(current.missing, []);
+  const absent = json(run(verificar, ['--json', m.data, estudioFolder(tempRoot())], m.env));
+  assert.equal(absent.remotion, 'missing');
+  assert.deepEqual(absent.missing, ['remotion']);
+});
+
+test('the check reports Remotion as outdated, and lists it in missing, when an installed Remotion package is not the template pin', () => {
+  const m = preparedMachine();
+  const cases = {
+    'remotion older': { remotion: OLD_REMOTION, '@remotion/cli': REMOTION_PIN },
+    'cli older': { remotion: REMOTION_PIN, '@remotion/cli': OLD_REMOTION },
+    'both older': { remotion: OLD_REMOTION, '@remotion/cli': OLD_REMOTION },
+    'both newer': { remotion: '4.9.0', '@remotion/cli': '4.9.0' },
+  };
+  for (const [name, versions] of Object.entries(cases)) {
+    const out = json(run(verificar, ['--json', m.data, estudioFolder(tempRoot(), { remotion: versions })], m.env));
+    assert.equal(out.remotion, 'outdated', name);
+    assert.deepEqual(out.missing, ['remotion'], name);
+  }
+});
+
+test('the check reads the installed Remotion version from a one-line package.json, and a package without a readable version is outdated', () => {
+  const m = preparedMachine();
+  const oneLine = (version) => {
+    const estudio = estudioFolder(tempRoot(), { remotion: true });
+    for (const pkg of ['remotion', '@remotion/cli']) fs.writeFileSync(path.join(estudio, 'node_modules', pkg, 'package.json'), `{"version":"${version}"}\n`);
+    return json(run(verificar, ['--json', m.data, estudio], m.env)).remotion;
+  };
+  assert.equal(oneLine(OLD_REMOTION), 'outdated');
+  assert.equal(oneLine(REMOTION_PIN), 'ok');
+  const unreadable = estudioFolder(tempRoot(), { remotion: true });
+  fs.writeFileSync(path.join(unreadable, 'node_modules', 'remotion', 'package.json'), '{}');
+  assert.equal(json(run(verificar, ['--json', m.data, unreadable], m.env)).remotion, 'outdated');
+});
+
+test('the session-start hook names Remotion when it is outdated, and installs nothing', () => {
+  const m = preparedMachine();
+  const estudio = estudioFolder(tempRoot(), { remotion: { remotion: OLD_REMOTION, '@remotion/cli': OLD_REMOTION } });
+  const before = listFiles(estudio);
+  const r = runHook(m.data, { ...m.env, CLAUDE_PROJECT_DIR: estudio }, m.root);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /missing remotion/);
+  assert.deepEqual(listFiles(estudio), before);
 });
 
 test('re-running the installer on a prepared computer downloads nothing and says so in plain Portuguese', () => {
@@ -661,6 +723,155 @@ test('the check does not ask for the offline voice, which only a channel without
   assert.deepEqual(out.missing, []);
 });
 
+const NPM_STUB = `
+const fs = require('node:fs');
+const path = require('node:path');
+const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8').replace(/^\\uFEFF/, ''));
+fs.appendFileSync(process.env.NPM_STUB_LOG, JSON.stringify({ args: process.argv.slice(2), dependencies: manifest.dependencies }) + '\\n');
+for (const [name, version] of Object.entries(manifest.dependencies)) {
+  fs.mkdirSync(path.join('node_modules', name), { recursive: true });
+  fs.writeFileSync(path.join('node_modules', name, 'package.json'), JSON.stringify({ name, version }));
+}
+`;
+
+function remotionInstaller() {
+  const m = freshMachine();
+  const nodeHome = path.join(m.data, 'runtime', 'node');
+  fs.mkdirSync(path.join(nodeHome, 'bin'), { recursive: true });
+  fs.symlinkSync(process.execPath, path.join(nodeHome, 'bin', 'node'));
+  const npmCli = path.join(nodeHome, 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  fs.mkdirSync(path.dirname(npmCli), { recursive: true });
+  fs.writeFileSync(npmCli, NPM_STUB);
+  const npmLog = path.join(m.root, 'npm-calls.jsonl');
+  const calls = () => (fs.existsSync(npmLog) ? fs.readFileSync(npmLog, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+  return { ...m, calls, env: { ...m.env, NPM_STUB_LOG: npmLog } };
+}
+
+function estudioWithManifest(root, manifestText, { remotion } = {}) {
+  const dir = estudioFolder(root, { remotion });
+  fs.writeFileSync(path.join(dir, 'package.json'), manifestText);
+  fs.mkdirSync(path.join(dir, 'src'));
+  fs.writeFileSync(path.join(dir, 'src', 'index.ts'), 'export const sceneOfHers = 1;\n');
+  fs.mkdirSync(path.join(dir, 'projetos', 'Meu Vídeo'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'projetos', 'Meu Vídeo', 'video.md'), 'her words\n');
+  return dir;
+}
+
+function filesOutsideNodeModules(dir) {
+  const files = {};
+  for (const name of listFiles(dir)) {
+    if (name.split(path.sep)[0] === 'node_modules' || fs.statSync(path.join(dir, name)).isDirectory()) continue;
+    files[name] = fs.readFileSync(path.join(dir, name), 'utf8');
+  }
+  return files;
+}
+
+const OLD_ESTUDIO_MANIFEST = `{
+  "name": "meu-estudio",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "remotion": "remotion studio src/index.ts"
+  },
+  "dependencies": {
+    "@remotion/cli": "${OLD_REMOTION}",
+    "@remotion/media": "${OLD_REMOTION}",
+    "lodash": "4.17.21",
+    "react": "19.2.4",
+    "remotion": "${OLD_REMOTION}"
+  },
+  "devDependencies": {
+    "@remotion/eslint-plugin": "${OLD_REMOTION}",
+    "typescript": "5.9.3"
+  },
+  "customKey": { "kept": [1, 2, 3] }
+}
+`;
+
+const withTemplatePin = (text) => text.replaceAll(`"${OLD_REMOTION}"`, `"${REMOTION_PIN}"`);
+
+test('the remotion step on an outdated Estúdio sets every Remotion dependency to the template pin, changes nothing else, then installs', () => {
+  const m = remotionInstaller();
+  const estudio = estudioWithManifest(tempRoot(), OLD_ESTUDIO_MANIFEST, { remotion: { remotion: OLD_REMOTION, '@remotion/cli': OLD_REMOTION } });
+  const before = filesOutsideNodeModules(estudio);
+  const r = run(instalar, ['remotion', m.data, estudio], m.env);
+  assert.equal(r.code, 0, `${r.out}${r.err}`);
+  assert.match(r.out, /versão antiga[\s\S]*agora são as do plugin[\s\S]*Remotion: pronto\./);
+  assert.doesNotMatch(r.out + r.err, JARGON);
+
+  const after = filesOutsideNodeModules(estudio);
+  assert.equal(after['package.json'], withTemplatePin(OLD_ESTUDIO_MANIFEST));
+  assert.deepEqual({ ...after, 'package.json': null }, { ...before, 'package.json': null });
+  const [call, ...others] = m.calls();
+  assert.equal(others.length, 0);
+  assert.equal(call.args[0], 'install');
+  assert.deepEqual(
+    Object.entries(call.dependencies).filter(([name]) => name === 'remotion' || name.startsWith('@remotion/')).map(([, version]) => version),
+    [REMOTION_PIN, REMOTION_PIN, REMOTION_PIN],
+    'the pins were rewritten before npm ran',
+  );
+  assert.equal(json(run(verificar, ['--json', m.data, estudio], m.env)).remotion, 'ok');
+});
+
+test('the remotion step keeps a package.json byte for byte apart from the version strings, whatever its line endings, indentation and byte order mark', () => {
+  const variants = {
+    'CRLF': (text) => text.replaceAll('\n', '\r\n'),
+    'tabs': (text) => text.replaceAll('  ', '\t'),
+    'byte order mark': (text) => `﻿${text}`,
+    'no final newline': (text) => text.trimEnd(),
+  };
+  for (const [name, variant] of Object.entries(variants)) {
+    const m = remotionInstaller();
+    const original = variant(OLD_ESTUDIO_MANIFEST);
+    const estudio = estudioWithManifest(tempRoot(), original, { remotion: { remotion: OLD_REMOTION, '@remotion/cli': OLD_REMOTION } });
+    const r = run(instalar, ['remotion', m.data, estudio], m.env);
+    assert.equal(r.code, 0, `${name}: ${r.out}${r.err}`);
+    assert.equal(fs.readFileSync(path.join(estudio, 'package.json'), 'utf8'), withTemplatePin(original), name);
+  }
+});
+
+test('the remotion step on an Estúdio whose packages are not installed also aligns the pins first, so the install ends on the template version', () => {
+  const m = remotionInstaller();
+  const estudio = estudioWithManifest(tempRoot(), OLD_ESTUDIO_MANIFEST);
+  const r = run(instalar, ['remotion', m.data, estudio], m.env);
+  assert.equal(r.code, 0, `${r.out}${r.err}`);
+  assert.match(r.out, /agora são as do plugin/);
+  assert.equal(fs.readFileSync(path.join(estudio, 'package.json'), 'utf8'), withTemplatePin(OLD_ESTUDIO_MANIFEST));
+  assert.equal(json(run(verificar, ['--json', m.data, estudio], m.env)).remotion, 'ok');
+});
+
+test('the remotion step on an Estúdio already at the template pin downloads nothing and touches no file', () => {
+  const m = remotionInstaller();
+  const current = withTemplatePin(OLD_ESTUDIO_MANIFEST);
+  const estudio = estudioWithManifest(tempRoot(), current, { remotion: true });
+  const before = filesOutsideNodeModules(estudio);
+  const r = run(instalar, ['remotion', m.data, estudio], m.env);
+  assert.equal(r.code, 0, `${r.out}${r.err}`);
+  assert.match(r.out, /Remotion: já estava pronto/);
+  assert.doesNotMatch(r.out, /agora são as do plugin/);
+  assert.deepEqual(m.calls(), []);
+  assert.deepEqual(filesOutsideNodeModules(estudio), before);
+});
+
+test('the remotion step stops, plainly and without touching the file, when the Estúdio package.json cannot be read', () => {
+  const m = remotionInstaller();
+  const estudio = estudioWithManifest(tempRoot(), '{ not json', { remotion: { remotion: OLD_REMOTION, '@remotion/cli': OLD_REMOTION } });
+  const r = run(instalar, ['remotion', m.data, estudio], m.env);
+  assert.equal(r.code, 1, `${r.out}${r.err}`);
+  assert.match(r.out, /Não consegui/);
+  assert.doesNotMatch(r.out + r.err, JARGON);
+  assert.equal(fs.readFileSync(path.join(estudio, 'package.json'), 'utf8'), '{ not json');
+  assert.deepEqual(m.calls(), []);
+});
+
+test('the Diretor names the outdated Remotion state and routes it to the remotion step, announced in one sentence before it runs', () => {
+  const skill = fs.readFileSync(path.join(pluginRoot, 'skills', 'estudio', 'SKILL.md'), 'utf8').replaceAll('\r\n', '\n');
+  const preparation = skill.slice(skill.indexOf('### Then, check the computer'), skill.indexOf('### Then, read the Estúdio'));
+  assert.match(preparation, /`outdated`/);
+  assert.match(preparation, /`outdated`[^\n]*`remotion` step|`remotion` step[^\n]*`outdated`/);
+  assert.match(preparation, /one (short )?sentence/i);
+});
+
 test('an unknown step is a usage error', () => {
   const m = freshMachine();
   const r = run(instalar, ['tudo-errado', m.data, m.estudio], m.env);
@@ -705,17 +916,20 @@ test('a real install puts everything in the plugin data folder, the check then f
 const hasWindows = spawnSync('powershell.exe', ['-NoProfile', '-Command', 'exit 0']).status === 0;
 const windowsNetwork = !network.skip && hasWindows ? {} : { skip: 'needs ESTUDIO_TESTE_REDE=1 and powershell.exe (WSL)' };
 
+const windowsPowerShell = (command, timeout = 300_000) => spawnSync('powershell.exe', ['-NoProfile', '-Command', command], { encoding: 'utf8', timeout });
+const wslPath = (windowsPath) => spawnSync('wslpath', ['-u', windowsPath], { encoding: 'utf8' }).stdout.trim();
+const winPath = (linuxPath) => spawnSync('wslpath', ['-w', linuxPath], { encoding: 'utf8' }).stdout.trim();
+
 test('on Windows a real install fills the plugin data folder, the check finds nothing missing, and a re-run is a no-op', windowsNetwork, () => {
-  const ps = (command) => spawnSync('powershell.exe', ['-NoProfile', '-Command', command], { encoding: 'utf8', timeout: 1_800_000 });
+  const ps = (command) => windowsPowerShell(command, 1_800_000);
   const winTemp = ps('[IO.Path]::GetTempPath()').stdout.trim();
   const root = `${winTemp}estúdio teste ${process.pid}`;
-  const toWsl = (p) => spawnSync('wslpath', ['-u', p], { encoding: 'utf8' }).stdout.trim();
-  tempRoots.push(toWsl(root));
+  tempRoots.push(wslPath(root));
   const estudio = `${root}\\Meu Estúdio`;
   const data = `${root}\\dados do plugin`;
-  fs.mkdirSync(toWsl(estudio), { recursive: true });
-  fs.writeFileSync(path.join(toWsl(estudio), 'estudio.json'), '{"schemaVersion": 1}\n');
-  fs.copyFileSync(path.join(pluginRoot, 'template', 'package.json'), path.join(toWsl(estudio), 'package.json'));
+  fs.mkdirSync(wslPath(estudio), { recursive: true });
+  fs.writeFileSync(path.join(wslPath(estudio), 'estudio.json'), '{"schemaVersion": 1}\n');
+  fs.copyFileSync(path.join(pluginRoot, 'template', 'package.json'), path.join(wslPath(estudio), 'package.json'));
   const script = (name) => spawnSync('wslpath', ['-w', path.join(pluginRoot, 'scripts', name)], { encoding: 'utf8' }).stdout.trim();
   const bare = "$env:Path = \"$env:SystemRoot\\System32;$env:SystemRoot;$env:SystemRoot\\System32\\WindowsPowerShell\\v1.0\"";
   const install = () => ps(`${bare}; powershell -NoProfile -ExecutionPolicy Bypass -File '${script('instalar.ps1')}' -Step tudo -DataDir '${data}' -Estudio '${estudio}'; exit $LASTEXITCODE`);
@@ -733,15 +947,12 @@ test('on Windows a real install fills the plugin data folder, the check finds no
 });
 
 test('on Windows the modelo step fills the models folder from local fixtures, the check agrees, a wrong sha256 is deleted, a re-run downloads nothing and a file cut halfway is continued', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {
-  const ps = (command) => spawnSync('powershell.exe', ['-NoProfile', '-Command', command], { encoding: 'utf8', timeout: 300_000 });
-  const winTemp = ps('[IO.Path]::GetTempPath()').stdout.trim();
+  const winTemp = windowsPowerShell('[IO.Path]::GetTempPath()').stdout.trim();
   const root = `${winTemp}estúdio modelo ${process.pid}`;
-  const toWsl = (p) => spawnSync('wslpath', ['-u', p], { encoding: 'utf8' }).stdout.trim();
-  const toWin = (p) => spawnSync('wslpath', ['-w', p], { encoding: 'utf8' }).stdout.trim();
-  const rootWsl = toWsl(root);
+  const rootWsl = wslPath(root);
   fs.mkdirSync(rootWsl, { recursive: true });
   tempRoots.push(rootWsl);
-  const winUrl = (wslPath) => encodeURI(`file:///${toWin(wslPath).replaceAll('\\', '/')}`);
+  const winUrl = (linuxPath) => encodeURI(`file:///${winPath(linuxPath).replaceAll('\\', '/')}`);
 
   const upstream = path.join(rootWsl, 'espelho');
   fs.mkdirSync(upstream);
@@ -753,10 +964,10 @@ test('on Windows the modelo step fills the models folder from local fixtures, th
   const manifestPath = path.join(rootWsl, 'manifesto.json');
   fs.writeFileSync(manifestPath, JSON.stringify({ sources: [{ id: 'speech-model', files }] }));
   const data = path.join(rootWsl, 'dados do plugin');
-  const script = (name) => toWin(path.join(pluginRoot, 'scripts', name));
-  const withManifest = `$env:ESTUDIO_MODEL_MANIFEST = '${toWin(manifestPath)}';`;
-  const install = () => ps(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('instalar.ps1')}' -Step modelo -DataDir '${toWin(data)}'; exit $LASTEXITCODE`);
-  const check = () => JSON.parse(ps(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('verificar.ps1')}' -Json -DataDir '${toWin(data)}' -Estudio '${toWin(rootWsl)}'`).stdout).missing;
+  const script = (name) => winPath(path.join(pluginRoot, 'scripts', name));
+  const withManifest = `$env:ESTUDIO_MODEL_MANIFEST = '${winPath(manifestPath)}';`;
+  const install = () => windowsPowerShell(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('instalar.ps1')}' -Step modelo -DataDir '${winPath(data)}'; exit $LASTEXITCODE`);
+  const check = () => JSON.parse(windowsPowerShell(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('verificar.ps1')}' -Json -DataDir '${winPath(data)}' -Estudio '${winPath(rootWsl)}'`).stdout).missing;
   const folder = path.join(data, ...MODEL_FOLDER);
 
   const bad = install();
@@ -852,4 +1063,68 @@ test('on Windows without Git Bash the same hook command runs in PowerShell and r
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /nothing was installed\): missing .*python/i);
   assert.doesNotMatch(r.stdout, JARGON);
+});
+
+const windowsScript = (name) => winPath(path.join(pluginRoot, 'scripts', name));
+const onlyWithWindows = hasWindows ? {} : { skip: 'powershell.exe not available' };
+
+function windowsScratch(label) {
+  const temp = windowsPowerShell('[IO.Path]::GetTempPath()').stdout.trim();
+  const root = wslPath(`${temp}estúdio ${label} ${process.pid}`);
+  fs.mkdirSync(root, { recursive: true });
+  tempRoots.push(root);
+  return root;
+}
+
+function windowsRemotionChecks(data, estudios) {
+  const calls = estudios.map((estudio) => `powershell -NoProfile -ExecutionPolicy Bypass -File '${windowsScript('verificar.ps1')}' -Json -DataDir '${winPath(data)}' -Estudio '${winPath(estudio)}'`);
+  return windowsPowerShell(calls.join('; ')).stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line));
+}
+
+test('on Windows the check reports Remotion as ok, outdated or missing by the same rule as the shell check', onlyWithWindows, () => {
+  const root = windowsScratch('remotion estado');
+  const data = path.join(root, 'dados do plugin');
+  const cases = {
+    ok: [{ remotion: REMOTION_PIN, '@remotion/cli': REMOTION_PIN }, 'ok', false],
+    'remotion older': [{ remotion: OLD_REMOTION, '@remotion/cli': REMOTION_PIN }, 'outdated', true],
+    'cli older': [{ remotion: REMOTION_PIN, '@remotion/cli': OLD_REMOTION }, 'outdated', true],
+    'both newer': [{ remotion: '4.9.0', '@remotion/cli': '4.9.0' }, 'outdated', true],
+    absent: [false, 'missing', true],
+  };
+  const estudios = Object.values(cases).map(([versions]) => estudioFolder(fs.mkdtempSync(path.join(root, 'caso ')), { remotion: versions }));
+  const unreadable = estudioFolder(fs.mkdtempSync(path.join(root, 'caso ')), { remotion: true });
+  fs.writeFileSync(path.join(unreadable, 'node_modules', 'remotion', 'package.json'), '{}');
+  const outs = windowsRemotionChecks(data, [...estudios, unreadable]);
+  Object.entries(cases).forEach(([name, [, state, listed]], i) => {
+    assert.equal(outs[i].remotion, state, name);
+    assert.equal(outs[i].missing.includes('remotion'), listed, name);
+  });
+  assert.equal(outs.at(-1).remotion, 'outdated', 'an installed package without a readable version');
+});
+
+test('on Windows the remotion step sets every Remotion dependency to the template pin and changes nothing else, then installs, and the check agrees', onlyWithWindows, (t) => {
+  const nodeExe = windowsPowerShell('(Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source').stdout.trim();
+  if (!nodeExe) return t.skip('no Node on the Windows PATH to stand in for the portable Node');
+  const root = windowsScratch('remotion instalar');
+  const data = path.join(root, 'dados do plugin');
+  const nodeHome = path.join(data, 'runtime', 'node');
+  const npmCli = path.join(nodeHome, 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  fs.mkdirSync(path.dirname(npmCli), { recursive: true });
+  fs.copyFileSync(wslPath(nodeExe), path.join(nodeHome, 'node.exe'));
+  fs.writeFileSync(npmCli, NPM_STUB);
+  const estudio = estudioWithManifest(root, OLD_ESTUDIO_MANIFEST, { remotion: { remotion: OLD_REMOTION, '@remotion/cli': OLD_REMOTION } });
+  const before = filesOutsideNodeModules(estudio);
+  assert.equal(windowsRemotionChecks(data, [estudio])[0].remotion, 'outdated');
+
+  const npmLog = path.join(root, 'npm-calls.jsonl');
+  const r = windowsPowerShell(`$env:NPM_STUB_LOG = '${winPath(npmLog)}'; powershell -NoProfile -ExecutionPolicy Bypass -File '${windowsScript('instalar.ps1')}' -Step remotion -DataDir '${winPath(data)}' -Estudio '${winPath(estudio)}'; exit $LASTEXITCODE`);
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  assert.match(r.stdout, /agora são as do plugin[\s\S]*Remotion: pronto\./);
+  const after = filesOutsideNodeModules(estudio);
+  assert.equal(after['package.json'].replaceAll('\r\n', '\n'), withTemplatePin(OLD_ESTUDIO_MANIFEST));
+  assert.deepEqual({ ...after, 'package.json': null }, { ...before, 'package.json': null });
+  const [call] = fs.readFileSync(npmLog, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(call.args[0], 'install');
+  assert.equal(call.dependencies.remotion, REMOTION_PIN);
+  assert.equal(windowsRemotionChecks(data, [estudio])[0].remotion, 'ok');
 });

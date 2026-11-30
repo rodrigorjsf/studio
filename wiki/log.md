@@ -215,3 +215,7 @@ Touched: [concepts/narration-tts](concepts/narration-tts.md), [concepts/plugin-a
 ## [2026-11-30] update | The offline voice, the keyless speech provider
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/narration-tts](concepts/narration-tts.md), [concepts/canal-dark-production](concepts/canal-dark-production.md). Evidence: `plugin/estudio/mcp/offline-voice.mjs`, `plugin/estudio/mcp/voices.mjs`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/vendor.json`, `scripts/espelhar-voz.sh`.
+
+## [2026-11-30] update | An Estúdio created before the Remotion upgrade is reported outdated and updated by the Preparação
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `plugin/estudio/scripts/lib/ferramentas.sh`, `plugin/estudio/scripts/lib/ferramentas.ps1`, `plugin/estudio/scripts/alinhar-remotion.mjs`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/skills/estudio/SKILL.md`, `tests/preparar.test.mjs`.

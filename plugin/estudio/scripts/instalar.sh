@@ -276,9 +276,11 @@ install_remotion() {
     not-an-estudio)
       if [ "$STEP" = tudo ]; then echo "Remotion: fica para quando esta pasta virar o seu Estúdio."; return; fi
       echo "Remotion: esta pasta ainda não é um Estúdio." >&2; exit 2 ;;
+    outdated) echo "Remotion: este Estúdio usa uma versão antiga, sem as correções para vídeos longos. Atualizando só o Remotion; seus vídeos e arquivos continuam como estão." ;;
   esac
   NODE=$(find_node)
   [ -n "$NODE" ] || fail "preparar o Remotion, porque o Node ainda não está pronto"
+  "$NODE" "$SCRIPT_DIR/alinhar-remotion.mjs" "$ESTUDIO" "$TEMPLATE_PACKAGE" || fail "atualizar o Remotion"
   echo "Remotion (o editor de animações), dentro da pasta do Estúdio: baixando cerca de 250 MB…"
   NODE_DIR=$(dirname "$NODE")
   NPM_CLI="$NODE_DIR/../lib/node_modules/npm/bin/npm-cli.js"

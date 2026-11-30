@@ -73,12 +73,27 @@ find_python() {
   done
 }
 
-# remotion_state <folder>: ok | missing | not-an-estudio
+TEMPLATE_PACKAGE="$SCRIPT_DIR/../template/package.json"
+REMOTION_CHECKED="remotion @remotion/cli"
+
+package_version() {
+  sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1" 2>/dev/null | head -n 1
+}
+
+template_pin() {
+  sed -n "s|.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*|\1|p" "$TEMPLATE_PACKAGE" 2>/dev/null | head -n 1
+}
+
 remotion_state() {
-  if [ ! -f "$1/estudio.json" ]; then echo not-an-estudio
-  elif [ -f "$1/node_modules/remotion/package.json" ] && [ -f "$1/node_modules/@remotion/cli/package.json" ]; then echo ok
-  else echo missing
-  fi
+  if [ ! -f "$1/estudio.json" ]; then echo not-an-estudio; return; fi
+  for package in $REMOTION_CHECKED; do
+    if [ ! -f "$1/node_modules/$package/package.json" ]; then echo missing; return; fi
+  done
+  for package in $REMOTION_CHECKED; do
+    installed=$(package_version "$1/node_modules/$package/package.json")
+    if [ -z "$installed" ] || [ "$installed" != "$(template_pin "$package")" ]; then echo outdated; return; fi
+  done
+  echo ok
 }
 
 source_files() {
