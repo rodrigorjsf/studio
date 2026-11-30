@@ -136,3 +136,26 @@ Pages: concepts/caderno.md. Evidence: `plugin/estudio/skills/estudio/references/
 
 ## [2026-09-30] update | Review round 1 of spec #39: the Texto do post loop is recorded by `revisar-texto` (turns on disk, cap and repeated code counted)
 Pages: concepts/post-copy.md. Evidence: `plugin/estudio/scripts/lib/revisar-texto.mjs`, `plugin/estudio/skills/edicao/SKILL.md`.
+
+## [2026-11-30] ingest | Research — canal dark (faceless long-form YouTube) mode
+Pages: sources/canal-dark-research.md, concepts/canal-dark-production.md, concepts/narration-tts.md, concepts/licence-ledger.md, concepts/plugin-architecture.md, overview.md, index.md.
+
+## [2026-11-30] ingest | Google AI Pro plan credits (canal dark)
+
+Touched: [sources/canal-dark-research](sources/canal-dark-research.md), [concepts/narration-tts](concepts/narration-tts.md).
+
+## [2026-11-30] ingest | Lauren Tan on verification (canal dark)
+
+Touched: [sources/canal-dark-research](sources/canal-dark-research.md), [concepts/output-verification](concepts/output-verification.md) (new).
+
+## [2026-11-30] ingest | Grilling record — Narrado Projetos
+
+Touched: [sources/grilling-canal-dark-narrado-2026-11-30](sources/grilling-canal-dark-narrado-2026-11-30.md) (new), [concepts/canal-dark-production](concepts/canal-dark-production.md), [concepts/output-verification](concepts/output-verification.md).
+
+## [2026-11-30] ingest | ADRs 0009–0012 reflected in overview and architecture
+
+Touched: [overview](overview.md), [concepts/plugin-architecture](concepts/plugin-architecture.md) (Contradiction note: keys and a fourth Crítico decided, not built).
+
+## [2026-11-30] ingest | Narrado grilling round 4
+
+Touched: [sources/grilling-canal-dark-narrado-2026-11-30](sources/grilling-canal-dark-narrado-2026-11-30.md).

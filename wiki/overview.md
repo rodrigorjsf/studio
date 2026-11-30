@@ -1,8 +1,8 @@
 ---
 title: Overview
 type: overview
-updated: 2026-09-30
-sources: [sources/estudio-profissional-de-video-report.md, sources/grilling-estudio-plugin-2026-09-29.md, sources/modelos-opus-sonnet-5-5.md]
+updated: 2026-11-30
+sources: [sources/canal-dark-research.md, sources/estudio-profissional-de-video-report.md, sources/grilling-estudio-plugin-2026-09-29.md, sources/modelos-opus-sonnet-5-5.md]
 ---
 
 # Overview
@@ -25,3 +25,5 @@ Esteira documentation (ticket #36): the README section "Quem trabalha em cada et
 Kit `plataformas` (ticket #41, spec #39): the Kit records which of Reels, TikTok and Shorts the Projeto posts on (absent = all three), asked in the Projeto Grilling and changed by `editar-kit` ([brand-kit-per-front](concepts/brand-kit-per-front.md)).
 
 Caderno (ticket #40, ADR 0007): a two-layer [Caderno](concepts/caderno.md) of Elogios, Queixas and Soluções, `caderno.md` in the Estúdio and in each Projeto, that only the Diretor writes through the `caderno` command; `estado` reports both paths and every persona receives them. Issue drafts (ticket #43): plugin defects and recurring trouble become sanitized Rascunhos de issue in `issues/`, saved, refused when they carry her path or names, and decided through the `rascunho-issue` command; they are published only at the Gate that closes a Vídeo, never automatic, and `estado` lists the pending ones ([caderno](concepts/caderno.md)). The Social media persona is built (ticket #44): spawned beside the Finalizador once a Vídeo is Aprovado, it writes the [Texto do post](concepts/post-copy.md) into `entrega/texto-do-post.md` for the Kit's `plataformas`, reruns the mechanical `texto-do-post` check until it passes, and the edicao skill shows one ready-to-copy block per platform at the close; the bundled, dated platform rules ([research](sources/post-copy-and-hashtags-2026.md)) guide it, and the Revisor de plataforma judges the text on official rules only before she sees it, in a loop of at most three turns with the Social media (ticket #45), and she can ask for the text of an Entregue or Arquivado Vídeo without changing its Status.
+
+Canal dark research (2026-11-30, not built): a possible mode for faceless long-form YouTube channels, one Projeto per channel, with AI-written scripts from cited research, AI TTS narration in three tiers, free-licence and AI visuals, and a 25-min 16:9 Remotion render ([source](sources/canal-dark-research.md), [canal dark production](concepts/canal-dark-production.md), [narration TTS](concepts/narration-tts.md), [licence ledger](concepts/licence-ledger.md)). It has no Original, so the rules built on her recording do not apply. Settled in the [Narrado grilling](sources/grilling-canal-dark-narrado-2026-11-30.md) (not built): it becomes the **Narrado** kind of Projeto (the existing kind is Gravado); the Criadora names a role of any technical level, not one non-technical Mac user; API keys are allowed plugin-wide through sensitive plugin configuration and a local MCP server (ADR 0009, proposed); scripts rest on a Dossiê de fontes judged by a fourth Crítico, the Verificador de fatos (ADR 0011); every render of either kind is watched and heard into a Pacote de provas ([output verification](concepts/output-verification.md), ADR 0012); Nível 2 covers Gemini API imagery as well as Higgsfield.

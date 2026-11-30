@@ -1,13 +1,13 @@
 # Estúdio
 
-A Claude plugin that behaves like a professional video-editing studio for a small, part-time creator: a cast of personas moves each video through a pipeline of gated stages, guided by what the studio has stored about the creator and each of her projects. Canonical terms are the Portuguese words the creator sees; definitions are in English.
+A Claude plugin that behaves like a professional video-editing studio for one creator, of any technical level: a cast of personas moves each video through a pipeline of gated stages, guided by what the studio has stored about the creator and each of her projects. Canonical terms are the Portuguese words the creator sees; definitions are in English.
 
 ## Language
 
 ### People and roles
 
 **Criadora**:
-The person who records the videos and approves the studio's work; a small creator who edits alone while holding another job. The studio's only client.
+The person who owns the Estúdio and approves the studio's work, whatever her technical level; she either records her Vídeos or has the studio narrate them. The studio's only client. The word names the role, not a particular person.
 _Avoid_: user, client, influencer, cliente
 
 **Persona**:
@@ -23,8 +23,12 @@ The persona that runs the Grilling for the Perfil, a Projeto or a Vídeo.
 _Avoid_: interviewer bot, onboarding wizard
 
 **Crítico**:
-A persona that approves or rejects another persona's output and never edits it; there are three — QC técnico, Guardião da marca, Revisor de plataforma.
+A persona that approves or rejects another persona's output and never edits it; there are four — QC técnico, Guardião da marca, Revisor de plataforma, Verificador de fatos.
 _Avoid_: reviewer (when the Criadora's review is meant), checker
+
+**Verificador de fatos**:
+The Crítico that holds a script against its Dossiê de fontes and rejects any factual claim without enough sources, before anything is narrated.
+_Avoid_: fact-checker (in chat), revisor, pesquisador
 
 **Social media**:
 The persona that writes a Vídeo's Texto do post after it is approved, for the platforms the Projeto posts on.
@@ -49,8 +53,16 @@ How much the Criadora delegates to the Diretor (baixa, média, alta); it decides
 _Avoid_: trust level, automation level
 
 **Projeto**:
-One domain the Criadora edits for — e.g. her company account or her personal Instagram — holding its own briefing, Kit de marca and default technical choices. A Criadora has several.
+One domain the Criadora edits for — e.g. her company account, her personal Instagram or a faceless YouTube channel — holding its own briefing, Kit de marca and default technical choices. A Criadora has several.
 _Avoid_: front, frente, brand, channel, client
+
+**Gravado**:
+A Projeto whose Vídeos start from a recording the Criadora makes; each has an Original and a Master.
+_Avoid_: normal, padrão, com rosto
+
+**Narrado**:
+A Projeto whose Vídeos the studio researches, scripts, narrates by text-to-speech and illustrates, with no recording by the Criadora — e.g. a faceless YouTube channel. Each topic yields one long horizontal Vídeo and three Shorts.
+_Avoid_: canal dark (in definitions), faceless, automático
 
 **Kit de marca**:
 The Projeto's persisted visual and sonic identity: colors, fonts, caption style, motion style, default Formato, music policy, credit budget and assets. Loaded before every Plano.
@@ -76,8 +88,12 @@ _Avoid_: workaround, fix, aprendizado
 One editing job inside a Projeto, from its short briefing to its Entrega, with its own Status, Rodadas and cost record.
 _Avoid_: job, edit, episode, task
 
+**Short**:
+A vertical Vídeo of a Narrado Projeto recomposed from a stretch of one long Vídeo's Narração and assets, with its own Status, Pacote de provas and history.
+_Avoid_: corte, clipe, cut-down
+
 **Status**:
-Where a Vídeo stands: Briefing, Planejamento, Construção, QC interno, Revisão (rodada N), Ajustes, Aprovado, Entregue, Arquivado.
+Where a Vídeo stands. Gravado: Briefing, Planejamento, Construção, QC interno, Revisão (rodada N), Ajustes, Aprovado, Entregue, Publicado, Arquivado. Narrado: Ideia, Pesquisa, Roteiro, Narração, then the same from Planejamento on. Publicado holds the published URL and any performance the Criadora pastes.
 _Avoid_: stage (for status), state
 
 ### The material
@@ -101,6 +117,18 @@ _Avoid_: Notion integration, source, doc, fonte
 **Resumo Notion**:
 The dated summary of what the studio took from the linked Páginas Notion, stored with the Projeto or Vídeo; the only form in which Notion content reaches the personas.
 _Avoid_: snapshot, export, cache
+
+**Dossiê de fontes**:
+The record of every factual claim a Vídeo's script makes, each with the sources that support it: one primary source, or two independent reliable secondary sources. An encyclopedia or a blog points to sources but never counts as one; where sources disagree, the script says so.
+_Avoid_: research packet, bibliografia, referências
+
+**Narração**:
+The approved text-to-speech voice track of a Narrado Vídeo, locked once approved: never cut, reordered or regenerated afterwards. Its word timings play the role of the Criadora's speech, so every Palavra-gatilho is a word of the Narração.
+_Avoid_: voiceover, locução, TTS (for the track)
+
+**Registro de licenças**:
+The Projeto's record of every third-party image, video, music, sound or map a Vídeo uses: where it came from, its licence and the credit line it requires.
+_Avoid_: licence ledger (in chat), créditos (alone), atribuições
 
 **Print**:
 A screenshot the Criadora supplies as visual proof of what she mentions; always shown intact, highlighted exactly on the quoted phrase.
@@ -148,12 +176,16 @@ _Avoid_: mockup, style frame (in chat), preview
 One frame drawing a Projeto's Kit de marca (colors, fonts, caption style) with sample copy, not with her footage. It shows the brand, not a Vídeo's look; for that, see Quadro de estilo.
 _Avoid_: brand preview, style frame
 
+**Pacote de provas**:
+What the studio observed in a rendered Vídeo before calling it ready — frames from every shot, the rendered speech set against the script or the Master, the audio measurements — handed to the Criadora with it. A check that could not run is shown as inconclusive, never as passed.
+_Avoid_: QC report, relatório, evidências (alone)
+
 **Rodada**:
 One round of the Criadora's consolidated notes followed by a new version.
 _Avoid_: iteration, revision (for the round itself), pass
 
 **Nível**:
-How the studio produces visuals: Nível 1 draws everything locally at no cost; Nível 2 adds AI-generated images and video paid with Higgsfield credits.
+How the studio produces visuals: Nível 1 uses only what costs nothing (local drawing, free-licence media); Nível 2 adds paid AI-generated images and video, from Higgsfield credits or the Gemini API. The narration voice is chosen in the Kit de marca, outside the Nível.
 _Avoid_: tier, plan, mode
 
 **Entrega**:
@@ -175,9 +207,11 @@ _Avoid_: setup, install (for the whole step), onboarding
 ## Relationships
 
 - An **Estúdio** holds one **Perfil** and many **Projetos**; a **Projeto** has one **Kit de marca** and many **Vídeos**.
-- A **Vídeo** has one **Original** and one **Master**; the **Master** is the **Original** unless a **Pré-corte** was approved.
+- A **Vídeo** of a **Gravado** **Projeto** has one **Original** and one **Master**; the **Master** is the **Original** unless a **Pré-corte** was approved. A **Vídeo** of a **Narrado** **Projeto** has neither: its **Narração** is the locked layer, resting on a **Dossiê de fontes** the **Verificador de fatos** approved.
 - The **Diretor** runs every **Gate**; every other **Persona** works between Gates and never asks the **Criadora** anything.
 - Every artifact passes a **Crítico** that is not its **Autor** before it reaches the **Criadora**.
 - A **Vídeo**'s briefing **Grilling** only asks what its **Projeto**'s **Kit de marca** does not already answer.
 - An **Estúdio** has one **Caderno** and each **Projeto** has one more; any **Persona** may originate an entry, and only the **Diretor** writes it down.
 - A **Projeto** or **Vídeo** may link any number of **Páginas Notion**; the **Diretor** turns them into a **Resumo Notion**; the **Kit de marca** wins when they disagree.
+- No **Vídeo** is ready until its render passed the **Críticos** and its **Pacote de provas** exists.
+- A **Short** belongs to one long **Vídeo** of the same **Narrado** **Projeto** and reuses its **Narração**; it is never cropped from the long render.
