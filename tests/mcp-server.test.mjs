@@ -1,16 +1,10 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
-import { createInterface } from 'node:readline';
-import { fileURLToPath } from 'node:url';
-import http from 'node:http';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const serverFile = path.join(repoRoot, 'plugin', 'estudio', 'mcp', 'server.mjs');
-const launcherFile = path.join(repoRoot, 'plugin', 'estudio', 'mcp', 'launch.sh');
+import { callTool, launcherFile, openSession, startProvider, startServer } from './support/mcp-session.mjs';
 
 const SERVICES = [
   { id: 'gemini', keyVariable: 'GEMINI_API_KEY', baseUrlVariable: 'ESTUDIO_GEMINI_BASE_URL', keyHeader: 'x-goog-api-key', path: '/v1beta/models', environment: {} },
@@ -19,90 +13,12 @@ const SERVICES = [
   { id: 'elevenlabs', keyVariable: 'ELEVENLABS_API_KEY', baseUrlVariable: 'ESTUDIO_ELEVENLABS_BASE_URL', keyHeader: 'xi-api-key', path: '/v1/models', environment: {} },
 ];
 
-const openServers = [];
-const openProviders = [];
 const temporaryFolders = [];
-after(async () => {
+after(() => {
   temporaryFolders.forEach((folder) => fs.rmSync(folder, { recursive: true, force: true }));
-  await Promise.all(openServers.map((server) => server.stop()));
-  openProviders.forEach((provider) => {
-    provider.closeAllConnections();
-    provider.close();
-  });
 });
 
-function startServer(environment, command = process.execPath, args = [serverFile]) {
-  const child = spawn(command, args, {
-    env: { PATH: process.env.PATH, ...environment },
-    stdio: ['pipe', 'pipe', 'pipe'],
-  });
-  let stdout = '';
-  let stderr = '';
-  let nextId = 1;
-  const waiting = new Map();
-  child.stderr.on('data', (chunk) => { stderr += chunk; });
-  createInterface({ input: child.stdout }).on('line', (line) => {
-    stdout += `${line}\n`;
-    const message = JSON.parse(line);
-    waiting.get(message.id)?.(message);
-  });
-  const exited = new Promise((_, reject) => {
-    child.once('close', (code) => reject(new Error(`server exited with ${code}: ${stderr}`)));
-  });
-  exited.catch(() => {});
-  const send = (message) => child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
-  const server = {
-    request(method, params) {
-      const id = nextId++;
-      const answer = new Promise((resolve) => waiting.set(id, resolve));
-      send({ id, method, params });
-      return Promise.race([answer, exited]);
-    },
-    notify: (method, params) => send({ method, params }),
-    requestRaw(line) {
-      const answer = new Promise((resolve) => waiting.set(null, resolve));
-      child.stdin.write(`${line}\n`);
-      return Promise.race([answer, exited]);
-    },
-    output: () => ({ stdout, stderr }),
-    stop: () => new Promise((resolve) => {
-      if (child.exitCode !== null) return resolve();
-      child.once('close', resolve);
-      child.stdin.end();
-    }),
-  };
-  openServers.push(server);
-  return server;
-}
-
-async function openSession(environment, ...launch) {
-  const server = startServer(environment, ...launch);
-  const handshake = await server.request('initialize', {
-    protocolVersion: '2025-06-18',
-    capabilities: {},
-    clientInfo: { name: 'seam-4-test', version: '0.0.0' },
-  });
-  server.notify('notifications/initialized');
-  return { server, handshake };
-}
-
-async function callTool(server, name, args) {
-  const answer = await server.request('tools/call', { name, arguments: args });
-  return answer.result;
-}
-
 const keyTestOf = (result) => JSON.parse(result.content[0].text);
-
-async function startProvider(respond) {
-  const requests = [];
-  const provider = http.createServer((request, response) => {
-    requests.push({ method: request.method, url: request.url, headers: request.headers });
-    respond(request, response);
-  });
-  await new Promise((resolve) => provider.listen(0, '127.0.0.1', resolve));
-  openProviders.push(provider);
-  return { requests, url: `http://127.0.0.1:${provider.address().port}` };
-}
 
 function providerAccepting(service, goodKey) {
   return startProvider((request, response) => {
@@ -217,9 +133,7 @@ test('a provider nobody listens at is reported unreachable, naming the host', as
   const [gemini] = SERVICES;
   const closed = await startProvider(() => {});
   const closedUrl = closed.url;
-  openProviders.at(-1).closeAllConnections();
-  openProviders.at(-1).close();
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await closed.close();
   const { server } = await openSession(environmentFor(gemini, SECRET, closedUrl));
 
   const outcome = keyTestOf(await callTool(server, 'test_key', { service: 'gemini' }));
@@ -275,13 +189,15 @@ test('a client asking for a protocol version the server does not know is answere
   assert.equal(answer.result.protocolVersion, '2025-11-25');
 });
 
-test('the tool list holds the key test, which takes one of the four services', async () => {
+test('the tool list holds the key test and the narration, each taking the four services', async () => {
   const { server } = await openSession({});
 
   const { result } = await server.request('tools/list', {});
 
-  assert.deepEqual(result.tools.map((tool) => tool.name), ['test_key']);
-  assert.deepEqual(result.tools[0].inputSchema.properties.service.enum, SERVICES.map((service) => service.id));
+  const [keyTest, narration] = result.tools;
+  assert.deepEqual(result.tools.map((tool) => tool.name), ['test_key', 'narrate']);
+  assert.deepEqual(keyTest.inputSchema.properties.service.enum, SERVICES.map((service) => service.id));
+  assert.deepEqual([...narration.inputSchema.properties.provider.enum].sort(), SERVICES.map((service) => service.id).sort());
 });
 
 test('a key test for a service nobody offers is a tool error that calls nobody', async () => {
