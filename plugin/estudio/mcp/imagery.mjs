@@ -31,6 +31,31 @@ const FORBIDDEN = {
 
 const forbid = (kind) => new Refusal('forbidden', FORBIDDEN[kind]);
 
+function readReference(file) {
+  try {
+    return fs.readFileSync(file);
+  } catch {
+    throw refuseInput(`The reference ${file} could not be read. Check that the file is readable, or leave it out.`);
+  }
+}
+
+const unwritableFolder = (folder) => new Refusal('unwritable', `The studio could not make the folder ${folder} for the image. Check that no file has that name and that the Vídeo folder is writable.`);
+
+function requireGeneratedFolderFree(target) {
+  const folder = path.dirname(target);
+  const found = fs.statSync(folder, { throwIfNoEntry: false });
+  if (found && !found.isDirectory()) throw unwritableFolder(folder);
+}
+
+function makeGeneratedFolder(target) {
+  const folder = path.dirname(target);
+  try {
+    fs.mkdirSync(folder, { recursive: true });
+  } catch {
+    throw unwritableFolder(folder);
+  }
+}
+
 function referencesOf(paths) {
   if (paths === undefined) return [];
   if (!Array.isArray(paths) || paths.length > MAX_REFERENCES) throw refuseInput(`References must be a list of at most ${MAX_REFERENCES} image files.`);
@@ -39,7 +64,7 @@ function referencesOf(paths) {
     if (!mimeType || !path.isAbsolute(file) || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
       throw refuseInput('Each reference must be the absolute path of an image file (png, jpg or webp) that exists.');
     }
-    return { type: 'image', mime_type: mimeType, data: fs.readFileSync(file).toString('base64') };
+    return { type: 'image', mime_type: mimeType, data: readReference(file).toString('base64') };
   });
 }
 
@@ -95,6 +120,7 @@ export async function generateImage(args, environment) {
   const request = requestOf(args);
   const { key, baseUrl, missing } = credentialsOf('gemini', environment);
   if (missing) throw new Refusal('missing', missing);
+  requireGeneratedFolderFree(request.target);
 
   const payload = await post({
     serviceId: 'gemini',
@@ -110,7 +136,7 @@ export async function generateImage(args, environment) {
     alsoCheck: 'that every reference image is one the model accepts',
   });
   const bytes = imageOf(payload);
-  fs.mkdirSync(path.dirname(request.target), { recursive: true });
+  makeGeneratedFolder(request.target);
   writeAtomically(request.target, bytes, 'the image');
 
   return {

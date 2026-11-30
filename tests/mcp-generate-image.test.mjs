@@ -134,6 +134,33 @@ test('a second image with the same file name is refused before the provider is c
   assert.equal(provider.heardRequests.length, 1);
 });
 
+test('a Vídeo folder whose gerados is a file is refused before anyone is called, naming the path', async () => {
+  const folder = newVideoFolder();
+  fs.writeFileSync(path.join(folder, 'gerados'), 'not a folder');
+
+  const { result, provider } = await generateWith({ folder });
+
+  assert.equal(result.isError, true);
+  assert.equal(refusalOf(result).reason, 'unwritable');
+  assert.ok(refusalOf(result).message.includes(path.join(folder, 'gerados')), refusalOf(result).message);
+  assert.equal(provider.heardRequests.length, 0);
+});
+
+test('a reference image that cannot be read is refused, naming the file', async () => {
+  const folder = newVideoFolder();
+  const reference = path.join(folder, 'ancora.png');
+  fs.writeFileSync(reference, PNG_BYTES);
+  fs.chmodSync(reference, 0o000);
+
+  const { result, provider } = await generateWith({ folder, references: [reference] });
+
+  fs.chmodSync(reference, 0o644);
+  assert.equal(result.isError, true);
+  assert.equal(refusalOf(result).reason, 'invalid');
+  assert.ok(refusalOf(result).message.includes(reference), refusalOf(result).message);
+  assert.equal(provider.heardRequests.length, 0);
+});
+
 test('a key the provider accepts is never in the result, the image or the output', async () => {
   const { result, server, folder } = await generateWith({}, { key: SECRET, providerKey: SECRET });
 
