@@ -21,6 +21,7 @@ import {
   aprovarCreditos, aprovarHiggsedit, gastarCreditos, gastarHiggsedit,
 } from './lib/creditos.mjs';
 import { concluirDissecacao, dissecar } from './lib/dissecar.mjs';
+import { aprovarRoteiro, dossie } from './lib/dossie.mjs';
 import { entregar } from './lib/entrega.mjs';
 import { estado } from './lib/estado.mjs';
 import { atualizarKitVideo, editarKit } from './lib/editar.mjs';
@@ -74,6 +75,8 @@ const COMMANDS = {
   dissecar: { run: dissecar, args: ['"<projeto>"', "'<json>'", '"<ffmpeg>"', '"<ffprobe>"', '"<python>"', '"<yt-dlp>"', '"<modelos>"'] },
   'concluir-dissecacao': { run: concluirDissecacao, args: ['"<projeto>"', "'<json>'"] },
   'escolher-voz': { run: escolherVoz, args: ['"<projeto>"', "'<json>'"] },
+  dossie: { run: dossie, args: ['"<projeto>"', '"<vídeo>"'] },
+  'aprovar-roteiro': { run: aprovarRoteiro, args: ['"<projeto>"', '"<vídeo>"'] },
   'aprovar-creditos': { run: aprovarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'gastar-creditos': { run: gastarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'aprovar-higgsedit': { run: aprovarHiggsedit, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },

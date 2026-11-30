@@ -18,9 +18,7 @@ import { PLATFORM_REFERENCE, platformReferenceFile, platformRules } from '../plu
 
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// The three Críticos of CONTEXT.md, by agent name (= agents/<name>.md). They judge and
-// never edit. Bash stays allowed: QC técnico must run the `qc` command.
-const CRITICOS = new Set(['qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma']);
+const CRITICOS = new Set(['qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'verificador-de-fatos']);
 const EDITING_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 // The subagent `color` values Claude Code accepts (https://code.claude.com/docs/en/sub-agents).
 const AGENT_COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];
@@ -449,8 +447,7 @@ function checkSkills(dir, pluginName, errors) {
   }
 }
 
-// Personas the package must ship: the Social media writes every Texto do post (spec #39).
-const REQUIRED_PERSONAS = ['social-media.md'];
+const REQUIRED_PERSONAS = ['social-media.md', 'verificador-de-fatos.md'];
 
 function checkPersonas(dir, pluginName, errors) {
   const agentsDir = path.join(dir, 'agents');
@@ -458,6 +455,7 @@ function checkPersonas(dir, pluginName, errors) {
     errors.push(`${pluginName}: agents/${file} is missing (a required persona)`);
   }
   if (!fs.existsSync(agentsDir)) return;
+  const criticByColor = new Map();
   for (const file of fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md'))) {
     const fields = frontmatter(fs.readFileSync(path.join(agentsDir, file), 'utf8'));
     const where = `${pluginName}: agents/${file}`;
@@ -473,6 +471,11 @@ function checkPersonas(dir, pluginName, errors) {
       if (tools.length === 0) errors.push(`${where}: Crítico must declare a "tools" allowlist`);
       for (const tool of tools.filter((t) => EDITING_TOOLS.has(t))) {
         errors.push(`${where}: Crítico must not have editing tool "${tool}"`);
+      }
+      if (AGENT_COLORS.includes(fields.color)) {
+        const sharedWith = criticByColor.get(fields.color);
+        if (sharedWith) errors.push(`${where}: Crítico color "${fields.color}" is also the color of ${sharedWith}`);
+        else criticByColor.set(fields.color, fields.name || path.basename(file, '.md'));
       }
     } else if (tools.length === 0) {
       errors.push(`${where}: persona must declare a "tools" allowlist (without one it inherits every tool, her Notion connector included)`);

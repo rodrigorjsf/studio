@@ -109,3 +109,5 @@ export const HIGGSEDIT_PEDIDOS = 'higgsedit/pedidos.json';
 export const HIGGSEDIT_REGISTRO = 'higgsedit/higgsedit.json';
 export const APROVACOES_AUTOMATICAS = 'aprovacoes-automaticas.json';
 export const APRENDIZADOS = 'aprendizados.json';
+export const ROTEIRO = 'roteiro.md';
+export const DOSSIE = 'dossie.json';

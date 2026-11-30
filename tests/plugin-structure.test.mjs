@@ -62,9 +62,10 @@ function fixture(files = {}) {
     'plugin/estudio/mcp/launch.sh': 'exec true\n',
     'plugin/estudio/mcp/server.mjs': 'export {};\n',
     'plugin/estudio/skills/estudio/SKILL.md': '---\nname: estudio\ndescription: Entry.\nmodel: claude-opus-5-5\neffort: medium\n---\nBody\n',
-    // Required by the check: the Social media persona and the bundled platform reference.
     'plugin/estudio/agents/social-media.md':
       '---\nname: social-media\nmodel: claude-sonnet-5-5\neffort: medium\ntools: Bash, Read, Write\ncolor: cyan\ndescription: A persona.\n---\nBody\n',
+    'plugin/estudio/agents/verificador-de-fatos.md':
+      '---\nname: verificador-de-fatos\nmodel: claude-sonnet-5-5\neffort: high\ntools: Bash, Read, WebFetch\ncolor: orange\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/skills/estudio/references/platform-rules.md':
       '# Platform rules\n\n## YouTube\n\n- [official] YouTube ignores every hashtag past 60. sourced: 2026-09-30 <https://support.google.com/youtube/answer/6390658>\n',
   };
@@ -209,6 +210,52 @@ test('a Crítico without an explicit tools allowlist (inherits every tool) is re
     }),
     'qc-tecnico.md: Crítico must declare a "tools" allowlist',
   );
+});
+
+const verificador = (fields = {}) => persona(Object.fromEntries(Object.entries({
+  name: 'verificador-de-fatos', model: 'claude-sonnet-5-5', effort: 'high', tools: 'Bash, Read, WebFetch', color: 'orange', ...fields,
+}).filter(([, value]) => value !== undefined)));
+
+test('a package without the Verificador de fatos persona is rejected', () => {
+  assertRejected(fixture({ 'plugin/estudio/agents/verificador-de-fatos.md': null }), 'agents/verificador-de-fatos.md is missing');
+});
+
+test('the Verificador de fatos holding an editing tool is rejected, whichever one', () => {
+  for (const tool of ['Edit', 'Write', 'MultiEdit', 'NotebookEdit']) {
+    assertRejected(
+      fixture({ 'plugin/estudio/agents/verificador-de-fatos.md': verificador({ tools: `Bash, Read, ${tool}` }) }),
+      `verificador-de-fatos.md: Crítico must not have editing tool "${tool}"`,
+    );
+  }
+});
+
+test('the Verificador de fatos without a tools allowlist (it would inherit every tool) is rejected', () => {
+  assertRejected(
+    fixture({ 'plugin/estudio/agents/verificador-de-fatos.md': verificador({ tools: undefined }) }),
+    'verificador-de-fatos.md: Crítico must declare a "tools" allowlist',
+  );
+});
+
+test('the Verificador de fatos without a color, or with one outside the eight, is rejected', () => {
+  assertRejected(fixture({ 'plugin/estudio/agents/verificador-de-fatos.md': verificador({ color: undefined }) }), 'verificador-de-fatos.md: missing "color"');
+  assertRejected(fixture({ 'plugin/estudio/agents/verificador-de-fatos.md': verificador({ color: 'magenta' }) }), 'verificador-de-fatos.md: "color" must be one of');
+});
+
+test('two Críticos on the same color are rejected, because the Críticos run side by side', () => {
+  assertRejected(
+    fixture({
+      'plugin/estudio/agents/qc-tecnico.md': persona({ name: 'qc-tecnico', model: 'claude-sonnet-5-5', effort: 'high', tools: 'Bash, Read', color: 'red' }),
+      'plugin/estudio/agents/verificador-de-fatos.md': verificador({ color: 'red' }),
+    }),
+    'verificador-de-fatos.md: Crítico color "red" is also the color of qc-tecnico',
+  );
+});
+
+test('a Crítico may share its color with a persona that is not a Crítico', () => {
+  const { verdict } = check(fixture({
+    'plugin/estudio/agents/artista-generativo.md': persona({ name: 'artista-generativo', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read', color: 'orange' }),
+  }));
+  assert.deepEqual(verdict.errors, []);
 });
 
 test('a Crítico with read-only tools plus Bash passes', () => {
@@ -502,15 +549,9 @@ test('estudio installs from the local marketplace via the CLI, with its skills a
   assert.equal(installed.code, 0, installed.out);
 
   const details = claude(['plugin', 'details', 'estudio@studio'], env);
-  // The entry skill, the Perfil interview (/estudio:perfil), the Projeto interview (/estudio:novo-projeto),
-  // the Projeto list (/estudio:projetos), the Projeto edit (/estudio:editar-projeto), the new Vídeo
-  // (/estudio:novo-video), its Plano (plano) and its edit (edicao), plus the Assistente
-  // de edição, the Roteirista-estrategista, the Diretor de arte, the Editor de pré-corte, the Motion
-  // designer, the Finalizador, the Artista generativo and the Montador Higgsedit personas, and the three
-  // Críticos: QC técnico, Guardião da marca and Revisor de plataforma.
   const skills = /Skills \(\d+\)([\s\S]*?)\n\s*Agents \(/.exec(details.out)?.[1] ?? '';
   for (const skill of ['estudio', 'perfil', 'novo-projeto', 'projetos', 'editar-projeto', 'novo-video', 'plano', 'edicao']) assert.match(skills, new RegExp(`\\b${skill}\\b`), details.out);
-  for (const agent of ['assistente-de-edicao', 'roteirista-estrategista', 'diretor-de-arte', 'editor-de-pre-corte', 'motion-designer', 'finalizador', 'qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'artista-generativo', 'montador-higgsedit', 'social-media']) {
+  for (const agent of ['assistente-de-edicao', 'roteirista-estrategista', 'diretor-de-arte', 'editor-de-pre-corte', 'motion-designer', 'finalizador', 'qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'verificador-de-fatos', 'artista-generativo', 'montador-higgsedit', 'social-media']) {
     assert.match(details.out, new RegExp(`Agents \\(\\d+\\)[\\s\\S]*${agent}`), details.out);
   }
 
