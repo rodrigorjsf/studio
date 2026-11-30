@@ -279,9 +279,12 @@ function InstallRemotion {
       if ($Step -eq 'tudo') { 'Remotion: fica para quando esta pasta virar o seu Estúdio.'; return }
       [Console]::Error.WriteLine('Remotion: esta pasta ainda não é um Estúdio.'); exit 2
     }
+    'outdated' { 'Remotion: este Estúdio usa uma versão antiga, sem as correções para vídeos longos. Atualizando só o Remotion; seus vídeos e arquivos continuam como estão.' }
   }
   $node = FindNode
   if (-not $node) { Fail 'preparar o Remotion, porque o Node ainda não está pronto' }
+  & $node (Join-Path $PSScriptRoot 'alinhar-remotion.mjs') (Resolve-Path -LiteralPath $Estudio).ProviderPath $TemplatePackage
+  if ($LASTEXITCODE -ne 0) { Fail 'atualizar o Remotion' }
   'Remotion (o editor de animações), dentro da pasta do Estúdio: baixando cerca de 250 MB…'
   $nodeDir = Split-Path -Parent $node
   $npmCli = Join-Path $nodeDir 'node_modules\npm\bin\npm-cli.js'

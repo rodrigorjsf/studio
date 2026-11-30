@@ -203,3 +203,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | Gemini images and the cost ledger
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [concepts/approval-gate](concepts/approval-gate.md). Evidence: `plugin/estudio/mcp/imagery.mjs`, `plugin/estudio/mcp/prices.mjs`, `plugin/estudio/scripts/lib/custo.mjs`, `plugin/estudio/scripts/lib/precos.mjs`, `tests/mcp-generate-image.test.mjs`, `tests/custo.test.mjs`.
+
+## [2026-11-30] update | An Estúdio created before the Remotion upgrade is reported outdated and updated by the Preparação
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `plugin/estudio/scripts/lib/ferramentas.sh`, `plugin/estudio/scripts/lib/ferramentas.ps1`, `plugin/estudio/scripts/alinhar-remotion.mjs`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/skills/estudio/SKILL.md`, `tests/preparar.test.mjs`.

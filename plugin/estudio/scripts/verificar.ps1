@@ -29,7 +29,7 @@ $remotion = RemotionState $Estudio
 $missing = New-Object System.Collections.Generic.List[string]
 foreach ($name in $tools.Keys) { if (-not $tools[$name]) { $missing.Add($(if ($name -eq 'ytdlp') { 'yt-dlp' } else { $name })) } }
 if ($model -eq 'missing') { $missing.Add('speech-model') }
-if ($remotion -eq 'missing') { $missing.Add('remotion') }
+if ($remotion -in @('missing', 'outdated')) { $missing.Add('remotion') }
 
 if ($Json) {
   [ordered]@{ os = 'windows'; missing = [string[]]$missing.ToArray(); tools = $tools; remotion = $remotion } |

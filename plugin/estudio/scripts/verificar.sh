@@ -46,7 +46,7 @@ MISSING=
 [ -z "$PYTHON" ] && MISSING="$MISSING python"
 [ -z "$YTDLP" ] && MISSING="$MISSING yt-dlp"
 [ "$MODEL" = missing ] && MISSING="$MISSING speech-model"
-[ "$REMOTION" = missing ] && MISSING="$MISSING remotion"
+case "$REMOTION" in missing | outdated) MISSING="$MISSING remotion" ;; esac
 
 json_text() {
   if [ -z "$1" ]; then printf 'null'; else printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; fi
