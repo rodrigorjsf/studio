@@ -34,7 +34,7 @@ export function measureAudio(ffmpeg, file, media) {
     loudnessIntegrado: summaryLevel(summary, 'I'),
     truePeak: summaryLevel(summary, 'Peak'),
     picoDeAmostra: statisticAfterOverall(log, 'Peak level dB'),
-    fatorPlano: statisticAfterOverall(log, 'Flat factor'),
+    fatorDeAchatamento: statisticAfterOverall(log, 'Flat factor'),
     silencios: stretches(log, 'silence_start', 'silence_end', media.duracao),
   };
 }
@@ -53,11 +53,11 @@ function loudnessEntry(audio) {
 }
 
 function clippingEntry(audio) {
-  const measures = { picoDeAmostra: audio.picoDeAmostra ?? null, truePeak: audio.truePeak ?? null, fatorPlano: audio.fatorPlano ?? null };
+  const measures = { picoDeAmostra: audio.picoDeAmostra ?? null, truePeak: audio.truePeak ?? null, fatorDeAchatamento: audio.fatorDeAchatamento ?? null };
   if (audio.semAudio) return { check: 'clipping', status: 'passed', message: 'no audio to clip', ...measures };
   const overFullScale = measures.picoDeAmostra > FULL_SCALE_DB || measures.truePeak > FULL_SCALE_DBTP;
-  if (overFullScale || measures.fatorPlano > 0) {
-    return { check: 'clipping', status: 'failed', message: `the sound exceeds full scale (sample peak ${measures.picoDeAmostra} dBFS, true peak ${measures.truePeak} dBTP, flat factor ${measures.fatorPlano}): it distorts`, ...measures };
+  if (overFullScale || measures.fatorDeAchatamento > 0) {
+    return { check: 'clipping', status: 'failed', message: `the sound exceeds full scale (sample peak ${measures.picoDeAmostra} dBFS, true peak ${measures.truePeak} dBTP, flat factor ${measures.fatorDeAchatamento}): it distorts`, ...measures };
   }
   return { check: 'clipping', status: 'passed', ...measures };
 }

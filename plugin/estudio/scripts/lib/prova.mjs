@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { nfc } from './estado.mjs';
 import { PACOTE } from './layout.mjs';
-import { insideVideo, pacoteFolderOf, sha256Of, verdictOf } from './pacote.mjs';
+import { sha256Of } from './licencas.mjs';
+import { checksWithStatus, insideVideo, pacoteFolderOf, verdictOf } from './pacote.mjs';
 import { audioEntries, measureAudio } from './prova-audio.mjs';
 import { speechEntry } from './prova-fala.mjs';
 import { frameEntry } from './prova-quadros.mjs';
@@ -18,7 +19,6 @@ const works = (program, flag) => typeof program === 'string' && program !== ''
   && spawnSync(program, [flag], { stdio: 'ignore' }).status === 0;
 
 const inconclusive = (check, message) => ({ check, status: 'inconclusive', message });
-const summaryOf = (checks, status) => checks.filter((entry) => entry.status === status).map(({ check, message }) => ({ check, message }));
 
 function locateRender(dir, renderPath) {
   const file = path.resolve(dir, renderPath);
@@ -96,8 +96,8 @@ export function prova(folder, projetoNome, videoNome, renderPath, ffmpeg, ffprob
     pacote: insideVideo(pacoteFolder, PACOTE),
     folhaDeContato: pacote.folhaDeContato,
     checks: pacote.checks,
-    problemas: summaryOf(pacote.checks, 'failed'),
-    inconclusivos: summaryOf(pacote.checks, 'inconclusive'),
+    problemas: checksWithStatus(pacote.checks, 'failed'),
+    inconclusivos: checksWithStatus(pacote.checks, 'inconclusive'),
     medidas: { render: pacote.medidas },
   };
 }

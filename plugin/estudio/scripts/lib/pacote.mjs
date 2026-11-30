@@ -1,31 +1,19 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { nfc } from './estado.mjs';
 import { PACOTE, PROVA } from './layout.mjs';
+import { sha256Of } from './licencas.mjs';
 import { readJson } from './valores.mjs';
 
-const HASH_CHUNK_BYTES = 4 * 1024 * 1024;
 const STATUS_FAILED = 'failed';
-
-export function sha256Of(file) {
-  const hash = crypto.createHash('sha256');
-  const descriptor = fs.openSync(file, 'r');
-  const chunk = Buffer.alloc(HASH_CHUNK_BYTES);
-  try {
-    for (let read = fs.readSync(descriptor, chunk, 0, HASH_CHUNK_BYTES, null); read > 0;
-      read = fs.readSync(descriptor, chunk, 0, HASH_CHUNK_BYTES, null)) {
-      hash.update(chunk.subarray(0, read));
-    }
-  } finally {
-    fs.closeSync(descriptor);
-  }
-  return hash.digest('hex');
-}
 
 export const insideVideo = (...parts) => nfc(path.posix.join(...parts));
 
 export const pacoteFolderOf = (renderRelative) => insideVideo(path.posix.dirname(renderRelative), PROVA, path.posix.basename(renderRelative));
+
+export const checksWithStatus = (checks, status) => (checks ?? [])
+  .filter((entry) => entry.status === status)
+  .map(({ check, message }) => ({ check, message }));
 
 export const verdictOf = (checks) => {
   if (checks.some((entry) => entry.status === STATUS_FAILED)) return 'reprovado';
@@ -53,9 +41,7 @@ function readPacotes(dir, folderRelative) {
   return { pacotes };
 }
 
-const failedChecks = ({ render, record }) => (record.checks ?? [])
-  .filter((entry) => entry.status === STATUS_FAILED)
-  .map(({ check, message }) => ({ render, check, message }));
+const checksOf = (pacotes, status) => pacotes.flatMap(({ render, record }) => checksWithStatus(record.checks, status).map((entry) => ({ render, ...entry })));
 
 export function provaProblem(dir, folderRelative, renderNames) {
   const { pacotes: found, invalid } = readPacotes(dir, folderRelative);
@@ -65,10 +51,7 @@ export function provaProblem(dir, folderRelative, renderNames) {
   if (pacotes.length === 0 || withoutPacote.length > 0) return { reason: 'no-prova', renders: withoutPacote };
   const changed = pacotes.filter(({ render, record }) => sha256Of(path.join(dir, ...folderRelative.split('/'), render)) !== record.sha256);
   if (changed.length > 0) return { reason: 'prova-stale', renders: changed.map(({ render }) => render) };
-  const problemas = pacotes.filter(({ record }) => record.veredito === 'reprovado').flatMap(failedChecks);
+  const problemas = checksOf(pacotes.filter(({ record }) => record.veredito === 'reprovado'), STATUS_FAILED);
   if (problemas.length > 0) return { reason: 'prova-failed', problemas };
-  const inconclusivos = pacotes.flatMap(({ render, record }) => (record.checks ?? [])
-    .filter((entry) => entry.status === 'inconclusive')
-    .map(({ check, message }) => ({ render, check, message })));
-  return { inconclusivos };
+  return { inconclusivos: checksOf(pacotes, 'inconclusive') };
 }
