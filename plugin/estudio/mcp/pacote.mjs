@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PACOTE, PROVA } from '../scripts/lib/layout.mjs';
+import { readJson } from '../scripts/lib/valores.mjs';
 import { sha256Of } from './file-hash.mjs';
 import { writeAtomically } from './outputs.mjs';
 
@@ -18,19 +19,11 @@ export function locateRender(dir, renderPath) {
 
 export const pacoteFolderOf = (renderRelative) => path.posix.join(path.posix.dirname(renderRelative), PROVA, path.posix.basename(renderRelative)).normalize('NFC');
 
-function readPacoteFile(file) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return undefined;
-  }
-}
-
 export function loadCurrentPacote(dir, located) {
   const pacoteRelative = path.posix.join(pacoteFolderOf(located.relative), PACOTE);
   const pacoteFile = path.join(dir, ...pacoteRelative.split('/'));
   if (!fs.existsSync(pacoteFile)) return { reason: 'no-prova', pacoteRelative };
-  const pacote = readPacoteFile(pacoteFile);
+  const pacote = readJson(pacoteFile);
   if (!isPacote(pacote)) return { reason: 'invalid-pacote', pacoteRelative };
   const sha256 = sha256Of(located.file);
   if (pacote.sha256 !== sha256) return { reason: 'prova-stale', pacoteRelative };
