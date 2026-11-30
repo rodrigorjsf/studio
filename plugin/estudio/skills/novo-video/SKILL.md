@@ -213,7 +213,7 @@ When it refuses with `over-video-ceiling` or `over-monthly-ceiling` (the Kit's c
 | `reason: "not-ready"` | The alignment has problems (`problemas`): narrate the stretch they name again. |
 | `reason: "narracao-locked"` | It is locked already (`aprovadoEm`). |
 
-After the lock nothing changes the Narração: `montar-narracao`, `alinhar-narracao` and `aprovar-narracao` refuse with `narracao-locked`, and `narracao` reports `travada.intacta: false` if the file itself was touched, which you tell her at once. A later voice change in the Kit never reaches a Vídeo already narrated.
+After the lock nothing changes the Narração: `montar-narracao`, `alinhar-narracao` and `aprovar-narracao` refuse with `narracao-locked`, `narrate` refuses its folder with `locked` (nothing is spent), and `narracao` reports `travada.intacta: false` if the file itself was touched, which you tell her at once. A later voice change in the Kit never reaches a Vídeo already narrated.
 
 **With Autonomia alta** this Gate is not hers: skip the listening stop and, once the alignment is `pronto`, run `aprovar-automatico "." "<projeto>" "<nome do vídeo>" "narracao"`. It records the approval in `aprovacoes-automaticas.json` and counts it, and you tell her in one line that you approved it for her and where `narracao.wav` is, so she can still listen. With any other Autonomia she listens first.
 

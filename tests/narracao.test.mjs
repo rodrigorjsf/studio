@@ -1,66 +1,24 @@
-import { test, before, after } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import {
-  addVideo, cleanup, estudio, gravadoAprovado, run, runWithEnv,
+  addVideo, cleanup, errorMessages, estudio, gravadoAprovado, run,
 } from './support/narrado.mjs';
-import { readWavFile } from './support/fake-voices.mjs';
+import { readWavFile, wavBytes } from './support/fake-voices.mjs';
 import {
-  NARRATED_WORDS, PROJETO, VIDEO, VOZ, heardWords, narracaoFile, narrar, narrarTudo, pastaDoVideo, bytesOf, trechoName, videoNarrando,
+  NARRATED_WORDS, PROJETO, VIDEO, VOZ, bytesOf, hasShell, heardWords, narracaoFile, narrar, narrarTudo, pastaDoVideo, speechStandIn, toneSamples, trechoName, videoNarrando,
 } from './support/narracao.mjs';
 
-const needsShell = fs.existsSync('/bin/sh') ? {} : { skip: 'needs /bin/sh to stand in for the computer\'s Python' };
-
-let root;
-let python;
-let pythonWithoutModel;
-
-function script(file, body) {
-  fs.writeFileSync(file, `#!/bin/sh\n${body}\n`);
-  fs.chmodSync(file, 0o755);
-  return file;
-}
-
-before(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio narração '));
-  python = script(path.join(root, 'python'), `
-case "$1" in
-  *transcrever.py)
-    mkdir -p "$3"
-    cp "$ESTUDIO_HEARD" "$3/palavras.json"
-    echo '{"palavras": 0}' ;;
-  *) exit 1 ;;
-esac`);
-  pythonWithoutModel = script(path.join(root, 'python-without-model'), `
-case "$1" in
-  *transcrever.py) echo "model not prepared" >&2; exit 3 ;;
-  *) exit 1 ;;
-esac`);
-});
+const needsShell = hasShell ? {} : { skip: 'needs /bin/sh to stand in for the computer\'s Python' };
+const speech = speechStandIn();
 
 after(() => {
   cleanup();
-  fs.rmSync(root, { recursive: true, force: true });
+  speech.remove();
 });
 
-function hear(words) {
-  const file = path.join(root, `heard-${fs.readdirSync(root).length}.json`);
-  fs.writeFileSync(file, JSON.stringify(words));
-  return file;
-}
-
-const alinhar = (dir, heard, { withPython = python } = {}) => runWithEnv(
-  { ESTUDIO_HEARD: heard ? hear(heard) : '' },
-  'alinhar-narracao',
-  dir,
-  PROJETO,
-  VIDEO,
-  withPython,
-  path.join(root, 'modelos'),
-).out;
-
+const alinhar = speech.align;
 const narracao = (dir) => run('narracao', dir, PROJETO, VIDEO);
 const montar = (dir) => run('montar-narracao', dir, PROJETO, VIDEO);
 const audioOf = (dir) => readWavFile(bytesOf(dir, 'narracao.wav'));
@@ -211,6 +169,14 @@ test('a narration is not current once a stretch is narrated again, until it is a
   assert.equal(narracao(dir).out.montada, true);
 });
 
+test('a joined narration replaced by another file is not current, so it can be neither aligned nor locked', needsShell, () => {
+  const dir = narracaoMontada();
+  fs.writeFileSync(narracaoFile(dir, 'narracao.wav'), wavBytes(toneSamples(6, 900)));
+  assert.equal(narracao(dir).out.montada, false);
+  assert.equal(alinhar(dir, heardWords()).reason, 'stale-assembly');
+  assert.equal(run('aprovar-narracao', dir, PROJETO, VIDEO).out.reason, 'stale-assembly');
+});
+
 test('the script text is the only thing narrated: the chapter titles stay out of the stretches', () => {
   const dir = videoNarrando();
   const { trechos } = narracao(dir).out;
@@ -290,7 +256,7 @@ test('aligning refuses a narration that is not assembled or no longer current, a
   narrar(dir, 3, 2, 800);
   assert.equal(alinhar(dir, heardWords()).reason, 'stale-assembly');
   montar(dir);
-  const refused = alinhar(dir, heardWords(), { withPython: pythonWithoutModel });
+  const refused = alinhar(dir, heardWords(), { withPython: speech.pythonWithoutModel });
   assert.deepEqual({ aligned: refused.aligned, reason: refused.reason }, { aligned: false, reason: 'speech-model-missing' });
   assert.equal(fs.existsSync(narracaoFile(dir, 'alinhamento.json')), false);
 });
@@ -344,6 +310,7 @@ test('the lock records the word timings as the Palavras-gatilho and moves the V�
   const video = run('estado', dir).out.projetos[0].videos[0];
   assert.equal(video.status, 'Planejamento');
   assert.equal(video.waitingForCriadora, false);
+  assert.deepEqual(errorMessages(dir), []);
 });
 
 test('after the lock the Narração cannot be assembled, aligned, approved again or replaced, and stays byte for byte as approved', needsShell, () => {

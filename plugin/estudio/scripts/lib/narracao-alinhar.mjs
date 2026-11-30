@@ -3,22 +3,16 @@ import { sha256Of } from '../../mcp/file-hash.mjs';
 import {
   ERROR_RATE_LIMIT, alignmentOps, speechErrors, tokensOf,
 } from './alinhamento.mjs';
-import { kitOfVideo } from './kit.mjs';
 import {
   NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_FALA, NARRACAO_MAPA,
 } from './layout.mjs';
-import {
-  assemblyProblem, at, narracaoStage, scriptWordsOf,
-} from './narracao-estagio.mjs';
-import { transcribe } from './referencia.mjs';
+import { narracaoStage, scriptWordsOf, videoPath } from './narracao-estagio.mjs';
+import { roundMs } from './qc.mjs';
+import { speechLanguageOf, transcribe } from './referencia.mjs';
 import { nowOf, readJson } from './valores.mjs';
 
-const DEFAULT_LANGUAGE = 'pt';
 const INSTRUMENT = 'faster-whisper';
-const MILLISECONDS = 1000;
 const MOST_DIFFERENCES_SHOWN = 40;
-
-const roundMs = (value) => Math.round(value * MILLISECONDS) / MILLISECONDS;
 
 function anchorsOf(ops) {
   const anchors = new Map();
@@ -87,28 +81,24 @@ function alignmentOver(scriptWords, ops, errors, duration) {
   const problemas = problemsOf(errors, words, owners);
   return {
     palavras: words,
+    palavrasEstimadas: words.filter(({ estimada }) => estimada).length,
     problemas,
     pronto: problemas.length === 0,
-    taxaDeErro: Math.round((errors.errors / words.length) * MILLISECONDS) / MILLISECONDS,
+    taxaDeErro: roundMs(errors.errors / words.length),
     diferencas: differencesOf(ops, words, owners),
   };
 }
 
 export function alinharNarracao(folder, projetoNome, videoNome, python, modelos) {
   const {
-    refusal, projeto, video, dir, locked, trechos,
-  } = narracaoStage(folder, projetoNome, videoNome);
+    refusal, projeto, video, dir, trechos,
+  } = narracaoStage(folder, projetoNome, videoNome, { changes: true, assembled: true });
   if (refusal) return { aligned: false, ...refusal };
   const refuse = (reason, extra = {}) => ({
     aligned: false, reason, projeto, video, ...extra,
   });
-  if (locked) return refuse('narracao-locked', { aprovadoEm: locked.aprovadoEm });
-  const stale = assemblyProblem(dir, trechos);
-  if (stale) return refuse(stale);
-
-  const idioma = String(kitOfVideo(dir)?.canal?.idioma ?? DEFAULT_LANGUAGE).split('-')[0].toLowerCase();
   const heard = transcribe({
-    python, video: at(dir, NARRACAO_AUDIO), folder: at(dir, NARRACAO_FALA), modelos, idioma,
+    python, video: videoPath(dir, NARRACAO_AUDIO), folder: videoPath(dir, NARRACAO_FALA), modelos, idioma: speechLanguageOf(dir),
   });
   if (heard.reason) return refuse(heard.reason, { message: heard.message });
 
@@ -116,12 +106,11 @@ export function alinharNarracao(folder, projetoNome, videoNome, python, modelos)
   const reference = tokensOf(scriptWords.map(({ w }) => ({ w, s: 0, e: 0 })));
   const ops = alignmentOps(reference, tokensOf(heard.words));
   if (!ops) return refuse('too-long');
-  const alignment = alignmentOver(scriptWords, ops, speechErrors(ops, reference.length), readJson(at(dir, NARRACAO_MAPA)).duracaoSeg);
-  const estimadas = alignment.palavras.filter(({ estimada }) => estimada).length;
-  fs.writeFileSync(at(dir, NARRACAO_ALINHAMENTO), `${JSON.stringify({
+  const alignment = alignmentOver(scriptWords, ops, speechErrors(ops, reference.length), readJson(videoPath(dir, NARRACAO_MAPA)).duracaoSeg);
+  fs.writeFileSync(videoPath(dir, NARRACAO_ALINHAMENTO), `${JSON.stringify({
     schemaVersion: 1,
     alinhadoEm: nowOf().toISOString(),
-    audioSha256: sha256Of(at(dir, NARRACAO_AUDIO)),
+    audioSha256: sha256Of(videoPath(dir, NARRACAO_AUDIO)),
     instrumento: INSTRUMENT,
     ...alignment,
   }, null, 2)}\n`);
@@ -133,7 +122,7 @@ export function alinharNarracao(folder, projetoNome, videoNome, python, modelos)
     problemas: alignment.problemas,
     taxaDeErro: alignment.taxaDeErro,
     palavras: alignment.palavras.length,
-    palavrasEstimadas: estimadas,
+    palavrasEstimadas: alignment.palavrasEstimadas,
     diferencas: alignment.diferencas.slice(0, MOST_DIFFERENCES_SHOWN),
     totalDeDiferencas: alignment.diferencas.length,
     arquivo: NARRACAO_ALINHAMENTO,

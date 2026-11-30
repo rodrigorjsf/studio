@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { wavBytes } from './fake-voices.mjs';
-import { canalAprovado, projetoDir, run } from './narrado.mjs';
+import {
+  canalAprovado, projetoDir, run, runWithEnv,
+} from './narrado.mjs';
 
 export const PROJETO = 'Minutos Finais';
 export const VIDEO = 'Pompeia';
@@ -60,4 +63,39 @@ export function narrarTudo(dir, seconds = [2, 3, 1]) {
 export function heardWords(words = NARRATED_WORDS, secondsPerWord = 0.2) {
   const round = (value) => Math.round(value * 1000) / 1000;
   return words.map((w, index) => ({ w, s: round(index * secondsPerWord), e: round(index * secondsPerWord + 0.15) }));
+}
+
+export const hasShell = fs.existsSync('/bin/sh');
+
+export function speechStandIn() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio narração '));
+  const script = (name, body) => {
+    const file = path.join(root, name);
+    fs.writeFileSync(file, `#!/bin/sh\n${body}\n`);
+    fs.chmodSync(file, 0o755);
+    return file;
+  };
+  const python = script('python', `
+case "$1" in
+  *transcrever.py)
+    mkdir -p "$3"
+    cp "$ESTUDIO_HEARD" "$3/palavras.json"
+    echo '{"palavras": 0}' ;;
+  *) exit 1 ;;
+esac`);
+  const pythonWithoutModel = script('python-without-model', `
+case "$1" in
+  *transcrever.py) echo "model not prepared" >&2; exit 3 ;;
+  *) exit 1 ;;
+esac`);
+  let heardFiles = 0;
+  return {
+    align(dir, heard, { withPython = python } = {}) {
+      const file = path.join(root, `heard-${heardFiles += 1}.json`);
+      fs.writeFileSync(file, JSON.stringify(heard));
+      return runWithEnv({ ESTUDIO_HEARD: file }, 'alinhar-narracao', dir, PROJETO, VIDEO, withPython, path.join(root, 'modelos')).out;
+    },
+    pythonWithoutModel,
+    remove: () => fs.rmSync(root, { recursive: true, force: true }),
+  };
 }

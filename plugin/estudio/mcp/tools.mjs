@@ -53,7 +53,7 @@ export const tools = [
         provider: { type: 'string', enum: Object.keys(VOICES), description: 'The speech provider.' },
         voice: { type: 'string', description: 'The provider\'s voice: a Chirp 3 HD or Azure voice name, an ElevenLabs voice id, a Gemini voice name, or the name of the offline voice such as pt_BR-cadu-medium.' },
         text: { type: 'string', description: 'The whole text to narrate.' },
-        folder: { type: 'string', description: 'Absolute path of the Vídeo folder the audio is written into.' },
+        folder: { type: 'string', description: 'Absolute path of the Vídeo folder, or of a folder inside it such as its narracao folder, the audio is written into. A folder whose Narração is locked is refused with the reason locked.' },
         fileName: { type: 'string', description: 'Name of the audio file, ending in .wav. Defaults to narracao.wav. An existing file of that name, and its .palavras.json, is replaced: use a new name to keep a narration.' },
         style: { type: 'string', description: 'How the voice should sound, as a short natural-language direction. Only Gemini uses it.' },
       },

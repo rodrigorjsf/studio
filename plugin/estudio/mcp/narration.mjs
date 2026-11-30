@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { NARRACAO_REGISTRO } from '../scripts/lib/layout.mjs';
+import { readJson } from '../scripts/lib/valores.mjs';
 import { chunkText } from './chunking.mjs';
 import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
 import { speechCost, todayOf } from './prices.mjs';
@@ -16,12 +18,16 @@ const MILLISECONDS = 1000;
 
 const roundedSeconds = (seconds) => Math.round(seconds * MILLISECONDS) / MILLISECONDS;
 
+const lockRecords = (folder) => [path.join(folder, path.basename(NARRACAO_REGISTRO)), path.join(folder, ...NARRACAO_REGISTRO.split('/'))];
+const holdsLockedNarration = (folder) => lockRecords(folder).some((record) => typeof readJson(record)?.aprovadoEm === 'string');
+
 function requestOf(args) {
   const { provider, voice, text, folder, style } = args;
   if (!Object.hasOwn(VOICES, provider ?? '')) throw refuseInput(`Unknown provider. Choose one of: ${Object.keys(VOICES).join(', ')}.`);
   if (typeof voice !== 'string' || voice.trim() === '') throw refuseInput('Name the voice to narrate with.');
   if (typeof text !== 'string' || text.trim() === '') throw refuseInput('There is no text to narrate.');
   requireVideoFolder(folder);
+  if (holdsLockedNarration(folder)) throw new Refusal('locked', 'The Narração in this folder is locked: it is never narrated again, and nothing in it changes.');
   const fileName = args.fileName ?? DEFAULT_FILE_NAME;
   if (typeof fileName !== 'string' || !FILE_NAME.test(fileName)) throw refuseInput('The file name must be a plain name ending in .wav, without folders.');
   return { provider, voice: voice.trim(), text, folder, fileName, style: typeof style === 'string' ? style.trim() : '' };

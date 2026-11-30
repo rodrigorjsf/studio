@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { transcriptProblem } from './ingest.mjs';
+import { kitOfVideo } from './kit.mjs';
 import { measure } from './qc.mjs';
 import { readJson } from './valores.mjs';
 
@@ -11,6 +12,7 @@ const TRANSCRIBER = path.join(SCRIPTS, 'transcrever.py');
 const SAMPLER = path.join(SCRIPTS, 'frames', 'amostrar.py');
 
 const EXIT_MODEL_NOT_PREPARED = 3;
+const DEFAULT_LANGUAGE = 'pt';
 const SCENE_THRESHOLD = 0.3;
 const SAME_SHOT_SECONDS = 1.5;
 const LONGEST_REFERENCE_SECONDS = 3 * 60 * 60;
@@ -52,6 +54,8 @@ export function download({ ytdlp, ffmpeg, link, folder }) {
   if (!name) return { message: 'nothing was downloaded: the video may be live or longer than 3 hours' };
   return { titulo: firstLine(r.stdout), file: path.join(folder, name) };
 }
+
+export const speechLanguageOf = (videoDir) => String(kitOfVideo(videoDir)?.canal?.idioma ?? DEFAULT_LANGUAGE).split('-')[0].toLowerCase();
 
 export function transcribe({ python, video, folder, modelos, idioma }) {
   const r = spawnSync(python, [TRANSCRIBER, video, folder, '--modelos', modelos, '--idioma', idioma],

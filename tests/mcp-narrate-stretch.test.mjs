@@ -9,7 +9,7 @@ import {
   CLIP_FRAMES, SAMPLE_RATE, VOICE_PROVIDERS, providerVoicing, readWavFile, toneClip,
 } from './support/fake-voices.mjs';
 import {
-  PROJETO, VIDEO, narracaoFile, pastaDoVideo, toneSamples, videoNarrando,
+  PROJETO, VIDEO, hasShell, heardWords, narracaoFile, pastaDoVideo, speechStandIn, toneSamples, videoNarrando,
 } from './support/narracao.mjs';
 
 after(cleanup);
@@ -73,4 +73,39 @@ test('no key reaches a result or a file the stretches wrote', async () => {
   for (const result of results) assert.equal(JSON.stringify(result).includes(KEY), false);
   const folder = path.join(pastaDoVideo(dir), 'narracao');
   for (const name of fs.readdirSync(folder)) assert.equal(fs.readFileSync(path.join(folder, name)).includes(KEY), false);
+});
+
+test('once the Narração is locked the server refuses to narrate into its folder, calls no provider and changes no file', { skip: !hasShell && 'needs /bin/sh to stand in for the computer\'s Python' }, async () => {
+  const speech = speechStandIn();
+  after(speech.remove);
+  const dir = videoNarrando({ voz: { provedor: GOOGLE.id, voz: GOOGLE.voice, estilo: '' } });
+  const stage = stageOf(dir);
+  await narrateStretches(dir, stage.trechos, toneClip());
+  assemble(dir);
+  assert.equal(speech.align(dir, heardWords()).pronto, true);
+  assert.equal(run('aprovar-narracao', dir, PROJETO, VIDEO).out.approved, true);
+  const locked = fs.readFileSync(narracaoFile(dir, 'narracao.wav'));
+  const stretch = fs.readFileSync(narracaoFile(dir, 'trecho-002.wav'));
+
+  const provider = await providerVoicing(GOOGLE, KEY, { clip: toneSamples(NEW_TAKE_SECONDS, 700, SAMPLE_RATE) });
+  const { server } = await openSession(environmentOf(GOOGLE, KEY, provider.url));
+  const folder = path.join(pastaDoVideo(dir), 'narracao');
+  const again = await callTool(server, 'narrate', {
+    provider: GOOGLE.id, voice: GOOGLE.voice, text: 'Outra versão.', folder, fileName: 'trecho-002.wav',
+  });
+  const overwrite = await callTool(server, 'narrate', {
+    provider: GOOGLE.id, voice: GOOGLE.voice, text: 'Outra versão.', folder,
+  });
+  const fromVideoFolder = await callTool(server, 'narrate', {
+    provider: GOOGLE.id, voice: GOOGLE.voice, text: 'Outra versão.', folder: pastaDoVideo(dir), fileName: 'trecho-002.wav',
+  });
+
+  for (const refused of [again, overwrite, fromVideoFolder]) {
+    assert.equal(refused.isError, true);
+    assert.equal(refused.structuredContent.reason, 'locked');
+  }
+  assert.deepEqual(provider.requests, []);
+  assert.deepEqual(fs.readFileSync(narracaoFile(dir, 'narracao.wav')), locked);
+  assert.deepEqual(fs.readFileSync(narracaoFile(dir, 'trecho-002.wav')), stretch);
+  assert.equal(stageOf(dir).travada.intacta, true);
 });
