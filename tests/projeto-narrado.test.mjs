@@ -402,3 +402,30 @@ test('estado reports the kind of every Projeto next to its Kit state', () => {
     ['Minutos Finais', 'narrado', 'ok'],
   ]);
 });
+
+const skillText = (...parts) => fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'skills', ...parts), 'utf8').replaceAll('\r\n', '\n');
+
+const leafKeys = (value) => Object.entries(value).flatMap(([key, child]) => (
+  child !== null && typeof child === 'object' && !Array.isArray(child) ? [key, ...leafKeys(child)] : [key]
+));
+
+test('the Grilling skill lists one topic per section of the Narrado briefing, in the same order', () => {
+  const dir = estudio();
+  run('novo-projeto', dir, 'Minutos Finais', 'narrado');
+  const sections = [...briefingOf(dir, 'Minutos Finais').matchAll(/^## (.+)$/gm)].map((m) => m[1]);
+
+  const catalogue = skillText('novo-projeto', 'SKILL.md').split('### The Narrado catalogue\n')[1].split('\n### ')[0];
+  const topics = [...catalogue.matchAll(/^\| \d+ \| ([^|]+?) \|/gm)].map((m) => m[1]);
+  assert.deepEqual(topics, sections);
+});
+
+test('the Kit schema reference names every field of the channel block', () => {
+  const dir = estudio();
+  run('novo-projeto', dir, 'Minutos Finais', 'narrado');
+  const reference = skillText('novo-projeto', 'references', 'kit-schema.md');
+  const section = reference.split('## The channel block of a Narrado Projeto\n')[1].split('\n## ')[0];
+
+  const missing = leafKeys(readKit(dir, 'Minutos Finais').canal).filter((key) => !section.includes(key));
+  assert.deepEqual(missing, []);
+  assert.match(section, /`canal`/);
+});
