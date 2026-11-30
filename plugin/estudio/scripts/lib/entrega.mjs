@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { nfc } from './estado.mjs';
 import { ENTREGA } from './layout.mjs';
+import { provaProblem } from './pacote.mjs';
 import { durationProblem, measure, PHOTOSENSITIVITY, probe, renderProblems } from './qc.mjs';
 import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
 
@@ -70,6 +71,8 @@ export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
   if (!master) return refuse('probe-failed', { master: record.master ?? null });
   const problemas = arquivos.flatMap((name) => fileProblems(name, path.join(pasta, name), master, { ffmpeg, ffprobe }));
   if (problemas.length > 0) return refuse('not-ready', { problemas });
+  const proof = provaProblem(dir, ENTREGA, arquivos.filter((name) => extension(name) === '.mp4'));
+  if (proof.reason) return refuse(proof.reason, proof);
 
   const entregueEm = new Date().toISOString();
   const { data, message } = updateVideoRecord(dir, (current) => {
@@ -78,5 +81,5 @@ export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
     current.entregueEm = entregueEm;
   });
   if (!data) return refuse('invalid-document', { message });
-  return { delivered: true, projeto, video, status: data.status, entregueEm, pasta, arquivos, abrir: opener(pasta), verificacaoManual: [PHOTOSENSITIVITY] };
+  return { delivered: true, projeto, video, status: data.status, entregueEm, pasta, arquivos, abrir: opener(pasta), verificacaoManual: [PHOTOSENSITIVITY], provasInconclusivas: proof.inconclusivos };
 }

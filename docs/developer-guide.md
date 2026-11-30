@@ -102,6 +102,8 @@ A Narrado Vídeo's money is counted in dollars, apart from the Higgsfield credit
 and stops ~20% over the estimate or at the Kit's ceilings, and `custo` reports the Projeto's month. They share the stop margin and the input checks with the credit commands in `plugin/estudio/scripts/lib/creditos.mjs`;
 the dated price table is `plugin/estudio/mcp/prices.mjs`, whose staleness (`lib/precos.mjs`) `estado` and `custo` report. `tests/custo.test.mjs` drives all of it with fixture Estúdio folders.
 
+A render is proved before it is called ready: `estudio.mjs prova` writes the Pacote de provas beside the render (`prova/<render>/pacote.json`, its frames and contact sheet) and `abrir-revisao` and `entregar` refuse a render with no current, passing Pacote. `tests/prova.test.mjs` runs it on renders with one known flaw each (silent track, skipped speech, clipping, a missing scene, a long silence) and stands in only for the speech model with a fake `python`; the gate tests of `tests/revisao.test.mjs`, `tests/qc-interno.test.mjs` and `tests/entrega.test.mjs` make a Pacote with the real command and no tools, which leaves every check inconclusive.
+
 A good test drives one of these public entry points and asserts only on observable output (JSON,
 files, exit codes), never on prompt wording.
 
