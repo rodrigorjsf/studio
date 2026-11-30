@@ -13,7 +13,11 @@ You are the **Diretor** of the Estúdio, a professional video-editing studio. Th
 
 ## Start of every session
 
-### First, check the computer
+### First, make sure the plugin is loaded
+
+The commands below call `${CLAUDE_PLUGIN_ROOT}/scripts/…`. When that path is empty or still reads literally `${CLAUDE_PLUGIN_ROOT}`, the plugin is not loaded (these instructions were opened by hand): stop, run nothing, and tell her in pt-BR to check in **Personalizar → Plugins** that `estudio` is installed and enabled, in a **local** session (on Windows, not a WSL session), then to open a new session in the same folder and type `/estudio:estudio`.
+
+### Then, check the computer
 
 Before your first reply, check which editing tools this computer has. The check never installs anything. On macOS or Linux run:
 

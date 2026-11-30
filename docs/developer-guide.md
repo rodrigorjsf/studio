@@ -51,15 +51,28 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 
 | What | Command |
 |---|---|
+| **Done-gate** (everything below that CI runs on every PR) | `node scripts/check.mjs` (`npm run check`): tests, typecheck, split layouts, plugin structure, wiki and raw integrity |
 | Full test suite | `node --test "tests/**/*.test.mjs"` (`npm test`; add `--test-concurrency=1` when the render tests contend) |
 | Typecheck (TypeScript + split-layout guard) | `tsc --noEmit -p tsconfig.json && node scripts/check-split-layouts.mjs` (`npm run typecheck`); the split rule lives in the template's own guard, `plugin/estudio/template/scripts/guard.mjs`, which every Estúdio's `npm run typecheck` also runs (plus the brand-value check on `src/videos/`) |
 | Plugin structure check | `node scripts/check-plugin.mjs .` |
 | Validate with Claude Code | `claude plugin validate --strict --json .` and `… plugin/estudio` |
 | Mirror the speech model on the GitHub Release (maintainer; publishing is outward, see the script header) | `sh scripts/espelhar-modelo.sh [--dry-run]` |
-| Try the plugin locally | `claude --plugin-dir plugin/estudio`, then `/estudio:estudio` in an empty folder |
+| Wiki and raw integrity | `node scripts/check-wiki.mjs .`: every `raw/research/<topic>/` file listed in its README, every wiki page in `wiki/index.md`, no broken relative link |
+| Try the plugin as a user | see [Test as a user](#test-as-a-user) |
 
 Tests that need ffmpeg, Python, `node_modules` or the `claude` CLI skip with the reason when those
 are missing; the skip count is not a failure.
+
+## Test as a user
+
+A usage test only means something when the plugin is really loaded and the session looks like a user's. A test on 2026-11-29 failed before it began: `/estudio:estudio` was unknown because the plugin was not loaded in a Desktop session running inside WSL.
+
+1. **Pick a surface that loads plugins.**
+   - Desktop app: a local Windows (or Mac) session, with the marketplace added and `estudio` installed and enabled in Plugins. The Desktop app does not load plugins in WSL sessions.
+   - CLI (any OS, WSL included): `claude --plugin-dir <repo>/plugin/estudio`, run from the test folder.
+2. **Use a test folder outside any git repository** (for example `~/estudio-teste`), empty, so the Estúdio's empty-folder checks and the session context see what a user's folder holds.
+3. **Use a clean configuration**, so your own setup does not change the Diretor's voice or context: `CLAUDE_CONFIG_DIR=$(mktemp -d) claude --plugin-dir <repo>/plugin/estudio` (log in once inside it), or disable your output-style, memory and caveman-style plugins for the test.
+4. **Check before testing** that `/estudio:estudio` is listed. When it is not, the plugin is not loaded: fix that first; following `SKILL.md` by hand fails, because `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_PLUGIN_DATA}` are empty outside a loaded plugin.
 
 ## Test seams (spec #1, Testing Decisions)
 

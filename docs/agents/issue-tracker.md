@@ -29,6 +29,16 @@ GitHub shares one number space across issues and PRs, so a bare `#42` may be eit
 
 Create a GitHub issue.
 
+## When a skill publishes tickets under a spec
+
+A ticket is a native **sub-issue** of its spec, and each "Blocked by" is a native **dependency**, not only text in the body. After creating every ticket (blockers first):
+
+1. Attach each ticket to the spec: `gh api -X POST repos/{owner}/{repo}/issues/<spec>/sub_issues -F sub_issue_id=<ticket id>`. The `id` is the issue's database id (`gh api repos/{owner}/{repo}/issues/<n> --jq .id`), not its number.
+2. Record each blocking edge: `gh api -X POST repos/{owner}/{repo}/issues/<ticket>/dependencies/blocked_by -F issue_id=<blocker id>`.
+3. Verify: `gh api repos/{owner}/{repo}/issues/<spec>/sub_issues --jq '[.[].number]'` lists every ticket, and `…/issues/<ticket>/dependencies/blocked_by --jq '[.[].number]'` matches each ticket's "Blocked by".
+
+Keep the `## Parent` and `## Blocked by` sections in the body too: agents read them without the API.
+
 ## When a skill says "fetch the relevant ticket"
 
 Run `gh issue view <number> --comments`.
