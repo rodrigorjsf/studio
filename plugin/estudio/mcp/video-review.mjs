@@ -2,14 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { PACOTE, PROVA } from '../scripts/lib/layout.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
-import { sha256Of } from './file-hash.mjs';
 import { API_REVISION, INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
 import { mp4DurationSeconds } from './mp4-duration.mjs';
-import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
+import { refuseInput, requireVideoFolder } from './outputs.mjs';
 import {
-  SECOND_OPINION, findingsText, isPacote, locateRender, withSecondOpinion,
+  SECOND_OPINION, findingsText, loadCurrentPacote, locateRender, recordSecondOpinion,
 } from './pacote.mjs';
 import { reviewCost, todayOf } from './prices.mjs';
 import { send } from './provider-call.mjs';
@@ -73,8 +71,6 @@ const parsed = (payload) => parsedText(payload.toString('utf8'));
 
 const unexpected = (message) => new Refusal('unexpected', message);
 
-const staleProva = () => new Refusal('prova-stale', 'The render changed after its Prova: run the Prova on it again before the second opinion.');
-
 function requireSecondOpinionOn(folder) {
   if (kitOfVideo(folder)?.canal?.segundaOpiniaoGemini !== true) {
     throw new Refusal('not-enabled', 'The Kit of this Vídeo does not turn the second opinion on (segundaOpiniaoGemini in its channel block), so the studio does not ask Gemini. Edit the Kit first if she wants it.');
@@ -94,27 +90,25 @@ function requestOf(args) {
     throw refuseInput(`The brief must be text of at most ${MAX_BRIEF_CHARACTERS} characters.`);
   }
   if (estimateOnly !== undefined && typeof estimateOnly !== 'boolean') throw refuseInput('estimateOnly must be true or false.');
-  const pacoteFolder = path.join(path.dirname(located.relative), PROVA, path.basename(located.relative)).normalize('NFC');
   return {
     folder,
+    located,
     renderFile: located.file,
-    pacoteFile: path.join(folder, pacoteFolder, PACOTE),
-    pacoteRelative: path.posix.join(...pacoteFolder.split(path.sep), PACOTE),
     brief: typeof brief === 'string' ? brief.trim() : '',
     estimateOnly: estimateOnly === true,
   };
 }
 
-function readPacote(file) {
-  let text;
-  try {
-    text = fs.readFileSync(file, 'utf8');
-  } catch {
-    throw new Refusal('no-prova', 'This render has no Pacote de provas yet: run the Prova on it first, then ask for the second opinion.');
-  }
-  const record = parsedText(text);
-  if (!isPacote(record)) throw new Refusal('invalid-pacote', 'The Pacote de provas of this render cannot be read. Run the Prova on it again.');
-  return record;
+const PACOTE_REFUSALS = {
+  'no-prova': 'This render has no Pacote de provas yet: run the Prova on it first, then ask for the second opinion.',
+  'invalid-pacote': 'The Pacote de provas of this render cannot be read. Run the Prova on it again.',
+  'prova-stale': 'The render changed after its Prova: run the Prova on it again before the second opinion.',
+};
+
+function currentPacote(request) {
+  const loaded = loadCurrentPacote(request.folder, request.located);
+  if (loaded.reason) throw new Refusal(loaded.reason, PACOTE_REFUSALS[loaded.reason]);
+  return loaded;
 }
 
 function geminiSession({ baseUrl, key, environment }) {
@@ -225,11 +219,9 @@ async function watchVideo(gemini, { renderFile, brief }) {
 }
 
 function quoteReview(request, environment) {
-  readPacote(request.pacoteFile);
+  const { sha256 } = currentPacote(request);
   const { key, baseUrl, missing } = credentialsOf('gemini', environment);
   if (missing) throw new Refusal('missing', missing);
-  const sha256 = sha256Of(request.renderFile);
-  if (readPacote(request.pacoteFile).sha256 !== sha256) throw staleProva();
   const durationSeconds = mp4DurationSeconds(request.renderFile);
   if (!durationSeconds) throw refuseInput('The studio could not read the length of that render, so it cannot be priced or reviewed. Check that it is a finished MP4.');
   return {
@@ -251,11 +243,10 @@ function recordOpinion(request, { sha256, opinion, cost }) {
     findings: opinion.findings,
     cost,
   };
-  const current = readPacote(request.pacoteFile);
-  if (current.sha256 !== sha256) throw staleProva();
-  const next = withSecondOpinion(current, entry);
-  writeAtomically(request.pacoteFile, `${JSON.stringify(next, null, 2)}\n`, 'the second opinion');
-  return { status, veredito: next.veredito };
+  const current = currentPacote(request);
+  if (current.sha256 !== sha256) throw new Refusal('prova-stale', PACOTE_REFUSALS['prova-stale']);
+  const next = recordSecondOpinion(current, entry);
+  return { status, veredito: next.veredito, pacoteRelative: current.pacoteRelative };
 }
 
 export async function reviewVideo(args, environment) {
@@ -267,7 +258,7 @@ export async function reviewVideo(args, environment) {
   if (request.estimateOnly) return { ok: true, estimateOnly: true, provider: 'gemini', model: REVIEW_MODEL, durationSeconds, cost };
 
   const opinion = await watchVideo(gemini, request);
-  const { status, veredito } = recordOpinion(request, { sha256, opinion, cost });
+  const { status, veredito, pacoteRelative } = recordOpinion(request, { sha256, opinion, cost });
   return {
     ok: true,
     provider: 'gemini',
@@ -277,7 +268,7 @@ export async function reviewVideo(args, environment) {
     veredito,
     summary: opinion.summary,
     findings: opinion.findings,
-    pacote: request.pacoteRelative,
+    pacote: pacoteRelative,
     durationSeconds,
     cost,
   };

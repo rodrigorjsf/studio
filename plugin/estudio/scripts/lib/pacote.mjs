@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { locateRender, verdictOf } from '../../mcp/pacote.mjs';
+import { locateRender, pacoteFolderOf, verdictOf } from '../../mcp/pacote.mjs';
 import { nfc } from './estado.mjs';
 import { PACOTE, PROVA } from './layout.mjs';
 import { sha256Of } from '../../mcp/file-hash.mjs';
@@ -10,15 +10,13 @@ const STATUS_FAILED = 'failed';
 
 export const insideVideo = (...parts) => nfc(path.posix.join(...parts));
 
-export const pacoteFolderOf = (renderRelative) => insideVideo(path.posix.dirname(renderRelative), PROVA, path.posix.basename(renderRelative));
-
 export const inconclusive = (check, message) => ({ check, status: 'inconclusive', message });
 
 export const checksWithStatus = (checks, status) => (checks ?? [])
   .filter((entry) => entry.status === status)
   .map(({ check, message }) => ({ check, message }));
 
-export { locateRender, verdictOf };
+export { locateRender, pacoteFolderOf, verdictOf };
 
 export function rendersIn(dir, folderRelative) {
   return fs.readdirSync(path.join(dir, ...folderRelative.split('/')))

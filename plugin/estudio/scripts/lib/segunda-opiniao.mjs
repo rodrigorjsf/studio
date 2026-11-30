@@ -1,21 +1,15 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import {
+  SECOND_OPINION, findingsText, loadCurrentPacote, locateRender, recordSecondOpinion,
+} from '../../mcp/pacote.mjs';
 import { readInput, videoWithKit } from './creditos.mjs';
 import { wholeCount } from './estado.mjs';
-import { PACOTE } from './layout.mjs';
-import { sha256Of } from '../../mcp/file-hash.mjs';
-import { locateRender, pacoteFolderOf } from './pacote.mjs';
 import { updateVideoRecord } from './video.mjs';
-import { isObject, isText, readJson } from './valores.mjs';
-import {
-  SECOND_OPINION, findingsText, isPacote, withSecondOpinion,
-} from '../../mcp/pacote.mjs';
+import { isObject, isText } from './valores.mjs';
 
 const JUDGE = 'claude-critico';
 const FALLBACK_REASONS = ['no-key', 'unavailable'];
 const VERDICTS = ['aprovado', 'reprovado'];
 const FIELDS = ['juiz', 'motivo', 'veredito', 'resumo', 'motivos', 'custo'];
-
 
 function opinionOf(input) {
   if (input.juiz !== JUDGE) return { problem: `juiz must be ${JUDGE}: Gemini's verdict enters the Pacote through its own tool, review_video` };
@@ -55,12 +49,10 @@ export function segundaOpiniao(folder, projetoNome, videoNome, renderPath, input
   const located = locateRender(dir, renderPath);
   if (located.reason) return refuse(located.reason, { render: located.file });
 
-  const pacoteRelative = path.posix.join(pacoteFolderOf(located.relative), PACOTE);
-  const pacoteFile = path.join(dir, ...pacoteRelative.split('/'));
-  if (!fs.existsSync(pacoteFile)) return refuse('no-prova', { render: located.relative });
-  const pacote = readJson(pacoteFile);
-  if (!isPacote(pacote)) return refuse('invalid-pacote', { pacote: pacoteRelative });
-  if (pacote.sha256 !== sha256Of(located.file)) return refuse('prova-stale', { render: located.relative });
+  const loaded = loadCurrentPacote(dir, located);
+  if (loaded.reason === 'invalid-pacote') return refuse(loaded.reason, { pacote: loaded.pacoteRelative });
+  if (loaded.reason) return refuse(loaded.reason, { render: located.relative });
+  const { pacote, pacoteRelative } = loaded;
   if (pacote.checks.some((own) => own.check === SECOND_OPINION && own.judge === 'gemini')) return refuse('gemini-already-judged', { render: located.relative });
 
   const { data, message } = updateVideoRecord(dir, (current) => {
@@ -68,8 +60,7 @@ export function segundaOpiniao(folder, projetoNome, videoNome, renderPath, input
     current.segundosInternos = (current.segundosInternos ?? 0) + entry.cost.segundos;
   });
   if (!data) return refuse('invalid-document', { message });
-  const next = withSecondOpinion(pacote, entry);
-  fs.writeFileSync(pacoteFile, `${JSON.stringify(next, null, 2)}\n`);
+  const next = recordSecondOpinion(loaded, entry);
   return {
     recorded: true,
     projeto,
