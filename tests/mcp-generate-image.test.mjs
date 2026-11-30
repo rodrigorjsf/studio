@@ -112,6 +112,18 @@ for (const [imageSize, usd] of [['1K', 0.0336], ['2K', 0.0504], ['4K', 0.113]]) 
   });
 }
 
+test('the tool list prices each size with its date, so an estimate needs no call', async () => {
+  const { server } = await openSession({});
+
+  const { result } = await server.request('tools/list', {});
+
+  const { description } = result.tools.find((tool) => tool.name === 'generate_image').inputSchema.properties.imageSize;
+  for (const [imageSize, usd] of [['1K', 0.0336], ['2K', 0.0504], ['4K', 0.113]]) {
+    assert.ok(description.includes(`${imageSize} ${usd} USD`), description);
+  }
+  assert.match(description, /\d{4}-\d{2}-\d{2}/);
+});
+
 test('a second image with the same file name is refused before the provider is called', async () => {
   const { server, provider, folder } = await generateWith();
 

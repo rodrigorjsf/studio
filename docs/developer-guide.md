@@ -56,7 +56,7 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 | Full test suite | `node --test "tests/**/*.test.mjs"` (`npm test`; add `--test-concurrency=1` when the render tests contend) |
 | Typecheck (TypeScript + split-layout guard) | `tsc --noEmit -p tsconfig.json && node scripts/check-split-layouts.mjs` (`npm run typecheck`); the split rule lives in the template's own guard, `plugin/estudio/template/scripts/guard.mjs`, which every Estúdio's `npm run typecheck` also runs (plus the brand-value check on `src/videos/`) |
 | Plugin structure check | `node scripts/check-plugin.mjs .` |
-| Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs` |
+| Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs tests/mcp-generate-image.test.mjs` |
 | Validate with Claude Code | `claude plugin validate --strict --json .` and `… plugin/estudio` |
 | Mirror the speech model on the GitHub Release (maintainer; publishing is outward, see the script header) | `sh scripts/espelhar-modelo.sh [--dry-run]` |
 | Wiki and raw integrity | `node scripts/check-wiki.mjs .`: every `raw/research/<topic>/` file listed in its README, every wiki page in `wiki/index.md`, no broken relative link |
@@ -88,10 +88,15 @@ A usage test only means something when the plugin is really loaded and the sessi
    (`tests/mcp-narrate.test.mjs`) share the session helpers in `tests/support/` and give each provider a fake endpoint
    that speaks its wire contract (`tests/support/fake-voices.mjs`): a provider's request or response format changes in the
    server and in its fake together. `tests/mcp-voice-bake-off.test.mjs` narrates one excerpt with several voices of several providers, as the Grilling's voice step does.
+   `tests/mcp-generate-image.test.mjs` does the same for the image tool, with a fake Gemini endpoint (`tests/support/fake-images.mjs`).
 
 A Narrado Vídeo's script and sources are two files of its folder: `roteiro.md` and `dossie.json` (the Dossiê de fontes; its fields are in the
 [novo-video skill](../plugin/estudio/skills/novo-video/SKILL.md)). `estudio.mjs dossie` checks them, `aprovar-roteiro` moves the Vídeo from Roteiro to Narração,
 and `tests/dossie.test.mjs` drives both with fixture Estúdio folders.
+
+A Narrado Vídeo's money is counted in dollars, apart from the Higgsfield credits: `aprovar-custo` records her approval of the Plano's `custoEstimado`, `gastar-custo` clears and records each payment in the Vídeo's `custo.json`
+and stops ~20% over the estimate or at the Kit's ceilings, and `custo` reports the Projeto's month. They share the stop margin and the input checks with the credit commands in `plugin/estudio/scripts/lib/creditos.mjs`;
+the dated price table is `plugin/estudio/mcp/prices.mjs`, whose staleness (`lib/precos.mjs`) `estado` and `custo` report. `tests/custo.test.mjs` drives all of it with fixture Estúdio folders.
 
 A good test drives one of these public entry points and asserts only on observable output (JSON,
 files, exit codes), never on prompt wording.
@@ -149,6 +154,21 @@ drift too far, but the refresh itself is yours.
    `[marketing]`.
 3. Run `node scripts/check-plugin.mjs .` (it rejects a rule missing its label, date or URL) and the
    full test suite, then bump the plugin version and push.
+
+## Refreshing the price table
+
+The cost ledger prices every voice and image from `plugin/estudio/mcp/prices.mjs`: bundled, dated by
+`PRICE_DATE`, never looked up live. `estudio.mjs estado` (`tabelaDePrecos`) and every cost command
+(`precos`) report `desatualizada: true` once that date is more than 3 months old, so the Criadora is
+told that every estimate is approximate, but the refresh itself is yours.
+
+1. Re-check each list price on its provider's pricing page: Chirp 3 HD, Azure Speech (neural and
+   HD), the ElevenLabs API, Gemini text-to-speech (its rate doubles on 2027-01-01, already in the
+   table) and the Gemini image sizes.
+2. Change the rate in `prices.mjs`, move `PRICE_DATE` to the day you re-checked, and change the
+   prices that `tests/mcp-narrate.test.mjs` and `tests/mcp-generate-image.test.mjs` assert.
+3. Run those tests and `tests/custo.test.mjs`, then `node scripts/check.mjs`, then bump the plugin
+   version and push.
 
 ## Language
 

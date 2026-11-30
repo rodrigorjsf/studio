@@ -1,5 +1,6 @@
 import { ASPECT_RATIOS, IMAGE_SIZES, SHOWS, generateImage } from './imagery.mjs';
 import { narrate } from './narration.mjs';
+import { PRICE_DATE, imageCost } from './prices.mjs';
 import { Refusal } from './refusal.mjs';
 import { SERVICES, testKey } from './services.mjs';
 import { VOICES } from './voices.mjs';
@@ -19,6 +20,8 @@ const refusal = ({ reason, message, details }) => ({
   structuredContent: { ok: false, reason, message, ...details },
   isError: true,
 });
+
+const imagePrices = IMAGE_SIZES.map((imageSize) => `${imageSize} ${imageCost({ imageSize }).usd} USD`).join(', ');
 
 export const tools = [
   {
@@ -77,7 +80,7 @@ export const tools = [
         style: { type: 'string', description: 'The Kit\'s visual style, added after the prompt so every image of the channel looks alike.' },
         references: { type: 'array', items: { type: 'string' }, maxItems: 14, description: 'Absolute paths of the Kit\'s reference images, used as style anchors. Never a photograph of a real person.' },
         aspectRatio: { type: 'string', enum: ASPECT_RATIOS, description: 'The frame. Defaults to 16:9.' },
-        imageSize: { type: 'string', enum: IMAGE_SIZES, description: 'The size, which sets the price. Defaults to 2K.' },
+        imageSize: { type: 'string', enum: IMAGE_SIZES, description: `The size, which sets the price (list price of ${PRICE_DATE}: ${imagePrices}). Defaults to 2K.` },
       },
       required: ['prompt', 'shows', 'folder', 'fileName'],
       additionalProperties: false,

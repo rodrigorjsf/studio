@@ -150,7 +150,7 @@ For this step you play the **Entrevistador**, the persona that runs every Grilli
 | `chamada-para-acao` | What she wants people to do at the end: follow, comment a word, click the link, buy. | section **Chamada para ação** |
 | `momentos-chave` | The moments that must stand out (a number, a promise, a punchline). | section **Momentos-chave** |
 | `o-que-muda-do-kit` | "Uso o Kit como está, ou muda algo neste vídeo?" Fold into it every Kit field in `briefing.lacunasDoKit` (Kit topics she left empty in the Projeto interview, such as `camera.comportamento`): propose a value for each. | section **O que muda do Kit** |
-| `nivel` | Nível 1 (free, everything drawn on her computer) or Nível 2 (adds AI images and clips, paid with her Higgsfield credits, each cost approved first). Recommend Nível 1 unless the Vídeo needs imagery her recording and Prints cannot give; recommend Nível 1 when the Kit's `creditos.porVideo` is `0`. | `registrar-video` (below) |
+| `nivel` | Nível 1 (free, everything drawn on her computer) or Nível 2 (adds AI images and clips, paid with her Higgsfield credits or, in a Narrado Projeto, in dollars for Gemini images, each cost approved first). Recommend Nível 1 unless the Vídeo needs imagery her recording and Prints cannot give; recommend Nível 1 when the Kit's `creditos.porVideo` is `0`. | `registrar-video` (below) |
 
 Ask them in **one turn** (`AskUserQuestion` when available, otherwise text): a few concrete options each, your recommendation first, and **"decide você"** (use the recommendation). When she answers everything in one paragraph, take what it settles and do not ask again. Count every question you put to her.
 

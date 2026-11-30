@@ -2,6 +2,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { PRICE_DATE } from '../plugin/estudio/mcp/prices.mjs';
 import { parseFrontmatter } from '../plugin/estudio/scripts/lib/frontmatter.mjs';
 import {
   canalAprovado, cleanup, projetoDir, run, runWithEnv,
@@ -15,6 +16,12 @@ const ESTIMATE = {
 };
 const NOW_IN_NOVEMBER = { ESTUDIO_NOW: '2026-11-15' };
 const NOW_IN_DECEMBER = { ESTUDIO_NOW: '2026-12-02' };
+
+function monthsAfterPriceDate(months) {
+  const date = new Date(`${PRICE_DATE}T00:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  return date.toISOString().slice(0, 10);
+}
 
 const videoDir = (dir, video) => path.join(projetoDir(dir, PROJETO), 'videos', video);
 const registro = (dir, video) => parseFrontmatter(fs.readFileSync(path.join(videoDir(dir, video), 'video.md'), 'utf8'));
@@ -436,9 +443,9 @@ test('the report of a Projeto without ceilings says so and a Projeto that does n
 test('the price table says the day it was checked and gives no warning while it is recent', () => {
   const dir = canalComTeto();
 
-  const { precos } = custo(dir, { ESTUDIO_NOW: '2027-02-15' });
+  const { precos } = custo(dir, { ESTUDIO_NOW: monthsAfterPriceDate(2) });
 
-  assert.equal(precos.data, '2026-11-30');
+  assert.equal(precos.data, PRICE_DATE);
   assert.equal(precos.desatualizada, false);
   assert.equal(precos.aviso, null);
 });
@@ -447,11 +454,12 @@ test('a price table over three months old warns that every estimate is approxima
   const dir = canalComTeto();
   novoVideo(dir, 'Pompeia', { plano: planoAprovado() });
 
-  const report = custo(dir, { ESTUDIO_NOW: '2027-04-01' });
-  const approval = aprovar(dir, 'Pompeia', undefined, { ESTUDIO_NOW: '2027-04-01' });
+  const stale = { ESTUDIO_NOW: monthsAfterPriceDate(4) };
+  const report = custo(dir, stale);
+  const approval = aprovar(dir, 'Pompeia', undefined, stale);
 
   assert.equal(report.precos.desatualizada, true);
-  assert.match(report.precos.aviso, /2026-11-30/);
+  assert.ok(report.precos.aviso.includes(PRICE_DATE));
   assert.match(report.precos.aviso, /approximate/);
   assert.equal(approval.approved, true);
   assert.deepEqual(approval.precos, report.precos);
@@ -460,10 +468,10 @@ test('a price table over three months old warns that every estimate is approxima
 test('estado reports the price table\'s date and whether it is stale', () => {
   const dir = canalComTeto();
 
-  const fresh = runWithEnv({ ESTUDIO_NOW: '2027-02-15' }, 'estado', dir).out.tabelaDePrecos;
-  const stale = runWithEnv({ ESTUDIO_NOW: '2027-06-01' }, 'estado', dir).out.tabelaDePrecos;
+  const fresh = runWithEnv({ ESTUDIO_NOW: monthsAfterPriceDate(2) }, 'estado', dir).out.tabelaDePrecos;
+  const stale = runWithEnv({ ESTUDIO_NOW: monthsAfterPriceDate(6) }, 'estado', dir).out.tabelaDePrecos;
 
-  assert.deepEqual(fresh, { data: '2026-11-30', desatualizada: false, aviso: null });
+  assert.deepEqual(fresh, { data: PRICE_DATE, desatualizada: false, aviso: null });
   assert.equal(stale.desatualizada, true);
 });
 
