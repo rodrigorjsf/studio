@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { roundMs, stretches, summaryLevel } from './qc.mjs';
+import {
+  formatStretch, roundMs, stretches, summaryLevel,
+} from './qc.mjs';
 
 const SILENCE_FLOOR_DB = -50;
 export const SILENCE_MIN_SECONDS = 3;
@@ -12,7 +14,6 @@ const MASTER_SILENCE_TOLERANCE_SECONDS = 0.5;
 
 const coveredByMasterSilence = (stretch, masterSilences) => masterSilences.some((own) => own.inicio - MASTER_SILENCE_TOLERANCE_SECONDS <= stretch.inicio
   && stretch.fim <= own.fim + MASTER_SILENCE_TOLERANCE_SECONDS);
-const formatStretch = (stretch) => `${stretch.inicio}–${stretch.fim} s`;
 
 function statisticAfterOverall(log, label) {
   const overall = log.slice(log.search(/\]\s+Overall\s*$/m));

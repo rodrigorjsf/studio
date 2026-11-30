@@ -103,7 +103,7 @@ export function measure(ffmpeg, ffprobe, file) {
 }
 
 const overlaps = (a, b) => a.inicio < b.fim && b.inicio < a.fim;
-const formatStretch = (s) => `${s.inicio}–${s.fim} s`;
+export const formatStretch = (s) => `${s.inicio}–${s.fim} s`;
 
 // Why a file does not last as long as the Master, within one frame of the file itself plus a
 // millisecond for the rounding of the timestamps; null when it does.
