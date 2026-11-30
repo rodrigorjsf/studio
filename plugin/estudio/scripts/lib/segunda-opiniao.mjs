@@ -6,7 +6,7 @@ import { PACOTE } from './layout.mjs';
 import { sha256Of } from './licencas.mjs';
 import { locateRender, pacoteFolderOf } from './pacote.mjs';
 import { updateVideoRecord } from './video.mjs';
-import { isObject, readJson } from './valores.mjs';
+import { isObject, isText, readJson } from './valores.mjs';
 import {
   SECOND_OPINION, findingsText, isPacote, withSecondOpinion,
 } from '../../mcp/pacote.mjs';
@@ -16,7 +16,6 @@ const FALLBACK_REASONS = ['no-key', 'unavailable'];
 const VERDICTS = ['aprovado', 'reprovado'];
 const FIELDS = ['juiz', 'motivo', 'veredito', 'resumo', 'motivos', 'custo'];
 
-const isText = (value) => typeof value === 'string' && value.trim() !== '';
 
 function opinionOf(input) {
   if (input.juiz !== JUDGE) return { problem: `juiz must be ${JUDGE}: Gemini's verdict enters the Pacote through its own tool, review_video` };

@@ -6,7 +6,7 @@ import { narradoProjeto } from './canal.mjs';
 import { nfc } from './estado.mjs';
 import { KIT, REGISTRO_DE_LICENCAS } from './layout.mjs';
 import {
-  isHttpUrl, isLine, isObject, normalizedWords, parseJsonObject, readJson,
+  isHttpUrl, isLine, isObject, isText, normalizedWords, parseJsonObject, readJson,
 } from './valores.mjs';
 import { findVideo } from './video.mjs';
 
@@ -33,8 +33,6 @@ export const moodKey = (text) => normalizedWords(String(text)).join('-');
 export const isAudioFile = (file) => AUDIO_EXTENSIONS.includes(path.extname(file).toLowerCase());
 
 export { sha256Of };
-
-const isText = (value) => typeof value === 'string' && value.trim() !== '';
 
 function placementProblem(placements) {
   if (!Array.isArray(placements)) return 'colocacoes must be a list of {video, onde}';
