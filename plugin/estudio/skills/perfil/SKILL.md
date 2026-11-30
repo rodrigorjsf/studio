@@ -41,7 +41,7 @@ Explain the Autonomia options to her in plain words:
 
 - **baixa** — eu paro e te pergunto em toda aprovação.
 - **média** (recomendada) — o que o Kit de marca do projeto já responde, eu não te pergunto de novo; as aprovações (plano, custo, revisão antes do vídeo final) continuam com você.
-- **alta** — eu aprovo o plano e o visual por você, sempre te contando e deixando registrado; paro para você ver o vídeo antes do final.
+- **alta** — eu aprovo o plano e o visual por você (e, num canal narrado, a narração), sempre te contando e deixando registrado; paro para você ver o vídeo antes do final.
 
 Whatever the Autonomia, **spending Higgsfield credits always waits for her approval**, and so do the Pré-corte, the Kit de marca and what it learns after each Vídeo — say so if she picks alta. When the studio approves something on her behalf, it always tells her and keeps a record.
 

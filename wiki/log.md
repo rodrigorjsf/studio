@@ -239,3 +239,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Eviden
 ## [2026-11-30] ingest | Spikes #52 (key path in the WSL CLI) and #58 (whisper alignment per voice)
 
 Touched: [sources/key-path-spike-wsl](sources/key-path-spike-wsl.md), [sources/whisper-alignment-spike](sources/whisper-alignment-spike.md), [concepts/narration-tts](concepts/narration-tts.md), [concepts/output-verification](concepts/output-verification.md), [concepts/plugin-architecture](concepts/plugin-architecture.md), [overview](overview.md), [index](index.md). ADR 0009 accepted, ADR 0012 amended.
+
+## [2026-11-30] update | The Narração stage: narrate by stretch, listen, fix a stretch, lock with word timings
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/narracao.mjs`, `plugin/estudio/scripts/lib/narracao-alinhar.mjs`, `plugin/estudio/scripts/lib/alinhamento.mjs`, `plugin/estudio/scripts/lib/autonomia.mjs`, `tests/narracao.test.mjs`, `tests/mcp-narrate-stretch.test.mjs`.

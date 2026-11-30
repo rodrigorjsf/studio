@@ -79,7 +79,7 @@ A usage test only means something when the plugin is really loaded and the sessi
 
 ## Test seams (spec #1, Testing Decisions)
 
-1. **The deterministic CLI** (`plugin/estudio/scripts/estudio.mjs`: `estado`, `qc`, `precorte`, `caderno`, `rascunho-issue`, `texto-do-post`, `revisar-texto`, `dissecar` / `concluir-dissecacao`, `escolher-voz`, `ler-outliers`, `conferir-temas`, `escolher-tema`, `dossie`, `registrar-licenca` / `bloco-de-creditos`, `importar-musica` / `escolher-musica` and
+1. **The deterministic CLI** (`plugin/estudio/scripts/estudio.mjs`: `estado`, `qc`, `precorte`, `caderno`, `rascunho-issue`, `texto-do-post`, `revisar-texto`, `dissecar` / `concluir-dissecacao`, `escolher-voz`, `narracao` / `montar-narracao` / `alinhar-narracao` / `aprovar-narracao`, `ler-outliers`, `conferir-temas`, `escolher-tema`, `dossie`, `registrar-licenca` / `bloco-de-creditos`, `importar-musica` / `escolher-musica` and
    the Gate commands), driven with fixture Estúdio folders and synthetic ffmpeg clips. `tests/dissecar.test.mjs` swaps only the network and the speech model: a stand-in `yt-dlp` copies a synthetic clip with known cuts, and a stand-in Python answers `transcrever.py` with known words; ffmpeg and the frame sampler run for real.
 2. **The Remotion template**: typecheck plus still renders that prove the Kit reaches the frame.
 3. **The plugin structure**: `scripts/check-plugin.mjs`, covered by `tests/plugin-structure.test.mjs`.
@@ -91,10 +91,13 @@ A usage test only means something when the plugin is really loaded and the sessi
    server and in its fake together. `tests/mcp-voice-bake-off.test.mjs` narrates one excerpt with several voices of several providers, as the Grilling's voice step does.
    The offline voice (provider `piper`) is tested with a stand-in `piper` program in a temporary plugin data folder (`tests/support/offline-voice.mjs`, `tests/mcp-narrate-offline.test.mjs`); one test runs the real engine and skips with its reason unless `ESTUDIO_DADOS` holds a plugin data folder where `instalar.sh voz` ran.
    `tests/mcp-generate-image.test.mjs` does the same for the image tool, with a fake Gemini endpoint (`tests/support/fake-images.mjs`).
+   `tests/mcp-narrate-stretch.test.mjs` narrates a Vídeo's stretches through the server and the CLI together and re-narrates one against a fake provider.
 
 A Narrado Vídeo's script and sources are two files of its folder: `roteiro.md` and `dossie.json` (the Dossiê de fontes; its fields are in the
 [novo-video skill](../plugin/estudio/skills/novo-video/SKILL.md)). `estudio.mjs dossie` checks them, `aprovar-roteiro` moves the Vídeo from Roteiro to Narração,
 and `tests/dossie.test.mjs` drives both with fixture Estúdio folders.
+
+A Narrado Vídeo's Narração is four commands over the `narracao/` folder of its Vídeo folder: `narracao` cuts the approved script into stretches of at most 700 characters (`trecho-001.wav`, `trecho-002.wav`…, one per stretch, written by the server's `narrate`), `montar-narracao` joins them into `narracao.wav` and writes `trechos.json` (each stretch's start, end, text and file fingerprint), `alinhar-narracao` has `transcrever.py` hear the joined file and match it to the script word by word (`alinhamento.json`, `fala/`), and `aprovar-narracao` locks it: it writes `transcricao/palavras.json` and `narracao.json` and moves the Vídeo to Planejamento. Replacing a stretch is narrating its file again and joining again; after the lock every one of them refuses with `narracao-locked`. `tests/narracao.test.mjs` drives the four as processes with a stand-in Python that answers `transcrever.py` with known words.
 
 A Narrado Vídeo's Ideia stage is three commands: `ler-outliers` reads the vidIQ data she pasted (or the rows the Diretor read off her Print) from a file and refuses malformed rows, `conferir-temas` flags topics the channel history already covers, and `escolher-tema` is the topic Gate that moves the Vídeo from Ideia to Pesquisa. `tests/ideia.test.mjs` drives all three as processes; the brainstorm itself is in the [novo-video skill](../plugin/estudio/skills/novo-video/SKILL.md).
 

@@ -29,6 +29,8 @@ import { estado } from './lib/estado.mjs';
 import { atualizarKitVideo, editarKit } from './lib/editar.mjs';
 import { blocoDeCreditos, registrarLicenca } from './lib/licencas.mjs';
 import { escolherMusica, importarMusica } from './lib/musica.mjs';
+import { aprovarNarracao, montarNarracao, narracao } from './lib/narracao.mjs';
+import { alinharNarracao } from './lib/narracao-alinhar.mjs';
 import { conferirNotion, resumoNotion, vincularNotion } from './lib/notion.mjs';
 import { aprovarKit, novoProjeto } from './lib/projeto.mjs';
 import { aprovarPlano, plano } from './lib/plano.mjs';
@@ -90,6 +92,10 @@ const COMMANDS = {
   'escolher-voz': { run: escolherVoz, args: ['"<projeto>"', "'<json>'"] },
   dossie: { run: dossie, args: ['"<projeto>"', '"<vídeo>"'] },
   'aprovar-roteiro': { run: aprovarRoteiro, args: ['"<projeto>"', '"<vídeo>"'] },
+  narracao: { run: narracao, args: ['"<projeto>"', '"<vídeo>"'] },
+  'montar-narracao': { run: montarNarracao, args: ['"<projeto>"', '"<vídeo>"'] },
+  'alinhar-narracao': { run: alinharNarracao, args: ['"<projeto>"', '"<vídeo>"', '"<python>"', '"<modelos>"'] },
+  'aprovar-narracao': { run: aprovarNarracao, args: ['"<projeto>"', '"<vídeo>"'] },
   'registrar-licenca': { run: registrarLicenca, args: ['"<projeto>"', "'<json>'"] },
   'bloco-de-creditos': { run: blocoDeCreditos, args: ['"<projeto>"', '"<vídeo>"'] },
   'importar-musica': { run: importarMusica, args: ['"<projeto>"', "'<json>'"] },

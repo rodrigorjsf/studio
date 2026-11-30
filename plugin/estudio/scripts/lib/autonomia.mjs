@@ -15,10 +15,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { estado, readAutomaticApprovals } from './estado.mjs';
 import { APROVACOES_AUTOMATICAS } from './layout.mjs';
+import { aprovarNarracao } from './narracao.mjs';
 import { aprovarPlano, ETAPAS } from './plano.mjs';
 import { findVideo, registrarVideo } from './video.mjs';
 
-const AUTOMATIC = { baixa: [], média: [], alta: ETAPAS };
+const NARRACAO_GATE = 'narracao';
+const AUTOMATIC = { baixa: [], média: [], alta: [...ETAPAS, NARRACAO_GATE] };
 const NEVER_AUTOMATIC = ['creditos', 'higgsedit', 'precorte', 'kit', 'revisao', 'aprendizados'];
 const GATES = new Set([...Object.values(AUTOMATIC).flat(), ...NEVER_AUTOMATIC]);
 
@@ -34,7 +36,9 @@ export function aprovarAutomatico(folder, projetoNome, videoNome, gate) {
   const { aprovacoes, problem } = readAutomaticApprovals(dir);
   if (problem) return { approved: false, reason: 'invalid-record', projeto, video, message: problem };
 
-  const approval = aprovarPlano(folder, projetoNome, videoNome, gate);
+  const approval = gate === NARRACAO_GATE
+    ? aprovarNarracao(folder, projetoNome, videoNome)
+    : aprovarPlano(folder, projetoNome, videoNome, gate);
   if (!approval.approved) return approval;
   aprovacoes.push({ gate, autonomia, em: new Date().toISOString() });
   fs.writeFileSync(path.join(dir, APROVACOES_AUTOMATICAS), `${JSON.stringify({ aprovacoes }, null, 2)}\n`);

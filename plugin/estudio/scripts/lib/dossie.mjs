@@ -3,6 +3,7 @@ import path from 'node:path';
 import { nfc } from './estado.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { DOSSIE, ROTEIRO } from './layout.mjs';
+import { scriptSentences } from './roteiro.mjs';
 import { isObject, normalizedWords, parseJson } from './valores.mjs';
 import { findVideo, readVideoRecord, registrarVideo } from './video.mjs';
 
@@ -11,7 +12,6 @@ const SOURCE_DATE = /^-?\d{1,4}(-\d{2}(-\d{2})?)?$/;
 const SIZE_TOLERANCE = 0.1;
 const ENCYCLOPEDIA_HOST = /(^|\.)(wikipedia\.org|wikiwand\.com|britannica\.com|encyclopedia\.com|infopedia\.pt|fandom\.com)$|encyclop|enciclop/i;
 const BLOG_HOST = /(^|\.)(blogspot\.[a-z.]+|wordpress\.com|medium\.com|substack\.com|tumblr\.com|blogger\.com|wixsite\.com)$|(^|\.)blog\./i;
-const SENTENCE_BREAK = /(?<=[.!?…]["”»')’]*)\s+/u;
 const TOKEN = /[\p{L}\p{N}][\p{L}\p{N}'’-]*/gu;
 
 const problem = (codigo, mensagem, where = {}) => ({ codigo, ...where, mensagem });
@@ -99,14 +99,6 @@ function claimProblems(claim) {
     }
   }
   return found;
-}
-
-function scriptSentences(text) {
-  return text.split(/\r?\n/)
-    .filter((line) => line.trim() !== '' && !/^\s*#/.test(line))
-    .flatMap((line) => line.split(SENTENCE_BREAK))
-    .map((sentence) => sentence.trim())
-    .filter((sentence) => normalizedWords(sentence).length > 0);
 }
 
 function properNames(sentences) {

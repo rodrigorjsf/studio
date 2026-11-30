@@ -41,7 +41,7 @@ When the Projeto she names has `tipo: "narrado"` in `estado`, the Vídeo starts 
 | `reason: "narrado-has-no-recording"` | A Narrado Vídeo takes no recording. Never pass one. If she wants to edit a recording of hers, that is a Gravado Projeto: offer to create one (`/estudio:novo-projeto`). |
 | `reason: "already-exists"`, `"kit-not-approved"`, `"invalid-name"` | As in section 2. |
 
-A Narrado Vídeo moves Ideia → Pesquisa → Roteiro → Narração → Planejamento, and from Planejamento on as any Vídeo does. Record each move with `registrar-video "." "<projeto>" "<nome do vídeo>" '{"status": "Pesquisa"}'`; the command refuses `Briefing` for a Narrado Vídeo and `Ideia`, `Pesquisa`, `Roteiro` and `Narração` for a Gravado one. A Narrado Vídeo waits for her at `Ideia`, and at the other new Status only while a Gate is open (`registrar-video` with `{"gate": "aberto"}`). The work of `Ideia` is [below](#ideia-the-outliers-and-the-topic) and that of `Pesquisa` and `Roteiro` [after it](#pesquisa-and-roteiro-the-dossiê-and-the-script); the work of `Narração` is not part of this skill yet: say where the Vídeo stands and do not improvise that stage.
+A Narrado Vídeo moves Ideia → Pesquisa → Roteiro → Narração → Planejamento, and from Planejamento on as any Vídeo does. Record each move with `registrar-video "." "<projeto>" "<nome do vídeo>" '{"status": "Pesquisa"}'`; the command refuses `Briefing` for a Narrado Vídeo and `Ideia`, `Pesquisa`, `Roteiro` and `Narração` for a Gravado one. A Narrado Vídeo waits for her at `Ideia`, and at the other new Status only while a Gate is open (`registrar-video` with `{"gate": "aberto"}`). The work of `Ideia` is [below](#ideia-the-outliers-and-the-topic) and that of `Pesquisa` and `Roteiro` [after it](#pesquisa-and-roteiro-the-dossiê-and-the-script); that of `Narração` [after the script](#narração-narrate-listen-fix-a-stretch-lock).
 
 Everything written for her recording does not apply to a Narrado Vídeo: the Original, the Master, the ingest, the Prints, the Pré-corte and the Zona do rosto. `precorte`, `pausas` and `zona-do-rosto` refuse it with `reason: "narrado-has-no-recording"`.
 
@@ -148,12 +148,74 @@ A source's `url` is an `http` or `https` address, `editora` is its publisher, `d
 
    | Result | What to do |
    |---|---|
-   | `approved: true` | The Vídeo moved to `Narração`, the Gate is closed and counted, and the Dossiê carries its `aprovadoEm`. Tell her in one line. The narration stage is not part of this skill yet: say where the Vídeo stands and do not improvise it. |
+   | `approved: true` | The Vídeo moved to `Narração`, the Gate is closed and counted, and the Dossiê carries its `aprovadoEm`. Tell her in one line, then go on to [the Narração](#narração-narrate-listen-fix-a-stretch-lock). |
    | `reason: "not-ready"` | The Dossiê or the script broke a rule; `problemas` lists each. Fix them and judge again. |
    | `reason: "not-roteiro"` | The Vídeo is not in `Roteiro`; `status` says where it is. |
    | `reason: "no-dossie"`, `"invalid-dossie"`, `"not-narrado"` | There is no Dossiê, its file is not valid (`message` says why), or the Vídeo is not of a Narrado Projeto. |
 
    When she asks for changes instead, edit the script and the Dossiê, run `dossie`, send it to the Verificador again and hold the Gate again.
+
+### Narração: narrate, listen, fix a stretch, lock
+
+The approved script becomes the Vídeo's **Narração**: the script read by the Kit's voice through the studio's local server, which she listens to before it locks. Once locked it is never cut, reordered or regenerated, and its word timings are the **Palavras-gatilho** of every insert. You run the stage; she is its Crítico, by ear. Work with `<estudio>` the absolute path of her Estúdio folder, and `<pasta>` = `<estudio>/projetos/<projeto>/videos/<nome do vídeo>/narracao`.
+
+**1. The stretches.** Run:
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" narracao "." "<projeto>" "<nome do vídeo>"
+```
+
+It cuts the approved `roteiro.md` into **stretches** (`trechos`), at sentence boundaries and never across a paragraph, each of at most 700 characters, creates `narracao/` and says which are narrated. `voz` is the Kit's voice (`provedor`, `voz`, `estilo`); `trechos` lists `id`, `arquivo` and, for a stretch not narrated yet, its exact `texto`; `pendentes` counts them; `montada` and `alinhada` say whether the joined narration and its alignment are current for the files as they are; `travada` is the lock, when there is one.
+
+| Result | What to do |
+|---|---|
+| `checked: true` | Go on. |
+| `reason: "not-narracao"` | The Vídeo is not in `Narração` (`status` says where it is) and has no lock. |
+| `reason: "no-voice"` | The Kit holds no voice: run the voice step of [novo-projeto](../novo-projeto/SKILL.md#the-channels-voice-narrado-only) (`escolher-voz`), then come back. |
+| `reason: "no-roteiro"`, `"empty-roteiro"`, `"not-narrado"` | There is no script to narrate, or the Vídeo is not of a Narrado Projeto. |
+
+**2. Narrate each pending stretch.** One `narrate` call per stretch (the tool `mcp__plugin_estudio_services__narrate`), in order, with `provider` = `voz.provedor`, `voice` = `voz.voz`, `style` = `voz.estilo` (only when it is not empty), `folder` = `<pasta>`, `fileName` = the file name of its `arquivo` (`trecho-001.wav`) and `text` = its `texto`, **word for word**: the script was approved and a changed word is a changed fact. A call that fails stops nothing already made: the files that exist stay, and `pendentes` says where to resume. The refusals are the ones of [the voice audition](../novo-projeto/SKILL.md#the-channels-voice-narrado-only): `missing` (no key: send her to the key step), `limited` (wait a few minutes), `rejected`, `unreachable`, `unexpected`.
+
+Each success answers with `cost.usd`. The voice is paid before the Plano, so record every call, a new take of a stretch included, in the Vídeo's ledger:
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" gastar-custo "." "<projeto>" "<nome do vídeo>" '{"categoria":"voz","servico":"<provedor>","usd":<cost.usd>,"arquivo":"narracao/trecho-001.wav"}'
+```
+
+When it refuses with `over-video-ceiling` or `over-monthly-ceiling` (the Kit's ceilings), stop narrating, tell her in one sentence what the ceiling is and what was spent, and offer to raise it with `/estudio:editar-projeto`.
+
+**3. Join and check.** With no stretch pending:
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" montar-narracao "." "<projeto>" "<nome do vídeo>"
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" alinhar-narracao "." "<projeto>" "<nome do vídeo>" "<python>" "<modelos>"
+```
+
+`montar-narracao` joins the stretches in order, with no gap or click, into `narracao/narracao.wav` and writes `narracao/trechos.json`: where each stretch starts and ends in seconds, with its text and a fingerprint of its file. It refuses with `missing-trechos` (`ausentes` lists them), `unreadable-audio` (`arquivo`) or `mixed-sample-rates`. `alinhar-narracao` has the speech model listen to the whole narration and match it, word by word, to the script; each script word gets the time the model heard it, and a word the model never heard (a number, a name) is placed between its neighbours and marked `estimada`. It refuses with `not-assembled` or `stale-assembly` (a stretch changed after the joining: join again) and with `speech-model-missing` (offer [the preparation question](../estudio/SKILL.md#the-preparation-question); the Narração cannot lock without it).
+
+`pronto: false` means the voice skipped words or read something else: `problemas` names the stretch (`trecho`). Narrate that stretch again (step 2), join and align again; after three tries in a row on the same stretch, tell her in one sentence and ask whether to try another voice. `diferencas` lists the words the model heard differently, with the stretch: the model often mishears a proper name or a number the voice said correctly, so they are what she should listen for, not proof of an error.
+
+**4. Her Gate: she listens.** Open it with `registrar-video` and `{"gate": "aberto"}`. Tell her to open `projetos/<projeto>/videos/<nome do vídeo>/narracao/narracao.wav`, how long it is, and the `diferencas` to listen for. She decides:
+
+- **Approve.** Go to step 5.
+- **Fix a stretch.** She names it by what is said or by the time. Find it in `narracao/trechos.json` (`inicio`, `fim`, `texto`). Narrate that one stretch again (step 2, same file name: the new take replaces the old one, and no other stretch is touched or paid for). For a mispronounced name, put in `text` the same words with the spelling that makes the voice say them right (the name with an accent, a hyphen or its sounds written out), and nothing else changed. Join, align, tell her which stretch changed and hold the Gate again.
+
+**5. The lock.** When she approves:
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" aprovar-narracao "." "<projeto>" "<nome do vídeo>"
+```
+
+| Result | What to do |
+|---|---|
+| `approved: true` | The Narração is locked: the Vídeo moved to `Planejamento`, the Gate is closed and counted, `transcricao/palavras.json` holds the word timings (`{w, s, e}`, seconds on the Narração's clock, a word placed by estimate carries `estimada: true`) and `narracao/narracao.json` records the file's fingerprint, its duration and the voice. Tell her in one line. The Plano of a Narrado Vídeo is not part of this skill: say where the Vídeo stands. |
+| `reason: "not-aligned"`, `"stale-alignment"`, `"not-assembled"`, `"stale-assembly"` | Join and align again (step 3). |
+| `reason: "not-ready"` | The alignment has problems (`problemas`): narrate the stretch they name again. |
+| `reason: "narracao-locked"` | It is locked already (`aprovadoEm`). |
+
+After the lock nothing changes the Narração: `montar-narracao`, `alinhar-narracao` and `aprovar-narracao` refuse with `narracao-locked`, and `narracao` reports `travada.intacta: false` if the file itself was touched, which you tell her at once. A later voice change in the Kit never reaches a Vídeo already narrated.
+
+**With Autonomia alta** this Gate is not hers: skip the listening stop and, once the alignment is `pronto`, run `aprovar-automatico "." "<projeto>" "<nome do vídeo>" "narracao"`. It records the approval in `aprovacoes-automaticas.json` and counts it, and you tell her in one line that you approved it for her and where `narracao.wav` is, so she can still listen. With any other Autonomia she listens first.
 
 ### Free-licence media, the Registro de licenças and the music folder
 
