@@ -179,6 +179,8 @@ Every third-party image, footage, map, sound effect or music track a Narrado Ví
 | `reason: "non-commercial-licence"`, `"hotlink-only-licence"` | The licence does not allow the asset on a channel that earns money, or lets it only be linked. Nothing was recorded: do not use it, search the next source. |
 | `reason: "invalid-request"` | `message` names the field to fix. |
 | `reason: "asset-not-found"`, `"unknown-video"` | The file is not inside the Projeto folder, or a placement names a Vídeo the Projeto does not have. |
+| `reason: "music-outside-folder"` | A track (`tipo` `musica`) is recorded only inside the Projeto's music folder: move the file into the folder `pasta` names (or import it with `importar-musica`), then record it with that path. |
+| `reason: "not-audio"` | A track must be an audio file: record only the audio file of the track, never its page or an image. |
 | `reason: "record-differs"`, `"already-recorded"` | The same file was recorded with other facts (`campo` says which), or with the same placements. |
 | `reason: "invalid-registro"`, `"not-narrado"`, `"unknown-projeto"`, `"kit-unusable"` | The register file is not valid (`message` says why), or the Projeto is not a Narrado Projeto with a usable Kit. |
 
