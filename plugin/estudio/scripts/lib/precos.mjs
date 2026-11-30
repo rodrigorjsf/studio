@@ -1,9 +1,8 @@
 import { PRICE_DATE } from '../../mcp/prices.mjs';
 import { isStale } from './plataforma.mjs';
+import { nowOf } from './valores.mjs';
 
 export const PRICE_STALE_AFTER_MONTHS = 3;
-
-export const nowOf = () => new Date(process.env.ESTUDIO_NOW ?? Date.now());
 
 export function priceTableState(now = nowOf()) {
   const desatualizada = isStale(PRICE_DATE, now, PRICE_STALE_AFTER_MONTHS);

@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { nowOf } from './valores.mjs';
 
 // The reference file, relative to the plugin root (the `scripts/lib` folder is two levels down).
 export const PLATFORM_REFERENCE = 'skills/estudio/references/platform-rules.md';
@@ -64,7 +65,7 @@ export function isStale(newest, now, months = STALE_AFTER_MONTHS) {
 // The reference's state for `estado`: {presente, maisRecente, desatualizada}. The clock is
 // `now`; ESTUDIO_NOW (an ISO date) stands in for it so a test can put today on either side of
 // the line.
-export function platformReferenceState(file = platformReferenceFile(), now = new Date(process.env.ESTUDIO_NOW ?? Date.now())) {
+export function platformReferenceState(file = platformReferenceFile(), now = nowOf()) {
   if (!fs.existsSync(file)) return { presente: false, maisRecente: null, desatualizada: true };
   const maisRecente = newestSourced(platformRules(fs.readFileSync(file, 'utf8')));
   return { presente: true, maisRecente, desatualizada: isStale(maisRecente, now) };
