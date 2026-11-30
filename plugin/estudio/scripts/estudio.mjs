@@ -33,7 +33,7 @@ import { revisarTexto } from './lib/revisar-texto.mjs';
 import { rascunhoIssue } from './lib/rascunho-issue.mjs';
 import { abrirRevisao, decidirRevisao, novaVersao } from './lib/revisao.mjs';
 import { textoDoPost } from './lib/texto-do-post.mjs';
-import { novoVideo, registrarVideo, zonaDoRosto } from './lib/video.mjs';
+import { novoVideo, recordingFits, registrarVideo, zonaDoRosto } from './lib/video.mjs';
 
 // Each subcommand with the arguments it takes after the Estúdio folder.
 const COMMANDS = {
@@ -43,7 +43,7 @@ const COMMANDS = {
   'aprovar-kit': { run: aprovarKit, args: ['"<projeto>"'] },
   'editar-kit': { run: editarKit, args: ['"<projeto>"', "'<json>'"] },
   'atualizar-kit-video': { run: atualizarKitVideo, args: ['"<projeto>"', '"<vídeo>"'] },
-  'novo-video': { run: novoVideo, args: ['"<projeto>"', '"<vídeo>"', '"<gravação>"'] },
+  'novo-video': { run: novoVideo, args: ['"<projeto>"', '"<vídeo>"'], optional: ['"<gravação>"'], accepts: recordingFits },
   'registrar-video': { run: registrarVideo, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'zona-do-rosto': { run: zonaDoRosto, args: ['"<projeto>"', '"<vídeo>"'] },
   plano: { run: plano, args: ['"<projeto>"', '"<vídeo>"'] },
@@ -82,7 +82,9 @@ const usage = Object.entries(COMMANDS)
 const [command, folder, ...args] = process.argv.slice(2);
 const entry = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : null;
 const maxArgs = entry ? entry.args.length + (entry.optional?.length ?? 0) : 0;
-if (!entry || !folder || args.length < entry.args.length || args.length > maxArgs) usageError(`usage: estudio.mjs ${usage}`);
+const usageText = `usage: estudio.mjs ${usage}`;
+if (!entry || !folder || args.length < entry.args.length || args.length > maxArgs) usageError(usageText);
 const target = path.resolve(folder);
 if (!fs.statSync(target, { throwIfNoEntry: false })?.isDirectory()) usageError(`not a folder: ${target}`);
+if (entry.accepts && !entry.accepts(target, ...args)) usageError(usageText);
 process.stdout.write(`${JSON.stringify(entry.run(target, ...args), null, 2)}\n`);
