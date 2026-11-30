@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "fontes": [
-    { "id": "pexels", "nome": "Pexels", "hosts": ["api.pexels.com", "images.pexels.com"] },
+    { "id": "pexels", "nome": "Pexels", "hosts": ["api.pexels.com", "images.pexels.com", "videos.pexels.com"] },
     { "id": "pixabay", "nome": "Pixabay", "hosts": ["pixabay.com", "cdn.pixabay.com"] },
     { "id": "nasa", "nome": "NASA Image and Video Library", "hosts": ["images-api.nasa.gov", "images-assets.nasa.gov"] },
     { "id": "wikimedia-commons", "nome": "Wikimedia Commons", "hosts": ["commons.wikimedia.org", "upload.wikimedia.org"] },

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { nfc } from './estado.mjs';
 import {
-  MEDIA_CATALOGUE, MOODS, isAudioFile, moodKey, openProjeto, parseEntryRequest, recordedReport, saveRegistro, settle, sha256Of,
+  MEDIA_CATALOGUE, MOOD_SEARCH_TERMS, isAudioFile, moodKey, openProjeto, parseEntryRequest, recordAsset, recordedReport, saveRegistro, sha256Of,
 } from './licencas.mjs';
 
 export function importarMusica(folder, projetoNome, requestText) {
@@ -19,11 +19,11 @@ export function importarMusica(folder, projetoNome, requestText) {
   const destination = path.join(dir, ...arquivo.split('/'));
   const present = fs.existsSync(destination);
   if (present && sha256Of(destination) !== hash) return { imported: false, reason: 'name-taken', projeto, arquivo };
-  const settled = settle(folder, projetoNome, context, { ...request, arquivo }, hash);
-  if (settled.refusal) return { imported: false, ...settled.refusal };
+  const recording = recordAsset(context, { ...request, arquivo }, hash);
+  if (recording.refusal) return { imported: false, ...recording.refusal };
   if (!present) fs.copyFileSync(source, destination, fs.constants.COPYFILE_EXCL);
-  saveRegistro(dir, settled.entradas);
-  return { imported: true, ...recordedReport(projeto, settled), copied: !present };
+  saveRegistro(dir, recording.entradas);
+  return { imported: true, ...recordedReport(projeto, recording), copied: !present };
 }
 
 function trackState(dir, entry) {
@@ -48,7 +48,7 @@ export function escolherMusica(folder, projetoNome, humorText) {
   if (context.refusal) return { picked: false, ...context.refusal };
   const { projeto, dir, entradas, musicFolder } = context;
   const humor = moodKey(humorText);
-  if (!Object.hasOwn(MOODS, humor)) return { picked: false, reason: 'unknown-humor', projeto, humor: humorText, humores: Object.keys(MOODS) };
+  if (!Object.hasOwn(MOOD_SEARCH_TERMS, humor)) return { picked: false, reason: 'unknown-humor', projeto, humor: humorText, humores: Object.keys(MOOD_SEARCH_TERMS) };
   const states = entradas
     .filter((entry) => entry.tipo === 'musica' && entry.humores.includes(humor))
     .map((entry) => ({ entry, state: trackState(dir, entry) }));
@@ -63,7 +63,7 @@ export function escolherMusica(folder, projetoNome, humorText) {
       picked: true, projeto, humor, faixa: { id, arquivo, humores, credito }, candidatas: usable.map((entry) => entry.id), ...report,
     };
   }
-  const termoDeBusca = MOODS[humor];
+  const termoDeBusca = MOOD_SEARCH_TERMS[humor];
   return {
     picked: false,
     reason: 'no-track-for-mood',

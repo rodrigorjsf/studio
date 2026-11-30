@@ -14,7 +14,7 @@ const CATALOGUE_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 
 export const MEDIA_CATALOGUE = JSON.parse(fs.readFileSync(CATALOGUE_FILE, 'utf8'));
 export const MEDIA_KINDS = ['imagem', 'video', 'musica', 'efeito', 'mapa'];
-export const MOODS = MEDIA_CATALOGUE.musica.humores;
+export const MOOD_SEARCH_TERMS = MEDIA_CATALOGUE.musica.humores;
 export const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.opus', '.flac'];
 
 const OTHER_SOURCE = 'outra';
@@ -24,9 +24,8 @@ const ENTRY_FIELDS = [
   'arquivo', 'tipo', 'fonte', 'urls', 'licenca', 'urlDaLicenca', 'textoDaLicenca', 'credito',
   'usoComercial', 'somenteHotlink', 'modificado', 'colocacoes', 'humores',
 ];
-const RECORDED_FACTS = [
-  'arquivo', 'tipo', 'fonte', 'urls', 'licenca', 'urlDaLicenca', 'textoDaLicenca', 'credito', 'usoComercial', 'modificado', 'humores',
-];
+const NOT_RECORDED_AS_GIVEN = ['somenteHotlink', 'colocacoes'];
+const RECORDED_FACTS = ENTRY_FIELDS.filter((field) => !NOT_RECORDED_AS_GIVEN.includes(field));
 const NON_COMMERCIAL_LICENCE = /(?<![a-z])nc(?![a-z])|non[\s-]?commercial|n[aã]o[\s-]?comercial/i;
 
 export const moodKey = (text) => normalizedWords(String(text)).join('-');
@@ -58,9 +57,9 @@ function placementProblem(placements) {
 function moodsProblem(request) {
   if (request.tipo !== 'musica') return 'humores' in request ? 'humores is only for a track of music' : null;
   const moods = request.humores;
-  if (!Array.isArray(moods) || moods.length === 0) return `humores must list at least one mood of: ${Object.keys(MOODS).join(', ')}`;
-  const unknown = moods.find((mood) => !Object.hasOwn(MOODS, moodKey(mood)));
-  return unknown === undefined ? null : `humores holds "${unknown}", which is not a mood of: ${Object.keys(MOODS).join(', ')}`;
+  if (!Array.isArray(moods) || moods.length === 0) return `humores must list at least one mood of: ${Object.keys(MOOD_SEARCH_TERMS).join(', ')}`;
+  const unknown = moods.find((mood) => !Object.hasOwn(MOOD_SEARCH_TERMS, moodKey(mood)));
+  return unknown === undefined ? null : `humores holds "${unknown}", which is not a mood of: ${Object.keys(MOOD_SEARCH_TERMS).join(', ')}`;
 }
 
 function shapeProblem(request) {
@@ -89,13 +88,13 @@ function licenceRefusal(request) {
   return null;
 }
 
-export function parseEntryRequest(requestText, fixed = {}) {
+export function parseEntryRequest(requestText, decidedByCommand = {}) {
   const { value, problem } = parseJsonObject(requestText, ENTRY_FIELDS.join(', '));
   const invalid = (message) => ({ refusal: { reason: 'invalid-request', message } });
   if (problem) return invalid(problem);
-  const decided = Object.keys(fixed).find((key) => key in value);
+  const decided = Object.keys(decidedByCommand).find((key) => key in value);
   if (decided) return invalid(`${decided} is decided by the command and cannot be given`);
-  const request = { ...value, ...fixed };
+  const request = { ...value, ...decidedByCommand };
   const unknown = Object.keys(request).find((key) => !ENTRY_FIELDS.includes(key));
   if (unknown) return invalid(`${unknown} is not a field of an entry (${ENTRY_FIELDS.join(', ')})`);
   const message = shapeProblem(request);
@@ -142,7 +141,7 @@ export function openProjeto(folder, projetoNome) {
   if (refusal) return { refusal };
   const { entradas, problem } = readRegistro(dir);
   if (problem) return { refusal: { reason: 'invalid-registro', projeto: projeto.id, message: problem } };
-  return { projeto: projeto.id, dir, entradas, musicFolder: readJson(path.join(dir, KIT))?.canal?.pastaDeMusica };
+  return { folder, projetoNome, projeto: projeto.id, dir, entradas, musicFolder: readJson(path.join(dir, KIT))?.canal?.pastaDeMusica };
 }
 
 export function isRegularFileInside(dir, relative) {
@@ -153,7 +152,7 @@ export function isRegularFileInside(dir, relative) {
 
 const nextId = (entradas) => `L${String(1 + Math.max(0, ...entradas.map((entry) => Number(entry.id.slice(1)) || 0))).padStart(3, '0')}`;
 
-function placementsOf(folder, projetoNome, projeto, placements) {
+function placementsOf({ folder, projetoNome, projeto }, placements) {
   const named = [];
   for (const { video, onde } of placements) {
     const found = findVideo(folder, projetoNome, video);
@@ -163,31 +162,21 @@ function placementsOf(folder, projetoNome, projeto, placements) {
   return { named };
 }
 
-export function settle(folder, projetoNome, context, request, hash) {
+export function recordAsset(context, request, hash) {
   const { projeto, entradas, musicFolder } = context;
   if (request.tipo === 'musica') {
     if (path.posix.dirname(request.arquivo) !== musicFolder) return { refusal: { reason: 'music-outside-folder', projeto, arquivo: request.arquivo, pasta: musicFolder } };
     if (!isAudioFile(request.arquivo)) return { refusal: { reason: 'not-audio', projeto, arquivo: request.arquivo } };
   }
-  const { named, refusal } = placementsOf(folder, projetoNome, projeto, request.colocacoes);
+  const { named, refusal } = placementsOf(context, request.colocacoes);
   if (refusal) return { refusal };
   const existing = entradas.find((entry) => entry.hash === hash);
   if (!existing) {
     const entry = {
       id: nextId(entradas),
-      arquivo: request.arquivo,
       hash,
-      tipo: request.tipo,
-      fonte: request.fonte,
-      urls: request.urls,
-      licenca: request.licenca,
-      urlDaLicenca: request.urlDaLicenca,
-      textoDaLicenca: request.textoDaLicenca,
-      credito: request.credito,
-      usoComercial: request.usoComercial,
-      modificado: request.modificado,
+      ...Object.fromEntries(RECORDED_FACTS.filter((field) => request[field] !== undefined).map((field) => [field, request[field]])),
       colocacoes: named,
-      ...(request.tipo === 'musica' && { humores: request.humores }),
       registradoEm: new Date().toISOString(),
     };
     return { entry, entradas: [...entradas, entry], updated: false };
@@ -214,10 +203,10 @@ export function registrarLicenca(folder, projetoNome, requestText) {
   if (!isRegularFileInside(context.dir, request.arquivo)) {
     return { recorded: false, reason: 'asset-not-found', projeto: context.projeto, arquivo: request.arquivo, message: 'arquivo must be a file inside the Projeto folder, written from it' };
   }
-  const settled = settle(folder, projetoNome, context, request, sha256Of(path.join(context.dir, ...request.arquivo.split('/'))));
-  if (settled.refusal) return { recorded: false, ...settled.refusal };
-  saveRegistro(context.dir, settled.entradas);
-  return { recorded: true, ...recordedReport(context.projeto, settled) };
+  const recording = recordAsset(context, request, sha256Of(path.join(context.dir, ...request.arquivo.split('/'))));
+  if (recording.refusal) return { recorded: false, ...recording.refusal };
+  saveRegistro(context.dir, recording.entradas);
+  return { recorded: true, ...recordedReport(context.projeto, recording) };
 }
 
 const creditLine = ({ credito, urlDaLicenca, modificado }) => [credito, urlDaLicenca, modificado ? '(modificado)' : null].filter(Boolean).join(' ');
