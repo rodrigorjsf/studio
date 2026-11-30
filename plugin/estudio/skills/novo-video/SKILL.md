@@ -1,6 +1,6 @@
 ---
 name: novo-video
-description: Starts a new Vídeo in the Criadora's Estúdio, from her recording in a Gravado Projeto, or with no recording in a Narrado Projeto (it starts at Ideia). For a recording, stores the Original untouched, runs the short Vídeo briefing in Brazilian Portuguese (only what the Kit de marca does not answer, plus the Nível), has the Assistente de edição transcribe the video and measure the Zona do rosto, names the Prints that would help, and offers the optional Pré-corte when the recording looks untrimmed. Use when she types /estudio:novo-video, brings a new recording ("gravei um vídeo novo", "quero editar esse vídeo"), when `estado` says `novo-video`, or to resume a Vídeo still in `Briefing`; in a Narrado Projeto, when she wants a new Vídeo for the channel, or to resume one in Pesquisa or Roteiro (its Dossiê de fontes, its script and the Verificador de fatos).
+description: Starts a new Vídeo in the Criadora's Estúdio, from her recording in a Gravado Projeto, or with no recording in a Narrado Projeto (it starts at Ideia). For a recording, stores the Original untouched, runs the short Vídeo briefing in Brazilian Portuguese (only what the Kit de marca does not answer, plus the Nível), has the Assistente de edição transcribe the video and measure the Zona do rosto, names the Prints that would help, and offers the optional Pré-corte when the recording looks untrimmed. Use when she types /estudio:novo-video, brings a new recording ("gravei um vídeo novo", "quero editar esse vídeo"), when `estado` says `novo-video`, or to resume a Vídeo still in `Briefing`; in a Narrado Projeto, when she wants a new Vídeo for the channel, or to resume one in Ideia (her vidIQ outliers, the brainstorm and the topic Gate), Pesquisa or Roteiro (its Dossiê de fontes, its script and the Verificador de fatos).
 model: claude-opus-5-5
 effort: medium
 ---
@@ -41,9 +41,59 @@ When the Projeto she names has `tipo: "narrado"` in `estado`, the Vídeo starts 
 | `reason: "narrado-has-no-recording"` | A Narrado Vídeo takes no recording. Never pass one. If she wants to edit a recording of hers, that is a Gravado Projeto: offer to create one (`/estudio:novo-projeto`). |
 | `reason: "already-exists"`, `"kit-not-approved"`, `"invalid-name"` | As in section 2. |
 
-A Narrado Vídeo moves Ideia → Pesquisa → Roteiro → Narração → Planejamento, and from Planejamento on as any Vídeo does. Record each move with `registrar-video "." "<projeto>" "<nome do vídeo>" '{"status": "Pesquisa"}'`; the command refuses `Briefing` for a Narrado Vídeo and `Ideia`, `Pesquisa`, `Roteiro` and `Narração` for a Gravado one. A Narrado Vídeo waits for her at `Ideia`, and at the other new Status only while a Gate is open (`registrar-video` with `{"gate": "aberto"}`). The work of `Pesquisa` and `Roteiro` is [below](#pesquisa-and-roteiro-the-dossiê-and-the-script); the work of `Ideia` (the brainstorm) and of `Narração` is not part of this skill yet: say where the Vídeo stands and do not improvise those stages.
+A Narrado Vídeo moves Ideia → Pesquisa → Roteiro → Narração → Planejamento, and from Planejamento on as any Vídeo does. Record each move with `registrar-video "." "<projeto>" "<nome do vídeo>" '{"status": "Pesquisa"}'`; the command refuses `Briefing` for a Narrado Vídeo and `Ideia`, `Pesquisa`, `Roteiro` and `Narração` for a Gravado one. A Narrado Vídeo waits for her at `Ideia`, and at the other new Status only while a Gate is open (`registrar-video` with `{"gate": "aberto"}`). The work of `Ideia` is [below](#ideia-the-outliers-and-the-topic) and that of `Pesquisa` and `Roteiro` [after it](#pesquisa-and-roteiro-the-dossiê-and-the-script); the work of `Narração` is not part of this skill yet: say where the Vídeo stands and do not improvise that stage.
 
 Everything written for her recording does not apply to a Narrado Vídeo: the Original, the Master, the ingest, the Prints, the Pré-corte and the Zona do rosto. `precorte`, `pausas` and `zona-do-rosto` refuse it with `reason: "narrado-has-no-recording"`.
+
+### Ideia: the outliers and the topic
+
+The Vídeo starts here, at `Ideia`, and leaves it only when she chooses a topic at a Gate. You brainstorm the topics: you are the **Autor** of the shortlist. She decides. Her channel's niche, sub-niche and language are the Kit's `canal.nicho`, `canal.subnicho` and `canal.idioma`; the channel's history is what `historico` returns for the Projeto (every Vídeo with its `tema`, `foco`, `fontes` and `status`).
+
+1. **Ask for the outliers.** Ask her, in one question, for what vidIQ shows her as outliers in her niche: a **Print** of its outlier screen (she drags the image into the chat), or the data pasted as text or CSV. "Não tenho" is an answer: go on to step 4 with the niche and the history alone, and say in one line that the suggestions then rest on no outlier.
+2. **Write what you read.** Save the data as a text file in the Vídeo folder, `projetos/<projeto>/videos/<nome do vídeo>/outliers.txt` (`outliers.csv` for a CSV she pasted as it is).
+   - From a **Print**, look at the image yourself and write one line per video, `título | canal | visualizações | multiplicador | idade`: the title and channel as printed, the views as printed (`1.2M`, `850K`, `1.234.567`), the multiplier as printed (`16.5x`) and the age as printed (`3 months ago`, `há 5 meses`). A cell you cannot read stays empty: never guess a number, because the command refuses a row with an empty cell and she sees it.
+   - From **pasted text**, keep one video per line with `|`, a tab or `;` between the five fields in that order, rewriting her paste into that shape when it came in another one without changing any word or number. A **CSV** keeps its header: the columns are found by name, in English or Portuguese (`Title`, `Channel`, `Views`, `Outlier Score`, `Published` or `Título`, `Canal`, `Visualizações`, `Multiplicador`, `Idade`), and other columns are ignored.
+3. **Read it and confirm it with her.** Run:
+
+   ```bash
+   "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" ler-outliers "." "<full path of the file>"
+   ```
+
+   | Result | What to do |
+   |---|---|
+   | `read: true` | `outliers` holds each video read (`titulo`, `canal`, `visualizacoes`, `multiplicador`, `idade`, `idadeDias`, and its `linha` in the file) and `recusadas` each row it refused (`linha`, `motivo`, `mensagem`, `texto`). |
+   | `reason: "no-outliers"` | Nothing valid was read: `recusadas` says why for each row. Fix the file from her data and run again. |
+   | `reason: "missing-columns"` | The CSV header lacks a column (`faltam`). Ask her for the data again or add the column from what she gave. |
+   | `reason: "file-not-found"` | The path is wrong: fix it. |
+
+   Show her what was read before anything is used, in a plain pt-BR table: title, channel, views, multiplier and age of each video (the age as she sees it in vidIQ), and below it each refused row with its text and the reason in plain words ("a linha 4 não tem número de visualizações"). When she gave a Print, say so: "Li isto do seu print". Ask one question, with the options "está certo", "corrigir" (she says what is wrong, or sends a sharper Print) and "usar sem os dados". Count it with `registrar-video` and `{"somar": {"perguntas": 1}}`. On "corrigir", fix the file, run `ler-outliers` again and show the result again. Only what she confirmed feeds the brainstorm; a refused row never does, unless she gives it corrected.
+4. **Brainstorm the topics.** Propose five to eight topics that cross what the outliers show works (the subjects and angles of the videos with the highest multipliers, in the niche) with the channel: its niche and sub-niche, its template and its history. Take a subject and an angle from an outlier, never its title, its script or its transcript (a reference video's text is never script text). Each topic has:
+   - `tema`: the topic in one line, `foco`: its angle in one line;
+   - why it is on the list: the outlier or outliers it learns from, with their multipliers (or "sem outlier" when she gave none);
+   - **sources**: at least two different web addresses, each with its title and publisher, found with web search and opened with a page fetch to confirm they cover the topic. Look for primary sources first. An encyclopedia or a blog only points to sources, so it does not count.
+
+   A topic you cannot back with at least two sources opened and read is dropped from the list, and so is a topic too thin for a script of the template's length: she never starts a Vídeo that cannot pass the fact check.
+5. **Never repeat a covered topic.** Run the shortlist through the history:
+
+   ```bash
+   "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" conferir-temas "." "<projeto>" '["<tema 1>", "<tema 2>"]'
+   ```
+
+   `temas` lists each topic with `repetido` and, when true, `em`: the Vídeos that already cover it (`video`, `status`, `tema`, `foco`). It catches a topic whose words are within an earlier one or the reverse, accents and small words aside; it cannot catch the same story told in other words, so read `historico` yourself and drop a topic that is one the channel already told. Drop each repeated topic from the shortlist and replace it, unless she asks for it.
+6. **The Gate.** Open it with `registrar-video` and `{"gate": "aberto"}`, so `estado` shows her waiting, and show her the shortlist in pt-BR: for each topic its `tema`, its `foco`, the outlier that inspired it and its sources with their addresses. Ask her to choose one (`AskUserQuestion` when available, otherwise text), your recommendation first, and count the question. This Gate is never approved on her behalf, whatever her Autonomia. When she chooses, run, with the sources as one line each (`<title>, <publisher>, <address>`):
+
+   ```bash
+   "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" escolher-tema "." "<projeto>" "<nome do vídeo>" '{"tema": "<tema>", "foco": "<foco>", "fontes": ["<fonte 1>", "<fonte 2>"]}'
+   ```
+
+   | Result | What to do |
+   |---|---|
+   | `chosen: true` | The Vídeo moved to `Pesquisa`, the Gate is closed and counted, and the topic, its angle and its sources are in the channel's history. Tell her in one line and go on with Pesquisa below. |
+   | `reason: "topic-covered"` | `repetidos` lists the Vídeos that cover it. Tell her which and ask whether she wants it anyway; only when she says yes, run it again with `"mesmoAssim": true` in the JSON. |
+   | `reason: "not-documented"` | The topic has fewer than two different sources with a web address. Add sources you opened, or drop the topic. |
+   | `reason: "not-ideia"`, `"invalid-input"`, `"unknown-video"` | The Vídeo is not in `Ideia` (`status` says where it is), the JSON broke a rule (`message` says which) or the Vídeo does not exist. |
+
+   When none of the topics pleases her, ask what she would change, brainstorm again from step 4 and hold the Gate again.
 
 ### Pesquisa and Roteiro: the Dossiê and the script
 

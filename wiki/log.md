@@ -191,3 +191,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | Dossiê de fontes, the Verificador de fatos and the script Gate
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [entities/studio-personas](entities/studio-personas.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/dossie.mjs`, `plugin/estudio/agents/verificador-de-fatos.md`, `scripts/check-plugin.mjs`, `tests/dossie.test.mjs`, `tests/plugin-structure.test.mjs`.
+
+## [2026-11-30] update | Ideia: vidIQ outliers, brainstorm with sources and the topic Gate
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/outliers.mjs`, `plugin/estudio/scripts/lib/tema.mjs`, `plugin/estudio/skills/novo-video/SKILL.md`, `tests/ideia.test.mjs`.

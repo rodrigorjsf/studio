@@ -78,7 +78,7 @@ A usage test only means something when the plugin is really loaded and the sessi
 
 ## Test seams (spec #1, Testing Decisions)
 
-1. **The deterministic CLI** (`plugin/estudio/scripts/estudio.mjs`: `estado`, `qc`, `precorte`, `caderno`, `rascunho-issue`, `texto-do-post`, `revisar-texto`, `dissecar` / `concluir-dissecacao`, `escolher-voz`, `dossie` and
+1. **The deterministic CLI** (`plugin/estudio/scripts/estudio.mjs`: `estado`, `qc`, `precorte`, `caderno`, `rascunho-issue`, `texto-do-post`, `revisar-texto`, `dissecar` / `concluir-dissecacao`, `escolher-voz`, `ler-outliers`, `conferir-temas`, `escolher-tema`, `dossie` and
    the Gate commands), driven with fixture Estúdio folders and synthetic ffmpeg clips. `tests/dissecar.test.mjs` swaps only the network and the speech model: a stand-in `yt-dlp` copies a synthetic clip with known cuts, and a stand-in Python answers `transcrever.py` with known words; ffmpeg and the frame sampler run for real.
 2. **The Remotion template**: typecheck plus still renders that prove the Kit reaches the frame.
 3. **The plugin structure**: `scripts/check-plugin.mjs`, covered by `tests/plugin-structure.test.mjs`.
@@ -92,6 +92,8 @@ A usage test only means something when the plugin is really loaded and the sessi
 A Narrado Vídeo's script and sources are two files of its folder: `roteiro.md` and `dossie.json` (the Dossiê de fontes; its fields are in the
 [novo-video skill](../plugin/estudio/skills/novo-video/SKILL.md)). `estudio.mjs dossie` checks them, `aprovar-roteiro` moves the Vídeo from Roteiro to Narração,
 and `tests/dossie.test.mjs` drives both with fixture Estúdio folders.
+
+A Narrado Vídeo's Ideia stage is three commands: `ler-outliers` reads the vidIQ data she pasted (or the rows the Diretor read off her Print) from a file and refuses malformed rows, `conferir-temas` flags topics the channel history already covers, and `escolher-tema` is the topic Gate that moves the Vídeo from Ideia to Pesquisa. `tests/ideia.test.mjs` drives all three as processes; the brainstorm itself is in the [novo-video skill](../plugin/estudio/skills/novo-video/SKILL.md).
 
 A good test drives one of these public entry points and asserts only on observable output (JSON,
 files, exit codes), never on prompt wording.
