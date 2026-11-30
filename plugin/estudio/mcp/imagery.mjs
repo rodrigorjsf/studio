@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { GERADOS } from '../scripts/lib/layout.mjs';
+import { API_REVISION, INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
 import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
 import { imageCost } from './prices.mjs';
 import { post } from './provider-call.mjs';
@@ -12,7 +13,6 @@ export const ASPECT_RATIOS = ['1:1', '1:4', '1:8', '2:3', '3:2', '3:4', '4:1', '
 export const IMAGE_SIZES = ['1K', '2K', '4K'];
 export const SHOWS = ['place', 'object', 'scene', 'crowd', 'invented-figure', 'abstract'];
 
-export const API_REVISION = '2026-05-20';
 const DEFAULT_ASPECT_RATIO = '16:9';
 const DEFAULT_IMAGE_SIZE = '2K';
 const IMAGE_TIMEOUT_MS = 120000;
@@ -82,8 +82,7 @@ function imageOf(payload) {
   } catch {
     answer = null;
   }
-  const blocks = (answer?.steps ?? []).filter((step) => step?.type === 'model_output').flatMap((step) => step.content ?? []);
-  const data = blocks.filter((block) => block?.type === 'image').at(-1)?.data;
+  const data = lastOutputBlock(answer, 'image')?.data;
   const bytes = typeof data === 'string' && data !== '' ? Buffer.from(data, 'base64') : null;
   if (!bytes) throw new Refusal('unexpected', `${SERVICES.gemini.label} answered without an image, so the image could not be made. Try again in a few minutes.`);
   return bytes;
@@ -96,7 +95,7 @@ export async function generateImage(args, environment) {
 
   const payload = await post({
     serviceId: 'gemini',
-    url: `${baseUrl}/v1beta/interactions`,
+    url: `${baseUrl}${INTERACTIONS_PATH}`,
     headers: { 'x-goog-api-key': key, 'content-type': 'application/json', 'api-revision': API_REVISION },
     body: JSON.stringify({
       model: IMAGE_MODEL,

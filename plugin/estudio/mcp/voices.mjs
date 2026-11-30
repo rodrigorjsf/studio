@@ -1,4 +1,5 @@
 import { post as callProvider } from './provider-call.mjs';
+import { INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
 import { OFFLINE_LABEL, synthesizeOffline } from './offline-voice.mjs';
 import { Refusal } from './refusal.mjs';
 import { SERVICES } from './services.mjs';
@@ -106,7 +107,7 @@ export const VOICES = {
     async synthesize({ serviceId, baseUrl, key, text, voice, style, timeoutMs }) {
       const payload = await post({
         serviceId,
-        url: `${baseUrl}/v1beta/interactions`,
+        url: `${baseUrl}${INTERACTIONS_PATH}`,
         headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
         body: JSON.stringify({
           model: GEMINI_SPEECH_MODEL,
@@ -120,8 +121,7 @@ export const VOICES = {
         timeoutMs,
       });
       const answer = jsonOf(payload, SERVICES[serviceId].label);
-      const parts = (answer.steps ?? []).filter((step) => step?.type === 'model_output').flatMap((step) => step.content ?? []);
-      const audio = base64Bytes(parts.filter((part) => part?.type === 'audio').at(-1)?.data);
+      const audio = base64Bytes(lastOutputBlock(answer, 'audio')?.data);
       if (!audio) throw noAudio(SERVICES[serviceId].label);
       return decodeAudio(audio, SAMPLE_RATE);
     },

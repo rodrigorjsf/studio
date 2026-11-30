@@ -5,7 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { PACOTE, PROVA } from '../scripts/lib/layout.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
 import { sha256Of } from './file-hash.mjs';
-import { API_REVISION } from './imagery.mjs';
+import { API_REVISION, INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
 import { mp4DurationSeconds } from './mp4-duration.mjs';
 import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
 import {
@@ -190,11 +190,7 @@ async function discardUpload(gemini, name) {
 }
 
 function opinionOf(payload) {
-  const text = (parsed(payload)?.steps ?? [])
-    .filter((step) => step?.type === 'model_output')
-    .flatMap((step) => step.content ?? [])
-    .filter((block) => block?.type === 'text')
-    .at(-1)?.text;
+  const text = lastOutputBlock(parsed(payload), 'text')?.text;
   const opinion = parsedText(text);
   const isFinding = (finding) => typeof finding?.at === 'string' && ASPECTS.includes(finding.aspect) && typeof finding.message === 'string' && finding.message.trim() !== '';
   const valid = VERDICTS.includes(opinion?.verdict)
@@ -206,7 +202,7 @@ function opinionOf(payload) {
 
 async function askForOpinion(gemini, { uri, brief }) {
   const { payload } = await gemini.call({
-    url: gemini.url('/v1beta/interactions'),
+    url: gemini.url(INTERACTIONS_PATH),
     headers: { 'content-type': 'application/json', 'api-revision': API_REVISION },
     body: JSON.stringify({
       model: REVIEW_MODEL,
