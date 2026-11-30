@@ -104,7 +104,7 @@ files, exit codes), never on prompt wording.
   `tools/*.py` paths, `npm run instalar`, or a `ticket #N` marker. It describes the plugin, not
   the repo it was forked from.
 - **Delivery render without `--crf`**: no text file of the package passes `--crf` to a render, because it silently disables hardware encoding on a Mac; instructions set `--hardware-acceleration=if-possible --video-bitrate=8M`, and prose names the option as "CRF" without the dashes.
-- **Remotion attribution and version**: the `description` of `plugin/estudio/template/package.json` says "Built with Remotion" and links https://www.remotion.dev/docs/license/pricing; its Remotion packages and the repo's own share one exact version, 4.0.540 or later (`tests/remotion-pin.test.mjs`).
+- **Remotion attribution and version**: the `description` of `plugin/estudio/template/package.json` says "Built with Remotion" and links https://www.remotion.dev/docs/license/pricing; its Remotion packages and the repo's own share one exact version, 4.0.540 or later (`tests/remotion-pin.test.mjs`). An Estúdio scaffolded before that version keeps its old pins (#73).
 - **Preparação host list**: every literal https host in `scripts/instalar.sh`, `scripts/instalar.ps1`
   and the `vendor.json` file URLs is in `plugin/estudio/hosts.json`, and no Hugging Face host is.
   The Diretor hands that list to the Criadora when a download is blocked by her cloud workspace.
