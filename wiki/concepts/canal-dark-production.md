@@ -1,0 +1,34 @@
+---
+title: Canal dark production
+type: concept
+updated: 2026-11-30
+sources: [../sources/canal-dark-research.md, ../../raw/research/canal-dark/report.md, ../sources/grilling-canal-dark-narrado-2026-11-30.md]
+---
+
+# Canal dark production
+
+A "canal dark" is a faceless YouTube channel whose videos are narration plus edited visuals, with no recording of the creator. In the plugin it would be one Projeto per channel, with no Original: the narration render becomes the locked audio layer, and word timings come from TTS timestamps or the local aligner. Not built; research only ([source](../sources/canal-dark-research.md)).
+
+## Measured template (history-tragedy niche)
+
+From three outliers, two niches ([exemplar dissection](../../raw/research/canal-dark/notes/exemplar-dissection.md)) [verified]:
+
+- 25–30 min, 110–120 WPM, 18k–22k TTS characters.
+- Cold open 60–75 s, thesis by ~1:15; a "detalhe" re-hook every 3–8 min; 10-beat arc closing on the opening image.
+- 8–10 shots per minute; AI clips 35–60%, archival photos and maps 18–42%, caps text cards 10–18%; no burned-in narration subtitles.
+- Continuous music bed, −15 to −16 LUFS delivered; CTA only at the end.
+- Title `A TRAGÉDIA DE <LUGAR>: <consequência>`; text-free AI thumbnail with a person in peril.
+
+The template is per niche: the reusable asset is the dissection procedure, run on the target niche's outliers when the Projeto is set up.
+
+## Stages the mode would add before the Plano
+
+Ideation (outlier and demand signals, history dedupe) → research packet with sources → script against the template → narration (TTS, see [narration TTS](narration-tts.md)) → alignment → shot list tied to script beats → asset sourcing (free first, AI second, [licence ledger](licence-ledger.md)) → the existing Remotion build, Críticos and Entrega → packaging (title variants, thumbnail, description with sources and credits, "AI use" flag).
+
+## Policy as pipeline checks
+
+YouTube's monetization policy page now has four sections: Generic or Repetitive, Reused, Unsatisfying or Off-putting, AI Personas on Sensitive Topics [verified]. The research turns them into checks [unverified: thresholds are proposals]: R-ORIG (cited research, no competitor transcript as input), R-VAR (template distance against the channel's history, distinct focus per episode), R-NARR (arc, every shot tied to a beat, context for tragedy), R-PERS (no AI expert persona on health, legal, finance, politics), R-VIS (visual variety per minute). Realistic depictions of real events need the Studio "AI use" disclosure [verified].
+
+## Decisions
+
+The open questions were settled in the [Narrado grilling](../sources/grilling-canal-dark-narrado-2026-11-30.md): a canal dark is a **Narrado** Projeto (ADR 0010), scripts rest on a Dossiê de fontes (ADR 0011), every render is watched and heard (ADR 0012), keys enter through the plugin configuration (ADR 0009).

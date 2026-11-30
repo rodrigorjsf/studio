@@ -1,8 +1,8 @@
 ---
 title: Plugin architecture
 type: concept
-updated: 2026-09-30
-sources: [../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md]
+updated: 2026-11-30
+sources: [../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md, ../sources/canal-dark-research.md]
 ---
 
 # Plugin architecture
@@ -23,6 +23,8 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 > **Settled (ticket #15):** the plugin declares no Higgsfield server; Higgsfield comes only from her own connector, and the credit gate is enforced by the `gastar-creditos` CLI check before each generation, not by a hook. See "Built: Nível 2 Higgsfield assets" below.
 
 > **Settled (grilling 2026-09-29):** plugin name `estudio`, entry skill `/estudio:estudio` (not `/studio:dirigir`); package in `plugin/estudio/`; Higgsfield API-key path dropped for v1. See [estudio-plugin-decisions](../analyses/estudio-plugin-decisions.md).
+
+> **Contradiction:** the [Narrado grilling](../sources/grilling-canal-dark-narrado-2026-11-30.md) (2026-11-30, not built) allows API keys plugin-wide through sensitive `userConfig` consumed by a local MCP server (ADR 0009, proposed, amends 0002); the built plugin still has no key path, and the Críticos below are still three (a fourth, the Verificador de fatos, is decided for Narrado Projetos).
 
 ## Built: Estúdio folder and `estado` (ticket #3)
 
@@ -175,3 +177,13 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 ## Built: Caderno (ticket #40)
 
 - `caderno.md` joins the Estúdio layout at the root and in each Projeto folder (contract: `plugin/estudio/scripts/lib/layout.mjs`). The CLI command `caderno` (`plugin/estudio/scripts/lib/caderno.mjs`) is the only writer; `estado` reports both paths (`caderno: {caminho, existe}`); every persona prompt has a "The Caderno" section with `<caderno-estudio>`, `<caderno-projeto>` and the `caderno-proposto` report field. Full description: [caderno](caderno.md). Tests: `tests/caderno.test.mjs`.
+
+## Findings from the canal dark research (2026-11-30)
+
+Research only, nothing changed in code ([source](../sources/canal-dark-research.md)):
+
+- The delivery render passes `--crf=17` (`plugin/estudio/agents/finalizador.md`, `motion-designer.md`, `level-1-remotion.md`); on macOS `--crf` silently disables VideoToolbox hardware encoding, so long renders should use `--video-bitrate` [sourced].
+- The template pins Remotion 4.0.451; 4.0.534–4.0.540 add shared-memory capture, a decoder-thread cap and an out-of-memory fix for long `<OffthreadVideo>` renders [sourced].
+- The Remotion terms ask downloadable projects to say "built with Remotion" and link `remotion.dev/docs/license/pricing`; `remotion-manual.md` links `remotion.dev/license` [sourced; interpretation].
+
+> **Contradiction:** `level-2-higgsfield.md` section 4 lists `kling3_0` at ~1.75 cr/s; Higgsfield's live pages give 2–2.5 cr/s, and `seedance_2_0` 1080p at 9 or 12 cr/s depending on the post ([AI visual note](../../raw/research/canal-dark/notes/ai-visual-generation.md)). The reference already tells Claude to confirm with `models_explore`.

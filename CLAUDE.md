@@ -34,3 +34,4 @@ When something fails repeatedly, when User has to re-explain, or when a workarou
 - Tickets editing `CLAUDE.md` or deleting root folders: run in main session, not subagents.
 - `core.autocrlf=true` here: tests reading repo files must normalize CRLF to LF.
 - `npm` broken on the WSL box: run script bodies with `node` directly.
+- `grep` is ugrep here: `.{0,N}` context regexes fail; use `/usr/bin/grep -oE`.
