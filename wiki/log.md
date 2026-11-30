@@ -207,3 +207,11 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | The Prova and the Pacote de provas for Gravado renders
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/output-verification](concepts/output-verification.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/prova.mjs`, `plugin/estudio/scripts/lib/pacote.mjs`, `plugin/estudio/scripts/lib/revisao.mjs`, `plugin/estudio/scripts/lib/entrega.mjs`, `plugin/estudio/agents/qc-tecnico.md`, `tests/prova.test.mjs`.
+
+## [2026-11-30] ingest | Note — the offline voice for Projetos without keys
+
+Touched: [concepts/narration-tts](concepts/narration-tts.md), [concepts/plugin-architecture](concepts/plugin-architecture.md). Raw source: `raw/research/canal-dark/notes/offline-voice.md`; no separate source page, the note is the summary.
+
+## [2026-11-30] update | The offline voice, the keyless speech provider
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/narration-tts](concepts/narration-tts.md), [concepts/canal-dark-production](concepts/canal-dark-production.md). Evidence: `plugin/estudio/mcp/offline-voice.mjs`, `plugin/estudio/mcp/voices.mjs`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/vendor.json`, `scripts/espelhar-voz.sh`.

@@ -44,12 +44,12 @@ export const tools = [
   },
   {
     name: 'narrate',
-    description: 'Narrates a text with one provider and voice and writes one audio file into the Vídeo folder. A long text is split at sentence boundaries within the provider\'s limits and joined with no gap or click. Returns the file path, its duration, the path of the word timings when the provider returns them, and the cost. The answer never contains a key.',
+    description: 'Narrates a text with one provider and voice and writes one audio file into the Vídeo folder. A long text is split at sentence boundaries within the provider\'s limits and joined with no gap or click. The provider piper is the offline voice: it needs no key and no network, only the voice the voz step of the installer installs, and it costs nothing. Returns the file path, its duration, the path of the word timings when the provider returns them, and the cost. The answer never contains a key.',
     inputSchema: {
       type: 'object',
       properties: {
         provider: { type: 'string', enum: Object.keys(VOICES), description: 'The speech provider.' },
-        voice: { type: 'string', description: 'The provider\'s voice: a Chirp 3 HD or Azure voice name, an ElevenLabs voice id, or a Gemini voice name.' },
+        voice: { type: 'string', description: 'The provider\'s voice: a Chirp 3 HD or Azure voice name, an ElevenLabs voice id, a Gemini voice name, or the name of the offline voice such as pt_BR-cadu-medium.' },
         text: { type: 'string', description: 'The whole text to narrate.' },
         folder: { type: 'string', description: 'Absolute path of the Vídeo folder the audio is written into.' },
         fileName: { type: 'string', description: 'Name of the audio file, ending in .wav. Defaults to narracao.wav.' },

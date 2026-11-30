@@ -33,8 +33,8 @@ case "$(uname -s)" in
 esac
 
 case "$STEP" in
-  node | ffmpeg | python | ytdlp | modelo | remotion | tudo) ;;
-  *) echo "uso: instalar.sh <node|ffmpeg|python|ytdlp|modelo|remotion|tudo> \"<pasta de dados>\" [\"<pasta do Estúdio>\"]" >&2; exit 2 ;;
+  node | ffmpeg | python | ytdlp | modelo | voz | remotion | tudo) ;;
+  *) echo "uso: instalar.sh <node|ffmpeg|python|ytdlp|modelo|voz|remotion|tudo> \"<pasta de dados>\" [\"<pasta do Estúdio>\"]" >&2; exit 2 ;;
 esac
 if [ -z "$DATA_DIR" ]; then echo "uso: falta a pasta de dados do plugin" >&2; exit 2; fi
 # Absolute, so the paths still resolve after the Remotion step changes folder.
@@ -50,6 +50,7 @@ NODE_VERSION=v22.23.3
 UV_VERSION=0.12.21
 PYTHON_VERSION=3.12
 YTDLP_VERSION=2026.11.23
+PIPER_VERSION=1.8.0
 FFMPEG_BRANCH=9.1
 
 case "$(uname -m)" in
@@ -172,10 +173,7 @@ install_ytdlp() {
   echo "yt-dlp: pronto."
 }
 
-# fetch_model_file <url> <partial file>: downloads into the partial file, continuing it when an
-# earlier run was interrupted, and prints a progress line every $PROGRESS_SECONDS so a download of
-# minutes never looks frozen. A server that cannot continue (curl 33, HTTP 416) restarts it once.
-fetch_model_file() {
+fetch_release_file() {
   command -v curl >/dev/null 2>&1 || return 1
   name=${2##*/}
   curl -fL --retry 3 --silent --show-error -C - -w '%{http_code}' -o "$2" "$1" > "$2.code" &
@@ -197,7 +195,7 @@ fetch_model_file() {
   [ "$status" = 0 ] && return 0
   if [ -z "$3" ] && { [ "$status" = 33 ] || [ "$code" = 416 ]; }; then
     rm -f "$2"
-    fetch_model_file "$1" "$2" again
+    fetch_release_file "$1" "$2" again
     return
   fi
   return 1
@@ -209,51 +207,67 @@ megabytes_of() {
   echo $(($5 / 1048576))
 }
 
-# The speech model comes from our own GitHub Release, never from Hugging Face. Each file lands in
-# the model folder only after its sha256 matches the manifest. A download cut halfway waits in
-# partial/speech-model/ and the next run continues it from where it stopped, so a slow link that
-# needs several runs still gets through the ~1.6 GB model.bin.
-install_model() {
-  list=$(model_files "$MODEL_MANIFEST")
-  [ -n "$list" ] || fail "ler a lista de arquivos do modelo de fala"
+install_files() {
+  list=$1 dir=$2 partial_dir=$3 label=$4 intro=$5 of_what=$6
+  [ -n "$list" ] || fail "ler a lista de arquivos $of_what"
   pending=
   while read -r name sha url; do
-    if [ -f "$MODEL_DIR/$name" ] && [ "$(sha256_of "$MODEL_DIR/$name")" = "$sha" ]; then continue; fi
+    if [ -f "$dir/$name" ] && [ "$(sha256_of "$dir/$name")" = "$sha" ]; then continue; fi
     pending="$pending$name $sha $url
 "
   done <<END
 $list
 END
-  if [ -z "$pending" ]; then echo "Modelo de fala: já estava pronto."; return; fi
-  echo "Modelo de fala (o que entende as suas falas, baixado uma só vez): baixando cerca de 1,6 GB, pode levar alguns minutos…"
+  if [ -z "$pending" ]; then echo "$label: já estava pronto."; return; fi
+  echo "$intro"
   total=$(printf '%s' "$pending" | sed -n '$=')
-  mkdir -p "$MODEL_DIR" "$MODEL_PARTIAL_DIR" || fail "preparar o modelo de fala"
+  mkdir -p "$dir" "$partial_dir" || fail "preparar $of_what"
   n=0
   while read -r name sha url; do
     [ -n "$name" ] || continue # the here-document ends with an empty line
     n=$((n + 1))
-    partial="$MODEL_PARTIAL_DIR/$name"
+    partial="$partial_dir/$name"
     if [ -s "$partial" ]; then echo "  ($n de $total) continuando $name de onde parou…"
     else echo "  ($n de $total) baixando $name…"
     fi
-    rm -f "$MODEL_DIR/$name"
+    rm -f "$dir/$name"
     if [ ! -s "$partial" ] || [ "$(sha256_of "$partial")" != "$sha" ]; then
-      if ! fetch_model_file "$url" "$partial"; then
-        [ -s "$partial" ] || rm -rf "${MODEL_PARTIAL_DIR%/*}" # nothing arrived: nothing to continue
-        fail "baixar o arquivo $name do modelo de fala"
+      if ! fetch_release_file "$url" "$partial"; then
+        [ -s "$partial" ] || rm -rf "${partial_dir%/*}"
+        fail "baixar o arquivo $name $of_what"
       fi
     fi
     if [ "$(sha256_of "$partial")" != "$sha" ]; then
-      rm -rf "${MODEL_PARTIAL_DIR%/*}" # only this file was waiting there
-      echo "O arquivo $name do modelo de fala chegou corrompido e foi apagado. Tente de novo: o que já estava pronto continua pronto."
+      rm -rf "${partial_dir%/*}"
+      echo "O arquivo $name $of_what chegou corrompido e foi apagado. Tente de novo: o que já estava pronto continua pronto."
       exit 1
     fi
-    mv "$partial" "$MODEL_DIR/$name" || fail "guardar o arquivo $name do modelo de fala"
+    mv "$partial" "$dir/$name" || fail "guardar o arquivo $name $of_what"
   done <<END
 $pending
 END
-  rm -rf "${MODEL_PARTIAL_DIR%/*}" # empty: every file moved into the model folder
-  echo "Modelo de fala: pronto."
+  rm -rf "${partial_dir%/*}"
+  echo "$label: pronto."
+}
+
+install_model() {
+  install_files "$(model_files "$MODEL_MANIFEST")" "$MODEL_DIR" "$MODEL_PARTIAL_DIR" "Modelo de fala" \
+    "Modelo de fala (o que entende as suas falas, baixado uma só vez): baixando cerca de 1,6 GB, pode levar alguns minutos…" "do modelo de fala"
+}
+
+install_voice() {
+  if [ -n "$(find_piper)" ]; then echo "Voz offline, o programa: já estava pronto."
+  else
+    echo "Voz offline (narra sem chave e sem internet), o programa: baixando cerca de 50 MB…"
+    install_uv
+    keep_uv_in_data_folder
+    works "$PORTABLE_PYTHON" --version || create_private_python
+    "$UV" pip install --quiet --python "$PORTABLE_PYTHON" "piper-tts==$PIPER_VERSION" || fail "baixar o programa da voz offline"
+    [ -n "$(find_piper)" ] || fail "fazer o programa da voz offline funcionar"
+    echo "Voz offline, o programa: pronto."
+  fi
+  install_files "$(voice_files "$MODEL_MANIFEST")" "$VOICE_DIR" "$VOICE_PARTIAL_DIR" "Voz offline" \
+    "Voz offline (a voz $VOICE_NAME, baixada uma só vez): baixando cerca de 65 MB…" "da voz offline"
 }
 
 install_remotion() {
@@ -296,5 +310,6 @@ case "$STEP" in
   python) install_python ;;
   ytdlp) install_ytdlp ;;
   modelo) install_model ;;
+  voz) install_voice ;;
   remotion) install_remotion ;;
 esac

@@ -31,8 +31,8 @@ param(
 $ProgressPreference = 'SilentlyContinue' # the progress bar slows downloads tenfold
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-if ($Step -notin @('node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'remotion', 'tudo') -or -not $DataDir) {
-  [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|ytdlp|modelo|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
+if ($Step -notin @('node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'voz', 'remotion', 'tudo') -or -not $DataDir) {
+  [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|ytdlp|modelo|voz|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
   exit 2
 }
 . (Join-Path $PSScriptRoot 'lib\ferramentas.ps1')
@@ -45,6 +45,7 @@ $NodeVersion = 'v22.23.3'
 $UvVersion = '0.12.21'
 $PythonVersion = '3.12'
 $YtdlpVersion = '2026.11.23'
+$PiperVersion = '1.8.0'
 $FfmpegBranch = '9.1'
 $Arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'
 
@@ -180,7 +181,7 @@ function InstallYtdlp {
 # the tests serve fixtures) is read the same way, from the same offset. A server that cannot
 # continue (HTTP 416) restarts the file once. Progress goes straight to the console, because
 # anything a function outputs would become part of its return value.
-function FetchModelFile([string]$Url, [string]$Partial, [bool]$Again = $false) {
+function FetchReleaseFile([string]$Url, [string]$Partial, [bool]$Again = $false) {
   $name = Split-Path -Leaf $Partial
   $offset = 0L
   if (Test-Path -LiteralPath $Partial -PathType Leaf) { $offset = (Get-Item -LiteralPath $Partial).Length }
@@ -199,7 +200,7 @@ function FetchModelFile([string]$Url, [string]$Partial, [bool]$Again = $false) {
         while ($e -and -not ($e -is [Net.WebException])) { $e = $e.InnerException }
         if (-not $Again -and $e -and $e.Response -and [int]$e.Response.StatusCode -eq 416) {
           Remove-Item -LiteralPath $Partial -Force -ErrorAction SilentlyContinue
-          return (FetchModelFile $Url $Partial $true)
+          return (FetchReleaseFile $Url $Partial $true)
         }
         return $false
       }
@@ -226,50 +227,65 @@ function FetchModelFile([string]$Url, [string]$Partial, [bool]$Again = $false) {
   }
 }
 
-# The speech model comes from our own GitHub Release, never from Hugging Face. Each file lands in
-# the model folder only after its sha256 matches the manifest. A download cut halfway waits in
-# partial\speech-model\ and the next run continues it from where it stopped, so a slow link that
-# needs several runs still gets through the ~1.6 GB model.bin.
-function InstallModel {
-  $files = @(ModelFiles)
-  if ($files.Count -eq 0) { Fail 'ler a lista de arquivos do modelo de fala' }
-  $pending = @($files | Where-Object {
-    $destination = Join-Path $ModelDir $_.name
+function InstallFiles($Files, [string]$Dir, [string]$PartialDir, [string]$Label, [string]$Intro, [string]$OfWhat) {
+  $Files = @($Files | Where-Object { $_ })
+  if ($Files.Count -eq 0) { Fail "ler a lista de arquivos $OfWhat" }
+  $pending = @($Files | Where-Object {
+    $destination = Join-Path $Dir $_.name
     -not ((Test-Path -LiteralPath $destination -PathType Leaf) -and ((Sha256Of $destination) -eq $_.sha256))
   })
-  if ($pending.Count -eq 0) { 'Modelo de fala: já estava pronto.'; return }
-  'Modelo de fala (o que entende as suas falas, baixado uma só vez): baixando cerca de 1,6 GB, pode levar alguns minutos…'
+  if ($pending.Count -eq 0) { "${Label}: já estava pronto."; return }
+  $Intro
   try {
-    New-Item -ItemType Directory -Path $ModelDir -Force | Out-Null
-    New-Item -ItemType Directory -Path $ModelPartialDir -Force | Out-Null
-  } catch { Fail 'preparar o modelo de fala' }
-  $partialRoot = Split-Path -Parent $ModelPartialDir
+    New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+    New-Item -ItemType Directory -Path $PartialDir -Force | Out-Null
+  } catch { Fail "preparar $OfWhat" }
+  $partialRoot = Split-Path -Parent $PartialDir
   $n = 0
   foreach ($file in $pending) {
     $n++
-    $partial = Join-Path $ModelPartialDir $file.name
+    $partial = Join-Path $PartialDir $file.name
     $started = (Test-Path -LiteralPath $partial -PathType Leaf) -and (Get-Item -LiteralPath $partial).Length -gt 0
     if ($started) { "  ($n de $($pending.Count)) continuando $($file.name) de onde parou…" }
     else { "  ($n de $($pending.Count)) baixando $($file.name)…" }
-    $destination = Join-Path $ModelDir $file.name
+    $destination = Join-Path $Dir $file.name
     Remove-Item -LiteralPath $destination -Force -ErrorAction SilentlyContinue
     if (-not $started -or (Sha256Of $partial) -ne $file.sha256) {
-      if (-not (FetchModelFile $file.url $partial)) {
+      if (-not (FetchReleaseFile $file.url $partial)) {
         $arrived = (Test-Path -LiteralPath $partial -PathType Leaf) -and (Get-Item -LiteralPath $partial).Length -gt 0
-        if (-not $arrived) { Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue } # nothing to continue
-        Fail "baixar o arquivo $($file.name) do modelo de fala"
+        if (-not $arrived) { Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue }
+        Fail "baixar o arquivo $($file.name) $OfWhat"
       }
     }
     if ((Sha256Of $partial) -ne $file.sha256) {
-      Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue # only this file was waiting there
-      "O arquivo $($file.name) do modelo de fala chegou corrompido e foi apagado. Tente de novo: o que já estava pronto continua pronto."
+      Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue
+      "O arquivo $($file.name) $OfWhat chegou corrompido e foi apagado. Tente de novo: o que já estava pronto continua pronto."
       Remove-Item -LiteralPath $Tmp -Recurse -Force -ErrorAction SilentlyContinue
       exit 1
     }
-    try { Move-Item -LiteralPath $partial -Destination $destination } catch { Fail "guardar o arquivo $($file.name) do modelo de fala" }
+    try { Move-Item -LiteralPath $partial -Destination $destination } catch { Fail "guardar o arquivo $($file.name) $OfWhat" }
   }
-  Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue # empty: every file moved in
-  'Modelo de fala: pronto.'
+  Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue
+  "${Label}: pronto."
+}
+
+function InstallModel {
+  InstallFiles (ModelFiles) $ModelDir $ModelPartialDir 'Modelo de fala' 'Modelo de fala (o que entende as suas falas, baixado uma só vez): baixando cerca de 1,6 GB, pode levar alguns minutos…' 'do modelo de fala'
+}
+
+function InstallVoice {
+  if (FindPiper) { 'Voz offline, o programa: já estava pronto.' }
+  else {
+    'Voz offline (narra sem chave e sem internet), o programa: baixando cerca de 50 MB…'
+    InstallUv
+    KeepUvInDataFolder
+    if (-not (Works $PortablePython @('--version'))) { CreatePrivatePython }
+    & $Uv pip install --quiet --python $PortablePython "piper-tts==$PiperVersion" 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail 'baixar o programa da voz offline' }
+    if (-not (FindPiper)) { Fail 'fazer o programa da voz offline funcionar' }
+    'Voz offline, o programa: pronto.'
+  }
+  InstallFiles (VoiceFiles) $VoiceDir $VoicePartialDir 'Voz offline' "Voz offline (a voz $VoiceName, baixada uma só vez): baixando cerca de 65 MB…" 'da voz offline'
 }
 
 function InstallRemotion {
@@ -307,6 +323,7 @@ switch ($Step) {
   'python' { InstallPython }
   'ytdlp' { InstallYtdlp }
   'modelo' { InstallModel }
+  'voz' { InstallVoice }
   'remotion' { InstallRemotion }
   'tudo' {
     InstallNode

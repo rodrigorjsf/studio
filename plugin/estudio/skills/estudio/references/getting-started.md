@@ -38,14 +38,16 @@ She installs the plugin from the `studio` marketplace; she never clones a reposi
 | yt-dlp (pinned version), in the same environment: it downloads, for a moment, only the reference videos she pastes when a Narrado Projeto's template is measured | plugin data folder, `runtime/python/` | ~20 MB |
 | The speech model (`large-v3-turbo`, five files, each checked against its sha256) | plugin data folder, `modelos/large-v3-turbo/` | ~1.6 GB |
 | Remotion dependencies (`npm install` of the Estúdio's `package.json`) | the Estúdio folder, `node_modules/` | ~250 MB |
+| Optional, only when a Narrado Projeto has no key: the offline voice (Piper engine pinned in the same environment, and the voice `pt_BR-cadu-medium` with its `MODEL_CARD`, each file checked against its sha256) | plugin data folder, `runtime/python/` and `modelos/voz/` | ~100 MB |
 
-About **2 GB in all**, the figure the preparation question states. The model comes from a GitHub Release of the plugin's own repository (see *the speech model* below), so no other website is involved.
+About **2 GB in all**, the figure the preparation question states (the offline voice is not in it: the Projeto Grilling offers it, and runs `instalar.sh voz`, only when she has no key). The model comes from a GitHub Release of the plugin's own repository (see *the speech model* below), so no other website is involved.
 
 - Nothing needs an admin password or opens a system window: every file lands in a folder she owns, and download caches stay in the plugin data folder too.
 - Claude Code deletes the plugin data folder when the plugin is uninstalled, so the runtimes leave with it. `node_modules/` is part of her Estúdio folder, like her videos, and stays.
 - Every step is safe to repeat: a program that already works — the studio's own or one already on the computer — is not downloaded again.
 - The programs the studio downloads are **not** on the computer's PATH. Run them by the full path the computer check prints (`tools.node`, `tools.ffmpeg`, `tools.ffprobe`, `tools.python`, `tools.ytdlp`).
 - **The speech model.** `instalar.sh modelo` (Windows: `instalar.ps1 -Step modelo`) reads the file list from the plugin's `vendor.json` (source `speech-model`), downloads each file, checks its sha256, and deletes and reports any file that fails. A file that is already there and verified is skipped, so a re-run downloads nothing and an interrupted run resumes with the missing files. The computer check reports `speech-model` in `missing` when any file is absent; it never downloads.
+- **The offline voice.** `instalar.sh voz` (Windows: `instalar.ps1 -Step voz`) is not part of `tudo` and is never in `missing`. It installs the pinned `piper-tts` (GPL-3 code, fetched and run only as a separate process) into the private Python, then downloads the three files of the voice listed in `vendor.json` (source `local-voice`) from this repository's GitHub Release, with the same sha256 check, resume and no-op re-run as the speech model. The services server's `narrate` tool then offers provider `piper`.
 - **If the model is missing when a transcription starts,** `transcrever.py` stops with exit 3 and writes nothing: it never downloads. Offer the Preparação again (it fetches only what is missing).
 - Nothing else is installed: no other plugin, marketplace or skill. What the studio needs from third-party skills ships inside the plugin (section 3).
 
@@ -64,7 +66,7 @@ When it fails, tell her in plain pt-BR, in **one message with the whole list** (
 
 **On a Team or Enterprise plan only an admin can change this list**, in **Admin settings → Capabilities**. Tell her she cannot see the setting herself, and give her the message to send: the admin adds the hosts from the list, in the same place. Then wait; do not try workarounds.
 
-The list has no Hugging Face host: the speech model comes from this repository's own GitHub Release (see *the speech model* above), so transcribing never needs one. If a session asks her to allow a Hugging Face address, something in the plugin is wrong; do not ask her to add it.
+The list has no Hugging Face host: the speech model and the offline voice come from this repository's own GitHub Releases (see *the speech model* above), so transcribing never needs one. If a session asks her to allow a Hugging Face address, something in the plugin is wrong; do not ask her to add it.
 
 ## 3. What ships inside the plugin
 

@@ -166,7 +166,7 @@ The best narration voices come from services that ask for a **key**: a long secr
 
 The plugin's local server is named `services`; its tools are `mcp__plugin_estudio_services__test_key` and `mcp__plugin_estudio_services__narrate`. When the session lists neither, the server did not start: run the computer check of the [estudio skill](../estudio/SKILL.md) again. If they are still missing, tell her in one line that the voice step cannot run on this computer now, leave `canal.voz` empty and go on to Plataformas; she can come back through `/estudio:editar-projeto`.
 
-**1. Which services she has.** Ask one question, multi-select, with her recommendation first: "Quais destes serviços de voz você já tem conta?", offering the services below and "nenhum deles". Ask in the same turn whether she subscribes to the **Google AI Pro** plan. "Decide você" means Azure Speech. When she has no key at all, steer her to **Azure Speech**: its free tier (F0) needs no card to be used and costs nothing. Higgsfield (Nível 2) is not a key here: it stays on its own login connector and nothing changes.
+**1. Which services she has.** Ask one question, multi-select, with her recommendation first: "Quais destes serviços de voz você já tem conta?", offering the services below and "nenhum deles". Ask in the same turn whether she subscribes to the **Google AI Pro** plan. "Decide você" means Azure Speech. When she has no key at all, steer her to **Azure Speech**: its free tier (F0) needs no card to be used and costs nothing. When she refuses every key, or the card that Azure's sign-up may ask for, the **offline voice** (`piper`) still narrates, at a lower quality (section "The offline voice" of the voice step). Higgsfield (Nível 2) is not a key here: it stays on its own login connector and nothing changes.
 
 | Service (`provedor`) | What it gives | Fields to paste in the plugin configuration |
 |---|---|---|
@@ -202,11 +202,11 @@ Then she opens `/plugin configure`, chooses the Estúdio plugin, pastes the key 
 | `unreachable` | The computer or the cloud workspace cannot reach that service. Give the whole host list in one message, as in [getting-started.md](../estudio/references/getting-started.md#if-a-preparação-download-is-blocked), then test again. |
 | `unexpected` | The service answered something strange. Suggest trying again in a few minutes. |
 
-She may leave the step with no working key. Then the voice step is skipped: `canal.voz` stays empty, the studio has no keyless voice to offer yet, and a Vídeo cannot be narrated until a key works. Say this plainly, and that she can come back through `/estudio:editar-projeto`. When she turned on the Gemini second opinion in the catalogue but has no Gemini key, say that it needs one, and offer to turn it off.
+She may leave the step with no working key. Then the voice step offers only the offline voice, which needs no key. Say plainly that it sounds flatter than the voices that ask for a key, and that she can add a key later and change the voice through `/estudio:editar-projeto`. When she turned on the Gemini second opinion in the catalogue but has no Gemini key, say that it needs one, and offer to turn it off.
 
 ### The channel's voice (Narrado only)
 
-She chooses the voice by ear. Every voice that her working keys allow reads the **same excerpt of about 30 seconds**, and she listens and picks. Run this step after the keys step, only for the services whose `test_key` answered `works`.
+She chooses the voice by ear. Every voice that her working keys allow reads the **same excerpt of about 30 seconds**, and she listens and picks. Run this step after the keys step, for the services whose `test_key` answered `works` and, always, for the offline voice.
 
 **1. Choose the candidates.** At most two or three per service, so the listening stays short: a few voices with different timbres. The names come from each provider's documentation (read on 2026-11-30, not tried with a real key): when `narrate` refuses a name, skip that voice and carry on.
 
@@ -217,6 +217,21 @@ She chooses the voice by ear. Every voice that her working keys allow reads the 
 | Moderate | `gemini` | `Kore`, `Charon`, `Puck`, `Zephyr`, each with a `style` taken from the briefing's "Tom de voz" |
 | Moderate | `azure-speech`, HD | `pt-BR-Thalita:DragonHDLatestNeural`, `pt-BR-Macerio:DragonHDLatestNeural`. They cost more than the neural voices, and Microsoft does not say that the free F0 tier covers them. |
 | Premium | `elevenlabs` | The voice IDs she copied from her Voice Library. |
+| Offline | `piper` | `pt_BR-cadu-medium`. It needs no key and no internet once installed, see below. |
+
+**The offline voice.** Piper runs on her computer, so it costs nothing, sends no text anywhere and needs no account. Its voice, `pt_BR-cadu-medium`, is public domain (CC0), so a monetized channel may use it. It is intelligible but flatter than the voices that ask for a key, it has no style direction, and it reads a unit written in short form ("km") letter by letter: when she picks it, tell her the script will spell units out. It needs one download of about 100 MB, and the studio downloads nothing without her yes: ask "Posso baixar a voz offline (~100 MB, uma vez, grátis)?" before running the installer's `voz` step, with a 10-minute timeout:
+
+```bash
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/instalar.sh" voz "${CLAUDE_PLUGIN_DATA}" "."
+```
+
+On Windows:
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/instalar.ps1" -Step voz -DataDir "${CLAUDE_PLUGIN_DATA}" -Estudio "."
+```
+
+The step is safe to repeat and ends with "pronto" or "já estava pronto". If it fails with a download message and the internet works, her Claude cloud workspace may block a host: give her the whole host list as in [getting-started.md](../estudio/references/getting-started.md#if-a-preparação-download-is-blocked). When she does not say yes, leave the offline voice out of the audition.
 
 **2. Write the excerpt.** One text, the same for every voice, in the channel's language (`canal.idioma`), about 30 seconds long: roughly half of `canal.template.palavrasPorMinuto` words (about 70 words when the template is empty), in the tone of the briefing. It is a test, never used in a Vídeo, so write it plainly fictional or generic: it states no fact about real people or events and needs no source. Make it hard for a voice: a date, a number with a thousands separator, an hour such as 6h45, a unit such as km, a title such as "Sr.", a foreign proper name. Show it to her, so she can read along.
 
@@ -226,9 +241,9 @@ She chooses the voice by ear. Every voice that her working keys allow reads the 
 {"provider": "azure-speech", "voice": "pt-BR-FranciscaNeural", "text": "<the excerpt>", "folder": "<absolute path of vozes>", "fileName": "1-azure-speech-pt-BR-FranciscaNeural.wav"}
 ```
 
-The file name is `<n>-<provider>-<voice>.wav`, with `n` counting from 1 and every character that is not a letter, digit, dot or hyphen in the voice replaced by a hyphen. Add `"style"` only for Gemini (the other providers ignore it). A second audition continues the numbering and never overwrites a file. Each success gives `path`, `durationSeconds` and `cost.usd`; a refusal (`isError`) gives a plain `reason`: `rejected` (a voice name that does not exist, or the key), `limited` (wait a few minutes), `missing`, `unreachable` or `unexpected`. One refusal never stops the audition: say in one line which voice was skipped and why, and go on. The `.palavras.json` that ElevenLabs writes beside its audio is timing data: ignore it.
+The file name is `<n>-<provider>-<voice>.wav`, with `n` counting from 1 and every character that is not a letter, digit, dot or hyphen in the voice replaced by a hyphen. Add `"style"` only for Gemini (the other providers ignore it). A second audition continues the numbering and never overwrites a file. Each success gives `path`, `durationSeconds` and `cost.usd`; a refusal (`isError`) gives a plain `reason`: `rejected` (a voice name that does not exist, or the key), `limited` (wait a few minutes), `missing` (no key, or the offline voice is not installed: run the installer's `voz` step), `unreachable` or `unexpected`. One refusal never stops the audition: say in one line which voice was skipped and why, and go on. The `.palavras.json` that ElevenLabs writes beside its audio is timing data: ignore it.
 
-**4. She listens and picks.** Tell her to open the folder `vozes` of the Projeto and play the files in order. Name each voice by number with its tier and its **estimated cost per Vídeo**: the call's `cost.usd` times 22,000 (characters of a 25-minute script) divided by the excerpt's `characters`, said in dollars, and "grátis dentro do plano gratuito" for the free tiers, whose allowance the reported cost does not deduct. Ask one question: which voice she picks, with "ouvir mais vozes" and "decide você". "Decide você" means the first free voice that worked, said plainly as chosen without listening. For Gemini, ask her in plain words how the voice should sound ("grave e sóbrio", "caloroso"): that sentence becomes the `estilo`.
+**4. She listens and picks.** Tell her to open the folder `vozes` of the Projeto and play the files in order. Name each voice by number with its tier and its **estimated cost per Vídeo**: the call's `cost.usd` times 22,000 (characters of a 25-minute script) divided by the excerpt's `characters`, said in dollars, and "grátis dentro do plano gratuito" for the free tiers, whose allowance the reported cost does not deduct. The offline voice is "grátis, sem internet" and says so. Ask one question: which voice she picks, with "ouvir mais vozes" and "decide você". "Decide você" means the first free voice that worked, said plainly as chosen without listening. For Gemini, ask her in plain words how the voice should sound ("grave e sóbrio", "caloroso"): that sentence becomes the `estilo`.
 
 **5. Record it.** Run `escolher-voz` with the provider, the voice and the style (an empty `estilo` for every provider except Gemini). It writes `canal.voz` of the Kit: straight into a Kit that waits for approval, and as a Kit edit on an approved Kit, so Vídeos already started keep the Kit they began with.
 
@@ -239,7 +254,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" escolher-voz "." "<projeto>" '{
 | Result | What to do |
 |---|---|
 | `chosen: true` | `voz` is in the Kit. On an approved Kit, `videosKeepingTheirKit` names the Vídeos that keep the voice they began with. Tell her which voice was chosen. |
-| `reason: "invalid-provedor"` | The provider is none of the four. Use the `provedor` of the table. |
+| `reason: "invalid-provedor"` | The provider is none of the five. Use the `provedor` of the table. |
 | `reason: "invalid-voz"`, `"invalid-estilo"`, `"invalid-request"` | `message` says what to fix. Fix it and run it again. |
 | `reason: "invalid"` | The Kit would stop being valid; `errors` lists why. |
 | `reason: "not-narrado"`, `"kit-unusable"`, `"unknown-projeto"` | This Projeto cannot have a voice: tell her why in one line. |

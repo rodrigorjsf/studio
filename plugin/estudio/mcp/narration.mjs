@@ -4,8 +4,8 @@ import { chunkText } from './chunking.mjs';
 import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
 import { speechCost, todayOf } from './prices.mjs';
 import { Refusal } from './refusal.mjs';
-import { SERVICES, credentialsOf, requestTimeoutMs } from './services.mjs';
-import { VOICES } from './voices.mjs';
+import { credentialsOf, requestTimeoutMs } from './services.mjs';
+import { VOICES, labelOf } from './voices.mjs';
 import { encodeWav, joinWithoutClicks } from './wav.mjs';
 
 const DEFAULT_FILE_NAME = 'narracao.wav';
@@ -25,6 +25,13 @@ function requestOf(args) {
   const fileName = args.fileName ?? DEFAULT_FILE_NAME;
   if (typeof fileName !== 'string' || !FILE_NAME.test(fileName)) throw refuseInput('The file name must be a plain name ending in .wav, without folders.');
   return { provider, voice: voice.trim(), text, folder, fileName, style: typeof style === 'string' ? style.trim() : '' };
+}
+
+function accessOf(provider, environment, timeoutMs) {
+  if (VOICES[provider].keyless) return { environment, timeoutMs };
+  const { key, baseUrl, missing } = credentialsOf(provider, environment);
+  if (missing) throw new Refusal('missing', missing);
+  return { key, baseUrl, timeoutMs };
 }
 
 const costOf = ({ provider, voice }, spoken, today) => speechCost({
@@ -52,7 +59,7 @@ async function synthesizeChunks(chunks, request, access, today) {
         serviceId: request.provider, ...access, text: chunk, voice: request.voice, style: request.style,
       });
       if (spoken.sampleRate !== null && part.sampleRate !== spoken.sampleRate) {
-        throw new Refusal('unexpected', `${SERVICES[request.provider].label} changed the sample rate between parts of the narration.`);
+        throw new Refusal('unexpected', `${labelOf(request.provider)} changed the sample rate between parts of the narration.`);
       }
       take(spoken, chunk, part);
     } catch (error) {
@@ -76,13 +83,12 @@ function writeNarration({ folder, fileName }, spoken) {
 
 export async function narrate(args, environment) {
   const request = requestOf(args);
-  const { key, baseUrl, missing } = credentialsOf(request.provider, environment);
-  if (missing) throw new Refusal('missing', missing);
+  const timeoutMs = requestTimeoutMs(environment, NARRATION_TIMEOUT_MS);
+  const access = accessOf(request.provider, environment, timeoutMs);
 
   const chunks = chunkText(request.text, VOICES[request.provider].limit);
   const today = todayOf(environment);
-  const timeoutMs = requestTimeoutMs(environment, NARRATION_TIMEOUT_MS);
-  const spoken = await synthesizeChunks(chunks, request, { key, baseUrl, timeoutMs }, today);
+  const spoken = await synthesizeChunks(chunks, request, access, today);
   const { audioFile, timings } = writeNarration(request, spoken);
 
   return {

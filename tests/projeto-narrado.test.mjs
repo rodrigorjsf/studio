@@ -228,7 +228,7 @@ test('estado refuses each invalid channel field with the field and what it must 
     'canal.template.mixDeAtivos must add up to 1',
     'canal.template.loudnessLufs must be a loudness in LUFS from -40 to 0, or null',
     'canal.template.formulaDoTitulo must be text',
-    'canal.voz.provedor must be one of: google-tts, azure-speech, elevenlabs, gemini, or null',
+    'canal.voz.provedor must be one of: google-tts, azure-speech, elevenlabs, gemini, piper, or null',
     'canal.voz.voz must be the name of a voice, or null',
     'canal.visual.receita must be one of: A, B, C',
     'canal.visual.ancoras[0] file not found: kit/falta.png',

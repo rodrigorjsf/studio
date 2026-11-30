@@ -623,6 +623,21 @@ test('the host list holds every host the Preparação reaches, each backed by a 
   }
 });
 
+test('the host list holds every host the offline voice and its engine are fetched from, each backed by a measurement', () => {
+  const vendor = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'vendor.json'), 'utf8'));
+  const voice = vendor.sources.find((source) => source.id === 'local-voice');
+  const listed = new Map(hostList.hosts.map((entry) => [entry.host, entry]));
+  const engineHosts = ['pypi.org', 'files.pythonhosted.org'];
+  const releaseRedirectHost = 'release-assets.githubusercontent.com';
+
+  for (const host of new Set([...voice.files.map((file) => new URL(file.url).host), releaseRedirectHost, ...engineHosts])) {
+    assert.ok(listed.has(host), `the list lacks ${host}`);
+    assert.equal(listed.get(host).evidence, 'verified', host);
+  }
+  for (const host of engineHosts) assert.match(listed.get(host).observedIn, /piper-tts/, `${host} was observed while installing the engine`);
+  assert.ok(Object.keys(hostList.measured.captured).some((run) => run.includes('piper-tts')), 'a captured run installs the engine');
+});
+
 const hostsFixture = ({ hosts, installer, vendorFiles } = {}) => fixture({
   'plugin/estudio/hosts.json': hosts === null ? null : JSON.stringify({ hosts: (hosts ?? ['github.com']).map((host) => ({ host })) }),
   'plugin/estudio/scripts/instalar.sh': installer ?? 'baixa "https://github.com/astral-sh/uv/releases/download/v1/uv.tar.gz" "$TMP/uv"\n',

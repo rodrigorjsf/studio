@@ -37,62 +37,8 @@ TAG=modelo-large-v3-turbo-0a363e9
 UPSTREAM=${MIRROR_UPSTREAM_BASE:-https://huggingface.co/dropbox-dash/faster-whisper-large-v3-turbo/resolve/$COMMIT}
 FILES="model.bin config.json tokenizer.json vocabulary.json preprocessor_config.json"
 
-DRY=
-FORCE=
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --dry-run) DRY=1 ;;
-    --force) FORCE=1 ;;
-    *) echo "usage: espelhar-modelo.sh [--dry-run] [--force]" >&2; exit 2 ;;
-  esac
-  shift
-done
+TITLE="Speech model large-v3-turbo ($COMMIT)"
+NOTES="Mirror of the CTranslate2 files of mobiuslabsgmbh/faster-whisper-large-v3-turbo (MIT), pinned at commit $COMMIT. The Preparação downloads these files and checks each sha256 against plugin/estudio/vendor.json. Refreshed by scripts/espelhar-modelo.sh."
+SCRIPT_NAME=espelhar-modelo.sh
 
-DIR=$(mktemp -d)
-trap 'rm -rf "$DIR"' EXIT
-
-hash_of() {
-  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
-}
-size_of() { wc -c < "$1" | tr -d ' '; }
-
-# 1. Download every file first, so a failure publishes nothing.
-for name in $FILES; do
-  echo "downloading $name ..." >&2
-  if ! curl -fL --retry 3 --silent --show-error -o "$DIR/$name" "$UPSTREAM/$name" || [ ! -s "$DIR/$name" ]; then
-    echo "download failed: $name (from $UPSTREAM)" >&2
-    exit 1
-  fi
-done
-
-# 2. Hash, and build the manifest entries.
-MANIFEST=
-SEP=
-for name in $FILES; do
-  sum=$(hash_of "$DIR/$name")
-  MANIFEST="$MANIFEST$SEP  {\"name\": \"$name\", \"sha256\": \"$sum\", \"url\": \"https://github.com/$REPO/releases/download/$TAG/$name\"}"
-  SEP=",
-"
-done
-
-# 3. Publish: create the Release when absent, upload only what is missing or differs in size.
-if [ -z "$DRY" ]; then
-  if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-    echo "Release $TAG exists: keeping it" >&2
-  else
-    echo "creating Release $TAG on $REPO ..." >&2
-    gh release create "$TAG" --repo "$REPO" --title "Speech model large-v3-turbo ($COMMIT)" \
-      --notes "Mirror of the CTranslate2 files of mobiuslabsgmbh/faster-whisper-large-v3-turbo (MIT), pinned at commit $COMMIT. The Preparação downloads these files and checks each sha256 against plugin/estudio/vendor.json. Refreshed by scripts/espelhar-modelo.sh." >&2
-  fi
-  HAVE=$(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[] | "\(.name) \(.size)"')
-  for name in $FILES; do
-    if [ -z "$FORCE" ] && printf '%s\n' "$HAVE" | grep -qx "$name $(size_of "$DIR/$name")"; then
-      echo "asset up to date: $name" >&2
-    else
-      echo "uploading $name ..." >&2
-      gh release upload "$TAG" "$DIR/$name" --repo "$REPO" --clobber >&2
-    fi
-  done
-fi
-
-printf '[\n%s\n]\n' "$MANIFEST"
+. "$(dirname "$0")/lib/espelhar.sh"
