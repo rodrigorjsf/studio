@@ -182,13 +182,13 @@ test('a client asking for a protocol version the server does not know is answere
   assert.equal(answer.result.protocolVersion, '2025-11-25');
 });
 
-test('the tool list holds the key test and the narration, each taking the four services', async () => {
+test('the tool list holds the key test, the narration and the image, the first two taking the four services', async () => {
   const { server } = await openSession({});
 
   const { result } = await server.request('tools/list', {});
 
   const [keyTest, narration] = result.tools;
-  assert.deepEqual(result.tools.map((tool) => tool.name), ['test_key', 'narrate']);
+  assert.deepEqual(result.tools.map((tool) => tool.name), ['test_key', 'narrate', 'generate_image']);
   assert.deepEqual(keyTest.inputSchema.properties.service.enum, SERVICES.map((service) => service.id));
   assert.deepEqual([...narration.inputSchema.properties.provider.enum].sort(), SERVICES.map((service) => service.id).sort());
 });

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chunkText } from './chunking.mjs';
+import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
 import { speechCost, todayOf } from './prices.mjs';
 import { Refusal } from './refusal.mjs';
 import { SERVICES, credentialsOf, requestTimeoutMs } from './services.mjs';
@@ -13,7 +14,6 @@ const NARRATION_TIMEOUT_MS = 180000;
 const TIMINGS_SUFFIX = '.palavras.json';
 const MILLISECONDS = 1000;
 
-const refuseInput = (message) => new Refusal('invalid', message);
 const roundedSeconds = (seconds) => Math.round(seconds * MILLISECONDS) / MILLISECONDS;
 
 function requestOf(args) {
@@ -21,23 +21,10 @@ function requestOf(args) {
   if (!Object.hasOwn(VOICES, provider ?? '')) throw refuseInput(`Unknown provider. Choose one of: ${Object.keys(VOICES).join(', ')}.`);
   if (typeof voice !== 'string' || voice.trim() === '') throw refuseInput('Name the voice to narrate with.');
   if (typeof text !== 'string' || text.trim() === '') throw refuseInput('There is no text to narrate.');
-  if (typeof folder !== 'string' || !path.isAbsolute(folder) || !fs.existsSync(folder) || !fs.statSync(folder).isDirectory()) {
-    throw refuseInput('The Vídeo folder must be the absolute path of a folder that exists.');
-  }
+  requireVideoFolder(folder);
   const fileName = args.fileName ?? DEFAULT_FILE_NAME;
   if (typeof fileName !== 'string' || !FILE_NAME.test(fileName)) throw refuseInput('The file name must be a plain name ending in .wav, without folders.');
   return { provider, voice: voice.trim(), text, folder, fileName, style: typeof style === 'string' ? style.trim() : '' };
-}
-
-function writeAtomically(file, data) {
-  const temporary = `${file}.${process.pid}.partial`;
-  try {
-    fs.writeFileSync(temporary, data);
-    fs.renameSync(temporary, file);
-  } catch {
-    fs.rmSync(temporary, { force: true });
-    throw new Refusal('unwritable', 'The studio could not write the audio into the Vídeo folder. Check that the folder is writable and has room.');
-  }
 }
 
 const costOf = ({ provider, voice }, spoken, today) => speechCost({
@@ -82,8 +69,8 @@ function writeNarration({ folder, fileName }, spoken) {
   const audioFile = path.join(folder, fileName);
   const timingsFile = path.join(folder, `${fileName.slice(0, -'.wav'.length)}${TIMINGS_SUFFIX}`);
   fs.rmSync(timingsFile, { force: true });
-  if (spoken.timed) writeAtomically(timingsFile, `${JSON.stringify(spoken.words)}\n`);
-  writeAtomically(audioFile, encodeWav(joinWithoutClicks(spoken.clips, spoken.sampleRate), spoken.sampleRate));
+  if (spoken.timed) writeAtomically(timingsFile, `${JSON.stringify(spoken.words)}\n`, 'the audio');
+  writeAtomically(audioFile, encodeWav(joinWithoutClicks(spoken.clips, spoken.sampleRate), spoken.sampleRate), 'the audio');
   return { audioFile, timings: spoken.timed ? { path: timingsFile, words: spoken.words.length } : null };
 }
 

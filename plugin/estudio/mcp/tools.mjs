@@ -1,3 +1,4 @@
+import { ASPECT_RATIOS, IMAGE_SIZES, SHOWS, generateImage } from './imagery.mjs';
 import { narrate } from './narration.mjs';
 import { Refusal } from './refusal.mjs';
 import { SERVICES, testKey } from './services.mjs';
@@ -57,6 +58,33 @@ export const tools = [
     async run(args, environment) {
       try {
         return structured(await narrate(args, environment));
+      } catch (error) {
+        if (error instanceof Refusal) return refusal(error);
+        throw error;
+      }
+    },
+  },
+  {
+    name: 'generate_image',
+    description: 'Generates one image with the Gemini API and writes it into the gerados folder of the Vídeo folder. The studio adds a clause that forbids text in the image. It never generates a document, nor the face of a real person who exists in photographs: those are refused, and the real archive item is used instead. Returns the file path, its size and the cost. The answer never contains a key.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        prompt: { type: 'string', description: 'What the image shows, in English.' },
+        shows: { type: 'string', enum: SHOWS, description: 'What the image is of. A document or the face of a real person is never generated.' },
+        folder: { type: 'string', description: 'Absolute path of the Vídeo folder.' },
+        fileName: { type: 'string', description: 'Name of the image file, ending in .png or .jpg. It goes into the gerados folder and never replaces a file.' },
+        style: { type: 'string', description: 'The Kit\'s visual style, added after the prompt so every image of the channel looks alike.' },
+        references: { type: 'array', items: { type: 'string' }, maxItems: 14, description: 'Absolute paths of the Kit\'s reference images, used as style anchors. Never a photograph of a real person.' },
+        aspectRatio: { type: 'string', enum: ASPECT_RATIOS, description: 'The frame. Defaults to 16:9.' },
+        imageSize: { type: 'string', enum: IMAGE_SIZES, description: 'The size, which sets the price. Defaults to 2K.' },
+      },
+      required: ['prompt', 'shows', 'folder', 'fileName'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      try {
+        return structured(await generateImage(args, environment));
       } catch (error) {
         if (error instanceof Refusal) return refusal(error);
         throw error;
