@@ -61,6 +61,7 @@ function portableRuntimes(data) {
   stub(path.join(data, 'runtime', 'ffmpeg', 'ffmpeg'), 'echo "ffmpeg version 9.0"');
   stub(path.join(data, 'runtime', 'ffmpeg', 'ffprobe'), 'echo "ffprobe version 9.0"');
   stub(path.join(data, 'runtime', 'python', 'bin', 'python'), 'exit 0');
+  stub(path.join(data, 'runtime', 'python', 'bin', 'yt-dlp'), 'echo 2026.11.23');
 }
 
 // The speech model: the file names the repo's manifest promises, the folder the Preparação
@@ -139,8 +140,8 @@ test('on a fresh computer the check reports every missing tool and installs noth
   const r = run(verificar, ['--json', m.data, m.estudio], m.env);
   assert.equal(r.code, 0, r.err);
   const out = json(r);
-  assert.deepEqual(out.missing, ['node', 'ffmpeg', 'ffprobe', 'python', 'speech-model', 'remotion']);
-  assert.deepEqual(out.tools, { node: null, ffmpeg: null, ffprobe: null, python: null });
+  assert.deepEqual(out.missing, ['node', 'ffmpeg', 'ffprobe', 'python', 'yt-dlp', 'speech-model', 'remotion']);
+  assert.deepEqual(out.tools, { node: null, ffmpeg: null, ffprobe: null, python: null, ytdlp: null });
   assert.equal(out.remotion, 'missing');
   assert.deepEqual(listFiles(m.data), []);
   assert.deepEqual(listFiles(m.estudio), ['estudio.json']);
@@ -158,6 +159,7 @@ test('portable runtimes in the plugin data folder count as installed, and nothin
   assert.equal(out.tools.ffmpeg, path.join(m.data, 'runtime', 'ffmpeg', 'ffmpeg'));
   assert.equal(out.tools.ffprobe, path.join(m.data, 'runtime', 'ffmpeg', 'ffprobe'));
   assert.equal(out.tools.python, path.join(m.data, 'runtime', 'python', 'bin', 'python'));
+  assert.equal(out.tools.ytdlp, path.join(m.data, 'runtime', 'python', 'bin', 'yt-dlp'));
   assert.equal(out.remotion, 'ok');
 });
 
@@ -168,9 +170,17 @@ test('tools already on the computer are used, and a Python without faster-whispe
   stub(path.join(m.bin, 'ffprobe'), 'echo ffprobe');
   stub(path.join(m.bin, 'python3'), 'exit 1'); // import faster_whisper fails
   const out = json(run(verificar, ['--json', m.data, m.estudio], m.env));
-  assert.deepEqual(out.missing, ['python', 'speech-model', 'remotion']);
+  assert.deepEqual(out.missing, ['python', 'yt-dlp', 'speech-model', 'remotion']);
   assert.equal(out.tools.node, path.join(m.bin, 'node'));
   assert.equal(out.tools.python, null);
+});
+
+test('a yt-dlp already on the computer is used', () => {
+  const m = freshMachine();
+  stub(path.join(m.bin, 'yt-dlp'), 'echo 2026.11.23');
+  const out = json(run(verificar, ['--json', m.data, m.estudio], m.env));
+  assert.equal(out.tools.ytdlp, path.join(m.bin, 'yt-dlp'));
+  assert.equal(out.missing.includes('yt-dlp'), false);
 });
 
 test('a folder that is not an Estúdio yet does not report the Remotion dependencies as missing', () => {
@@ -222,7 +232,7 @@ test('the session-start hook reports what is missing, in words the model can act
   const m = freshMachine();
   const r = runHook(m.data, { ...m.env, CLAUDE_PROJECT_DIR: m.estudio }, m.root);
   assert.equal(r.code, 0, r.err);
-  for (const tool of ['node', 'ffmpeg', 'ffprobe', 'python', 'speech-model', 'remotion']) assert.match(r.out, new RegExp(tool));
+  for (const tool of ['node', 'ffmpeg', 'ffprobe', 'python', 'yt-dlp', 'speech-model', 'remotion']) assert.match(r.out, new RegExp(tool));
   assert.match(r.out, /nothing was installed/i);
   assert.doesNotMatch(r.out, JARGON);
   assert.deepEqual(listFiles(m.data), []);
@@ -431,6 +441,65 @@ test('a download that fails stops with a plain message and leaves nothing half-i
   assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).tools.node, null);
 });
 
+function privateUv(data, { failPip = false } = {}) {
+  const log = path.join(data, '..', 'uv.log');
+  stub(path.join(data, 'runtime', 'uv', 'uv'), `
+echo "$1 UV_CACHE_DIR=$UV_CACHE_DIR $*" >> "${log}"
+case "$1" in
+  --version) echo uv 0.12 ;;
+  venv)
+    for folder; do :; done
+    mkdir -p "$folder/bin"
+    printf '#!/bin/sh\\nexit 0\\n' > "$folder/bin/python"
+    chmod +x "$folder/bin/python" ;;
+  pip)
+    ${failPip ? 'exit 1' : `printf '#!/bin/sh\\necho 2026.11.23\\n' > "${path.join(data, 'runtime', 'python', 'bin', 'yt-dlp')}"
+    chmod +x "${path.join(data, 'runtime', 'python', 'bin', 'yt-dlp')}"`} ;;
+esac`);
+  return () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []);
+}
+
+test('the ytdlp step installs a pinned yt-dlp into the private Python, keeps uv inside the plugin data folder, and a re-run is a no-op', () => {
+  const m = freshMachine();
+  portableRuntimes(m.data);
+  fs.rmSync(path.join(m.data, 'runtime', 'python', 'bin', 'yt-dlp'));
+  const uvCalls = privateUv(m.data);
+  const first = run(instalar, ['ytdlp', m.data, m.estudio], m.env);
+  assert.equal(first.code, 0, first.out + first.err);
+  assert.match(first.out, /yt-dlp: pronto\./);
+  assert.doesNotMatch(first.out, JARGON);
+  const install = uvCalls().find((call) => call.startsWith('pip '));
+  assert.match(install, /yt-dlp\[default\]==\d{4}\.\d{2}\.\d{2}/);
+  assert.ok(install.includes(`UV_CACHE_DIR=${path.join(m.data, 'cache', 'uv')}`));
+  assert.equal(uvCalls().some((call) => call.startsWith('venv ')), false, 'the private Python it found is reused');
+  assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).tools.ytdlp, path.join(m.data, 'runtime', 'python', 'bin', 'yt-dlp'));
+
+  const callsBefore = uvCalls().length;
+  const again = run(instalar, ['ytdlp', m.data, m.estudio], m.env);
+  assert.equal(again.code, 0, again.out + again.err);
+  assert.match(again.out, /yt-dlp: já estava pronto\./);
+  assert.equal(uvCalls().length, callsBefore);
+});
+
+test('the ytdlp step creates the private Python when the computer has none, and says plainly when it cannot install', () => {
+  const m = freshMachine();
+  const uvCalls = privateUv(m.data);
+  const ready = run(instalar, ['ytdlp', m.data, m.estudio], m.env);
+  assert.equal(ready.code, 0, ready.out + ready.err);
+  assert.ok(uvCalls().some((call) => call.startsWith('venv ')));
+  assert.ok(fs.existsSync(path.join(m.data, 'runtime', 'python', 'bin', 'yt-dlp')));
+
+  const broken = freshMachine();
+  portableRuntimes(broken.data);
+  fs.rmSync(path.join(broken.data, 'runtime', 'python', 'bin', 'yt-dlp'));
+  privateUv(broken.data, { failPip: true });
+  const failed = run(instalar, ['ytdlp', broken.data, broken.estudio], broken.env);
+  assert.equal(failed.code, 1);
+  assert.match(failed.out, /Não consegui baixar o yt-dlp/);
+  assert.doesNotMatch(failed.out, JARGON);
+  assert.equal(fs.existsSync(path.join(broken.data, 'runtime', 'python', 'bin', 'yt-dlp')), false);
+});
+
 test('an unknown step is a usage error', () => {
   const m = freshMachine();
   const r = run(instalar, ['tudo-errado', m.data, m.estudio], m.env);
@@ -462,12 +531,12 @@ test('a real install puts everything in the plugin data folder, the check then f
 
   const check = json(run(verificar, ['--json', data, estudio], env));
   assert.deepEqual(check.missing, []);
-  for (const tool of ['node', 'ffmpeg', 'ffprobe', 'python']) assert.ok(check.tools[tool].startsWith(data), tool);
+  for (const tool of ['node', 'ffmpeg', 'ffprobe', 'python', 'ytdlp']) assert.ok(check.tools[tool].startsWith(data), tool);
   assert.deepEqual(listFiles(home), [], 'nothing may be written outside the plugin data folder');
 
   const again = run(instalar, ['tudo', data, estudio], env);
   assert.equal(again.code, 0, again.out + again.err);
-  assert.equal((again.out.match(/já estava pronto/g) ?? []).length, 5);
+  assert.equal((again.out.match(/já estava pronto/g) ?? []).length, 6);
 });
 
 // The Windows twins (instalar.ps1, verificar.ps1), driven through WSL interop with a
@@ -495,11 +564,11 @@ test('on Windows a real install fills the plugin data folder, the check finds no
   assert.doesNotMatch(first.stdout, JARGON);
   const check = JSON.parse(ps(`${bare}; powershell -NoProfile -ExecutionPolicy Bypass -File '${script('verificar.ps1')}' -Json -DataDir '${data}' -Estudio '${estudio}'`).stdout);
   assert.deepEqual(check.missing, []);
-  for (const tool of ['node', 'ffmpeg', 'ffprobe', 'python']) assert.ok(check.tools[tool].startsWith(data), tool);
+  for (const tool of ['node', 'ffmpeg', 'ffprobe', 'python', 'ytdlp']) assert.ok(check.tools[tool].startsWith(data), tool);
 
   const again = install();
   assert.equal(again.status, 0, again.stdout + again.stderr);
-  assert.equal((again.stdout.match(/já estava pronto/g) ?? []).length, 5);
+  assert.equal((again.stdout.match(/já estava pronto/g) ?? []).length, 6);
 });
 
 test('on Windows the modelo step fills the models folder from local fixtures, the check agrees, a wrong sha256 is deleted, a re-run downloads nothing and a file cut halfway is continued', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {

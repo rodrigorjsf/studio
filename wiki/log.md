@@ -171,3 +171,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Eviden
 ## [2026-11-30] update | Narrado Projeto kind and the channel block of its Kit
 
 Touched: [concepts/brand-kit-per-front](concepts/brand-kit-per-front.md), [concepts/grilling-catalogue](concepts/grilling-catalogue.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/kit.mjs`, `plugin/estudio/scripts/lib/tipo.mjs`, `tests/projeto-narrado.test.mjs`.
+
+## [2026-11-30] update | Reference dissection into the channel's template; yt-dlp joins the Preparação
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/grilling-catalogue](concepts/grilling-catalogue.md), [concepts/brand-kit-per-front](concepts/brand-kit-per-front.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/dissecar.mjs`, `plugin/estudio/scripts/lib/referencia.mjs`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/hosts.json`, `tests/dissecar.test.mjs`.

@@ -78,8 +78,8 @@ A usage test only means something when the plugin is really loaded and the sessi
 
 ## Test seams (spec #1, Testing Decisions)
 
-1. **The deterministic CLI** (`plugin/estudio/scripts/estudio.mjs`: `estado`, `qc`, `precorte`, `caderno`, `rascunho-issue`, `texto-do-post`, `revisar-texto` and
-   the Gate commands), driven with fixture Estúdio folders and synthetic ffmpeg clips.
+1. **The deterministic CLI** (`plugin/estudio/scripts/estudio.mjs`: `estado`, `qc`, `precorte`, `caderno`, `rascunho-issue`, `texto-do-post`, `revisar-texto`, `dissecar` / `concluir-dissecacao` and
+   the Gate commands), driven with fixture Estúdio folders and synthetic ffmpeg clips. `tests/dissecar.test.mjs` swaps only the network and the speech model: a stand-in `yt-dlp` copies a synthetic clip with known cuts, and a stand-in Python answers `transcrever.py` with known words; ffmpeg and the frame sampler run for real.
 2. **The Remotion template**: typecheck plus still renders that prove the Kit reaches the frame.
 3. **The plugin structure**: `scripts/check-plugin.mjs`, covered by `tests/plugin-structure.test.mjs`.
 4. **The local services server** (spec #48, ADR 0009): `plugin/estudio/mcp/server.mjs` started over stdio, with every
@@ -112,7 +112,7 @@ files, exit codes), never on prompt wording.
 - **Remotion attribution and version**: the `description` of `plugin/estudio/template/package.json` says "Built with Remotion" and links https://www.remotion.dev/docs/license/pricing; its Remotion packages and the repo's own share one exact version, 4.0.540 or later (`tests/remotion-pin.test.mjs`). An Estúdio scaffolded before that version keeps its old pins (#73).
 - **Preparação host list**: every literal https host in `scripts/instalar.sh`, `scripts/instalar.ps1`
   and the `vendor.json` file URLs is in `plugin/estudio/hosts.json`, and no Hugging Face host is.
-  The Diretor hands that list to the Criadora when a download is blocked by her cloud workspace.
+  The Diretor hands that list to the Criadora when a download is blocked by her cloud workspace. The hosts yt-dlp reaches to download a reference video (`www.youtube.com`, `*.googlevideo.com`) are not literal in the installers: they are listed by hand, each measured with a logging proxy (`tests/plugin-structure.test.mjs`).
 - **Platform reference provenance**: the file must exist, and every rule of `skills/estudio/references/platform-rules.md`
   (a top-level bullet) carries a source label (`[official]`, `[study]` or `[marketing]`), a
   `sourced: YYYY-MM-DD` date and an https URL, and the file links nothing outside the package.

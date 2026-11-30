@@ -33,8 +33,8 @@ case "$(uname -s)" in
 esac
 
 case "$STEP" in
-  node | ffmpeg | python | modelo | remotion | tudo) ;;
-  *) echo "uso: instalar.sh <node|ffmpeg|python|modelo|remotion|tudo> \"<pasta de dados>\" [\"<pasta do Estúdio>\"]" >&2; exit 2 ;;
+  node | ffmpeg | python | ytdlp | modelo | remotion | tudo) ;;
+  *) echo "uso: instalar.sh <node|ffmpeg|python|ytdlp|modelo|remotion|tudo> \"<pasta de dados>\" [\"<pasta do Estúdio>\"]" >&2; exit 2 ;;
 esac
 if [ -z "$DATA_DIR" ]; then echo "uso: falta a pasta de dados do plugin" >&2; exit 2; fi
 # Absolute, so the paths still resolve after the Remotion step changes folder.
@@ -49,6 +49,7 @@ mkdir -p "$DATA_DIR" && DATA_DIR=$(cd "$DATA_DIR" && pwd) || { echo "uso: pasta 
 NODE_VERSION=v22.23.3
 UV_VERSION=0.12.21
 PYTHON_VERSION=3.12
+YTDLP_VERSION=2026.11.23
 FFMPEG_BRANCH=9.1
 
 case "$(uname -m)" in
@@ -122,31 +123,52 @@ install_ffmpeg() {
   echo "ffmpeg: pronto."
 }
 
-install_python() {
-  if [ -n "$(find_python)" ]; then echo "Python com faster-whisper: já estava pronto."; return; fi
-  echo "Python com faster-whisper (a transcrição das suas falas): baixando cerca de 150 MB…"
-  UV="$RUNTIME/uv/uv"
-  if ! works "$UV" --version; then
-    if [ "$SYSTEM" = Darwin ]; then os_id=apple-darwin; else os_id=unknown-linux-gnu; fi
-    if [ -n "$ARM" ]; then arch=aarch64; else arch=x86_64; fi
-    new_tmp uv || fail "preparar o Python"
-    download "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-$arch-$os_id.tar.gz" "$TMP/uv.tar.gz" || fail "baixar o Python"
-    tar -xzf "$TMP/uv.tar.gz" -C "$TMP/uv" --strip-components=1 || fail "abrir o Python"
-    store "$TMP/uv" uv || fail "guardar o Python"
-  fi
-  # Everything uv downloads or caches stays in the plugin data folder.
+UV="$RUNTIME/uv/uv"
+
+install_uv() {
+  if works "$UV" --version; then return; fi
+  if [ "$SYSTEM" = Darwin ]; then os_id=apple-darwin; else os_id=unknown-linux-gnu; fi
+  if [ -n "$ARM" ]; then arch=aarch64; else arch=x86_64; fi
+  new_tmp uv || fail "preparar o Python"
+  download "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-$arch-$os_id.tar.gz" "$TMP/uv.tar.gz" || fail "baixar o Python"
+  tar -xzf "$TMP/uv.tar.gz" -C "$TMP/uv" --strip-components=1 || fail "abrir o Python"
+  store "$TMP/uv" uv || fail "guardar o Python"
+}
+
+keep_uv_in_data_folder() {
   export UV_CACHE_DIR="$DATA_DIR/cache/uv"
   export UV_PYTHON_INSTALL_DIR="$RUNTIME/uv-python"
   export UV_PYTHON_BIN_DIR="$RUNTIME/uv-python/bin"
   export UV_PYTHON_PREFERENCE=only-managed
   export UV_NO_CONFIG=1
   export UV_NO_PROGRESS=1
+}
+
+install_python() {
+  if [ -n "$(find_python)" ]; then echo "Python com faster-whisper: já estava pronto."; return; fi
+  echo "Python com faster-whisper (a transcrição das suas falas): baixando cerca de 150 MB…"
+  install_uv
+  keep_uv_in_data_folder
   rm -rf "$RUNTIME/python"
   "$UV" venv --quiet --python "$PYTHON_VERSION" "$RUNTIME/python" || { rm -rf "$RUNTIME/python"; fail "baixar o Python"; }
   # PyAV 19 dropped an argument faster-whisper 1.2.1 still passes: every transcription fails.
   "$UV" pip install --quiet --python "$PORTABLE_PYTHON" "faster-whisper==1.2.1" "av<19" || { rm -rf "$RUNTIME/python"; fail "baixar o faster-whisper"; }
   [ -n "$(find_python)" ] || { rm -rf "$RUNTIME/python"; fail "fazer a transcrição funcionar"; }
   echo "Python com faster-whisper: pronto."
+}
+
+install_ytdlp() {
+  if [ -n "$(find_ytdlp)" ]; then echo "yt-dlp: já estava pronto."; return; fi
+  echo "yt-dlp (baixa por um instante os vídeos de referência que você colar): baixando cerca de 20 MB…"
+  install_uv
+  keep_uv_in_data_folder
+  if ! works "$PORTABLE_PYTHON" --version; then
+    rm -rf "$RUNTIME/python"
+    "$UV" venv --quiet --python "$PYTHON_VERSION" "$RUNTIME/python" || { rm -rf "$RUNTIME/python"; fail "baixar o Python"; }
+  fi
+  "$UV" pip install --quiet --python "$PORTABLE_PYTHON" "yt-dlp[default]==$YTDLP_VERSION" || fail "baixar o yt-dlp"
+  [ -n "$(find_ytdlp)" ] || fail "fazer o yt-dlp funcionar"
+  echo "yt-dlp: pronto."
 }
 
 # fetch_model_file <url> <partial file>: downloads into the partial file, continuing it when an
@@ -263,6 +285,7 @@ case "$STEP" in
     install_node
     install_ffmpeg
     install_python
+    install_ytdlp
     install_model
     install_remotion
     echo "Computador preparado para editar vídeos."
@@ -270,6 +293,7 @@ case "$STEP" in
   node) install_node ;;
   ffmpeg) install_ffmpeg ;;
   python) install_python ;;
+  ytdlp) install_ytdlp ;;
   modelo) install_model ;;
   remotion) install_remotion ;;
 esac

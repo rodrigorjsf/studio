@@ -758,6 +758,15 @@ test('the host list holds every service host the local server reaches, each back
   }
 });
 
+test('the host list holds the hosts a reference video is downloaded from, each backed by a measurement', () => {
+  const listed = new Map(hostList.hosts.map((entry) => [entry.host, entry]));
+  for (const host of ['www.youtube.com', '*.googlevideo.com']) {
+    assert.ok(listed.has(host), `the list lacks ${host}`);
+    assert.equal(listed.get(host).evidence, 'verified');
+    assert.ok(listed.get(host).observedIn.includes('yt-dlp'), `${host} was observed in a yt-dlp run`);
+  }
+});
+
 test('an ffmpeg encode that sets -crf with a single dash is not a Remotion render and passes', () => {
   const { code, verdict } = check(fixture({
     'plugin/estudio/scripts/lib/encode.mjs': "export const args = ['-c:v', 'libx264', '-crf', '18'];\n",

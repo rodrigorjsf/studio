@@ -31,8 +31,8 @@ param(
 $ProgressPreference = 'SilentlyContinue' # the progress bar slows downloads tenfold
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-if ($Step -notin @('node', 'ffmpeg', 'python', 'modelo', 'remotion', 'tudo') -or -not $DataDir) {
-  [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|modelo|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
+if ($Step -notin @('node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'remotion', 'tudo') -or -not $DataDir) {
+  [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|ytdlp|modelo|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
   exit 2
 }
 . (Join-Path $PSScriptRoot 'lib\ferramentas.ps1')
@@ -44,6 +44,7 @@ if ($Step -notin @('node', 'ffmpeg', 'python', 'modelo', 'remotion', 'tudo') -or
 $NodeVersion = 'v22.23.3'
 $UvVersion = '0.12.21'
 $PythonVersion = '3.12'
+$YtdlpVersion = '2026.11.23'
 $FfmpegBranch = '9.1'
 $Arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'
 
@@ -119,24 +120,31 @@ function InstallFfmpeg {
   'ffmpeg: pronto.'
 }
 
-function InstallPython {
-  if (FindPython) { 'Python com faster-whisper: já estava pronto.'; return }
-  'Python com faster-whisper (a transcrição das suas falas): baixando cerca de 150 MB…'
-  $uv = Join-Path $Runtime 'uv\uv.exe'
-  if (-not (Works $uv @('--version'))) {
-    $arch = if ($Arm) { 'aarch64' } else { 'x86_64' }
-    $t = NewTmp 'uv'
-    if (-not (Download "https://github.com/astral-sh/uv/releases/download/$UvVersion/uv-$arch-pc-windows-msvc.zip" "$t\uv.zip")) { Fail 'baixar o Python' }
-    if (-not (Unzip "$t\uv.zip" "$t\x")) { Fail 'abrir o Python' }
-    if (-not (Store "$t\x" 'uv')) { Fail 'guardar o Python' }
-  }
-  # Everything uv downloads or caches stays in the plugin data folder.
+$Uv = Join-Path $Runtime 'uv\uv.exe'
+
+function InstallUv {
+  if (Works $Uv @('--version')) { return }
+  $arch = if ($Arm) { 'aarch64' } else { 'x86_64' }
+  $t = NewTmp 'uv'
+  if (-not (Download "https://github.com/astral-sh/uv/releases/download/$UvVersion/uv-$arch-pc-windows-msvc.zip" "$t\uv.zip")) { Fail 'baixar o Python' }
+  if (-not (Unzip "$t\uv.zip" "$t\x")) { Fail 'abrir o Python' }
+  if (-not (Store "$t\x" 'uv')) { Fail 'guardar o Python' }
+}
+
+function KeepUvInDataFolder {
   $env:UV_CACHE_DIR = Join-Path $DataDir 'cache\uv'
   $env:UV_PYTHON_INSTALL_DIR = Join-Path $Runtime 'uv-python'
   $env:UV_PYTHON_BIN_DIR = Join-Path $Runtime 'uv-python\bin'
   $env:UV_PYTHON_PREFERENCE = 'only-managed'
   $env:UV_NO_CONFIG = '1'
   $env:UV_NO_PROGRESS = '1'
+}
+
+function InstallPython {
+  if (FindPython) { 'Python com faster-whisper: já estava pronto.'; return }
+  'Python com faster-whisper (a transcrição das suas falas): baixando cerca de 150 MB…'
+  InstallUv
+  KeepUvInDataFolder
   $venv = Join-Path $Runtime 'python'
   Remove-Item -LiteralPath $venv -Recurse -Force -ErrorAction SilentlyContinue
   & $uv venv --quiet --python $PythonVersion $venv 2>&1 | Out-Null
@@ -148,6 +156,23 @@ function InstallPython {
     Fail 'baixar o faster-whisper'
   }
   'Python com faster-whisper: pronto.'
+}
+
+function InstallYtdlp {
+  if (FindYtdlp) { 'yt-dlp: já estava pronto.'; return }
+  'yt-dlp (baixa por um instante os vídeos de referência que você colar): baixando cerca de 20 MB…'
+  InstallUv
+  KeepUvInDataFolder
+  $venv = Join-Path $Runtime 'python'
+  if (-not (Works $PortablePython @('--version'))) {
+    Remove-Item -LiteralPath $venv -Recurse -Force -ErrorAction SilentlyContinue
+    & $Uv venv --quiet --python $PythonVersion $venv 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $venv -Recurse -Force -ErrorAction SilentlyContinue; Fail 'baixar o Python' }
+  }
+  & $Uv pip install --quiet --python $PortablePython "yt-dlp[default]==$YtdlpVersion" 2>&1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { Fail 'baixar o yt-dlp' }
+  if (-not (FindYtdlp)) { Fail 'fazer o yt-dlp funcionar' }
+  'yt-dlp: pronto.'
 }
 
 # Downloads Url into Partial, continuing the partial file an interrupted run left, and prints a
@@ -280,12 +305,14 @@ switch ($Step) {
   'node' { InstallNode }
   'ffmpeg' { InstallFfmpeg }
   'python' { InstallPython }
+  'ytdlp' { InstallYtdlp }
   'modelo' { InstallModel }
   'remotion' { InstallRemotion }
   'tudo' {
     InstallNode
     InstallFfmpeg
     InstallPython
+    InstallYtdlp
     InstallModel
     InstallRemotion
     'Computador preparado para editar vídeos.'
