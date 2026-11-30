@@ -65,6 +65,7 @@ function checkPlugin(dir, expectedName, errors) {
   }
   checkLocalServer(dir, manifest, expectedName, errors);
   checkServerHosts(dir, expectedName, errors);
+  checkMediaSources(dir, expectedName, errors);
   checkPersonas(dir, expectedName, errors);
   checkSkills(dir, expectedName, errors);
   checkPackageContents(dir, expectedName, errors, serviceKeyNames(manifest));
@@ -192,6 +193,37 @@ function checkPreparacaoHosts(dir, pluginName, errors) {
         if (!listed.has(host)) errors.push(`${pluginName}: vendor.json ${source.id}/${file.name} uses ${host}, which hosts.json lacks`);
       }
     }
+  }
+}
+
+const MEDIA_SOURCES_FILE = 'fontes-de-midia.json';
+
+function checkMediaSources(dir, pluginName, errors) {
+  const file = path.join(dir, MEDIA_SOURCES_FILE);
+  if (!fs.existsSync(file)) return;
+  const where = `${pluginName}: ${MEDIA_SOURCES_FILE}`;
+  const catalogue = readJson(file, errors, where);
+  if (!catalogue) return;
+  const ids = new Set();
+  const reached = new Map();
+  for (const source of Array.isArray(catalogue.fontes) ? catalogue.fontes : []) {
+    if (typeof source?.id !== 'string' || ids.has(source.id)) {
+      errors.push(`${where}: every source needs an id of its own`);
+      continue;
+    }
+    ids.add(source.id);
+    if (!Array.isArray(source.hosts) || source.hosts.length === 0) errors.push(`${where}: source ${source.id} lists no host`);
+    for (const host of source.hosts ?? []) reached.set(String(host).toLowerCase(), source.id);
+  }
+  for (const [need, order] of Object.entries(catalogue.busca ?? {})) {
+    for (const id of order) if (!ids.has(id)) errors.push(`${where}: busca ${need} names ${id}, which is not a source`);
+  }
+  for (const host of urlHosts(String(catalogue.musica?.busca ?? ''))) reached.set(host, 'musica.busca');
+  if (reached.size === 0) return;
+  const listed = listedHosts(dir, pluginName, errors, 'the media sources are fetched from the network');
+  if (!listed) return;
+  for (const [host, origin] of reached) {
+    if (!listed.has(host)) errors.push(`${where}: ${origin} reaches ${host}, which hosts.json lacks`);
   }
 }
 

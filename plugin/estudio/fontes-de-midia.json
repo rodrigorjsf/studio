@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "fontes": [
+    { "id": "pexels", "nome": "Pexels", "hosts": ["api.pexels.com", "images.pexels.com"] },
+    { "id": "pixabay", "nome": "Pixabay", "hosts": ["pixabay.com", "cdn.pixabay.com"] },
+    { "id": "nasa", "nome": "NASA Image and Video Library", "hosts": ["images-api.nasa.gov", "images-assets.nasa.gov"] },
+    { "id": "wikimedia-commons", "nome": "Wikimedia Commons", "hosts": ["commons.wikimedia.org", "upload.wikimedia.org"] },
+    { "id": "internet-archive", "nome": "Internet Archive", "hosts": ["archive.org", "*.archive.org"] },
+    { "id": "smithsonian", "nome": "Smithsonian Open Access", "hosts": ["api.si.edu", "ids.si.edu"] },
+    { "id": "the-met", "nome": "The Met Open Access", "hosts": ["collectionapi.metmuseum.org", "images.metmuseum.org"] },
+    {
+      "id": "esa-eso",
+      "nome": "ESA/Hubble, ESA/Webb and ESO",
+      "hosts": ["esahubble.org", "cdn.esahubble.org", "esawebb.org", "cdn.esawebb.org", "www.eso.org", "cdn.eso.org"]
+    },
+    { "id": "natural-earth", "nome": "Natural Earth", "hosts": ["www.naturalearthdata.com", "naciscdn.org"] }
+  ],
+  "busca": {
+    "foto-historica": ["wikimedia-commons", "smithsonian", "the-met", "internet-archive"],
+    "b-roll": ["pexels", "pixabay", "internet-archive"],
+    "espaco": ["nasa", "esa-eso", "wikimedia-commons", "pexels", "pixabay"],
+    "mapa": ["natural-earth", "wikimedia-commons"]
+  },
+  "musica": {
+    "busca": "https://pixabay.com/music/search/{termo}/",
+    "humores": {
+      "tenso": "tense",
+      "misterioso": "mysterious",
+      "sombrio": "dark",
+      "melancolico": "sad",
+      "epico": "epic",
+      "dramatico": "dramatic",
+      "calmo": "calm",
+      "esperancoso": "hopeful",
+      "nostalgico": "nostalgic"
+    }
+  }
+}

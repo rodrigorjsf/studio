@@ -105,6 +105,42 @@ A source's `url` is an `http` or `https` address, `editora` is its publisher, `d
 
    When she asks for changes instead, edit the script and the Dossiê, run `dossie`, send it to the Verificador again and hold the Gate again.
 
+### Free-licence media, the Registro de licenças and the music folder
+
+Every third-party image, footage, map, sound effect or music track a Narrado Vídeo uses is recorded in the Projeto's **Registro de licenças** (`licencas.json`, beside `projeto.md`) before the Vídeo uses it, so the credits of its description are generated and any claim about an asset can be answered. Free-licence and archive sources come first. An AI image is for a scene no record shows, and that stage is not part of this skill yet.
+
+**Where to look.** `${CLAUDE_PLUGIN_ROOT}/fontes-de-midia.json` lists the sources (`fontes`: `id`, `nome`, `hosts`) and, for each need (`foto-historica`, `b-roll`, `espaco`, `mapa`), the order to search them (`busca`). Search in that order and stop at the first source with a fit. Real events are shown with real records: a person who exists in photographs appears through the photo, never through an AI face. When a download fails because her network blocks a host, follow [getting-started.md](../estudio/references/getting-started.md).
+
+**Record every asset.**
+
+1. Save the file inside the Vídeo's folder, `videos/<nome do vídeo>/ativos/`.
+2. Read the licence on the source's own page or API, never from memory. Refuse on sight anything whose licence forbids commercial use (any `NC`) or only lets the asset be linked from its source.
+3. Run the command with one JSON object. `arquivo` is the file's path from the Projeto folder, written with `/`:
+
+   ```bash
+   "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" registrar-licenca "." "<projeto>" '{"arquivo": "videos/Pompeia/ativos/vesuvio.jpg", "tipo": "imagem", "fonte": "wikimedia-commons", "urls": {"pagina": "<page of the asset>", "arquivo": "<address the file came from>"}, "licenca": "CC-BY-SA-4.0", "urlDaLicenca": "<licence text address>", "textoDaLicenca": "<the licence terms exactly as the source gave them>", "credito": "<the credit line the source asks for, verbatim>", "usoComercial": true, "somenteHotlink": false, "modificado": false, "colocacoes": [{"video": "Pompeia", "onde": "abertura, plano do vulcão"}]}'
+   ```
+
+   `tipo` is `imagem`, `video`, `musica`, `efeito` or `mapa`; `fonte` is an `id` of `fontes-de-midia.json`, or `outra`; `modificado` is `true` when the Vídeo crops, recolours, cuts or composites it. The command hashes the file, so recording the same file again adds only its new placement.
+
+| Result | What to do |
+|---|---|
+| `recorded: true` | The asset has its entry (`id`, `hash`, `colocacoes`). `updated: true` means a placement was added to an entry that already existed. |
+| `reason: "non-commercial-licence"`, `"hotlink-only-licence"` | The licence does not allow the asset on a channel that earns money, or lets it only be linked. Nothing was recorded: do not use it, search the next source. |
+| `reason: "invalid-request"` | `message` names the field to fix. |
+| `reason: "asset-not-found"`, `"unknown-video"` | The file is not inside the Projeto folder, or a placement names a Vídeo the Projeto does not have. |
+| `reason: "record-differs"`, `"already-recorded"` | The same file was recorded with other facts (`campo` says which), or with the same placements. |
+| `reason: "invalid-registro"`, `"not-narrado"`, `"unknown-projeto"`, `"kit-unusable"` | The register file is not valid (`message` says why), or the Projeto is not a Narrado Projeto with a usable Kit. |
+
+**The credits block.** `bloco-de-creditos "." "<projeto>" "<nome do vídeo>"` lists the credit line of every asset placed in that Vídeo, music first, each line once, with the licence address and `(modificado)` where it applies. `bloco` is the text for the description; it is `null` when the Vídeo uses no third-party asset.
+
+**Music comes from her folder.** The Projeto's music folder (`canal.pastaDeMusica`, `musica/`) holds the tracks she chose and licensed.
+
+1. Run `escolher-musica "." "<projeto>" "<humor>"`. The mood is one of `humores` in `fontes-de-midia.json` (`tenso`, `misterioso`, `sombrio`, `melancolico`, `epico`, `dramatico`, `calmo`, `esperancoso`, `nostalgico`), read without regard to accents or capitals.
+2. `picked: true`: `faixa.arquivo` is the track and `candidatas` lists the others that fit. `semRegistro` lists audio files of her folder that have no record; none of them is used until it is recorded with `registrar-licenca` (`tipo` `musica`, `humores` listing its moods). `indisponiveis` lists recorded tracks whose file is missing or changed.
+3. `reason: "no-track-for-mood"`: tell her in pt-BR the mood the Vídeo needs and give her `busca`, the search link. She opens it in her own browser and downloads a track whose licence allows commercial use; the studio never downloads music itself. Then ask for the file's path and the address of the track's page.
+4. Run `importar-musica "." "<projeto>" '<json>'` with the fields of `registrar-licenca` except `tipo`, which the command sets, and with `arquivo` the full path of the file she downloaded, `humores` the moods it fits and `colocacoes` the Vídeos that use it. It copies the track into the music folder, records it and answers `imported: true`, with `copied: false` when the file was already there. A licence that forbids commercial use is refused and nothing is copied; `reason: "name-taken"` means another file already has that name in the folder.
+
 ## 2. Her recording becomes a Vídeo
 
 1. **Which Projeto.** Use the Projeto she names. If she has only one with `kit: "ok"`, use it without asking. Otherwise, when it is not clear, ask **one** question listing her usable Projetos.
