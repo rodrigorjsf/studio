@@ -6,7 +6,7 @@
 |---|---|---|
 | ![Estilo vertical com legendas](plugin/estudio/skills/estudio/references/style-gallery/VerticalLegendas.jpg) | ![Estilo vertical com print](plugin/estudio/skills/estudio/references/style-gallery/VerticalPrint.jpg) | ![Estilo vertical com dados](plugin/estudio/skills/estudio/references/style-gallery/VerticalDados.jpg) |
 
-**Para quem é:** a **Criadora**, uma criadora de conteúdo sem formação técnica que publica em mais de uma conta (a da empresa, a pessoal) e usa o Claude Desktop no Mac ou no Windows. Ela nunca abre um terminal nem clona um repositório.
+**Para quem é:** qualquer pessoa que cria vídeos, com ou sem formação técnica. O exemplo que guia o estúdio é a **Criadora**: publica em mais de uma conta (a da empresa, a pessoal), usa o Claude Desktop no Mac ou no Windows e nunca abre um terminal nem clona um repositório. Toda configuração é guiada pelo Diretor, em conversa.
 
 ## Como um vídeo anda pelo estúdio
 
@@ -238,6 +238,12 @@ Evite pastas sincronizadas com iCloud, OneDrive ou Google Drive: vídeos grandes
 4. Em seguida ele prepara a pasta e conduz duas conversas curtas, uma vez só: sobre **você** (Perfil) e sobre **cada conta** em que você publica (Projeto e Kit de marca).
 
 Pronto: a partir daí, para cada vídeo novo, abra a mesma pasta e digite `/estudio:estudio` (ou `/estudio:novo-video`).
+
+**Se o Claude não reconhecer `/estudio:estudio`:** o plugin não está carregado nesta sessão.
+
+1. Em **Personalizar → Plugins**, confira se o `estudio` está instalado e **ativado**.
+2. Confirme que a sessão é **local** (no Windows, uma sessão do Windows, não do WSL).
+3. Abra uma **sessão nova** na mesma pasta: plugins instalados com uma sessão aberta só aparecem na próxima.
 
 ### 4. (Opcional) Conecte a Higgsfield para o Nível 2
 
