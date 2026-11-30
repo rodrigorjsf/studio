@@ -21,7 +21,7 @@ Each command prints JSON. Its output is your only source of truth about the Est�
 
 ## The rule she relies on
 
-**A change applies only to new Vídeos, unless she asks otherwise.** Each Vídeo already started keeps the Kit it started with: before the Projeto's Kit changes, `editar-kit` gives every existing Vídeo its own copy of the current Kit (its Kit snapshot). A Vídeo in progress moves to the new Kit only when she opts in, one Vídeo at a time. A delivered Vídeo (`Entregue`, `Arquivado`) never changes.
+**A change applies only to new Vídeos, unless she asks otherwise.** Each Vídeo already started keeps the Kit it started with: before the Projeto's Kit changes, `editar-kit` gives every existing Vídeo its own copy of the current Kit (its Kit snapshot). A Vídeo in progress moves to the new Kit only when she opts in, one Vídeo at a time. A delivered Vídeo (`Entregue`, `Publicado`, `Arquivado`) never changes.
 
 The briefing has no per-Vídeo copy: it is prose context, so a briefing change informs the next Plano of any Vídeo, while a Plano she already approved stays as she approved it. Tell her so when she changes the briefing while a Vídeo is in progress.
 
@@ -80,7 +80,7 @@ Then run `estado` again, which re-validates both documents. If `errors` lists th
 
 ## 5. Vídeos already started
 
-Take the Vídeos in `videosKeepingTheirKit` that are not finished: in `estado`, their `status` is neither `Entregue` nor `Arquivado`. If there are none, go to step 6.
+Take the Vídeos in `videosKeepingTheirKit` that are not finished: in `estado`, their `status` is none of `Entregue`, `Publicado` or `Arquivado`. If there are none, go to step 6.
 
 Otherwise ask **one** question: should any of them also use the new Kit? Recommend "só nos próximos vídeos", and offer each of those Vídeos by name ("também no Lançamento"). Say in half a sentence that a Vídeo already reviewed may need another look at its stills.
 

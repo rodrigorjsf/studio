@@ -29,7 +29,7 @@ Run, with every path quoted, where `<node>` is `tools.node` from the computer ch
 One block per Projeto, in the order `estado` gives. Plain text, no JSON and no field names:
 
 - **The Projeto's name** and its kind in her words (`tipo`: "gravado" or "narrado, sem gravação sua"), and one short note when it is not ready for Vídeos: `kit: "aguardando-aprovacao"` → "Kit de marca esperando sua aprovação"; `kit: "pendente"` or `briefing: "incompleto"` → "entrevista não terminada"; `kit: "invalido"` → "Kit com um problema para eu corrigir".
-- **Each Vídeo on one line**: its name, its Status in her words, and the Rodada when there is one ("Revisão, rodada 2"). Group them: first the Vídeos that wait for her (`waitingForCriadora: true`), then the ones in progress, then the finished ones (`Entregue`, `Arquivado`). When a Projeto has many finished Vídeos, name only three and say how many more there are.
+- **Each Vídeo on one line**: its name, its Status in her words, and the Rodada when there is one ("Revisão, rodada 2"). Group them: first the Vídeos that wait for her (`waitingForCriadora: true`), then the ones in progress, then the finished ones (`Entregue`, `Publicado`, `Arquivado`). When a Projeto has many finished Vídeos, name only three and say how many more there are.
 - **A Projeto with no Vídeo** gets "nenhum vídeo ainda".
 
 Then, in one short section, **what waits for her** (`waiting`): one line each, saying what she has to decide. `Briefing` → answer the Vídeo's briefing; `Ideia` → choose the topic of a Narrado Vídeo; `Revisão` → review the stills of that Rodada; any other Status → approve the open Gate (the Plano, the Quadros de estilo or the credits). If `waiting` is empty, say that nothing waits for her.

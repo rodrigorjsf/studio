@@ -28,6 +28,7 @@ import { conferirNotion, resumoNotion, vincularNotion } from './lib/notion.mjs';
 import { aprovarKit, novoProjeto } from './lib/projeto.mjs';
 import { aprovarPlano, plano } from './lib/plano.mjs';
 import { pausas, precorte } from './lib/precorte.mjs';
+import { historico, publicar, registrarDesempenho } from './lib/publicado.mjs';
 import { qc } from './lib/qc.mjs';
 import { qcInterno } from './lib/qc-interno.mjs';
 import { revisarTexto } from './lib/revisar-texto.mjs';
@@ -64,6 +65,9 @@ const COMMANDS = {
   'texto-do-post': { run: textoDoPost, args: ['"<projeto>"', '"<vídeo>"'] },
   'revisar-texto': { run: revisarTexto, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   arquivar: { run: arquivar, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  publicar: { run: publicar, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'registrar-desempenho': { run: registrarDesempenho, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  historico: { run: historico, args: ['"<projeto>"'] },
   qc: { run: qc, args: ['"<projeto>"', '"<vídeo>"', '"<render>"', '"<ffmpeg>"', '"<ffprobe>"'] },
   'qc-interno': { run: qcInterno, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   dissecar: { run: dissecar, args: ['"<projeto>"', "'<json>'", '"<ffmpeg>"', '"<ffprobe>"', '"<python>"', '"<yt-dlp>"', '"<modelos>"'] },

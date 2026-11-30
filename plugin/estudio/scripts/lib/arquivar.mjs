@@ -13,6 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { editarKit, LOCKED, merge } from './editar.mjs';
+import { DELIVERED_STATUSES } from './estado.mjs';
 import { APRENDIZADOS } from './layout.mjs';
 import { locate } from './revisao.mjs';
 import { updateVideoRecord } from './video.mjs';
@@ -43,7 +44,7 @@ export function arquivar(folder, projetoNome, videoNome, inputText) {
   if (problem) return { archived: false, reason: 'invalid-input', message: problem };
   const { projeto, video, dir, status, refusal } = locate(folder, projetoNome, videoNome);
   if (refusal) return { archived: false, ...refusal };
-  if (status !== 'Entregue') return { archived: false, reason: 'not-delivered', projeto, video, status };
+  if (!DELIVERED_STATUSES.has(status)) return { archived: false, reason: 'not-delivered', projeto, video, status };
 
   const aprovados = aprendizados.filter((item) => item.aprovado);
   let kitAprovadoEm = null;

@@ -14,7 +14,8 @@ import { readRascunhos } from './rascunho-issue.mjs';
 import {
   APROVACOES_AUTOMATICAS, CADERNO, DECISAO, KIT, MARKER, PALAVRAS, PERFIL, PLANO, PROJETO_DOC, PROJETOS, REVISAO, SCHEMA_VERSION, VIDEO_DOC, VIDEO_KIT, VIDEOS, ZONA_DO_ROSTO,
 } from './layout.mjs';
-import { isIsoDate, isNonNegativeNumber } from './valores.mjs';
+import { HISTORY_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD } from './registro.mjs';
+import { isIsoDate, isNonNegativeNumber, wholeCount } from './valores.mjs';
 
 // Files an OS or Claude drops into any folder; they do not make a folder "not empty".
 const IGNORABLE = new Set(['Thumbs.db', 'desktop.ini']);
@@ -37,6 +38,7 @@ const STATUSES = new Map([
   ['Ajustes', { waitsForCriadora: false, finished: false }],
   ['Aprovado', { waitsForCriadora: false, finished: false }],
   ['Entregue', { waitsForCriadora: false, finished: true }],
+  ['Publicado', { waitsForCriadora: false, finished: true }],
   ['Arquivado', { waitsForCriadora: false, finished: true }],
 ]);
 export const NIVEIS = new Set([1, 2]);
@@ -52,7 +54,8 @@ export const statusNames = (tipo) => STATUS_NAMES.filter((name) => {
   if (tipo === 'gravado') return !NARRADO_ONLY_STATUSES.includes(name);
   return true;
 });
-export const wholeCount = (v) => Number.isInteger(v) && v >= 0;
+export { wholeCount };
+export const DELIVERED_STATUSES = new Set(['Entregue', 'Publicado']);
 
 // The Vídeo document's record fields other than Status, Rodada and Nível, each checked only
 // when present and not empty (older Vídeo documents have none of them).
@@ -69,6 +72,9 @@ const VIDEO_RECORD = [
   ['iniciadoEm', isIsoDate, 'must be a date (ISO)'],
   ['entregueEm', isIsoDate, 'must be a date (ISO)'],
   ['arquivadoEm', isIsoDate, 'must be a date (ISO)'],
+  ...PUBLICATION_RECORD,
+  ...PERFORMANCE_RECORD,
+  ...HISTORY_RECORD,
 ];
 // The numbers of one delivered Vídeo, for the Projeto's metrics: its counters, its Rodadas and
 // the minutes from `novo-video` to the Entrega. Null when it cannot be measured: not delivered
@@ -286,6 +292,9 @@ export function estado(folder) {
       for (const [key, check, problem] of VIDEO_RECORD) {
         if (data[key] != null && !check(data[key])) fail(doc, `${key} ${JSON.stringify(data[key])} ${problem}`);
       }
+      if (video.status === 'Publicado' && (data.url == null || data.publicadoEm == null)) {
+        fail(doc, 'a Publicado Vídeo needs its url and publicadoEm');
+      }
       const numbers = measurement(video, data);
       if (numbers) measured.push(numbers);
       return video;
@@ -301,7 +310,7 @@ export function estado(folder) {
 
   // Delivered Vídeos whose Kit learnings she has not answered yet (`arquivar` archives them).
   const aprendizadosPendentes = projetos.flatMap((projeto) => projeto.videos
-    .filter((video) => video.status === 'Entregue')
+    .filter((video) => DELIVERED_STATUSES.has(video.status))
     .map((video) => ({ projeto: projeto.id, video: video.id })));
 
   // The Rascunhos de issue with no decision yet: the close of a Vídeo offers them to her (never a Gate Autonomia approves).
