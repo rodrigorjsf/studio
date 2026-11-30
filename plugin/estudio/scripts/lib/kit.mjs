@@ -131,6 +131,7 @@ export function plataformasValidas(kit) {
 }
 
 const VISUAL_RECIPES = ['A', 'B', 'C'];
+export const SPEECH_PROVIDERS = ['google-tts', 'azure-speech', 'elevenlabs', 'gemini'];
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 
 const musicFolder = (v, ctx) => {
@@ -138,6 +139,13 @@ const musicFolder = (v, ctx) => {
   const inside = parts.length > 0 && !parts.some((part) => ['', '.', '..'].includes(part)) && !v.includes('\\') && !v.includes(':');
   if (!inside) return 'must be a folder inside the Projeto, like "musica"';
   return fs.statSync(path.join(ctx.projetoDir, ...parts), { throwIfNoEntry: false })?.isDirectory() ? null : `folder not found: ${v}`;
+};
+
+const speechProvider = (v) => (v === null || SPEECH_PROVIDERS.includes(v) ? null : `must be one of: ${SPEECH_PROVIDERS.join(', ')}, or null`);
+const voice = (v, ctx, where) => {
+  const message = shape({ provedor: speechProvider, voz: nameOrNull('voice'), estilo: text })(v, ctx, where);
+  if (message) return message;
+  return (v.provedor === null) === (v.voz === null) ? null : 'must set provedor and voz together, or neither';
 };
 
 const assetMixItem = shape({ ativo: text, parte: share });
@@ -168,7 +176,7 @@ const CANAL_SHAPE = shape({
     loudnessLufs: loudness,
     formulaDoTitulo: text,
   }),
-  voz: shape({ provedor: nameOrNull('provider'), voz: nameOrNull('voice'), estilo: text }),
+  voz: voice,
   visual: shape({ receita: oneOf(VISUAL_RECIPES), estilo: text, ancoras: listOf(asset) }),
   pastaDeMusica: musicFolder,
   custo: shape({ porVideo: dollars, porMes: dollars }),

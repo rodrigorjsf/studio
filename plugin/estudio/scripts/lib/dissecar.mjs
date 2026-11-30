@@ -1,11 +1,9 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { merge, editarKit } from './editar.mjs';
-import { estado, nfc } from './estado.mjs';
-import { validateKit } from './kit.mjs';
+import { narradoProjeto, writeCanal } from './canal.mjs';
+import { nfc } from './estado.mjs';
 import { KIT } from './layout.mjs';
-import { findProjeto } from './projeto.mjs';
 import {
   FRAMES_FOLDER, TRANSCRIPT_FILE, TRANSCRIPTION_FOLDER, WORDS_FILE,
   download, measureReference, sampleFrames, transcribe,
@@ -23,7 +21,6 @@ const LONGEST_ASSET = 120;
 const LONGEST_FORMULA = 160;
 const QUOTE_RUN_WORDS = 6;
 const MIX_TOLERANCE = 0.01;
-const USABLE_KITS = ['ok', 'aguardando-aprovacao'];
 
 const roundTo = (digits) => (value) => (value === null ? null : Math.round(value * 10 ** digits) / 10 ** digits);
 const round2 = roundTo(2);
@@ -54,15 +51,6 @@ function readSession(name, projeto) {
 
 function writeSession(name, session) {
   fs.writeFileSync(sessionFile(name), `${JSON.stringify(session, null, 2)}\n`);
-}
-
-function narradoProjeto(folder, nome) {
-  const state = estado(folder);
-  const projeto = state.isEstudio && state.projetos?.find((p) => p.id === nfc(nome));
-  if (!projeto) return { refusal: { reason: 'unknown-projeto' } };
-  if (projeto.tipo !== 'narrado') return { refusal: { reason: 'not-narrado', projeto: projeto.id, tipo: projeto.tipo } };
-  if (!USABLE_KITS.includes(projeto.kit)) return { refusal: { reason: 'kit-unusable', projeto: projeto.id, kit: projeto.kit } };
-  return { projeto, dir: path.join(folder, 'projetos', findProjeto(folder, nome)) };
 }
 
 function linkProblem(link) {
@@ -269,21 +257,6 @@ function templateOf(request, session) {
   };
 }
 
-function writeTemplate(folder, nome, projeto, dir, template) {
-  if (projeto.kit === 'ok') {
-    const edit = editarKit(folder, nome, JSON.stringify({ canal: { template } }));
-    return edit.edited
-      ? { change: { aprovadoEm: edit.aprovadoEm, videosKeepingTheirKit: edit.videosKeepingTheirKit } }
-      : { refusal: { reason: edit.reason, errors: edit.errors ?? [edit.message] } };
-  }
-  const kitFile = path.join(dir, KIT);
-  const kit = merge(JSON.parse(fs.readFileSync(kitFile, 'utf8')), { canal: { template } });
-  const errors = validateKit(kit, dir, 'narrado');
-  if (errors.length > 0) return { refusal: { reason: 'invalid', errors } };
-  fs.writeFileSync(kitFile, `${JSON.stringify(kit, null, 2)}\n`);
-  return { change: {} };
-}
-
 export function concluirDissecacao(folder, projetoNome, requestText) {
   const { value: request, problem } = parseJsonObject(requestText, 'sessao and the readings of each reference');
   if (problem) return { dissected: false, reason: 'invalid-request', message: problem };
@@ -315,7 +288,7 @@ export function concluirDissecacao(folder, projetoNome, requestText) {
   }
 
   const template = templateOf(request, session);
-  const { change, refusal: notWritten } = writeTemplate(folder, projetoNome, projeto, dir, template);
+  const { change, refusal: notWritten } = writeCanal(folder, projetoNome, projeto, dir, { template });
   if (notWritten) return { dissected: false, projeto: projeto.id, sessao: request.sessao, ...notWritten };
 
   discard(request.sessao);

@@ -59,6 +59,8 @@ function assertText(buffer, offset, expected) {
 
 const unescapeXml = (text) => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
 
+const ELEVENLABS_PATH = /^\/v1\/text-to-speech\/([^/]+)\/with-timestamps$/;
+
 export const VOICE_PROVIDERS = [
   {
     id: 'google-tts',
@@ -108,12 +110,12 @@ export const VOICE_PROVIDERS = [
     chunkCount: 2,
     understands(request) {
       const url = new URL(request.url, 'http://fake');
-      return request.method === 'POST' && url.pathname === '/v1/text-to-speech/voice-id-123/with-timestamps'
-        && url.searchParams.get('output_format') === 'pcm_24000';
+      return request.method === 'POST' && ELEVENLABS_PATH.test(url.pathname) && url.searchParams.get('output_format') === 'pcm_24000';
     },
     heard(request) {
       const body = JSON.parse(request.body);
-      return { text: body.text, voice: 'voice-id-123', format: new URL(request.url, 'http://fake').searchParams.get('output_format'), model: body.model_id };
+      const url = new URL(request.url, 'http://fake');
+      return { text: body.text, voice: ELEVENLABS_PATH.exec(url.pathname)[1], format: url.searchParams.get('output_format'), model: body.model_id };
     },
     answer(response, clip, heard) {
       const characters = [...heard.text];
