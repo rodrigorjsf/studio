@@ -25,6 +25,7 @@ if (!fs.existsSync(remotionCli)) skip = 'run `npm ci` first: the Remotion depend
 else if (!tools.ffmpeg || !tools.ffprobe) skip = 'no provisioned ffmpeg (set ESTUDIO_DADOS to an installed plugin data folder)';
 const needs = skip ? { skip } : {};
 
+const DELIVERY_FLAGS = ['--codec=h264', '--hardware-acceleration=if-possible', '--video-bitrate=8M'];
 const PROJETO = 'Minha Empresa';
 const VIDEO = 'Dica rápida';
 let root;
@@ -40,7 +41,7 @@ function run(...args) {
 }
 
 function probe(file) {
-  const r = spawnSync(tools.ffprobe, ['-v', 'error', '-show_entries', 'stream=codec_type,duration,width,height,pix_fmt', '-of', 'json', file], { encoding: 'utf8' });
+  const r = spawnSync(tools.ffprobe, ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,duration,width,height,pix_fmt', '-of', 'json', file], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout).streams;
 }
@@ -83,7 +84,7 @@ before(async () => {
     remotionCli, 'render', 'src/index.ts', 'EdicaoComLegendas', saida, '--log=error', ...extra,
   ], { cwd: estudio, maxBuffer: 64 * 1024 * 1024 });
   await Promise.all([
-    renderizar(arquivo, [`--props=${JSON.stringify(props)}`]),
+    renderizar(arquivo, [`--props=${JSON.stringify(props)}`, ...DELIVERY_FLAGS]),
     renderizar(sobreposicao, [`--props=${JSON.stringify({ ...props, sobreposicao: true })}`,
       '--codec=prores', '--prores-profile=4444', '--pixel-format=yuva444p10le', '--image-format=png', '--muted']),
   ]);

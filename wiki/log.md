@@ -163,3 +163,7 @@ Touched: [sources/grilling-canal-dark-narrado-2026-11-30](sources/grilling-canal
 ## [2026-11-30] update | Done-gate script, CI, wiki/raw integrity check, plugin-loaded guard
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `scripts/check.mjs`, `scripts/check-wiki.mjs`, `.github/workflows/check.yml`, `plugin/estudio/skills/estudio/SKILL.md`.
+
+## [2026-11-30] update | Long-form render readiness: Remotion 4.0.547, bitrate instead of crf, attribution, Higgsfield prices
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `plugin/estudio/template/package.json`, `scripts/check-plugin.mjs`, `plugin/estudio/skills/estudio/references/level-2-higgsfield.md`, `tests/remotion-pin.test.mjs`, `tests/higgsfield-costs.test.mjs`.
