@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "note": "Third-party material in this package. Attribution and license texts: THIRD_PARTY.md. Each files[] entry of a vendored-subset source is a verbatim copy; its sha256 is checked by the repo's tests, so a change without updating this manifest fails. A mirrored source (the speech model) is not bundled: its files[] entries (name, sha256, Release URL) are what the Preparação downloads and verifies.",
+  "note": "Third-party material in this package. Attribution and license texts: THIRD_PARTY.md. Each files[] entry of a vendored-subset source is a verbatim copy; its sha256 is checked by the repo's tests, so a change without updating this manifest fails. A mirrored source (the speech model, the offline voice) is not bundled: its files[] entries (name, sha256, Release URL) are what the Preparação downloads and verifies.",
   "sources": [
     {
       "id": "watch-skill",
@@ -41,6 +41,38 @@
       "upstreamPath": "packages/skills/skills/remotion/rules",
       "distilledInto": "skills/estudio/references/remotion",
       "files": []
+    },
+    {
+      "id": "local-voice",
+      "host": "huggingface.co",
+      "owner": "rhasspy",
+      "repo": "piper-voices",
+      "servedAs": "pt/pt_BR/cadu/medium",
+      "sha": "03b8afc6a42ab34599a268d00c874e0024f4345c",
+      "voice": "pt_BR-cadu-medium",
+      "license": "CC0-1.0",
+      "mode": "mirrored",
+      "mirror": {
+        "repo": "rodrigorjsf/studio",
+        "releaseTag": "voz-pt-br-cadu-03b8afc"
+      },
+      "files": [
+        {
+          "name": "pt_BR-cadu-medium.onnx",
+          "sha256": "d5a662e3f606d5a49dd29ba9ce90c304ae45dd9543f8b0c773bcb0de282499de",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/voz-pt-br-cadu-03b8afc/pt_BR-cadu-medium.onnx"
+        },
+        {
+          "name": "pt_BR-cadu-medium.onnx.json",
+          "sha256": "28c27ae86debf5e304176c5be533bbb3a483e456f42272eeb7dbfede48dae741",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/voz-pt-br-cadu-03b8afc/pt_BR-cadu-medium.onnx.json"
+        },
+        {
+          "name": "MODEL_CARD",
+          "sha256": "ccd97b4369f50e6fba3a4fb730643ef2675f87b43c5d22298404c58f8204a375",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/voz-pt-br-cadu-03b8afc/MODEL_CARD"
+        }
+      ]
     },
     {
       "id": "speech-model",

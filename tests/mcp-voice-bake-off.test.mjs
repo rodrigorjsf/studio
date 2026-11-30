@@ -1,12 +1,15 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import os from 'node:os';
 import path from 'node:path';
 import { SPEECH_PROVIDERS } from '../plugin/estudio/scripts/lib/kit.mjs';
 import { grillingStep } from './support/narrado.mjs';
 import { callTool, openSession, startProvider } from './support/mcp-session.mjs';
 import { environmentOf } from './support/service-access.mjs';
+import { OFFLINE_VOICE, installOfflineVoice } from './support/offline-voice.mjs';
 import {
   CLIP_FRAMES, SAMPLE_RATE, VOICE_PROVIDERS, providerVoicing, readWavFile, toneClip,
 } from './support/fake-voices.mjs';
@@ -38,9 +41,9 @@ function newAuditionFolder() {
   return folder;
 }
 
-async function openBakeOff({ without = [] } = {}) {
+async function openBakeOff({ without = [], extraEnvironment = {} } = {}) {
   const providers = {};
-  let environment = {};
+  let environment = { ...extraEnvironment };
   for (const spec of VOICE_PROVIDERS.filter((candidate) => !without.includes(candidate.id))) {
     providers[spec.id] = await providerVoicing(spec, KEY);
     environment = { ...environment, ...environmentOf(spec, KEY, providers[spec.id].url) };
@@ -164,4 +167,43 @@ test('the narration call the Grilling shows for the audition uses the arguments 
   assert.deepEqual(Object.keys(example).filter((name) => !(name in properties)), []);
   assert.deepEqual(required.filter((name) => !(name in example)), []);
   assert.ok(properties.provider.enum.includes(example.provider));
+});
+
+const OFFLINE_CANDIDATE = { provider: 'piper', voice: OFFLINE_VOICE, fileName: `7-piper-${OFFLINE_VOICE.replaceAll('_', '-')}.wav`, usd: 0 };
+
+test('the offline voice joins the audition beside the keyed voices, reads the same excerpt and costs nothing', async () => {
+  const installation = installOfflineVoice();
+  const session = await openBakeOff({ extraEnvironment: installation.environment });
+
+  const results = await narrateEveryCandidate(session, [...CANDIDATES, OFFLINE_CANDIDATE]);
+
+  results.forEach((result) => assert.notEqual(result.isError, true));
+  assert.equal(outcomeOf(results.at(-1)).cost.usd, 0);
+  assert.equal(outcomeOf(results.at(-1)).path, path.join(session.folder, OFFLINE_CANDIDATE.fileName));
+  assert.deepEqual(installation.runs().map((run) => run.heard), [[EXCERPT]]);
+  assert.ok(fs.readdirSync(session.folder).includes(OFFLINE_CANDIDATE.fileName));
+});
+
+test('an audition without the offline voice installed refuses only that candidate, plainly, and the keyed ones still narrate', async () => {
+  const installation = installOfflineVoice({ voice: null });
+  const session = await openBakeOff({ extraEnvironment: installation.environment });
+
+  const results = await narrateEveryCandidate(session, [OFFLINE_CANDIDATE, ...CANDIDATES.slice(0, 2)]);
+
+  assert.deepEqual(results.map((result) => result.isError === true), [true, false, false]);
+  assert.equal(results[0].structuredContent.reason, 'missing');
+  assert.deepEqual(fs.readdirSync(session.folder).sort(), CANDIDATES.slice(0, 2).map(({ fileName }) => fileName).sort());
+});
+
+test('the Grilling offers the offline voice the Preparação installs, and the installer step it names exists', () => {
+  const step = grillingStep("The channel's voice (Narrado only)");
+  const manifest = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugin', 'estudio', 'vendor.json'), 'utf8'));
+  const { voice } = manifest.sources.find((source) => source.id === 'local-voice');
+  const named = /instalar\.sh" (\w+) "/.exec(step)[1];
+
+  assert.ok(step.includes('`piper`'));
+  assert.ok(step.includes(voice));
+  const usage = spawnSync('/bin/sh', [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugin', 'estudio', 'scripts', 'instalar.sh'), 'sem-esse-passo', os.tmpdir()], { encoding: 'utf8' });
+  assert.equal(usage.status, 2);
+  assert.ok(usage.stderr.split('<')[1].split('>')[0].split('|').includes(named), `the installer's usage lists ${named}`);
 });

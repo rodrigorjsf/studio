@@ -14,4 +14,5 @@ Collected 2026-11-30 with six parallel researchers, after a full watch of the ca
 | [notes/ideation-data-and-policy.md](notes/ideation-data-and-policy.md) | YouTube Data API quota and terms, outlier computation, fact sources, YPP policy as pipeline checks, packaging |
 | [notes/remotion-long-form.md](notes/remotion-long-form.md) | Rendering 25-min 16:9 videos in Remotion: performance, chunking, audio pre-mix, captions, licence |
 | [notes/google-ai-pro-plan.md](notes/google-ai-pro-plan.md) | What a Google AI Pro subscription funds: $10/month Cloud credit (Gemini API), Flow credits and caps |
+| [notes/offline-voice.md](notes/offline-voice.md) | The offline voice for Projetos without keys: Piper licence findings, the chosen CC0 voice, word error rate on the bake-off excerpt |
 | [notes/lauren-tan-verification.md](notes/lauren-tan-verification.md) | Lauren Tan's "Prove It Works" verification principles, her rule for checking a rendered video, and their application to video (inference) |

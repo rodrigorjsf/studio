@@ -261,6 +261,7 @@ test('re-running the installer on a prepared computer downloads nothing and says
   assert.match(r.out, /já estava pronto/);
   assert.match(r.out, /Computador preparado/);
   assert.doesNotMatch(r.out + r.err, JARGON);
+  assert.doesNotMatch(r.out, /Voz offline/);
   assert.deepEqual(listFiles(m.data), before);
 });
 
@@ -500,6 +501,166 @@ test('the ytdlp step creates the private Python when the computer has none, and 
   assert.equal(fs.existsSync(path.join(broken.data, 'runtime', 'python', 'bin', 'yt-dlp')), false);
 });
 
+const vendorSources = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8')).sources;
+const VOICE_FILES = vendorSources.find((source) => source.id === 'local-voice').files.map((file) => file.name);
+const VOICE_FOLDER = ['modelos', 'voz', 'pt_BR-cadu-medium'];
+const VOICE_PARTIAL_FOLDER = ['partial', 'local-voice'];
+
+function voiceFixture(root, { wrongSha = [] } = {}) {
+  const model = modelFixture(root);
+  const upstream = path.join(root, 'voice fixtures');
+  fs.mkdirSync(upstream);
+  const files = VOICE_FILES.map((name) => {
+    const content = `voice bytes of ${name}\n`;
+    fs.writeFileSync(path.join(upstream, name), content);
+    return { name, sha256: wrongSha.includes(name) ? sha256('something else') : sha256(content), url: pathToFileURL(path.join(upstream, name)).href };
+  });
+  const manifest = path.join(root, 'manifesto-voz.json');
+  fs.writeFileSync(manifest, JSON.stringify({
+    sources: [{ id: 'local-voice', mode: 'mirrored', files }, { id: 'speech-model', mode: 'mirrored', files: model.files }],
+  }, null, 2));
+  return { manifest, upstream, files, model };
+}
+
+function uvThatInstallsPiper(data, { failPip = false } = {}) {
+  const log = path.join(data, '..', 'uv.log');
+  const engine = path.join(data, 'runtime', 'python', 'bin', 'piper');
+  stub(path.join(data, 'runtime', 'uv', 'uv'), `
+echo "$1 UV_CACHE_DIR=$UV_CACHE_DIR $*" >> "${log}"
+case "$1" in
+  --version) echo uv 0.12 ;;
+  venv)
+    for folder; do :; done
+    mkdir -p "$folder/bin"
+    printf '#!/bin/sh\\nexit 0\\n' > "$folder/bin/python"
+    chmod +x "$folder/bin/python" ;;
+  pip)
+    ${failPip ? 'exit 1' : `printf '#!/bin/sh\\nexit 0\\n' > "${engine}"
+    chmod +x "${engine}"`} ;;
+esac`);
+  return () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []);
+}
+
+test('the voz step installs a pinned offline engine into the private Python, then the voice files checked against their sha256, and a re-run is a no-op', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  const fixture = voiceFixture(m.root);
+  const uvCalls = uvThatInstallsPiper(m.data);
+  const env = { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest };
+
+  const first = run(instalar, ['voz', m.data, m.estudio], env);
+
+  assert.equal(first.code, 0, first.out + first.err);
+  assert.match(first.out, /Voz offline, o programa: pronto\./);
+  assert.match(first.out, /Voz offline: pronto\./);
+  assert.doesNotMatch(first.out, JARGON);
+  const install = uvCalls().find((call) => call.startsWith('pip '));
+  assert.match(install, /piper-tts==\d+\.\d+\.\d+/);
+  assert.ok(install.includes(`UV_CACHE_DIR=${path.join(m.data, 'cache', 'uv')}`));
+  assert.deepEqual(listFiles(path.join(m.data, ...VOICE_FOLDER)), [...VOICE_FILES].sort());
+  assert.equal(fs.readFileSync(path.join(m.data, ...VOICE_FOLDER, VOICE_FILES[0]), 'utf8'), fs.readFileSync(path.join(fixture.upstream, VOICE_FILES[0]), 'utf8'));
+  assert.equal(fs.existsSync(path.join(m.data, 'modelos', 'large-v3-turbo')), false, 'the speech model is not part of this step');
+  assert.equal(fs.existsSync(path.join(m.data, 'partial')), false);
+  assert.equal(fs.existsSync(path.join(m.data, 'tmp')), false);
+
+  const callsBefore = uvCalls().length;
+  const filesBefore = listFiles(m.data);
+  const again = run(instalar, ['voz', m.data, m.estudio], env);
+  assert.equal(again.code, 0, again.out + again.err);
+  assert.match(again.out, /Voz offline, o programa: já estava pronto\./);
+  assert.match(again.out, /Voz offline: já estava pronto\./);
+  assert.doesNotMatch(again.out, /baixando/);
+  assert.equal(uvCalls().length, callsBefore);
+  assert.deepEqual(listFiles(m.data), filesBefore);
+});
+
+test('the modelo step downloads only the speech model and the voz step only the voice, though one manifest lists both', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  const fixture = voiceFixture(m.root);
+  uvThatInstallsPiper(m.data);
+  const env = { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest };
+
+  const model = run(instalar, ['modelo', m.data, m.estudio], env);
+  assert.equal(model.code, 0, model.out + model.err);
+  assert.deepEqual(listFiles(path.join(m.data, 'modelos')), [...MODEL_FILES.map((name) => path.join('large-v3-turbo', name)), 'large-v3-turbo'].sort());
+
+  const voice = run(instalar, ['voz', m.data, m.estudio], env);
+  assert.equal(voice.code, 0, voice.out + voice.err);
+  assert.deepEqual(listFiles(path.join(m.data, 'modelos', 'large-v3-turbo')), [...MODEL_FILES].sort());
+  assert.deepEqual(listFiles(path.join(m.data, ...VOICE_FOLDER)), [...VOICE_FILES].sort());
+});
+
+test('a voice file with the wrong sha256 is deleted and reported, and the step fails', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  const fixture = voiceFixture(m.root, { wrongSha: [VOICE_FILES[0]] });
+  uvThatInstallsPiper(m.data);
+
+  const r = run(instalar, ['voz', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
+
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out + r.err, new RegExp(`${VOICE_FILES[0].replaceAll('.', '\\.')}.*corrompido.*apagado`));
+  assert.doesNotMatch(r.out + r.err, JARGON);
+  assert.equal(fs.existsSync(path.join(m.data, ...VOICE_FOLDER, VOICE_FILES[0])), false);
+  assert.equal(fs.existsSync(path.join(m.data, 'tmp')), false);
+});
+
+test('a voice download cut halfway is continued by the next run', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  const fixture = voiceFixture(m.root);
+  uvThatInstallsPiper(m.data);
+  const name = VOICE_FILES[0];
+  const whole = fs.readFileSync(path.join(fixture.upstream, name));
+  fs.mkdirSync(path.join(m.data, ...VOICE_PARTIAL_FOLDER), { recursive: true });
+  fs.writeFileSync(path.join(m.data, ...VOICE_PARTIAL_FOLDER, name), whole.subarray(0, 5));
+
+  const r = run(instalar, ['voz', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
+
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, new RegExp(`continuando ${name.replaceAll('.', '\\.')} de onde parou`));
+  assert.deepEqual(fs.readFileSync(path.join(m.data, ...VOICE_FOLDER, name)), whole);
+  assert.equal(fs.existsSync(path.join(m.data, 'partial')), false);
+});
+
+test('the voz step creates the private Python when the computer has none, and says plainly when the engine cannot be installed', () => {
+  const fresh = freshMachine();
+  withCurl(fresh.bin);
+  const fixture = voiceFixture(fresh.root);
+  const uvCalls = uvThatInstallsPiper(fresh.data);
+  const ready = run(instalar, ['voz', fresh.data, fresh.estudio], { ...fresh.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
+  assert.equal(ready.code, 0, ready.out + ready.err);
+  assert.ok(uvCalls().some((call) => call.startsWith('venv ')));
+  assert.ok(fs.existsSync(path.join(fresh.data, 'runtime', 'python', 'bin', 'piper')));
+
+  const broken = freshMachine();
+  withCurl(broken.bin);
+  portableRuntimes(broken.data);
+  uvThatInstallsPiper(broken.data, { failPip: true });
+  const failed = run(instalar, ['voz', broken.data, broken.estudio], { ...broken.env, ESTUDIO_MODEL_MANIFEST: voiceFixture(broken.root).manifest });
+  assert.equal(failed.code, 1);
+  assert.match(failed.out, /Não consegui baixar o programa da voz offline/);
+  assert.doesNotMatch(failed.out, JARGON);
+  assert.equal(fs.existsSync(path.join(broken.data, 'runtime', 'python', 'bin', 'piper')), false);
+  assert.equal(fs.existsSync(path.join(broken.data, ...VOICE_FOLDER)), false, 'no voice file is fetched without an engine to use it');
+});
+
+test('the check does not ask for the offline voice, which only a channel without keys needs', () => {
+  const m = freshMachine();
+  portableRuntimes(m.data);
+  preparedModel(m.data, modelFixture(m.root).upstream);
+  const estudio = estudioFolder(tempRoot(), { remotion: true });
+
+  const out = json(run(verificar, ['--json', m.data, estudio], m.env));
+
+  assert.deepEqual(out.missing, []);
+});
+
 test('an unknown step is a usage error', () => {
   const m = freshMachine();
   const r = run(instalar, ['tudo-errado', m.data, m.estudio], m.env);
@@ -632,6 +793,55 @@ test('on Windows the modelo step fills the models folder from local fixtures, th
   assert.match(continued.stdout, /continuando model\.bin de onde parou/);
   assert.deepEqual(fs.readFileSync(path.join(folder, 'model.bin')), resumed);
   assert.equal(fs.existsSync(path.join(data, 'partial')), false);
+});
+
+test('on Windows the voz step fills the voice folder from local fixtures, deletes a file with a wrong sha256, and a re-run downloads nothing', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {
+  const ps = (command) => spawnSync('powershell.exe', ['-NoProfile', '-Command', command], { encoding: 'utf8', timeout: 300_000 });
+  const winTemp = ps('[IO.Path]::GetTempPath()').stdout.trim();
+  const root = `${winTemp}estúdio voz ${process.pid}`;
+  const toWsl = (p) => spawnSync('wslpath', ['-u', p], { encoding: 'utf8' }).stdout.trim();
+  const toWin = (p) => spawnSync('wslpath', ['-w', p], { encoding: 'utf8' }).stdout.trim();
+  const rootWsl = toWsl(root);
+  fs.mkdirSync(rootWsl, { recursive: true });
+  tempRoots.push(rootWsl);
+  const winUrl = (wslPath) => encodeURI(`file:///${toWin(wslPath).replaceAll('\\', '/')}`);
+
+  const upstream = path.join(rootWsl, 'espelho');
+  fs.mkdirSync(upstream);
+  const files = VOICE_FILES.map((name) => {
+    const content = `voice bytes of ${name}\n`;
+    fs.writeFileSync(path.join(upstream, name), content);
+    return { name, sha256: name.endsWith('.json') ? sha256('something else') : sha256(content), url: winUrl(path.join(upstream, name)) };
+  });
+  const manifestPath = path.join(rootWsl, 'manifesto.json');
+  const writeManifest = () => fs.writeFileSync(manifestPath, JSON.stringify({ sources: [{ id: 'local-voice', files }, { id: 'speech-model', files: [] }] }));
+  writeManifest();
+  const data = path.join(rootWsl, 'dados do plugin');
+  const scripts = path.join(data, 'runtime', 'python', 'Scripts');
+  fs.mkdirSync(scripts, { recursive: true });
+  const attribExe = ps('"$env:SystemRoot\\System32\\attrib.exe"').stdout.trim();
+  fs.copyFileSync(toWsl(attribExe), path.join(scripts, 'piper.exe'));
+  const script = (name) => toWin(path.join(pluginRoot, 'scripts', name));
+  const install = () => ps(`$env:ESTUDIO_MODEL_MANIFEST = '${toWin(manifestPath)}'; powershell -NoProfile -ExecutionPolicy Bypass -File '${script('instalar.ps1')}' -Step voz -DataDir '${toWin(data)}'; exit $LASTEXITCODE`);
+  const folder = path.join(data, ...VOICE_FOLDER);
+
+  const bad = install();
+  assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+  assert.match(bad.stdout, /onnx\.json.*corrompido.*apagado/);
+  assert.equal(fs.existsSync(path.join(folder, VOICE_FILES.find((name) => name.endsWith('.json')))), false, 'the bad file is not kept');
+
+  files.forEach((file) => { file.sha256 = sha256(fs.readFileSync(path.join(upstream, file.name))); });
+  writeManifest();
+  const good = install();
+  assert.equal(good.status, 0, good.stdout + good.stderr);
+  assert.match(good.stdout, /Voz offline: pronto\./);
+  assert.deepEqual(listFiles(folder), [...VOICE_FILES].sort());
+  assert.equal(fs.existsSync(path.join(data, 'modelos', 'large-v3-turbo')), false);
+
+  const again = install();
+  assert.equal(again.status, 0, again.stdout + again.stderr);
+  assert.match(again.stdout, /Voz offline: já estava pronto/);
+  assert.doesNotMatch(again.stdout, /baixando/);
 });
 
 test('on Windows without Git Bash the same hook command runs in PowerShell and reports what is missing', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {

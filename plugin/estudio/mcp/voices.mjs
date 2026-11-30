@@ -1,4 +1,5 @@
 import { post as callProvider } from './provider-call.mjs';
+import { OFFLINE_LABEL, synthesizeOffline } from './offline-voice.mjs';
 import { Refusal } from './refusal.mjs';
 import { SERVICES } from './services.mjs';
 import { decodeAudio } from './wav.mjs';
@@ -125,4 +126,12 @@ export const VOICES = {
       return decodeAudio(audio, SAMPLE_RATE);
     },
   },
+  piper: {
+    keyless: true,
+    label: OFFLINE_LABEL,
+    limit: { unit: 'characters', max: 2500 },
+    synthesize: synthesizeOffline,
+  },
 };
+
+export const labelOf = (provider) => VOICES[provider].label ?? SERVICES[provider].label;

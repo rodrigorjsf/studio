@@ -203,3 +203,11 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | Gemini images and the cost ledger
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [concepts/approval-gate](concepts/approval-gate.md). Evidence: `plugin/estudio/mcp/imagery.mjs`, `plugin/estudio/mcp/prices.mjs`, `plugin/estudio/scripts/lib/custo.mjs`, `plugin/estudio/scripts/lib/precos.mjs`, `tests/mcp-generate-image.test.mjs`, `tests/custo.test.mjs`.
+
+## [2026-11-30] ingest | Note — the offline voice for Projetos without keys
+
+Touched: [concepts/narration-tts](concepts/narration-tts.md), [concepts/plugin-architecture](concepts/plugin-architecture.md). Raw source: `raw/research/canal-dark/notes/offline-voice.md`; no separate source page, the note is the summary.
+
+## [2026-11-30] update | The offline voice, the keyless speech provider
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/narration-tts](concepts/narration-tts.md), [concepts/canal-dark-production](concepts/canal-dark-production.md). Evidence: `plugin/estudio/mcp/offline-voice.mjs`, `plugin/estudio/mcp/voices.mjs`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/vendor.json`, `scripts/espelhar-voz.sh`.

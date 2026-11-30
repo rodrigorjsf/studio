@@ -18,6 +18,7 @@ $PortableFfmpeg = Join-Path $Runtime 'ffmpeg\ffmpeg.exe'
 $PortableFfprobe = Join-Path $Runtime 'ffmpeg\ffprobe.exe'
 $PortablePython = Join-Path $Runtime 'python\Scripts\python.exe'
 $PortableYtdlp = Join-Path $Runtime 'python\Scripts\yt-dlp.exe'
+$PortablePiper = Join-Path $Runtime 'python\Scripts\piper.exe'
 
 # The speech model: transcrever.py loads it from modelos\<model name> by path. The list of its
 # files (name, sha256, download URL) is the `speech-model` source of vendor.json; the
@@ -26,6 +27,10 @@ $ModelName = 'large-v3-turbo'
 $ModelDir = Join-Path $DataDir "modelos\$ModelName"
 $ModelPartialDir = Join-Path $DataDir 'partial\speech-model' # a model file cut halfway, continued by the next run
 $ModelManifest = if ($env:ESTUDIO_MODEL_MANIFEST) { $env:ESTUDIO_MODEL_MANIFEST } else { Join-Path $PSScriptRoot '..\..\vendor.json' }
+
+$VoiceName = 'pt_BR-cadu-medium'
+$VoiceDir = Join-Path $DataDir "modelos\voz\$VoiceName"
+$VoicePartialDir = Join-Path $DataDir 'partial\local-voice'
 
 # The program exists and runs successfully.
 function Works([string]$Program, [string[]]$Arguments) {
@@ -55,6 +60,7 @@ function FindPython {
 }
 
 function FindYtdlp { FindWorking @($PortableYtdlp, (OnPath 'yt-dlp')) @('--version') }
+function FindPiper { FindWorking @($PortablePiper) @('--help') }
 
 # ok | missing | not-an-estudio
 function RemotionState([string]$Folder) {
@@ -64,14 +70,16 @@ function RemotionState([string]$Folder) {
   return 'missing'
 }
 
-# The speech-model files of the manifest ({name, sha256, url}); none when it cannot be read.
-function ModelFiles {
+function SourceFiles([string]$Id) {
   try {
     $source = (Get-Content -LiteralPath $ModelManifest -Raw -Encoding UTF8 | ConvertFrom-Json).sources |
-      Where-Object { $_.id -eq 'speech-model' } | Select-Object -First 1
+      Where-Object { $_.id -eq $Id } | Select-Object -First 1
     @($source.files | Where-Object { $_.name })
   } catch { @() }
 }
+
+function ModelFiles { SourceFiles 'speech-model' }
+function VoiceFiles { SourceFiles 'local-voice' }
 
 # ok | missing. Missing when the manifest lists no file or any listed file is absent from the
 # model folder. Presence only: hashing 1.6 GB at every session start is too slow; instalar.ps1

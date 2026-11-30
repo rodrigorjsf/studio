@@ -21,6 +21,7 @@ PORTABLE_FFMPEG="$RUNTIME/ffmpeg/ffmpeg"
 PORTABLE_FFPROBE="$RUNTIME/ffmpeg/ffprobe"
 PORTABLE_PYTHON="$RUNTIME/python/bin/python"
 PORTABLE_YTDLP="$RUNTIME/python/bin/yt-dlp"
+PORTABLE_PIPER="$RUNTIME/python/bin/piper"
 
 # The speech model: transcrever.py loads it from modelos/<model name> by path. The list of its
 # files (name, sha256, download URL) is the `speech-model` source of vendor.json; the
@@ -29,6 +30,10 @@ MODEL_NAME=large-v3-turbo
 MODEL_DIR="$DATA_DIR/modelos/$MODEL_NAME"
 MODEL_PARTIAL_DIR="$DATA_DIR/partial/speech-model"
 MODEL_MANIFEST=${ESTUDIO_MODEL_MANIFEST:-$SCRIPT_DIR/../vendor.json}
+
+VOICE_NAME=pt_BR-cadu-medium
+VOICE_DIR="$DATA_DIR/modelos/voz/$VOICE_NAME"
+VOICE_PARTIAL_DIR="$DATA_DIR/partial/local-voice"
 
 # works <program> <args…>: the program exists and runs successfully.
 works() {
@@ -55,6 +60,7 @@ find_node() { find_working --version "$PORTABLE_NODE" "$(on_path node)"; }
 find_ffmpeg() { find_working -version "$PORTABLE_FFMPEG" "$(on_path ffmpeg)"; }
 find_ffprobe() { find_working -version "$PORTABLE_FFPROBE" "$(on_path ffprobe)"; }
 find_ytdlp() { find_working --version "$PORTABLE_YTDLP" "$(on_path yt-dlp)"; }
+find_piper() { find_working --help "$PORTABLE_PIPER"; }
 
 # Python counts only with faster-whisper installed. On macOS /usr/bin/python3 is a stub
 # that opens a system window offering the developer tools, so it is never touched.
@@ -75,13 +81,13 @@ remotion_state() {
   fi
 }
 
-# model_files <manifest>: one "<name> <sha256> <url>" line per file of the speech-model
-# source. vendor.json is pretty-printed JSON and this runs with only the basic system tools
-# (no node, no jq), so it flattens the text and reads the file objects with sed.
-model_files() {
-  sed -n '/"id": *"speech-model"/,$p' "$1" 2>/dev/null | tr -d '\r\n' | tr '{}' '\n\n' \
+source_files() {
+  sed -n "/\"id\": *\"$2\"/,\$p" "$1" 2>/dev/null | sed '1!{/"id": *"/,$d;}' | tr -d '\r\n' | tr '{}' '\n\n' \
     | sed -n 's/.*"name": *"\([^"]*\)".*"sha256": *"\([0-9a-f]*\)".*"url": *"\([^"]*\)".*/\1 \2 \3/p'
 }
+
+model_files() { source_files "$1" speech-model; }
+voice_files() { source_files "$1" local-voice; }
 
 # model_state: ok | missing. Missing when the manifest lists no file or any listed file is
 # absent from the model folder. Presence only: hashing 1.6 GB at every session start is too slow;

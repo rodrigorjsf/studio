@@ -56,9 +56,10 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 | Full test suite | `node --test "tests/**/*.test.mjs"` (`npm test`; add `--test-concurrency=1` when the render tests contend) |
 | Typecheck (TypeScript + split-layout guard) | `tsc --noEmit -p tsconfig.json && node scripts/check-split-layouts.mjs` (`npm run typecheck`); the split rule lives in the template's own guard, `plugin/estudio/template/scripts/guard.mjs`, which every Estúdio's `npm run typecheck` also runs (plus the brand-value check on `src/videos/`) |
 | Plugin structure check | `node scripts/check-plugin.mjs .` |
-| Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs tests/mcp-generate-image.test.mjs` |
+| Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs tests/mcp-narrate-offline.test.mjs tests/mcp-generate-image.test.mjs` |
 | Validate with Claude Code | `claude plugin validate --strict --json .` and `… plugin/estudio` |
 | Mirror the speech model on the GitHub Release (maintainer; publishing is outward, see the script header) | `sh scripts/espelhar-modelo.sh [--dry-run]` |
+| Mirror the offline voice on its GitHub Release (maintainer, once before the first release that offers it; publishing is outward, so `--dry-run` first) | `sh scripts/espelhar-voz.sh [--dry-run] [--force]` |
 | Wiki and raw integrity | `node scripts/check-wiki.mjs .`: every `raw/research/<topic>/` file listed in its README, every wiki page in `wiki/index.md`, no broken relative link |
 | Try the plugin as a user | see [Test as a user](#test-as-a-user) |
 
@@ -88,6 +89,7 @@ A usage test only means something when the plugin is really loaded and the sessi
    (`tests/mcp-narrate.test.mjs`) share the session helpers in `tests/support/` and give each provider a fake endpoint
    that speaks its wire contract (`tests/support/fake-voices.mjs`): a provider's request or response format changes in the
    server and in its fake together. `tests/mcp-voice-bake-off.test.mjs` narrates one excerpt with several voices of several providers, as the Grilling's voice step does.
+   The offline voice (provider `piper`) is tested with a stand-in `piper` program in a temporary plugin data folder (`tests/support/offline-voice.mjs`, `tests/mcp-narrate-offline.test.mjs`); one test runs the real engine and skips with its reason unless `ESTUDIO_DADOS` holds a plugin data folder where `instalar.sh voz` ran.
    `tests/mcp-generate-image.test.mjs` does the same for the image tool, with a fake Gemini endpoint (`tests/support/fake-images.mjs`).
 
 A Narrado Vídeo's script and sources are two files of its folder: `roteiro.md` and `dossie.json` (the Dossiê de fontes; its fields are in the
@@ -129,7 +131,7 @@ files, exit codes), never on prompt wording.
 - **Delivery render without `--crf`**: no text file of the package passes `--crf` to a render, because it silently disables hardware encoding on a Mac; instructions set `--hardware-acceleration=if-possible --video-bitrate=8M`, and prose names the option as "CRF" without the dashes.
 - **Remotion attribution and version**: the `description` of `plugin/estudio/template/package.json` says "Built with Remotion" and links https://www.remotion.dev/docs/license/pricing; its Remotion packages and the repo's own share one exact version, 4.0.540 or later (`tests/remotion-pin.test.mjs`). An Estúdio scaffolded before that version keeps its old pins (#73).
 - **Preparação host list**: every literal https host in `scripts/instalar.sh`, `scripts/instalar.ps1`
-  and the `vendor.json` file URLs is in `plugin/estudio/hosts.json`, and no Hugging Face host is.
+  and the `vendor.json` file URLs is in `plugin/estudio/hosts.json`, and no Hugging Face host is: the speech model and the offline voice are mirrored on this repository's GitHub Releases, and the offline voice's engine hosts (`pypi.org`, `files.pythonhosted.org`) carry a measurement from installing `piper-tts` (`tests/plugin-structure.test.mjs`).
   The Diretor hands that list to the Criadora when a download is blocked by her cloud workspace. The hosts yt-dlp reaches to download a reference video (`www.youtube.com`, `*.googlevideo.com`) are not literal in the installers: they are listed by hand, each measured with a logging proxy (`tests/plugin-structure.test.mjs`). Every host of `fontes-de-midia.json` (the media sources and the music search page) is in the list too, each probed with a descriptive User-Agent, and the structure check rejects one the list lacks.
 - **Platform reference provenance**: the file must exist, and every rule of `skills/estudio/references/platform-rules.md`
   (a top-level bullet) carries a source label (`[official]`, `[study]` or `[marketing]`), a
