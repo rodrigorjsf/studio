@@ -45,6 +45,8 @@ function videoDocument(nome, { status, original, sections }, iniciadoEm) {
     master: original,
     creditosEstimados: null,
     creditosGastos: 0,
+    custoEstimado: null,
+    custoGasto: 0,
     perguntas: 0,
     gates: 0,
     aprovacoesAutomaticas: 0,

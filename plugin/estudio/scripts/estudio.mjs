@@ -20,6 +20,7 @@ import { criar } from './lib/criar.mjs';
 import {
   aprovarCreditos, aprovarHiggsedit, gastarCreditos, gastarHiggsedit,
 } from './lib/creditos.mjs';
+import { aprovarCusto, custo, gastarCusto } from './lib/custo.mjs';
 import { concluirDissecacao, dissecar } from './lib/dissecar.mjs';
 import { aprovarRoteiro, dossie } from './lib/dossie.mjs';
 import { entregar } from './lib/entrega.mjs';
@@ -79,6 +80,9 @@ const COMMANDS = {
   'aprovar-roteiro': { run: aprovarRoteiro, args: ['"<projeto>"', '"<vídeo>"'] },
   'aprovar-creditos': { run: aprovarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'gastar-creditos': { run: gastarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'aprovar-custo': { run: aprovarCusto, args: ['"<projeto>"', '"<vídeo>"'], optional: ["'<json>'"] },
+  'gastar-custo': { run: gastarCusto, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  custo: { run: custo, args: ['"<projeto>"'] },
   'aprovar-higgsedit': { run: aprovarHiggsedit, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'gastar-higgsedit': { run: gastarHiggsedit, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
 };

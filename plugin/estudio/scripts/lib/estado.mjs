@@ -10,6 +10,7 @@ import { readNotion } from './notion.mjs';
 import { readPerfil } from './perfil.mjs';
 import { declaredTipo, tipoProblem } from './tipo.mjs';
 import { platformReferenceState } from './plataforma.mjs';
+import { priceTableState } from './precos.mjs';
 import { readRascunhos } from './rascunho-issue.mjs';
 import {
   APROVACOES_AUTOMATICAS, CADERNO, DECISAO, KIT, MARKER, PALAVRAS, PERFIL, PLANO, PROJETO_DOC, PROJETOS, REVISAO, SCHEMA_VERSION, VIDEO_DOC, VIDEO_KIT, VIDEOS, ZONA_DO_ROSTO,
@@ -65,6 +66,10 @@ const VIDEO_RECORD = [
   ['creditosGastos', isNonNegativeNumber, 'must be a number of credits, 0 or more'],
   ['creditosAprovadosEm', isIsoDate, 'must be a date (ISO)'],
   ['creditosParadosEm', isIsoDate, 'must be a date (ISO)'],
+  ['custoEstimado', isNonNegativeNumber, 'must be an amount in dollars, 0 or more'],
+  ['custoGasto', isNonNegativeNumber, 'must be an amount in dollars, 0 or more'],
+  ['custoAprovadoEm', isIsoDate, 'must be a date (ISO)'],
+  ['custoParadoEm', isIsoDate, 'must be a date (ISO)'],
   ['higgseditCreditosEstimados', isNonNegativeNumber, 'must be a number of credits, 0 or more'],
   ['higgseditCreditosGastos', isNonNegativeNumber, 'must be a number of credits, 0 or more'],
   ['higgseditAprovadoEm', isIsoDate, 'must be a date (ISO)'],
@@ -324,6 +329,7 @@ export function estado(folder) {
     folder, isEstudio, isEmpty, errors, perfil, caderno: cadernoOf(folder), projetos, waiting, aprendizadosPendentes, rascunhosPendentes,
     // The bundled platform reference of the Texto do post: `desatualizada` once its newest `sourced:` date is over 6 months old.
     referenciaDePlataforma: platformReferenceState(),
+    tabelaDePrecos: priceTableState(),
     nextStep: nextStep({ errors, perfil, projetos, waiting }),
   };
 }

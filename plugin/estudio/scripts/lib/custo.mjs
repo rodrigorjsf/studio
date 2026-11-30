@@ -1,0 +1,266 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { OVERSPEND_MARGIN, creditVideo, readInput } from './creditos.mjs';
+import { isFinished, nfc, subfolders } from './estado.mjs';
+import { parseFrontmatter } from './frontmatter.mjs';
+import {
+  CUSTO_REGISTRO, GERADOS, KIT, PLANO, VIDEO_DOC,
+} from './layout.mjs';
+import { nowOf, priceTableState } from './precos.mjs';
+import { isNonNegativeNumber, isObject, readJson } from './valores.mjs';
+import { findProjetoVideos, updateVideoRecord } from './video.mjs';
+
+export const COST_PARTS = ['voz', 'imagens', 'clipes', 'revisao'];
+
+const LEDGER_VERSION = 1;
+const MICRODOLLARS = 1e6;
+const SAME_AMOUNT = 1e-9;
+const CATEGORIES = ['voz', 'imagem', 'clipe', 'revisao'];
+const GENERATED_CATEGORIES = new Set(['imagem', 'clipe']);
+const SPEND_FIELDS = ['categoria', 'servico', 'usd', 'arquivo', 'descricao'];
+const SPEND_REQUIRED = ['categoria', 'servico', 'usd'];
+const GENERATED_FILE = /^[^/\\.][^/\\]*\.(png|jpe?g|webp|mp4|mov)$/i;
+
+const roundUsd = (amount) => Math.round(amount * MICRODOLLARS) / MICRODOLLARS;
+const limitFor = (estimated) => roundUsd(estimated * (1 + OVERSPEND_MARGIN));
+const amountOr0 = (value) => (isNonNegativeNumber(value) ? value : 0);
+const monthOf = (now) => now.toISOString().slice(0, 7);
+const sum = (amounts) => roundUsd(amounts.reduce((total, amount) => total + amount, 0));
+
+export function estimateProblem(estimate) {
+  const exact = isObject(estimate) && Object.keys(estimate).length === COST_PARTS.length && COST_PARTS.every((part) => isNonNegativeNumber(estimate[part]));
+  return exact ? null : `custoEstimado must be the dollars this Vídeo expects to spend, {${COST_PARTS.join(', ')}}, each 0 or more`;
+}
+
+export const estimateTotal = (estimate) => sum(COST_PARTS.map((part) => estimate[part]));
+
+const ceilingsOf = (kit) => {
+  const ceiling = (value) => (isNonNegativeNumber(value) ? value : null);
+  return { porVideo: ceiling(kit?.canal?.custo?.porVideo), porMes: ceiling(kit?.canal?.custo?.porMes) };
+};
+
+function readLedger(dir) {
+  const file = path.join(dir, CUSTO_REGISTRO);
+  if (!fs.existsSync(file)) return { ledger: { schemaVersion: LEDGER_VERSION, aprovacoes: [], gastos: [] } };
+  const ledger = readJson(file);
+  if (!isObject(ledger) || !Array.isArray(ledger.aprovacoes) || !Array.isArray(ledger.gastos)) {
+    return { problem: `${CUSTO_REGISTRO} is not a cost ledger, and the studio leaves it as it is` };
+  }
+  return { ledger };
+}
+
+const writeLedger = (dir, ledger) => fs.writeFileSync(path.join(dir, CUSTO_REGISTRO), `${JSON.stringify(ledger, null, 2)}\n`);
+
+const spentIn = (ledger, month, category) => sum(ledger.gastos
+  .filter((entry) => typeof entry.registradoEm === 'string' && entry.registradoEm.startsWith(month) && (category === undefined || entry.categoria === category))
+  .map((entry) => amountOr0(entry.usd)));
+
+const spentOn = (ledger, category) => sum(ledger.gastos.filter((entry) => entry.categoria === category).map((entry) => amountOr0(entry.usd)));
+
+const approvedIn = (record, month) => typeof record.custoAprovadoEm === 'string' && record.custoAprovadoEm.startsWith(month);
+
+function otherVideos(dir) {
+  const videosDir = path.dirname(dir);
+  return subfolders(videosDir)
+    .filter((name) => name !== path.basename(dir))
+    .flatMap((name) => {
+      try {
+        const record = parseFrontmatter(fs.readFileSync(path.join(videosDir, name, VIDEO_DOC), 'utf8'));
+        return [{ record, ledger: readLedger(path.join(videosDir, name)).ledger ?? { gastos: [] } }];
+      } catch {
+        return [];
+      }
+    });
+}
+
+const committedByOthers = (dir, month) => sum(otherVideos(dir)
+  .map(({ record, ledger }) => Math.max(approvedIn(record, month) ? amountOr0(record.custoEstimado) : 0, spentIn(ledger, month))));
+
+const spentByOthers = (dir, month) => sum(otherVideos(dir).map(({ ledger }) => spentIn(ledger, month)));
+
+export function aprovarCusto(folder, projetoNome, videoNome, inputText = '{}') {
+  const { input, problem } = readInput(inputText, ['custoEstimado'], []);
+  const invalid = problem ?? ('custoEstimado' in input ? estimateProblem(input.custoEstimado) : null);
+  if (invalid) return { approved: false, reason: 'invalid-input', message: invalid };
+  const found = creditVideo(folder, projetoNome, videoNome);
+  if (found.refusal) return { approved: false, ...found.refusal };
+  const { projeto, video, dir, record, kit, status } = found;
+  const refuse = (reason, extra = {}) => ({ approved: false, reason, projeto, video, ...extra });
+
+  if (isFinished(status)) return refuse('finished', { status });
+  const plano = readJson(path.join(dir, PLANO));
+  if (!plano?.aprovadoEm) return refuse('plano-not-approved');
+  const estimate = input.custoEstimado ?? plano.custoEstimado;
+  if (estimateProblem(estimate)) return refuse('no-estimate');
+  if (estimate.imagens + estimate.clipes > 0 && record.nivel !== 2) return refuse('not-nivel-2');
+  const total = estimateTotal(estimate);
+  const spent = amountOr0(record.custoGasto);
+  if (total < spent) return refuse('below-spent', { custoEstimado: total, custoGasto: spent });
+  const { ledger, problem: unreadable } = readLedger(dir);
+  if (unreadable) return refuse('invalid-ledger', { message: unreadable });
+
+  const now = nowOf();
+  const orcamento = ceilingsOf(kit);
+  const aprovadosNoMes = committedByOthers(dir, monthOf(now));
+  if ((orcamento.porVideo !== null && total > orcamento.porVideo + SAME_AMOUNT)
+    || (orcamento.porMes !== null && aprovadosNoMes + total > orcamento.porMes + SAME_AMOUNT)) {
+    return refuse('over-budget', { custoEstimado: total, orcamento, aprovadosNoMes });
+  }
+
+  const { data, message } = updateVideoRecord(dir, (current) => {
+    current.custoEstimado = total;
+    current.custoGasto = spent;
+    current.custoAprovadoEm = now.toISOString();
+    if (current.custoParadoEm) {
+      delete current.custoParadoEm;
+      if (!current.creditosParadosEm && !current.higgseditParadoEm) current.gate = null;
+    }
+    current.gates = (current.gates ?? 0) + 1;
+  });
+  if (!data) return refuse('invalid-document', { message });
+  ledger.aprovacoes.push({ aprovadoEm: data.custoAprovadoEm, custoEstimado: total, porCategoria: Object.fromEntries(COST_PARTS.map((part) => [part, estimate[part]])) });
+  writeLedger(dir, ledger);
+  return {
+    approved: true,
+    projeto,
+    video,
+    custoEstimado: total,
+    porCategoria: Object.fromEntries(COST_PARTS.map((part) => [part, estimate[part]])),
+    limite: limitFor(total),
+    custoGasto: spent,
+    orcamento,
+    gates: data.gates,
+    aprovadoEm: data.custoAprovadoEm,
+    precos: priceTableState(now),
+  };
+}
+
+function spendProblem(input) {
+  if (!CATEGORIES.includes(input.categoria)) return `categoria must be one of: ${CATEGORIES.join(', ')}`;
+  if (typeof input.servico !== 'string' || input.servico.trim() === '') return 'servico must name the provider or model that was paid';
+  if (!isNonNegativeNumber(input.usd)) return 'usd must be the cost in dollars, 0 or more';
+  if ('descricao' in input && typeof input.descricao !== 'string') return 'descricao must be text';
+  const { arquivo } = input;
+  if (GENERATED_CATEGORIES.has(input.categoria)) {
+    const [folder, name, ...rest] = typeof arquivo === 'string' ? arquivo.split('/') : [];
+    return folder === GERADOS && rest.length === 0 && GENERATED_FILE.test(name ?? '')
+      ? null
+      : `arquivo must be an image or clip directly inside "${GERADOS}/", like "${GERADOS}/03_porto.png"`;
+  }
+  if ('arquivo' in input && (typeof arquivo !== 'string' || arquivo === '' || path.isAbsolute(arquivo) || arquivo.split('/').includes('..') || arquivo.includes('\\'))) {
+    return 'arquivo must be a path inside the Vídeo folder';
+  }
+  return null;
+}
+
+export function gastarCusto(folder, projetoNome, videoNome, inputText) {
+  const { input, problem } = readInput(inputText, SPEND_FIELDS, SPEND_REQUIRED);
+  const invalid = problem ?? spendProblem(input);
+  if (invalid) return { authorized: false, reason: 'invalid-input', message: invalid };
+  const found = creditVideo(folder, projetoNome, videoNome);
+  if (found.refusal) return { authorized: false, ...found.refusal };
+  const { projeto, video, dir, record, kit } = found;
+  const refuse = (reason, extra = {}) => ({ authorized: false, reason, projeto, video, ...extra });
+  const { categoria, usd } = input;
+
+  if (GENERATED_CATEGORIES.has(categoria) && record.nivel !== 2) return refuse('not-nivel-2');
+  const approved = Boolean(record.custoAprovadoEm) && isNonNegativeNumber(record.custoEstimado);
+  if (!approved && categoria !== 'voz') return refuse('no-cost-approval');
+  if (record.custoParadoEm || (categoria !== 'voz' && record.gate === 'aberto')) return refuse('awaiting-approval');
+  const { ledger, problem: unreadable } = readLedger(dir);
+  if (unreadable) return refuse('invalid-ledger', { message: unreadable });
+  const arquivo = typeof input.arquivo === 'string' ? nfc(input.arquivo) : undefined;
+  if (GENERATED_CATEGORIES.has(categoria) && ledger.gastos.some((entry) => entry.arquivo === arquivo)) return refuse('duplicate-file', { arquivo });
+
+  const now = nowOf();
+  const month = monthOf(now);
+  const spent = amountOr0(record.custoGasto);
+  const orcamento = ceilingsOf(kit);
+  const monthSpent = sum([spentByOthers(dir, month), spentIn(ledger, month)]);
+  if (orcamento.porVideo !== null && spent + usd > orcamento.porVideo + SAME_AMOUNT) {
+    return refuse('over-video-ceiling', { usd, custoGasto: spent, orcamento });
+  }
+  if (orcamento.porMes !== null && monthSpent + usd > orcamento.porMes + SAME_AMOUNT) {
+    return refuse('over-monthly-ceiling', { usd, gastoNoMes: monthSpent, orcamento });
+  }
+  const limite = approved ? limitFor(record.custoEstimado) : null;
+  if (limite !== null && spent + usd > limite + SAME_AMOUNT) {
+    const { data, message } = updateVideoRecord(dir, (current) => {
+      current.gate = 'aberto';
+      current.custoParadoEm = now.toISOString();
+    });
+    if (!data) return refuse('invalid-document', { message });
+    return refuse('over-limit', {
+      usd, custoGasto: spent, custoEstimado: record.custoEstimado, limite,
+    });
+  }
+
+  const newSpent = roundUsd(spent + usd);
+  const { data, message } = updateVideoRecord(dir, (current) => {
+    current.custoGasto = newSpent;
+  });
+  if (!data) return refuse('invalid-document', { message });
+  ledger.gastos.push({
+    categoria,
+    servico: input.servico.trim(),
+    usd,
+    ...(arquivo === undefined ? {} : { arquivo }),
+    ...(input.descricao === undefined ? {} : { descricao: input.descricao }),
+    registradoEm: now.toISOString(),
+  });
+  writeLedger(dir, ledger);
+
+  const newMonthSpent = roundUsd(monthSpent + usd);
+  const remaining = [
+    limite === null ? null : limite - newSpent,
+    orcamento.porVideo === null ? null : orcamento.porVideo - newSpent,
+    orcamento.porMes === null ? null : orcamento.porMes - newMonthSpent,
+  ].filter((amount) => amount !== null);
+  return {
+    authorized: true,
+    projeto,
+    video,
+    categoria,
+    usd,
+    custoGasto: newSpent,
+    custoEstimado: approved ? record.custoEstimado : null,
+    limite,
+    restante: remaining.length === 0 ? null : roundUsd(Math.min(...remaining)),
+    gastoNoMes: newMonthSpent,
+    orcamento,
+  };
+}
+
+export function custo(folder, projetoNome) {
+  const { projeto, videosDir, refusal } = findProjetoVideos(folder, projetoNome);
+  if (refusal) return refusal;
+  const now = nowOf();
+  const month = monthOf(now);
+  const orcamento = ceilingsOf(readJson(path.join(videosDir, '..', KIT)));
+  const videos = subfolders(videosDir).flatMap((name) => {
+    try {
+      const record = parseFrontmatter(fs.readFileSync(path.join(videosDir, name, VIDEO_DOC), 'utf8'));
+      const ledger = readLedger(path.join(videosDir, name)).ledger ?? { gastos: [] };
+      return [{
+        video: nfc(name),
+        status: typeof record.status === 'string' ? nfc(record.status) : null,
+        custoEstimado: record.custoEstimado ?? null,
+        custoGasto: amountOr0(record.custoGasto),
+        porCategoria: Object.fromEntries(CATEGORIES.map((category) => [category, spentOn(ledger, category)])),
+        gastoNoMes: spentIn(ledger, month),
+      }];
+    } catch {
+      return [];
+    }
+  });
+  const gastoNoMes = sum(videos.map((entry) => entry.gastoNoMes));
+  return {
+    projeto: projeto.id,
+    mes: month,
+    orcamento,
+    gastoNoMes,
+    restanteNoMes: orcamento.porMes === null ? null : roundUsd(orcamento.porMes - gastoNoMes),
+    videos,
+    precos: priceTableState(now),
+  };
+}

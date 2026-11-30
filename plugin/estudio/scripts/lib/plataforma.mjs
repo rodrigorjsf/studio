@@ -54,10 +54,10 @@ export function platformRules(markdown) {
 export const newestSourced = (rules) => rules.map((r) => r.sourced).filter(Boolean).sort().at(-1) ?? null;
 
 // Whether `newest` is more than STALE_AFTER_MONTHS before `now` (a Date). No date: stale.
-export function isStale(newest, now) {
+export function isStale(newest, now, months = STALE_AFTER_MONTHS) {
   if (!newest) return true;
   const limit = new Date(`${newest}T00:00:00Z`);
-  limit.setUTCMonth(limit.getUTCMonth() + STALE_AFTER_MONTHS);
+  limit.setUTCMonth(limit.getUTCMonth() + months);
   return now.getTime() > limit.getTime();
 }
 
