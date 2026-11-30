@@ -3,7 +3,7 @@ import path from 'node:path';
 import { readInput, videoWithKit } from './creditos.mjs';
 import { wholeCount } from './estado.mjs';
 import { PACOTE } from './layout.mjs';
-import { sha256Of } from './licencas.mjs';
+import { sha256Of } from '../../mcp/file-hash.mjs';
 import { locateRender, pacoteFolderOf } from './pacote.mjs';
 import { updateVideoRecord } from './video.mjs';
 import { isObject, isText, readJson } from './valores.mjs';

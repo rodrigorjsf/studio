@@ -3,7 +3,7 @@ import path from 'node:path';
 import { locateRender, verdictOf } from '../../mcp/pacote.mjs';
 import { nfc } from './estado.mjs';
 import { PACOTE, PROVA } from './layout.mjs';
-import { sha256Of } from './licencas.mjs';
+import { sha256Of } from '../../mcp/file-hash.mjs';
 import { readJson } from './valores.mjs';
 
 const STATUS_FAILED = 'failed';

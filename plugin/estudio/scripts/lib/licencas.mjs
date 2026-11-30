@@ -32,8 +32,6 @@ export const moodKey = (text) => normalizedWords(String(text)).join('-');
 
 export const isAudioFile = (file) => AUDIO_EXTENSIONS.includes(path.extname(file).toLowerCase());
 
-export { sha256Of };
-
 function placementProblem(placements) {
   if (!Array.isArray(placements)) return 'colocacoes must be a list of {video, onde}';
   const incomplete = placements.findIndex((place) => !isObject(place) || !isLine(place.video) || !isLine(place.onde));

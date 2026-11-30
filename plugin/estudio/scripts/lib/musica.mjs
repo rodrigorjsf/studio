@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { sha256Of } from '../../mcp/file-hash.mjs';
 import { nfc } from './estado.mjs';
 import {
-  MEDIA_CATALOGUE, MOOD_SEARCH_TERMS, isAudioFile, moodKey, openProjeto, parseEntryRequest, recordAsset, recordedReport, saveRegistro, sha256Of,
+  MEDIA_CATALOGUE, MOOD_SEARCH_TERMS, isAudioFile, moodKey, openProjeto, parseEntryRequest, recordAsset, recordedReport, saveRegistro,
 } from './licencas.mjs';
 
 export function importarMusica(folder, projetoNome, requestText) {

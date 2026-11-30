@@ -4,7 +4,7 @@ import path from 'node:path';
 import { SECOND_OPINION } from '../../mcp/pacote.mjs';
 import { nfc } from './estado.mjs';
 import { PACOTE } from './layout.mjs';
-import { sha256Of } from './licencas.mjs';
+import { sha256Of } from '../../mcp/file-hash.mjs';
 import {
   checksWithStatus, inconclusive, insideVideo, locateRender, pacoteFolderOf, verdictOf,
 } from './pacote.mjs';
