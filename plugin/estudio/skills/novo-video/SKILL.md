@@ -209,6 +209,8 @@ Every third-party image, footage, map, sound effect or music track a Narrado Ví
 | `reason: "already-exists"` | A Vídeo with that name exists. Offer to continue it or to choose another name. Never put a second recording into an existing Vídeo. |
 | `reason: "kit-not-approved"` | That Projeto's Kit waits for her approval: follow the [novo-projeto skill](../novo-projeto/SKILL.md) first. |
 | `reason: "recording-not-found"` | The path is not a file. Ask her to drag the file again. |
+| `reason: "recording-required"` | The recording path was not passed. A Gravado Vídeo needs her recording: ask her to drag the file, then run the command again with its full path. |
+| `reason: "unknown-projeto"` | No Projeto has that name. Run `estado` and use the Projeto's `id`. |
 | `reason: "invalid-name"` | The name cannot be a folder name (`/ \ : * ? " < > \|`, a leading dot, or empty). Suggest a close one. |
 
 ## 3. The ingest, while she answers

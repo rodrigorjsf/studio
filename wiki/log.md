@@ -227,3 +227,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | A Google Flow prompt sheet and the ingest of her Flow downloads
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `plugin/estudio/scripts/lib/flow.mjs`, `plugin/estudio/mcp/imagery.mjs`, `plugin/estudio/skills/estudio/references/level-2-higgsfield.md`, `tests/flow.test.mjs`.
+
+## [2026-11-30] update | novo-video names a missing recording and an unknown Projeto instead of printing the usage line
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `plugin/estudio/scripts/lib/video.mjs`, `plugin/estudio/scripts/estudio.mjs`, `plugin/estudio/skills/novo-video/SKILL.md`, `tests/video-narrado.test.mjs`.

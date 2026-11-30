@@ -44,7 +44,7 @@ import { rascunhoIssue } from './lib/rascunho-issue.mjs';
 import { abrirRevisao, decidirRevisao, novaVersao } from './lib/revisao.mjs';
 import { conferirTemas, escolherTema } from './lib/tema.mjs';
 import { textoDoPost } from './lib/texto-do-post.mjs';
-import { novoVideo, recordingFits, registrarVideo, zonaDoRosto } from './lib/video.mjs';
+import { novoVideo, registrarVideo, zonaDoRosto } from './lib/video.mjs';
 import { escolherVoz } from './lib/voz.mjs';
 
 // Each subcommand with the arguments it takes after the Estúdio folder.
@@ -55,7 +55,7 @@ const COMMANDS = {
   'aprovar-kit': { run: aprovarKit, args: ['"<projeto>"'] },
   'editar-kit': { run: editarKit, args: ['"<projeto>"', "'<json>'"] },
   'atualizar-kit-video': { run: atualizarKitVideo, args: ['"<projeto>"', '"<vídeo>"'] },
-  'novo-video': { run: novoVideo, args: ['"<projeto>"', '"<vídeo>"'], optional: ['"<gravação>"'], accepts: recordingFits },
+  'novo-video': { run: novoVideo, args: ['"<projeto>"', '"<vídeo>"'], optional: ['"<gravação>"'] },
   'registrar-video': { run: registrarVideo, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'zona-do-rosto': { run: zonaDoRosto, args: ['"<projeto>"', '"<vídeo>"'] },
   plano: { run: plano, args: ['"<projeto>"', '"<vídeo>"'] },
@@ -120,5 +120,4 @@ const usageText = `usage: estudio.mjs ${usage}`;
 if (!entry || !folder || args.length < entry.args.length || args.length > maxArgs) usageError(usageText);
 const target = path.resolve(folder);
 if (!fs.statSync(target, { throwIfNoEntry: false })?.isDirectory()) usageError(`not a folder: ${target}`);
-if (entry.accepts && !entry.accepts(target, ...args)) usageError(usageText);
 process.stdout.write(`${JSON.stringify(entry.run(target, ...args), null, 2)}\n`);

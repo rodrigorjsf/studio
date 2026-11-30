@@ -57,14 +57,21 @@ test('a Narrado Vídeo that exists keeps its record when its name is used again'
   assert.equal(videoDoc(dir, 'Pompeia'), before);
 });
 
-test('a Gravado Vídeo still needs its recording: without one the call is a usage error, as before', () => {
+test('a Gravado Vídeo still needs its recording: without one it is refused as recording-required, and nothing is created', () => {
   const dir = estudio();
   gravadoAprovado(dir);
 
-  const r = spawnSync(process.execPath, [cli, 'novo-video', dir, 'Minha Empresa', 'Dica rápida'], { encoding: 'utf8' });
-  assert.equal(r.status, 2);
-  assert.match(JSON.parse(r.stdout).error, /^usage: estudio\.mjs /);
+  const { code, out } = run('novo-video', dir, 'Minha Empresa', 'Dica rápida');
+  assert.equal(code, 0);
+  assert.deepEqual(out, { created: false, reason: 'recording-required', projeto: 'Minha Empresa' });
   assert.equal(fs.existsSync(path.join(projetoDir(dir, 'Minha Empresa'), 'videos')), false);
+});
+
+test('novo-video on a Projeto that does not exist is refused as unknown-projeto, not with the usage line', () => {
+  const { code, out } = run('novo-video', estudio(), 'Não Existe', 'Dica rápida');
+  assert.equal(code, 0);
+  assert.equal(out.created, false);
+  assert.equal(out.reason, 'unknown-projeto');
 });
 
 test('novo-video accepts at most the Projeto, the Vídeo and the recording', () => {
