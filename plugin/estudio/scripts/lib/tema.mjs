@@ -81,8 +81,9 @@ export function escolherTema(folder, projetoNome, videoNome, choiceText) {
   const status = typeof record.status === 'string' ? nfc(record.status) : null;
   if (status !== 'Ideia') return { chosen: false, reason: 'not-ideia', projeto, video, status };
 
-  const { videos = [] } = historico(folder, projetoNome);
-  const repetidos = coveringVideos(input.tema, videos.filter((entry) => entry.video !== video));
+  const { read, ...history } = historico(folder, projetoNome);
+  if (!read) return { chosen: false, ...history };
+  const repetidos = coveringVideos(input.tema, history.videos.filter((entry) => entry.video !== video));
   if (repetidos.length > 0 && input.mesmoAssim !== true) return { chosen: false, reason: 'topic-covered', projeto, video, repetidos };
 
   const { tema, foco, fontes } = input;

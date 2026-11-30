@@ -257,6 +257,15 @@ test('a topic the channel already covered is refused with the Vídeos that cover
   assert.equal(videoEm(dir, 'Sem tema ainda').status, 'Pesquisa');
 });
 
+test('the topic Gate does not choose while the history of the channel cannot be read', () => {
+  const dir = canalComHistorico();
+  fs.writeFileSync(path.join(projetoDir(dir, PROJETO), 'videos', 'Titanic', 'video.md'), '# sem frontmatter\n');
+  const before = documento(dir, 'Sem tema ainda');
+  const out = run('escolher-tema', dir, PROJETO, 'Sem tema ainda', json({ ...ESCOLHA, tema: 'Chernobyl' })).out;
+  assert.deepEqual([out.chosen, out.reason, out.video], [false, 'invalid-document', 'Titanic']);
+  assert.equal(documento(dir, 'Sem tema ainda'), before);
+});
+
 test('a Vídeo sent back to Ideia can choose its own earlier topic again', () => {
   const dir = canalComHistorico();
   run('registrar-video', dir, PROJETO, 'Titanic', json({ status: 'Ideia' }));
