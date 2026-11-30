@@ -19,7 +19,7 @@ import path from 'node:path';
 import { isFinished, nfc, subfolders } from './estado.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
 import {
-  GERADOS, GERADOS_REGISTRO, HIGGSEDIT, HIGGSEDIT_PEDIDOS, HIGGSEDIT_REGISTRO, PLANO, VIDEO_DOC,
+  GENERATED_FILE, GERADOS, GERADOS_REGISTRO, HIGGSEDIT, HIGGSEDIT_PEDIDOS, HIGGSEDIT_REGISTRO, PLANO, VIDEO_DOC,
 } from './layout.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
@@ -243,8 +243,6 @@ function spend(found, budget, { arquivo, creditos, saldo }, { pasta, registro, e
 // A prompt must forbid text in the image, in English or pt-BR ("no text", "sem texto"): every
 // word she sees is drawn at the montage, sharp and correct.
 const FORBIDS_TEXT = /\b(no text|sem texto)\b/i;
-// What a generation may be saved as: one image or clip, directly inside the Vídeo's `gerados/`.
-const GENERATED_FILE = /^[^/\\]+\.(png|jpe?g|webp|mp4|mov)$/i;
 const SPEND_FIELDS = ['arquivo', 'creditos', 'saldo', 'modelo', 'prompt'];
 
 // A file directly inside `pasta` that `extensions` accepts ("<pasta>/<name>.<ext>"); `what` names it.

@@ -5,7 +5,7 @@ import {
 } from './creditos.mjs';
 import { isFinished, nfc } from './estado.mjs';
 import {
-  CUSTO_REGISTRO, GERADOS, KIT, PLANO,
+  CUSTO_REGISTRO, GENERATED_FILE, GERADOS, KIT, PLANO,
 } from './layout.mjs';
 import { priceTableState } from './precos.mjs';
 import {
@@ -22,7 +22,6 @@ const CATEGORIES = ['voz', 'imagem', 'clipe', 'revisao'];
 const GENERATED_CATEGORIES = new Set(['imagem', 'clipe']);
 const SPEND_FIELDS = ['categoria', 'servico', 'usd', 'arquivo', 'descricao'];
 const SPEND_REQUIRED = ['categoria', 'servico', 'usd'];
-const GENERATED_FILE = /^[^/\\.][^/\\]*\.(png|jpe?g|webp|mp4|mov)$/i;
 
 const roundUsd = (amount) => Math.round(amount * MICRODOLLARS) / MICRODOLLARS;
 const amountOr0 = (value) => (isNonNegativeNumber(value) ? value : 0);

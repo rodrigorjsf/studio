@@ -5,25 +5,18 @@ import { Refusal } from '../../mcp/refusal.mjs';
 import { readInput } from './creditos.mjs';
 import { nfc } from './estado.mjs';
 import { kitOfVideo } from './kit.mjs';
-import { FOLHA_DO_FLOW, GERADOS } from './layout.mjs';
+import {
+  FOLHA_DO_FLOW, GENERATED_EXTENSIONS, GENERATED_FILE, GERADOS, generatedKindOf,
+} from './layout.mjs';
 import { isObject, nowOf, readJson } from './valores.mjs';
 import { findVideo } from './video.mjs';
 
 const SHEET_VERSION = 1;
-const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'];
-const CLIP_EXTENSIONS = ['.mp4', '.mov'];
 const PLAIN_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-const kindOf = (name) => {
-  const extension = path.extname(name).toLowerCase();
-  if (IMAGE_EXTENSIONS.includes(extension)) return 'image';
-  if (CLIP_EXTENSIONS.includes(extension)) return 'clip';
-  return null;
-};
-
-const nameProblem = (nome) => (typeof nome === 'string' && PLAIN_NAME.test(nome) && kindOf(nome)
+const nameProblem = (nome) => (typeof nome === 'string' && PLAIN_NAME.test(nome) && GENERATED_FILE.test(nome)
   ? null
-  : `nome must be a plain file name ending in ${[...IMAGE_EXTENSIONS, ...CLIP_EXTENSIONS].join(', ')}, without folders, like "03_porto.png"`);
+  : `nome must be a plain file name ending in ${Object.values(GENERATED_EXTENSIONS).flat().join(', ')}, without folders, like "03_porto.png"`);
 
 function shotsOf(inputText) {
   const { input, problem } = readInput(inputText, ['planos'], ['planos']);
@@ -83,7 +76,7 @@ export function ingerirFlow(folder, projetoNome, videoNome, inputText) {
   if (!plano) return refuse('not-in-folha', { nome, folha: sheet.planos.map((entry) => entry.nome) });
   const baixado = typeof input.baixado === 'string' ? path.resolve(input.baixado) : '';
   if (!fs.statSync(baixado, { throwIfNoEntry: false })?.isFile()) return refuse('file-not-found', { baixado });
-  if (kindOf(baixado) !== kindOf(nome)) return refuse('wrong-kind', { nome, baixado, message: `${nome} is ${kindOf(nome) === 'clip' ? 'a clip' : 'an image'}, and the download is not` });
+  if (generatedKindOf(baixado) !== generatedKindOf(nome)) return refuse('wrong-kind', { nome, baixado, message: `${nome} is ${generatedKindOf(nome) === 'clip' ? 'a clip' : 'an image'}, and the download is not` });
   const target = path.join(dir, GERADOS, nome);
   if (fs.existsSync(target)) return refuse('exists', { arquivo: `${GERADOS}/${nome}` });
   fs.mkdirSync(path.dirname(target), { recursive: true });

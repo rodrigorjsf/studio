@@ -109,6 +109,10 @@ export const NOTION_PAGINAS = 'notion/paginas.json';
 export const NOTION_RESUMO = 'notion/resumo.md';
 export const GERADOS = 'gerados';
 export const GERADOS_REGISTRO = 'gerados/gerados.json';
+export const GENERATED_EXTENSIONS = { image: ['.png', '.jpg', '.jpeg', '.webp'], clip: ['.mp4', '.mov'] };
+export const GENERATED_FILE = new RegExp(`^[^/\\\\.][^/\\\\]*(${Object.values(GENERATED_EXTENSIONS).flat().map((extension) => `\\${extension}`).join('|')})$`, 'i');
+export const generatedKindOf = (name) => Object.keys(GENERATED_EXTENSIONS)
+  .find((kind) => GENERATED_EXTENSIONS[kind].some((extension) => name.toLowerCase().endsWith(extension))) ?? null;
 export const FOLHA_DO_FLOW = 'flow.json';
 export const CUSTO_REGISTRO = 'custo.json';
 export const HIGGSEDIT = 'higgsedit';
