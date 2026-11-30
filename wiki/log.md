@@ -179,3 +179,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | Reference dissection into the channel's template; yt-dlp joins the Preparação
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/grilling-catalogue](concepts/grilling-catalogue.md), [concepts/brand-kit-per-front](concepts/brand-kit-per-front.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/dissecar.mjs`, `plugin/estudio/scripts/lib/referencia.mjs`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/hosts.json`, `tests/dissecar.test.mjs`.
+
+## [2026-11-30] update | Guided key setup and voice bake-off in the Projeto Grilling
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/grilling-catalogue](concepts/grilling-catalogue.md), [concepts/brand-kit-per-front](concepts/brand-kit-per-front.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/voz.mjs`, `plugin/estudio/scripts/lib/kit.mjs`, `plugin/estudio/skills/novo-projeto/SKILL.md`, `tests/voz-narrado.test.mjs`, `tests/mcp-voice-bake-off.test.mjs`.

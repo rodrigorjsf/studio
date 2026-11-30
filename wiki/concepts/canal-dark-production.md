@@ -31,7 +31,7 @@ YouTube's monetization policy page now has four sections: Generic or Repetitive,
 
 ## Built so far
 
-A canal dark is created as a Narrado Projeto whose Kit holds the channel block ([brand kit](brand-kit-per-front.md), ticket #53); the Grilling measures the channel's template from 2–3 reference links, downloaded for the measurement only and deleted afterwards ([plugin architecture](plugin-architecture.md), ticket #59); a Narrado Vídeo starts with no recording at `Ideia` and moves `Ideia → Pesquisa → Roteiro → Narração → Planejamento` ([plugin architecture](plugin-architecture.md), ticket #54); the work of each stage, the server and the Prova are later tickets of spec #48.
+A canal dark is created as a Narrado Projeto whose Kit holds the channel block ([brand kit](brand-kit-per-front.md), ticket #53); the Grilling measures the channel's template from 2–3 reference links, downloaded for the measurement only and deleted afterwards ([plugin architecture](plugin-architecture.md), ticket #59); the Grilling guides her through the service keys, tests each one and has her choose the narration voice by ear from the same excerpt read by every candidate voice ([plugin architecture](plugin-architecture.md), ticket #57); a Narrado Vídeo starts with no recording at `Ideia` and moves `Ideia → Pesquisa → Roteiro → Narração → Planejamento` ([plugin architecture](plugin-architecture.md), ticket #54); the work of each stage, the server and the Prova are later tickets of spec #48.
 
 ## Decisions
 

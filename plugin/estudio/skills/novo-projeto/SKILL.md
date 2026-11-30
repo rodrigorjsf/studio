@@ -99,7 +99,7 @@ A Narrado Projeto has no recording of hers, so the camera, framing, Prints and i
 | 13 | Entregáveis | The long Vídeo is 16:9 and its Shorts are 9:16. Logo and end card. | `formato`, `entregaveis`, `ativos` |
 | 14 | Custos e segunda opinião | The most she accepts to spend, in dollars, per Vídeo and per month (`null` means "not set"; the month's ceiling cannot be below one Vídeo's). Whether a second AI (Gemini) watches each finished Vídeo; it needs a Gemini key, so the default is off. | `canal.custo`, `canal.segundaOpiniaoGemini` |
 
-The channel's voice (`canal.voz`) is not asked here: it stays at its empty default until its own step fills it. The template measured from reference videos (`canal.template`) is not asked in the catalogue either: only [the channel's template step](#the-channels-template-narrado-only) fills it. Never invent values for either.
+The channel's voice (`canal.voz`) and the template measured from reference videos (`canal.template`) are not asked in the catalogue: only [the channel's voice step](#the-channels-voice-narrado-only) fills the voice, through `escolher-voz`, after [the channel's keys](#the-channels-keys-narrado-only), and only [the channel's template step](#the-channels-template-narrado-only) fills the template. Never invent values for either.
 
 ### The channel's template (Narrado only)
 
@@ -155,6 +155,97 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" concluir-dissecacao "." "<proje
 
 Show her the template in plain pt-BR (the length, the pace, the cold open, the arc, the shots per minute, the mix of pictures, the loudness and the title pattern) and say that the references were deleted and nothing of their text was kept. If she wants a number changed, change that field of `canal.template` in `kit.json` as in step 4.
 
+### The channel's keys (Narrado only)
+
+The best narration voices come from services that ask for a **key**: a long secret text that proves to the service that the account is hers. Ask for them once the template step is done or skipped, before the voice. She pastes each key once into the plugin's masked configuration (`/plugin configure`), where it is kept in her computer's secure credential store, never in her Estúdio folder, and only the plugin's local services server reads it. These rules hold in every turn of the step:
+
+- **A key never passes through the chat.** Never ask her to type or paste one to you. If one shows up in the chat anyway, tell her to delete it at the service and make a new one; never repeat it and never write it into a file.
+- **You cannot see whether a key is set.** The only check is the `test_key` tool, below.
+- **One service at a time, in plain pt-BR**, naming each click as for someone who has never opened that site.
+- **A key she does not want is not a failure.** That service simply offers no voice.
+
+The plugin's local server is named `services`; its tools are `mcp__plugin_estudio_services__test_key` and `mcp__plugin_estudio_services__narrate`. When the session lists neither, the server did not start: run the computer check of the [estudio skill](../estudio/SKILL.md) again. If they are still missing, tell her in one line that the voice step cannot run on this computer now, leave `canal.voz` empty and go on to Plataformas; she can come back through `/estudio:editar-projeto`.
+
+**1. Which services she has.** Ask one question, multi-select, with her recommendation first: "Quais destes serviços de voz você já tem conta?", offering the services below and "nenhum deles". Ask in the same turn whether she subscribes to the **Google AI Pro** plan. "Decide você" means Azure Speech. When she has no key at all, steer her to **Azure Speech**: its free tier (F0) needs no card to be used and costs nothing. Higgsfield (Nível 2) is not a key here: it stays on its own login connector and nothing changes.
+
+| Service (`provedor`) | What it gives | Fields to paste in the plugin configuration |
+|---|---|---|
+| Azure Speech (`azure-speech`) | Free tier F0: 0.5 million characters a month, about 20 Vídeos. Neural voices such as Francisca and Antonio. | "Chave do Azure Speech" and "Região do Azure Speech" |
+| Google Cloud Text-to-Speech (`google-tts`) | Chirp 3 HD voices. The first 1 million characters a month are free, about 40 Vídeos, but Google Cloud needs billing turned on, which asks for a payment card. | "Chave do Google Cloud Text-to-Speech" |
+| Gemini API (`gemini`) | Voices that follow a spoken direction ("sóbrio, como num documentário"), a few tens of cents a Vídeo. The same key serves the second opinion and the images of later steps. | "Chave da Gemini API" |
+| ElevenLabs (`elevenlabs`) | The premium voices, about $2 a Vídeo at list price. A monetized channel needs a paid plan: the free plan is for non-commercial use. | "Chave da ElevenLabs" |
+
+**2. Get each key she chose**, one at a time. The screens change, so name what to look for, and ask her to tell you what she sees when she is lost:
+
+- **Azure Speech.** (1) Open `portal.azure.com` and sign in, or create the free account; if Microsoft asks for a card only to confirm her identity, say so plainly, and that F0 itself does not bill. (2) Search "Speech" and create a Speech resource. (3) Pricing tier **Free F0**, a region near her (Brazil South is `brazilsouth`), any name. (4) When it is ready, open the resource, then "Keys and Endpoint" ("Chaves e Ponto de Extremidade"), and copy **KEY 1** and the region.
+- **Google Cloud Text-to-Speech.** (1) Open `console.cloud.google.com`, create or pick a project and turn billing on; when she would rather not add a card, go back to Azure. (2) In "APIs and services", enable the **Cloud Text-to-Speech API**. (3) In "Credentials", create an **API key**, restrict it to that API, and copy it.
+- **Gemini API.** (1) Open `aistudio.google.com/apikey` with her Google account. (2) Create an API key and copy it. Tell her in one sentence that on the free tier Google may use what is sent to improve its products, and that a key with billing turned on does not.
+- **ElevenLabs.** (1) Open `elevenlabs.io`, then her account's "API Keys", and create a key (permission to text to speech is enough). (2) The voices she will audition are voices she adds from the Voice Library; each has an ID, shown on the voice's page. Ask for one or two IDs when the voice step comes.
+
+Then she opens `/plugin configure`, chooses the Estúdio plugin, pastes the key into the field named in the table (Azure Speech also needs its region) and saves.
+
+**Google AI Pro.** When she subscribes, explain how to claim her monthly Google Cloud credit for the Gemini API, with the facts below (read from Google's pages on 2026-11-30: tell her that the page, `developers.google.com/profile/help/benefits`, wins over this text):
+
+1. The plan gives $10 a month in Google Cloud credit. To claim it she needs an active Google Developer Program profile, created on that benefits page with the same Google account as her plan.
+2. She claims the monthly credit on the benefits page and applies it to the Google Cloud billing account of the project that holds her Gemini key. With "Always use this billing account" ticked, each month's credit applies by itself; without it she must claim and apply every month.
+3. The Gemini API on a billing account needs a **$5 minimum prepayment** and a balance before it draws down the credit. Google AI Studio can attach the billing to her key and redeem the credit.
+4. A credit expires one year after it is granted; unused months accumulate for those 12 months.
+5. Say plainly what is not confirmed: the benefits page does not name Cloud Text-to-Speech, so never promise that the credit pays for Chirp 3 HD (her first invoice will show it), and the page does not confirm that Brazil is eligible: when it does not offer the claim, the Gemini key still works on its free tier.
+
+**3. Test each key right after she saves it.** Call `test_key` with `{"service": "<provedor>"}`. The answer holds `ok`, `reason` and a plain `message`, and never the key. Tell her the result in your own words, and never give the key back to her:
+
+| `reason` | What to say and do |
+|---|---|
+| `works` | "A chave funciona." Note that service as usable and go on. |
+| `missing` | The server does not see the key yet. Ask her to confirm she saved it (Azure Speech needs the region too), then reload the plugins (`/reload-plugins`) or close and reopen Claude, and test again. |
+| `rejected` | The service refused the key. It was copied cut or with spaces, or it belongs to another service. Ask her to copy it whole from the service's page, or make a new one, and paste it again. |
+| `unreachable` | The computer or the cloud workspace cannot reach that service. Give the whole host list in one message, as in [getting-started.md](../estudio/references/getting-started.md#if-a-preparação-download-is-blocked), then test again. |
+| `unexpected` | The service answered something strange. Suggest trying again in a few minutes. |
+
+She may leave the step with no working key. Then the voice step is skipped: `canal.voz` stays empty, the studio has no keyless voice to offer yet, and a Vídeo cannot be narrated until a key works. Say this plainly, and that she can come back through `/estudio:editar-projeto`. When she turned on the Gemini second opinion in the catalogue but has no Gemini key, say that it needs one, and offer to turn it off.
+
+### The channel's voice (Narrado only)
+
+She chooses the voice by ear. Every voice that her working keys allow reads the **same excerpt of about 30 seconds**, and she listens and picks. Run this step after the keys step, only for the services whose `test_key` answered `works`.
+
+**1. Choose the candidates.** At most two or three per service, so the listening stays short: a few voices with different timbres. The names come from each provider's documentation (read on 2026-11-30, not tried with a real key): when `narrate` refuses a name, skip that voice and carry on.
+
+| Tier | `provedor` | Candidate `voz` |
+|---|---|---|
+| Free | `azure-speech` | `pt-BR-FranciscaNeural`, `pt-BR-AntonioNeural`, `pt-BR-ThalitaMultilingualNeural` |
+| Free | `google-tts` | `pt-BR-Chirp3-HD-Aoede`, `pt-BR-Chirp3-HD-Charon`, `pt-BR-Chirp3-HD-Kore`, `pt-BR-Chirp3-HD-Puck` |
+| Moderate | `gemini` | `Kore`, `Charon`, `Puck`, `Zephyr`, each with a `style` taken from the briefing's "Tom de voz" |
+| Moderate | `azure-speech`, HD | `pt-BR-Thalita:DragonHDLatestNeural`, `pt-BR-Macerio:DragonHDLatestNeural`. They cost more than the neural voices, and Microsoft does not say that the free F0 tier covers them. |
+| Premium | `elevenlabs` | The voice IDs she copied from her Voice Library. |
+
+**2. Write the excerpt.** One text, the same for every voice, in the channel's language (`canal.idioma`), about 30 seconds long: roughly half of `canal.template.palavrasPorMinuto` words (about 70 words when the template is empty), in the tone of the briefing. It is a test, never used in a Vídeo, so write it plainly fictional or generic: it states no fact about real people or events and needs no source. Make it hard for a voice: a date, a number with a thousands separator, an hour such as 6h45, a unit such as km, a title such as "Sr.", a foreign proper name. Show it to her, so she can read along.
+
+**3. Narrate it once per candidate.** The audition folder is `projetos/<projeto>/vozes/`; create it with `mkdir -p`, and pass `narrate` its **absolute** path (`pwd` in the Estúdio folder, then the rest). One candidate at a time, a call each, with the same `text`:
+
+```json
+{"provider": "azure-speech", "voice": "pt-BR-FranciscaNeural", "text": "<the excerpt>", "folder": "<absolute path of vozes>", "fileName": "1-azure-speech-pt-BR-FranciscaNeural.wav"}
+```
+
+The file name is `<n>-<provider>-<voice>.wav`, with `n` counting from 1 and every character that is not a letter, digit, dot or hyphen in the voice replaced by a hyphen. Add `"style"` only for Gemini (the other providers ignore it). A second audition continues the numbering and never overwrites a file. Each success gives `path`, `durationSeconds` and `cost.usd`; a refusal (`isError`) gives a plain `reason`: `rejected` (a voice name that does not exist, or the key), `limited` (wait a few minutes), `missing`, `unreachable` or `unexpected`. One refusal never stops the audition: say in one line which voice was skipped and why, and go on. The `.palavras.json` that ElevenLabs writes beside its audio is timing data: ignore it.
+
+**4. She listens and picks.** Tell her to open the folder `vozes` of the Projeto and play the files in order. Name each voice by number with its tier and its **estimated cost per Vídeo**: the call's `cost.usd` times 22,000 (characters of a 25-minute script) divided by the excerpt's `characters`, said in dollars, and "grátis dentro do plano gratuito" for the free tiers, whose allowance the reported cost does not deduct. Ask one question: which voice she picks, with "ouvir mais vozes" and "decide você". "Decide você" means the first free voice that worked, said plainly as chosen without listening. For Gemini, ask her in plain words how the voice should sound ("grave e sóbrio", "caloroso"): that sentence becomes the `estilo`.
+
+**5. Record it.** Run `escolher-voz` with the provider, the voice and the style (an empty `estilo` for every provider except Gemini). It writes `canal.voz` of the Kit: straight into a Kit that waits for approval, and as a Kit edit on an approved Kit, so Vídeos already started keep the Kit they began with.
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" escolher-voz "." "<projeto>" '{"provedor":"gemini","voz":"Kore","estilo":"grave e sóbrio, como num documentário"}'
+```
+
+| Result | What to do |
+|---|---|
+| `chosen: true` | `voz` is in the Kit. On an approved Kit, `videosKeepingTheirKit` names the Vídeos that keep the voice they began with. Tell her which voice was chosen. |
+| `reason: "invalid-provedor"` | The provider is none of the four. Use the `provedor` of the table. |
+| `reason: "invalid-voz"`, `"invalid-estilo"`, `"invalid-request"` | `message` says what to fix. Fix it and run it again. |
+| `reason: "invalid"` | The Kit would stop being valid; `errors` lists why. |
+| `reason: "not-narrado"`, `"kit-unusable"`, `"unknown-projeto"` | This Projeto cannot have a voice: tell her why in one line. |
+
+The voice is independent of the Nível: a channel with free archive images can have a paid voice, and the reverse. Later she can change the voice through `/estudio:editar-projeto`, which repeats this step; Vídeos already narrated keep theirs.
+
 ### Plataformas
 
 After the catalogue, ask which apps she posts this Projeto's videos on: Instagram Reels, TikTok, YouTube Shorts, any mix. Offer the three as a multi-select, with "todas" recommended, and "decide você" meaning all three. For a Narrado Projeto the recommendation is only YouTube Shorts (the Kit already holds it), because the long Vídeo goes to YouTube by the packaging sheet, not by a Texto do post. Her answer goes into the Kit's `plataformas` (`reels`, `tiktok`, `shorts`; at least one). It has no section in `projeto.md`. The studio uses it to write the Texto do post only for those apps, and she can change it later with `/estudio:editar-projeto`.
@@ -181,7 +272,7 @@ Invite her to **show rather than describe**: Prints of accounts she likes, photo
 ## 4. Write the briefing and the Kit
 
 - **`projeto.md`**: replace **every** section's placeholder `_A preencher na entrevista._` with her answers, in pt-BR, in her own words where possible. Where she chose "decide você", say which default was used. Keep the frontmatter and the headings. A section still holding the placeholder keeps the Grilling open: `estado` reports `concluir-projeto` and `aprovar-kit` refuses.
-- **`kit.json`**: change only the fields her answers settle ([kit-schema.md](references/kit-schema.md) lists every field, its type and its default). Keep the defaults for the rest. Never set `aprovadoEm` yourself, and never change `canal.voz` in this interview, and change `canal.template` only through [the channel's template step](#the-channels-template-narrado-only). A Narrado Projeto's Kit must hold the answers to **Nicho e idioma** (`canal.nicho` and `canal.subnicho` not empty): `aprovar-kit` refuses it otherwise.
+- **`kit.json`**: change only the fields her answers settle ([kit-schema.md](references/kit-schema.md) lists every field, its type and its default). Keep the defaults for the rest. Never set `aprovadoEm` yourself, change `canal.voz` only through [the channel's voice step](#the-channels-voice-narrado-only), and change `canal.template` only through [the channel's template step](#the-channels-template-narrado-only). A Narrado Projeto's Kit must hold the answers to **Nicho e idioma** (`canal.nicho` and `canal.subnicho` not empty): `aprovar-kit` refuses it otherwise.
 
 Then run `estado` again. If `errors` lists this Projeto's files, fix them and run it once more. The Gate opens only when this Projeto shows `briefing: "completo"` and `kit: "aguardando-aprovacao"`.
 
@@ -190,7 +281,7 @@ Then run `estado` again. If `errors` lists this Projeto's files, fix them and ru
 The Projeto cannot be used until she approves its Kit. Before that, no Vídeo may start in it.
 
 1. Show her a short pt-BR summary of the Kit. Use no JSON and no field names. Cover: Formato; the colors (name and hex); the fonts; the caption style; the motion and pacing; the music policy; the deliverables; the platforms she posts on, named Instagram Reels, TikTok and YouTube Shorts; the credit budget; her references, with what was taken from each; what to always do and never do. Say which answers were "decide você".
-   For a Narrado Projeto, start the summary with the channel: the niche and sub-niche, the language, the cadence, the way the Vídeos are illustrated and the channel's look, the music folder, the cost ceilings in dollars per Vídeo and per month, and whether the Gemini second opinion is on. Say how the template stands (measured from her references, or still empty), and that the voice comes in a later step.
+   For a Narrado Projeto, start the summary with the channel: the niche and sub-niche, the language, the cadence, the way the Vídeos are illustrated and the channel's look, the music folder, the cost ceilings in dollars per Vídeo and per month, and whether the Gemini second opinion is on. Say how the template stands (measured from her references, or still empty) and which voice she chose (provider and voice name, or still empty).
 2. Ask **one** question with three options:
    - "aprovar";
    - "aprovar com pequenos ajustes": she lists them, you apply them and show only what changed;
@@ -209,5 +300,5 @@ Tell her in one sentence that the Projeto is ready and what it holds. Then give 
 
 - Never delete, move or overwrite a file of hers. Copy what she gives you into `kit/`.
 - Paths and names always go in quotes.
-- Never write keys, tokens or passwords into the briefing or the Kit.
+- Never write keys, tokens or passwords into the briefing or the Kit, and never ask her to paste one in the chat.
 - Notion is read-only: read only the pages she linked, and never write anything there ([notion.md](../estudio/references/notion.md)).
