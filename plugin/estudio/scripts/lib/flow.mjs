@@ -34,6 +34,8 @@ function shotsOf(inputText) {
   return { planos };
 }
 
+const sheetPlanosOf = (sheet) => (isObject(sheet) && Array.isArray(sheet.planos) ? sheet.planos : []);
+
 export function folhaDoFlow(folder, projetoNome, videoNome, inputText) {
   const { planos, problem } = shotsOf(inputText);
   if (problem) return { written: false, reason: 'invalid-input', message: problem };
@@ -54,7 +56,10 @@ export function folhaDoFlow(folder, projetoNome, videoNome, inputText) {
       return refuse(error.reason, { nome, message: error.message });
     }
   }
-  fs.writeFileSync(path.join(dir, FOLHA_DO_FLOW), `${JSON.stringify({ schemaVersion: SHEET_VERSION, criadaEm: nowOf().toISOString(), planos: folha }, null, 2)}\n`);
+  const sheetFile = path.join(dir, FOLHA_DO_FLOW);
+  const renamed = new Set(folha.map(({ nome }) => nome));
+  const earlier = sheetPlanosOf(readJson(sheetFile)).filter(({ nome }) => !renamed.has(nome));
+  fs.writeFileSync(sheetFile, `${JSON.stringify({ schemaVersion: SHEET_VERSION, criadaEm: nowOf().toISOString(), planos: [...earlier, ...folha] }, null, 2)}\n`);
   return {
     written: true, projeto, video, folha: folha.map(({ nome, prompt }) => ({ nome, prompt })), pasta: GERADOS,
   };

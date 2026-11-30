@@ -105,6 +105,22 @@ test('an ingest is refused without a sheet, for a name not on it, for a clip giv
   assert.equal(fs.readFileSync(path.join(videoDir(dir), 'gerados', '03_porto.png'), 'utf8'), 'flow image bytes');
 });
 
+test('a sheet written for a redo keeps the shots of the earlier sheet still to ingest', () => {
+  const dir = canalComEstilo();
+  folha(dir, [
+    { nome: '03_porto.png', mostra: 'place', prompt: 'A Roman harbour at dawn' },
+    { nome: '04_fuga.mp4', mostra: 'crowd', prompt: 'People running' },
+  ]);
+  assert.equal(ingerir(dir, { nome: '03_porto.png', baixado: download(dir, 'harbour.png') }).out.ingested, true);
+
+  const redo = folha(dir, [{ nome: '03_porto_b.png', mostra: 'place', prompt: 'A Roman harbour at dusk' }]).out;
+  const later = ingerir(dir, { nome: '04_fuga.mp4', baixado: download(dir, 'fuga.mp4', 'clip bytes') }).out;
+
+  assert.deepEqual(redo.folha.map(({ nome }) => nome), ['03_porto_b.png']);
+  assert.equal(later.ingested, true);
+  assert.deepEqual(later.faltam, ['03_porto_b.png']);
+});
+
 test('the Nível 2 reference of the Diretor describes the Google Flow route with both commands', () => {
   const text = fs.readFileSync(path.join(pluginRoot, 'skills', 'estudio', 'references', 'level-2-higgsfield.md'), 'utf8').replace(/\r\n/g, '\n');
   const section = text.split('### Google Flow by hand')[1]?.split('\n## ')[0] ?? '';
