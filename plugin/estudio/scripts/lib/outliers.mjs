@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { foldedText } from './valores.mjs';
 
 const DELIMITERS = ['\t', '|', ';', ','];
 const VIEW_MULTIPLIERS = {
@@ -18,8 +19,6 @@ const COLUMN_NAMES = {
 };
 const POSITIONAL_COLUMNS = { titulo: 0, canal: 1, visualizacoes: 2, multiplicador: 3, idade: 4 };
 const RECOGNIZED_HEADER_CELLS = 3;
-
-const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 function splitFields(line, delimiter) {
   const fields = [];
@@ -60,14 +59,14 @@ function delimiterOf(line) {
 }
 
 function headerColumns(cells) {
-  const names = cells.map((cell) => plain(cell).replace(/[^a-z0-9]+/g, ' ').trim());
+  const names = cells.map((cell) => foldedText(cell).replace(/[^a-z0-9]+/g, ' ').trim());
   const known = names.filter((name) => Object.values(COLUMN_NAMES).some((aliases) => aliases.includes(name)));
   if (known.length < RECOGNIZED_HEADER_CELLS) return null;
   return Object.fromEntries(Object.entries(COLUMN_NAMES).map(([key, aliases]) => [key, names.findIndex((name) => aliases.includes(name))]));
 }
 
 function viewsOf(text) {
-  const count = plain(text).replace(/\s*(views?|visualizacoes|visualizacao)$/, '');
+  const count = foldedText(text).replace(/\s*(views?|visualizacoes|visualizacao)$/, '');
   if (/^\d{1,3}([.,]\d{3})+$|^\d+$/.test(count)) return Number(count.replace(/[.,]/g, ''));
   const match = /^(\d+(?:[.,]\d+)?)\s*([a-z]+)$/.exec(count);
   if (!match || !Object.hasOwn(VIEW_MULTIPLIERS, match[2])) return null;
@@ -75,14 +74,14 @@ function viewsOf(text) {
 }
 
 function multiplierOf(text) {
-  const match = /^(\d+(?:[.,]\d+)?)\s*[x×]?$/.exec(plain(text));
+  const match = /^(\d+(?:[.,]\d+)?)\s*[x×]?$/.exec(foldedText(text));
   return match ? Number(match[1].replace(',', '.')) : null;
 }
 
 const MS_PER_DAY = 86400000;
 
 function ageDaysOf(text) {
-  const clean = plain(text);
+  const clean = foldedText(text);
   if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
     const days = Math.floor((Date.now() - Date.parse(clean)) / MS_PER_DAY);
     return Number.isNaN(days) || days < 0 ? null : days;

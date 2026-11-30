@@ -294,3 +294,10 @@ test('the novo-video skill names the commands of the Ideia stage, and the entry 
   }
   assert.ok(skillText('estudio').includes('novo-video/SKILL.md#ideia-the-outliers-and-the-topic'));
 });
+
+test('the Ideia section reads the Print, then counts her confirmation of what was read, before the brainstorm checks the history and the Gate runs', () => {
+  const ideia = skillText('novo-video').split('### Ideia: the outliers and the topic\n')[1]?.split('\n### ')[0] ?? '';
+  const positions = ['Print', 'ler-outliers', '"somar": {"perguntas": 1}', 'conferir-temas', 'escolher-tema'].map((needle) => ideia.indexOf(needle));
+  assert.ok(positions.every((position) => position >= 0), `a step is missing from the Ideia section: ${positions}`);
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+});

@@ -1,7 +1,7 @@
 import { nfc } from './estado.mjs';
 import { historico } from './publicado.mjs';
 import {
-  isHttpUrl, isLine, isObject, normalizedWords, parseJson,
+  isHttpUrl, isLine, normalizedWords, parseJson, parseJsonObject,
 } from './valores.mjs';
 import { findVideo, readVideoRecord, registrarVideo } from './video.mjs';
 
@@ -47,7 +47,6 @@ export function conferirTemas(folder, projetoNome, temasText) {
 }
 
 function choiceProblem(input) {
-  if (!isObject(input)) return 'must be a JSON object with tema, foco and fontes';
   const other = Object.keys(input).find((key) => !CHOICE_FIELDS.includes(key));
   if (other) return `${other} cannot be recorded here (${CHOICE_FIELDS.join(', ')})`;
   if (!isLine(input.tema)) return 'tema must be one line of text, the topic she chose';
@@ -66,8 +65,8 @@ function sourceAddresses(fontes) {
 }
 
 export function escolherTema(folder, projetoNome, videoNome, choiceText) {
-  const { value: input, problem: notJson } = parseJson(choiceText);
-  if (notJson) return { chosen: false, reason: 'invalid-input', message: notJson };
+  const { value: input, problem: notObject } = parseJsonObject(choiceText, 'tema, foco and fontes');
+  if (notObject) return { chosen: false, reason: 'invalid-input', message: notObject };
   const problem = choiceProblem(input);
   if (problem) return { chosen: false, reason: 'invalid-input', message: problem };
   if (sourceAddresses(input.fontes).size < MIN_SOURCES) {
