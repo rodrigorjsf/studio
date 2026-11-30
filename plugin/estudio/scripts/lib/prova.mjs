@@ -18,6 +18,15 @@ const works = (program, flag) => typeof program === 'string' && program !== ''
   && spawnSync(program, [flag], { stdio: 'ignore' }).status === 0;
 
 const inconclusive = (check, message) => ({ check, status: 'inconclusive', message });
+const summaryOf = (checks, status) => checks.filter((entry) => entry.status === status).map(({ check, message }) => ({ check, message }));
+
+function locateRender(dir, renderPath) {
+  const file = path.resolve(dir, renderPath);
+  const relative = path.relative(dir, file).split(path.sep).join('/');
+  if (relative.startsWith('..') || path.isAbsolute(relative)) return { reason: 'render-outside-video', file };
+  if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return { reason: 'no-render', file };
+  return { file, relative };
+}
 
 function measuredMaster(tools, dir, record) {
   const file = typeof record.master === 'string' ? path.join(dir, ...record.master.split('/')) : null;
@@ -32,58 +41,63 @@ function audioChecks({ tools, dir, record, renderFile, media }) {
   return { entries: audioEntries(audio, measuredMaster(tools, dir, record), media.duracao), audio };
 }
 
-export function prova(folder, projetoNome, videoNome, renderPath, ffmpeg, ffprobe, python, modelos) {
-  const { projeto, tipo, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
-  if (refusal) return { passed: false, ...refusal };
-  const refuse = (reason, extra = {}) => ({ passed: false, reason, projeto, video, ...extra });
-  const { record, refusal: unreadable } = readVideoRecord({ dir, projeto, video });
-  if (unreadable) return refuse(unreadable.reason, { message: unreadable.message });
-  const renderFile = path.resolve(dir, renderPath);
-  const renderRelative = path.relative(dir, renderFile).split(path.sep).join('/');
-  if (renderRelative.startsWith('..') || path.isAbsolute(renderRelative)) return refuse('render-outside-video', { render: renderFile });
-  if (!fs.statSync(renderFile, { throwIfNoEntry: false })?.isFile()) return refuse('no-render', { render: renderFile });
-
-  const tools = {
-    ffmpeg: works(ffmpeg, '-version') ? ffmpeg : null,
-    ffprobe: works(ffprobe, '-version') ? ffprobe : null,
-    python: works(python, '--version') ? python : null,
-    modelos,
-  };
-  const media = tools.ffprobe ? probe(tools.ffprobe, renderFile) : null;
-  if (tools.ffprobe && !media) return refuse('probe-failed', { render: renderFile });
-
-  const pacoteFolder = pacoteFolderOf(renderRelative);
-  const { entries: audioEntriesOfRender, audio } = audioChecks({ tools, dir, record, renderFile, media });
+function runChecks({ tools, modelos, tipo, dir, record, renderFile, media, pacoteFolder }) {
+  const { entries, audio } = audioChecks({ tools, dir, record, renderFile, media });
   const frames = tools.ffmpeg && tools.ffprobe
     ? frameEntry({ ffmpeg: tools.ffmpeg, renderFile, media, dir, pacoteFolder })
     : inconclusive('frames', MEASURING_TOOLS_MISSING);
   const speech = speechEntry({ python: tools.python, modelos, tipo, dir, renderFile, pacoteFolder });
-  const checks = [...audioEntriesOfRender, frames, speech];
-  const veredito = verdictOf(checks);
+  return { checks: [...entries, frames, speech], audio, folhaDeContato: frames.folhaDeContato ?? null };
+}
+
+function writePacote({ dir, pacoteFolder, tipo, renderFile, renderRelative, media, ran }) {
   const pacote = {
     schemaVersion: 1,
     tipo,
     render: nfc(renderRelative),
     sha256: sha256Of(renderFile),
     geradoEm: nowOf().toISOString(),
-    veredito,
-    checks,
-    medidas: { duracao: media?.duracao ?? null, largura: media?.largura ?? null, altura: media?.altura ?? null, ...(audio ?? {}) },
-    folhaDeContato: frames.folhaDeContato ?? null,
+    veredito: verdictOf(ran.checks),
+    checks: ran.checks,
+    medidas: { duracao: media?.duracao ?? null, largura: media?.largura ?? null, altura: media?.altura ?? null, ...(ran.audio ?? {}) },
+    folhaDeContato: ran.folhaDeContato,
   };
   fs.mkdirSync(path.join(dir, ...pacoteFolder.split('/')), { recursive: true });
   fs.writeFileSync(path.join(dir, ...pacoteFolder.split('/'), PACOTE), `${JSON.stringify(pacote, null, 2)}\n`);
+  return pacote;
+}
+
+export function prova(folder, projetoNome, videoNome, renderPath, ffmpeg, ffprobe, python, modelos) {
+  const { projeto, tipo, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
+  if (refusal) return { passed: false, ...refusal };
+  const refuse = (reason, extra = {}) => ({ passed: false, reason, projeto, video, ...extra });
+  const { record, refusal: unreadable } = readVideoRecord({ dir, projeto, video });
+  if (unreadable) return refuse(unreadable.reason, { message: unreadable.message });
+  const located = locateRender(dir, renderPath);
+  if (located.reason) return refuse(located.reason, { render: located.file });
+
+  const tools = {
+    ffmpeg: works(ffmpeg, '-version') ? ffmpeg : null,
+    ffprobe: works(ffprobe, '-version') ? ffprobe : null,
+    python: works(python, '--version') ? python : null,
+  };
+  const media = tools.ffprobe ? probe(tools.ffprobe, located.file) : null;
+  if (tools.ffprobe && !media) return refuse('probe-failed', { render: located.file });
+
+  const pacoteFolder = pacoteFolderOf(located.relative);
+  const ran = runChecks({ tools, modelos, tipo, dir, record, renderFile: located.file, media, pacoteFolder });
+  const pacote = writePacote({ dir, pacoteFolder, tipo, renderFile: located.file, renderRelative: located.relative, media, ran });
   return {
-    passed: veredito === 'aprovado',
-    veredito,
+    passed: pacote.veredito === 'aprovado',
+    veredito: pacote.veredito,
     projeto,
     video,
     render: pacote.render,
     pacote: insideVideo(pacoteFolder, PACOTE),
     folhaDeContato: pacote.folhaDeContato,
-    checks,
-    problemas: checks.filter((entry) => entry.status === 'failed').map(({ check, message }) => ({ check, message })),
-    inconclusivos: checks.filter((entry) => entry.status === 'inconclusive').map(({ check, message }) => ({ check, message })),
+    checks: pacote.checks,
+    problemas: summaryOf(pacote.checks, 'failed'),
+    inconclusivos: summaryOf(pacote.checks, 'inconclusive'),
     medidas: { render: pacote.medidas },
   };
 }

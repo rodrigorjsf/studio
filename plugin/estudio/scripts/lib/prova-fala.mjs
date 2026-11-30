@@ -17,16 +17,17 @@ function tokensOf(words) {
   return words.flatMap(({ w, s }, source) => normalizedWords(w).map((token) => ({ token, inicio: s, source, shown: w.trim() })));
 }
 
-function alignmentOps(reference, heard) {
+function commonEnds(reference, heard) {
   let head = 0;
   while (head < reference.length && head < heard.length && reference[head].token === heard[head].token) head += 1;
   let tail = 0;
   while (tail < reference.length - head && tail < heard.length - head
     && reference.at(-1 - tail).token === heard.at(-1 - tail).token) tail += 1;
-  const left = reference.slice(head, reference.length - tail);
-  const right = heard.slice(head, heard.length - tail);
+  return { head, tail };
+}
+
+function editDistances(left, right) {
   const width = right.length + 1;
-  if ((left.length + 1) * width > MAX_ALIGNMENT_CELLS) return null;
   const distance = new Uint16Array((left.length + 1) * width);
   for (let i = 0; i <= left.length; i += 1) distance[i * width] = i;
   for (let j = 0; j <= right.length; j += 1) distance[j] = j;
@@ -36,25 +37,42 @@ function alignmentOps(reference, heard) {
       distance[i * width + j] = Math.min(distance[(i - 1) * width + j - 1] + same, distance[(i - 1) * width + j] + 1, distance[i * width + j - 1] + 1);
     }
   }
-  const middle = [];
+  return { distance, width };
+}
+
+function tracedOps(left, right, { distance, width }) {
+  const ops = [];
   let i = left.length;
   let j = right.length;
   while (i > 0 || j > 0) {
     const here = distance[i * width + j];
-    if (i > 0 && j > 0 && here === distance[(i - 1) * width + j - 1] + (left[i - 1].token === right[j - 1].token ? 0 : 1)) {
-      middle.push({ op: left[i - 1].token === right[j - 1].token ? 'match' : 'substituted', word: left[i - 1] });
+    const same = i > 0 && j > 0 && left[i - 1].token === right[j - 1].token;
+    if (i > 0 && j > 0 && here === distance[(i - 1) * width + j - 1] + (same ? 0 : 1)) {
+      ops.push({ op: same ? 'match' : 'substituted', word: left[i - 1] });
       i -= 1;
       j -= 1;
     } else if (i > 0 && here === distance[(i - 1) * width + j] + 1) {
-      middle.push({ op: 'omitted', word: left[i - 1] });
+      ops.push({ op: 'omitted', word: left[i - 1] });
       i -= 1;
     } else {
-      middle.push({ op: 'added' });
+      ops.push({ op: 'added' });
       j -= 1;
     }
   }
+  return ops.reverse();
+}
+
+function alignmentOps(reference, heard) {
+  const { head, tail } = commonEnds(reference, heard);
+  const left = reference.slice(head, reference.length - tail);
+  const right = heard.slice(head, heard.length - tail);
+  if ((left.length + 1) * (right.length + 1) > MAX_ALIGNMENT_CELLS) return null;
   const matched = (words) => words.map((word) => ({ op: 'match', word }));
-  return [...matched(reference.slice(0, head)), ...middle.reverse(), ...matched(reference.slice(reference.length - tail))];
+  return [
+    ...matched(reference.slice(0, head)),
+    ...tracedOps(left, right, editDistances(left, right)),
+    ...matched(reference.slice(reference.length - tail)),
+  ];
 }
 
 function omittedRuns(ops) {
