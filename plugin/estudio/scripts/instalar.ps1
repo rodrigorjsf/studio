@@ -140,19 +140,24 @@ function KeepUvInDataFolder {
   $env:UV_NO_PROGRESS = '1'
 }
 
+$PrivatePython = Join-Path $Runtime 'python'
+
+function CreatePrivatePython {
+  Remove-Item -LiteralPath $PrivatePython -Recurse -Force -ErrorAction SilentlyContinue
+  & $Uv venv --quiet --python $PythonVersion $PrivatePython 2>&1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $PrivatePython -Recurse -Force -ErrorAction SilentlyContinue; Fail 'baixar o Python' }
+}
+
 function InstallPython {
   if (FindPython) { 'Python com faster-whisper: já estava pronto.'; return }
   'Python com faster-whisper (a transcrição das suas falas): baixando cerca de 150 MB…'
   InstallUv
   KeepUvInDataFolder
-  $venv = Join-Path $Runtime 'python'
-  Remove-Item -LiteralPath $venv -Recurse -Force -ErrorAction SilentlyContinue
-  & $uv venv --quiet --python $PythonVersion $venv 2>&1 | Out-Null
-  if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $venv -Recurse -Force -ErrorAction SilentlyContinue; Fail 'baixar o Python' }
+  CreatePrivatePython
   # PyAV 19 dropped an argument faster-whisper 1.2.1 still passes: every transcription fails.
-  & $uv pip install --quiet --python $PortablePython 'faster-whisper==1.2.1' 'av<19' 2>&1 | Out-Null
+  & $Uv pip install --quiet --python $PortablePython 'faster-whisper==1.2.1' 'av<19' 2>&1 | Out-Null
   if ($LASTEXITCODE -ne 0 -or -not (FindPython)) {
-    Remove-Item -LiteralPath $venv -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $PrivatePython -Recurse -Force -ErrorAction SilentlyContinue
     Fail 'baixar o faster-whisper'
   }
   'Python com faster-whisper: pronto.'
@@ -163,12 +168,7 @@ function InstallYtdlp {
   'yt-dlp (baixa por um instante os vídeos de referência que você colar): baixando cerca de 20 MB…'
   InstallUv
   KeepUvInDataFolder
-  $venv = Join-Path $Runtime 'python'
-  if (-not (Works $PortablePython @('--version'))) {
-    Remove-Item -LiteralPath $venv -Recurse -Force -ErrorAction SilentlyContinue
-    & $Uv venv --quiet --python $PythonVersion $venv 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $venv -Recurse -Force -ErrorAction SilentlyContinue; Fail 'baixar o Python' }
-  }
+  if (-not (Works $PortablePython @('--version'))) { CreatePrivatePython }
   & $Uv pip install --quiet --python $PortablePython "yt-dlp[default]==$YtdlpVersion" 2>&1 | Out-Null
   if ($LASTEXITCODE -ne 0) { Fail 'baixar o yt-dlp' }
   if (-not (FindYtdlp)) { Fail 'fazer o yt-dlp funcionar' }

@@ -12,11 +12,13 @@ export const cli = path.join(pluginRoot, 'scripts', 'estudio.mjs');
 const tempRoots = [];
 export const cleanup = () => tempRoots.forEach((root) => fs.rmSync(root, { recursive: true, force: true }));
 
-export function run(...args) {
-  const r = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
+export function runWithEnv(env, ...args) {
+  const r = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
   assert.equal(r.stderr, '', `stderr: ${r.stderr}`);
   return { code: r.status, out: JSON.parse(r.stdout) };
 }
+
+export const run = (...args) => runWithEnv({}, ...args);
 
 export function estudio() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio narrado '));

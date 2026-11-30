@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { addVideo, canalAprovado, canalNarrado, cleanup, cli, estudio, pluginRoot, readKit, run } from './support/narrado.mjs';
+import { addVideo, canalAprovado, canalNarrado, cleanup, cli, estudio, pluginRoot, readKit, run, runWithEnv } from './support/narrado.mjs';
 
 const check = spawnSync('/bin/sh', [path.join(pluginRoot, 'scripts', 'verificar.sh'), '--json', process.env.ESTUDIO_DADOS ?? '', '.'], { encoding: 'utf8' });
 const { tools } = JSON.parse(check.stdout || '{"tools":{}}');
@@ -111,11 +111,7 @@ after(() => {
   if (root) fs.rmSync(root, { recursive: true, force: true });
 });
 
-function runWithSessions(...args) {
-  const r = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8', env: { ...process.env, TMPDIR: sessions } });
-  assert.equal(r.stderr, '', `stderr: ${r.stderr}`);
-  return JSON.parse(r.stdout);
-}
+const runWithSessions = (...args) => runWithEnv({ TMPDIR: sessions }, ...args).out;
 
 const dissecar = (dir, projeto, request, { withPython = python } = {}) => runWithSessions(
   'dissecar', dir, projeto, JSON.stringify(request), tools.ffmpeg, tools.ffprobe, withPython, ytdlp, path.join(root, 'modelos'));

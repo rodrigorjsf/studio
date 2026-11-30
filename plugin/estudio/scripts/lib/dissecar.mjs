@@ -19,6 +19,7 @@ const STALE_SESSION_MS = 24 * 60 * 60 * 1000;
 const FEWEST_REFERENCES = 2;
 const MOST_REFERENCES = 3;
 const LONGEST_BEAT = 120;
+const LONGEST_ASSET = 120;
 const LONGEST_FORMULA = 160;
 const QUOTE_RUN_WORDS = 6;
 const MIX_TOLERANCE = 0.01;
@@ -33,6 +34,7 @@ const mean = (values) => {
   return numbers.length === 0 ? null : numbers.reduce((sum, value) => sum + value, 0) / numbers.length;
 };
 const isText = (value, longest) => typeof value === 'string' && value.trim() !== '' && value.length <= longest;
+const assetKind = (ativo) => nfc(ativo).trim().toLowerCase();
 
 const sessionFolder = (name) => path.join(os.tmpdir(), name);
 const sessionFile = (name) => path.join(sessionFolder(name), SESSION_FILE);
@@ -109,33 +111,40 @@ function measureOneReference({ session, name, link, idioma, tools }) {
   };
 }
 
+function requestProblem(request) {
+  const unknown = Object.keys(request).find((key) => !['link', 'sessao', 'idioma'].includes(key));
+  if (unknown) return { reason: 'invalid-request', message: `${unknown} is not a field of the request (link, sessao, idioma)` };
+  const badLink = linkProblem(request.link);
+  if (badLink) return { reason: 'invalid-link', message: `link ${badLink}` };
+  if ('idioma' in request && !/^[a-z]{2,3}$/.test(request.idioma ?? '')) {
+    return { reason: 'invalid-request', message: 'idioma must be a language code like "pt" or "en"' };
+  }
+  return null;
+}
+
+function openSession(request, projetoId) {
+  const name = request.sessao;
+  if (name === undefined) {
+    return { name: path.basename(fs.mkdtempSync(path.join(os.tmpdir(), SESSION_PREFIX))), session: { projeto: projetoId, referencias: [] }, created: true };
+  }
+  const session = readSession(name, projetoId);
+  if (!session) return { refusal: { reason: 'unknown-session', sessao: name } };
+  if (session.referencias.length >= MOST_REFERENCES) return { refusal: { reason: 'too-many-references', sessao: name } };
+  if (session.referencias.some((reference) => reference.link === request.link)) return { refusal: { reason: 'duplicate-link', sessao: name } };
+  return { name, session, created: false };
+}
+
 export function dissecar(folder, projetoNome, requestText, ffmpeg, ffprobe, python, ytdlp, modelos) {
   const { value: request, problem } = parseJsonObject(requestText, 'link (the reference video) and, optionally, sessao and idioma');
   if (problem) return { measured: false, reason: 'invalid-request', message: problem };
-  const unknown = Object.keys(request).find((key) => !['link', 'sessao', 'idioma'].includes(key));
-  if (unknown) return { measured: false, reason: 'invalid-request', message: `${unknown} is not a field of the request (link, sessao, idioma)` };
-  const badLink = linkProblem(request.link);
-  if (badLink) return { measured: false, reason: 'invalid-link', message: `link ${badLink}` };
-  if ('idioma' in request && !/^[a-z]{2,3}$/.test(request.idioma ?? '')) {
-    return { measured: false, reason: 'invalid-request', message: 'idioma must be a language code like "pt" or "en"' };
-  }
+  const invalid = requestProblem(request);
+  if (invalid) return { measured: false, ...invalid };
   const { projeto, dir, refusal } = narradoProjeto(folder, projetoNome);
   if (refusal) return { measured: false, ...refusal };
 
   sweepStaleSessions();
-  let name = request.sessao;
-  let session;
-  let created = false;
-  if (name === undefined) {
-    name = path.basename(fs.mkdtempSync(path.join(os.tmpdir(), SESSION_PREFIX)));
-    session = { projeto: projeto.id, referencias: [] };
-    created = true;
-  } else {
-    session = readSession(name, projeto.id);
-    if (!session) return { measured: false, reason: 'unknown-session', sessao: name };
-    if (session.referencias.length >= MOST_REFERENCES) return { measured: false, reason: 'too-many-references', sessao: name };
-    if (session.referencias.some((reference) => reference.link === request.link)) return { measured: false, reason: 'duplicate-link', sessao: name };
-  }
+  const { name, session, created, refusal: notOpened } = openSession(request, projeto.id);
+  if (notOpened) return { measured: false, ...notOpened };
 
   const kit = readJson(path.join(dir, KIT));
   const idioma = request.idioma ?? String(kit?.canal?.idioma ?? 'pt').split('-')[0].toLowerCase();
@@ -180,7 +189,7 @@ const isTime = (value, duration) => typeof value === 'number' && value > 0 && va
 
 function mixProblem(mix) {
   if (!Array.isArray(mix) || mix.length === 0) return 'mixDeAtivos must list each kind of asset with its share';
-  const kinds = mix.map((item) => (isText(item?.ativo, LONGEST_BEAT) ? nfc(item.ativo).trim().toLowerCase() : null));
+  const kinds = mix.map((item) => (isText(item?.ativo, LONGEST_ASSET) ? assetKind(item.ativo) : null));
   if (kinds.includes(null)) return 'mixDeAtivos: each item needs an ativo (text)';
   if (new Set(kinds).size < kinds.length) return 'mixDeAtivos must not repeat a kind of asset';
   if (mix.some((item) => typeof item.parte !== 'number' || item.parte < 0 || item.parte > 1)) return 'mixDeAtivos: each parte is a share from 0 to 1';
@@ -233,12 +242,12 @@ function averagedMix(mixes) {
   const kinds = new Map();
   for (const mix of mixes) {
     for (const { ativo } of mix) {
-      const key = nfc(ativo).trim().toLowerCase();
+      const key = assetKind(ativo);
       if (!kinds.has(key)) kinds.set(key, ativo.trim());
     }
   }
   return [...kinds].map(([key, ativo]) => {
-    const shares = mixes.map((mix) => mix.find((item) => nfc(item.ativo).trim().toLowerCase() === key)?.parte ?? 0);
+    const shares = mixes.map((mix) => mix.find((item) => assetKind(item.ativo) === key)?.parte ?? 0);
     return { ativo, parte: round3(mean(shares)) };
   });
 }

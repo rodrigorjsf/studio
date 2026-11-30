@@ -144,13 +144,17 @@ keep_uv_in_data_folder() {
   export UV_NO_PROGRESS=1
 }
 
+create_private_python() {
+  rm -rf "$RUNTIME/python"
+  "$UV" venv --quiet --python "$PYTHON_VERSION" "$RUNTIME/python" || { rm -rf "$RUNTIME/python"; fail "baixar o Python"; }
+}
+
 install_python() {
   if [ -n "$(find_python)" ]; then echo "Python com faster-whisper: já estava pronto."; return; fi
   echo "Python com faster-whisper (a transcrição das suas falas): baixando cerca de 150 MB…"
   install_uv
   keep_uv_in_data_folder
-  rm -rf "$RUNTIME/python"
-  "$UV" venv --quiet --python "$PYTHON_VERSION" "$RUNTIME/python" || { rm -rf "$RUNTIME/python"; fail "baixar o Python"; }
+  create_private_python
   # PyAV 19 dropped an argument faster-whisper 1.2.1 still passes: every transcription fails.
   "$UV" pip install --quiet --python "$PORTABLE_PYTHON" "faster-whisper==1.2.1" "av<19" || { rm -rf "$RUNTIME/python"; fail "baixar o faster-whisper"; }
   [ -n "$(find_python)" ] || { rm -rf "$RUNTIME/python"; fail "fazer a transcrição funcionar"; }
@@ -162,10 +166,7 @@ install_ytdlp() {
   echo "yt-dlp (baixa por um instante os vídeos de referência que você colar): baixando cerca de 20 MB…"
   install_uv
   keep_uv_in_data_folder
-  if ! works "$PORTABLE_PYTHON" --version; then
-    rm -rf "$RUNTIME/python"
-    "$UV" venv --quiet --python "$PYTHON_VERSION" "$RUNTIME/python" || { rm -rf "$RUNTIME/python"; fail "baixar o Python"; }
-  fi
+  works "$PORTABLE_PYTHON" --version || create_private_python
   "$UV" pip install --quiet --python "$PORTABLE_PYTHON" "yt-dlp[default]==$YTDLP_VERSION" || fail "baixar o yt-dlp"
   [ -n "$(find_ytdlp)" ] || fail "fazer o yt-dlp funcionar"
   echo "yt-dlp: pronto."
