@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  addVideo, canalAprovado, canalNarrado, cleanup, errorMessages, estudio, kitFile, pluginRoot, readKit, run, writeKit,
+  addVideo, canalAprovado, canalNarrado, cleanup, errorMessages, estudio, grillingStep, kitFile, pluginRoot, readKit, run, writeKit,
 } from './support/narrado.mjs';
 
 after(cleanup);
@@ -145,8 +145,7 @@ test('the Grilling and the Kit edit skills name the key test, the narration, the
 });
 
 test('the voice command the Grilling shows runs as written and records the voice', () => {
-  const voiceStep = skillText('novo-projeto', 'SKILL.md').split("### The channel's voice (Narrado only)\n")[1]?.split('\n### ')[0] ?? '';
-  const request = /escolher-voz "\." "<projeto>" '(\{.+\})'/.exec(voiceStep)[1];
+  const request = /escolher-voz "\." "<projeto>" '(\{.+\})'/.exec(grillingStep("The channel's voice (Narrado only)"))[1];
   const dir = canalNarrado();
 
   const { out } = escolher(dir, request);

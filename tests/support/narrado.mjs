@@ -77,3 +77,6 @@ export function addVideo(dir, projeto, video, status) {
 }
 
 export const errorMessages = (dir) => run('estado', dir).out.errors.map((e) => e.message);
+
+export const grillingStep = (heading) => fs.readFileSync(path.join(pluginRoot, 'skills', 'novo-projeto', 'SKILL.md'), 'utf8')
+  .replaceAll('\r\n', '\n').split(`### ${heading}\n`)[1]?.split('\n### ')[0] ?? '';
