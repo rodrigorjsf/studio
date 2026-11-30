@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PLACEHOLDER } from './briefing.mjs';
 import { approvedProjeto } from './editar.mjs';
-import { COUNTERS, NIVEIS, STATUS_NAMES, estado, nfc, subfolders, wholeCount } from './estado.mjs';
+import { COUNTERS, NIVEIS, estado, nfc, statusNames, subfolders, wholeCount } from './estado.mjs';
 import { parseFrontmatter, replaceFrontmatter, writeDocument } from './frontmatter.mjs';
 import { findProjeto, nameProblem } from './projeto.mjs';
 import { measureZone } from './ingest.mjs';
@@ -34,9 +34,9 @@ export function kitGaps(value, where = '') {
 // The Vídeo document: its frontmatter is the Vídeo's record (Status, Nível, cost and the
 // metric counters), its pt-BR body the short briefing she answers.
 // `rodada` is the current Rodada and so also counts the Rodadas; null until the first review.
-function videoDocument(nome, original, iniciadoEm) {
+function videoDocument(nome, { status, original, sections }, iniciadoEm) {
   const record = {
-    status: 'Briefing',
+    status,
     nivel: null,
     rodada: null,
     gate: null,
@@ -53,8 +53,18 @@ function videoDocument(nome, original, iniciadoEm) {
     iniciadoEm,
     entregueEm: null,
   };
-  const sections = SECTIONS.map((title) => `## ${title}\n\n${PLACEHOLDER}\n`).join('\n');
-  return writeDocument(record, `# ${nome}\n\n${sections}`);
+  const body = sections.map((title) => `## ${title}\n\n${PLACEHOLDER}\n`).join('\n');
+  return writeDocument(record, `# ${nome}\n\n${body}`);
+}
+
+function novoVideoNarrado(projeto, projetoDir, videoNome, recording) {
+  if (recording !== undefined) return { created: false, reason: 'narrado-has-no-recording', projeto: projeto.id };
+  const video = nfc(videoNome);
+  if (projeto.videos.some((v) => v.id === video)) return { created: false, reason: 'already-exists', projeto: projeto.id, video };
+  const dir = path.join(projetoDir, VIDEOS, video);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, VIDEO_DOC), videoDocument(video, { status: 'Ideia', original: null, sections: [] }, new Date().toISOString()));
+  return { created: true, projeto: projeto.id, video, tipo: 'narrado', status: 'Ideia', path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}` };
 }
 
 export function novoVideo(folder, projetoNome, videoNome, recording) {
@@ -62,6 +72,8 @@ export function novoVideo(folder, projetoNome, videoNome, recording) {
   if (refusal) return { created: false, ...refusal };
   const problem = nameProblem(videoNome);
   if (problem) return { created: false, reason: 'invalid-name', message: problem };
+  if (projeto.tipo === 'narrado') return novoVideoNarrado(projeto, projetoDir, videoNome, recording);
+  if (recording === undefined) return { created: false, reason: 'recording-required', projeto: projeto.id };
   const source = path.resolve(recording);
   if (!fs.statSync(source, { throwIfNoEntry: false })?.isFile()) return { created: false, reason: 'recording-not-found', recording: source };
 
@@ -74,7 +86,7 @@ export function novoVideo(folder, projetoNome, videoNome, recording) {
   // Created up front, so the ingest can save the sampler's JSON next to its frames.
   for (const sub of [PRINTS, FRAMES_VISAO_GERAL, FRAMES_ROSTO]) fs.mkdirSync(path.join(dir, ...sub.split('/')), { recursive: true });
   fs.copyFileSync(source, path.join(dir, ...original.split('/')), fs.constants.COPYFILE_EXCL);
-  fs.writeFileSync(path.join(dir, VIDEO_DOC), videoDocument(video, original, new Date().toISOString()));
+  fs.writeFileSync(path.join(dir, VIDEO_DOC), videoDocument(video, { status: 'Briefing', original, sections: SECTIONS }, new Date().toISOString()));
   const kit = JSON.parse(fs.readFileSync(path.join(projetoDir, KIT), 'utf8'));
   return {
     created: true,
@@ -97,7 +109,6 @@ function recordProblem(record) {
   const other = Object.keys(record).find((key) => !RECORDABLE.includes(key));
   if (other) return `${other} cannot be recorded here (${RECORDABLE.join(', ')})`;
   if ('nivel' in record && !NIVEIS.has(record.nivel)) return 'nivel must be 1 or 2';
-  if ('status' in record && !STATUS_NAMES.includes(record.status)) return `status must be one of: ${STATUS_NAMES.join(', ')}`;
   if ('gate' in record && !GATE_STATES.includes(record.gate)) return 'gate must be "aberto" (waiting for her) or null (closed)';
   if ('somar' in record) {
     if (!isObject(record.somar)) return 'somar must be an object of counters';
@@ -120,7 +131,13 @@ export function findVideo(folder, projetoNome, videoNome) {
   if (!videoFolder || !fs.existsSync(path.join(videosDir, videoFolder, VIDEO_DOC))) {
     return { refusal: { reason: 'unknown-video', projeto: projeto.id } };
   }
-  return { projeto: projeto.id, video: nfc(videoFolder), dir: path.join(videosDir, videoFolder) };
+  return { projeto: projeto.id, tipo: projeto.tipo, video: nfc(videoFolder), dir: path.join(videosDir, videoFolder) };
+}
+
+export function findRecordedVideo(folder, projetoNome, videoNome) {
+  const found = findVideo(folder, projetoNome, videoNome);
+  if (found.refusal || found.tipo !== 'narrado') return found;
+  return { refusal: { reason: 'narrado-has-no-recording', projeto: found.projeto, video: found.video } };
 }
 
 // The Vídeo document of a found Vídeo (findVideo's {dir, projeto, video}): its text and its
@@ -156,8 +173,12 @@ export function registrarVideo(folder, projetoNome, videoNome, recordText) {
   if (notJson) return { recorded: false, reason: 'invalid-record', message: notJson };
   const problem = recordProblem(record);
   if (problem) return { recorded: false, reason: 'invalid-record', message: problem };
-  const { projeto, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
+  const { projeto, tipo, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
   if (refusal) return { recorded: false, ...refusal };
+  const allowed = statusNames(tipo);
+  if ('status' in record && !allowed.includes(record.status)) {
+    return { recorded: false, reason: 'invalid-record', message: `status must be one of: ${allowed.join(', ')}` };
+  }
 
   const { data, message } = updateVideoRecord(dir, (current) => {
     if ('nivel' in record) current.nivel = record.nivel;
@@ -173,7 +194,7 @@ export function registrarVideo(folder, projetoNome, videoNome, recordText) {
 // `zona-do-rosto`: joins the Assistente de edição's per-frame face measurements into the
 // Vídeo's Zona do rosto (`zona-do-rosto.json`), refusing any that miss part of the clip.
 export function zonaDoRosto(folder, projetoNome, videoNome) {
-  const { dir, refusal } = findVideo(folder, projetoNome, videoNome);
+  const { dir, refusal } = findRecordedVideo(folder, projetoNome, videoNome);
   if (refusal) return { measured: false, ...refusal };
   const read = (rel) => {
     try {

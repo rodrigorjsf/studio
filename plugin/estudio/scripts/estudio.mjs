@@ -43,7 +43,7 @@ const COMMANDS = {
   'aprovar-kit': { run: aprovarKit, args: ['"<projeto>"'] },
   'editar-kit': { run: editarKit, args: ['"<projeto>"', "'<json>'"] },
   'atualizar-kit-video': { run: atualizarKitVideo, args: ['"<projeto>"', '"<vídeo>"'] },
-  'novo-video': { run: novoVideo, args: ['"<projeto>"', '"<vídeo>"', '"<gravação>"'] },
+  'novo-video': { run: novoVideo, args: ['"<projeto>"', '"<vídeo>"'], optional: ['"<gravação>"'] },
   'registrar-video': { run: registrarVideo, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'zona-do-rosto': { run: zonaDoRosto, args: ['"<projeto>"', '"<vídeo>"'] },
   plano: { run: plano, args: ['"<projeto>"', '"<vídeo>"'] },

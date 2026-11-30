@@ -25,7 +25,7 @@ It lists the long pauses of the Master: silences of 1.5 s or more before she sta
 - `reason: "no-transcript"` → the ingest has not finished the transcript. Wait for it.
 - `reason: "probe-failed"` → the Master could not be read. Skip the warning and mention it in one line.
 
-The Pré-corte happens only while the Vídeo is in `Briefing`, before the Plano: the Plano is timed on the Master. She can also ask for the Pré-corte herself ("corta os silêncios", "tira as pausas"). Go to step 2 whatever `pausas` says.
+The Pré-corte never applies to a Narrado Vídeo, which has no recording (`narrado-has-no-recording`). It happens only while a Gravado Vídeo is in `Briefing`, before the Plano: the Plano is timed on the Master. She can also ask for the Pré-corte herself ("corta os silêncios", "tira as pausas"). Go to step 2 whatever `pausas` says.
 
 ## 2. The proposal
 

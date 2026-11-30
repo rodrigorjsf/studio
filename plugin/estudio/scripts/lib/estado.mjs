@@ -26,6 +26,10 @@ const isIgnorable = (name) => name.startsWith('.') || IGNORABLE.has(name);
 // (the Diretor opened a Gate — Plano, Quadros de estilo, credits, Higgsedit — and awaits her decision).
 const STATUSES = new Map([
   ['Briefing', { waitsForCriadora: true, finished: false }],
+  ['Ideia', { waitsForCriadora: true, finished: false }],
+  ['Pesquisa', { waitsForCriadora: false, finished: false }],
+  ['Roteiro', { waitsForCriadora: false, finished: false }],
+  ['Narração', { waitsForCriadora: false, finished: false }],
   ['Planejamento', { waitsForCriadora: false, finished: false }],
   ['Construção', { waitsForCriadora: false, finished: false }],
   ['QC interno', { waitsForCriadora: false, finished: false }],
@@ -42,6 +46,12 @@ export const DECISIONS = ['aprovar', 'aprovar-com-ajustes', 'pedir-mudancas'];
 // and the internal Crítico loop's turns with what they cost (tokens and seconds of persona runs).
 export const COUNTERS = ['perguntas', 'gates', 'aprovacoesAutomaticas', 'turnosInternos', 'tokensInternos', 'segundosInternos'];
 export const STATUS_NAMES = [...STATUSES.keys()];
+const NARRADO_ONLY_STATUSES = ['Ideia', 'Pesquisa', 'Roteiro', 'Narração'];
+export const statusNames = (tipo) => STATUS_NAMES.filter((name) => {
+  if (tipo === 'narrado') return name !== 'Briefing';
+  if (tipo === 'gravado') return !NARRADO_ONLY_STATUSES.includes(name);
+  return true;
+});
 export const wholeCount = (v) => Number.isInteger(v) && v >= 0;
 
 // The Vídeo document's record fields other than Status, Rodada and Nível, each checked only
@@ -260,8 +270,8 @@ export function estado(folder) {
       // `incompleto` while a section of the Vídeo's short briefing still waits for her answer.
       if (unansweredSections(fs.readFileSync(doc, 'utf8')) > 0) video.briefing = 'incompleto';
       const status = typeof data.status === 'string' ? nfc(data.status) : data.status;
-      if (!STATUSES.has(status)) {
-        fail(doc, `status ${JSON.stringify(data.status ?? null)} is not one of: ${[...STATUSES.keys()].join(', ')}`);
+      if (!statusNames(tipo).includes(status)) {
+        fail(doc, `status ${JSON.stringify(data.status ?? null)} is not one of: ${statusNames(tipo).join(', ')}`);
       } else {
         video.status = status;
         const { waitsForCriadora, finished } = STATUSES.get(status);

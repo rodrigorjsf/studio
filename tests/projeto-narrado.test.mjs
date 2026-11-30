@@ -1,74 +1,11 @@
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const cli = path.join(repoRoot, 'plugin', 'estudio', 'scripts', 'estudio.mjs');
-
-const tempRoots = [];
-after(() => tempRoots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
-
-function run(...args) {
-  const r = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
-  assert.equal(r.stderr, '', `stderr: ${r.stderr}`);
-  return { code: r.status, out: JSON.parse(r.stdout) };
-}
-
-function estudio() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio narrado '));
-  tempRoots.push(root);
-  const dir = path.join(root, 'Meu Estúdio');
-  fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(dir, 'estudio.json'), '{"schemaVersion": 1}\n');
-  fs.mkdirSync(path.join(dir, 'projetos'));
-  fs.copyFileSync(path.join(repoRoot, 'tests', 'fixtures', 'estudios', 'valido', 'perfil.md'), path.join(dir, 'perfil.md'));
-  return dir;
-}
-
-const projetoDir = (dir, nome) => path.join(dir, 'projetos', nome);
-const kitFile = (dir, nome, video) => (video
-  ? path.join(projetoDir(dir, nome), 'videos', video, 'kit.json')
-  : path.join(projetoDir(dir, nome), 'kit.json'));
-const readKit = (dir, nome, video) => JSON.parse(fs.readFileSync(kitFile(dir, nome, video), 'utf8'));
-const writeKit = (dir, nome, kit) => fs.writeFileSync(kitFile(dir, nome), JSON.stringify(kit));
-const briefingOf = (dir, nome) => fs.readFileSync(path.join(projetoDir(dir, nome), 'projeto.md'), 'utf8');
-
-function answerBriefing(dir, nome) {
-  const file = path.join(projetoDir(dir, nome), 'projeto.md');
-  fs.writeFileSync(file, briefingOf(dir, nome).replaceAll('_A preencher na entrevista._', 'Respondido.'));
-}
-
-function answerChannel(dir, nome, canal = {}) {
-  const kit = readKit(dir, nome);
-  kit.canal = { ...kit.canal, nicho: 'História', subnicho: 'Tragédias do século XX', ...canal };
-  writeKit(dir, nome, kit);
-}
-
-function canalNarrado(nome = 'Minutos Finais') {
-  const dir = estudio();
-  assert.equal(run('novo-projeto', dir, nome, 'narrado').out.created, true);
-  answerBriefing(dir, nome);
-  answerChannel(dir, nome);
-  return dir;
-}
-
-function canalAprovado(nome = 'Minutos Finais') {
-  const dir = canalNarrado(nome);
-  assert.equal(run('aprovar-kit', dir, nome).out.approved, true);
-  return dir;
-}
-
-function addVideo(dir, projeto, video, status) {
-  const folder = path.join(projetoDir(dir, projeto), 'videos', video);
-  fs.mkdirSync(folder, { recursive: true });
-  fs.writeFileSync(path.join(folder, 'video.md'), `---\nstatus: ${status}\nrodada: 0\nnivel: 1\n---\n# ${video}\n`);
-}
-
-const errorMessages = (dir) => run('estado', dir).out.errors.map((e) => e.message);
+import {
+  addVideo, answerBriefing, answerChannel, briefingOf, canalAprovado, canalNarrado, cli, errorMessages, estudio, kitFile, projetoDir, readKit, repoRoot, run, writeKit,
+} from './narrado-helpers.mjs';
 
 test('a Narrado Projeto is created with a Kit holding its channel block, a music folder and the Narrado interview', () => {
   const dir = estudio();

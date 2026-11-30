@@ -1,6 +1,6 @@
 ---
 name: novo-video
-description: Starts a new Vídeo in the Criadora's Estúdio from her recording. Stores the Original untouched, runs the short Vídeo briefing in Brazilian Portuguese (only what the Kit de marca does not answer, plus the Nível), has the Assistente de edição transcribe the video and measure the Zona do rosto, names the Prints that would help, and offers the optional Pré-corte when the recording looks untrimmed. Use when she types /estudio:novo-video, brings a new recording ("gravei um vídeo novo", "quero editar esse vídeo"), when `estado` says `novo-video`, or to resume a Vídeo still in `Briefing`.
+description: Starts a new Vídeo in the Criadora's Estúdio: from her recording in a Gravado Projeto, or with no recording in a Narrado Projeto (it starts at Ideia). For a recording, stores the Original untouched, runs the short Vídeo briefing in Brazilian Portuguese (only what the Kit de marca does not answer, plus the Nível), has the Assistente de edição transcribe the video and measure the Zona do rosto, names the Prints that would help, and offers the optional Pré-corte when the recording looks untrimmed. Use when she types /estudio:novo-video, brings a new recording ("gravei um vídeo novo", "quero editar esse vídeo"), when `estado` says `novo-video`, or to resume a Vídeo still in `Briefing`; in a Narrado Projeto, when she wants a new Vídeo for the channel.
 model: claude-opus-5-5
 effort: medium
 ---
@@ -26,6 +26,24 @@ Run `estado`.
 - `isEstudio: false`, or no Projeto with `kit: "ok"` → a Vídeo needs a Projeto whose Kit de marca she approved. Say so in one line and follow the [estudio skill](../estudio/SKILL.md) (it creates the Estúdio or the Projeto first), then come back.
 - A Vídeo already in `Briefing` → resume it instead of starting another: skip to the first step its `estado` entry says is not done (`briefing: "incompleto"` → step 4; `ingest` with a `false` → step 3).
 - The computer check still lists `node`, `python`, `ffmpeg` or `ffprobe` as missing → the ingest cannot run. Offer [the preparation question](../estudio/SKILL.md#the-preparation-question) before going on.
+
+## Narrado Projeto: a Vídeo with no recording
+
+When the Projeto she names has `tipo: "narrado"` in `estado`, the Vídeo starts from no recording: skip sections 2 to 7 and follow this one. Ask only for a working name for the Vídeo (it becomes its folder name; the topic is chosen later, at Ideia), then run, with no recording:
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" novo-video "." "<projeto>" "<nome do vídeo>"
+```
+
+| Result | What to do |
+|---|---|
+| `created: true` | The Vídeo document `video.md` exists in the Status `Ideia`, and the Vídeo has no Original, no Master, no Pré-corte and no Zona do rosto. Tell her in one line that the Vídeo is created and where it stands. |
+| `reason: "narrado-has-no-recording"` | A Narrado Vídeo takes no recording. Never pass one. If she wants to edit a recording of hers, that is a Gravado Projeto: offer to create one (`/estudio:novo-projeto`). |
+| `reason: "already-exists"`, `"kit-not-approved"`, `"invalid-name"` | As in section 2. |
+
+A Narrado Vídeo moves Ideia → Pesquisa → Roteiro → Narração → Planejamento, and from Planejamento on as any Vídeo does. Record each move with `registrar-video "." "<projeto>" "<nome do vídeo>" '{"status": "Pesquisa"}'`; the command refuses `Briefing` for a Narrado Vídeo and `Ideia`, `Pesquisa`, `Roteiro` and `Narração` for a Gravado one. A Narrado Vídeo waits for her at `Ideia`, and at the other new Status only while a Gate is open (`registrar-video` with `{"gate": "aberto"}`). The work of each stage (the brainstorm, the research, the script, the narration) is not part of this skill yet: say where the Vídeo stands and do not improvise a stage.
+
+Everything written for her recording does not apply to a Narrado Vídeo: the Original, the Master, the ingest, the Prints, the Pré-corte and the Zona do rosto. `precorte`, `pausas` and `zona-do-rosto` refuse it with `reason: "narrado-has-no-recording"`.
 
 ## 2. Her recording becomes a Vídeo
 
