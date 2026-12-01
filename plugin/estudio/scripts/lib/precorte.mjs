@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { h264Encoder } from './codificador.mjs';
 import { replaceFrontmatter } from './frontmatter.mjs';
 import { transcriptProblem } from './ingest.mjs';
 import {
@@ -104,7 +105,7 @@ function cut(ffmpeg, source, target, segments, audio) {
   const r = spawnSync(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-y', '-i', source, '-filter_complex', graph,
     '-map', '[v]', ...(audio ? ['-map', '[a]', '-c:a', 'aac', '-b:a', '192k'] : []),
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', target,
+    ...h264Encoder(ffmpeg).args, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', target,
   ], { encoding: 'utf8' });
   return r.status === 0 ? null : (r.stderr || r.error?.message || 'ffmpeg failed').trim().split('\n').slice(-3).join('\n');
 }
@@ -191,5 +192,5 @@ export function precorte(folder, projetoNome, videoNome, approvedText, ffmpeg, f
   fs.mkdirSync(path.dirname(at(dir, PRECORTE_MAPA)), { recursive: true });
   fs.writeFileSync(at(dir, PRECORTE_MAPA), `${JSON.stringify({ ...report, feitoEm: new Date().toISOString() }, null, 2)}\n`);
   fs.writeFileSync(path.join(dir, VIDEO_DOC), replaceFrontmatter(docText, { ...record, master }));
-  return { cut: true, projeto, video, ...report, palavras: kept.flat().length, palavrasCortadas: words.length - kept.flat().length };
+  return { cut: true, projeto, video, ...report, codificador: h264Encoder(ffmpeg).codificador, palavras: kept.flat().length, palavrasCortadas: words.length - kept.flat().length };
 }

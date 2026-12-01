@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { h264Encoder } from '../plugin/estudio/scripts/lib/codificador.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -162,6 +163,9 @@ test('precorte writes a new Master from the kept segments and leaves the Origina
   assert.ok(Math.abs(made.duration - 2) <= 0.04 + 0.01, `new Master lasts ${made.duration} s`);
   assert.ok(Math.abs(out.duracao - made.duration) < 0.001);
   assert.deepEqual(made.streams, ['audio', 'video']);
+  assert.equal(out.codificador, h264Encoder(tools.ffmpeg).codificador);
+  const [picture] = JSON.parse(spawnSync(tools.ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,pix_fmt', '-of', 'json', path.join(video, 'master', 'Gravação de terça.mp4')], { encoding: 'utf8' }).stdout).streams;
+  assert.deepEqual(picture, { codec_name: 'h264', pix_fmt: 'yuv420p' });
 
   // The Original, and her own file, untouched.
   assert.equal(sha256(original), before);
