@@ -108,6 +108,14 @@ test('an edit whose title colors both vanish on the background is refused, and o
   assert.equal(readable.edited, true);
 });
 
+test('a caption size under what a phone can read is refused, so the Kit and the platform rule never disagree', () => {
+  const dir = estudioAprovado();
+  const small = run('editar-kit', dir, 'Minha Empresa', '{"legendas": {"tamanho": 32}}').out;
+  assert.equal(small.edited, false);
+  assert.deepEqual(small.errors, ['legendas.tamanho must be at least 40 (px on the frame\'s short side at 1080 px, in every Formato)']);
+  assert.equal(run('editar-kit', dir, 'Minha Empresa', '{"legendas": {"tamanho": 40}}').out.edited, true);
+});
+
 test('an edit must be a JSON object of Kit fields, and cannot touch the approval stamp or the schema version', () => {
   const dir = estudioAprovado();
   const before = fs.readFileSync(kitFile(dir, 'Minha Empresa'), 'utf8');

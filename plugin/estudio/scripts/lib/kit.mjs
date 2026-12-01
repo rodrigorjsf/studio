@@ -198,6 +198,13 @@ export function channelAnswerProblems(kit) {
     .map((key) => `canal.${key} must be answered in the interview`);
 }
 
+export const LEGIBLE_CAPTION_PX = 40;
+
+const legibleCaption = (v) => {
+  if (typeof v !== 'number' || !(v > 0)) return 'must be a number above 0';
+  return v >= LEGIBLE_CAPTION_PX ? null : `must be at least ${LEGIBLE_CAPTION_PX} (px on the frame's short side at 1080 px, in every Formato)`;
+};
+
 const KIT_SHAPE = shape({
   schemaVersion: (v) => (v === KIT_SCHEMA_VERSION ? null : `must be ${KIT_SCHEMA_VERSION}`),
   aprovadoEm: isoDateOrNull,
@@ -205,7 +212,7 @@ const KIT_SHAPE = shape({
   cores: mapOf(color, ['primaria', 'destaque', 'fundo', 'texto']),
   tipografia: shape({ titulo: font, texto: font, escala: mapOf(positive, ['titulo', 'corpo']) }),
   legendas: shape({
-    ativas: flag, estilo: text, fonte: oneOf(['titulo', 'texto']), tamanho: positive,
+    ativas: flag, estilo: text, fonte: oneOf(['titulo', 'texto']), tamanho: legibleCaption,
     cor: color, destaque: orNull(color), posicao: oneOf(['superior', 'centro', 'inferior']),
     caixaAlta: flag, palavrasPorVez: positiveInt,
   }),

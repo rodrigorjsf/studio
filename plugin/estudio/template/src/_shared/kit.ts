@@ -24,7 +24,6 @@ export type Kit = {
   tipografia: {
     titulo: Font;
     texto: Font;
-    // Sizes in px at 1080 px width; use `scaleToFrame` to scale them to the frame.
     escala: {titulo: number; corpo: number} & Record<string, number>;
   };
   legendas: {
@@ -109,7 +108,6 @@ export const calculateKitMetadata = async <P extends KitProps>({
   return {...DIMENSIONS[props.formato ?? kit.formato], props: {...props, kit}};
 };
 
-// A Kit size (px at 1080 px width) scaled to the frame, so 9:16 and 16:9 keep proportions.
 export const scaleToFrame = (px: number, larguraDoQuadro: number, alturaDoQuadro: number) =>
   (px * Math.min(larguraDoQuadro, alturaDoQuadro)) / 1080;
 
