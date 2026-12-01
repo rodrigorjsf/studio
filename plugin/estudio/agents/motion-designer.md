@@ -63,6 +63,19 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 
 When the Diretor says the Vídeo is Narrado, it has no Master: the Narração is the locked layer and the template's `NarradoLongo` composition draws the whole Vídeo from the Plano's shots, their files (`ativo`), the Kit and the Narração's words, so you write no composition and no `<slug>`. When the Vídeo is a Short, the composition is `NarradoCurto` (9:16) and the render's name ends `9x16.mp4`: use the `composicao` that `partes-do-render` answers. The Diretor has sourced each shot's file and mixed the audio (`construcao/audio.wav`). Render the key stills of `<versao>` as below with `NarradoLongo` in place of `<slug>` and `--props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}'`, then render the Vídeo in chunks, never in one piece:
 
+Never edit the template's shared code (`src/_shared/`): a template upgrade replaces it. How each photo sits in the frame lives in the Vídeo's own `construcao/enquadramento.json`, which `NarradoLongo` and `NarradoCurto` read; the Plano says what a shot shows and stays as approved. Write only the shots that need it, keyed by shot number (1 is the Plano's first shot):
+
+```json
+{"tom": {"brilho": 0.85, "saturacao": 0.8, "azul": 0.15},
+ "cenas": {"3": {"modo": "cobrir", "foco": [50, 20], "ate": [50, 80]},
+           "6": {"modo": "inteiro", "fundo": "kit", "clarear": true, "area": "livre", "zoom": 0.04}}}
+```
+
+- `modo` `cobrir` (default): the file fills the frame; `foco` `[x%, y%]` is the part kept and `ate` slides it there by the shot's end (a pan over a panorama or a portrait photo). `inteiro`: the whole file is shown, on the Kit's `fundo` or on a blurred copy of itself (`fundo` `desfocado`); `clarear` lets a picture on black melt into a dark background; `area` `livre` keeps it above or below the caption band.
+- `zoom`: how much the slow move grows the picture (0 holds it still); `escurecer` (0 to 1): how dark the shot ends; `tom` grades every photo (`brilho`, `saturacao`, and `azul`, the share of the Kit's accent laid over it); a shot with `"tom": false` keeps its own colours.
+- The Kit's `movimento.transicao` sets the cut: `fusão` dissolves each shot into the next over `movimento.entradaMs`; anything else cuts.
+- A change to this file makes rendered parts stale: plan the chunks again.
+
 1. Plan the chunks. It refuses when a shot has no file or no record in the Registro de licenças, or when the audio is not mixed: report `reason` and `cenas` word for word.
 
    ```bash

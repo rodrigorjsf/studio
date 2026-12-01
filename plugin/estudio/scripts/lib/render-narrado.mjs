@@ -7,7 +7,7 @@ import { narradoBuildStage } from './construcao-narrado.mjs';
 import { nfc } from './estado.mjs';
 import { NARRADO_FPS, ONE_FRAME } from './plano-narrado.mjs';
 import {
-  AUDIO_MIXADO, CONSTRUCAO, PARTES_DO_RENDER, PARTES_PLANO, PLANO,
+  AUDIO_MIXADO, CONSTRUCAO, ENQUADRAMENTO, PARTES_DO_RENDER, PARTES_PLANO, PLANO,
 } from './layout.mjs';
 import { openProjeto } from './licencas.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
@@ -72,6 +72,8 @@ function assetProblems({ dir, document, video, folder, projetoNome }) {
   return { missing, unrecorded };
 }
 
+const framingHashOf = (dir) => (fs.existsSync(videoPath(dir, ENQUADRAMENTO)) ? sha256Of(videoPath(dir, ENQUADRAMENTO)) : null);
+
 function partsPlan(totalFrames, framesPerPart) {
   const count = Math.ceil(totalFrames / framesPerPart);
   const digits = Math.max(2, String(count).length);
@@ -115,6 +117,7 @@ export function partesDoRender(folder, projetoNome, videoNome, requestText) {
     quadrosPorParte: framesPerPart,
     planoSha256: sha256Of(videoPath(dir, PLANO)),
     audioSha256: sha256Of(videoPath(dir, AUDIO_MIXADO)),
+    enquadramentoSha256: framingHashOf(dir),
     partes,
   }, null, 2)}\n`);
   return {
@@ -219,7 +222,8 @@ export function juntarRender(folder, projetoNome, videoNome, destino, ffmpeg, ff
   if (!works(ffmpeg, '-version') || !works(ffprobe, '-version')) return refuse('no-ffmpeg');
   const plan = readJson(videoPath(dir, PARTES_PLANO));
   if (!isObject(plan) || !Array.isArray(plan.partes)) return refuse('no-partes-plan');
-  const current = plan.planoSha256 === sha256Of(videoPath(dir, PLANO)) && plan.audioSha256 === sha256Of(videoPath(dir, AUDIO_MIXADO));
+  const current = plan.planoSha256 === sha256Of(videoPath(dir, PLANO)) && plan.audioSha256 === sha256Of(videoPath(dir, AUDIO_MIXADO))
+    && (plan.enquadramentoSha256 ?? null) === framingHashOf(dir);
   if (!current) return refuse('stale-partes');
   const problem = partsProblem(dir, ffprobe, plan);
   if (problem) return refuse(problem.reason, problem);

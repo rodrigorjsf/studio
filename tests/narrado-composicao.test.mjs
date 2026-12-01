@@ -7,7 +7,7 @@ import path from 'node:path';
 import { cleanup } from './support/narrado.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
 import {
-  ffmpeg, needsRender, pixelsNear, pngSize, remotionCli,
+  ffmpeg, needsRender, pixelsNear, pngSize, remotionCli, solidImage,
 } from './support/tools.mjs';
 
 after(cleanup);
@@ -69,6 +69,41 @@ test('a card title is drawn in the Kit text color when the primary color would v
     `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null })}`,
   ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
   assert.ok(pixelsNear(out, darkPrimary.cores.texto, { tolerance: 40 }) > 300, 'no title in the Kit text color');
+});
+
+async function stillIn(dir, label, frame) {
+  const out = path.join(dir, 'saida', `${label}.png`);
+  await promisify(execFile)(process.execPath, [
+    remotionCli, 'still', 'src/index.ts', 'NarradoLongo', out, '--log=error', `--frame=${frame}`,
+    `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null, legenda: [] })}`,
+  ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  return out;
+}
+
+test('the first frame of a photo shot covers the whole frame, with no strip of background at an edge', needsRender, async () => {
+  const { dir } = videoComRender({ kit: KIT_LOOK });
+  const first = await stillIn(dir, 'primeiro-quadro', 0);
+  for (const x of [0, 1890]) {
+    assert.equal(pixelsNear(first, GREEN, { region: { x, y: 0, width: 30, height: 1080 } }), 30 * 1080, `background shows at x=${x}`);
+  }
+});
+
+test('a shot the framing file shows whole keeps all of its picture, centred on the Kit background', needsRender, async () => {
+  const { dir, video } = videoComRender({ kit: KIT_LOOK, assets: { 'azul.png': BLUE } });
+  solidImage(path.join(video, 'ativos', 'verde.png'), GREEN, '540x1080');
+  fs.mkdirSync(path.join(video, 'construcao'), { recursive: true });
+  fs.writeFileSync(path.join(video, 'construcao', 'enquadramento.json'), JSON.stringify({ cenas: { 1: { modo: 'inteiro', zoom: 0 } } }));
+  const whole = await stillIn(dir, 'inteiro', FRAME_RATE);
+  assert.equal(pixelsNear(whole, GREEN, { region: { x: 760, y: 100, width: 400, height: 880 } }), 400 * 880, 'the picture is not in the middle');
+  assert.equal(pixelsNear(whole, KIT_LOOK.cores.fundo, { region: { x: 0, y: 0, width: 400, height: 1080 } }), 400 * 1080, 'the sides are not the Kit background');
+});
+
+test('a Kit whose transition is a fusão dissolves each shot into the next, and a cut does not', needsRender, async () => {
+  const fusao = await stillIn(videoComRender({ kit: { ...KIT_LOOK, movimento: { transicao: 'fusão', entradaMs: 1000 } } }).dir, 'fusao', 2.5 * FRAME_RATE);
+  const corner = { x: 0, y: 0, width: 200, height: 100 };
+  assert.equal(pixelsNear(fusao, GREEN, { region: corner }), 0, 'the next shot is not fading in');
+  assert.equal(pixelsNear(fusao, KIT_LOOK.cores.fundo, { region: corner }), 0, 'the shot before is gone');
+  assert.equal(pixelsNear(stills.cartao, KIT_LOOK.cores.fundo, { region: corner }), 200 * 100);
 });
 
 test('the captions of the Kit are burned over the shot, in its caption color, and only when there are words', needsRender, () => {

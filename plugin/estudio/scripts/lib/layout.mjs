@@ -143,3 +143,4 @@ export const AUDIO_MIXADO = 'construcao/audio.wav';
 export const AUDIO_MIXADO_REGISTRO = 'construcao/audio.json';
 export const PARTES_DO_RENDER = 'construcao/partes';
 export const PARTES_PLANO = 'construcao/partes.json';
+export const ENQUADRAMENTO = 'construcao/enquadramento.json';

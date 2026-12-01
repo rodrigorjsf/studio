@@ -160,6 +160,12 @@ test('chunks of a Plano or an audio that changed since the plan are stale, and a
   fs.writeFileSync(planoFile, `${fs.readFileSync(planoFile, 'utf8')}\n`);
   assert.equal(join(stale.dir).reason, 'stale-partes');
 
+  const reframed = readyToRender();
+  fakeParts(reframed);
+  fs.mkdirSync(inVideo(reframed.video, 'construcao'), { recursive: true });
+  fs.writeFileSync(inVideo(reframed.video, 'construcao/enquadramento.json'), '{"cenas": {"1": {"modo": "inteiro"}}}\n');
+  assert.equal(join(reframed.dir).reason, 'stale-partes');
+
   const taken = readyToRender();
   fakeParts(taken);
   fs.mkdirSync(path.dirname(inVideo(taken.video, DESTINO)), { recursive: true });

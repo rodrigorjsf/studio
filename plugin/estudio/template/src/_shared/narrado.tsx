@@ -17,6 +17,30 @@ const LINE_HEIGHT = 1.1;
 const WRAP_LOSS = 1.15;
 const CARD_BAR_SPACE = 42;
 const CLIP_FILE = /\.(mp4|mov|webm)$/i;
+const FREE_MARGIN = 0.06;
+const BLUR_PX = 40;
+const BLUR_BRIGHTNESS = 0.45;
+const BLUR_SCALE = 1.15;
+const SCRIM_ALPHA = 'B3';
+const VIGNETTE_ALPHA = '99';
+
+export const ENQUADRAMENTO_FILE = 'construcao/enquadramento.json';
+
+export type Enquadramento = {
+  modo?: 'cobrir' | 'inteiro';
+  foco?: [number, number];
+  ate?: [number, number];
+  zoom?: number;
+  area?: 'quadro' | 'livre';
+  fundo?: 'kit' | 'desfocado';
+  clarear?: boolean;
+  escurecer?: number;
+  tom?: boolean;
+};
+
+export type Tom = {brilho: number; saturacao: number; azul: number};
+
+export type Enquadramentos = {tom?: Tom; cenas?: Record<string, Enquadramento>};
 
 export type NarradoScene = {
   tipo: 'arquivo' | 'ia' | 'cartao';
@@ -32,6 +56,7 @@ export type NarradoProps = KitProps & {
   duracao?: number;
   cenas?: NarradoScene[];
   legenda?: Word[];
+  enquadramento?: Enquadramentos;
 };
 
 type TranscribedWord = {w: string; s: number; e: number};
@@ -42,6 +67,11 @@ const videoJson = async <T,>(projeto: string, video: string, arquivo: string, si
   return (await response.json()) as T;
 };
 
+const optionalVideoJson = async <T,>(projeto: string, video: string, arquivo: string, signal?: AbortSignal): Promise<T | null> => {
+  const response = await fetch(staticFile(`${projeto}/videos/${video}/${arquivo}`), {signal});
+  return response.ok ? ((await response.json()) as T) : null;
+};
+
 const narradoMetadataIn = (formato: Formato) => async <P extends NarradoProps>(parameters: Parameters<typeof calculateKitMetadata<P>>[0]) => {
   const {props, abortSignal} = parameters;
   const base = await calculateKitMetadata<P>(parameters);
@@ -49,12 +79,13 @@ const narradoMetadataIn = (formato: Formato) => async <P extends NarradoProps>(p
   const cenas = props.cenas ?? (await videoJson<{cenas: NarradoScene[]}>(props.projeto, props.video, 'plano.json', abortSignal)).cenas;
   const legenda = props.legenda
     ?? (await videoJson<TranscribedWord[]>(props.projeto, props.video, 'transcricao/palavras.json', abortSignal)).map(({w, s}) => ({texto: w, inicio: s}));
+  const enquadramento = props.enquadramento ?? (await optionalVideoJson<Enquadramentos>(props.projeto, props.video, ENQUADRAMENTO_FILE, abortSignal)) ?? {};
   return {
     ...base,
     ...DIMENSIONS[formato],
     fps: NARRADO_FPS,
     durationInFrames: Math.max(1, Math.round(duracao * NARRADO_FPS)),
-    props: {...base.props, duracao, cenas, legenda},
+    props: {...base.props, duracao, cenas, legenda, enquadramento},
   };
 };
 
@@ -65,13 +96,18 @@ export const calculateNarradoCurtoMetadata = narradoMetadataIn('9:16');
 const fitFontSize = (characters: number, boxWidth: number, boxHeight: number) =>
   Math.sqrt((boxWidth * boxHeight) / (Math.max(1, characters) * GLYPH_WIDTH * LINE_HEIGHT * WRAP_LOSS));
 
-const KenBurns: React.FC<{index: number; children: React.ReactNode}> = ({index, children}) => {
+const useProgress = () => {
   const frame = useCurrentFrame();
   const {durationInFrames} = useVideoConfig();
-  const progress = interpolate(frame, [0, durationInFrames], [0, 1], {extrapolateRight: 'clamp'});
+  return interpolate(frame, [0, durationInFrames], [0, 1], {extrapolateRight: 'clamp'});
+};
+
+const KenBurns: React.FC<{index: number; zoom?: number; drift?: boolean; children: React.ReactNode}> = ({index, zoom = KEN_BURNS_ZOOM, drift = true, children}) => {
+  const progress = useProgress();
   const direction = index % 2 === 0 ? 1 : -1;
-  const scale = 1 + KEN_BURNS_ZOOM * progress;
-  const shift = direction * KEN_BURNS_DRIFT * (progress - 0.5) * 100;
+  const driftWidth = drift ? KEN_BURNS_DRIFT : 0;
+  const scale = 1 + driftWidth + zoom * progress;
+  const shift = direction * driftWidth * (progress - 0.5) * 100;
   return <AbsoluteFill style={{overflow: 'hidden'}}><AbsoluteFill style={{transform: `translateX(${shift}%) scale(${scale})`}}>{children}</AbsoluteFill></AbsoluteFill>;
 };
 
@@ -113,29 +149,98 @@ const Card: React.FC<{kit: Kit; texto: string}> = ({kit, texto}) => {
   );
 };
 
-const Footage: React.FC<{projeto: string; video: string; ativo: string; index: number}> = ({projeto, video, ativo, index}) => {
-  const src = staticFile(`${projeto}/videos/${video}/${ativo}`);
-  const fill: React.CSSProperties = {width: '100%', height: '100%', objectFit: 'cover'};
-  if (CLIP_FILE.test(ativo)) return <Video src={src} muted objectFit="cover" style={fill} />;
-  return <KenBurns index={index}><Img src={src} style={fill} /></KenBurns>;
+const Grade: React.FC<{kit: Kit; tom?: Tom; escurecer?: number}> = ({kit, tom, escurecer = 0}) => {
+  const progress = useProgress();
+  const {fundo, destaque} = kit.cores;
+  return (
+    <>
+      {tom ? <AbsoluteFill style={{background: destaque, mixBlendMode: 'multiply', opacity: tom.azul}} /> : null}
+      {tom ? <AbsoluteFill style={{background: `radial-gradient(ellipse at 50% 45%, ${fundo}00 55%, ${fundo}${VIGNETTE_ALPHA} 100%)`}} /> : null}
+      {tom ? <AbsoluteFill style={{background: `linear-gradient(to bottom, ${fundo}00 45%, ${fundo}${SCRIM_ALPHA} 100%)`}} /> : null}
+      {escurecer > 0 ? <AbsoluteFill style={{background: fundo, opacity: escurecer * progress}} /> : null}
+    </>
+  );
 };
 
-const Shot: React.FC<{cena: NarradoScene; index: number; projeto: string; video: string; kit: Kit}> = ({cena, index, projeto, video, kit}) => {
+const Whole: React.FC<{kit: Kit; src: string; quadro: Enquadramento; filter?: string}> = ({kit, src, quadro, filter}) => {
+  const progress = useProgress();
+  const {width, height} = useVideoConfig();
+  const band = captionBand(kit, width, height);
+  const margin = height * FREE_MARGIN;
+  const livre = quadro.area === 'livre';
+  const top = livre ? (band && band.from < height / 2 ? band.to + margin : margin) : 0;
+  const bottom = livre ? (band && band.from > height / 2 ? height - band.from + margin : margin) : 0;
+  const side = livre ? width * FREE_MARGIN : 0;
+  const scale = 1 + (quadro.zoom ?? KEN_BURNS_ZOOM) * progress;
+  const blurred = quadro.fundo === 'desfocado';
+  return (
+    <AbsoluteFill style={{background: kit.cores.fundo}}>
+      {blurred
+        ? <Img src={src} style={{width: '100%', height: '100%', objectFit: 'cover', filter: `blur(${BLUR_PX}px) brightness(${BLUR_BRIGHTNESS})`, transform: `scale(${BLUR_SCALE})`}} />
+        : null}
+      <div style={{position: 'absolute', top, bottom, left: side, right: side, transform: `scale(${scale})`, mixBlendMode: quadro.clarear && !blurred ? 'lighten' : 'normal'}}>
+        <Img src={src} style={{width: '100%', height: '100%', objectFit: 'contain', filter}} />
+      </div>
+    </AbsoluteFill>
+  );
+};
+
+type FootageProps = {projeto: string; video: string; ativo: string; index: number; kit: Kit; quadro: Enquadramento; tom?: Tom};
+
+const Footage: React.FC<FootageProps> = ({projeto, video, ativo, index, kit, quadro, tom}) => {
+  const progress = useProgress();
+  const src = staticFile(`${projeto}/videos/${video}/${ativo}`);
+  const graded = quadro.tom === false ? undefined : tom;
+  const filter = graded ? `brightness(${graded.brilho}) saturate(${graded.saturacao})` : undefined;
+  const [x, y] = quadro.foco ?? [50, 50];
+  const [toX, toY] = quadro.ate ?? [x, y];
+  const objectPosition = `${x + (toX - x) * progress}% ${y + (toY - y) * progress}%`;
+  const fill: React.CSSProperties = {width: '100%', height: '100%', objectFit: 'cover', objectPosition, filter};
+  const picture = CLIP_FILE.test(ativo)
+    ? <Video src={src} muted objectFit="cover" style={fill} />
+    : quadro.modo === 'inteiro'
+      ? <Whole kit={kit} src={src} quadro={quadro} filter={filter} />
+      : <KenBurns index={index} zoom={quadro.zoom} drift={!quadro.ate}><Img src={src} style={fill} /></KenBurns>;
+  return (
+    <AbsoluteFill style={{background: kit.cores.fundo}}>
+      {picture}
+      <Grade kit={kit} tom={graded} escurecer={quadro.escurecer} />
+    </AbsoluteFill>
+  );
+};
+
+type ShotProps = {cena: NarradoScene; index: number; projeto: string; video: string; kit: Kit; enquadramento: Enquadramentos};
+
+const Shot: React.FC<ShotProps> = ({cena, index, projeto, video, kit, enquadramento}) => {
   if (cena.tipo === 'cartao') return <Card kit={kit} texto={cena.texto ?? ''} />;
   if (!cena.ativo) throw new Error(`A cena ${index + 1} (${cena.tipo}, ${cena.inicio} s) ainda não tem o ativo que ela mostra`);
-  return <Footage projeto={projeto} video={video} ativo={cena.ativo} index={index} />;
+  const quadro = enquadramento.cenas?.[String(index + 1)] ?? {};
+  return <Footage projeto={projeto} video={video} ativo={cena.ativo} index={index} kit={kit} quadro={quadro} tom={enquadramento.tom} />;
 };
 
-export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], legenda = [], kit = DEFAULT_KIT}) => {
+const FadeIn: React.FC<{frames: number; children: React.ReactNode}> = ({frames, children}) => {
+  const frame = useCurrentFrame();
+  const opacity = frames > 0 ? interpolate(frame, [0, frames], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}) : 1;
+  return <AbsoluteFill style={{opacity}}>{children}</AbsoluteFill>;
+};
+
+export const isFusao = (transicao: string) => transicao.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().startsWith('fus');
+
+export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], legenda = [], kit = DEFAULT_KIT, enquadramento = {}}) => {
   useKitFonts(kit, projeto);
-  const {fps} = useVideoConfig();
+  const {fps, durationInFrames} = useVideoConfig();
+  const fade = isFusao(kit.movimento.transicao) ? Math.round((kit.movimento.entradaMs / 1000) * fps) : 0;
   return (
     <AbsoluteFill style={{background: kit.cores.fundo}}>
       {cenas.map((cena, index) => {
         const from = Math.round(cena.inicio * fps);
+        const last = index === cenas.length - 1;
+        const end = last ? Math.round(cena.fim * fps) : Math.min(durationInFrames, Math.round(cena.fim * fps) + fade);
         return (
-          <Sequence key={`${cena.inicio}-${index}`} from={from} durationInFrames={Math.max(1, Math.round(cena.fim * fps) - from)}>
-            <Shot cena={cena} index={index} projeto={projeto} video={video} kit={kit} />
+          <Sequence key={`${cena.inicio}-${index}`} from={from} durationInFrames={Math.max(1, end - from)}>
+            <FadeIn frames={index === 0 ? 0 : fade}>
+              <Shot cena={cena} index={index} projeto={projeto} video={video} kit={kit} enquadramento={enquadramento} />
+            </FadeIn>
           </Sequence>
         );
       })}
