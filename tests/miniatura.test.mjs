@@ -131,7 +131,9 @@ for (const [name, request] of [
 }
 
 test('without ffmpeg the command says so and writes nothing', () => {
-  const { dir, video } = fixture();
+  const { dir, video } = videoPlanejando({ duracao: 6 });
+  fs.mkdirSync(path.join(video, 'gerados'), { recursive: true });
+  fs.writeFileSync(path.join(video, 'gerados', 'miniatura-1.jpg'), 'imagem gerada');
 
   assert.equal(miniatura(dir, { numero: 1, origem: 'gerada', arquivo: 'gerados/miniatura-1.jpg' }, ['', '']).out.reason, 'no-ffmpeg');
   assert.equal(fs.existsSync(path.join(video, 'entrega')), false);
