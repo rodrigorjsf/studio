@@ -1,11 +1,11 @@
-import { normalizedWords } from './valores.mjs';
+import { spokenWords } from './fala-escrita.mjs';
 
 export const SKIPPED_RUN_WORDS = 4;
 export const ERROR_RATE_LIMIT = 0.1;
 const MAX_ALIGNMENT_CELLS = 60e6;
 
 export function tokensOf(words) {
-  return words.flatMap(({ w, s, e }, source) => normalizedWords(w).map((token) => ({
+  return words.flatMap(({ w, s, e }, source) => spokenWords(w).map((token) => ({
     token, inicio: s, fim: e, source, shown: w.trim(),
   })));
 }
@@ -68,6 +68,11 @@ export function alignmentOps(reference, heard) {
   ];
 }
 
+export const wordCount = (tokens) => new Set(tokens.map(({ source }) => source)).size;
+
+const firstTokenOfEachWord = (tokens) => [...new Map(tokens.map((token) => [token.source, token])).values()]
+  .sort((left, right) => left.source - right.source);
+
 function omittedRuns(ops) {
   const runs = [];
   let current = [];
@@ -75,7 +80,8 @@ function omittedRuns(ops) {
     if (op === 'omitted') {
       current.push(reference);
     } else {
-      if (current.length >= SKIPPED_RUN_WORDS) runs.push(current);
+      const run = firstTokenOfEachWord(current);
+      if (run.length >= SKIPPED_RUN_WORDS) runs.push(run);
       current = [];
     }
   }
@@ -83,11 +89,13 @@ function omittedRuns(ops) {
 }
 
 export function speechErrors(ops, referenceCount) {
-  const count = (kind) => ops.filter(({ op }) => op === kind).length;
-  const errors = count('substituted') + count('omitted') + count('added');
+  const words = (kinds, side) => wordCount(ops.filter(({ op }) => kinds.includes(op)).map((op) => op[side]));
+  const substituted = words(['substituted'], 'reference');
+  const added = words(['added'], 'heard');
+  const errors = words(['substituted', 'omitted'], 'reference') + added;
   const runs = omittedRuns(ops);
   const scatteredRate = (errors - runs.reduce((sum, run) => sum + run.length, 0)) / referenceCount;
   return {
-    errors, substituted: count('substituted'), added: count('added'), runs, scatteredRate,
+    errors, substituted, added, runs, scatteredRate,
   };
 }

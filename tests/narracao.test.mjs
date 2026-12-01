@@ -7,7 +7,7 @@ import {
 } from './support/narrado.mjs';
 import { readWavFile, wavBytes } from './support/fake-voices.mjs';
 import {
-  NARRATED_WORDS, PROJETO, VIDEO, VOZ, bytesOf, hasShell, heardWords, narracaoFile, narrar, narrarTudo, pastaDoVideo, speechStandIn, toneSamples, trechoName, videoNarrando,
+  NARRATED_WORDS, PROJETO, ROTEIRO, VIDEO, VOZ, bytesOf, hasShell, heardWords, narracaoFile, narrar, narrarTudo, pastaDoVideo, speechStandIn, toneSamples, trechoName, videoNarrando,
 } from './support/narracao.mjs';
 
 const needsShell = hasShell ? {} : { skip: 'needs /bin/sh to stand in for the computer\'s Python' };
@@ -226,6 +226,29 @@ test('a word the model misheard keeps the time it was heard at, and a word it ne
   const { palavras } = JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8'));
   assert.deepEqual(palavras[3], { w: '24', s: 0.55, e: 0.8, estimada: true });
   assert.deepEqual(palavras[18], { w: 'Plínio', s: 3.6, e: 3.75 });
+});
+
+test('numbers and units the script spells out match the digits and abbreviations the model writes', needsShell, () => {
+  const roteiro = ROTEIRO
+    .replace('24 de outubro de 79', 'vinte e quatro de outubro de mil novecentos e noventa e nove')
+    .replace('viu a nuvem subir sobre o Vesúvio', 'viu a nuvem subir cento e setenta quilômetros, duzentas e uma vezes');
+  const dir = videoNarrando({ roteiro });
+  narrarTudo(dir, [2, 3, 1]);
+  montar(dir);
+  const heard = heardWords([
+    'A', 'manhã', 'de', '24', 'de', 'outubro', 'de', '1.999', 'começou', 'como', 'qualquer', 'outra',
+    'O', 'silêncio', 'caiu', 'sobre', 'a', 'baía',
+    'Plínio,', 'o', 'Jovem,', 'viu', 'a', 'nuvem', 'subir', '170', 'km,', '201', 'vezes.',
+    'Ninguém', 'soube', 'o', 'que', 'vinha', 'depois',
+  ]);
+  const out = alinhar(dir, heard);
+  assert.deepEqual(out.problemas, []);
+  assert.deepEqual(out.diferencas, []);
+  assert.equal(out.pronto, true);
+  const { palavras } = JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8'));
+  assert.deepEqual(palavras.slice(9, 15).map(({ w, s }) => ({ w, s })), [
+    { w: 'mil', s: 1.4 }, { w: 'novecentos', s: 1.4 }, { w: 'e', s: 1.4 }, { w: 'noventa', s: 1.4 }, { w: 'e', s: 1.4 }, { w: 'nove', s: 1.4 },
+  ]);
 });
 
 test('a narration that skips a stretch of the script is not ready, and the problem names the stretch to narrate again', needsShell, () => {

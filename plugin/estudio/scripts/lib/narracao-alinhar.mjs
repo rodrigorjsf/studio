@@ -69,8 +69,9 @@ function problemsOf({ runs, scatteredRate }, words, owners) {
   ];
 }
 
-const differencesOf = (ops, words, owners) => ops
+const differencesOf = (ops, words, owners) => [...new Map(ops
   .filter(({ op }) => op === 'substituted' || op === 'omitted')
+  .map((op) => [op.reference.source, op])).values()]
   .map(({ reference, heard }) => ({
     palavra: reference.shown, ouvida: heard?.shown ?? null, trecho: owners[reference.source], inicio: words[reference.source].s,
   }));
@@ -92,7 +93,7 @@ function alignmentOver(scriptWords, ops, errors, duration) {
 export function alignScript(scriptWords, heardWords, duration) {
   const reference = tokensOf(scriptWords.map(({ w }) => ({ w, s: 0, e: 0 })));
   const ops = alignmentOps(reference, tokensOf(heardWords));
-  return ops ? alignmentOver(scriptWords, ops, speechErrors(ops, reference.length), duration) : null;
+  return ops ? alignmentOver(scriptWords, ops, speechErrors(ops, scriptWords.length), duration) : null;
 }
 
 export function alinharNarracao(folder, projetoNome, videoNome, python, modelos) {
