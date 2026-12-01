@@ -108,6 +108,18 @@ test('a skill outside the spec slash commands that shows up in her menu is rejec
   assertRejected(fixture({ 'plugin/estudio/skills/plano/SKILL.md': skill('plano') }), 'skills/plano/SKILL.md: not a slash command of the spec');
 });
 
+test('a skill body with a dollar amount Claude Code reads as an argument placeholder is rejected', () => {
+  const body = skill('novo-projeto').replace('Body', 'The plan gives $10 a month and needs a $5 prepayment.');
+  assertRejected(fixture({ 'plugin/estudio/skills/novo-projeto/SKILL.md': body }), 'skills/novo-projeto/SKILL.md: "$10"');
+});
+
+test('a skill body that writes amounts as USD passes', () => {
+  const body = skill('novo-projeto').replace('Body', 'The plan gives USD 10 a month; ${CLAUDE_PLUGIN_ROOT} stays.');
+  const { code, verdict } = check(fixture({ 'plugin/estudio/skills/novo-projeto/SKILL.md': body }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
 test('a skill outside the spec slash commands hidden from her menu passes', () => {
   const { code, verdict } = check(fixture({ 'plugin/estudio/skills/plano/SKILL.md': skill('plano', 'user-invocable: false\n') }));
   assert.deepEqual(verdict.errors, []);

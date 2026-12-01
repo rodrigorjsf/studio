@@ -470,8 +470,12 @@ function checkSkills(dir, pluginName, errors) {
   for (const name of fs.readdirSync(skillsDir)) {
     const file = path.join(skillsDir, name, 'SKILL.md');
     if (!fs.existsSync(file)) continue;
-    const fields = frontmatter(fs.readFileSync(file, 'utf8'));
+    const text = fs.readFileSync(file, 'utf8');
+    const fields = frontmatter(text);
     checkPinnedModel(fields, `${pluginName}: skills/${name}/SKILL.md`, errors);
+    for (const placeholder of new Set(text.match(/\$\d+/g) ?? [])) {
+      errors.push(`${pluginName}: skills/${name}/SKILL.md: "${placeholder}" is replaced by an argument when the skill loads with arguments; write the amount as "USD ${placeholder.slice(1)}"`);
+    }
     if (SLASH_COMMANDS.has(name)) continue;
     if (fields['user-invocable'] !== 'false') {
       errors.push(`${pluginName}: skills/${name}/SKILL.md: not a slash command of the spec; set "user-invocable: false" to keep it off her menu`);

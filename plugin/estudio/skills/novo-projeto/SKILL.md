@@ -173,7 +173,7 @@ The plugin's local server is named `services`; its tools are `mcp__plugin_estudi
 | Azure Speech (`azure-speech`) | Free tier F0: 0.5 million characters a month, about 20 Vídeos. Neural voices such as Francisca and Antonio. | "Chave do Azure Speech" and "Região do Azure Speech" |
 | Google Cloud Text-to-Speech (`google-tts`) | Chirp 3 HD voices. The first 1 million characters a month are free, about 40 Vídeos, but Google Cloud needs billing turned on, which asks for a payment card. | "Chave do Google Cloud Text-to-Speech" |
 | Gemini API (`gemini`) | Voices that follow a spoken direction ("sóbrio, como num documentário"), a few tens of cents a Vídeo. The same key serves the second opinion and the images of later steps. | "Chave da Gemini API" |
-| ElevenLabs (`elevenlabs`) | The premium voices, about $2 a Vídeo at list price. A monetized channel needs a paid plan: the free plan is for non-commercial use. | "Chave da ElevenLabs" |
+| ElevenLabs (`elevenlabs`) | The premium voices, about USD 2 a Vídeo at list price. A monetized channel needs a paid plan: the free plan is for non-commercial use. | "Chave da ElevenLabs" |
 
 **2. Get each key she chose**, one at a time. The screens change, so name what to look for, and ask her to tell you what she sees when she is lost:
 
@@ -186,9 +186,9 @@ Then she opens `/plugin configure`, chooses the Estúdio plugin, pastes the key 
 
 **Google AI Pro.** When she subscribes, explain how to claim her monthly Google Cloud credit for the Gemini API, with the facts below (read from Google's pages on 2026-11-30: tell her that the page, `developers.google.com/profile/help/benefits`, wins over this text):
 
-1. The plan gives $10 a month in Google Cloud credit. To claim it she needs an active Google Developer Program profile, created on that benefits page with the same Google account as her plan.
+1. The plan gives USD 10 a month in Google Cloud credit. To claim it she needs an active Google Developer Program profile, created on that benefits page with the same Google account as her plan.
 2. She claims the monthly credit on the benefits page and applies it to the Google Cloud billing account of the project that holds her Gemini key. With "Always use this billing account" ticked, each month's credit applies by itself; without it she must claim and apply every month.
-3. The Gemini API on a billing account needs a **$5 minimum prepayment** and a balance before it draws down the credit. Google AI Studio can attach the billing to her key and redeem the credit.
+3. The Gemini API on a billing account needs a **USD 5 minimum prepayment** and a balance before it draws down the credit. Google AI Studio can attach the billing to her key and redeem the credit.
 4. A credit expires one year after it is granted; unused months accumulate for those 12 months.
 5. Say plainly what is not confirmed: the benefits page does not name Cloud Text-to-Speech, so never promise that the credit pays for Chirp 3 HD (her first invoice will show it), and the page does not confirm that Brazil is eligible: when it does not offer the claim, the Gemini key still works on its free tier.
 
