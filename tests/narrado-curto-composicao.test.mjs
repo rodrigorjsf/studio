@@ -47,6 +47,7 @@ before(async () => {
     still(estudio, 'cartao-curto', 1.5 * FRAME_RATE),
     still(estudio, 'cartao-longo', 4 * FRAME_RATE),
     still(estudio, 'cartao-longo-no-fim', 6 * FRAME_RATE - 1),
+    still(estudio, 'cartao-longo-sem-legenda', 4 * FRAME_RATE, { legenda: [] }),
     still(estudio, 'arquivo', 7 * FRAME_RATE),
     still(top, 'legenda-no-topo', 7 * FRAME_RATE),
   ]);
@@ -70,6 +71,13 @@ test('a long title shrinks to fit the Área livre instead of running under the a
     assert.equal(inBand(label, TOP_BAND, KIT_LOOK.cores.primaria), 0, `${label}: title over the top of the app`);
     assert.equal(inBand(label, BOTTOM_BAND, KIT_LOOK.cores.primaria), 0, `${label}: title over the bottom of the app`);
   }
+});
+
+test('a card of a Short ends above the caption the Kit draws over it, whose place stays reserved when no word is spoken yet', needsRender, () => {
+  const captionBand = { x: 0, y: 1360, width: FRAME.width, height: 140 };
+  assert.ok(inBand('cartao-longo', { x: 0, y: 1380, width: FRAME.width, height: 100 }, '#FFFFFF') > 200, 'no caption over the card');
+  assert.equal(inBand('cartao-longo-sem-legenda', captionBand, KIT_LOOK.cores.primaria), 0);
+  assert.equal(inBand('cartao-longo-sem-legenda', captionBand, KIT_LOOK.cores.destaque), 0);
 });
 
 test('a card of a Short is still drawn with the Kit: its background and its accent bar', needsRender, () => {

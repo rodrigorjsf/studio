@@ -370,6 +370,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
       {
         video: 'Zeta',
         status: 'Publicado',
+        videoLongo: null,
         tema: 'A erupção do Vesúvio',
         foco: 'As últimas 24 horas',
         fontes: ['https://pt.wikipedia.org/wiki/Pompeia', 'Plínio, o Jovem, Cartas VI.16'],
@@ -383,6 +384,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
       {
         video: 'Alfa',
         status: 'Roteiro',
+        videoLongo: null,
         tema: 'Chernobyl',
         foco: 'A decisão do teste',
         fontes: [],
@@ -396,6 +398,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
       {
         video: 'Beta',
         status: 'Ideia',
+        videoLongo: null,
         tema: null,
         foco: null,
         fontes: [],
@@ -426,6 +429,7 @@ test('historico reads what publicar and registrar-desempenho recorded, for a Gra
   assert.deepEqual(history.videos, [{
     video: 'Dica rápida',
     status: 'Publicado',
+    videoLongo: null,
     tema: null,
     foco: null,
     fontes: [],
