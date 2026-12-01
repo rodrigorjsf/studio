@@ -1,22 +1,15 @@
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { callTool, openSession, startProvider } from './support/mcp-session.mjs';
 import { SERVICE_ACCESS, environmentOf } from './support/service-access.mjs';
-import { IMAGE_MODEL, PNG_BYTES, imageAnswer, providerImaging } from './support/fake-images.mjs';
+import {
+  IMAGE_MODEL, PNG_BYTES, imageAnswer, providerImaging, refusalOf, resultOf, videoFolderFactory,
+} from './support/fake-images.mjs';
 
-const temporaryFolders = [];
-after(() => {
-  temporaryFolders.forEach((folder) => fs.rmSync(folder, { recursive: true, force: true }));
-});
-
-function newVideoFolder() {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-imagem-'));
-  temporaryFolders.push(folder);
-  return folder;
-}
+const newVideoFolder = videoFolderFactory('estudio-imagem-');
 
 const GOOD_KEY = 'good-key-123';
 const SECRET = 'sk-never-leak-THIS-0123456789';
@@ -24,8 +17,6 @@ const GEMINI = SERVICE_ACCESS.gemini;
 const PROMPT = 'A lighthouse on a cliff at dusk, waves breaking below';
 const NO_TEXT_CLAUSE = 'Absolutely no text, no letters, no numbers, no logos, no watermark.';
 
-const resultOf = (result) => JSON.parse(result.content[0].text);
-const refusalOf = (result) => ({ reason: result.structuredContent.reason, message: result.content[0].text });
 
 async function generateWith(args = {}, { key = GOOD_KEY, providerKey = GOOD_KEY, answer, extraEnvironment = {} } = {}) {
   const provider = await providerImaging(providerKey, { answer });

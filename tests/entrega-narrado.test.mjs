@@ -40,7 +40,7 @@ function aprovadoComRender() {
 
 const entregar = (dir) => run('entregar', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe).out;
 
-function addShort(dir, name, { status = 'Aprovado', longo = VIDEO, mp4 = true, texto = null } = {}) {
+function addShort(dir, name, { status = 'Entregue', longo = VIDEO, mp4 = true, texto = null } = {}) {
   const folder = path.join(projetoDir(dir, PROJETO), 'videos', name);
   fs.mkdirSync(path.join(folder, 'entrega'), { recursive: true });
   fs.writeFileSync(path.join(folder, 'video.md'), `---\nstatus: ${status}\nrodada: 0\nnivel: 1\nvideoLongo: ${longo}\n---\n# ${name}\n`);
@@ -97,32 +97,32 @@ test('a thumbnail removed after the sheet was made makes the sheet stale, naming
   assert.equal(out.motivo, 'thumbnails-missing');
 });
 
-test('three Shorts of the Vídeo that are not approved yet hold its Entrega, each named with its Status', needsFfmpeg, () => {
+test('a Short of the Vídeo that is not delivered yet holds its Entrega, even an approved one, each named with its Status', needsFfmpeg, () => {
   const { dir } = aprovadoComRender();
   folha(dir);
-  addShort(dir, 'Short 1', { status: 'Aprovado' });
-  addShort(dir, 'Short 2', { status: 'Revisão (rodada 1)' });
+  addShort(dir, 'Short 1', { status: 'Entregue' });
+  addShort(dir, 'Short 2', { status: 'Aprovado' });
   addShort(dir, 'Short 3', { status: 'Construção' });
   const out = entregar(dir);
 
   assert.equal(out.delivered, false);
   assert.equal(out.reason, 'shorts-not-ready');
-  assert.deepEqual(out.pendentes, [{ video: 'Short 2', status: 'Revisão (rodada 1)' }, { video: 'Short 3', status: 'Construção' }]);
+  assert.deepEqual(out.pendentes, [{ video: 'Short 2', status: 'Aprovado' }, { video: 'Short 3', status: 'Construção' }]);
 });
 
-test('when its three Shorts are approved the long Vídeo is delivered with them: their files and whether their Texto do post is ready', needsFfmpeg, () => {
+test('when its three Shorts are delivered the long Vídeo is delivered with them: their files and whether their Texto do post is ready', needsFfmpeg, () => {
   const { dir } = aprovadoComRender();
   folha(dir);
-  addShort(dir, 'Short 1', { status: 'Aprovado', texto: TEXTO_PRONTO });
-  addShort(dir, 'Short 2', { status: 'Entregue' });
-  addShort(dir, 'Short 3', { status: 'Aprovado', texto: '# Texto do post\n\n## Shorts\nsem título\n' });
+  addShort(dir, 'Short 1', { status: 'Entregue', texto: TEXTO_PRONTO });
+  addShort(dir, 'Short 2', { status: 'Publicado' });
+  addShort(dir, 'Short 3', { status: 'Entregue', texto: '# Texto do post\n\n## Shorts\nsem título\n' });
   const out = entregar(dir);
 
   assert.equal(out.delivered, true, JSON.stringify(out));
   assert.deepEqual(out.curtos, [
-    { video: 'Short 1', status: 'Aprovado', arquivos: ['Short 1 9x16.mp4'], textoDoPost: 'pronto' },
-    { video: 'Short 2', status: 'Entregue', arquivos: ['Short 2 9x16.mp4'], textoDoPost: 'no-texto' },
-    { video: 'Short 3', status: 'Aprovado', arquivos: ['Short 3 9x16.mp4'], textoDoPost: 'com-problemas' },
+    { video: 'Short 1', status: 'Entregue', arquivos: ['Short 1 9x16.mp4'], textoDoPost: 'pronto' },
+    { video: 'Short 2', status: 'Publicado', arquivos: ['Short 2 9x16.mp4'], textoDoPost: 'no-texto' },
+    { video: 'Short 3', status: 'Entregue', arquivos: ['Short 3 9x16.mp4'], textoDoPost: 'com-problemas' },
   ]);
 });
 

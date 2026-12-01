@@ -55,6 +55,23 @@ function sizeOf(ffprobe, file) {
   }
 }
 
+function encode({ ffmpeg, ffprobe, source, partial }) {
+  const drawn = spawnSync(ffmpeg, [
+    '-v', 'error', '-y', '-i', source.file, '-vf', source.filter, '-pix_fmt', 'yuvj420p', '-frames:v', '1', '-c:v', 'mjpeg', '-q:v', String(JPEG_QUALITY), '-f', 'image2', partial,
+  ], { encoding: 'utf8' });
+  const size = drawn.status === 0 ? sizeOf(ffprobe, partial) : null;
+  if (!size) {
+    fs.rmSync(partial, { force: true });
+    return { reason: 'not-an-image' };
+  }
+  const bytes = fs.statSync(partial).size;
+  if (bytes > MINIATURA_MAXIMO_BYTES) {
+    fs.rmSync(partial, { force: true });
+    return { reason: 'thumbnail-too-large', extra: { bytes, limite: MINIATURA_MAXIMO_BYTES } };
+  }
+  return { size, bytes };
+}
+
 export function miniatura(folder, projetoNome, videoNome, requestText, ffmpeg, ffprobe) {
   const { input, problem } = readInput(requestText, REQUEST_FIELDS, REQUEST_FIELDS);
   const invalid = problem ?? requestProblem(input ?? {});
@@ -76,22 +93,13 @@ export function miniatura(folder, projetoNome, videoNome, requestText, ffmpeg, f
   const target = videoPath(dir, relative);
   const partial = `${target}.${process.pid}.partial`;
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  const drawn = spawnSync(ffmpeg, [
-    '-v', 'error', '-y', '-i', source.file, '-vf', source.filter, '-pix_fmt', 'yuvj420p', '-frames:v', '1', '-c:v', 'mjpeg', '-q:v', String(JPEG_QUALITY), '-f', 'image2', partial,
-  ], { encoding: 'utf8' });
-  const size = drawn.status === 0 ? sizeOf(ffprobe, partial) : null;
-  if (!size) {
-    fs.rmSync(partial, { force: true });
-    return refuse('not-an-image', { arquivo: input.arquivo });
-  }
-  const bytes = fs.statSync(partial).size;
-  if (bytes > MINIATURA_MAXIMO_BYTES) {
-    fs.rmSync(partial, { force: true });
-    return refuse('thumbnail-too-large', { arquivo: input.arquivo, bytes, limite: MINIATURA_MAXIMO_BYTES });
-  }
+  const encoded = encode({
+    ffmpeg, ffprobe, source, partial,
+  });
+  if (encoded.reason) return refuse(encoded.reason, { arquivo: input.arquivo, ...encoded.extra });
   fs.renameSync(partial, target);
   if (source.entry) addPlacement(source.context, source.entry.id, video, `miniatura ${input.numero}`);
   return {
-    made: true, projeto, video, numero: input.numero, origem: input.origem, arquivo: relative, ...size, bytes, ...(source.entry && { registro: source.entry.id }),
+    made: true, projeto, video, numero: input.numero, origem: input.origem, arquivo: relative, ...encoded.size, bytes: encoded.bytes, ...(source.entry && { registro: source.entry.id }),
   };
 }

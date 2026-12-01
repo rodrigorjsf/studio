@@ -5,13 +5,12 @@ import { nfc } from './estado.mjs';
 import {
   NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_REGISTRO, ROTEIRO,
 } from './layout.mjs';
-import { narratedLines, sentencesOf } from './roteiro.mjs';
+import { narratedLines, scriptWordsIn, sentencesOf } from './roteiro.mjs';
 import { isObject, readJson } from './valores.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 
 const TRECHO_CHARACTERS = 700;
 const MIN_ID_DIGITS = 3;
-const WORD = /[\p{L}\p{N}]+/gu;
 
 export const videoPath = (dir, relative) => path.join(dir, ...relative.split('/'));
 
@@ -38,7 +37,7 @@ export function planOf(roteiroText) {
   }));
 }
 
-export const scriptWordsOf = (trechos) => trechos.flatMap(({ id, texto }) => (texto.normalize('NFC').match(WORD) ?? []).map((w) => ({ w, trecho: id })));
+export const scriptWordsOf = (trechos) => trechos.flatMap(({ id, texto }) => scriptWordsIn(texto).map((w) => ({ w, trecho: id })));
 
 export const lockOf = (dir) => {
   const record = readJson(videoPath(dir, NARRACAO_REGISTRO));

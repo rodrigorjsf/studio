@@ -14,7 +14,7 @@ const REVIEW_USD_PER_MILLION = {
   after: { input: 1.5, output: 7.5 },
 };
 
-const dollars = (amount) => Number(amount.toFixed(6));
+export const dollars = (amount) => Number(amount.toFixed(6));
 
 const perCharacter = (characters, ratePerMillion, description) => ({
   usd: dollars((characters * ratePerMillion) / MILLION),

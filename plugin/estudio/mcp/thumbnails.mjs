@@ -2,7 +2,7 @@ import {
   drawImage, geminiCredentials, imageRequestOf, requireGeneratedFolderFree,
 } from './imagery.mjs';
 import { refuseInput } from './outputs.mjs';
-import { imageCost } from './prices.mjs';
+import { dollars, imageCost } from './prices.mjs';
 import { Refusal } from './refusal.mjs';
 
 export const THUMBNAIL_SIZE = '1K';
@@ -12,7 +12,7 @@ export const MAX_VARIANTS = 3;
 const THUMBNAIL_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.jpg$/i;
 const REAL_PERSON_ADVICE = 'For a thumbnail, make this variant from the archive photograph with the miniatura command (origem "arquivo"), which treats the real photograph instead.';
 
-const sameText = (text) => text.trim().toLowerCase().replace(/\s+/g, ' ');
+const promptKey = (text) => text.trim().toLowerCase().replace(/\s+/g, ' ');
 
 function variantRequest(args, variant, index) {
   const label = `Variant ${index + 1}`;
@@ -43,14 +43,12 @@ function requestsOf(args) {
     throw refuseInput(`Give from one to ${MAX_VARIANTS} variants: YouTube tests at most ${MAX_VARIANTS} thumbnails.`);
   }
   const requests = variants.map((variant, index) => variantRequest(args, variant, index));
-  const prompts = new Set(variants.map(({ prompt }) => sameText(prompt)));
+  const prompts = new Set(variants.map(({ prompt }) => promptKey(prompt)));
   const files = new Set(variants.map(({ fileName }) => fileName.toLowerCase()));
   if (prompts.size !== variants.length) throw refuseInput('Every variant needs its own prompt: two variants draw the same scene.');
   if (files.size !== variants.length) throw refuseInput('Every variant needs its own file name.');
   return requests;
 }
-
-const dollars = (amount) => Number(amount.toFixed(6));
 
 function totalCost(images) {
   const each = imageCost({ imageSize: THUMBNAIL_SIZE });

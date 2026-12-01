@@ -14,7 +14,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { narradoPackaging } from './entrega-narrado.mjs';
-import { nfc } from './estado.mjs';
+import { filesWithExtension, nfc } from './estado.mjs';
 import { ENTREGA } from './layout.mjs';
 import { provaProblem } from './pacote.mjs';
 import {
@@ -64,9 +64,7 @@ export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
   if (status !== 'Aprovado') return refuse('not-approved', { status });
 
   const pasta = path.join(dir, ENTREGA);
-  const arquivos = fs.existsSync(pasta)
-    ? fs.readdirSync(pasta).filter((name) => DELIVERABLE.has(extension(name))).map(nfc).sort()
-    : [];
+  const arquivos = filesWithExtension(pasta, DELIVERABLE);
   if (arquivos.length === 0) return refuse('no-deliverable', { pasta });
   // Overlays finish an edit elsewhere; the Entrega itself is always a full MP4 with her voice.
   if (!arquivos.some((name) => extension(name) === '.mp4')) return refuse('no-main-video', { pasta, arquivos });

@@ -1,4 +1,21 @@
+import { after } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { startProvider } from './mcp-session.mjs';
+
+export const resultOf = (result) => JSON.parse(result.content[0].text);
+export const refusalOf = (result) => ({ reason: result.structuredContent.reason, message: result.content[0].text, details: result.structuredContent });
+
+export function videoFolderFactory(prefix) {
+  const folders = [];
+  after(() => folders.forEach((folder) => fs.rmSync(folder, { recursive: true, force: true })));
+  return () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+    folders.push(folder);
+    return folder;
+  };
+}
 
 export const PNG_BYTES = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 

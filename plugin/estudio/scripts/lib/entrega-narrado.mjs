@@ -1,13 +1,14 @@
-import fs from 'node:fs';
 import path from 'node:path';
-import { DELIVERED_STATUSES, nfc, subfolders } from './estado.mjs';
+import {
+  DELIVERED_STATUSES, filesWithExtension, nfc, subfolders,
+} from './estado.mjs';
 import { ENTREGA, FOLHA_DE_PUBLICACAO } from './layout.mjs';
 import { folhaProblem } from './folha-de-publicacao.mjs';
 import { textoDoPost } from './texto-do-post.mjs';
 import { isLine } from './valores.mjs';
 import { findProjetoVideos, readVideoRecord } from './video.mjs';
 
-const READY_SHORT = new Set(['Aprovado', ...DELIVERED_STATUSES]);
+const MP4 = new Set(['.mp4']);
 const ARCHIVED = 'Arquivado';
 
 export function shortsOf(folder, projetoNome, longVideo) {
@@ -22,16 +23,15 @@ export function shortsOf(folder, projetoNome, longVideo) {
     .sort((a, b) => a.video.localeCompare(b.video));
 }
 
-const postTextOf = (folder, projetoNome, video) => {
+const postTextStatus = (folder, projetoNome, video) => {
   const checked = textoDoPost(folder, projetoNome, video);
   if (!checked.checked) return checked.reason;
   return checked.pronto ? 'pronto' : 'com-problemas';
 };
 
 function deliveryOf(folder, projetoNome, { video, dir, status }) {
-  const pasta = path.join(dir, ENTREGA);
-  const arquivos = fs.existsSync(pasta) ? fs.readdirSync(pasta).filter((name) => name.toLowerCase().endsWith('.mp4')).map(nfc).sort() : [];
-  return { video, status, arquivos, textoDoPost: postTextOf(folder, projetoNome, video) };
+  const arquivos = filesWithExtension(path.join(dir, ENTREGA), MP4);
+  return { video, status, arquivos, textoDoPost: postTextStatus(folder, projetoNome, video) };
 }
 
 export function narradoPackaging({ folder, projetoNome, video, dir, tipo, record }) {
@@ -39,7 +39,7 @@ export function narradoPackaging({ folder, projetoNome, video, dir, tipo, record
   const sheet = folhaProblem(folder, projetoNome, video, dir);
   if (sheet.reason) return { refusal: { reason: sheet.reason, ...(sheet.motivo && { motivo: sheet.motivo }) } };
   const shorts = shortsOf(folder, projetoNome, video);
-  const pending = shorts.filter(({ status }) => !READY_SHORT.has(status));
+  const pending = shorts.filter(({ status }) => !DELIVERED_STATUSES.has(status));
   if (pending.length > 0) return { refusal: { reason: 'shorts-not-ready', pendentes: pending.map(({ video: name, status }) => ({ video: name, status })) } };
   return {
     report: {

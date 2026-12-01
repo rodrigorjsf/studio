@@ -56,10 +56,10 @@ const sourceLine = ({
   titulo, editora, data, url,
 }) => `- ${titulo} (${editora}, ${data}) ${url.trim()}`;
 
-function creditGaps({ dir, video, entradas }, plano) {
+function creditGaps({ dir, video, entradas }, cenas) {
   const used = entradas.filter((entry) => entry.colocacoes.some((place) => nfc(place.video) === video));
   const blank = used.filter((entry) => !isLine(entry.credito)).map((entry) => entry.id);
-  const unrecorded = (Array.isArray(plano?.cenas) ? plano.cenas : []).flatMap((cena, index) => {
+  const unrecorded = cenas.flatMap((cena, index) => {
     if (cena?.tipo !== 'arquivo') return [];
     const file = typeof cena.ativo === 'string' ? videoPath(dir, cena.ativo) : null;
     const recorded = file && isFile(file) && entradas.some((entry) => nfc(entry.arquivo) === nfc(`videos/${video}/${cena.ativo}`) && entry.hash === sha256Of(file));
@@ -155,7 +155,7 @@ function textProblem(titulos, descricao) {
   return characters > DESCRIPTION_MAX_CHARACTERS ? { reason: 'description-too-long', extra: { caracteres: characters, limite: DESCRIPTION_MAX_CHARACTERS } } : null;
 }
 
-export function buildSheet(folder, projetoNome, videoNome, request) {
+function sheetInputs(folder, projetoNome, videoNome) {
   const found = findVideo(folder, projetoNome, videoNome);
   if (found.refusal) return { refusal: found.refusal };
   const { projeto, video, dir, tipo } = found;
@@ -173,31 +173,51 @@ export function buildSheet(folder, projetoNome, videoNome, request) {
   const registro = openProjeto(folder, projetoNome);
   if (registro.refusal) return { refusal: registro.refusal };
   const plano = readJson(videoPath(dir, PLANO));
-  const gaps = creditGaps({ dir, video, entradas: registro.entradas }, plano);
+  const cenas = Array.isArray(plano?.cenas) ? plano.cenas : [];
+  const gaps = creditGaps({ dir, video, entradas: registro.entradas }, cenas);
   if (gaps.missing) {
     const credits = creditsRefusal(gaps);
     return refuse(credits.reason, credits.extra);
   }
   const thumbnails = thumbnailsOf(dir);
   if (thumbnails.reason) return refuse(thumbnails.reason, thumbnails.extra);
+  return {
+    projeto, video, dir, lock, cenas, sources, thumbnails,
+  };
+}
 
+const descriptionOf = ({
+  resumo, sources, credits, chapters,
+}) => [
+  resumo.trim(),
+  ['Fontes', ...sources.fontes.map(sourceLine)].join('\n'),
+  credits.bloco,
+  chapters.capitulos ? ['Capítulos', ...chapters.capitulos.map(({ tempo, titulo }) => `${tempo} ${titulo}`)].join('\n') : null,
+].filter(Boolean).join('\n\n');
+
+export function buildSheet(folder, projetoNome, videoNome, request) {
+  const inputs = sheetInputs(folder, projetoNome, videoNome);
+  if (inputs.refusal) return inputs;
+  const {
+    projeto, video, dir, lock, cenas, sources, thumbnails,
+  } = inputs;
+  const refuse = (reason, extra = {}) => ({ refusal: { reason, projeto, video, ...extra } });
   const credits = blocoDeCreditos(folder, projetoNome, videoNome);
   if (!credits.generated) return { refusal: credits };
   const chapters = chaptersOf(dir, lock.duracaoSeg);
-  const descricao = [
-    request.resumo.trim(),
-    ['Fontes', ...sources.fontes.map(sourceLine)].join('\n'),
-    credits.bloco,
-    chapters.capitulos ? ['Capítulos', ...chapters.capitulos.map(({ tempo, titulo }) => `${tempo} ${titulo}`)].join('\n') : null,
-  ].filter(Boolean).join('\n\n');
+  const descricao = descriptionOf({
+    resumo: request.resumo, sources, credits, chapters,
+  });
   const invalid = textProblem(request.titulos, descricao);
   if (invalid) return refuse(invalid.reason, invalid.extra);
 
-  const usoDeIa = { cenas: (Array.isArray(plano?.cenas) ? plano.cenas : []).filter((cena) => cena?.tipo === 'ia').length };
-  const miniaturas = thumbnails.miniaturas;
+  const usoDeIa = { cenas: cenas.filter((cena) => cena?.tipo === 'ia').length };
+  const { miniaturas } = thumbnails;
   return {
     dir,
-    text: sheetText({ titulos: request.titulos, descricao, miniaturas, usoDeIa }),
+    text: sheetText({
+      titulos: request.titulos, descricao, miniaturas, usoDeIa,
+    }),
     report: {
       projeto,
       video,
