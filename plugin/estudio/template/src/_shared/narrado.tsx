@@ -1,7 +1,7 @@
 import React from 'react';
 import {AbsoluteFill, Img, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Video} from '@remotion/media';
-import {DEFAULT_KIT, DIMENSIONS, Formato, Kit, KitProps, calculateKitMetadata, scaleToFrame} from './kit';
+import {DEFAULT_KIT, DIMENSIONS, Formato, Kit, KitProps, calculateKitMetadata, scaleToFrame, titleColorOn} from './kit';
 import {KitCaptions, Word, captionBand, fontStyle, useKitEntrance, useKitFonts} from './marca';
 
 export const NARRADO_FPS = 30;
@@ -103,7 +103,7 @@ const Card: React.FC<{kit: Kit; texto: string}> = ({kit, texto}) => {
             opacity: entrance, transform: `translateY(${(1 - entrance) * px(24)}px) scale(${drift})`,
           }}
         >
-          <div style={{...fontStyle(kit.tipografia.titulo), fontSize: titleSize, color: kit.cores.primaria, lineHeight: LINE_HEIGHT, textAlign: 'center'}}>
+          <div style={{...fontStyle(kit.tipografia.titulo), fontSize: titleSize, color: titleColorOn(kit.cores), lineHeight: LINE_HEIGHT, textAlign: 'center'}}>
             {texto}
           </div>
           <div style={{width: px(160), height: px(14), background: kit.cores.destaque}} />

@@ -50,6 +50,29 @@ export type Kit = {
 
 export const DEFAULT_KIT = kitPadrao as Kit;
 
+export const TITLE_CONTRAST_MIN = 3;
+
+const channelLuminance = (hex: string) => {
+  const value = parseInt(hex, 16) / 255;
+  return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+};
+
+const luminanceOf = (color: string) => {
+  const [red, green, blue] = [1, 3, 5].map((at) => channelLuminance(color.slice(at, at + 2)));
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+};
+
+export const contrastRatio = (one: string, other: string) => {
+  const [lighter, darker] = [luminanceOf(one), luminanceOf(other)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+};
+
+export const titleColorOn = (cores: Kit['cores'], background = cores.fundo) => {
+  const primary = contrastRatio(cores.primaria, background);
+  if (primary >= TITLE_CONTRAST_MIN) return cores.primaria;
+  return contrastRatio(cores.texto, background) > primary ? cores.texto : cores.primaria;
+};
+
 export const DIMENSIONS: Record<Formato, {width: number; height: number}> = {
   '9:16': {width: 1080, height: 1920},
   '16:9': {width: 1920, height: 1080},

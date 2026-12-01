@@ -229,6 +229,30 @@ const KIT_SHAPE = shape({
   ativos: shape({ logos: listOf(asset), fontes: listOf(asset), cartaoFinal: orNull(asset), outros: listOf(asset) }),
 });
 
+export const TITLE_CONTRAST_MIN = 3;
+
+const channelLuminance = (hex) => {
+  const value = parseInt(hex, 16) / 255;
+  return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+};
+
+const luminanceOf = (color) => {
+  const [red, green, blue] = [1, 3, 5].map((at) => channelLuminance(color.slice(at, at + 2)));
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+};
+
+export const contrastRatio = (one, other) => {
+  const [lighter, darker] = [luminanceOf(one), luminanceOf(other)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+};
+
+function titleContrastProblem(cores) {
+  const { primaria, texto, fundo } = cores ?? {};
+  if ([primaria, texto, fundo].some((value) => color(value))) return null;
+  if (Math.max(contrastRatio(primaria, fundo), contrastRatio(texto, fundo)) >= TITLE_CONTRAST_MIN) return null;
+  return `cores.primaria (${primaria}) and cores.texto (${texto}) are both under ${TITLE_CONTRAST_MIN}:1 contrast against cores.fundo (${fundo}): a title drawn on the background would not be readable`;
+}
+
 // Every problem of a parsed kit.json, as plain `field: problem` messages. `projetoDir`
 // is the Projeto folder, where asset paths must resolve.
 export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
@@ -250,6 +274,8 @@ export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
   if (FORMATOS.includes(kit?.formato) && Array.isArray(formatos) && formatos.length > 0 && !formatos.includes(kit.formato)) {
     problems.push(`formato ${JSON.stringify(kit.formato)} must be listed in entregaveis.formatos`);
   }
+  const contrast = isObject(kit) ? titleContrastProblem(kit.cores) : null;
+  if (contrast) problems.push(contrast);
   return problems;
 }
 

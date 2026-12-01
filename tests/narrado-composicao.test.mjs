@@ -60,6 +60,17 @@ test('a card is drawn with the Kit: its background, its title color and its acce
   assert.ok(pixelsNear(stills.cartao, KIT_LOOK.cores.destaque) > 1500, 'no accent bar in the Kit accent color');
 });
 
+test('a card title is drawn in the Kit text color when the primary color would vanish on the background', needsRender, async () => {
+  const darkPrimary = { cores: { fundo: '#05080F', primaria: '#0B1A2E', destaque: '#E0522D', texto: '#E8EEF6' } };
+  const { dir } = videoComRender({ kit: darkPrimary });
+  const out = path.join(dir, 'saida', 'cartao-escuro.png');
+  await promisify(execFile)(process.execPath, [
+    remotionCli, 'still', 'src/index.ts', 'NarradoLongo', out, '--log=error', `--frame=${3 * FRAME_RATE}`,
+    `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null })}`,
+  ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  assert.ok(pixelsNear(out, darkPrimary.cores.texto, { tolerance: 40 }) > 300, 'no title in the Kit text color');
+});
+
 test('the captions of the Kit are burned over the shot, in its caption color, and only when there are words', needsRender, () => {
   const bottom = { x: 0, y: 648, width: 1920, height: 432 };
   assert.ok(pixelsNear(stills.arquivo, KIT_LOOK.legendas.cor, { region: bottom }) > 200, 'no caption drawn');

@@ -13,8 +13,8 @@ In the Estúdio's Remotion template, `src/_shared/kit.ts` loads this file for ev
 | `schemaVersion` | always `1` | `1` | none |
 | `aprovadoEm` | ISO date or `null` | `null` | Set only by `aprovar-kit`. Never write it yourself. |
 | `formato` | `"9:16"`, `"16:9"` or `"1:1"`; it must also be listed in `entregaveis.formatos` | `"9:16"` | Entregáveis |
-| `cores` | map of name to `"#RRGGBB"`. It must have `primaria`, `destaque`, `fundo` and `texto`. More names are allowed (e.g. `secundaria`). | `#111111` / `#FFD400` / `#FFFFFF` / `#111111` | Cores, Referências |
-| `tipografia.titulo`, `tipografia.texto` | `{familia, peso (100–900), arquivo (asset or null)}` | Inter 800 / Inter 500, no file | Referências, Legendas |
+| `cores` | map of name to `"#RRGGBB"`. It must have `primaria`, `destaque`, `fundo` and `texto`. More names are allowed (e.g. `secundaria`). Titles drawn on `fundo` (a card, the Prévia do Kit) use `primaria` as text, or `texto` when `primaria` is under 3:1 contrast against `fundo`; body text uses `texto`. `estado` refuses a Kit where both are under 3:1 against `fundo`. | `#111111` / `#FFD400` / `#FFFFFF` / `#111111` | Cores, Referências |
+| `tipografia.titulo`, `tipografia.texto` | `{familia, peso (100–900), arquivo (asset or null)}`. A family with `arquivo` `null` renders only when it is installed on her computer, and in a look-alike font otherwise: save the font file (an open licence such as OFL, with its licence file) into `kit/` and set `arquivo`. | Inter 800 / Inter 500, no file | Referências, Legendas |
 | `tipografia.escala` | map of role to size in px at 1080 px width. It must have `titulo` and `corpo`. | `96` / `48` | Animações |
 | `legendas` | `{ativas, estilo, fonte ("titulo"/"texto"), tamanho, cor, destaque (color or null), posicao ("superior"/"centro"/"inferior"), caixaAlta, palavrasPorVez}` | on, `"palavra-destacada"`, `"texto"`, 56, white, yellow, `"inferior"`, false, 3 | Legendas |
 | `movimento` | `{intensidade ("sutil"/"equilibrada"/"dominante"), ritmo ("calmo"/"equilibrado"/"acelerado"), entradaMs, transicao, recursos: text[]}` | equilibrada, equilibrado, 300, `"corte"`, `[]` | Animações, Ritmo |
