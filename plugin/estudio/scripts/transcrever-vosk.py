@@ -11,6 +11,7 @@ import wave
 from pathlib import Path
 
 DEFAULT_MODEL = "vosk-model-small-pt-0.3"
+MODEL_LANGUAGE = "pt"
 SAMPLE_RATE = 16000
 EXIT_MODEL_NOT_PREPARED = 3
 ACOUSTIC_MODEL_LOCATIONS = ("final.mdl", "am/final.mdl")
@@ -55,9 +56,11 @@ def main() -> None:
     parser.add_argument("audio", type=Path)
     parser.add_argument("saida", type=Path)
     parser.add_argument("--modelos", type=Path, required=True)
-    parser.add_argument("--idioma", default="pt")
+    parser.add_argument("--idioma", default=MODEL_LANGUAGE)
     parser.add_argument("--modelo", default=DEFAULT_MODEL)
     args = parser.parse_args()
+    if args.idioma != MODEL_LANGUAGE:
+        parser.error(f"the model {args.modelo} hears Portuguese only, not {args.idioma}")
     if not args.audio.is_file():
         parser.error(f"audio not found: {args.audio}")
 

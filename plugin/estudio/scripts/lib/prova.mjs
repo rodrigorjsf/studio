@@ -12,18 +12,15 @@ import { audioEntries, measureAudio, probeAudio } from './prova-audio.mjs';
 import { speechEntry } from './prova-fala.mjs';
 import { frameEntry } from './prova-quadros.mjs';
 import { syncEntry } from './prova-sincronia.mjs';
-import { probe } from './qc.mjs';
+import { WORDING, masterFileOf, probe } from './qc.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 import { nowOf, readJson } from './valores.mjs';
 
 const AUDIO_CHECKS = ['loudness', 'clipping', 'silence'];
 const MEASURING_TOOLS_MISSING = 'needs ffmpeg and ffprobe, which are not installed here';
 
-const REFERENCE_NAMES = { gravado: 'the Master', narrado: 'the Narração' };
-
 function referenceFile(dir, record, tipo) {
-  if (tipo === 'narrado') return path.join(dir, ...NARRACAO_AUDIO.split('/'));
-  return typeof record.master === 'string' ? path.join(dir, ...record.master.split('/')) : null;
+  return tipo === 'narrado' ? path.join(dir, ...NARRACAO_AUDIO.split('/')) : masterFileOf(dir, record);
 }
 
 function measuredReference(tools, dir, record, tipo) {
@@ -39,7 +36,7 @@ function audioChecks({
   if (!tools.ffmpeg || !tools.ffprobe) return { entries: AUDIO_CHECKS.map((check) => inconclusive(check, MEASURING_TOOLS_MISSING)), audio: null };
   const audio = measureAudio(tools.ffmpeg, renderFile, media);
   if (!audio) return { entries: AUDIO_CHECKS.map((check) => inconclusive(check, 'ffmpeg could not decode the render\'s audio')), audio: null };
-  return { entries: audioEntries(audio, measuredReference(tools, dir, record, tipo), media.duracao, REFERENCE_NAMES[tipo] ?? REFERENCE_NAMES.gravado), audio };
+  return { entries: audioEntries(audio, measuredReference(tools, dir, record, tipo), media.duracao, (WORDING[tipo] ?? WORDING.gravado).source), audio };
 }
 
 function runChecks({ tools, modelos, tipo, dir, record, renderFile, media, pacoteFolder }) {

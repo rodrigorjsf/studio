@@ -3,18 +3,17 @@ import { ERROR_RATE_LIMIT, alignmentOps, speechErrors, tokensOf } from './alinha
 import { transcriptProblem } from './ingest.mjs';
 import { PALAVRAS, TRANSCRICAO_DA_PROVA } from './layout.mjs';
 import { inconclusive } from './pacote.mjs';
+import { WORDING as QC_WORDING } from './qc.mjs';
 import { speechLanguageOf, transcribe } from './referencia.mjs';
 import { readJson } from './valores.mjs';
 
 const WORDING = {
   gravado: {
     reference: 'the Master transcript',
-    clock: 'the Master',
     unusable: `the Master has no usable transcript (${PALAVRAS}): the ingest writes it`,
   },
   narrado: {
     reference: 'the approved script',
-    clock: 'the Narração',
     unusable: `the approved script has no usable word list (${PALAVRAS}): the Narração's lock writes it`,
   },
 };
@@ -26,8 +25,8 @@ function skippedRun(run) {
   return { texto: [...shownBySource.values()].join(' '), palavras: run.length, inicio: roundTo(3, run[0].inicio) };
 }
 
-function compare(masterWords, heardWords, wording) {
-  const reference = tokensOf(masterWords);
+function compare(referenceWords, heardWords, wording) {
+  const reference = tokensOf(referenceWords);
   const heard = tokensOf(heardWords);
   if (reference.length === 0) return inconclusive('speech', `${wording.reference} has no words to compare with`);
   const ops = alignmentOps(reference, heard);
@@ -56,10 +55,10 @@ function compare(masterWords, heardWords, wording) {
 export function speechEntry({ python, modelos, tipo, dir, renderFile, pacoteFolder }) {
   const wording = WORDING[tipo] ?? WORDING.gravado;
   if (!python) return inconclusive('speech', 'needs the computer\'s Python with the speech model, which the computer check did not find');
-  const masterWords = readJson(path.join(dir, PALAVRAS));
-  if (masterWords === undefined || transcriptProblem(masterWords)) return inconclusive('speech', wording.unusable);
+  const referenceWords = readJson(path.join(dir, PALAVRAS));
+  if (referenceWords === undefined || transcriptProblem(referenceWords)) return inconclusive('speech', wording.unusable);
   const folder = path.join(dir, ...pacoteFolder.split('/'), TRANSCRICAO_DA_PROVA);
   const heard = transcribe({ python, video: renderFile, folder, modelos, idioma: speechLanguageOf(dir) });
   if (heard.reason) return inconclusive('speech', `the speech model could not transcribe the render (${heard.reason}): ${heard.message}`);
-  return compare(masterWords, heard.words, wording);
+  return compare(referenceWords, heard.words, { ...wording, clock: (QC_WORDING[tipo] ?? QC_WORDING.gravado).source });
 }

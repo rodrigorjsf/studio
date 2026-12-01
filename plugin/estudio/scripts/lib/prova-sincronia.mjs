@@ -179,8 +179,8 @@ export function syncEntry({
   if (!offsets) return inconclusive('sync', 'the transcripts are too long to compare word by word');
   const cuts = pictureCuts(tools.ffmpeg, renderFile);
   if (!cuts) return inconclusive('sync', 'ffmpeg could not look for the changes of picture of the render');
-  const cutting = inserts.filter(({ inicio }) => inicio > 0);
-  const appearances = cutsAssigned(cutting, cuts);
+  const insertsAfterStart = inserts.filter(({ inicio }) => inicio > 0);
+  const appearances = cutsAssigned(insertsAfterStart, cuts);
   const insercoes = inserts.map((insert) => judgeInsert(insert, {
     palavras, offsets, appearsAt: insert.inicio === 0 ? 0 : appearances.get(insert.cena),
   }));

@@ -10,10 +10,10 @@ const FULL_SCALE_DB = 0;
 const FULL_SCALE_DBTP = 0;
 const BUFFER_BYTES = 64 * 1024 * 1024;
 
-const MASTER_SILENCE_TOLERANCE_SECONDS = 0.5;
+const REFERENCE_SILENCE_TOLERANCE_SECONDS = 0.5;
 
-const coveredByMasterSilence = (stretch, masterSilences) => masterSilences.some((own) => own.inicio - MASTER_SILENCE_TOLERANCE_SECONDS <= stretch.inicio
-  && stretch.fim <= own.fim + MASTER_SILENCE_TOLERANCE_SECONDS);
+const coveredByReferenceSilence = (stretch, referenceSilences) => referenceSilences.some((own) => own.inicio - REFERENCE_SILENCE_TOLERANCE_SECONDS <= stretch.inicio
+  && stretch.fim <= own.fim + REFERENCE_SILENCE_TOLERANCE_SECONDS);
 
 function statisticAfterOverall(log, label) {
   const overall = log.slice(log.search(/\]\s+Overall\s*$/m));
@@ -76,9 +76,9 @@ function clippingEntry(audio) {
   return { check: 'clipping', status: 'passed', ...measures };
 }
 
-function silenceEntry(audio, masterSilences, duration, source) {
+function silenceEntry(audio, referenceSilences, duration, source) {
   if (audio.semAudio) return { check: 'silence', status: 'failed', message: NO_AUDIO, silencios: [{ inicio: 0, fim: roundMs(duration) }] };
-  const silencios = audio.silencios.filter((stretch) => !coveredByMasterSilence(stretch, masterSilences));
+  const silencios = audio.silencios.filter((stretch) => !coveredByReferenceSilence(stretch, referenceSilences));
   if (silencios.length === 0) return { check: 'silence', status: 'passed', silencios: [] };
   return {
     check: 'silence',
@@ -88,6 +88,6 @@ function silenceEntry(audio, masterSilences, duration, source) {
   };
 }
 
-export function audioEntries(audio, master, duration, source = 'the Master') {
-  return [loudnessEntry(audio), clippingEntry(audio), silenceEntry(audio, master?.silencios ?? [], duration, source)];
+export function audioEntries(audio, reference, duration, source = 'the Master') {
+  return [loudnessEntry(audio), clippingEntry(audio), silenceEntry(audio, reference?.silencios ?? [], duration, source)];
 }
