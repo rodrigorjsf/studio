@@ -148,6 +148,83 @@ test('a render that loses a shot to black fails on frames, and one that ends bef
   assert.match(byCheck(ended).frames.message, /scene 4 \(fotografia d, at 10\.5 s\) is after the render ends/);
 });
 
+function dissolved(name, { late = 0 } = {}) {
+  const relative = `revisao/v01/${name}.mp4`;
+  const fade = 1;
+  const lengths = SHOTS.map((_, index) => SHOT_SECONDS + (index < SHOTS.length - 1 ? fade : 0) + (index === 0 ? late : 0));
+  const inputs = SHOTS.flatMap((asset, index) => ['-loop', '1', '-framerate', '30', '-t', String(lengths[index]), '-i', path.join(video, 'ativos', `${asset}.png`)]);
+  const scaled = SHOTS.map((_, index) => `[${index}:v]scale=1280:720,setsar=1,format=yuv420p[v${index}]`).join(';');
+  const fades = SHOTS.slice(1).map((_, index) => {
+    const from = index === 0 ? '[v0]' : `[x${index}]`;
+    const offset = (index + 1) * SHOT_SECONDS + (index === 0 ? late : 0);
+    return `${from}[v${index + 1}]xfade=transition=fade:duration=${fade}:offset=${offset}[x${index + 1}]`;
+  }).join(';');
+  ffmpeg(...inputs, '-i', path.join(video, 'narracao', 'narracao.wav'), '-filter_complex', `${scaled};${fades}`, '-map', `[x${SHOTS.length - 1}]`, '-map', `${SHOTS.length}:a`,
+    '-c:v', 'libx264', '-r', '30', '-c:a', 'aac', '-t', String(SECONDS), path.join(video, relative));
+  standIn(name, { whisper: SCRIPT, vosk: shifted(SCRIPT, 0.04) });
+  return relative;
+}
+
+function withKitTransition(transicao, check) {
+  const kit = path.join(dir, 'projetos', PROJETO, 'kit.json');
+  const original = fs.readFileSync(kit, 'utf8');
+  const changed = JSON.parse(original);
+  changed.movimento = { ...changed.movimento, transicao, entradaMs: 1000 };
+  fs.writeFileSync(kit, JSON.stringify(changed));
+  try {
+    return check();
+  } finally {
+    fs.writeFileSync(kit, original);
+  }
+}
+
+test('a Kit that dissolves its shots is measured on sync where each dissolve starts, and a late dissolve fails', needsFfmpeg, () => {
+  const onTime = dissolved('fusao');
+  const late = dissolved('fusao-atrasada', { late: 1 });
+  withKitTransition('fusão', () => {
+    const out = prova(onTime);
+    assert.equal(byCheck(out).sync.status, 'passed', JSON.stringify(byCheck(out).sync));
+    assert.equal(byCheck(out).frames.status, 'passed', JSON.stringify(byCheck(out).frames));
+    const { sync } = byCheck(prova(late));
+    assert.deepEqual(sync.insercoes.map(({ cena, status }) => [cena, status]), [[1, 'no-tempo'], [2, 'atrasada'], [3, 'no-tempo'], [4, 'no-tempo']]);
+  });
+});
+
+test('a shot the framing file shows whole on a dark Kit background is held against its own picture, not a mostly dark one', needsFfmpeg, () => {
+  const fundo = '#05080F';
+  const dark = videoPlanejando({
+    duracao: SECONDS, palavras: SCRIPT, status: 'Construção', kit: { cores: { fundo, primaria: '#E8EEF6', destaque: '#E0522D', texto: '#E8EEF6' } },
+  });
+  const ativos = path.join(dark.video, 'ativos');
+  fs.mkdirSync(ativos, { recursive: true });
+  fs.mkdirSync(path.join(dark.video, 'revisao', 'v01'), { recursive: true });
+  const graphs = {
+    noite: 'color=c=black:s=1280x720,drawbox=x=560:y=280:w=160:h=160:c=0x203040:t=fill',
+    figura: 'color=c=0xC8C8C8:s=360x720,drawgrid=w=40:h=40:t=2:c=0x606060',
+    marte: 'testsrc2=s=1280x720',
+    sonda: 'smptebars=s=1280x720',
+  };
+  for (const [name, graph] of Object.entries(graphs)) ffmpeg('-f', 'lavfi', '-i', graph, '-frames:v', '1', path.join(ativos, `${name}.png`));
+  const names = Object.keys(graphs);
+  writePlano(dark.video, planoNarrado({
+    duracao: SECONDS,
+    palavras: SCRIPT,
+    cenas: names.map((name, index) => ({ ...shotsOf()[index], visual: name, ativo: `ativos/${name}.png` })),
+  }));
+  fs.mkdirSync(path.join(dark.video, 'construcao'), { recursive: true });
+  fs.writeFileSync(path.join(dark.video, 'construcao', 'enquadramento.json'), JSON.stringify({ cenas: { 2: { modo: 'inteiro' } } }));
+  ffmpeg('-f', 'lavfi', '-i', `color=c=0x${fundo.slice(1)}:s=1280x720`, '-i', path.join(ativos, 'figura.png'), '-filter_complex', '[0:v][1:v]overlay=(W-w)/2:0', '-frames:v', '1', path.join(ativos, 'figura-no-quadro.png'));
+  const relative = 'revisao/v01/inteira.mp4';
+  const timeline = ['noite', 'figura-no-quadro', 'marte', 'sonda'];
+  const inputs = timeline.flatMap((name) => ['-loop', '1', '-framerate', '30', '-t', String(SHOT_SECONDS), '-i', path.join(ativos, `${name}.png`)]);
+  const scaled = timeline.map((_, index) => `[${index}:v]scale=1280:720,setsar=1,format=yuv420p[v${index}]`).join(';');
+  ffmpeg(...inputs, '-i', path.join(dark.video, 'narracao', 'narracao.wav'), '-filter_complex', `${scaled};${timeline.map((_, index) => `[v${index}]`).join('')}concat=n=4:v=1:a=0[v]`,
+    '-map', '[v]', '-map', '4:a', '-c:v', 'libx264', '-r', '30', '-c:a', 'aac', '-t', String(SECONDS), path.join(dark.video, relative));
+  standIn('inteira', { whisper: SCRIPT, vosk: shifted(SCRIPT, 0.04) });
+  const { frames } = byCheck(prova(relative, { folder: dark.dir }));
+  assert.equal(frames.status, 'passed', frames.message);
+});
+
 test('a render whose insert appears late against its word fails on sync, naming the insert, the word and how late', needsFfmpeg, () => {
   const out = prova(render('atrasada', { timeline: [['a', 4], ['b', 2], ['c', 3], ['d', 3]] }));
   assert.deepEqual(failed(out), ['sync']);

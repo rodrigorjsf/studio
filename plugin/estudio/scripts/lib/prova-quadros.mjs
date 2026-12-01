@@ -1,7 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { FOLHA_DE_CONTATO, PLANO, QUADROS_DA_PROVA } from './layout.mjs';
+import { kitOfVideo } from './kit.mjs';
+import {
+  ENQUADRAMENTO, FOLHA_DE_CONTATO, PLANO, QUADROS_DA_PROVA,
+} from './layout.mjs';
 import { inconclusive, insideVideo } from './pacote.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
 import { roundMs } from './qc.mjs';
@@ -62,8 +65,34 @@ function extractFrame({ ffmpeg, renderFile, media, tempo, file }) {
 
 const lookSizeOf = (media) => ({ width: LOOK_WIDTH, height: Math.max(2, Math.round((LOOK_WIDTH * media.altura) / media.largura)) });
 
-function lookOf(ffmpeg, file, { width, height }) {
-  const graph = `scale=${width}:${height}:force_original_aspect_ratio=increase:flags=area,crop=${width}:${height},format=rgb24`;
+const MIDDLE_OF_SHOT = 0.5;
+const isPercentPair = (value) => Array.isArray(value) && value.length === 2 && value.every((part) => typeof part === 'number' && part >= 0 && part <= 100);
+const isColor = (value) => typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test(value);
+
+function framingGraph({ width, height }, framing, background) {
+  if (framing.modo === 'inteiro') {
+    return `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=area,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=0x${background.slice(1)}`;
+  }
+  const [x, y] = isPercentPair(framing.foco) ? framing.foco : [50, 50];
+  const [toX, toY] = isPercentPair(framing.ate) ? framing.ate : [x, y];
+  const kept = (from, to) => (from + (to - from) * MIDDLE_OF_SHOT) / 100;
+  return `scale=${width}:${height}:force_original_aspect_ratio=increase:flags=area,crop=${width}:${height}:(iw-ow)*${kept(x, toX)}:(ih-oh)*${kept(y, toY)}`;
+}
+
+function framingOf(dir) {
+  const kit = kitOfVideo(dir);
+  const background = isColor(kit?.cores?.fundo) ? kit.cores.fundo : '#000000';
+  const cenas = readJson(path.join(dir, ENQUADRAMENTO))?.cenas;
+  const shots = cenas && typeof cenas === 'object' && !Array.isArray(cenas) ? cenas : {};
+  return (scene) => {
+    const framing = shots[String(scene.cena)];
+    return { framing: framing && typeof framing === 'object' ? framing : {}, background };
+  };
+}
+
+function lookOf(ffmpeg, file, size, { framing, background } = { framing: {}, background: '#000000' }) {
+  const graph = `${framingGraph(size, framing, background)},format=rgb24`;
+  const { width, height } = size;
   const run = spawnSync(ffmpeg, ['-v', 'error', '-i', file, '-vf', graph, '-frames:v', '1', '-f', 'rawvideo', '-'], { maxBuffer: BUFFER_BYTES });
   return run.status === 0 && run.stdout.length === width * height * 3 ? run.stdout : null;
 }
@@ -76,28 +105,32 @@ function distance(left, right) {
 
 function shownPictureProblems({ ffmpeg, dir, media, folder, entries }) {
   const size = lookSizeOf(media);
-  const assetLooks = new Map();
-  const lookOfAsset = (ativo) => {
-    if (!assetLooks.has(ativo)) {
+  const framed = framingOf(dir);
+  const looks = new Map();
+  const lookOfShot = (scene) => {
+    const { ativo } = scene.detalhes;
+    const framing = framed(scene);
+    const key = JSON.stringify([ativo, framing]);
+    if (!looks.has(key)) {
       const file = isInsideVideo(ativo) && IMAGE_FILE.test(ativo) ? path.join(dir, ...ativo.split('/')) : null;
-      assetLooks.set(ativo, file && fs.existsSync(file) ? lookOf(ffmpeg, file, size) : null);
+      looks.set(key, file && fs.existsSync(file) ? lookOf(ffmpeg, file, size, framing) : null);
     }
-    return assetLooks.get(ativo);
+    return looks.get(key);
   };
-  const stills = entries.filter(({ scene }) => scene.detalhes.ativo && lookOfAsset(scene.detalhes.ativo));
-  const distinctAssets = [...new Set(stills.map(({ scene }) => scene.detalhes.ativo))];
+  const stills = entries.filter(({ scene }) => scene.detalhes.ativo && lookOfShot(scene));
+  const shotOfAsset = new Map();
+  stills.forEach(({ scene }) => { if (!shotOfAsset.has(scene.detalhes.ativo)) shotOfAsset.set(scene.detalhes.ativo, scene); });
   return stills.flatMap(({ scene, quadro }) => {
-    const own = lookOfAsset(scene.detalhes.ativo);
+    const own = lookOfShot(scene);
     const shown = lookOf(ffmpeg, path.join(folder, frameName(scene.cena)), size);
     if (!shown) return [];
     const ownDistance = distance(shown, own);
-    const rivals = distinctAssets
-      .filter((ativo) => ativo !== scene.detalhes.ativo && distance(own, lookOfAsset(ativo)) >= DISTINGUISHABLE_BY)
-      .map((ativo) => ({ ativo, shownDistance: distance(shown, lookOfAsset(ativo)) }));
+    const rivals = [...shotOfAsset.values()]
+      .filter((other) => other.detalhes.ativo !== scene.detalhes.ativo && distance(own, lookOfShot(other)) >= DISTINGUISHABLE_BY)
+      .map((other) => ({ owner: other, shownDistance: distance(shown, lookOfShot(other)) }));
     const closest = rivals.sort((first, second) => first.shownDistance - second.shownDistance)[0];
     if (!closest || ownDistance - closest.shownDistance <= SHOWS_ANOTHER_BY) return [];
-    const owner = stills.find((other) => other.scene.detalhes.ativo === closest.ativo).scene;
-    return [`${describe(quadro)} shows the picture of scene ${owner.cena} (${closest.ativo}), not its own (${scene.detalhes.ativo})`];
+    return [`${describe(quadro)} shows the picture of scene ${closest.owner.cena} (${closest.owner.detalhes.ativo}), not its own (${scene.detalhes.ativo})`];
   });
 }
 

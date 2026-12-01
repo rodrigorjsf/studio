@@ -5,6 +5,7 @@ import path from 'node:path';
 import { alignmentOps, tokensOf } from './alinhamento.mjs';
 import { isNumber } from './gatilho.mjs';
 import { transcriptProblem } from './ingest.mjs';
+import { kitOfVideo } from './kit.mjs';
 import { PALAVRAS, PLANO, SINCRONIA_DA_PROVA } from './layout.mjs';
 import { inconclusive } from './pacote.mjs';
 import { ONE_FRAME, START_WINDOW_AFTER_WORD } from './plano-narrado.mjs';
@@ -22,6 +23,18 @@ const CUT_SCORE = 0.1;
 const HEARD_SAMPLE_RATE = 16000;
 const SHOWN_PROBLEMS = 3;
 const BUFFER_BYTES = 256 * 1024 * 1024;
+const DISSOLVE_FPS = 30;
+const DISSOLVE_SIDE = 32;
+const DISSOLVE_SCORE = 0.05;
+
+const isDissolve = (transicao) => typeof transicao === 'string'
+  && transicao.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().startsWith('fus');
+
+function dissolveFramesOf(dir) {
+  const movimento = kitOfVideo(dir)?.movimento;
+  if (!isDissolve(movimento?.transicao) || !(movimento.entradaMs > 0)) return 0;
+  return Math.max(1, Math.round((movimento.entradaMs / 1000) * DISSOLVE_FPS));
+}
 
 const median = (values) => {
   const sorted = [...values].sort((first, second) => first - second);
@@ -58,6 +71,24 @@ function pictureCuts(ffmpeg, renderFile) {
   if (run.status !== 0) return null;
   return [...run.stdout.matchAll(/pts_time:(-?[\d.]+)\s+lavfi\.scene_score=([\d.]+)/g)]
     .map(([, time, score]) => ({ tempo: Number(time), pontuacao: Number(score) }));
+}
+
+function dissolveStarts(ffmpeg, renderFile, span) {
+  const run = spawnSync(ffmpeg, [
+    '-v', 'error', '-i', renderFile, '-an', '-vf', `fps=${DISSOLVE_FPS},scale=${DISSOLVE_SIDE}:${DISSOLVE_SIDE}:flags=area,format=gray`, '-f', 'rawvideo', '-',
+  ], { maxBuffer: BUFFER_BYTES });
+  if (run.status !== 0) return null;
+  const area = DISSOLVE_SIDE * DISSOLVE_SIDE;
+  const frames = Math.floor(run.stdout.length / area);
+  const change = Array.from({ length: Math.max(0, frames - span) }, (_, frame) => {
+    let total = 0;
+    for (let pixel = 0; pixel < area; pixel += 1) total += Math.abs(run.stdout[frame * area + pixel] - run.stdout[(frame + span) * area + pixel]);
+    return total / (area * 255);
+  });
+  return change
+    .map((pontuacao, frame) => ({ tempo: frame / DISSOLVE_FPS, pontuacao }))
+    .filter(({ pontuacao }, frame) => pontuacao > DISSOLVE_SCORE
+      && pontuacao >= (change[frame - 1] ?? 0) && pontuacao > (change[frame + 1] ?? 0));
 }
 
 function cutsAssigned(inserts, cuts) {
@@ -177,7 +208,8 @@ export function syncEntry({
   const playedWords = heard.words.map((word) => ({ ...word, s: word.s + audioStart, e: word.e + audioStart }));
   const offsets = clockOffsets(palavras, playedWords);
   if (!offsets) return inconclusive('sync', 'the transcripts are too long to compare word by word');
-  const cuts = pictureCuts(tools.ffmpeg, renderFile);
+  const span = dissolveFramesOf(dir);
+  const cuts = span > 0 ? dissolveStarts(tools.ffmpeg, renderFile, span) : pictureCuts(tools.ffmpeg, renderFile);
   if (!cuts) return inconclusive('sync', 'ffmpeg could not look for the changes of picture of the render');
   const insertsAfterStart = inserts.filter(({ inicio }) => inicio > 0);
   const appearances = cutsAssigned(insertsAfterStart, cuts);

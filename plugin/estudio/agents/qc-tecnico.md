@@ -64,8 +64,8 @@ The Prova watches and hears the render instead of trusting that it rendered; it 
 | `loudness` | the render is silent, or its integrated loudness is outside -30 to -9 LUFS |
 | `clipping` | the sound exceeds full scale: a sample peak or true peak above 0, or runs of samples flat at the peak |
 | `silence` | the render is silent for 3 s or more where the Master is not (in a Narrado Vídeo, where the Narração is not) |
-| `frames` | a Plano scene has no frame (the render ends before it) or its frame is blank; in a Narrado Vídeo also when the still a shot names (`ativo`) is not the picture the frame shows but another shot's |
-| `sync` | Narrado Vídeo only: an insert appears more than 0.3 s after the word that starts it ends, or before it is said, in the render's own picture; or the render's audio puts the words around an insert more than 0.5 s from the Narração's timings. The second instrument is Vosk, never the speech model that timed the Narração |
+| `frames` | a Plano scene has no frame (the render ends before it) or its frame is blank; in a Narrado Vídeo also when the still a shot names (`ativo`) is not the picture the frame shows but another shot's, each still placed as the Vídeo's `construcao/enquadramento.json` frames it (whole on the Kit's `fundo`, or the part it keeps) |
+| `sync` | Narrado Vídeo only: an insert appears more than 0.3 s after the word that starts it ends, or before it is said, in the render's own picture (when the Kit's `movimento.transicao` is a `fusão`, where its dissolve starts); or the render's audio puts the words around an insert more than 0.5 s from the Narração's timings. The second instrument is Vosk, never the speech model that timed the Narração |
 
 A check that could not run (no Python or speech model, no Vosk or its model, no ffmpeg, no Plano, no transcript of the Master or no word list of the Narração, no change of picture found near an insert) is `inconclusive`: report it as inconclusive, never as passed, and never as failed. `problemas` and `inconclusivos` are the words of the Prova: pass them on as they are.
 
