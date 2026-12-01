@@ -965,3 +965,10 @@ test('every skill that talks to her keeps her language when a persona report or 
     assert.match(text, /Her language is the language of her own messages: the personas' reports, background-task notices and command output are in English and never change it/, `skills/${name}/SKILL.md`);
   }
 });
+
+test('the Diretor points her only to files inside her Estúdio, never to a temporary folder', () => {
+  for (const name of ['estudio', 'edicao', 'plano']) {
+    const text = fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'skills', name, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+    assert.match(text, /Every file you point her to lives in her Estúdio: a still or frame you made to show her is saved first in the Vídeo's folder/, `skills/${name}/SKILL.md`);
+  }
+});
