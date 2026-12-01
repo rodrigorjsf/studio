@@ -247,3 +247,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | The Narrado long-form build: shot list on the Narração, 16:9 composition, pre-mixed audio, chunked render, Críticos against the Narração
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/plano-narrado.mjs`, `plugin/estudio/scripts/lib/audio-narrado.mjs`, `plugin/estudio/scripts/lib/render-narrado.mjs`, `plugin/estudio/scripts/lib/qc.mjs`, `plugin/estudio/template/src/_shared/narrado.tsx`, `tests/render-narrado.test.mjs`, `tests/narrado-composicao.test.mjs`, `tests/plano-narrado.test.mjs`.
+
+## [2026-11-30] update | The Prova of Narrado Vídeos: speech against the approved script, the Narração's own pauses, frames against the shot list, each insert against its word with Vosk
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/output-verification](concepts/output-verification.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/prova.mjs`, `plugin/estudio/scripts/lib/prova-fala.mjs`, `plugin/estudio/scripts/lib/prova-quadros.mjs`, `plugin/estudio/scripts/lib/prova-sincronia.mjs`, `plugin/estudio/scripts/transcrever-vosk.py`, `tests/prova-narrado.test.mjs`, `tests/transcrever-vosk.test.mjs`.

@@ -115,7 +115,7 @@ export function durationProblem(media, reference, source = 'the Master') {
   return `lasts ${roundMs(media.duracao)} s, ${source} ${roundMs(reference.duracao)} s (more than one frame apart)`;
 }
 
-const WORDING = {
+export const WORDING = {
   gravado: {
     source: 'the Master', loudnessAgainst: 'the Master', voice: 'her original audio', playedOnce: 'her voice must play once, as recorded', exception: ', where the Master does not',
   },
@@ -135,9 +135,11 @@ function narradoQcReference(dir) {
   };
 }
 
+export const masterFileOf = (dir, record) => (typeof record.master === 'string' ? path.join(dir, ...record.master.split('/')) : null);
+
 export function referenceOf(ffmpeg, ffprobe, dir, record, tipo) {
   if (tipo === 'narrado') return narradoQcReference(dir);
-  const masterFile = typeof record.master === 'string' ? path.join(dir, ...record.master.split('/')) : null;
+  const masterFile = masterFileOf(dir, record);
   const master = masterFile && measure(ffmpeg, ffprobe, masterFile);
   return master ? { reference: master, name: record.master } : { refusal: { reason: 'probe-failed', master: record.master ?? null } };
 }

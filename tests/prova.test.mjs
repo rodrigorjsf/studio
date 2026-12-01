@@ -262,7 +262,7 @@ test('a Vídeo with no Plano or no Master transcript leaves frames and speech in
   assert.equal(byCheck(mudaAlemDaPausa).silence.status, 'failed');
 });
 
-test('the Prova of a Narrado Vídeo measures what needs no Master and leaves its speech to the approved script', needs, () => {
+test('the Prova of a Narrado Vídeo with no approved script words and no Plano measures the audio and leaves frames, speech and sync inconclusive', needs, () => {
   const dir = canalAprovado();
   assert.equal(run('novo-video', dir, 'Minutos Finais', 'Pompeia').out.created, true);
   const video = path.join(dir, 'projetos', 'Minutos Finais', 'videos', 'Pompeia');
@@ -270,9 +270,10 @@ test('the Prova of a Narrado Vídeo measures what needs no Master and leaves its
   gravar(path.join(video, 'revisao', 'v01', 'narrado.mp4'));
   const out = run('prova', dir, 'Minutos Finais', 'Pompeia', 'revisao/v01/narrado.mp4', tools.ffmpeg, tools.ffprobe, python, modelos()).out;
   assert.deepEqual(out.checks.map((entry) => [entry.check, entry.status]), [
-    ['loudness', 'passed'], ['clipping', 'passed'], ['silence', 'passed'], ['frames', 'inconclusive'], ['speech', 'inconclusive'],
+    ['loudness', 'passed'], ['clipping', 'passed'], ['silence', 'passed'], ['frames', 'inconclusive'], ['speech', 'inconclusive'], ['sync', 'inconclusive'],
   ]);
   assert.match(byCheck(out).speech.message, /approved script/);
+  assert.match(byCheck(out).sync.message, /no insert/);
 });
 
 test('a render that is missing, outside the Vídeo, unreadable, or of an unknown Vídeo is refused with no Pacote written', needs, () => {

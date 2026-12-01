@@ -8,12 +8,12 @@ export const NARRADO_SCENES = ['arquivo', 'ia', 'cartao'];
 export const NARRADO_FPS = 30;
 export const ONE_FRAME = 1 / NARRADO_FPS + SAME_TIME;
 const SHOTS_PER_MINUTE_TOLERANCE = 0.2;
-const START_WINDOW_AFTER_WORD = 0.3;
+export const START_WINDOW_AFTER_WORD = 0.3;
 const MEDIA_SOURCES = [...MEDIA_CATALOGUE.fontes.map((source) => source.id), 'outra'];
 
 const round = (value, places = 2) => Math.round(value * 10 ** places) / 10 ** places;
 
-const isInsideVideo = (value) => typeof value === 'string' && value.trim() !== ''
+export const isInsideVideo = (value) => typeof value === 'string' && value.trim() !== ''
   && !value.startsWith('/') && !value.includes('\\') && !value.split('/').includes('..');
 
 export function narradoShotReference(dir) {
