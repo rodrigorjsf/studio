@@ -22,7 +22,7 @@ export function narradoShotReference(dir) {
   if (!isNumber(lock.duracaoSeg) || lock.duracaoSeg <= 0) return { reason: 'narracao-not-locked' };
   const palavras = readJson(videoPath(dir, PALAVRAS));
   if (!Array.isArray(palavras) || palavras.length === 0) return { reason: 'ingest-incomplete' };
-  return { palavras, duracao: lock.duracaoSeg };
+  return { palavras, duracao: lock.duracaoSeg, lock };
 }
 
 function sourceProblem(cena) {

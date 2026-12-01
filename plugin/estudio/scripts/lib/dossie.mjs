@@ -119,6 +119,14 @@ function factualSign(sentence, names) {
   return null;
 }
 
+export function claimlessSentences(sentences, claims) {
+  const claimTexts = claims.map((claim) => paddedWords(claim.frase));
+  const names = properNames(sentences);
+  return sentences
+    .map((frase) => ({ frase, indicio: factualSign(frase, names) }))
+    .filter(({ frase, indicio }) => indicio && !claimTexts.some((text) => text.includes(paddedWords(frase))));
+}
+
 function sizeReport(sentences, videoDir) {
   const palavras = sentences.reduce((sum, sentence) => sum + normalizedWords(sentence).length, 0);
   const { duracaoMin, palavrasPorMinuto } = kitOfVideo(videoDir)?.canal?.template ?? {};
@@ -156,11 +164,7 @@ function inspect(folder, projetoNome, videoNome) {
         problemas.push(problem('claim-not-in-script', 'the sentence the claim supports is not in the script', { afirmacao: claim.id }));
       }
     }
-    const claimTexts = data.afirmacoes.map((claim) => paddedWords(claim.frase));
-    const names = properNames(sentences);
-    frasesSemAfirmacao = sentences
-      .map((frase) => ({ frase, indicio: factualSign(frase, names) }))
-      .filter(({ frase, indicio }) => indicio && !claimTexts.some((text) => text.includes(paddedWords(frase))));
+    frasesSemAfirmacao = claimlessSentences(sentences, data.afirmacoes);
     for (const { frase, indicio } of frasesSemAfirmacao) {
       problemas.push(problem('claimless-factual-sentence', `looks factual (${indicio}) and has no claim: ${frase}`));
     }

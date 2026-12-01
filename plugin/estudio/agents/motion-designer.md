@@ -61,7 +61,7 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 
 ## A Narrado Vídeo: no composition to write
 
-When the Diretor says the Vídeo is Narrado, it has no Master: the Narração is the locked layer and the template's `NarradoLongo` composition draws the whole Vídeo from the Plano's shots, their files (`ativo`), the Kit and the Narração's words, so you write no composition and no `<slug>`. The Diretor has sourced each shot's file and mixed the audio (`construcao/audio.wav`). Render the key stills of `<versao>` as below with `NarradoLongo` in place of `<slug>` and `--props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}'`, then render the Vídeo in chunks, never in one piece:
+When the Diretor says the Vídeo is Narrado, it has no Master: the Narração is the locked layer and the template's `NarradoLongo` composition draws the whole Vídeo from the Plano's shots, their files (`ativo`), the Kit and the Narração's words, so you write no composition and no `<slug>`. When the Vídeo is a Short, the composition is `NarradoCurto` (9:16) and the render's name ends `9x16.mp4`: use the `composicao` that `partes-do-render` answers. The Diretor has sourced each shot's file and mixed the audio (`construcao/audio.wav`). Render the key stills of `<versao>` as below with `NarradoLongo` in place of `<slug>` and `--props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}'`, then render the Vídeo in chunks, never in one piece:
 
 1. Plan the chunks. It refuses when a shot has no file or no record in the Registro de licenças, or when the audio is not mixed: report `reason` and `cenas` word for word.
 

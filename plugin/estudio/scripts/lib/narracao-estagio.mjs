@@ -37,6 +37,8 @@ export function planOf(roteiroText) {
   }));
 }
 
+export const openedOnFirstWord = (words) => words.map((word, index) => (index === 0 ? { ...word, s: 0 } : word));
+
 export const scriptWordsOf = (trechos) => trechos.flatMap(({ id, texto }) => scriptWordsIn(texto).map((w) => ({ w, trecho: id })));
 
 export const lockOf = (dir) => {

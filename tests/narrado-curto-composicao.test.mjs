@@ -1,0 +1,101 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import path from 'node:path';
+import { cleanup } from './support/narrado.mjs';
+import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
+import { needsRender, pixelsNear, pngSize, remotionCli } from './support/tools.mjs';
+
+after(cleanup);
+
+const KIT_LOOK = {
+  cores: { fundo: '#0B1F3A', primaria: '#F5E6C8', destaque: '#E0522D' },
+  legendas: { cor: '#FFFFFF' },
+};
+const GREEN = '#20A060';
+const FRAME_RATE = 30;
+const FRAME = { width: 1080, height: 1920 };
+const TOP_BAND = { x: 0, y: 0, width: FRAME.width, height: 250 };
+const BOTTOM_BAND = { x: 0, y: 1500, width: FRAME.width, height: 420 };
+const FREE_AREA = { x: 0, y: 250, width: FRAME.width, height: 1250 };
+const LONG_TITLE = 'Em vinte e quatro de outubro do ano setenta e nove a manhã começou como qualquer outra na baía de Nápoles, e ninguém ainda sabia que a montanha acordaria antes do meio-dia, cobrindo de cinza as ruas, os mercados e as casas de uma cidade inteira.';
+const SHOTS = [
+  { tipo: 'cartao', inicio: 0, fim: 3, visual: 'cartão curto', texto: 'Dia 1', gatilho: { indice: 0, palavra: 'palavra0' } },
+  { tipo: 'cartao', inicio: 3, fim: 6, visual: 'cartão longo', texto: LONG_TITLE, gatilho: { indice: 6, palavra: 'palavra6' } },
+  { tipo: 'arquivo', inicio: 6, fim: 9, visual: 'foto verde', fonte: 'wikimedia-commons', busca: 'verde', ativo: 'ativos/verde.png', gatilho: { indice: 12, palavra: 'palavra12' } },
+];
+const INSIDE = { tolerance: 40 };
+
+const stills = {};
+
+async function still(estudio, label, frame, props = {}) {
+  const out = path.join(estudio, 'saida', `${label}.png`);
+  await promisify(execFile)(process.execPath, [
+    remotionCli, 'still', 'src/index.ts', 'NarradoCurto', out, '--log=error', `--frame=${frame}`,
+    `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null, ...props })}`,
+  ], { cwd: estudio, maxBuffer: 64 * 1024 * 1024 });
+  stills[label] = out;
+}
+
+before(async () => {
+  if (needsRender.skip) return;
+  const base = { duracao: 9, cenas: SHOTS, assets: { 'verde.png': GREEN } };
+  const { dir: estudio } = videoComRender({ ...base, kit: KIT_LOOK });
+  const { dir: top } = videoComRender({ ...base, kit: { ...KIT_LOOK, legendas: { cor: '#FFFFFF', posicao: 'superior' } } });
+  await Promise.all([
+    still(estudio, 'cartao-curto', 1.5 * FRAME_RATE),
+    still(estudio, 'cartao-longo', 4 * FRAME_RATE),
+    still(estudio, 'cartao-longo-no-fim', 6 * FRAME_RATE - 1),
+    still(estudio, 'cartao-longo-sem-legenda', 4 * FRAME_RATE, { legenda: [] }),
+    still(estudio, 'arquivo', 7 * FRAME_RATE),
+    still(top, 'legenda-no-topo', 7 * FRAME_RATE),
+  ]);
+});
+
+const inBand = (label, band, color) => pixelsNear(stills[label], color, { region: band, ...INSIDE });
+
+test('the Short composition is 9:16 whatever the Kit, drawn at the size the apps take', needsRender, () => {
+  assert.deepEqual(pngSize(stills['cartao-curto']), FRAME);
+});
+
+test('a card of a Short puts its title inside the Área livre, clear of the 250 px the app covers on top and the 420 px at the bottom', needsRender, () => {
+  assert.ok(inBand('cartao-curto', FREE_AREA, KIT_LOOK.cores.primaria) > 300, 'no title in the Área livre');
+  assert.equal(inBand('cartao-curto', TOP_BAND, KIT_LOOK.cores.primaria), 0);
+  assert.equal(inBand('cartao-curto', BOTTOM_BAND, KIT_LOOK.cores.primaria), 0);
+});
+
+test('a long title shrinks to fit the Área livre instead of running under the app, at the first and the last frame of its card', needsRender, () => {
+  for (const label of ['cartao-longo', 'cartao-longo-no-fim']) {
+    assert.ok(inBand(label, FREE_AREA, KIT_LOOK.cores.primaria) > 3000, `${label}: no title in the Área livre`);
+    assert.equal(inBand(label, TOP_BAND, KIT_LOOK.cores.primaria), 0, `${label}: title over the top of the app`);
+    assert.equal(inBand(label, BOTTOM_BAND, KIT_LOOK.cores.primaria), 0, `${label}: title over the bottom of the app`);
+  }
+});
+
+test('a card of a Short ends above the caption the Kit draws over it, whose place stays reserved when no word is spoken yet', needsRender, () => {
+  const captionBand = { x: 0, y: 1360, width: FRAME.width, height: 140 };
+  assert.ok(inBand('cartao-longo', { x: 0, y: 1380, width: FRAME.width, height: 100 }, '#FFFFFF') > 200, 'no caption over the card');
+  assert.equal(inBand('cartao-longo-sem-legenda', captionBand, KIT_LOOK.cores.primaria), 0);
+  assert.equal(inBand('cartao-longo-sem-legenda', captionBand, KIT_LOOK.cores.destaque), 0);
+});
+
+test('a card of a Short is still drawn with the Kit: its background and its accent bar', needsRender, () => {
+  assert.equal(pixelsNear(stills['cartao-curto'], KIT_LOOK.cores.fundo, { region: { x: 0, y: 0, width: 100, height: 100 } }), 100 * 100);
+  assert.ok(pixelsNear(stills['cartao-curto'], KIT_LOOK.cores.destaque) > 1500, 'no accent bar in the Kit accent color');
+});
+
+test('a shot of a Short fills the whole vertical frame with its file, text or not', needsRender, () => {
+  assert.equal(pixelsNear(stills.arquivo, GREEN, { region: TOP_BAND }), TOP_BAND.width * TOP_BAND.height);
+  assert.equal(pixelsNear(stills.arquivo, GREEN, { region: { x: 0, y: 1500, width: FRAME.width, height: 60 } }), FRAME.width * 60);
+});
+
+test('the Kit captions of a Short stay inside the Área livre, whether the Kit puts them at the bottom or at the top', needsRender, () => {
+  const white = KIT_LOOK.legendas.cor;
+  assert.ok(inBand('arquivo', FREE_AREA, white) > 200, 'no caption in the Área livre');
+  assert.equal(inBand('arquivo', TOP_BAND, white), 0);
+  assert.equal(inBand('arquivo', BOTTOM_BAND, white), 0);
+  assert.ok(inBand('legenda-no-topo', FREE_AREA, white) > 200, 'no caption in the Área livre');
+  assert.equal(inBand('legenda-no-topo', TOP_BAND, white), 0);
+  assert.equal(inBand('legenda-no-topo', BOTTOM_BAND, white), 0);
+});

@@ -117,7 +117,7 @@ test('a valid Estúdio reports each Projeto and Vídeo, what waits for the Criad
   // Nothing delivered with its dates recorded: no metrics yet.
   const semMetricas = { videos: 0, medias: null, porVideo: [] };
   const pre = {
-    briefing: 'completo', ingest: { transcricao: false, zonaDoRosto: false }, plano: 'ausente', quadros: 'ausentes', versao: null, aprovacoesAutomaticas: [], notion: semNotion,
+    briefing: 'completo', ingest: { transcricao: false, zonaDoRosto: false }, plano: 'ausente', quadros: 'ausentes', versao: null, videoLongo: null, aprovacoesAutomaticas: [], notion: semNotion,
   };
   assert.deepEqual(out.projetos, [
     {

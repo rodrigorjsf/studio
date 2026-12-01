@@ -89,12 +89,18 @@ case "$1" in
   *) exit 1 ;;
 esac`);
   let heardFiles = 0;
+  const hearing = (heard) => {
+    const file = path.join(root, `heard-${heardFiles += 1}.json`);
+    fs.writeFileSync(file, JSON.stringify(heard));
+    return { ESTUDIO_HEARD: file };
+  };
   return {
     align(dir, heard, { withPython = python } = {}) {
-      const file = path.join(root, `heard-${heardFiles += 1}.json`);
-      fs.writeFileSync(file, JSON.stringify(heard));
-      return runWithEnv({ ESTUDIO_HEARD: file }, 'alinhar-narracao', dir, PROJETO, VIDEO, withPython, path.join(root, 'modelos')).out;
+      return runWithEnv(hearing(heard), 'alinhar-narracao', dir, PROJETO, VIDEO, withPython, path.join(root, 'modelos')).out;
     },
+    python,
+    modelos: path.join(root, 'modelos'),
+    hearing,
     pythonWithoutModel,
     remove: () => fs.rmSync(root, { recursive: true, force: true }),
   };

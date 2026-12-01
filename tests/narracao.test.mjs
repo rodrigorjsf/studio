@@ -313,6 +313,15 @@ test('the lock records the word timings as the Palavras-gatilho and moves the V�
   assert.deepEqual(errorMessages(dir), []);
 });
 
+test('a Narração whose voice starts after a short lead-in is locked with its first word at 0, so the first shot can start on it', needsShell, () => {
+  const dir = narracaoMontada();
+  const leadIn = 0.3;
+  alinhar(dir, heardWords().map((word) => ({ ...word, s: Math.round((word.s + leadIn) * 1000) / 1000, e: Math.round((word.e + leadIn) * 1000) / 1000 })));
+  assert.equal(run('aprovar-narracao', dir, PROJETO, VIDEO).out.approved, true);
+  const timings = JSON.parse(fs.readFileSync(path.join(pastaDoVideo(dir), 'transcricao', 'palavras.json'), 'utf8'));
+  assert.deepEqual(timings.slice(0, 2), [{ w: 'A', s: 0, e: 0.45 }, { w: 'manhã', s: 0.5, e: 0.65 }]);
+});
+
 test('after the lock the Narração cannot be assembled, aligned, approved again or replaced, and stays byte for byte as approved', needsShell, () => {
   const dir = narracaoTravada();
   const approved = run('aprovar-narracao', dir, PROJETO, VIDEO).out;

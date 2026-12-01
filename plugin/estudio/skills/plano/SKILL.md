@@ -32,6 +32,8 @@ Run `estado` and find the Vídeo. Go on only when its `status` is `Planejamento`
 
 **A Narrado Vídeo** has no recording to ingest: it is ready for the Plano when its `status` is `Planejamento` and its Narração is locked (`ingest.transcricao` is `true`; `zonaDoRosto` stays `false` and means nothing for it). Its Plano is a **shot list** on the Narração: every shot starts on a word of it, and together the shots cover it from its first second to its last, at the channel template's shots per minute, archive first and AI second. The Roteirista and the Diretor de arte follow their "Narrado Vídeo" sections; the Quadros are stills of the long composition, not of a recording. The cost in dollars (`custoEstimado`) is shown at the Gate, and Nível 2 approves it at the cost Gate (step 4).
 
+**A Short** (`videoLongo` in `estado` names its long Vídeo) is a Narrado Vídeo of its own: it is ready for the Plano when its Narração is locked, which `novo-curto` does at once, or `montar-curto` after the hook line of a Short that has one (see the [novo-video skill](../novo-video/SKILL.md), "Shorts"). Its shot list covers its own 45 to 60 seconds, from word 0, with the files `novo-curto` copied (`ativos`) and new ones where the stretch needs them. It is drawn vertical, 9:16, by the `NarradoCurto` composition: text sits inside the Área livre (250 px at the top and 420 px at the bottom stay clear for the apps), a card's title shrinks to fit it, and a picture fills the whole frame. The Quadros are stills of `NarradoCurto`.
+
 ## 2. The Plano is drafted
 
 Hand the Vídeo to the **Roteirista-estrategista** (the `roteirista-estrategista` agent). Tell her in one sentence that the studio is writing the edit plan. Give it, in its prompt, every path absolute and quoted:

@@ -18,6 +18,7 @@ import { mixarAudio } from './lib/audio-narrado.mjs';
 import { aprovarAutomatico } from './lib/autonomia.mjs';
 import { caderno } from './lib/caderno.mjs';
 import { criar } from './lib/criar.mjs';
+import { montarCurto, novoCurto } from './lib/curto.mjs';
 import {
   aprovarCreditos, aprovarHiggsedit, gastarCreditos, gastarHiggsedit,
 } from './lib/creditos.mjs';
@@ -62,6 +63,8 @@ const COMMANDS = {
   'editar-kit': { run: editarKit, args: ['"<projeto>"', "'<json>'"] },
   'atualizar-kit-video': { run: atualizarKitVideo, args: ['"<projeto>"', '"<vídeo>"'] },
   'novo-video': { run: novoVideo, args: ['"<projeto>"', '"<vídeo>"'], optional: ['"<gravação>"'] },
+  'novo-curto': { run: novoCurto, args: ['"<projeto>"', '"<vídeo longo>"', '"<curto>"', "'<json>'"] },
+  'montar-curto': { run: montarCurto, args: ['"<projeto>"', '"<curto>"', '"<python>"', '"<modelos>"'] },
   'registrar-video': { run: registrarVideo, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'zona-do-rosto': { run: zonaDoRosto, args: ['"<projeto>"', '"<vídeo>"'] },
   plano: { run: plano, args: ['"<projeto>"', '"<vídeo>"'] },
