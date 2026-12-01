@@ -16,7 +16,7 @@ import {
   APROVACOES_AUTOMATICAS, CADERNO, DECISAO, KIT, MARKER, PALAVRAS, PERFIL, PLANO, PROJETO_DOC, PROJETOS, REVISAO, SCHEMA_VERSION, VIDEO_DOC, VIDEO_KIT, VIDEOS, ZONA_DO_ROSTO,
 } from './layout.mjs';
 import { HISTORY_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD } from './registro.mjs';
-import { isIsoDate, isNonNegativeNumber, wholeCount } from './valores.mjs';
+import { isIsoDate, isLine, isNonNegativeNumber, wholeCount } from './valores.mjs';
 
 // Files an OS or Claude drops into any folder; they do not make a folder "not empty".
 const IGNORABLE = new Set(['Thumbs.db', 'desktop.ini']);
@@ -77,6 +77,7 @@ const VIDEO_RECORD = [
   ['iniciadoEm', isIsoDate, 'must be a date (ISO)'],
   ['entregueEm', isIsoDate, 'must be a date (ISO)'],
   ['arquivadoEm', isIsoDate, 'must be a date (ISO)'],
+  ['videoLongo', isLine, 'must be the name of the long Vídeo, in one line'],
   ...PUBLICATION_RECORD,
   ...PERFORMANCE_RECORD,
   ...HISTORY_RECORD,
@@ -240,7 +241,7 @@ export function estado(folder) {
     const videos = subfolders(path.join(dir, VIDEOS)).map((videoName) => {
       const doc = path.join(dir, VIDEOS, videoName, VIDEO_DOC);
       const video = {
-        id: nfc(videoName), status: null, rodada: null, nivel: null, briefing: 'completo',
+        id: nfc(videoName), status: null, videoLongo: null, rodada: null, nivel: null, briefing: 'completo',
         ingest: { transcricao: false, zonaDoRosto: false }, plano: 'ausente', quadros: 'ausentes', versao: null,
         aprovacoesAutomaticas: [], notion: notion(path.join(dir, VIDEOS, videoName)), waitingForCriadora: false,
       };
@@ -308,6 +309,7 @@ export function estado(folder) {
       if (video.status === 'Publicado' && (data.url == null || data.publicadoEm == null)) {
         fail(doc, 'a Publicado Vídeo needs its url and publicadoEm');
       }
+      if (isLine(data.videoLongo)) video.videoLongo = nfc(data.videoLongo);
       const numbers = measurement(video, data);
       if (numbers) measured.push(numbers);
       return video;

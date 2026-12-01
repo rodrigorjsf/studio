@@ -7,7 +7,7 @@ import {VerticalLegendas} from './estilos/VerticalLegendas';
 import {VerticalPrint} from './estilos/VerticalPrint';
 import {calculateKitMetadata, DIMENSIONS, KitProps} from './_shared/kit';
 import {calculateEdicaoMetadata, EdicaoWithCaptions, EDICAO_FPS, EdicaoWithCaptionsProps} from './_shared/edicao';
-import {calculateNarradoMetadata, Narrado, NARRADO_FPS, NarradoProps} from './_shared/narrado';
+import {calculateNarradoCurtoMetadata, calculateNarradoMetadata, Narrado, NARRADO_FPS, NarradoProps} from './_shared/narrado';
 import {PreviaDoKit} from './kit/PreviaDoKit';
 import {calculateQuadroDeEstiloMetadata, QUADRO_DE_ESTILO_FPS, QuadroDeEstilo, QuadroDeEstiloProps} from './quadro/QuadroDeEstilo';
 
@@ -54,6 +54,15 @@ export const RemotionRoot: React.FC = () => (
         durationInFrames={NARRADO_FPS}
         defaultProps={{projeto: '', formato: null, video: ''} satisfies NarradoProps}
         calculateMetadata={calculateNarradoMetadata}
+      />
+      <Composition
+        id="NarradoCurto"
+        component={Narrado}
+        {...DIMENSIONS['9:16']}
+        fps={NARRADO_FPS}
+        durationInFrames={NARRADO_FPS}
+        defaultProps={{projeto: '', formato: null, video: ''} satisfies NarradoProps}
+        calculateMetadata={calculateNarradoCurtoMetadata}
       />
     </Folder>
 

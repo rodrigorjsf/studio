@@ -35,9 +35,10 @@ export function kitGaps(value, where = '') {
 // The Vídeo document: its frontmatter is the Vídeo's record (Status, Nível, cost and the
 // metric counters), its pt-BR body the short briefing she answers.
 // `rodada` is the current Rodada and so also counts the Rodadas; null until the first review.
-function videoDocument(nome, { status, original, sections }, iniciadoEm) {
+function videoDocument(nome, { status, original, sections, videoLongo = null }, iniciadoEm) {
   const record = {
     status,
+    ...(videoLongo === null ? {} : { videoLongo }),
     nivel: null,
     rodada: null,
     gate: null,
@@ -60,13 +61,20 @@ function videoDocument(nome, { status, original, sections }, iniciadoEm) {
   return writeDocument(record, `# ${nome}\n\n${body}`);
 }
 
+export function createNarradoVideo(projetoDir, video, { status, videoLongo = null }) {
+  const dir = path.join(projetoDir, VIDEOS, video);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, VIDEO_DOC), videoDocument(video, {
+    status, original: null, sections: [], videoLongo,
+  }, new Date().toISOString()));
+  return dir;
+}
+
 function novoVideoNarrado(projeto, projetoDir, videoNome, recording) {
   if (recording !== undefined) return { created: false, reason: 'narrado-has-no-recording', projeto: projeto.id };
   const video = nfc(videoNome);
   if (projeto.videos.some((v) => v.id === video)) return { created: false, reason: 'already-exists', projeto: projeto.id, video };
-  const dir = path.join(projetoDir, VIDEOS, video);
-  fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, VIDEO_DOC), videoDocument(video, { status: 'Ideia', original: null, sections: [] }, new Date().toISOString()));
+  createNarradoVideo(projetoDir, video, { status: 'Ideia' });
   return { created: true, projeto: projeto.id, video, tipo: 'narrado', status: 'Ideia', path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}` };
 }
 

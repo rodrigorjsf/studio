@@ -14,9 +14,12 @@ import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { plano } from './plano.mjs';
 import { works } from './programa.mjs';
 import { roundMs } from './qc.mjs';
-import { isObject, parseSingleInput, readJson } from './valores.mjs';
+import {
+  isLine, isObject, parseSingleInput, readJson,
+} from './valores.mjs';
 
 export const COMPOSITION = 'NarradoLongo';
+export const SHORT_COMPOSITION = 'NarradoCurto';
 export const FRAMES_PER_PART = 9000;
 const FRAME_TOLERANCE = 0.001;
 const AUDIO_BITRATE = '384k';
@@ -28,11 +31,12 @@ const SHOT_KINDS_WITH_FILE = ['arquivo', 'ia'];
 
 const partName = (number, digits) => `parte-${String(number).padStart(digits, '0')}.mp4`;
 const framesOf = (seconds) => Math.round(seconds * NARRADO_FPS);
+const compositionOf = (record) => (isLine(record.videoLongo) ? SHORT_COMPOSITION : COMPOSITION);
 
 function buildContext(folder, projetoNome, videoNome) {
   const stage = narradoBuildStage(folder, projetoNome, videoNome);
   if (stage.refusal) return { refusal: stage.refusal };
-  const { projeto, video, dir } = stage;
+  const { projeto, video, dir, record } = stage;
   const refuse = (reason, extra = {}) => ({ refusal: { reason, projeto, video, ...extra } });
   const checked = plano(folder, projetoNome, videoNome);
   if (!checked.checked) return refuse(checked.reason);
@@ -43,7 +47,7 @@ function buildContext(folder, projetoNome, videoNome) {
   const mixProblem = mixedAudioProblem(dir, lock);
   if (mixProblem) return refuse(mixProblem);
   return {
-    projeto, video, dir, document, lock, folder, projetoNome,
+    projeto, video, dir, document, lock, folder, projetoNome, composition: compositionOf(record),
   };
 }
 
@@ -60,8 +64,10 @@ function assetProblems({ dir, document, video, folder, projetoNome }) {
       return;
     }
     if (cena.tipo !== 'arquivo') return;
-    const recorded = registro.entradas?.find((entry) => nfc(entry.arquivo) === nfc(`videos/${video}/${cena.ativo}`));
-    if (!recorded || recorded.hash !== sha256Of(file)) unrecorded.push(shot);
+    const hash = sha256Of(file);
+    const recorded = registro.entradas?.find((entry) => entry.hash === hash
+      && (nfc(entry.arquivo) === nfc(`videos/${video}/${cena.ativo}`) || entry.colocacoes.some((place) => nfc(place.video) === nfc(video))));
+    if (!recorded) unrecorded.push(shot);
   });
   return { missing, unrecorded };
 }
@@ -89,7 +95,7 @@ function framesPerPartOf(requestText) {
 export function partesDoRender(folder, projetoNome, videoNome, requestText) {
   const context = buildContext(folder, projetoNome, videoNome);
   if (context.refusal) return { planned: false, ...context.refusal };
-  const { projeto, video, dir, lock } = context;
+  const { projeto, video, dir, lock, composition } = context;
   const { framesPerPart, refusal } = framesPerPartOf(requestText);
   if (refusal) return { planned: false, projeto, video, ...refusal };
   const assets = assetProblems(context);
@@ -103,7 +109,7 @@ export function partesDoRender(folder, projetoNome, videoNome, requestText) {
   fs.readdirSync(folderOfParts).filter((name) => name.endsWith('.mp4')).forEach((name) => fs.rmSync(path.join(folderOfParts, name)));
   fs.writeFileSync(videoPath(dir, PARTES_PLANO), `${JSON.stringify({
     schemaVersion: 1,
-    composicao: COMPOSITION,
+    composicao: composition,
     fps: NARRADO_FPS,
     quadros: totalFrames,
     quadrosPorParte: framesPerPart,
@@ -115,7 +121,7 @@ export function partesDoRender(folder, projetoNome, videoNome, requestText) {
     planned: true,
     projeto,
     video,
-    composicao: COMPOSITION,
+    composicao: composition,
     fps: NARRADO_FPS,
     quadros: totalFrames,
     pasta: PARTES_DO_RENDER,

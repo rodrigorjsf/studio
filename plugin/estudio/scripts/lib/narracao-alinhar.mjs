@@ -89,6 +89,12 @@ function alignmentOver(scriptWords, ops, errors, duration) {
   };
 }
 
+export function alignScript(scriptWords, heardWords, duration) {
+  const reference = tokensOf(scriptWords.map(({ w }) => ({ w, s: 0, e: 0 })));
+  const ops = alignmentOps(reference, tokensOf(heardWords));
+  return ops ? alignmentOver(scriptWords, ops, speechErrors(ops, reference.length), duration) : null;
+}
+
 export function alinharNarracao(folder, projetoNome, videoNome, python, modelos) {
   const {
     refusal, projeto, video, dir, trechos,
@@ -102,11 +108,8 @@ export function alinharNarracao(folder, projetoNome, videoNome, python, modelos)
   });
   if (heard.reason) return refuse(heard.reason, { message: heard.message });
 
-  const scriptWords = scriptWordsOf(trechos);
-  const reference = tokensOf(scriptWords.map(({ w }) => ({ w, s: 0, e: 0 })));
-  const ops = alignmentOps(reference, tokensOf(heard.words));
-  if (!ops) return refuse('too-long');
-  const alignment = alignmentOver(scriptWords, ops, speechErrors(ops, reference.length), readJson(videoPath(dir, NARRACAO_MAPA)).duracaoSeg);
+  const alignment = alignScript(scriptWordsOf(trechos), heard.words, readJson(videoPath(dir, NARRACAO_MAPA)).duracaoSeg);
+  if (!alignment) return refuse('too-long');
   fs.writeFileSync(videoPath(dir, NARRACAO_ALINHAMENTO), `${JSON.stringify({
     schemaVersion: 1,
     alinhadoEm: nowOf().toISOString(),

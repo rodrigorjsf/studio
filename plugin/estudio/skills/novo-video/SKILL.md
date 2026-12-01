@@ -217,6 +217,40 @@ After the lock nothing changes the Narração: `montar-narracao`, `alinhar-narra
 
 **With Autonomia alta** this Gate is not hers: skip the listening stop and, once the alignment is `pronto`, run `aprovar-automatico "." "<projeto>" "<nome do vídeo>" "narracao"`. It records the approval in `aprovacoes-automaticas.json` and counts it, and you tell her in one line that you approved it for her and where `narracao.wav` is, so she can still listen. With any other Autonomia she listens first.
 
+### Shorts: three linked Vídeos from one long Vídeo
+
+Each topic yields the long Vídeo and three **Shorts**. A Short is a Vídeo of its own (its own Status, Pacote de provas and history row) that names the long one (`videoLongo`), reuses a stretch of the long Narração and is built vertical, 9:16, never cropped from the 16:9 render. It exists once the long Narração is locked, and it starts at `Planejamento`. You choose the stretch: from the long Vídeo's `transcricao/palavras.json`, pick the word it starts on and the word it ends on (each as its index and the word, like a Palavra-gatilho), so that the stretch lasts 45 to 60 seconds, begins on a hook of its own and stands on its own.
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" novo-curto "." "<projeto>" "<nome do vídeo longo>" "<nome do curto>" '{"inicio": {"indice": 120, "palavra": "…"}, "fim": {"indice": 260, "palavra": "…"}}'
+```
+
+| Result | What to do |
+|---|---|
+| `created: true`, `narracao: "travada"` | The Short exists at `Planejamento` with its own locked Narração (the stretch cut from the long one, with its words timed from 0) and its own copy of the long Vídeo's Kit. `ativos` lists the files of the long Plano's shots over the stretch that were copied into the Short's folder (`registrado: true` when the asset's licence now also lists the Short, so its credit follows). The Plano of the Short is the [plano skill](../plano/SKILL.md)'s, with the shots on the Short's own clock. Tell her in one line. |
+| `created: true`, `narracao: "aguardando-gancho"` | The stretch was given with a `gancho`: see "The hook line" below. |
+| `reason: "stretch-outside-narracao"` | A word index is not in the Narração, the stretch runs backwards, or a word is not the one at that index (`message`). Read the words again. |
+| `reason: "stretch-length"` | The stretch lasts less than 45 or more than 60 seconds (`duracaoSeg`, `message`). Choose another end. With a `gancho`, the stretch lasts 35 to 60 seconds. |
+| `reason: "narracao-not-locked"`, `"narracao-changed"` | The long Narração is not locked yet, or its file changed after the lock. |
+| `reason: "shorts-limit"` | The topic has its three Shorts already (`curtos`). An `Arquivado` Short frees its place. |
+| `reason: "not-long-video"`, `"not-narrado"`, `"already-exists"`, `"invalid-name"`, `"invalid-request"`, `"unknown-video"` | A Short is made from a long Vídeo of a Narrado Projeto, under a new valid name, from the request above. |
+
+**The hook line.** A stretch that does not stand alone gets one extra narrated line before it: add `"gancho": "<one line, at most 200 characters>"` to the request. A line that looks factual (a number, a quote, a name) must restate a sentence of the long Vídeo's Dossiê, or the command refuses it with `reason: "gancho-claimless"` (`frases`); the **Verificador de fatos** then judges it like any line of the script (ADR 0011). The Short is created at `Planejamento` with `narracao: "aguardando-gancho"`, and the answer gives `gancho.texto`, the `voz` of the long Narração, and the folder and file to narrate into. Narrate the line with the server's `narrate` into `gancho.pasta` as `gancho.nomeDoArquivo`, record the call with `gastar-custo` (category `voz`), then join and lock:
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" montar-curto "." "<projeto>" "<nome do curto>" "<python>" "<modelos>"
+```
+
+| Result | What to do |
+|---|---|
+| `assembled: true` | The hook line and the stretch are one locked Narração of `duracaoSeg` (`ganchoSeg` of it the hook), with every word timed. The Plano can start. |
+| `reason: "gancho-not-narrated"` | The file is not there yet: narrate it (`texto`, `arquivo`, `voz`). |
+| `reason: "gancho-too-long"`, `"short-length"` | The hook lasts more than 10 seconds, or hook and stretch together are not 45 to 60 seconds: narrate a shorter line or choose another stretch. |
+| `reason: "not-ready"`, `"speech-model-missing"`, `"transcription-failed"` | The model heard other words than the line (`problemas`), or could not run: as in the Narração's alignment above. |
+| `reason: "narracao-locked"`, `"not-curto"`, `"narracao-changed"` | The Short is locked already, the Vídeo is not a Short, or the long Narração changed. |
+
+Until the hook line is joined, `plano` on the Short answers `no-plano` or `narracao-not-locked`; do not start its Plano.
+
 ### Free-licence media, the Registro de licenças and the music folder
 
 Every third-party image, footage, map, sound effect or music track a Narrado Vídeo uses is recorded in the Projeto's **Registro de licenças** (`licencas.json`, beside `projeto.md`) before the Vídeo uses it, so the credits of its description are generated and any claim about an asset can be answered. Free-licence and archive sources come first. An AI image is for a scene no record shows, and that stage is not part of this skill yet.

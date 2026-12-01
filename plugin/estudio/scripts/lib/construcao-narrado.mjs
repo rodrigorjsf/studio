@@ -11,5 +11,5 @@ export function narradoBuildStage(folder, projetoNome, videoNome) {
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return { refusal };
   if (!BUILDING.has(nfc(record.status ?? ''))) return refuse('not-building', { status: record.status ?? null });
-  return { projeto, video, dir };
+  return { projeto, video, dir, record };
 }

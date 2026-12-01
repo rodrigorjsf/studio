@@ -35,7 +35,7 @@ Run `estado` and find the Vídeo: its `status`, `rodada` and `versao` (`{nome, d
 
 ### A Narrado Vídeo is built on its Narração
 
-A Narrado Vídeo (`tipo: "narrado"` in `estado`) has no Master and no recording: the locked Narração (`narracao/narracao.wav`) takes the Master's place, and the template's `NarradoLongo` composition draws the whole Vídeo from the Plano's shots. Steps 2 to 5 hold with these changes, and the Plano is `aprovado` with its Quadros `aprovados` as for any Vídeo:
+A Narrado Vídeo (`tipo: "narrado"` in `estado`) has no Master and no recording: the locked Narração (`narracao/narracao.wav`) takes the Master's place, and the template's `NarradoLongo` composition draws the whole Vídeo from the Plano's shots. A Short (`videoLongo` in `estado`) is such a Vídeo too, over its own locked Narração, drawn by `NarradoCurto` in 9:16: use the `composicao` that `partes-do-render` answers wherever this step names `NarradoLongo`, and `9x16` in place of `16x9` in the render's name. Steps 2 to 5 hold with these changes, and the Plano is `aprovado` with its Quadros `aprovados` as for any Vídeo:
 
 1. **Source every shot, once the Plano is approved and before the first version.** Go through `cenas` of `plano.json`:
    - `arquivo`: find the file in the sources `fontes-de-midia.json` names for it, save it in `ativos/` and record it in the Registro de licenças with the placement `{"video": "<nome do vídeo>", "onde": "cena <N>"}`, as the [novo-video skill](../novo-video/SKILL.md) ("Free-licence media") says. A shot no source can show goes back to the Roteirista as an `ia` shot, which is a new Plano Gate;

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { nfc, subfolders } from './estado.mjs';
 import { PROJETOS, VIDEOS, VIDEO_DOC } from './layout.mjs';
 import { PERFORMANCE_RECORD } from './registro.mjs';
-import { isHttpUrl, isIsoDate, isObject, parseJson } from './valores.mjs';
+import { isHttpUrl, isIsoDate, isLine, isObject, parseJson } from './valores.mjs';
 import {
   findProjetoVideos, findVideo, readVideoRecord, updateVideoRecord,
 } from './video.mjs';
@@ -95,6 +95,7 @@ export function historico(folder, projetoNome) {
       video,
       iniciadoEm: record.iniciadoEm,
       status: statusOf(record),
+      videoLongo: isLine(record.videoLongo) ? nfc(record.videoLongo) : null,
       tema: record.tema ?? null,
       foco: record.foco ?? null,
       fontes: record.fontes ?? [],
