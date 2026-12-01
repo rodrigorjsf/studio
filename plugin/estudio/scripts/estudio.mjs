@@ -25,7 +25,9 @@ import { aprovarCusto, custo, gastarCusto } from './lib/custo.mjs';
 import { concluirDissecacao, dissecar } from './lib/dissecar.mjs';
 import { aprovarRoteiro, dossie } from './lib/dossie.mjs';
 import { entregar } from './lib/entrega.mjs';
+import { folhaDePublicacao } from './lib/folha-de-publicacao.mjs';
 import { folhaDoFlow, ingerirFlow } from './lib/flow.mjs';
+import { miniatura } from './lib/miniatura.mjs';
 import { estado } from './lib/estado.mjs';
 import { atualizarKitVideo, editarKit } from './lib/editar.mjs';
 import { blocoDeCreditos, registrarLicenca } from './lib/licencas.mjs';
@@ -77,6 +79,8 @@ const COMMANDS = {
   caderno: { run: caderno, args: ["'<json>'"] },
   'rascunho-issue': { run: rascunhoIssue, args: ["'<json>'"] },
   'texto-do-post': { run: textoDoPost, args: ['"<projeto>"', '"<vídeo>"'] },
+  'folha-de-publicacao': { run: folhaDePublicacao, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  miniatura: { run: miniatura, args: ['"<projeto>"', '"<vídeo>"', "'<json>'", '"<ffmpeg>"', '"<ffprobe>"'] },
   'revisar-texto': { run: revisarTexto, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   arquivar: { run: arquivar, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   publicar: { run: publicar, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },

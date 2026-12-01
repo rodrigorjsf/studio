@@ -1,0 +1,237 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { sha256Of } from '../../mcp/file-hash.mjs';
+import { readInput } from './creditos.mjs';
+import { nfc } from './estado.mjs';
+import {
+  AUDIO_MIXADO_REGISTRO, DOSSIE, ENTREGA, FOLHA_DE_PUBLICACAO, FOLHA_DE_PUBLICACAO_PEDIDO, MINIATURA_MAXIMO_BYTES,
+  MINIATURAS_POR_VIDEO, PALAVRAS, PLANO, ROTEIRO, miniaturaDoEntrega,
+} from './layout.mjs';
+import { blocoDeCreditos, openProjeto } from './licencas.mjs';
+import { lockOf, videoPath } from './narracao-estagio.mjs';
+import { beatsOf } from './roteiro.mjs';
+import {
+  isLine, isObject, isText, normalizedWords, readJson,
+} from './valores.mjs';
+import { findVideo, readVideoRecord } from './video.mjs';
+
+const REQUEST_FIELDS = ['titulos', 'resumo'];
+const TITLE_COUNT = 3;
+const TITLE_MAX_CHARACTERS = 100;
+const DESCRIPTION_MAX_CHARACTERS = 5000;
+const CHAPTER_MIN_SECONDS = 10;
+const CHAPTER_MIN_COUNT = 3;
+const SOURCE_FIELDS = ['url', 'titulo', 'editora', 'data'];
+const ANGLE_BRACKET = /[<>]/;
+
+const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true;
+const lengthOf = (text) => [...text].length;
+
+function requestProblem({ titulos, resumo }) {
+  if (!Array.isArray(titulos) || titulos.length !== TITLE_COUNT || !titulos.every(isLine)) return `titulos must be ${TITLE_COUNT} titles, each in one line`;
+  const tooLong = titulos.findIndex((title) => lengthOf(title) > TITLE_MAX_CHARACTERS);
+  if (tooLong !== -1) return `titulos[${tooLong}] has more than ${TITLE_MAX_CHARACTERS} characters, which YouTube does not accept`;
+  if (new Set(titulos.map((title) => normalizedWords(title).join(' '))).size !== TITLE_COUNT) return `the ${TITLE_COUNT} titles must differ from each other`;
+  return isText(resumo) ? null : 'resumo must be the summary that opens the description';
+}
+
+const completeSource = (source) => isObject(source) && SOURCE_FIELDS.every((field) => isLine(source[field]));
+
+function sourcesOf(dir) {
+  const file = videoPath(dir, DOSSIE);
+  if (!isFile(file)) return { reason: 'no-dossie' };
+  const dossie = readJson(file);
+  if (!isObject(dossie) || !Array.isArray(dossie.afirmacoes)) return { reason: 'invalid-dossie' };
+  const claims = dossie.afirmacoes.filter(isObject);
+  const incomplete = claims.filter((claim) => !Array.isArray(claim.fontes) || claim.fontes.length === 0 || !claim.fontes.every(completeSource));
+  if (incomplete.length > 0) return { reason: 'missing-source', extra: { afirmacoes: incomplete.map((claim) => claim.id ?? null) } };
+  const listed = new Map();
+  for (const source of claims.flatMap((claim) => claim.fontes)) {
+    if (!listed.has(source.url.trim())) listed.set(source.url.trim(), source);
+  }
+  return listed.size === 0 ? { reason: 'no-sources' } : { fontes: [...listed.values()] };
+}
+
+const sourceLine = ({
+  titulo, editora, data, url,
+}) => `- ${titulo} (${editora}, ${data}) ${url.trim()}`;
+
+function creditGaps({ dir, video, entradas }, plano) {
+  const used = entradas.filter((entry) => entry.colocacoes.some((place) => nfc(place.video) === video));
+  const blank = used.filter((entry) => !isLine(entry.credito)).map((entry) => entry.id);
+  const unrecorded = (Array.isArray(plano?.cenas) ? plano.cenas : []).flatMap((cena, index) => {
+    if (cena?.tipo !== 'arquivo') return [];
+    const file = typeof cena.ativo === 'string' ? videoPath(dir, cena.ativo) : null;
+    const recorded = file && isFile(file) && entradas.some((entry) => nfc(entry.arquivo) === nfc(`videos/${video}/${cena.ativo}`) && entry.hash === sha256Of(file));
+    return recorded ? [] : [{ cena: index + 1, ativo: cena.ativo ?? null }];
+  });
+  const music = readJson(videoPath(dir, AUDIO_MIXADO_REGISTRO))?.musica;
+  const unplacedMusic = music && !used.some((entry) => entry.id === music.id) ? music.id : null;
+  return {
+    entradas: blank, ativos: unrecorded, musica: unplacedMusic, missing: blank.length > 0 || unrecorded.length > 0 || unplacedMusic !== null,
+  };
+}
+
+const clock = (seconds) => {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = String(seconds % 60).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
+};
+
+function chaptersOf(dir, duration) {
+  const words = readJson(videoPath(dir, PALAVRAS));
+  const script = fs.readFileSync(videoPath(dir, ROTEIRO), 'utf8');
+  if (!Array.isArray(words)) return { aviso: 'chapters: the locked Narração has no word timings to place them' };
+  const beats = beatsOf(script).filter((beat, index, all) => beat.indice < words.length && all[index + 1]?.indice !== beat.indice);
+  if (beats.length === 0 || beats[0].indice !== 0) return { aviso: 'chapters: the first chapter must start at 0:00, so a "#" heading must come before the first narrated line' };
+  const starts = beats.map((beat, index) => ({ titulo: beat.titulo, segundos: index === 0 ? 0 : Math.floor(words[beat.indice].s) }));
+  const kept = [];
+  starts.forEach((beat, index) => {
+    const end = starts[index + 1]?.segundos ?? Math.floor(duration);
+    if (kept.length === 0 || end - beat.segundos >= CHAPTER_MIN_SECONDS) kept.push(beat);
+  });
+  while (kept.length > 1 && kept[1].segundos - kept[0].segundos < CHAPTER_MIN_SECONDS) kept.splice(1, 1);
+  if (kept.length < CHAPTER_MIN_COUNT) {
+    return { aviso: `chapters: YouTube shows chapters only from ${CHAPTER_MIN_COUNT} of at least ${CHAPTER_MIN_SECONDS} seconds each, and the script's beats give ${kept.length}` };
+  }
+  return { capitulos: kept.map(({ titulo, segundos }) => ({ tempo: clock(segundos), titulo })) };
+}
+
+function thumbnailsOf(dir) {
+  const numbers = Array.from({ length: MINIATURAS_POR_VIDEO }, (_, index) => index + 1);
+  const files = numbers.map((number) => ({ number, arquivo: `${ENTREGA}/${miniaturaDoEntrega(number)}` }));
+  const missing = files.filter(({ arquivo }) => !isFile(videoPath(dir, arquivo))).map(({ number }) => number);
+  if (missing.length > 0) return { reason: 'thumbnails-missing', extra: { faltam: missing } };
+  const sized = files.map(({ arquivo }) => ({ arquivo, bytes: fs.statSync(videoPath(dir, arquivo)).size }));
+  const tooLarge = sized.filter(({ bytes }) => bytes > MINIATURA_MAXIMO_BYTES);
+  return tooLarge.length > 0 ? { reason: 'thumbnail-too-large', extra: { miniaturas: tooLarge } } : { miniaturas: sized.map(({ arquivo }) => arquivo) };
+}
+
+function sheetText({ titulos, descricao, miniaturas, usoDeIa }) {
+  const scenes = `${usoDeIa.cenas} ${usoDeIa.cenas === 1 ? 'cena' : 'cenas'}`;
+  const aiUse = usoDeIa.cenas > 0
+    ? `- Em Atributos, marque "AI use" como Sim: o Plano tem ${scenes} com imagem gerada por IA.`
+    : '- Em Atributos, confira o campo "AI use": o Plano não tem cena com imagem gerada por IA.';
+  return [
+    '# Folha de publicação',
+    '',
+    'Cole cada bloco no YouTube Studio. Nada daqui é enviado sozinho.',
+    '',
+    '## Títulos',
+    '',
+    ...titulos.map((title, index) => `${index + 1}. ${title}`),
+    '',
+    'Use os três no teste de títulos e miniaturas do YouTube.',
+    '',
+    '## Descrição',
+    '',
+    '```text',
+    descricao,
+    '```',
+    '',
+    '## Miniaturas',
+    '',
+    ...miniaturas.map((miniatura) => `- ${miniatura}`),
+    '',
+    '## Antes de publicar',
+    '',
+    aiUse,
+    '',
+  ].join('\n');
+}
+
+function creditsRefusal(gaps) {
+  return {
+    reason: 'missing-credit',
+    extra: { ativos: gaps.ativos, entradas: gaps.entradas, ...(gaps.musica !== null && { musica: gaps.musica }) },
+  };
+}
+
+function textProblem(titulos, descricao) {
+  const where = [...titulos.map((title, index) => [`titulos[${index}]`, title]), ['descricao', descricao]].find(([, text]) => ANGLE_BRACKET.test(text));
+  if (where) return { reason: 'invalid-text', extra: { onde: where[0], message: 'YouTube does not accept "<" or ">" in a title or a description' } };
+  const characters = lengthOf(descricao);
+  return characters > DESCRIPTION_MAX_CHARACTERS ? { reason: 'description-too-long', extra: { caracteres: characters, limite: DESCRIPTION_MAX_CHARACTERS } } : null;
+}
+
+export function buildSheet(folder, projetoNome, videoNome, request) {
+  const found = findVideo(folder, projetoNome, videoNome);
+  if (found.refusal) return { refusal: found.refusal };
+  const { projeto, video, dir, tipo } = found;
+  const refuse = (reason, extra = {}) => ({ refusal: { reason, projeto, video, ...extra } });
+  if (tipo !== 'narrado') return refuse('not-narrado');
+  const { record, refusal } = readVideoRecord(found);
+  if (refusal) return { refusal };
+  if (isLine(record.videoLongo)) return refuse('not-long-video', { videoLongo: record.videoLongo });
+  const lock = lockOf(dir);
+  if (!lock) return refuse('narracao-not-locked');
+  if (!isFile(videoPath(dir, ROTEIRO))) return refuse('no-roteiro');
+
+  const sources = sourcesOf(dir);
+  if (sources.reason) return refuse(sources.reason, sources.extra);
+  const registro = openProjeto(folder, projetoNome);
+  if (registro.refusal) return { refusal: registro.refusal };
+  const plano = readJson(videoPath(dir, PLANO));
+  const gaps = creditGaps({ dir, video, entradas: registro.entradas }, plano);
+  if (gaps.missing) {
+    const credits = creditsRefusal(gaps);
+    return refuse(credits.reason, credits.extra);
+  }
+  const thumbnails = thumbnailsOf(dir);
+  if (thumbnails.reason) return refuse(thumbnails.reason, thumbnails.extra);
+
+  const credits = blocoDeCreditos(folder, projetoNome, videoNome);
+  if (!credits.generated) return { refusal: credits };
+  const chapters = chaptersOf(dir, lock.duracaoSeg);
+  const descricao = [
+    request.resumo.trim(),
+    ['Fontes', ...sources.fontes.map(sourceLine)].join('\n'),
+    credits.bloco,
+    chapters.capitulos ? ['Capítulos', ...chapters.capitulos.map(({ tempo, titulo }) => `${tempo} ${titulo}`)].join('\n') : null,
+  ].filter(Boolean).join('\n\n');
+  const invalid = textProblem(request.titulos, descricao);
+  if (invalid) return refuse(invalid.reason, invalid.extra);
+
+  const usoDeIa = { cenas: (Array.isArray(plano?.cenas) ? plano.cenas : []).filter((cena) => cena?.tipo === 'ia').length };
+  const miniaturas = thumbnails.miniaturas;
+  return {
+    dir,
+    text: sheetText({ titulos: request.titulos, descricao, miniaturas, usoDeIa }),
+    report: {
+      projeto,
+      video,
+      arquivo: `${ENTREGA}/${FOLHA_DE_PUBLICACAO}`,
+      titulos: request.titulos,
+      descricao,
+      capitulos: chapters.capitulos ?? [],
+      fontes: sources.fontes.length,
+      creditos: credits.linhas.length,
+      miniaturas,
+      usoDeIa,
+      avisos: chapters.aviso ? [chapters.aviso] : [],
+    },
+  };
+}
+
+export function folhaDePublicacao(folder, projetoNome, videoNome, requestText) {
+  const { input, problem } = readInput(requestText, REQUEST_FIELDS, REQUEST_FIELDS);
+  const invalid = problem ?? requestProblem(input);
+  if (invalid) return { generated: false, reason: 'invalid-input', message: invalid };
+  const built = buildSheet(folder, projetoNome, videoNome, input);
+  if (built.refusal) return { generated: false, ...built.refusal };
+  const { dir, text, report } = built;
+  fs.mkdirSync(videoPath(dir, ENTREGA), { recursive: true });
+  fs.writeFileSync(videoPath(dir, `${ENTREGA}/${FOLHA_DE_PUBLICACAO}`), text);
+  fs.writeFileSync(videoPath(dir, FOLHA_DE_PUBLICACAO_PEDIDO), `${JSON.stringify({ ...input, geradaEm: new Date().toISOString() }, null, 2)}\n`);
+  return { generated: true, ...report };
+}
+
+export function folhaProblem(folder, projetoNome, videoNome, dir) {
+  const sheet = videoPath(dir, `${ENTREGA}/${FOLHA_DE_PUBLICACAO}`);
+  const request = readJson(videoPath(dir, FOLHA_DE_PUBLICACAO_PEDIDO));
+  if (!isFile(sheet) || !isObject(request)) return { reason: 'no-folha' };
+  const built = buildSheet(folder, projetoNome, videoNome, request);
+  if (built.refusal) return { reason: 'stale-folha', motivo: built.refusal.reason };
+  return built.text === fs.readFileSync(sheet, 'utf8') ? { report: built.report } : { reason: 'stale-folha', motivo: 'changed' };
+}

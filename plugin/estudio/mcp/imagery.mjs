@@ -41,7 +41,7 @@ function readReference(file) {
 
 const unwritableFolder = (folder) => new Refusal('unwritable', `The studio could not make the folder ${folder} for the image. Check that no file has that name and that the Vídeo folder is writable.`);
 
-function requireGeneratedFolderFree(target) {
+export function requireGeneratedFolderFree(target) {
   const folder = path.dirname(target);
   const found = fs.statSync(folder, { throwIfNoEntry: false });
   if (found && !found.isDirectory()) throw unwritableFolder(folder);
@@ -80,7 +80,7 @@ export function drawablePrompt({ prompt, shows, style }) {
   return [prompt.trim(), styleText, NO_TEXT_CLAUSE].filter(Boolean).join(' ');
 }
 
-function requestOf(args) {
+export function imageRequestOf(args) {
   const { folder, fileName } = args;
   const text = drawablePrompt(args);
   requireVideoFolder(folder);
@@ -117,11 +117,19 @@ function imageOf(payload) {
 }
 
 export async function generateImage(args, environment) {
-  const request = requestOf(args);
+  const request = imageRequestOf(args);
+  const credentials = geminiCredentials(environment);
+  requireGeneratedFolderFree(request.target);
+  return drawImage(request, credentials, environment);
+}
+
+export function geminiCredentials(environment) {
   const { key, baseUrl, missing } = credentialsOf('gemini', environment);
   if (missing) throw new Refusal('missing', missing);
-  requireGeneratedFolderFree(request.target);
+  return { key, baseUrl };
+}
 
+export async function drawImage(request, { key, baseUrl }, environment) {
   const payload = await post({
     serviceId: 'gemini',
     url: `${baseUrl}${INTERACTIONS_PATH}`,

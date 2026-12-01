@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { cleanup, run } from './support/narrado.mjs';
 import { PROJETO, VIDEO, videoPlanejando } from './support/construcao.mjs';
+import { embalar } from './support/folha.mjs';
 import {
   ffmpeg, loudnessOf, needsFfmpeg, tools,
 } from './support/tools.mjs';
@@ -93,6 +94,7 @@ test('the Entrega of a Narrado Vídeo holds every file to the same checks, and a
   fs.rmSync(path.join(video, 'entrega', 'Pompeia 16x9.mp4'));
   const good = render('Pompeia 16x9.mp4', { folder: 'entrega' });
   run('prova', dir, PROJETO, VIDEO, good, tools.ffmpeg, tools.ffprobe, '', '');
+  assert.equal(embalar(dir, video).generated, true);
   const delivered = run('entregar', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe).out;
   assert.equal(delivered.delivered, true, JSON.stringify(delivered));
   assert.deepEqual(delivered.arquivos, ['Pompeia 16x9.mp4']);

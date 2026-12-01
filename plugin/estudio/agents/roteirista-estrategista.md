@@ -87,7 +87,7 @@ A Narrado Vídeo has no recording, no `zona-do-rosto.json` and no Prints: the Di
 - **The shots follow each other.** The first starts at 0, each one at the end of the one before, and the last ends at `duracaoSeg`: no gap and no overlap, because the picture has no other layer under them. A shot is tied to a beat of the script: one beat holds several shots, each on a word of that beat.
 - **The pace.** The number of shots divided by the minutes of the Narração is `planosPorMinuto` within 20%. The `mix` the check reports is the share of each `tipo`: bring it close to `mixDeAtivos`.
 - **No `camera` shot, no `elementos`, no `print`.** `ativo`, the file of a shot, is filled after the Plano is approved, when the shot is sourced: leave it out.
-- **Cost.** For a Nível 2 Vídeo, write `custoEstimado` (`voz`, `imagens`, `clipes`, `revisao`, in dollars, from the price table the cost commands report) with `creditosEstimados: 0`, within the Kit's `canal.custo`.
+- **Cost.** For a Nível 2 Vídeo, write `custoEstimado` (`voz`, `imagens`, `clipes`, `revisao`, in dollars, from the price table the cost commands report) with `creditosEstimados: 0`, within the Kit's `canal.custo`. `imagens` also covers the Vídeo's thumbnails: up to three images at the `1K` price of the `generate_thumbnails` tool's description.
 
 ## Check it
 

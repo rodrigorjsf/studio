@@ -247,3 +247,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | The Narrado long-form build: shot list on the Narração, 16:9 composition, pre-mixed audio, chunked render, Críticos against the Narração
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/plano-narrado.mjs`, `plugin/estudio/scripts/lib/audio-narrado.mjs`, `plugin/estudio/scripts/lib/render-narrado.mjs`, `plugin/estudio/scripts/lib/qc.mjs`, `plugin/estudio/template/src/_shared/narrado.tsx`, `tests/render-narrado.test.mjs`, `tests/narrado-composicao.test.mjs`, `tests/plano-narrado.test.mjs`.
+
+## [2026-11-30] update | The Folha de publicação and the thumbnails: sheet with sources, credits and chapters, three text-free thumbnails, the Entrega with its Shorts
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/folha-de-publicacao.mjs`, `plugin/estudio/scripts/lib/miniatura.mjs`, `plugin/estudio/scripts/lib/entrega-narrado.mjs`, `plugin/estudio/mcp/thumbnails.mjs`, `tests/folha-de-publicacao.test.mjs`, `tests/miniatura.test.mjs`, `tests/entrega-narrado.test.mjs`, `tests/mcp-generate-thumbnails.test.mjs`.

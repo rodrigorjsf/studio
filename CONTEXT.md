@@ -196,6 +196,10 @@ _Avoid_: export, output, render (for the delivered file)
 The suggested words the Criadora pastes into each app when she posts a Vídeo — the first line, the text, the hashtags and, for Shorts, the title — delivered beside the Entrega without an approval Gate, judged by the Revisor de plataforma before she sees it, and available on request for a Vídeo already Entregue or Arquivado.
 _Avoid_: legenda (that is the burned-in caption), caption, descrição (alone), copy
 
+**Folha de publicação**:
+The sheet delivered with a long Narrado Vídeo's Entrega that the Criadora applies in YouTube Studio by copy and paste: three title variants, the description (summary, the Dossiê's sources, the credits block of the Registro de licenças and chapters from the script's beats), the three text-free thumbnails and the reminder to set the "AI use" field. The studio never uploads it.
+_Avoid_: packaging sheet (in the Criadora's words), ficha, metadata
+
 **Rascunho de issue**:
 A report the Diretor writes, stripped of the Criadora's words, names and paths, proposing a fix or an improvement to the studio itself; it leaves her computer only when she approves it.
 _Avoid_: bug report, ticket, feedback

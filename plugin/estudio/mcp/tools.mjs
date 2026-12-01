@@ -1,5 +1,6 @@
 import { ASPECT_RATIOS, IMAGE_SIZES, SHOWS, generateImage } from './imagery.mjs';
 import { narrate } from './narration.mjs';
+import { MAX_VARIANTS, THUMBNAIL_ASPECT_RATIO, THUMBNAIL_SIZE, generateThumbnails } from './thumbnails.mjs';
 import { PRICE_DATE, imageCost, reviewListPrices } from './prices.mjs';
 import { SERVICES, testKey } from './services.mjs';
 import { VOICES } from './voices.mjs';
@@ -22,6 +23,7 @@ export const refusal = ({ reason, message, details }) => ({
 });
 
 const imagePrices = IMAGE_SIZES.map((imageSize) => `${imageSize} ${imageCost({ imageSize }).usd} USD`).join(', ');
+const thumbnailPrice = imageCost({ imageSize: THUMBNAIL_SIZE }).usd;
 const reviewPrices = reviewListPrices();
 const reviewPriceText = `list price of ${PRICE_DATE}: ${reviewPrices.now.perMinute} USD per minute of video plus ${reviewPrices.now.perReview} USD per review, and ${reviewPrices.later.perMinute} USD plus ${reviewPrices.later.perReview} USD from ${reviewPrices.laterFrom}`;
 
@@ -84,6 +86,39 @@ export const tools = [
     },
     async run(args, environment) {
       return structured(await generateImage(args, environment));
+    },
+  },
+  {
+    name: 'generate_thumbnails',
+    description: `Generates the thumbnail variants of a Vídeo with the Gemini API, from one to ${MAX_VARIANTS} (YouTube's thumbnail test takes at most ${MAX_VARIANTS}), each a ${THUMBNAIL_ASPECT_RATIO} image of size ${THUMBNAIL_SIZE} written into the gerados folder of the Vídeo folder. The studio adds a clause that forbids text in every image. The rules of generate_image hold: no document, and never the face of a real person who exists in photographs, which is refused with the advice to treat the archive photograph with the miniatura command instead. Every variant is checked before the first one is drawn, so a refused variant costs nothing. Priced per image at the list price of ${PRICE_DATE}: ${THUMBNAIL_SIZE} ${thumbnailPrice} USD. Returns each file's path, size and cost, and the total cost. The answer never contains a key.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        variants: {
+          type: 'array',
+          minItems: 1,
+          maxItems: MAX_VARIANTS,
+          description: 'The thumbnails to draw, each a different scene.',
+          items: {
+            type: 'object',
+            properties: {
+              prompt: { type: 'string', description: 'What the thumbnail shows, in English.' },
+              shows: { type: 'string', enum: SHOWS, description: 'What the image is of. A document or the face of a real person is never generated.' },
+              fileName: { type: 'string', description: 'Name of the image file, ending in .jpg, such as miniatura-1.jpg. It goes into the gerados folder and never replaces a file.' },
+            },
+            required: ['prompt', 'shows', 'fileName'],
+            additionalProperties: false,
+          },
+        },
+        folder: { type: 'string', description: 'Absolute path of the Vídeo folder.' },
+        style: { type: 'string', description: 'The Kit\'s visual style, added after every prompt so the thumbnails look like the channel.' },
+        references: { type: 'array', items: { type: 'string' }, maxItems: 14, description: 'Absolute paths of the Kit\'s reference images, used as style anchors. Never a photograph of a real person.' },
+      },
+      required: ['variants', 'folder'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await generateThumbnails(args, environment));
     },
   },
   {
