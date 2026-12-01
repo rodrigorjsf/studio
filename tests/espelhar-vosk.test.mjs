@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { assetOf } from './support/release-assets.mjs';
 import { storedZip } from './support/zip.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -14,7 +15,6 @@ const listener = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estud
 const TAG = listener.mirror.releaseTag;
 const FILES = listener.files.map((file) => file.name);
 const ARCHIVE = `${listener.model}.zip`;
-const assetOf = (name) => name.replaceAll('/', '__');
 const sha256 = (data) => createHash('sha256').update(data).digest('hex');
 const network = process.env.ESTUDIO_TESTE_REDE === '1' ? {} : { skip: 'set ESTUDIO_TESTE_REDE=1 to download the real archive' };
 

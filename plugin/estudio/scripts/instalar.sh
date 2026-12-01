@@ -163,13 +163,17 @@ install_python() {
   echo "Python com faster-whisper: pronto."
 }
 
-install_ytdlp() {
-  if [ -n "$(find_ytdlp)" ]; then echo "yt-dlp: já estava pronto."; return; fi
-  echo "yt-dlp (baixa por um instante os vídeos de referência que você colar): baixando cerca de 20 MB…"
+install_into_private_python() {
   install_uv
   keep_uv_in_data_folder
   works "$PORTABLE_PYTHON" --version || create_private_python
-  "$UV" pip install --quiet --python "$PORTABLE_PYTHON" "yt-dlp[default]==$YTDLP_VERSION" || fail "baixar o yt-dlp"
+  "$UV" pip install --quiet --python "$PORTABLE_PYTHON" "$1"
+}
+
+install_ytdlp() {
+  if [ -n "$(find_ytdlp)" ]; then echo "yt-dlp: já estava pronto."; return; fi
+  echo "yt-dlp (baixa por um instante os vídeos de referência que você colar): baixando cerca de 20 MB…"
+  install_into_private_python "yt-dlp[default]==$YTDLP_VERSION" || fail "baixar o yt-dlp"
   [ -n "$(find_ytdlp)" ] || fail "fazer o yt-dlp funcionar"
   echo "yt-dlp: pronto."
 }
@@ -261,10 +265,7 @@ install_vosk() {
   if [ -n "$(find_vosk)" ]; then echo "Segundo ouvinte (Vosk), o programa: já estava pronto."
   else
     echo "Segundo ouvinte (o Vosk, que confere se cada imagem entra na palavra certa), o programa: baixando cerca de 15 MB…"
-    install_uv
-    keep_uv_in_data_folder
-    works "$PORTABLE_PYTHON" --version || create_private_python
-    "$UV" pip install --quiet --python "$PORTABLE_PYTHON" "vosk==$VOSK_VERSION" || fail "baixar o programa do segundo ouvinte"
+    install_into_private_python "vosk==$VOSK_VERSION" || fail "baixar o programa do segundo ouvinte"
     [ -n "$(find_vosk)" ] || fail "fazer o programa do segundo ouvinte funcionar"
     echo "Segundo ouvinte (Vosk), o programa: pronto."
   fi
@@ -276,10 +277,7 @@ install_voice() {
   if [ -n "$(find_piper)" ]; then echo "Voz offline, o programa: já estava pronto."
   else
     echo "Voz offline (narra sem chave e sem internet), o programa: baixando cerca de 50 MB…"
-    install_uv
-    keep_uv_in_data_folder
-    works "$PORTABLE_PYTHON" --version || create_private_python
-    "$UV" pip install --quiet --python "$PORTABLE_PYTHON" "piper-tts==$PIPER_VERSION" || fail "baixar o programa da voz offline"
+    install_into_private_python "piper-tts==$PIPER_VERSION" || fail "baixar o programa da voz offline"
     [ -n "$(find_piper)" ] || fail "fazer o programa da voz offline funcionar"
     echo "Voz offline, o programa: pronto."
   fi

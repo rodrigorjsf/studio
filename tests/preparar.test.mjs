@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { transcribeIndependently } from '../plugin/estudio/scripts/lib/referencia.mjs';
+import { assetOf } from './support/release-assets.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -77,11 +78,10 @@ const LISTENER_FOLDER = ['modelos', 'vosk-model-small-pt-0.3'];
 const LISTENER_PARTIAL_FOLDER = ['partial', 'local-listener'];
 const LISTENER_FILES = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8'))
   .sources.find((source) => source.id === 'local-listener').files.map((file) => file.name);
-const assetOf = (name) => name.replaceAll('/', '__');
 const onDisk = (names) => names.map((name) => path.join(...name.split('/')));
 const listenerContent = (name) => `listener bytes of ${name}\n`;
 
-function listenerFixture(root, { wrongSha = [] } = {}) {
+function listenerFixture(root, { wrongSha = [], urlOf = (file) => pathToFileURL(file).href } = {}) {
   const upstream = path.join(root, 'listener fixtures');
   fs.mkdirSync(upstream);
   const files = LISTENER_FILES.map((name) => {
@@ -89,7 +89,7 @@ function listenerFixture(root, { wrongSha = [] } = {}) {
     return {
       name,
       sha256: wrongSha.includes(name) ? sha256('something else') : sha256(listenerContent(name)),
-      url: pathToFileURL(path.join(upstream, assetOf(name))).href,
+      url: urlOf(path.join(upstream, assetOf(name))),
     };
   });
   return { upstream, files };
@@ -1353,12 +1353,7 @@ test('on Windows the vosk step fills the model folder, nested files included, fr
   tempRoots.push(rootWsl);
   const winUrl = (linuxPath) => encodeURI(`file:///${winPath(linuxPath).replaceAll('\\', '/')}`);
 
-  const upstream = path.join(rootWsl, 'espelho');
-  fs.mkdirSync(upstream);
-  const files = LISTENER_FILES.map((name) => {
-    fs.writeFileSync(path.join(upstream, assetOf(name)), listenerContent(name));
-    return { name, sha256: name === 'ivector/final.ie' ? sha256('something else') : sha256(listenerContent(name)), url: winUrl(path.join(upstream, assetOf(name))) };
-  });
+  const { upstream, files } = listenerFixture(rootWsl, { wrongSha: ['ivector/final.ie'], urlOf: winUrl });
   const manifestPath = path.join(rootWsl, 'manifesto.json');
   const writeManifest = () => fs.writeFileSync(manifestPath, JSON.stringify({ sources: [{ id: 'local-listener', files }, { id: 'speech-model', files: [] }] }));
   writeManifest();

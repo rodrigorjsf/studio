@@ -165,13 +165,17 @@ function InstallPython {
   'Python com faster-whisper: pronto.'
 }
 
-function InstallYtdlp {
-  if (FindYtdlp) { 'yt-dlp: já estava pronto.'; return }
-  'yt-dlp (baixa por um instante os vídeos de referência que você colar): baixando cerca de 20 MB…'
+function InstallIntoPrivatePython([string]$Package) {
   InstallUv
   KeepUvInDataFolder
   if (-not (Works $PortablePython @('--version'))) { CreatePrivatePython }
-  & $Uv pip install --quiet --python $PortablePython "yt-dlp[default]==$YtdlpVersion" 2>&1 | Out-Null
+  & $Uv pip install --quiet --python $PortablePython $Package 2>&1 | Out-Null
+}
+
+function InstallYtdlp {
+  if (FindYtdlp) { 'yt-dlp: já estava pronto.'; return }
+  'yt-dlp (baixa por um instante os vídeos de referência que você colar): baixando cerca de 20 MB…'
+  InstallIntoPrivatePython "yt-dlp[default]==$YtdlpVersion"
   if ($LASTEXITCODE -ne 0) { Fail 'baixar o yt-dlp' }
   if (-not (FindYtdlp)) { Fail 'fazer o yt-dlp funcionar' }
   'yt-dlp: pronto.'
@@ -282,10 +286,7 @@ function InstallVosk {
   if (FindVosk) { 'Segundo ouvinte (Vosk), o programa: já estava pronto.' }
   else {
     'Segundo ouvinte (o Vosk, que confere se cada imagem entra na palavra certa), o programa: baixando cerca de 15 MB…'
-    InstallUv
-    KeepUvInDataFolder
-    if (-not (Works $PortablePython @('--version'))) { CreatePrivatePython }
-    & $Uv pip install --quiet --python $PortablePython "vosk==$VoskVersion" 2>&1 | Out-Null
+    InstallIntoPrivatePython "vosk==$VoskVersion"
     if ($LASTEXITCODE -ne 0) { Fail 'baixar o programa do segundo ouvinte' }
     if (-not (FindVosk)) { Fail 'fazer o programa do segundo ouvinte funcionar' }
     'Segundo ouvinte (Vosk), o programa: pronto.'
@@ -297,10 +298,7 @@ function InstallVoice {
   if (FindPiper) { 'Voz offline, o programa: já estava pronto.' }
   else {
     'Voz offline (narra sem chave e sem internet), o programa: baixando cerca de 50 MB…'
-    InstallUv
-    KeepUvInDataFolder
-    if (-not (Works $PortablePython @('--version'))) { CreatePrivatePython }
-    & $Uv pip install --quiet --python $PortablePython "piper-tts==$PiperVersion" 2>&1 | Out-Null
+    InstallIntoPrivatePython "piper-tts==$PiperVersion"
     if ($LASTEXITCODE -ne 0) { Fail 'baixar o programa da voz offline' }
     if (-not (FindPiper)) { Fail 'fazer o programa da voz offline funcionar' }
     'Voz offline, o programa: pronto.'

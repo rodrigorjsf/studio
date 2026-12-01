@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
+import { assetOf } from './support/release-assets.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -140,7 +141,7 @@ test('the local-listener source is a pinned mirror: the package version, the arc
   assert.deepEqual(listener.files.map((f) => f.name), LISTENER_FILES);
   for (const file of listener.files) {
     assert.match(file.sha256, /^[0-9a-f]{64}$/, `${file.name}: sha256`);
-    assert.equal(file.url, `https://github.com/rodrigorjsf/studio/releases/download/${listener.mirror.releaseTag}/${file.name.replaceAll('/', '__')}`, `${file.name}: Release URL`);
+    assert.equal(file.url, `https://github.com/rodrigorjsf/studio/releases/download/${listener.mirror.releaseTag}/${assetOf(file.name)}`, `${file.name}: Release URL`);
   }
 });
 
