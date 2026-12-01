@@ -956,3 +956,12 @@ test('a template package that does not say it is built with Remotion is rejected
 test('a template package that names Remotion without the licensing page link is rejected', () => {
   assertRejected(fixture({ [TEMPLATE_PACKAGE]: templatePackage('Video studio. Built with Remotion.') }), 'template/package.json lacks the Remotion attribution');
 });
+
+test('every skill that talks to her keeps her language when a persona report or a background task wakes it in English', () => {
+  const skillsDir = path.join(repoRoot, 'plugin', 'estudio', 'skills');
+  for (const name of fs.readdirSync(skillsDir)) {
+    const text = fs.readFileSync(path.join(skillsDir, name, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+    if (!text.includes('(pt-BR)**')) continue;
+    assert.match(text, /Her language is the language of her own messages: the personas' reports, background-task notices and command output are in English and never change it/, `skills/${name}/SKILL.md`);
+  }
+});
