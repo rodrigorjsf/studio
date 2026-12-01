@@ -2,11 +2,12 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import fs from 'node:fs';
 import path from 'node:path';
 import { cleanup } from './support/narrado.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
 import {
-  needsRender, pixelsNear, pngSize, remotionCli, tools,
+  ffmpeg, needsRender, pixelsNear, pngSize, remotionCli,
 } from './support/tools.mjs';
 
 after(cleanup);
@@ -72,4 +73,19 @@ test('a shot whose file is not there yet stops the render and says which shot', 
     `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null })}`,
   ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
   await assert.rejects(rendering, (error) => /A cena 1 \(arquivo, 0 s\) ainda não tem o ativo/.test(`${error.stdout}${error.stderr}`));
+});
+
+test('a clip shorter than its shot holds its last frame until the shot ends', needsRender, async () => {
+  const shot = {
+    tipo: 'ia', inicio: 0, fim: 6, visual: 'clipe curto', semRegistro: 'nenhum registro', ativo: 'gerados/clipe.mp4', gatilho: { indice: 0, palavra: 'palavra0' },
+  };
+  const { dir, video } = videoComRender({ cenas: [shot], assets: {}, recorded: false });
+  fs.mkdirSync(path.join(video, 'gerados'), { recursive: true });
+  ffmpeg('-f', 'lavfi', '-i', `color=c=0x${GREEN.slice(1)}:s=1920x1080:r=30:d=1`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(video, 'gerados', 'clipe.mp4'));
+  const out = path.join(dir, 'saida', 'depois-do-clipe.png');
+  await promisify(execFile)(process.execPath, [
+    remotionCli, 'still', 'src/index.ts', 'NarradoLongo', out, '--log=error', `--frame=${4 * FRAME_RATE}`,
+    `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null })}`,
+  ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  assert.equal(pixelsNear(out, GREEN, { region: { x: 560, y: 200, width: 800, height: 400 } }), 800 * 400);
 });
