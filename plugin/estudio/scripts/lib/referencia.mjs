@@ -9,6 +9,7 @@ import { readJson } from './valores.mjs';
 
 const SCRIPTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TRANSCRIBER = path.join(SCRIPTS, 'transcrever.py');
+const INDEPENDENT_TRANSCRIBER = path.join(SCRIPTS, 'transcrever-vosk.py');
 const SAMPLER = path.join(SCRIPTS, 'frames', 'amostrar.py');
 
 const EXIT_MODEL_NOT_PREPARED = 3;
@@ -57,8 +58,8 @@ export function download({ ytdlp, ffmpeg, link, folder }) {
 
 export const speechLanguageOf = (videoDir) => String(kitOfVideo(videoDir)?.canal?.idioma ?? DEFAULT_LANGUAGE).split('-')[0].toLowerCase();
 
-export function transcribe({ python, video, folder, modelos, idioma }) {
-  const r = spawnSync(python, [TRANSCRIBER, video, folder, '--modelos', modelos, '--idioma', idioma],
+function transcribeWith(transcriber, { python, video, folder, modelos, idioma }) {
+  const r = spawnSync(python, [transcriber, video, folder, '--modelos', modelos, '--idioma', idioma],
     { encoding: 'utf8', timeout: TRANSCRIPTION_TIMEOUT_MS, maxBuffer: BUFFER_BYTES });
   if (r.status === EXIT_MODEL_NOT_PREPARED) return { reason: 'speech-model-missing', message: tail(r.stderr) };
   if (r.error || r.status !== 0) return { reason: 'transcription-failed', message: tail(r.error?.message ?? r.stderr) };
@@ -67,6 +68,10 @@ export function transcribe({ python, video, folder, modelos, idioma }) {
   if (problem) return { reason: 'transcription-failed', message: `${WORDS_FILE} ${problem}` };
   return { words };
 }
+
+export const transcribe = (options) => transcribeWith(TRANSCRIBER, options);
+
+export const transcribeIndependently = (options) => transcribeWith(INDEPENDENT_TRANSCRIBER, options);
 
 export function sampleFrames({ python, ffmpeg, ffprobe, video, folder }) {
   const r = spawnSync(python, [

@@ -40,6 +40,19 @@ export function measureAudio(ffmpeg, file, media) {
   };
 }
 
+export function probeAudio(ffprobe, file) {
+  const run = spawnSync(ffprobe, ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=channels:format=duration', '-of', 'json', file], { encoding: 'utf8' });
+  if (run.status !== 0) return null;
+  try {
+    const { streams, format } = JSON.parse(run.stdout);
+    const duracao = Number(format.duration);
+    if (!(duracao > 0) || streams.length === 0) return null;
+    return { duracao, faixasDeAudio: 1, canaisDeAudio: streams[0].channels ?? 0 };
+  } catch {
+    return null;
+  }
+}
+
 const NO_AUDIO = 'has no audio track';
 
 function loudnessEntry(audio) {
@@ -63,18 +76,18 @@ function clippingEntry(audio) {
   return { check: 'clipping', status: 'passed', ...measures };
 }
 
-function silenceEntry(audio, masterSilences, duration) {
+function silenceEntry(audio, masterSilences, duration, source) {
   if (audio.semAudio) return { check: 'silence', status: 'failed', message: NO_AUDIO, silencios: [{ inicio: 0, fim: roundMs(duration) }] };
   const silencios = audio.silencios.filter((stretch) => !coveredByMasterSilence(stretch, masterSilences));
   if (silencios.length === 0) return { check: 'silence', status: 'passed', silencios: [] };
   return {
     check: 'silence',
     status: 'failed',
-    message: `is silent at ${silencios.map(formatStretch).join(', ')} (${SILENCE_MIN_SECONDS} s or more), where the Master is not`,
+    message: `is silent at ${silencios.map(formatStretch).join(', ')} (${SILENCE_MIN_SECONDS} s or more), where ${source} is not`,
     silencios,
   };
 }
 
-export function audioEntries(audio, master, duration) {
-  return [loudnessEntry(audio), clippingEntry(audio), silenceEntry(audio, master?.silencios ?? [], duration)];
+export function audioEntries(audio, master, duration, source = 'the Master') {
+  return [loudnessEntry(audio), clippingEntry(audio), silenceEntry(audio, master?.silencios ?? [], duration, source)];
 }

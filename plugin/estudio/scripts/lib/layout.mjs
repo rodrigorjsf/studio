@@ -103,6 +103,7 @@ export const PACOTE = 'pacote.json';
 export const FOLHA_DE_CONTATO = 'folha-de-contato.png';
 export const QUADROS_DA_PROVA = 'quadros';
 export const TRANSCRICAO_DA_PROVA = 'transcricao';
+export const SINCRONIA_DA_PROVA = 'sincronia';
 export const TEXTO_DO_POST = 'texto-do-post.md';
 export const TEXTO_DO_POST_REVISAO = 'texto-do-post-revisao.json';
 export const NOTION_PAGINAS = 'notion/paginas.json';

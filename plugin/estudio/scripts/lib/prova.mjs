@@ -2,15 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { SECOND_OPINION } from '../../mcp/pacote.mjs';
 import { nfc } from './estado.mjs';
-import { PACOTE } from './layout.mjs';
+import { NARRACAO_AUDIO, PACOTE } from './layout.mjs';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import {
   checksWithStatus, inconclusive, insideVideo, locateRender, pacoteFolderOf, verdictOf,
 } from './pacote.mjs';
 import { works } from './programa.mjs';
-import { audioEntries, measureAudio } from './prova-audio.mjs';
+import { audioEntries, measureAudio, probeAudio } from './prova-audio.mjs';
 import { speechEntry } from './prova-fala.mjs';
 import { frameEntry } from './prova-quadros.mjs';
+import { syncEntry } from './prova-sincronia.mjs';
 import { probe } from './qc.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 import { nowOf, readJson } from './valores.mjs';
@@ -18,26 +19,42 @@ import { nowOf, readJson } from './valores.mjs';
 const AUDIO_CHECKS = ['loudness', 'clipping', 'silence'];
 const MEASURING_TOOLS_MISSING = 'needs ffmpeg and ffprobe, which are not installed here';
 
-function measuredMaster(tools, dir, record) {
-  const file = typeof record.master === 'string' ? path.join(dir, ...record.master.split('/')) : null;
-  const media = file && fs.existsSync(file) ? probe(tools.ffprobe, file) : null;
+const REFERENCE_NAMES = { gravado: 'the Master', narrado: 'the Narração' };
+
+function referenceFile(dir, record, tipo) {
+  if (tipo === 'narrado') return path.join(dir, ...NARRACAO_AUDIO.split('/'));
+  return typeof record.master === 'string' ? path.join(dir, ...record.master.split('/')) : null;
+}
+
+function measuredReference(tools, dir, record, tipo) {
+  const file = referenceFile(dir, record, tipo);
+  if (!file || !fs.existsSync(file)) return null;
+  const media = tipo === 'narrado' ? probeAudio(tools.ffprobe, file) : probe(tools.ffprobe, file);
   return media ? measureAudio(tools.ffmpeg, file, media) : null;
 }
 
-function audioChecks({ tools, dir, record, renderFile, media }) {
+function audioChecks({
+  tools, tipo, dir, record, renderFile, media,
+}) {
   if (!tools.ffmpeg || !tools.ffprobe) return { entries: AUDIO_CHECKS.map((check) => inconclusive(check, MEASURING_TOOLS_MISSING)), audio: null };
   const audio = measureAudio(tools.ffmpeg, renderFile, media);
   if (!audio) return { entries: AUDIO_CHECKS.map((check) => inconclusive(check, 'ffmpeg could not decode the render\'s audio')), audio: null };
-  return { entries: audioEntries(audio, measuredMaster(tools, dir, record), media.duracao), audio };
+  return { entries: audioEntries(audio, measuredReference(tools, dir, record, tipo), media.duracao, REFERENCE_NAMES[tipo] ?? REFERENCE_NAMES.gravado), audio };
 }
 
 function runChecks({ tools, modelos, tipo, dir, record, renderFile, media, pacoteFolder }) {
-  const { entries, audio } = audioChecks({ tools, dir, record, renderFile, media });
-  const frames = tools.ffmpeg && tools.ffprobe
-    ? frameEntry({ ffmpeg: tools.ffmpeg, renderFile, media, dir, pacoteFolder })
+  const { entries, audio } = audioChecks({
+    tools, tipo, dir, record, renderFile, media,
+  });
+  const measuring = tools.ffmpeg && tools.ffprobe;
+  const frames = measuring
+    ? frameEntry({
+      ffmpeg: tools.ffmpeg, renderFile, media, dir, pacoteFolder, tipo,
+    })
     : inconclusive('frames', MEASURING_TOOLS_MISSING);
   const speech = speechEntry({ python: tools.python, modelos, tipo, dir, renderFile, pacoteFolder });
-  return { checks: [...entries, frames, speech], audio, folhaDeContato: frames.folhaDeContato ?? null };
+  const sync = tipo === 'narrado' ? [measuring ? syncEntry({ tools, modelos, dir, renderFile, media, pacoteFolder }) : inconclusive('sync', MEASURING_TOOLS_MISSING)] : [];
+  return { checks: [...entries, frames, speech, ...sync], audio, folhaDeContato: frames.folhaDeContato ?? null };
 }
 
 function keptSecondOpinion(file, sha256) {
