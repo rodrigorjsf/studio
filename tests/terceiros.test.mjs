@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
+import { assetOf } from './support/release-assets.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -24,9 +25,10 @@ test('every verbatim-vendored file still matches the sha256 its manifest records
   }
 });
 
-test('each upstream is pinned to a full commit SHA with its license', () => {
+test('each upstream is pinned to a full commit SHA, or to the sha256 of its archive, with its license', () => {
   for (const source of manifest.sources) {
-    assert.match(source.sha, /^[0-9a-f]{40}$/, `${source.id}: pin a full commit SHA`);
+    if (source.archiveSha256) assert.match(source.archiveSha256, /^[0-9a-f]{64}$/, `${source.id}: pin the archive sha256`);
+    else assert.match(source.sha, /^[0-9a-f]{40}$/, `${source.id}: pin a full commit SHA`);
     assert.ok(source.license, `${source.id}: name the license`);
   }
 });
@@ -96,7 +98,7 @@ test('the local-voice source keeps the shape the POSIX installer parses, before 
   const ids = manifest.sources.map((s) => s.id);
   assert.ok(ids.indexOf('local-voice') < ids.indexOf('speech-model'));
   const text = fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8').replace(/\r\n/g, '\n');
-  const section = text.slice(text.indexOf('"id": "local-voice"'), text.indexOf('"id": "speech-model"'));
+  const section = text.slice(text.indexOf('"id": "local-voice"'), text.indexOf('"id": "local-listener"'));
   const objects = section.match(/\{[^{}]*"name"[^{}]*\}/g) ?? [];
   assert.equal(objects.length, VOICE_FILES.length);
   for (const object of objects) assert.match(object, /"name": "[\w.-]+",\s*"sha256": "[0-9a-f]{64}",\s*"url": "[^"]+"/);
@@ -118,6 +120,65 @@ test('the third-party notice records the engine as fetched GPL code run apart, a
   assert.match(section, /CC0/);
   assert.match(section, /MODEL_CARD/);
   assert.ok(section.includes(manifest.sources.find((s) => s.id === 'local-voice').sha), 'names the pinned commit');
+});
+
+const LISTENER_FILES = [
+  'Gr.fst', 'HCLr.fst', 'README', 'disambig_tid.int', 'final.mdl',
+  'ivector/final.dubm', 'ivector/final.ie', 'ivector/final.mat', 'ivector/global_cmvn.stats', 'ivector/online_cmvn.conf', 'ivector/splice.conf',
+  'mfcc.conf', 'phones.txt', 'word_boundary.int',
+];
+const listener = manifest.sources.find((s) => s.id === 'local-listener');
+
+test('the local-listener source is a pinned mirror: the package version, the archive checksum, the Apache-2.0 licence and the model files checksummed on a Release as flat assets', () => {
+  assert.ok(listener, 'vendor.json has a local-listener source');
+  assert.equal(listener.mode, 'mirrored');
+  assert.equal(listener.host, 'alphacephei.com');
+  assert.equal(listener.model, 'vosk-model-small-pt-0.3');
+  assert.equal(listener.archiveSha256, '6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7');
+  assert.equal(listener.package, 'vosk');
+  assert.match(listener.packageVersion, /^\d+\.\d+\.\d+$/);
+  assert.equal(listener.license, 'Apache-2.0');
+  assert.deepEqual(listener.files.map((f) => f.name), LISTENER_FILES);
+  for (const file of listener.files) {
+    assert.match(file.sha256, /^[0-9a-f]{64}$/, `${file.name}: sha256`);
+    assert.equal(file.url, `https://github.com/rodrigorjsf/studio/releases/download/${listener.mirror.releaseTag}/${assetOf(file.name)}`, `${file.name}: Release URL`);
+  }
+});
+
+test('the local-listener source keeps the shape the POSIX installer parses, between the local-voice and speech-model sources', () => {
+  const ids = manifest.sources.map((s) => s.id);
+  assert.ok(ids.indexOf('local-voice') < ids.indexOf('local-listener') && ids.indexOf('local-listener') < ids.indexOf('speech-model'));
+  const text = fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8').replace(/\r\n/g, '\n');
+  const section = text.slice(text.indexOf('"id": "local-listener"'), text.indexOf('"id": "speech-model"'));
+  const objects = section.match(/\{[^{}]*"name"[^{}]*\}/g) ?? [];
+  assert.equal(objects.length, LISTENER_FILES.length);
+  for (const object of objects) assert.match(object, /"name": "[\w./-]+",\s*"sha256": "[0-9a-f]{64}",\s*"url": "[^"\s]+"/);
+});
+
+test('both installers install the package version and the model folder the manifest names', () => {
+  const sh = fs.readFileSync(path.join(pluginRoot, 'scripts', 'instalar.sh'), 'utf8');
+  const ps = fs.readFileSync(path.join(pluginRoot, 'scripts', 'instalar.ps1'), 'utf8');
+  assert.match(sh, new RegExp(`^VOSK_VERSION=${listener.packageVersion.replaceAll('.', '\\.')}\\s*$`, 'm'));
+  assert.match(ps, new RegExp(`^\\$VoskVersion = '${listener.packageVersion.replaceAll('.', '\\.')}'`, 'm'));
+  assert.match(fs.readFileSync(path.join(pluginRoot, 'scripts', 'lib', 'ferramentas.sh'), 'utf8'), new RegExp(`^VOSK_MODEL_NAME=${listener.model}\\s*$`, 'm'));
+  assert.match(fs.readFileSync(path.join(pluginRoot, 'scripts', 'lib', 'ferramentas.ps1'), 'utf8'), new RegExp(`^\\$VoskModelName = '${listener.model}'`, 'm'));
+});
+
+test('the second listener looks for its model where the installer puts it', () => {
+  const transcriber = fs.readFileSync(path.join(pluginRoot, 'scripts', 'transcrever-vosk.py'), 'utf8');
+  assert.match(transcriber, new RegExp(`^DEFAULT_MODEL = "${listener.model}"`, 'm'));
+});
+
+test('the third-party notice records the package as fetched and the model as mirrored, both Apache-2.0, with the licence text', () => {
+  const notice = fs.readFileSync(path.join(pluginRoot, 'THIRD_PARTY.md'), 'utf8');
+  const section = notice.slice(notice.indexOf('## 6. Second listener'));
+  assert.match(section, new RegExp(`vosk\\\` ${listener.packageVersion.replaceAll('.', '\\.')}`));
+  assert.match(section, /Apache-2\.0/);
+  assert.ok(section.includes(listener.archiveSha256), 'names the archive checksum');
+  assert.ok(section.includes(listener.mirror.releaseTag), 'names the Release');
+  assert.match(section, /not bundled|nothing is bundled/i);
+  assert.match(section, /Apache License\s+Version 2\.0, January 2004/);
+  assert.match(section, /END OF TERMS AND CONDITIONS/);
 });
 
 // ---- independence: the Criadora installs only estudio ----

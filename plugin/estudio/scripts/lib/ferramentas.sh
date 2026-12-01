@@ -35,6 +35,10 @@ VOICE_NAME=pt_BR-cadu-medium
 VOICE_DIR="$DATA_DIR/modelos/voz/$VOICE_NAME"
 VOICE_PARTIAL_DIR="$DATA_DIR/partial/local-voice"
 
+VOSK_MODEL_NAME=vosk-model-small-pt-0.3
+VOSK_MODEL_DIR="$DATA_DIR/modelos/$VOSK_MODEL_NAME"
+VOSK_PARTIAL_DIR="$DATA_DIR/partial/local-listener"
+
 # works <program> <args…>: the program exists and runs successfully.
 works() {
   [ -n "$1" ] && [ -x "$1" ] && "$@" >/dev/null 2>&1
@@ -73,6 +77,11 @@ find_python() {
   done
 }
 
+find_vosk() {
+  candidate=$(find_python)
+  if works "$candidate" -c 'import vosk'; then echo "$candidate"; fi
+}
+
 TEMPLATE_PACKAGE="$SCRIPT_DIR/../template/package.json"
 REMOTION_CHECKED="remotion @remotion/cli"
 
@@ -103,15 +112,19 @@ source_files() {
 
 model_files() { source_files "$1" speech-model; }
 voice_files() { source_files "$1" local-voice; }
+vosk_files() { source_files "$1" local-listener; }
 
 # model_state: ok | missing. Missing when the manifest lists no file or any listed file is
 # absent from the model folder. Presence only: hashing 1.6 GB at every session start is too slow;
 # instalar.sh verifies the sha256 of every file when it downloads or re-runs.
-model_state() {
-  list=$(model_files "$MODEL_MANIFEST")
+model_state() { files_state "$(model_files "$MODEL_MANIFEST")" "$MODEL_DIR"; }
+vosk_model_state() { files_state "$(vosk_files "$MODEL_MANIFEST")" "$VOSK_MODEL_DIR"; }
+
+files_state() {
+  list=$1
   if [ -z "$list" ]; then echo missing; return; fi
   while read -r name _; do
-    if [ ! -f "$MODEL_DIR/$name" ]; then echo missing; return; fi
+    if [ ! -f "$2/$name" ]; then echo missing; return; fi
   done <<END
 $list
 END

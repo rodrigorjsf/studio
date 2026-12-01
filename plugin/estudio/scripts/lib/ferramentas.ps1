@@ -32,6 +32,10 @@ $VoiceName = 'pt_BR-cadu-medium'
 $VoiceDir = Join-Path $DataDir "modelos\voz\$VoiceName"
 $VoicePartialDir = Join-Path $DataDir 'partial\local-voice'
 
+$VoskModelName = 'vosk-model-small-pt-0.3'
+$VoskModelDir = Join-Path $DataDir "modelos\$VoskModelName"
+$VoskPartialDir = Join-Path $DataDir 'partial\local-listener'
+
 # The program exists and runs successfully.
 function Works([string]$Program, [string[]]$Arguments) {
   if (-not $Program -or -not (Test-Path -LiteralPath $Program -PathType Leaf)) { return $false }
@@ -61,6 +65,11 @@ function FindPython {
 
 function FindYtdlp { FindWorking @($PortableYtdlp, (OnPath 'yt-dlp')) @('--version') }
 function FindPiper { FindWorking @($PortablePiper) @('--help') }
+
+function FindVosk {
+  $python = FindPython
+  if ($python -and (Works $python @('-c', 'import vosk'))) { $python }
+}
 
 $TemplatePackage = Join-Path $PSScriptRoot '..\..\template\package.json'
 $RemotionChecked = @('remotion', '@remotion/cli')
@@ -95,15 +104,19 @@ function SourceFiles([string]$Id) {
 
 function ModelFiles { SourceFiles 'speech-model' }
 function VoiceFiles { SourceFiles 'local-voice' }
+function VoskFiles { SourceFiles 'local-listener' }
 
 # ok | missing. Missing when the manifest lists no file or any listed file is absent from the
 # model folder. Presence only: hashing 1.6 GB at every session start is too slow; instalar.ps1
 # verifies the sha256 of every file when it downloads or re-runs.
-function ModelState {
-  $files = @(ModelFiles)
-  if ($files.Count -eq 0) { return 'missing' }
-  foreach ($file in $files) {
-    if (-not (Test-Path -LiteralPath (Join-Path $ModelDir $file.name) -PathType Leaf)) { return 'missing' }
+function ModelState { FilesState @(ModelFiles) $ModelDir }
+function VoskModelState { FilesState @(VoskFiles) $VoskModelDir }
+
+function FilesState($Files, [string]$Dir) {
+  $Files = @($Files | Where-Object { $_ })
+  if ($Files.Count -eq 0) { return 'missing' }
+  foreach ($file in $Files) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Dir $file.name) -PathType Leaf)) { return 'missing' }
   }
   return 'ok'
 }

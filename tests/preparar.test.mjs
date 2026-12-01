@@ -15,6 +15,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { transcribeIndependently } from '../plugin/estudio/scripts/lib/referencia.mjs';
+import { assetOf } from './support/release-assets.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -72,7 +74,28 @@ const manifestFiles = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'vendor.j
 const MODEL_FILES = manifestFiles.map((file) => file.name);
 const sha256 = (buffer) => crypto.createHash('sha256').update(buffer).digest('hex');
 
-function modelFixture(root, { wrongSha = [] } = {}) {
+const LISTENER_FOLDER = ['modelos', 'vosk-model-small-pt-0.3'];
+const LISTENER_PARTIAL_FOLDER = ['partial', 'local-listener'];
+const LISTENER_FILES = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8'))
+  .sources.find((source) => source.id === 'local-listener').files.map((file) => file.name);
+const onDisk = (names) => names.map((name) => path.join(...name.split('/')));
+const listenerContent = (name) => `listener bytes of ${name}\n`;
+
+function listenerFixture(root, { wrongSha = [], urlOf = (file) => pathToFileURL(file).href } = {}) {
+  const upstream = path.join(root, 'listener fixtures');
+  fs.mkdirSync(upstream);
+  const files = LISTENER_FILES.map((name) => {
+    fs.writeFileSync(path.join(upstream, assetOf(name)), listenerContent(name));
+    return {
+      name,
+      sha256: wrongSha.includes(name) ? sha256('something else') : sha256(listenerContent(name)),
+      url: urlOf(path.join(upstream, assetOf(name))),
+    };
+  });
+  return { upstream, files };
+}
+
+function modelFixture(root, { wrongSha = [], wrongListenerSha = [] } = {}) {
   const upstream = path.join(root, 'mirror fixtures');
   fs.mkdirSync(upstream);
   const files = MODEL_FILES.map((name) => {
@@ -80,9 +103,21 @@ function modelFixture(root, { wrongSha = [] } = {}) {
     fs.writeFileSync(path.join(upstream, name), content);
     return { name, sha256: wrongSha.includes(name) ? sha256('something else') : sha256(content), url: pathToFileURL(path.join(upstream, name)).href };
   });
+  const listener = listenerFixture(root, { wrongSha: wrongListenerSha });
   const manifest = path.join(root, 'manifesto-teste.json');
-  fs.writeFileSync(manifest, JSON.stringify({ sources: [{ id: 'speech-model', mode: 'mirrored', files }] }, null, 2));
-  return { manifest, upstream, files };
+  fs.writeFileSync(manifest, JSON.stringify({
+    sources: [{ id: 'speech-model', mode: 'mirrored', files }, { id: 'local-listener', mode: 'mirrored', files: listener.files }],
+  }, null, 2));
+  return { manifest, upstream, files, listener };
+}
+
+function preparedListener(data) {
+  const folder = path.join(data, ...LISTENER_FOLDER);
+  for (const name of LISTENER_FILES) {
+    fs.mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
+    fs.writeFileSync(path.join(folder, name), listenerContent(name));
+  }
+  return folder;
 }
 
 // A model folder holding the fixture files, as a finished Preparação leaves it.
@@ -146,7 +181,7 @@ test('on a fresh computer the check reports every missing tool and installs noth
   const r = run(verificar, ['--json', m.data, m.estudio], m.env);
   assert.equal(r.code, 0, r.err);
   const out = json(r);
-  assert.deepEqual(out.missing, ['node', 'ffmpeg', 'ffprobe', 'python', 'yt-dlp', 'speech-model', 'remotion']);
+  assert.deepEqual(out.missing, ['node', 'ffmpeg', 'ffprobe', 'python', 'yt-dlp', 'speech-model', 'vosk', 'remotion']);
   assert.deepEqual(out.tools, { node: null, ffmpeg: null, ffprobe: null, python: null, ytdlp: null });
   assert.equal(out.remotion, 'missing');
   assert.deepEqual(listFiles(m.data), []);
@@ -158,6 +193,7 @@ test('portable runtimes in the plugin data folder count as installed, and nothin
   const m = freshMachine();
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
+  preparedListener(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const out = json(run(verificar, ['--json', m.data, estudio], m.env));
   assert.deepEqual(out.missing, []);
@@ -176,7 +212,7 @@ test('tools already on the computer are used, and a Python without faster-whispe
   stub(path.join(m.bin, 'ffprobe'), 'echo ffprobe');
   stub(path.join(m.bin, 'python3'), 'exit 1'); // import faster_whisper fails
   const out = json(run(verificar, ['--json', m.data, m.estudio], m.env));
-  assert.deepEqual(out.missing, ['python', 'yt-dlp', 'speech-model', 'remotion']);
+  assert.deepEqual(out.missing, ['python', 'yt-dlp', 'speech-model', 'vosk', 'remotion']);
   assert.equal(out.tools.node, path.join(m.bin, 'node'));
   assert.equal(out.tools.python, null);
 });
@@ -193,6 +229,7 @@ test('a folder that is not an Estúdio yet does not report the Remotion dependen
   const m = freshMachine();
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
+  preparedListener(m.data);
   const plain = path.join(m.root, 'Pasta qualquer');
   fs.mkdirSync(plain);
   const out = json(run(verificar, ['--json', m.data, plain], m.env));
@@ -203,6 +240,7 @@ test('a folder that is not an Estúdio yet does not report the Remotion dependen
 test('the check reports the speech model as missing when any of its files is absent, and never fetches it', () => {
   const m = freshMachine();
   portableRuntimes(m.data);
+  preparedListener(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const check = () => json(run(verificar, ['--json', m.data, estudio], m.env));
   assert.deepEqual(check().missing, ['speech-model'], 'no model folder at all');
@@ -238,7 +276,7 @@ test('the session-start hook reports what is missing, in words the model can act
   const m = freshMachine();
   const r = runHook(m.data, { ...m.env, CLAUDE_PROJECT_DIR: m.estudio }, m.root);
   assert.equal(r.code, 0, r.err);
-  for (const tool of ['node', 'ffmpeg', 'ffprobe', 'python', 'yt-dlp', 'speech-model', 'remotion']) assert.match(r.out, new RegExp(tool));
+  for (const tool of ['node', 'ffmpeg', 'ffprobe', 'python', 'yt-dlp', 'speech-model', 'vosk', 'remotion']) assert.match(r.out, new RegExp(tool));
   assert.match(r.out, /nothing was installed/i);
   assert.doesNotMatch(r.out, JARGON);
   assert.deepEqual(listFiles(m.data), []);
@@ -249,6 +287,7 @@ test('the session-start hook stays silent when nothing is missing', () => {
   const m = freshMachine();
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
+  preparedListener(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const r = runHook(m.data, { ...m.env, CLAUDE_PROJECT_DIR: estudio }, m.root);
   assert.equal(r.code, 0, r.err);
@@ -259,6 +298,7 @@ function preparedMachine() {
   const m = freshMachine();
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
+  preparedListener(m.data);
   return m;
 }
 
@@ -316,6 +356,7 @@ test('re-running the installer on a prepared computer downloads nothing and says
   portableRuntimes(m.data);
   const fixture = modelFixture(m.root);
   preparedModel(m.data, fixture.upstream);
+  preparedListener(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const before = listFiles(m.data);
   const r = run(instalar, ['tudo', m.data, estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
@@ -716,11 +757,260 @@ test('the check does not ask for the offline voice, which only a channel without
   const m = freshMachine();
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
+  preparedListener(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
 
   const out = json(run(verificar, ['--json', m.data, estudio], m.env));
 
   assert.deepEqual(out.missing, []);
+});
+
+const PYTHON_THAT_TRACKS_PACKAGES = `here=$(dirname "$0")
+case "$*" in
+  *faster_whisper*) [ -f "$here/faster-whisper-installed" ] ;;
+  *"import vosk"*) [ -f "$here/vosk-installed" ] ;;
+  *) true ;;
+esac`;
+
+function pythonThatTracksPackages(data, { fasterWhisper = true, vosk = false } = {}) {
+  const bin = path.join(data, 'runtime', 'python', 'bin');
+  stub(path.join(bin, 'python'), PYTHON_THAT_TRACKS_PACKAGES);
+  if (fasterWhisper) fs.writeFileSync(path.join(bin, 'faster-whisper-installed'), '');
+  if (vosk) fs.writeFileSync(path.join(bin, 'vosk-installed'), '');
+}
+
+function uvThatInstallsPackages(data, { failOn = null } = {}) {
+  const log = path.join(data, '..', 'uv.log');
+  const python = path.join(data, '..', 'python-that-tracks-packages');
+  stub(python, PYTHON_THAT_TRACKS_PACKAGES);
+  stub(path.join(data, 'runtime', 'uv', 'uv'), `
+echo "$1 UV_CACHE_DIR=$UV_CACHE_DIR $*" >> "${log}"
+case "$1" in
+  --version) echo uv 0.12 ;;
+  venv)
+    for folder; do :; done
+    mkdir -p "$folder/bin"
+    cat "${python}" > "$folder/bin/python"
+    chmod +x "$folder/bin/python" ;;
+  pip)
+    ${failOn ? `case "$*" in *${failOn}*) exit 1 ;; esac` : ''}
+    for argument; do
+      case "$argument" in */python) bin=$(dirname "$argument") ;; esac
+    done
+    case "$*" in *faster-whisper*) : > "$bin/faster-whisper-installed" ;; esac
+    case "$*" in *vosk==*) : > "$bin/vosk-installed" ;; esac ;;
+esac`);
+  return () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []);
+}
+
+test('the vosk step installs a pinned second listener into the private Python, then its model files checked against their sha256, and a re-run is a no-op', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data);
+  const uvCalls = uvThatInstallsPackages(m.data);
+  const fixture = modelFixture(m.root);
+  const env = { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest };
+
+  const first = run(instalar, ['vosk', m.data, m.estudio], env);
+
+  assert.equal(first.code, 0, first.out + first.err);
+  assert.match(first.out, /Segundo ouvinte \(Vosk\), o programa: pronto\./);
+  assert.match(first.out, /Modelo do segundo ouvinte: pronto\./);
+  assert.doesNotMatch(first.out, JARGON);
+  const install = uvCalls().find((call) => call.startsWith('pip '));
+  assert.match(install, /vosk==\d+\.\d+\.\d+/);
+  assert.ok(install.includes(`UV_CACHE_DIR=${path.join(m.data, 'cache', 'uv')}`));
+  assert.deepEqual(listFiles(path.join(m.data, ...LISTENER_FOLDER)), [...onDisk(LISTENER_FILES), 'ivector'].sort());
+  for (const name of ['final.mdl', 'ivector/final.ie']) {
+    assert.equal(fs.readFileSync(path.join(m.data, ...LISTENER_FOLDER, ...name.split('/')), 'utf8'), listenerContent(name));
+  }
+  assert.equal(fs.existsSync(path.join(m.data, 'modelos', 'large-v3-turbo')), false, 'the speech model is not part of this step');
+  assert.equal(fs.existsSync(path.join(m.data, 'partial')), false);
+  assert.equal(fs.existsSync(path.join(m.data, 'tmp')), false);
+  assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).missing.includes('vosk'), false);
+
+  const callsBefore = uvCalls().length;
+  const filesBefore = listFiles(m.data);
+  const again = run(instalar, ['vosk', m.data, m.estudio], env);
+  assert.equal(again.code, 0, again.out + again.err);
+  assert.match(again.out, /Segundo ouvinte \(Vosk\), o programa: já estava pronto\./);
+  assert.match(again.out, /Modelo do segundo ouvinte: já estava pronto\./);
+  assert.doesNotMatch(again.out, /baixando/);
+  assert.equal(uvCalls().length, callsBefore);
+  assert.deepEqual(listFiles(m.data), filesBefore);
+});
+
+test('the vosk step on a computer without the private Python makes it with faster-whisper first, so one Python holds both listeners', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  const uvCalls = uvThatInstallsPackages(m.data);
+
+  const r = run(instalar, ['vosk', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: modelFixture(m.root).manifest });
+
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(uvCalls().filter((call) => call.startsWith('venv ')).length, 1);
+  const installs = uvCalls().filter((call) => call.startsWith('pip '));
+  assert.equal(installs.length, 2);
+  assert.match(installs[0], /faster-whisper==/);
+  assert.match(installs[1], /vosk==/);
+  assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).missing.includes('vosk'), false);
+});
+
+test('a model file with the wrong sha256 is deleted and reported, and the vosk step fails', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data);
+  uvThatInstallsPackages(m.data);
+  const fixture = modelFixture(m.root, { wrongListenerSha: ['ivector/final.ie'] });
+
+  const r = run(instalar, ['vosk', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
+
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out + r.err, /ivector\/final\.ie.*corrompido.*apagado/);
+  assert.doesNotMatch(r.out + r.err, JARGON);
+  assert.equal(fs.existsSync(path.join(m.data, ...LISTENER_FOLDER, 'ivector', 'final.ie')), false);
+  assert.equal(fs.existsSync(path.join(m.data, 'tmp')), false);
+  assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).missing.includes('vosk'), true);
+});
+
+test('a model file in a folder of the model, cut halfway, is continued by the next run', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data);
+  uvThatInstallsPackages(m.data);
+  const fixture = modelFixture(m.root);
+  const name = 'ivector/final.ie';
+  const whole = fs.readFileSync(path.join(fixture.listener.upstream, assetOf(name)));
+  fs.mkdirSync(path.join(m.data, ...LISTENER_PARTIAL_FOLDER), { recursive: true });
+  fs.writeFileSync(path.join(m.data, ...LISTENER_PARTIAL_FOLDER, assetOf(name)), whole.subarray(0, 5));
+
+  const r = run(instalar, ['vosk', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
+
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /continuando ivector\/final\.ie de onde parou/);
+  assert.deepEqual(fs.readFileSync(path.join(m.data, ...LISTENER_FOLDER, 'ivector', 'final.ie')), whole);
+  assert.equal(fs.existsSync(path.join(m.data, 'partial')), false);
+});
+
+test('the vosk step says plainly when the package cannot be installed, and fetches no model file without it', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data);
+  uvThatInstallsPackages(m.data, { failOn: 'vosk' });
+
+  const r = run(instalar, ['vosk', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: modelFixture(m.root).manifest });
+
+  assert.equal(r.code, 1);
+  assert.match(r.out, /Não consegui baixar o programa do segundo ouvinte/);
+  assert.doesNotMatch(r.out, JARGON);
+  assert.equal(fs.existsSync(path.join(m.data, ...LISTENER_FOLDER)), false);
+  assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).missing.includes('vosk'), true);
+});
+
+test('the check lists vosk in missing when the package or any model file is absent, and not when both are there', () => {
+  const m = freshMachine();
+  portableRuntimes(m.data);
+  preparedModel(m.data, modelFixture(m.root).upstream);
+  const estudio = estudioFolder(tempRoot(), { remotion: true });
+  const check = () => json(run(verificar, ['--json', m.data, estudio], m.env)).missing;
+  assert.deepEqual(check(), ['vosk'], 'no model folder at all');
+
+  const folder = preparedListener(m.data);
+  assert.deepEqual(check(), []);
+  for (const name of LISTENER_FILES) {
+    const file = path.join(folder, ...name.split('/'));
+    fs.renameSync(file, `${file}.parked`);
+    assert.deepEqual(check(), ['vosk'], `${name} absent`);
+    fs.renameSync(`${file}.parked`, file);
+  }
+
+  pythonThatTracksPackages(m.data, { fasterWhisper: true, vosk: false });
+  assert.deepEqual(check(), ['vosk'], 'the model is there but the package is not');
+  pythonThatTracksPackages(m.data, { fasterWhisper: true, vosk: true });
+  assert.deepEqual(check(), []);
+});
+
+const needsPython = spawnSync('/bin/sh', ['-c', 'command -v python3']).status === 0 ? {} : { skip: 'no Python 3 on this computer' };
+
+const VOSK_STAND_IN = `import json
+import os
+
+LISTED = ${JSON.stringify(LISTENER_FILES)}
+
+
+def SetLogLevel(level):
+    pass
+
+
+class Model:
+    def __init__(self, folder):
+        absent = [name for name in LISTED if not os.path.isfile(os.path.join(folder, name))]
+        if absent:
+            raise SystemExit("model files absent: " + ", ".join(absent))
+
+
+class KaldiRecognizer:
+    def __init__(self, model, rate):
+        pass
+
+    def SetWords(self, enabled):
+        pass
+
+    def AcceptWaveform(self, chunk):
+        return False
+
+    def Result(self):
+        return "{}"
+
+    def FinalResult(self):
+        return json.dumps({"result": [{"word": "olá", "start": 0.1, "end": 0.4}]})
+`;
+
+function silentWav(seconds = 1, rate = 16000) {
+  const samples = Buffer.alloc(rate * 2 * seconds);
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + samples.length, 4);
+  header.write('WAVEfmt ', 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(samples.length, 40);
+  return Buffer.concat([header, samples]);
+}
+
+test('the model the vosk step lays down is the one the second listener finds, so the Prova sync check stops answering speech-model-missing', needsPython, () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data);
+  uvThatInstallsPackages(m.data);
+  const modules = path.join(m.root, 'stand-in modules');
+  fs.mkdirSync(modules);
+  fs.writeFileSync(path.join(modules, 'vosk.py'), VOSK_STAND_IN);
+  const anyPython = spawnSync('/bin/sh', ['-c', 'command -v python3'], { encoding: 'utf8' }).stdout.trim();
+  const python = path.join(m.root, 'python-with-vosk');
+  stub(python, `PYTHONPATH="${modules}" exec "${anyPython}" "$@"`);
+  const audio = path.join(m.root, 'tom.wav');
+  fs.writeFileSync(audio, silentWav());
+  const listen = () => transcribeIndependently({ python, video: audio, folder: path.join(m.root, 'saida'), modelos: path.join(m.data, 'modelos'), idioma: 'pt' });
+
+  assert.equal(listen().reason, 'speech-model-missing');
+  const installed = run(instalar, ['vosk', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: modelFixture(m.root).manifest });
+  assert.equal(installed.code, 0, installed.out + installed.err);
+
+  const heard = listen();
+  assert.equal(heard.reason, undefined, heard.message);
+  assert.deepEqual(heard.words, [{ w: 'olá', s: 0.1, e: 0.4 }]);
 });
 
 const NPM_STUB = `
@@ -908,7 +1198,7 @@ test('a real install puts everything in the plugin data folder, the check then f
 
   const again = run(instalar, ['tudo', data, estudio], env);
   assert.equal(again.code, 0, again.out + again.err);
-  assert.equal((again.out.match(/já estava pronto/g) ?? []).length, 6);
+  assert.equal((again.out.match(/já estava pronto/g) ?? []).length, 8);
 });
 
 // The Windows twins (instalar.ps1, verificar.ps1), driven through WSL interop with a
@@ -943,7 +1233,7 @@ test('on Windows a real install fills the plugin data folder, the check finds no
 
   const again = install();
   assert.equal(again.status, 0, again.stdout + again.stderr);
-  assert.equal((again.stdout.match(/já estava pronto/g) ?? []).length, 6);
+  assert.equal((again.stdout.match(/já estava pronto/g) ?? []).length, 8);
 });
 
 test('on Windows the modelo step fills the models folder from local fixtures, the check agrees, a wrong sha256 is deleted, a re-run downloads nothing and a file cut halfway is continued', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {
@@ -1053,6 +1343,66 @@ test('on Windows the voz step fills the voice folder from local fixtures, delete
   assert.equal(again.status, 0, again.stdout + again.stderr);
   assert.match(again.stdout, /Voz offline: já estava pronto/);
   assert.doesNotMatch(again.stdout, /baixando/);
+});
+
+test('on Windows the vosk step fills the model folder, nested files included, from local fixtures, the check agrees, a wrong sha256 is deleted, a re-run downloads nothing and a file cut halfway is continued', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {
+  const winTemp = windowsPowerShell('[IO.Path]::GetTempPath()').stdout.trim();
+  const root = `${winTemp}estúdio vosk ${process.pid}`;
+  const rootWsl = wslPath(root);
+  fs.mkdirSync(rootWsl, { recursive: true });
+  tempRoots.push(rootWsl);
+  const winUrl = (linuxPath) => encodeURI(`file:///${winPath(linuxPath).replaceAll('\\', '/')}`);
+
+  const { upstream, files } = listenerFixture(rootWsl, { wrongSha: ['ivector/final.ie'], urlOf: winUrl });
+  const manifestPath = path.join(rootWsl, 'manifesto.json');
+  const writeManifest = () => fs.writeFileSync(manifestPath, JSON.stringify({ sources: [{ id: 'local-listener', files }, { id: 'speech-model', files: [] }] }));
+  writeManifest();
+  const data = path.join(rootWsl, 'dados do plugin');
+  const scripts = path.join(data, 'runtime', 'python', 'Scripts');
+  fs.mkdirSync(scripts, { recursive: true });
+  const attribExe = windowsPowerShell('"$env:SystemRoot\\System32\\attrib.exe"').stdout.trim();
+  fs.copyFileSync(wslPath(attribExe), path.join(scripts, 'python.exe'));
+  const script = (name) => winPath(path.join(pluginRoot, 'scripts', name));
+  const withManifest = `$env:ESTUDIO_MODEL_MANIFEST = '${winPath(manifestPath)}';`;
+  const install = () => windowsPowerShell(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('instalar.ps1')}' -Step vosk -DataDir '${winPath(data)}'; exit $LASTEXITCODE`);
+  const check = () => JSON.parse(windowsPowerShell(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('verificar.ps1')}' -Json -DataDir '${winPath(data)}' -Estudio '${winPath(rootWsl)}'`).stdout).missing;
+  const folder = path.join(data, ...LISTENER_FOLDER);
+  const cutFile = path.join(folder, 'ivector', 'final.ie');
+
+  assert.ok(check().includes('vosk'), 'the model is not there yet');
+  const bad = install();
+  assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+  assert.match(bad.stdout, /ivector\/final\.ie.*corrompido.*apagado/);
+  assert.equal(fs.existsSync(cutFile), false, 'the bad file is not kept');
+  assert.ok(check().includes('vosk'));
+
+  files.find((file) => file.name === 'ivector/final.ie').sha256 = sha256(listenerContent('ivector/final.ie'));
+  writeManifest();
+  const good = install();
+  assert.equal(good.status, 0, good.stdout + good.stderr);
+  assert.match(good.stdout, /Segundo ouvinte \(Vosk\), o programa: já estava pronto\./);
+  assert.match(good.stdout, /Modelo do segundo ouvinte: pronto\./);
+  assert.deepEqual(listFiles(folder), [...onDisk(LISTENER_FILES), 'ivector'].sort());
+  assert.equal(check().includes('vosk'), false);
+
+  const again = install();
+  assert.equal(again.status, 0, again.stdout + again.stderr);
+  assert.match(again.stdout, /Modelo do segundo ouvinte: já estava pronto/);
+  assert.doesNotMatch(again.stdout, /baixando/);
+
+  fs.rmSync(cutFile);
+  const upstreamBytes = fs.readFileSync(path.join(upstream, assetOf('ivector/final.ie')));
+  const marker = Buffer.alloc(8, 'R');
+  const resumed = Buffer.concat([marker, upstreamBytes.subarray(marker.length)]);
+  fs.mkdirSync(path.join(data, ...LISTENER_PARTIAL_FOLDER), { recursive: true });
+  fs.writeFileSync(path.join(data, ...LISTENER_PARTIAL_FOLDER, assetOf('ivector/final.ie')), marker);
+  files.find((file) => file.name === 'ivector/final.ie').sha256 = sha256(resumed);
+  writeManifest();
+  const continued = install();
+  assert.equal(continued.status, 0, continued.stdout + continued.stderr);
+  assert.match(continued.stdout, /continuando ivector\/final\.ie de onde parou/);
+  assert.deepEqual(fs.readFileSync(cutFile), resumed);
+  assert.equal(fs.existsSync(path.join(data, 'partial')), false);
 });
 
 test('on Windows without Git Bash the same hook command runs in PowerShell and reports what is missing', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {

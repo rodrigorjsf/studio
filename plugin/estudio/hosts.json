@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "note": "Every host the Preparação reaches, in one list. The Diretor gives it to the Criadora only after a Preparação download fails because her Claude cloud workspace blocks a host (see skills/estudio/references/getting-started.md). No Hugging Face host is here on purpose: the speech model and the offline voice are served from this repository's own GitHub Releases. Keep it in step with the installers and with vendor.json: every literal host in them must be listed (uv's and npm's hosts are not literal, so they are listed by hand). The hosts yt-dlp reaches to download a reference video she pastes (the channel template's dissection) are listed too, YouTube's with a * wildcard for its per-server media hosts, and so are the hosts the plugin's local services server reaches (mcp/), a templated one such as Azure's regional host with a * wildcard, and the hosts of the free-licence media sources the Diretor fetches from (fontes-de-midia.json). GitHub, PyPI and uv change their redirect and download hosts over time: measure again on a real Preparação before editing.",
+  "note": "Every host the Preparação reaches, in one list. The Diretor gives it to the Criadora only after a Preparação download fails because her Claude cloud workspace blocks a host (see skills/estudio/references/getting-started.md). No Hugging Face host is here on purpose: the speech model, the offline voice and the second listener's model are served from this repository's own GitHub Releases. Keep it in step with the installers and with vendor.json: every literal host in them must be listed (uv's and npm's hosts are not literal, so they are listed by hand). The hosts yt-dlp reaches to download a reference video she pastes (the channel template's dissection) are listed too, YouTube's with a * wildcard for its per-server media hosts, and so are the hosts the plugin's local services server reaches (mcp/), a templated one such as Azure's regional host with a * wildcard, and the hosts of the free-licence media sources the Diretor fetches from (fontes-de-midia.json). GitHub, PyPI and uv change their redirect and download hosts over time: measure again on a real Preparação before editing.",
   "measured": {
     "date": "2026-09-30",
     "method": "instalar.sh run on Linux for the ffmpeg, python and remotion steps with HTTPS_PROXY pointing at a logging CONNECT proxy that prints every host a client opens. The node and macOS ffmpeg steps found a program already on the machine, so their exact download URLs were requested through the same proxy instead (curl -sIL / -r 0-1023). The Location header of a GitHub Release download was read with curl -sIL.",
@@ -20,6 +20,13 @@
         "releases.astral.sh": 1,
         "pypi.org": 1,
         "files.pythonhosted.org": 1
+      },
+      "run: instalar.sh vosk on an empty plugin data folder, through a logging CONNECT proxy: uv, the private Python with faster-whisper, then uv pip install vosk==0.3.44; the model files came from local file:// copies because the Release is not published (hosts opened, count)": {
+        "github.com": 1,
+        "release-assets.githubusercontent.com": 1,
+        "releases.astral.sh": 1,
+        "pypi.org": 3,
+        "files.pythonhosted.org": 3
       },
       "run: yt-dlp downloading one public video of 19 s, 480p or lower, through a logging CONNECT proxy (hosts opened, count)": {
         "www.youtube.com": 1,
@@ -68,12 +75,12 @@
       },
       "redirect: GitHub Release download (rodrigorjsf/studio speech model config.json, 2026-11-30)": "302 Location: https://release-assets.githubusercontent.com/github-production-release-asset/..."
     },
-    "notYetMeasured": "The offline voice download itself: this repository's Release voz-pt-br-cadu-03b8afc is not published yet (its URL answers 404). A GitHub Release download redirects to release-assets.githubusercontent.com, measured on the speech model's Release (302) and on the ffmpeg and uv downloads, so the voice's bytes are expected there. After the maintainer runs scripts/espelhar-voz.sh, run one Preparação step voz (instalar.sh voz) through the proxy to confirm. instalar.ps1 was not run for the engine; its literal hosts are the same as instalar.sh's."
+    "notYetMeasured": "The second listener's model download itself: this repository's Release ouvinte-vosk-small-pt-0.3-6e1ce90 is not published yet; it is expected on the same download path as the speech model's Release. After the maintainer runs scripts/espelhar-vosk.sh, run one Preparação step vosk (instalar.sh vosk) through the proxy to confirm. The offline voice download itself: this repository's Release voz-pt-br-cadu-03b8afc is not published yet (its URL answers 404). A GitHub Release download redirects to release-assets.githubusercontent.com, measured on the speech model's Release (302) and on the ffmpeg and uv downloads, so the voice's bytes are expected there. After the maintainer runs scripts/espelhar-voz.sh, run one Preparação step voz (instalar.sh voz) through the proxy to confirm. instalar.ps1 was not run for the engine; its literal hosts are the same as instalar.sh's."
   },
   "hosts": [
     {
       "host": "github.com",
-      "usedFor": "The speech model and the offline voice (this repository's GitHub Releases), ffmpeg on Linux and Windows (BtbN builds) and uv.",
+      "usedFor": "The speech model, the offline voice and the second listener's model (this repository's GitHub Releases), ffmpeg on Linux and Windows (BtbN builds) and uv.",
       "evidence": "verified",
       "observedIn": "run: ffmpeg (BtbN) and uv downloads"
     },
@@ -103,15 +110,15 @@
     },
     {
       "host": "pypi.org",
-      "usedFor": "The package index uv reads to install faster-whisper, yt-dlp and the offline voice's engine (piper-tts).",
+      "usedFor": "The package index uv reads to install faster-whisper, yt-dlp, the offline voice's engine (piper-tts) and the second listener (vosk).",
       "evidence": "verified",
-      "observedIn": "run: python (uv installing faster-whisper); run: uv installing piper-tts"
+      "observedIn": "run: python (uv installing faster-whisper); run: uv installing piper-tts; run: instalar.sh vosk (uv installing vosk)"
     },
     {
       "host": "files.pythonhosted.org",
-      "usedFor": "Where the faster-whisper, yt-dlp and piper-tts packages are downloaded from.",
+      "usedFor": "Where the faster-whisper, yt-dlp, piper-tts and vosk packages are downloaded from.",
       "evidence": "verified",
-      "observedIn": "run: python (uv installing faster-whisper); run: uv installing piper-tts"
+      "observedIn": "run: python (uv installing faster-whisper); run: uv installing piper-tts; run: instalar.sh vosk (uv installing vosk)"
     },
     {
       "host": "registry.npmjs.org",

@@ -259,3 +259,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | The Shorts: three linked Vídeos cut from the locked Narração and recomposed in 9:16
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/curto.mjs`, `plugin/estudio/scripts/lib/render-narrado.mjs`, `plugin/estudio/template/src/_shared/narrado.tsx`, `plugin/estudio/template/src/Root.tsx`, `tests/curto.test.mjs`, `tests/curto-render.test.mjs`, `tests/narrado-curto-composicao.test.mjs`, `tests/prova-curto.test.mjs`.
+
+## [2026-11-30] update | The Preparação installs the Prova's second listener: the `vosk` step, its model mirrored on a Release, the check, the mirror script
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/output-verification](concepts/output-verification.md), [concepts/canal-dark-production](concepts/canal-dark-production.md). Evidence: `plugin/estudio/vendor.json`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/scripts/instalar.ps1`, `plugin/estudio/scripts/verificar.sh`, `plugin/estudio/scripts/verificar.ps1`, `scripts/espelhar-vosk.sh`, `tests/preparar.test.mjs`, `tests/espelhar-vosk.test.mjs`, `tests/terceiros.test.mjs`.
