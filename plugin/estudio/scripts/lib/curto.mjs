@@ -15,7 +15,7 @@ import {
 } from './layout.mjs';
 import { addPlacement, openProjeto } from './licencas.mjs';
 import { alignScript } from './narracao-alinhar.mjs';
-import { lockOf, videoPath } from './narracao-estagio.mjs';
+import { lockOf, openedOnFirstWord, videoPath } from './narracao-estagio.mjs';
 import { isInsideVideo, narradoShotReference } from './plano-narrado.mjs';
 import { nameProblem } from './projeto.mjs';
 import { roundMs } from './qc.mjs';
@@ -146,8 +146,7 @@ function lockNarracao(dir, { long, reference, samples, sampleRate, words }) {
   fs.mkdirSync(videoPath(dir, NARRACAO), { recursive: true });
   fs.mkdirSync(path.dirname(videoPath(dir, PALAVRAS)), { recursive: true });
   writeAtomically(videoPath(dir, NARRACAO_AUDIO), encodeWav(fadedEdges(samples, sampleRate), sampleRate), 'the narration');
-  const opened = words.map((word, index) => (index === 0 ? { ...word, s: 0 } : word));
-  fs.writeFileSync(videoPath(dir, PALAVRAS), `${JSON.stringify(opened, null, 1)}\n`);
+  fs.writeFileSync(videoPath(dir, PALAVRAS), `${JSON.stringify(openedOnFirstWord(words), null, 1)}\n`);
   const duracaoSeg = roundMs(samples.length / sampleRate);
   fs.writeFileSync(videoPath(dir, NARRACAO_REGISTRO), `${JSON.stringify({
     schemaVersion: 1,

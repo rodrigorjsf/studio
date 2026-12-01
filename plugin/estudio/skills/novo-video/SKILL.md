@@ -208,7 +208,7 @@ When it refuses with `over-video-ceiling` or `over-monthly-ceiling` (the Kit's c
 
 | Result | What to do |
 |---|---|
-| `approved: true` | The Narração is locked: the Vídeo moved to `Planejamento`, the Gate is closed and counted, `transcricao/palavras.json` holds the word timings (`{w, s, e}`, seconds on the Narração's clock, a word placed by estimate carries `estimada: true`) and `narracao/narracao.json` records the file's fingerprint, its duration and the voice. Tell her in one line. The Plano of a Narrado Vídeo is not part of this skill: say where the Vídeo stands. |
+| `approved: true` | The Narração is locked: the Vídeo moved to `Planejamento`, the Gate is closed and counted, `transcricao/palavras.json` holds the word timings (`{w, s, e}`, seconds on the Narração's clock, the first word opening at 0 so the first shot can start on it, a word placed by estimate carries `estimada: true`) and `narracao/narracao.json` records the file's fingerprint, its duration and the voice. Tell her in one line. The Plano of a Narrado Vídeo is not part of this skill: say where the Vídeo stands. |
 | `reason: "not-aligned"`, `"stale-alignment"`, `"not-assembled"`, `"stale-assembly"` | Join and align again (step 3). |
 | `reason: "not-ready"` | The alignment has problems (`problemas`): narrate the stretch they name again. |
 | `reason: "narracao-locked"` | It is locked already (`aprovadoEm`). |

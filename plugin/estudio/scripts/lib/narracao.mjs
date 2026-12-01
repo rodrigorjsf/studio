@@ -8,7 +8,7 @@ import {
   NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_REGISTRO, PALAVRAS,
 } from './layout.mjs';
 import {
-  alignmentOf, assemblyProblem, narracaoStage, videoPath,
+  alignmentOf, assemblyProblem, narracaoStage, openedOnFirstWord, videoPath,
 } from './narracao-estagio.mjs';
 import { roundMs } from './qc.mjs';
 import { nowOf, readJson } from './valores.mjs';
@@ -121,7 +121,7 @@ export function aprovarNarracao(folder, projetoNome, videoNome) {
   const aprovadoEm = nowOf().toISOString();
   const { duracaoSeg } = readJson(videoPath(dir, NARRACAO_MAPA));
   fs.mkdirSync(path.dirname(videoPath(dir, PALAVRAS)), { recursive: true });
-  fs.writeFileSync(videoPath(dir, PALAVRAS), `${JSON.stringify(alignment.palavras, null, 1)}\n`);
+  fs.writeFileSync(videoPath(dir, PALAVRAS), `${JSON.stringify(openedOnFirstWord(alignment.palavras), null, 1)}\n`);
   fs.writeFileSync(videoPath(dir, NARRACAO_REGISTRO), `${JSON.stringify({
     schemaVersion: 1,
     aprovadoEm,
