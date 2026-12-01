@@ -28,7 +28,7 @@ const refusalOf = (dir, request, name = SHORT) => {
   return out;
 };
 const videosOf = (dir) => run('estado', dir).out.projetos.find(({ id }) => id === PROJETO).videos.map(({ id }) => id);
-const shortsAt = (dir, count) => Array.from({ length: count }, (_, index) => `Curto ${index + 1}`).forEach((name) => {
+const createShorts = (dir, count) => Array.from({ length: count }, (_, index) => `Curto ${index + 1}`).forEach((name) => {
   assert.equal(novoCurto(dir, name, stretchOf(readJsonFile(path.join(folderOf(dir, VIDEO), 'transcricao', 'palavras.json')), FROM, TO)).created, true);
 });
 
@@ -132,7 +132,7 @@ test('a Vídeo with no Narração yet, a Short of a Short and a Gravado Projeto 
 
 test('a topic has three Shorts: the fourth is refused until one is archived, and a name is never used twice', () => {
   const { dir, palavras } = longVideo();
-  shortsAt(dir, 3);
+  createShorts(dir, 3);
   const fourth = refusalOf(dir, stretchOf(palavras, FROM, TO), 'Curto 4');
   assert.deepEqual([fourth.reason, fourth.curtos], ['shorts-limit', ['Curto 1', 'Curto 2', 'Curto 3']]);
   assert.equal(refusalOf(dir, stretchOf(palavras, FROM, TO), 'Curto 2').reason, 'already-exists');

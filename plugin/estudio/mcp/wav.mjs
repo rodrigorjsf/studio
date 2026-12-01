@@ -77,12 +77,25 @@ export function resampled(samples, fromRate, toRate) {
   return { samples: converted, sampleRate: toRate };
 }
 
+const fadeLengthOf = (sampleRate, clipLength) => Math.min(Math.round((sampleRate * FADE_MILLISECONDS) / 1000), Math.floor(clipLength / 2));
+
+export function fadedEdges(samples, sampleRate) {
+  const faded = Int16Array.from(samples);
+  const fade = fadeLengthOf(sampleRate, faded.length);
+  for (let position = 0; position < fade; position += 1) {
+    const gain = position / fade;
+    faded[position] *= gain;
+    faded[faded.length - 1 - position] *= gain;
+  }
+  return faded;
+}
+
 export function joinWithoutClicks(clips, sampleRate) {
   const joined = new Int16Array(clips.reduce((total, clip) => total + clip.length, 0));
   let start = 0;
   clips.forEach((clip, index) => {
     joined.set(clip, start);
-    const fade = Math.min(Math.round((sampleRate * FADE_MILLISECONDS) / 1000), Math.floor(clip.length / 2));
+    const fade = fadeLengthOf(sampleRate, clip.length);
     if (index > 0) {
       for (let position = 0; position < fade; position += 1) joined[start + position] *= position / fade;
     }

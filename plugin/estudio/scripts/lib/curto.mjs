@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { writeAtomically } from '../../mcp/outputs.mjs';
-import { decodeAudio, encodeWav, joinWithoutClicks } from '../../mcp/wav.mjs';
+import {
+  decodeAudio, encodeWav, fadedEdges, joinWithoutClicks,
+} from '../../mcp/wav.mjs';
 import { claimlessSentences } from './dossie.mjs';
 import { shortsOf } from './entrega-narrado.mjs';
 import { nfc } from './estado.mjs';
@@ -32,7 +34,6 @@ export const SHORTS_PER_TOPIC = 3;
 const HOOK_MAX_SECONDS = 10;
 const HOOK_MAX_CHARACTERS = 200;
 const CUT_MARGIN_SECONDS = 0.15;
-const EDGE_FADE_MILLISECONDS = 10;
 const REQUEST_SHAPE = 'inicio and fim, each {indice, palavra}, and optionally gancho';
 const REQUEST_KEYS = ['inicio', 'fim', 'gancho'];
 
@@ -90,28 +91,18 @@ function stretchProblem({ palavras }, { inicio, fim }) {
   return null;
 }
 
+const isShortLength = (seconds, floor) => seconds <= SHORT_MAX_SECONDS + SAME_TIME && seconds >= floor - SAME_TIME;
+
 function lengthProblem(seconds, hook) {
   const floor = hook === null ? SHORT_MIN_SECONDS : SHORT_MIN_SECONDS - HOOK_MAX_SECONDS;
-  if (seconds > SHORT_MAX_SECONDS + SAME_TIME || seconds < floor - SAME_TIME) {
+  if (!isShortLength(seconds, floor)) {
     const asks = hook === null ? `${SHORT_MIN_SECONDS} to ${SHORT_MAX_SECONDS} s` : `at most ${SHORT_MAX_SECONDS} s, and at least ${floor} s so that its hook line brings it to ${SHORT_MIN_SECONDS}`;
     return `the stretch lasts ${seconds} s; a Short lasts ${SHORT_MIN_SECONDS} to ${SHORT_MAX_SECONDS} s and its stretch ${asks}`;
   }
   return null;
 }
 
-function fadedEdges(samples, sampleRate) {
-  const faded = Int16Array.from(samples);
-  const fade = Math.min(Math.round((sampleRate * EDGE_FADE_MILLISECONDS) / 1000), Math.floor(faded.length / 2));
-  for (let position = 0; position < fade; position += 1) {
-    const gain = position / fade;
-    faded[position] *= gain;
-    faded[faded.length - 1 - position] *= gain;
-  }
-  return faded;
-}
-
-function stretchOf(long, reference) {
-  const { de, ate } = cutOf(long, reference);
+function stretchOf(long, reference, { de, ate } = cutOf(long, reference)) {
   const { samples, sampleRate } = decodeAudio(fs.readFileSync(videoPath(long.dir, NARRACAO_AUDIO)));
   const [from, until] = [Math.round(de * sampleRate), Math.round(ate * sampleRate)];
   const words = long.palavras.slice(reference.inicio.indice, reference.fim.indice + 1).map((word) => ({
@@ -129,7 +120,7 @@ function hookProblem(hook, long) {
   return claimless.length === 0 ? null : claimless;
 }
 
-function reusedAssets(folder, projetoNome, long, shortName, { de, ate }) {
+function reusedAssets(folder, projetoNome, long, short, { de, ate }) {
   const cenas = readJson(path.join(long.dir, PLANO))?.cenas;
   const registro = openProjeto(folder, projetoNome);
   const copied = new Map();
@@ -142,16 +133,14 @@ function reusedAssets(folder, projetoNome, long, shortName, { de, ate }) {
     });
   });
   return [...copied.values()].map(({ source, ...asset }) => {
-    const target = videoPath(shortDirOf(long, shortName), asset.arquivo);
+    const target = videoPath(short.dir, asset.arquivo);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(source, target);
     const entry = registro.entradas?.find((candidate) => candidate.hash === sha256Of(target));
-    if (entry) addPlacement(registro, entry.id, shortName, `reaproveitado de ${long.video}, cena ${asset.daCena}`);
+    if (entry) addPlacement(registro, entry.id, short.video, `reaproveitado de ${long.video}, cena ${asset.daCena}`);
     return { ...asset, registrado: entry !== undefined };
   });
 }
-
-const shortDirOf = (long, shortName) => path.join(long.dir, '..', shortName);
 
 function lockNarracao(dir, { long, reference, samples, sampleRate, words }) {
   fs.mkdirSync(videoPath(dir, NARRACAO), { recursive: true });
@@ -176,13 +165,12 @@ function lockNarracao(dir, { long, reference, samples, sampleRate, words }) {
   return duracaoSeg;
 }
 
-export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText) {
-  const { request, problem } = parseRequest(requestText);
-  if (problem) return { created: false, reason: 'invalid-request', message: problem };
-  const long = longVideoOf(folder, projetoNome, longoNome);
-  if (long.refusal) return { created: false, ...long.refusal };
-  const { projeto } = long;
-  const refuse = (reason, extra = {}) => ({ created: false, reason, projeto, video: nfc(String(curtoNome)), videoLongo: long.video, ...extra });
+function creationProblem(folder, projetoNome, curtoNome, long, request) {
+  const refuse = (reason, extra = {}) => ({
+    refusal: {
+      reason, projeto: long.projeto, video: nfc(String(curtoNome)), videoLongo: long.video, ...extra,
+    },
+  });
   const nameIssue = nameProblem(curtoNome);
   if (nameIssue) return refuse('invalid-name', { message: nameIssue });
   if (!findVideo(folder, projetoNome, curtoNome).refusal) return refuse('already-exists');
@@ -191,40 +179,52 @@ export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText
   const outside = stretchProblem(long, request);
   if (outside) return refuse('stretch-outside-narracao', { message: outside });
   const cut = cutOf(long, request);
-  const tooShortOrLong = lengthProblem(roundMs(cut.ate - cut.de), request.gancho);
-  if (tooShortOrLong) return refuse('stretch-length', { message: tooShortOrLong, duracaoSeg: roundMs(cut.ate - cut.de) });
+  const seconds = roundMs(cut.ate - cut.de);
+  const lengthIssue = lengthProblem(seconds, request.gancho);
+  if (lengthIssue) return refuse('stretch-length', { message: lengthIssue, duracaoSeg: seconds });
   const claimless = hookProblem(request.gancho, long);
   if (claimless) return refuse('gancho-claimless', { frases: claimless });
+  return { cut };
+}
 
+const referenceOf = (long, request, cut, kit) => ({
+  schemaVersion: 1,
+  videoLongo: long.video,
+  inicio: request.inicio,
+  fim: request.fim,
+  deSeg: cut.de,
+  ateSeg: cut.ate,
+  narracaoSha256: long.lock.sha256,
+  voz: long.lock.voz ?? kit?.canal?.voz ?? null,
+  gancho: request.gancho,
+});
+
+export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText) {
+  const { request, problem } = parseRequest(requestText);
+  if (problem) return { created: false, reason: 'invalid-request', message: problem };
+  const long = longVideoOf(folder, projetoNome, longoNome);
+  if (long.refusal) return { created: false, ...long.refusal };
+  const checked = creationProblem(folder, projetoNome, curtoNome, long, request);
+  if (checked.refusal) return { created: false, ...checked.refusal };
+  const { cut } = checked;
+
+  const kit = kitOfVideo(long.dir);
   const video = nfc(curtoNome);
-  const projetoDir = path.resolve(long.dir, '..', '..');
-  const dir = createNarradoVideo(projetoDir, video, { status: 'Planejamento', videoLongo: long.video });
-  fs.writeFileSync(path.join(dir, VIDEO_KIT), `${JSON.stringify(kitOfVideo(long.dir), null, 2)}\n`);
-  const reference = {
-    schemaVersion: 1,
-    videoLongo: long.video,
-    inicio: request.inicio,
-    fim: request.fim,
-    deSeg: cut.de,
-    ateSeg: cut.ate,
-    narracaoSha256: long.lock.sha256,
-    voz: long.lock.voz ?? kitOfVideo(long.dir)?.canal?.voz ?? null,
-    gancho: request.gancho,
-  };
+  const dir = createNarradoVideo(path.resolve(long.dir, '..', '..'), video, { status: 'Planejamento', videoLongo: long.video });
+  fs.writeFileSync(path.join(dir, VIDEO_KIT), `${JSON.stringify(kit, null, 2)}\n`);
+  const reference = referenceOf(long, request, cut, kit);
   fs.mkdirSync(videoPath(dir, NARRACAO), { recursive: true });
   fs.writeFileSync(videoPath(dir, CURTO_REFERENCIA), `${JSON.stringify(reference, null, 2)}\n`);
-  const stretch = stretchOf(long, request);
-  const ativos = reusedAssets(folder, projetoNome, long, video, cut);
   const base = {
     created: true,
-    projeto,
+    projeto: long.projeto,
     video,
     videoLongo: long.video,
     tipo: 'narrado',
     status: 'Planejamento',
-    path: `projetos/${projeto}/videos/${video}`,
+    path: `projetos/${long.projeto}/videos/${video}`,
     trecho: { inicio: request.inicio, fim: request.fim, deSeg: cut.de, ateSeg: cut.ate },
-    ativos,
+    ativos: reusedAssets(folder, projetoNome, long, { video, dir }, cut),
   };
   if (request.gancho !== null) {
     return {
@@ -235,6 +235,7 @@ export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText
       },
     };
   }
+  const stretch = stretchOf(long, request, cut);
   const duracaoSeg = lockNarracao(dir, {
     long, reference, samples: stretch.samples, sampleRate: stretch.sampleRate, words: stretch.words,
   });
@@ -305,7 +306,7 @@ export function montarCurto(folder, projetoNome, curtoNome, python, modelos) {
 
   const samples = joinWithoutClicks([hook.clip.samples, stretch.samples], stretch.sampleRate);
   const duracaoSeg = roundMs(samples.length / stretch.sampleRate);
-  if (duracaoSeg > SHORT_MAX_SECONDS + SAME_TIME || duracaoSeg < SHORT_MIN_SECONDS - SAME_TIME) {
+  if (!isShortLength(duracaoSeg, SHORT_MIN_SECONDS)) {
     return refuse('short-length', { duracaoSeg, message: `the Short would last ${duracaoSeg} s with its hook line; it lasts ${SHORT_MIN_SECONDS} to ${SHORT_MAX_SECONDS} s` });
   }
   const shifted = stretch.words.map((word) => ({ ...word, s: roundMs(word.s + hookSeconds), e: roundMs(word.e + hookSeconds) }));
