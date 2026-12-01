@@ -137,6 +137,14 @@ export function subfolders(dir) {
     .sort((a, b) => byName(nfc(a), nfc(b)));
 }
 
+export function filesWithExtension(dir, extensions) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir)
+    .filter((name) => extensions.has(path.extname(name).toLowerCase()))
+    .map(nfc)
+    .sort();
+}
+
 // The versions of a Vídeo's edit, `revisao/v01`, `revisao/v02`…, oldest first.
 const VERSION = /^v(\d{2,})$/;
 export function versions(videoDir) {

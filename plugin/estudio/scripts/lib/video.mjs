@@ -195,7 +195,7 @@ export function registrarVideo(folder, projetoNome, videoNome, recordText) {
     return { recorded: false, reason: 'invalid-record', message: `status must be one of: ${allowed.join(', ')}` };
   }
   if (record.miniatura != null && !isFileInside(dir, record.miniatura)) {
-    return { recorded: false, reason: 'invalid-record', message: 'miniatura must be a file inside the Vídeo folder, as entrega/miniatura-1.png' };
+    return { recorded: false, reason: 'invalid-record', message: 'miniatura must be a file inside the Vídeo folder, as entrega/miniatura-1.jpg' };
   }
   if (record.status === 'Publicado') {
     return { recorded: false, reason: 'invalid-record', message: 'status Publicado is recorded by publicar, with the URL of the published Vídeo' };

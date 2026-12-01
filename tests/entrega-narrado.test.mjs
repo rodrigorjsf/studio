@@ -1,0 +1,138 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { cleanup, projetoDir, run } from './support/narrado.mjs';
+import {
+  MINIATURAS, PROJETO, VIDEO, folha, videoParaEmbalar, writeDossie,
+} from './support/folha.mjs';
+import {
+  ffmpeg, loudnessOf, needsFfmpeg, tools,
+} from './support/tools.mjs';
+
+after(cleanup);
+
+const SECONDS = 6;
+const TARGET_LUFS = -16;
+const ONE_BEAT = [{ titulo: 'Abertura', palavras: 12 }];
+let root;
+let tone;
+
+before(() => {
+  if (needsFfmpeg.skip) return;
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio entrega narrado '));
+  tone = path.join(root, 'tom.wav');
+  const raw = path.join(root, 'tom-bruto.wav');
+  ffmpeg('-f', 'lavfi', '-i', `sine=frequency=440:duration=${SECONDS}`, '-ac', '2', '-ar', '48000', raw);
+  ffmpeg('-i', raw, '-af', `volume=${TARGET_LUFS - loudnessOf(raw).integrated}dB`, tone);
+});
+after(() => root && fs.rmSync(root, { recursive: true, force: true }));
+
+function aprovadoComRender() {
+  const prepared = videoParaEmbalar({ beats: ONE_BEAT });
+  const { video, dir } = prepared;
+  fs.mkdirSync(path.join(video, 'entrega'), { recursive: true });
+  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=1920x1080:r=30:d=${SECONDS}`, '-i', tone, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', path.join(video, 'entrega', 'Pompeia 16x9.mp4'));
+  run('prova', dir, PROJETO, VIDEO, 'entrega/Pompeia 16x9.mp4', tools.ffmpeg, tools.ffprobe, '', '');
+  return prepared;
+}
+
+const entregar = (dir) => run('entregar', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe).out;
+
+function addShort(dir, name, { status = 'Entregue', longo = VIDEO, mp4 = true, texto = null } = {}) {
+  const folder = path.join(projetoDir(dir, PROJETO), 'videos', name);
+  fs.mkdirSync(path.join(folder, 'entrega'), { recursive: true });
+  fs.writeFileSync(path.join(folder, 'video.md'), `---\nstatus: ${status}\nrodada: 0\nnivel: 1\nvideoLongo: ${longo}\n---\n# ${name}\n`);
+  if (mp4) fs.writeFileSync(path.join(folder, 'entrega', `${name} 9x16.mp4`), 'um short');
+  if (texto) fs.writeFileSync(path.join(folder, 'entrega', 'texto-do-post.md'), texto);
+  return folder;
+}
+
+const TEXTO_PRONTO = '# Texto do post\n\n## Shorts\n**Título:** O dia em que Pompeia parou\nUma cidade, um dia, uma nuvem. #história #pompeia\n';
+
+test('a Narrado Vídeo with no packaging sheet is not delivered, and the refusal says to make it', needsFfmpeg, () => {
+  const { dir } = aprovadoComRender();
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, false);
+  assert.equal(out.reason, 'no-folha');
+  assert.equal(run('estado', dir).out.projetos[0].videos.find((video) => video.id === VIDEO).status, 'Aprovado');
+});
+
+test('with its sheet and thumbnails the Narrado Vídeo is delivered, and the answer carries the sheet and the thumbnails with the file', needsFfmpeg, () => {
+  const { dir } = aprovadoComRender();
+  assert.equal(folha(dir).out.generated, true);
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.deepEqual(out.arquivos, ['Pompeia 16x9.mp4']);
+  assert.equal(out.folha, 'entrega/folha-de-publicacao.md');
+  assert.deepEqual(out.miniaturas, MINIATURAS);
+  assert.deepEqual(out.curtos, []);
+});
+
+test('a source added to the Dossiê after the sheet was made makes the sheet stale, and nothing is delivered', needsFfmpeg, () => {
+  const { dir, video } = aprovadoComRender();
+  folha(dir);
+  const document = JSON.parse(fs.readFileSync(path.join(video, 'dossie.json'), 'utf8'));
+  document.afirmacoes[0].fontes.push({
+    url: 'https://museu.example.org/pompeia', titulo: 'Pompeia', editora: 'Museu', data: '2001', tipo: 'primaria',
+  });
+  writeDossie(video, document.afirmacoes);
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, false);
+  assert.equal(out.reason, 'stale-folha');
+  assert.equal(out.motivo, 'changed');
+});
+
+test('a thumbnail removed after the sheet was made makes the sheet stale, naming why', needsFfmpeg, () => {
+  const { dir, video } = aprovadoComRender();
+  folha(dir);
+  fs.rmSync(path.join(video, 'entrega', 'miniatura-2.jpg'));
+  const out = entregar(dir);
+
+  assert.equal(out.reason, 'stale-folha');
+  assert.equal(out.motivo, 'thumbnails-missing');
+});
+
+test('a Short of the Vídeo that is not delivered yet holds its Entrega, even an approved one, each named with its Status', needsFfmpeg, () => {
+  const { dir } = aprovadoComRender();
+  folha(dir);
+  addShort(dir, 'Short 1', { status: 'Entregue' });
+  addShort(dir, 'Short 2', { status: 'Aprovado' });
+  addShort(dir, 'Short 3', { status: 'Construção' });
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, false);
+  assert.equal(out.reason, 'shorts-not-ready');
+  assert.deepEqual(out.pendentes, [{ video: 'Short 2', status: 'Aprovado' }, { video: 'Short 3', status: 'Construção' }]);
+});
+
+test('when its three Shorts are delivered the long Vídeo is delivered with them: their files and whether their Texto do post is ready', needsFfmpeg, () => {
+  const { dir } = aprovadoComRender();
+  folha(dir);
+  addShort(dir, 'Short 1', { status: 'Entregue', texto: TEXTO_PRONTO });
+  addShort(dir, 'Short 2', { status: 'Publicado' });
+  addShort(dir, 'Short 3', { status: 'Entregue', texto: '# Texto do post\n\n## Shorts\nsem título\n' });
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.deepEqual(out.curtos, [
+    { video: 'Short 1', status: 'Entregue', arquivos: ['Short 1 9x16.mp4'], textoDoPost: 'pronto' },
+    { video: 'Short 2', status: 'Publicado', arquivos: ['Short 2 9x16.mp4'], textoDoPost: 'no-texto' },
+    { video: 'Short 3', status: 'Entregue', arquivos: ['Short 3 9x16.mp4'], textoDoPost: 'com-problemas' },
+  ]);
+});
+
+test('an archived Short and the Short of another long Vídeo do not hold the Entrega', needsFfmpeg, () => {
+  const { dir } = aprovadoComRender();
+  folha(dir);
+  addShort(dir, 'Short velho', { status: 'Arquivado' });
+  addShort(dir, 'Short de outro', { status: 'Construção', longo: 'Outro episódio' });
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.deepEqual(out.curtos, []);
+});

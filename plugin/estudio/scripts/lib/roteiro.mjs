@@ -11,3 +11,19 @@ export const sentencesOf = (line) => line.split(SENTENCE_BREAK)
   .filter((sentence) => normalizedWords(sentence).length > 0);
 
 export const scriptSentences = (text) => narratedLines(text).flatMap(sentencesOf);
+
+const HEADING = /^\s*#+\s*(.*?)\s*#*\s*$/;
+const SCRIPT_WORD = /[\p{L}\p{N}]+/gu;
+
+export const scriptWordsIn = (text) => text.normalize('NFC').match(SCRIPT_WORD) ?? [];
+
+export function beatsOf(text) {
+  const beats = [];
+  let spoken = 0;
+  for (const line of text.split(/\r?\n/)) {
+    const heading = HEADING.exec(line);
+    if (!heading) spoken += scriptWordsIn(line).length;
+    else if (heading[1] !== '') beats.push({ titulo: heading[1], indice: spoken });
+  }
+  return beats;
+}

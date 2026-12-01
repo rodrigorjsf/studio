@@ -56,7 +56,7 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 | Full test suite | `node --test "tests/**/*.test.mjs"` (`npm test`; add `--test-concurrency=1` when the render tests contend) |
 | Typecheck (TypeScript + split-layout guard) | `tsc --noEmit -p tsconfig.json && node scripts/check-split-layouts.mjs` (`npm run typecheck`); the split rule lives in the template's own guard, `plugin/estudio/template/scripts/guard.mjs`, which every Estúdio's `npm run typecheck` also runs (plus the brand-value check on `src/videos/`) |
 | Plugin structure check | `node scripts/check-plugin.mjs .` |
-| Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs tests/mcp-narrate-offline.test.mjs tests/mcp-generate-image.test.mjs` |
+| Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs tests/mcp-narrate-offline.test.mjs tests/mcp-generate-image.test.mjs tests/mcp-generate-thumbnails.test.mjs` |
 | Validate with Claude Code | `claude plugin validate --strict --json .` and `… plugin/estudio` |
 | Mirror the speech model on the GitHub Release (maintainer; publishing is outward, see the script header) | `sh scripts/espelhar-modelo.sh [--dry-run]` |
 | Mirror the offline voice on its GitHub Release (maintainer, once before the first release that offers it; publishing is outward, so `--dry-run` first) | `sh scripts/espelhar-voz.sh [--dry-run] [--force]` |
@@ -90,7 +90,7 @@ A usage test only means something when the plugin is really loaded and the sessi
    that speaks its wire contract (`tests/support/fake-voices.mjs`): a provider's request or response format changes in the
    server and in its fake together. `tests/mcp-voice-bake-off.test.mjs` narrates one excerpt with several voices of several providers, as the Grilling's voice step does.
    The offline voice (provider `piper`) is tested with a stand-in `piper` program in a temporary plugin data folder (`tests/support/offline-voice.mjs`, `tests/mcp-narrate-offline.test.mjs`); one test runs the real engine and skips with its reason unless `ESTUDIO_DADOS` holds a plugin data folder where `instalar.sh voz` ran.
-   `tests/mcp-generate-image.test.mjs` does the same for the image tool, with a fake Gemini endpoint (`tests/support/fake-images.mjs`).
+   `tests/mcp-generate-image.test.mjs` does the same for the image tool, with a fake Gemini endpoint (`tests/support/fake-images.mjs`), and `tests/mcp-generate-thumbnails.test.mjs` for the thumbnail tool against the same fake.
    `tests/mcp-narrate-stretch.test.mjs` narrates a Vídeo's stretches through the server and the CLI together and re-narrates one against a fake provider.
 
 A Narrado Vídeo's script and sources are two files of its folder: `roteiro.md` and `dossie.json` (the Dossiê de fontes; its fields are in the
@@ -104,6 +104,8 @@ A Narrado Vídeo is built on its Narração, and its picture is rendered in part
 A Narrado Vídeo's Ideia stage is three commands: `ler-outliers` reads the vidIQ data she pasted (or the rows the Diretor read off her Print) from a file and refuses malformed rows, `conferir-temas` flags topics the channel history already covers, and `escolher-tema` is the topic Gate that moves the Vídeo from Ideia to Pesquisa. `tests/ideia.test.mjs` drives all three as processes; the brainstorm itself is in the [novo-video skill](../plugin/estudio/skills/novo-video/SKILL.md).
 
 A Narrado Projeto's third-party assets are recorded in `licencas.json` (the Registro de licenças) by `registrar-licenca` and `importar-musica`, which refuse a licence that forbids commercial use or lets an asset only be linked; `bloco-de-creditos` generates a Vídeo's credits block and `escolher-musica` picks a track of the Projeto's music folder by mood. `plugin/estudio/fontes-de-midia.json` holds the free-licence sources, their search order and the music search link; `tests/licencas.test.mjs` drives the commands with fixture Estúdio folders.
+
+A long Narrado Vídeo is delivered with its Folha de publicação: `folha-de-publicacao` writes `entrega/folha-de-publicacao.md` (three titles; the description with the summary, the Dossiê's sources, the credits block and the chapters placed by the locked Narração's word timings; the three thumbnails; the "AI use" reminder) and refuses a claim with no complete source or an asset with no credit; `miniatura` fits a generated image or a treated archive photograph to `entrega/miniatura-<N>.jpg` (1280 by 720, under 2 MB), and the server's `generate_thumbnails` draws up to three text-free variants. `entregar` refuses such a Vídeo with no current sheet (`no-folha`, `stale-folha`) or while a Short that names it in `videoLongo` is not yet delivered (`shorts-not-ready`), and its answer carries the sheet, the thumbnails and each Short with its files and its Texto do post. `tests/folha-de-publicacao.test.mjs`, `tests/miniatura.test.mjs` and `tests/entrega-narrado.test.mjs` drive them with fixture Estúdios (the last two need ffmpeg).
 
 A Narrado Vídeo's money is counted in dollars, apart from the Higgsfield credits: `aprovar-custo` records her approval of the Plano's `custoEstimado`, `gastar-custo` clears and records each payment in the Vídeo's `custo.json`
 and stops ~20% over the estimate or at the Kit's ceilings, and `custo` reports the Projeto's month. They share the stop margin and the input checks with the credit commands in `plugin/estudio/scripts/lib/creditos.mjs`;
@@ -179,7 +181,7 @@ told that every estimate is approximate, but the refresh itself is yours.
    HD), the ElevenLabs API, Gemini text-to-speech (its rate doubles on 2027-01-01, already in the
    table) and the Gemini image sizes.
 2. Change the rate in `prices.mjs`, move `PRICE_DATE` to the day you re-checked, and change the
-   prices that `tests/mcp-narrate.test.mjs` and `tests/mcp-generate-image.test.mjs` assert.
+   prices that `tests/mcp-narrate.test.mjs`, `tests/mcp-generate-image.test.mjs` and `tests/mcp-generate-thumbnails.test.mjs` assert.
 3. Run those tests and `tests/custo.test.mjs`, then `node scripts/check.mjs`, then bump the plugin
    version and push.
 

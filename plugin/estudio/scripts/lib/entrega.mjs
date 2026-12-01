@@ -13,7 +13,8 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { nfc } from './estado.mjs';
+import { narradoPackaging } from './entrega-narrado.mjs';
+import { filesWithExtension, nfc } from './estado.mjs';
 import { ENTREGA } from './layout.mjs';
 import { provaProblem } from './pacote.mjs';
 import {
@@ -63,9 +64,7 @@ export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
   if (status !== 'Aprovado') return refuse('not-approved', { status });
 
   const pasta = path.join(dir, ENTREGA);
-  const arquivos = fs.existsSync(pasta)
-    ? fs.readdirSync(pasta).filter((name) => DELIVERABLE.has(extension(name))).map(nfc).sort()
-    : [];
+  const arquivos = filesWithExtension(pasta, DELIVERABLE);
   if (arquivos.length === 0) return refuse('no-deliverable', { pasta });
   // Overlays finish an edit elsewhere; the Entrega itself is always a full MP4 with her voice.
   if (!arquivos.some((name) => extension(name) === '.mp4')) return refuse('no-main-video', { pasta, arquivos });
@@ -75,6 +74,10 @@ export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
   if (problemas.length > 0) return refuse('not-ready', { problemas });
   const proof = provaProblem(dir, ENTREGA, arquivos.filter((name) => extension(name) === '.mp4'));
   if (proof.reason) return refuse(proof.reason, proof);
+  const { refusal: packagingRefusal, report: packaging } = narradoPackaging({
+    folder, projetoNome, video, dir, tipo, record,
+  });
+  if (packagingRefusal) return refuse(packagingRefusal.reason, packagingRefusal);
 
   const entregueEm = new Date().toISOString();
   const { data, message } = updateVideoRecord(dir, (current) => {
@@ -83,5 +86,5 @@ export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
     current.entregueEm = entregueEm;
   });
   if (!data) return refuse('invalid-document', { message });
-  return { delivered: true, projeto, video, status: data.status, entregueEm, pasta, arquivos, abrir: opener(pasta), verificacaoManual: [PHOTOSENSITIVITY], provasInconclusivas: proof.inconclusivos };
+  return { delivered: true, projeto, video, status: data.status, entregueEm, pasta, arquivos, abrir: opener(pasta), verificacaoManual: [PHOTOSENSITIVITY], provasInconclusivas: proof.inconclusivos, ...packaging };
 }
