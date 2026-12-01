@@ -37,6 +37,8 @@ FFPROBE=$(find_ffprobe)
 PYTHON=$(find_python)
 YTDLP=$(find_ytdlp)
 MODEL=$(model_state)
+VOSK=$(find_vosk)
+VOSK_MODEL=$(vosk_model_state)
 REMOTION=$(remotion_state "$ESTUDIO")
 
 MISSING=
@@ -46,6 +48,7 @@ MISSING=
 [ -z "$PYTHON" ] && MISSING="$MISSING python"
 [ -z "$YTDLP" ] && MISSING="$MISSING yt-dlp"
 [ "$MODEL" = missing ] && MISSING="$MISSING speech-model"
+if [ -z "$VOSK" ] || [ "$VOSK_MODEL" = missing ]; then MISSING="$MISSING vosk"; fi
 case "$REMOTION" in missing | outdated) MISSING="$MISSING remotion" ;; esac
 
 json_text() {

@@ -31,8 +31,8 @@ param(
 $ProgressPreference = 'SilentlyContinue' # the progress bar slows downloads tenfold
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-if ($Step -notin @('node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'voz', 'remotion', 'tudo') -or -not $DataDir) {
-  [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|ytdlp|modelo|voz|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
+if ($Step -notin @('node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'vosk', 'voz', 'remotion', 'tudo') -or -not $DataDir) {
+  [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|ytdlp|modelo|vosk|voz|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
   exit 2
 }
 . (Join-Path $PSScriptRoot 'lib\ferramentas.ps1')
@@ -46,6 +46,7 @@ $UvVersion = '0.12.21'
 $PythonVersion = '3.12'
 $YtdlpVersion = '2026.11.23'
 $PiperVersion = '1.8.0'
+$VoskVersion = '0.3.44'
 $FfmpegBranch = '9.1'
 $Arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'
 
@@ -244,7 +245,7 @@ function InstallFiles($Files, [string]$Dir, [string]$PartialDir, [string]$Label,
   $n = 0
   foreach ($file in $pending) {
     $n++
-    $partial = Join-Path $PartialDir $file.name
+    $partial = Join-Path $PartialDir $file.name.Replace('/', '__')
     $started = (Test-Path -LiteralPath $partial -PathType Leaf) -and (Get-Item -LiteralPath $partial).Length -gt 0
     if ($started) { "  ($n de $($pending.Count)) continuando $($file.name) de onde parou…" }
     else { "  ($n de $($pending.Count)) baixando $($file.name)…" }
@@ -263,7 +264,10 @@ function InstallFiles($Files, [string]$Dir, [string]$PartialDir, [string]$Label,
       Remove-Item -LiteralPath $Tmp -Recurse -Force -ErrorAction SilentlyContinue
       exit 1
     }
-    try { Move-Item -LiteralPath $partial -Destination $destination } catch { Fail "guardar o arquivo $($file.name) $OfWhat" }
+    try {
+      New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+      Move-Item -LiteralPath $partial -Destination $destination
+    } catch { Fail "guardar o arquivo $($file.name) $OfWhat" }
   }
   Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue
   "${Label}: pronto."
@@ -271,6 +275,22 @@ function InstallFiles($Files, [string]$Dir, [string]$PartialDir, [string]$Label,
 
 function InstallModel {
   InstallFiles (ModelFiles) $ModelDir $ModelPartialDir 'Modelo de fala' 'Modelo de fala (o que entende as suas falas, baixado uma só vez): baixando cerca de 1,6 GB, pode levar alguns minutos…' 'do modelo de fala'
+}
+
+function InstallVosk {
+  if (-not (FindPython)) { InstallPython }
+  if (FindVosk) { 'Segundo ouvinte (Vosk), o programa: já estava pronto.' }
+  else {
+    'Segundo ouvinte (o Vosk, que confere se cada imagem entra na palavra certa), o programa: baixando cerca de 15 MB…'
+    InstallUv
+    KeepUvInDataFolder
+    if (-not (Works $PortablePython @('--version'))) { CreatePrivatePython }
+    & $Uv pip install --quiet --python $PortablePython "vosk==$VoskVersion" 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail 'baixar o programa do segundo ouvinte' }
+    if (-not (FindVosk)) { Fail 'fazer o programa do segundo ouvinte funcionar' }
+    'Segundo ouvinte (Vosk), o programa: pronto.'
+  }
+  InstallFiles (VoskFiles) $VoskModelDir $VoskPartialDir 'Modelo do segundo ouvinte' 'Modelo do segundo ouvinte (em português, baixado uma só vez): baixando cerca de 32 MB…' 'do modelo do segundo ouvinte'
 }
 
 function InstallVoice {
@@ -326,6 +346,7 @@ switch ($Step) {
   'python' { InstallPython }
   'ytdlp' { InstallYtdlp }
   'modelo' { InstallModel }
+  'vosk' { InstallVosk }
   'voz' { InstallVoice }
   'remotion' { InstallRemotion }
   'tudo' {
@@ -334,6 +355,7 @@ switch ($Step) {
     InstallPython
     InstallYtdlp
     InstallModel
+    InstallVosk
     InstallRemotion
     'Computador preparado para editar vídeos.'
   }

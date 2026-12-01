@@ -25,10 +25,12 @@ $tools = [ordered]@{
   ytdlp = FindYtdlp
 }
 $model = ModelState
+$vosk = if ((FindVosk) -and (VoskModelState) -eq 'ok') { 'ok' } else { 'missing' }
 $remotion = RemotionState $Estudio
 $missing = New-Object System.Collections.Generic.List[string]
 foreach ($name in $tools.Keys) { if (-not $tools[$name]) { $missing.Add($(if ($name -eq 'ytdlp') { 'yt-dlp' } else { $name })) } }
 if ($model -eq 'missing') { $missing.Add('speech-model') }
+if ($vosk -eq 'missing') { $missing.Add('vosk') }
 if ($remotion -in @('missing', 'outdated')) { $missing.Add('remotion') }
 
 if ($Json) {

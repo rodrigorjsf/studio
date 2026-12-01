@@ -33,8 +33,8 @@ case "$(uname -s)" in
 esac
 
 case "$STEP" in
-  node | ffmpeg | python | ytdlp | modelo | voz | remotion | tudo) ;;
-  *) echo "uso: instalar.sh <node|ffmpeg|python|ytdlp|modelo|voz|remotion|tudo> \"<pasta de dados>\" [\"<pasta do Estúdio>\"]" >&2; exit 2 ;;
+  node | ffmpeg | python | ytdlp | modelo | vosk | voz | remotion | tudo) ;;
+  *) echo "uso: instalar.sh <node|ffmpeg|python|ytdlp|modelo|vosk|voz|remotion|tudo> \"<pasta de dados>\" [\"<pasta do Estúdio>\"]" >&2; exit 2 ;;
 esac
 if [ -z "$DATA_DIR" ]; then echo "uso: falta a pasta de dados do plugin" >&2; exit 2; fi
 # Absolute, so the paths still resolve after the Remotion step changes folder.
@@ -51,6 +51,7 @@ UV_VERSION=0.12.21
 PYTHON_VERSION=3.12
 YTDLP_VERSION=2026.11.23
 PIPER_VERSION=1.8.0
+VOSK_VERSION=0.3.44
 FFMPEG_BRANCH=9.1
 
 case "$(uname -m)" in
@@ -175,7 +176,7 @@ install_ytdlp() {
 
 fetch_release_file() {
   command -v curl >/dev/null 2>&1 || return 1
-  name=${2##*/}
+  shown=${2##*/}
   curl -fL --retry 3 --silent --show-error -C - -w '%{http_code}' -o "$2" "$1" > "$2.code" &
   CURL_PID=$!
   ticks=0 # fifths of a second (GNU, macOS and busybox sleep all take fractions)
@@ -183,7 +184,7 @@ fetch_release_file() {
     sleep 0.2 2>/dev/null || sleep 1
     ticks=$((ticks + 1))
     if [ "$ticks" -ge $((PROGRESS_SECONDS * 5)) ] && kill -0 "$CURL_PID" 2>/dev/null; then
-      echo "    $name: $(megabytes_of "$2") MB baixados até agora…"
+      echo "    $shown: $(megabytes_of "$2") MB baixados até agora…"
       ticks=0
     fi
   done
@@ -226,7 +227,7 @@ END
   while read -r name sha url; do
     [ -n "$name" ] || continue # the here-document ends with an empty line
     n=$((n + 1))
-    partial="$partial_dir/$name"
+    partial="$partial_dir/$(printf '%s' "$name" | sed 's|/|__|g')"
     if [ -s "$partial" ]; then echo "  ($n de $total) continuando $name de onde parou…"
     else echo "  ($n de $total) baixando $name…"
     fi
@@ -242,7 +243,7 @@ END
       echo "O arquivo $name $of_what chegou corrompido e foi apagado. Tente de novo: o que já estava pronto continua pronto."
       exit 1
     fi
-    mv "$partial" "$dir/$name" || fail "guardar o arquivo $name $of_what"
+    mkdir -p "$(dirname "$dir/$name")" && mv "$partial" "$dir/$name" || fail "guardar o arquivo $name $of_what"
   done <<END
 $pending
 END
@@ -253,6 +254,22 @@ END
 install_model() {
   install_files "$(model_files "$MODEL_MANIFEST")" "$MODEL_DIR" "$MODEL_PARTIAL_DIR" "Modelo de fala" \
     "Modelo de fala (o que entende as suas falas, baixado uma só vez): baixando cerca de 1,6 GB, pode levar alguns minutos…" "do modelo de fala"
+}
+
+install_vosk() {
+  [ -n "$(find_python)" ] || install_python
+  if [ -n "$(find_vosk)" ]; then echo "Segundo ouvinte (Vosk), o programa: já estava pronto."
+  else
+    echo "Segundo ouvinte (o Vosk, que confere se cada imagem entra na palavra certa), o programa: baixando cerca de 15 MB…"
+    install_uv
+    keep_uv_in_data_folder
+    works "$PORTABLE_PYTHON" --version || create_private_python
+    "$UV" pip install --quiet --python "$PORTABLE_PYTHON" "vosk==$VOSK_VERSION" || fail "baixar o programa do segundo ouvinte"
+    [ -n "$(find_vosk)" ] || fail "fazer o programa do segundo ouvinte funcionar"
+    echo "Segundo ouvinte (Vosk), o programa: pronto."
+  fi
+  install_files "$(vosk_files "$MODEL_MANIFEST")" "$VOSK_MODEL_DIR" "$VOSK_PARTIAL_DIR" "Modelo do segundo ouvinte" \
+    "Modelo do segundo ouvinte (em português, baixado uma só vez): baixando cerca de 32 MB…" "do modelo do segundo ouvinte"
 }
 
 install_voice() {
@@ -304,6 +321,7 @@ case "$STEP" in
     install_python
     install_ytdlp
     install_model
+    install_vosk
     install_remotion
     echo "Computador preparado para editar vídeos."
     ;;
@@ -312,6 +330,7 @@ case "$STEP" in
   python) install_python ;;
   ytdlp) install_ytdlp ;;
   modelo) install_model ;;
+  vosk) install_vosk ;;
   voz) install_voice ;;
   remotion) install_remotion ;;
 esac

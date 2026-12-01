@@ -600,6 +600,16 @@ test('the mirror script, the manifest and the transcriber agree on the speech mo
   assert.ok(vocabulary.some((name) => manifest.includes(name)), 'the manifest downloads no vocabulary file the transcriber accepts');
 });
 
+test('the Vosk mirror script, the manifest and the second listener agree on the model files', () => {
+  const vendor = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'vendor.json'), 'utf8'));
+  const manifest = vendor.sources.find((s) => s.id === 'local-listener').files.map((f) => f.name).sort();
+  const mirror = fs.readFileSync(path.join(repoRoot, 'scripts', 'espelhar-vosk.sh'), 'utf8').match(/^FILES="([^"]+)"/m)[1].split(/\s+/).sort();
+  assert.deepEqual(mirror, manifest, 'the mirror script publishes exactly the files the manifest downloads');
+  const listener = fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'scripts', 'transcrever-vosk.py'), 'utf8');
+  const acousticModels = [...listener.match(/^ACOUSTIC_MODEL_LOCATIONS = \(([^)]*)\)/m)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(acousticModels.some((name) => manifest.includes(name)), 'the manifest downloads no acoustic model file the second listener accepts');
+});
+
 // ---- the Preparação's host list (spec #29, ticket #33) ----
 // plugin/estudio/hosts.json is the one list of every host the Preparação reaches, given to the
 // Criadora only when a download is blocked by her cloud workspace's domain allowlist. The
@@ -636,6 +646,21 @@ test('the host list holds every host the offline voice and its engine are fetche
   }
   for (const host of engineHosts) assert.match(listed.get(host).observedIn, /piper-tts/, `${host} was observed while installing the engine`);
   assert.ok(Object.keys(hostList.measured.captured).some((run) => run.includes('piper-tts')), 'a captured run installs the engine');
+});
+
+test('the host list holds every host the second listener and its package are fetched from, each backed by a measurement', () => {
+  const vendor = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'vendor.json'), 'utf8'));
+  const listener = vendor.sources.find((source) => source.id === 'local-listener');
+  const listed = new Map(hostList.hosts.map((entry) => [entry.host, entry]));
+  const packageHosts = ['pypi.org', 'files.pythonhosted.org'];
+  const releaseRedirectHost = 'release-assets.githubusercontent.com';
+
+  for (const host of new Set([...listener.files.map((file) => new URL(file.url).host), releaseRedirectHost, ...packageHosts])) {
+    assert.ok(listed.has(host), `the list lacks ${host}`);
+    assert.equal(listed.get(host).evidence, 'verified', host);
+  }
+  for (const host of packageHosts) assert.match(listed.get(host).observedIn, /vosk/, `${host} was observed while installing the package`);
+  assert.ok(Object.keys(hostList.measured.captured).some((run) => run.includes(`vosk==${listener.packageVersion}`)), 'a captured run installs the package at the pinned version');
 });
 
 const hostsFixture = ({ hosts, installer, vendorFiles } = {}) => fixture({

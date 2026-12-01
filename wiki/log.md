@@ -255,3 +255,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-11-30] update | The Folha de publicação and the thumbnails: sheet with sources, credits and chapters, three text-free thumbnails, the Entrega with its Shorts
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/folha-de-publicacao.mjs`, `plugin/estudio/scripts/lib/miniatura.mjs`, `plugin/estudio/scripts/lib/entrega-narrado.mjs`, `plugin/estudio/mcp/thumbnails.mjs`, `tests/folha-de-publicacao.test.mjs`, `tests/miniatura.test.mjs`, `tests/entrega-narrado.test.mjs`, `tests/mcp-generate-thumbnails.test.mjs`.
+
+## [2026-11-30] update | The Preparação installs the Prova's second listener: the `vosk` step, its model mirrored on a Release, the check, the mirror script
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/output-verification](concepts/output-verification.md), [concepts/canal-dark-production](concepts/canal-dark-production.md). Evidence: `plugin/estudio/vendor.json`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/scripts/instalar.ps1`, `plugin/estudio/scripts/verificar.sh`, `plugin/estudio/scripts/verificar.ps1`, `scripts/espelhar-vosk.sh`, `tests/preparar.test.mjs`, `tests/espelhar-vosk.test.mjs`, `tests/terceiros.test.mjs`.
