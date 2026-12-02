@@ -275,3 +275,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [overv
 ## [2026-12-02] update | the second opinion asks Gemini through the Antigravity CLI before the Gemini API
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/output-verification](concepts/output-verification.md), [overview](overview.md). `review_video` tries a signed-in `agy` first (no API charge, her Antigravity plan's quota), then the Gemini API after an `agy-failed` refusal cleared through the cost gate, then the Claude Crítico; the Pacote names the `instrument`. Evidence: `plugin/estudio/mcp/antigravity.mjs`, `plugin/estudio/mcp/video-review.mjs`, `docs/adr/0012-every-render-is-watched-and-heard-before-ready.md`, `tests/mcp-review-video.test.mjs`, `tests/segunda-opiniao.test.mjs`.
+
+## [2026-12-02] update | one test environment, declared Check commands, the verify-estudio skill tracked and its sandbox fixed
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [overview](overview.md). `scripts/test-env.mjs` links `node_modules` into worktrees and prepares a shared plugin data folder with the plugin's installer; `docs/agents/run-spec.md` declares the Check commands; `verify-estudio launch` falls back to `/tmp` when its root lies in a git repository, seeds the plugin data folder unless `--fresh`, and stands in for `explorer.exe`, `wslview` and `xdg-open`. Evidence: `tests/test-env.test.mjs`, `.claude/skills/verify-estudio/bin/verify-estudio`, `docs/developer-guide.md`.

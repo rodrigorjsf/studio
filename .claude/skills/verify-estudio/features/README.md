@@ -4,7 +4,7 @@ This directory is the maintained source for verifying what a creator can do with
 
 ## Baseline preconditions
 
-- `verify-estudio launch` created a fresh run: a throwaway `CLAUDE_CONFIG_DIR` with the `studio` marketplace added from this repo and `estudio@studio` installed, plus an empty Estúdio folder `Meu Estúdio` outside any git repo.
+- `verify-estudio launch` created a fresh run: a throwaway `CLAUDE_CONFIG_DIR` with the `studio` marketplace added from this repo and `estudio@studio` installed, plus an empty Estúdio folder `Meu Estúdio` outside any git repo. Its plugin data folder is seeded from the prepared test folder (`node scripts/test-env.mjs prepare`) unless the feature needs `launch --fresh` (the first session does).
 - `verify-estudio doctor <run>` ends `doctor: OK`: the sandbox marker matches, the plugin is enabled, all five `userConfig` keys are unset, no provider key is exported, and no turn of the run is still alive.
 - The repo's `plugin/estudio/` is the code under test. A directory marketplace makes the session's `${CLAUDE_PLUGIN_ROOT}` point at the working tree, so commit or stash unrelated edits first and record `git rev-parse HEAD` (launch writes `repo-head.txt`).
 - `with-claude-token` is on `PATH`. No other credential is read, copied or printed.

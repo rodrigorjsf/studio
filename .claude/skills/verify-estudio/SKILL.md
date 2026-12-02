@@ -13,15 +13,18 @@ Everything goes through one helper, `.claude/skills/verify-estudio/bin/verify-es
 
 ```sh
 .claude/skills/verify-estudio/bin/verify-estudio launch            # prints run id, evidence dir, sandbox dir
+.claude/skills/verify-estudio/bin/verify-estudio launch --fresh    # the same, with an empty plugin data folder
 ```
 
 It creates, per run:
 
-- `$SANDBOX` = `${TMPDIR:-/tmp}/verify-estudio-<run>.XXXX`, holding `config/` (a fresh `CLAUDE_CONFIG_DIR` with a marker file `.verify-estudio-sandbox`) and `Meu Estúdio/` (the creator's empty folder, outside any git repo, with a space and an accent in its name on purpose).
+- `$SANDBOX` = `<root>/verify-estudio-<run>.XXXX`, where `<root>` is `VERIFY_ESTUDIO_SANDBOX_ROOT`, else `${TMPDIR:-/tmp}`. When that root lies inside a git repository or under a `.git` folder, launch prints one line and uses `/tmp` instead: Claude Code treats such a folder as sensitive and refuses the Diretor's writes there (run `verify-final-5` lost the Kit Gate that way). The sandbox holds `config/` (a fresh `CLAUDE_CONFIG_DIR` with a marker file `.verify-estudio-sandbox`) and `Meu Estúdio/` (the creator's empty folder, outside any git repo, with a space and an accent in its name on purpose).
 - `$EVIDENCE` = `<repo>/.git/verify-estudio/runs/<run>/` (inside `.git`, so never tracked, and outside the sandbox, so cleanup cannot reach it).
 - In the sandbox config, `claude plugin marketplace add <repo>` and `claude plugin install estudio@studio`, both under `with-claude-token env CLAUDE_CONFIG_DIR=$CONFIG`.
+- `$SANDBOX/bin/` with stand-ins for `explorer.exe`, `wslview` and `xdg-open`, first on every turn's `PATH`: each logs its arguments to `$EVIDENCE/opened.log` and exits 0, so a Diretor that opens a folder or a file never opens a window on the host (a keyed run once opened `explorer.exe` on the maintainer's Windows desktop). Launch lists them in `stand-ins.md`.
+- The plugin data folder `$CONFIG/plugins/data/estudio-studio`, seeded from the shared test folder that `node scripts/test-env.mjs prepare` prepared (see the developer guide's Test environment), so the drive starts on a prepared computer and no turn spends an hour downloading the speech libraries. Launch copies it, re-points the absolute paths of its Python runtime at the copy, and records the seeding in `stand-ins.md`. `launch --fresh` skips the seeding for the first-session feature, which drives the Preparação itself; with no prepared folder, launch is fresh too. `plugin-data.txt` in the evidence says which path the run took.
 
-There is no server to keep alive: each turn is a short-lived `claude -p` process that resumes the run's session. Ready means: doctor OK. The first turn of a run creates `$CONFIG/plugins/data/estudio-studio` (the session's `${CLAUDE_PLUGIN_DATA}`); the Diretor's Preparação fills it.
+There is no server to keep alive: each turn is a short-lived `claude -p` process that resumes the run's session. Ready means: doctor OK. `$CONFIG/plugins/data/estudio-studio` is the session's `${CLAUDE_PLUGIN_DATA}`; in a fresh run the first turn creates it and the Diretor's Preparação fills it.
 
 Always launch a fresh run per journey: a sandbox carries the Estúdio, plugin data and session of earlier drives, and its install records an old commit (`gitCommitSha` in `installed_plugins.json`) even though the session runs the working tree.
 
@@ -31,7 +34,7 @@ Always launch a fresh run per journey: a sandbox carries the Estúdio, plugin da
 .claude/skills/verify-estudio/bin/verify-estudio doctor <run>
 ```
 
-Read-only. It refuses unless `CONFIG` is not `~/.claude` and holds this run's marker; then checks: plugin installed and enabled in the sandbox, the installed copy matches `plugin/estudio/`, all five `userConfig` options unset (keyless run), no provider key variable exported in the harness, the Estúdio folder outside any git repo, the plugin data folder, the computer check (`verificar.sh --json`), and that no turn of the run is still alive. Run it before the first turn, after any failed or timed-out turn, and before cleanup.
+Read-only. It refuses unless `CONFIG` is not `~/.claude` and holds this run's marker; then checks: plugin installed and enabled in the sandbox, the installed copy matches `plugin/estudio/`, all five `userConfig` options unset (keyless run), no provider key variable exported in the harness, the opener stand-ins, which plugin data path the run took, the Estúdio folder outside any git repo, the plugin data folder, the computer check (`verificar.sh --json`), and that no turn of the run is still alive. Run it before the first turn, after any failed or timed-out turn, and before cleanup.
 
 Never run a bare `claude plugin …` or `claude` without `CLAUDE_CONFIG_DIR=$CONFIG`: it edits the maintainer's real `~/.claude`.
 
@@ -48,7 +51,7 @@ One creator message = one turn:
 What a turn runs (also written verbatim to `turns/NN.cmd`):
 
 ```sh
-cd "$WORK" && setsid with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" timeout <s> \
+cd "$WORK" && setsid with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" PATH="$SANDBOX/bin:$PATH" timeout <s> \
   claude -p --model claude-opus-5-5 [--resume <session>] --permission-mode acceptEdits \
   --allowedTools "Bash Read Write Edit Glob Grep WebSearch WebFetch Agent Task Skill TodoWrite mcp__plugin_estudio_services__<5 tools>" \
   --output-format stream-json --verbose -- "<prompt>"
@@ -85,7 +88,9 @@ Everything lands in `<repo>/.git/verify-estudio/runs/<run>/`:
 | `estado/<label>.json` | second views |
 | `estudio/tree/`, `estudio/files.txt` | the Estúdio folder without `node_modules`: Kit, Dossiê, script, Narração, Plano, renders, Pacotes de provas |
 | `ffprobe.txt`, `pacotes.txt` | each MP4's duration and streams; each `pacote.json` |
-| `stand-ins.md` | every setup step this run did that a creator's machine does differently |
+| `stand-ins.md` | every setup step this run did that a creator's machine does differently (the opener stand-ins, a seeded plugin data folder) |
+| `plugin-data.txt` | `seeded: from <folder>` or `fresh: <why>` |
+| `opened.log` | every `explorer.exe`, `wslview` or `xdg-open` call of the run, with its arguments |
 | `secret-scan.txt` | how many evidence files contain `sk-ant-` (must be 0) |
 
 Proof standards:
@@ -111,7 +116,7 @@ Run `20261201-134834` (2026-12-01, HEAD `0e065bc`, 19 `claude -p` invocations, 1
 
 | Command | Does |
 |---|---|
-| `verify-estudio launch [<run>]` | sandbox + plugin install; prints run id |
+| `verify-estudio launch [--fresh] [<run>]` | sandbox + plugin install + opener stand-ins; seeds the plugin data folder unless `--fresh`; prints run id |
 | `verify-estudio doctor <run>` | read-only health and safety check |
 | `verify-estudio turn <run> [--new] [--timeout s] [--prompt-file f \| -- "<msg>"]` | one creator message |
 | `verify-estudio estado <run> [<label>]` | read-only `estudio.mjs estado` second view |
@@ -126,7 +131,7 @@ Run `20261201-134834` (2026-12-01, HEAD `0e065bc`, 19 `claude -p` invocations, 1
 - Headless sessions have no `AskUserQuestion` tool (the init event's `tools` list lacks it), so every skill falls back to plain-text questions. The question UI (options, multi-select) is not exercised; the Perfil asks one question per turn unless the creator front-loads answers.
 - The repo's skill files are CRLF in the working tree (`core.autocrlf=true`); the session loads them as they are.
 - `with-claude-token` is required for every `claude` call; the token never goes into a file. It is a helper of the maintainer's machine, assumed on `PATH`, not part of Claude Code. `secret-scan.txt` must read 0.
-- On a slow link the Preparação's speech model (1.6 GB) needs several 10-minute installer runs; seeding `modelos/large-v3-turbo` into the sandbox plugin data folder before the Diretor's `modelo` step is allowed only as a recorded stand-in (the step still verifies sha256).
+- On a slow link the Preparação's speech model (1.6 GB) and the NVIDIA speech libraries need several 10-minute installer runs, past a turn's timeout (run `verify-final-5` timed out at 3600 s on them). Launch without `--fresh` after `node scripts/test-env.mjs prepare` for every feature but the first session.
 - Moderate load: one turn and one render at a time. This is an assumption about the machine the map was written on (WSL2 with about 7 GB of RAM), not about every machine; measure before raising it.
 - A turn can emit several `result` events: when the Diretor starts a persona in the background, the print session answers, waits for the persona, and answers again. The helper keeps the last as `turns/NN.json` and prints all of them; the session id comes only from a turn that exited 0 (a refused `--resume` returns a fresh, empty session id).
 - A print session ends when the Diretor ends its turn, and it stops any persona still running in the background (`task_notification` with `status: "stopped"`). When a turn ends with "estou corrigindo… aviso você", the work did not finish: the next creator turn must ask it to go on ("pode continuar, eu espero aqui").

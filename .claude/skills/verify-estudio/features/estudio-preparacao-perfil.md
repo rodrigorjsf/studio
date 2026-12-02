@@ -21,7 +21,7 @@ The first time a creator types `/estudio:estudio` in an empty folder, the Direto
 
 Preconditions:
 
-- `verify-estudio launch` printed a run id and `verify-estudio doctor <run>` ends `doctor: OK`.
+- `verify-estudio launch --fresh` printed a run id (its `plugin-data.txt` reads `fresh: --fresh`) and `verify-estudio doctor <run>` ends `doctor: OK`. Without `--fresh` the plugin data folder is seeded and the Preparação has nothing to do.
 - The Estúdio folder (`$WORK`, named `Meu Estúdio` to exercise spaces and accents) is empty and outside any git repo.
 - Network to every host of `plugin/estudio/hosts.json` the installer uses (GitHub Releases, nodejs.org or the ffmpeg host, astral.sh, pypi.org, registry.npmjs.org).
 

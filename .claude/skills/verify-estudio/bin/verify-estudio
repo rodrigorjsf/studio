@@ -17,7 +17,9 @@ verify-estudio: drive the estudio plugin through a real, headless Claude Code se
 throwaway Claude configuration, and keep the evidence inside the repo's .git folder.
 
 Usage (run from anywhere; <run> is the id `launch` prints):
-  verify-estudio launch [<run>]                 sandbox config + Estúdio folder, plugin installed
+  verify-estudio launch [--fresh] [<run>]       sandbox config + Estúdio folder, plugin installed;
+                                                the plugin data folder is seeded from the prepared
+                                                test folder (scripts/test-env.mjs) unless --fresh
   verify-estudio doctor <run>                   read-only: is this sandbox safe and worth driving?
   verify-estudio turn <run> [--new] [--timeout <s>] [--prompt-file <f> | -- "<prompt>"]
                                                 one `claude -p` turn as the creator; resumes the
@@ -34,12 +36,17 @@ Usage (run from anywhere; <run> is the id `launch` prints):
 
 Environment knobs: VERIFY_ESTUDIO_MODEL (default claude-opus-5-5, the model the skills pin),
 VERIFY_ESTUDIO_TOOLS (the --allowedTools list), VERIFY_ESTUDIO_DISALLOWED (default
-empty: headless sessions do not offer AskUserQuestion anyway), VERIFY_ESTUDIO_SANDBOX_ROOT (default ${TMPDIR:-/tmp}).
+empty: headless sessions do not offer AskUserQuestion anyway), VERIFY_ESTUDIO_SANDBOX_ROOT (default ${TMPDIR:-/tmp}; /tmp when that lies inside a git repository).
 USAGE
 }
 
 die() { echo "verify-estudio: $*" >&2; exit 1; }
-need_run() { [ -n "${1:-}" ] || die "missing <run>"; [ -f "$RUNS/$1/run.env" ] || die "no run '$1' under $RUNS"; . "$RUNS/$1/run.env"; }
+need_run() {
+  [ -n "${1:-}" ] || die "missing <run>"
+  [ -f "$RUNS/$1/run.env" ] || die "no run '$1' under $RUNS"
+  # shellcheck source=/dev/null
+  . "$RUNS/$1/run.env"
+}
 claude_in_sandbox() { with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" "$@"; }
 installed_root() { jq -r '.plugins["estudio@studio"][0].installPath // empty' "$CONFIG/plugins/installed_plugins.json" 2>/dev/null; }
 plugin_root() { [ -n "$(installed_root)" ] && echo "$REPO/plugin/estudio"; }
@@ -52,11 +59,54 @@ guard_sandbox() {
   [ -f "$CONFIG/$MARKER" ] && [ "$(cat "$CONFIG/$MARKER")" = "$RUN" ] || die "refusing: $CONFIG has no marker for run $RUN"
 }
 
+inside_git() {
+  local abs
+  abs=$(cd "$1" 2>/dev/null && pwd -P) || return 1
+  case "$abs/" in */.git/*) return 0 ;; esac
+  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR git -C "$abs" rev-parse >/dev/null 2>&1
+}
+
+sandbox_root() {
+  local root=${VERIFY_ESTUDIO_SANDBOX_ROOT:-${TMPDIR:-/tmp}}
+  mkdir -p "$root" 2>/dev/null
+  inside_git "$root" || { printf '%s\n' "$root"; return 0; }
+  echo "verify-estudio: $root lies inside a git repository or a .git folder, where Claude Code refuses the Diretor's writes; the sandbox goes under /tmp instead" >&2
+  inside_git /tmp && die "/tmp lies inside a git repository too; set VERIFY_ESTUDIO_SANDBOX_ROOT to a folder outside any"
+  echo /tmp
+}
+
+install_openers() {
+  mkdir -p "$SANDBOX/bin"
+  local opener
+  for opener in explorer.exe wslview xdg-open; do
+    printf '#!/bin/sh\nprintf '"'"'%%s %%s\\n'"'"' "$(date -Is)" "%s $*" >> %q\nexit 0\n' "$opener" "$EVIDENCE/opened.log" > "$SANDBOX/bin/$opener"
+    chmod +x "$SANDBOX/bin/$opener"
+  done
+}
+
+seed_plugin_data() {
+  local source=$1 data="$CONFIG/plugins/data/estudio-studio" link target file
+  mkdir -p "$data"
+  echo "seeding the plugin data folder from $source (a copy of several GB)"
+  cp -a --reflink=auto "$source/." "$data/" || die "could not copy $source into $data"
+  rm -f "$data/.preparado"
+  while IFS= read -r -d '' link; do
+    target=$(readlink "$link")
+    case "$target" in "$source"/*) ln -sfn "$data${target#"$source"}" "$link" ;; esac
+  done < <(find "$data" -type l -print0)
+  while IFS= read -r file; do
+    SOURCE="$source" DATA="$data" perl -pi -e 's/\Q$ENV{SOURCE}\E/$ENV{DATA}/g' "$file"
+  done < <(grep -rlIF -- "$source" "$data/runtime" 2>/dev/null)
+}
+
 cmd_launch() {
+  local fresh=0
+  [ "${1:-}" = --fresh ] && { fresh=1; shift; }
   RUN=${1:-$(date +%Y%m%d-%H%M%S)}
   EVIDENCE="$RUNS/$RUN"
   [ -e "$EVIDENCE/run.env" ] && die "run $RUN exists"
-  SANDBOX=$(mktemp -d "${VERIFY_ESTUDIO_SANDBOX_ROOT:-${TMPDIR:-/tmp}}/verify-estudio-$RUN.XXXX")
+  local root; root=$(sandbox_root) || exit 1
+  SANDBOX=$(mktemp -d "$root/verify-estudio-$RUN.XXXX")
   CONFIG="$SANDBOX/config"
   WORK="$SANDBOX/Meu Estúdio"
   mkdir -p "$CONFIG" "$WORK" "$EVIDENCE/turns" "$EVIDENCE/transcripts" "$EVIDENCE/estado"
@@ -68,6 +118,18 @@ cmd_launch() {
   guard_sandbox
   { claude_in_sandbox claude plugin marketplace add "$REPO" && claude_in_sandbox claude plugin install estudio@studio; } 2>&1 | tee "$EVIDENCE/launch.log"
   [ -n "$(plugin_root)" ] || die "plugin did not install (see $EVIDENCE/launch.log)"
+  install_openers
+  printf -- '- %s: `explorer.exe`, `wslview` and `xdg-open` are stand-ins first on every turn'"'"'s PATH (`%s`); each logs its arguments to `opened.log` and exits 0, so no window opens on the host.\n' "$(date -Is)" "$SANDBOX/bin" >> "$EVIDENCE/stand-ins.md"
+  local prepared
+  if [ $fresh = 1 ]; then
+    echo "fresh: --fresh; the first session's Preparação fills an empty plugin data folder" | tee "$EVIDENCE/plugin-data.txt"
+  elif prepared=$(cd "$REPO" && node scripts/test-env.mjs folder); then
+    seed_plugin_data "$prepared"
+    echo "seeded: from $prepared (node scripts/test-env.mjs prepare)" | tee "$EVIDENCE/plugin-data.txt"
+    printf -- '- %s: the plugin data folder was seeded from the prepared folder `%s`, so the drive starts on a prepared computer; launch with `--fresh` to drive the Preparação.\n' "$(date -Is)" "$prepared" >> "$EVIDENCE/stand-ins.md"
+  else
+    echo "fresh: no prepared folder at ${prepared:-?} (node scripts/test-env.mjs prepare makes one); the first session's Preparação fills an empty plugin data folder" | tee "$EVIDENCE/plugin-data.txt"
+  fi
   echo "run: $RUN"
   echo "evidence: $EVIDENCE"
   echo "sandbox: $SANDBOX"
@@ -108,6 +170,10 @@ cmd_doctor() {
   for v in GEMINI_API_KEY GOOGLE_TTS_API_KEY AZURE_SPEECH_KEY AZURE_SPEECH_REGION ELEVENLABS_API_KEY ANTHROPIC_API_KEY; do
     [ -n "${!v:-}" ] && { echo "BAD $v is exported in the harness environment"; ok=0; }
   done
+  local opener missing_openers=
+  for opener in explorer.exe wslview xdg-open; do [ -x "$SANDBOX/bin/$opener" ] || missing_openers="$missing_openers $opener"; done
+  [ -z "$missing_openers" ] && echo "ok  opener stand-ins first on every turn's PATH ($SANDBOX/bin)" || { echo "BAD opener stand-ins missing:$missing_openers"; ok=0; }
+  [ -f "$EVIDENCE/plugin-data.txt" ] && echo "--  plugin data: $(cat "$EVIDENCE/plugin-data.txt")"
   [ -d "$WORK" ] && echo "ok  Estúdio folder $WORK" || { echo "BAD Estúdio folder missing"; ok=0; }
   git -C "$WORK" rev-parse --show-toplevel >/dev/null 2>&1 && { echo "BAD Estúdio folder is inside a git repo"; ok=0; } || echo "ok  Estúdio folder is outside any git repo"
   data=$(plugin_data)
@@ -124,7 +190,7 @@ cmd_doctor() {
 
 cmd_turn() {
   need_run "$1"; shift; guard_sandbox
-  local new=0 timeout=1800 prompt= pfile=
+  local new=0 timeout=1800 prompt='' pfile=''
   while [ $# -gt 0 ]; do
     case "$1" in
       --new) new=1; shift ;;
@@ -142,12 +208,12 @@ cmd_turn() {
   if [ $new = 0 ] && [ -f "$EVIDENCE/session" ]; then resume=(--resume "$(cat "$EVIDENCE/session")"); fi
   local dis=(); [ -n "$DISALLOWED" ] && dis=(--disallowedTools "$DISALLOWED")
   printf '%s\n' "$prompt" > "$base.prompt"
-  printf 'cd %q && with-claude-token env CLAUDE_CONFIG_DIR=%q timeout %s claude -p --model %q %s --permission-mode acceptEdits --allowedTools %q %s --output-format stream-json --verbose -- "$(cat %q)"\n' \
-    "$WORK" "$CONFIG" "$timeout" "$MODEL" "${resume[*]}" "$TOOLS" "${dis[*]:+--disallowedTools $DISALLOWED}" "$base.prompt" > "$base.cmd"
+  printf 'cd %q && with-claude-token env CLAUDE_CONFIG_DIR=%q PATH=%q:"$PATH" timeout %s claude -p --model %q %s --permission-mode acceptEdits --allowedTools %q %s --output-format stream-json --verbose -- "$(cat %q)"\n' \
+    "$WORK" "$CONFIG" "$SANDBOX/bin" "$timeout" "$MODEL" "${resume[*]}" "$TOOLS" "${dis[*]:+--disallowedTools $DISALLOWED}" "$base.prompt" > "$base.cmd"
   echo "turn $n: $(date -Is) started" | tee -a "$EVIDENCE/turns.log"
   (
     cd "$WORK" || exit 1
-    exec setsid with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" timeout "$timeout" \
+    exec setsid with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" PATH="$SANDBOX/bin:$PATH" timeout "$timeout" \
       claude -p --model "$MODEL" "${resume[@]}" --permission-mode acceptEdits --allowedTools "$TOOLS" "${dis[@]}" \
       --output-format stream-json --verbose -- "$prompt"
   ) > "$base.jsonl" 2> "$base.stderr" &
@@ -224,6 +290,7 @@ cmd_restore() {
   echo "$RUN" > "$CONFIG/$MARKER"
   guard_sandbox
   { claude_in_sandbox claude plugin marketplace add "$REPO" && claude_in_sandbox claude plugin install estudio@studio; } 2>&1 | tee -a "$EVIDENCE/launch.log"
+  install_openers
   mkdir -p "$CONFIG/projects"; cp -a "$EVIDENCE/transcripts/." "$CONFIG/projects/"
   cp -a "$EVIDENCE/estudio/tree/." "$WORK/"
   local data="$CONFIG/plugins/data/estudio-studio" root; root=$(plugin_root); mkdir -p "$data"
