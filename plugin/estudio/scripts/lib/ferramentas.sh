@@ -77,6 +77,17 @@ find_python() {
   done
 }
 
+has_nvidia_gpu() { works "$(on_path nvidia-smi)" -L; }
+
+speech_gpu_state() {
+  if ! has_nvidia_gpu; then echo none; return; fi
+  speech_python=$(find_python)
+  if [ -n "$speech_python" ] && [ "$speech_python" != "$PORTABLE_PYTHON" ]; then echo none; return; fi
+  if works "$speech_python" -c 'import importlib.util, sys; sys.exit(any(importlib.util.find_spec(p) is None for p in ("nvidia.cublas", "nvidia.cudnn")))'; then echo ok
+  else echo missing
+  fi
+}
+
 find_vosk() {
   candidate=$(find_python)
   if works "$candidate" -c 'import vosk'; then echo "$candidate"; fi

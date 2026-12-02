@@ -15,13 +15,14 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { transcribe } from '../plugin/estudio/scripts/lib/referencia.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
 const transcrever = path.join(pluginRoot, 'scripts', 'transcrever.py');
 
 const check = spawnSync('/bin/sh', [path.join(pluginRoot, 'scripts', 'verificar.sh'), '--json', process.env.ESTUDIO_DADOS ?? '', '.'], { encoding: 'utf8' });
-const { tools } = JSON.parse(check.stdout || '{"tools":{}}');
+const { tools, speechGpu } = JSON.parse(check.stdout || '{"tools":{}}');
 const needsPython = tools.python ? {} : { skip: 'no provisioned Python (set ESTUDIO_DADOS to an installed plugin data folder)' };
 // Exit 3 is decided before faster-whisper is imported, so any Python 3 will do.
 const anyPython = tools.python ?? spawnSync('/bin/sh', ['-c', 'command -v python3'], { encoding: 'utf8' }).stdout.trim();
@@ -144,4 +145,33 @@ test('with no network, a real transcription writes a word-timed palavras.json an
     assert.ok(word.s <= word.e && word.e <= summary.duracao + 0.5, JSON.stringify(word));
   }
   assert.match(fs.readFileSync(path.join(out, 'transcript.md'), 'utf8'), /^<!-- .+ \| (cuda|cpu) \| 2\.\d+s -->/);
+});
+
+const needsNvidiaReady = ready && speechGpu === 'ok' ? {} : { skip: 'needs ESTUDIO_DADOS and ESTUDIO_MODELOS on a computer with an NVIDIA card whose libraries the python step installed (speechGpu "ok")' };
+
+test('on a computer with an NVIDIA card and its libraries installed, the speech model runs on the card', needsNvidiaReady, () => {
+  const clip = path.join(root, 'Gravação na placa.mp4');
+  const made = spawnSync(tools.ffmpeg, [
+    '-hide_banner', '-loglevel', 'error', '-y',
+    '-f', 'lavfi', '-i', 'color=c=gray:s=320x240:r=25:d=2', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2',
+    '-shortest', '-pix_fmt', 'yuv420p', clip,
+  ], { encoding: 'utf8' });
+  assert.equal(made.status, 0, made.stderr);
+  const out = path.join(root, 'transcrição na placa');
+  const r = spawnSync(tools.python, [transcrever, clip, out, '--modelos', process.env.ESTUDIO_MODELOS, '--modelo', MODEL], { encoding: 'utf8', timeout: 600000 });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).dispositivo, 'cuda');
+  assert.match(fs.readFileSync(path.join(out, 'transcript.md'), 'utf8'), /^<!-- .+ \| cuda \| 2\.\d+s -->/);
+});
+
+test('the studio hands on which device heard the speech, so the Narração alignment and the Prova can name it', () => {
+  const python = path.join(root, 'python que ouve na placa');
+  fs.writeFileSync(python, `#!/bin/sh
+mkdir -p "$3"
+echo '[{"w": "olá", "s": 0.1, "e": 0.5}]' > "$3/palavras.json"
+echo '{"palavras": 1, "frases": 1, "duracao": 1.0, "modelo": "large-v3-turbo", "dispositivo": "cuda", "saida": "x"}'
+`);
+  fs.chmodSync(python, 0o755);
+  const heard = transcribe({ python, video: path.join(root, 'qualquer.mp4'), folder: path.join(root, 'ouvido'), modelos: root, idioma: 'pt' });
+  assert.deepEqual(heard, { words: [{ w: 'olá', s: 0.1, e: 0.5 }], dispositivo: 'cuda' });
 });

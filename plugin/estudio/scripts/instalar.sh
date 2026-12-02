@@ -52,6 +52,9 @@ PYTHON_VERSION=3.12
 YTDLP_VERSION=2026.11.23
 PIPER_VERSION=1.8.0
 VOSK_VERSION=0.3.44
+CUBLAS_VERSION=12.9.2.10
+CUDNN_VERSION=9.28.1.4
+NVRTC_VERSION=12.9.86
 FFMPEG_BRANCH=9.1
 
 case "$(uname -m)" in
@@ -167,7 +170,20 @@ install_into_private_python() {
   install_uv
   keep_uv_in_data_folder
   works "$PORTABLE_PYTHON" --version || create_private_python
-  "$UV" pip install --quiet --python "$PORTABLE_PYTHON" "$1"
+  "$UV" pip install --quiet --python "$PORTABLE_PYTHON" "$@"
+}
+
+install_speech_gpu() {
+  case "$(speech_gpu_state)" in
+    none) return ;;
+    ok) echo "Transcrição na placa de vídeo NVIDIA: já estava pronta."; return ;;
+  esac
+  echo "Placa de vídeo NVIDIA encontrada: baixando as bibliotecas que deixam a transcrição usar a placa (cerca de 1,3 GB, uma única vez)…"
+  if install_into_private_python "nvidia-cublas-cu12==$CUBLAS_VERSION" "nvidia-cudnn-cu12==$CUDNN_VERSION" "nvidia-cuda-nvrtc-cu12==$NVRTC_VERSION" && [ "$(speech_gpu_state)" = ok ]; then
+    echo "Transcrição na placa de vídeo NVIDIA: pronta."
+  else
+    echo "Não consegui baixar as bibliotecas da placa de vídeo. A transcrição continua funcionando, só que mais devagar, no processador."
+  fi
 }
 
 install_ytdlp() {
@@ -317,6 +333,7 @@ case "$STEP" in
     install_node
     install_ffmpeg
     install_python
+    install_speech_gpu
     install_ytdlp
     install_model
     install_vosk
@@ -325,7 +342,7 @@ case "$STEP" in
     ;;
   node) install_node ;;
   ffmpeg) install_ffmpeg ;;
-  python) install_python ;;
+  python) install_python; install_speech_gpu ;;
   ytdlp) install_ytdlp ;;
   modelo) install_model ;;
   vosk) install_vosk ;;

@@ -47,6 +47,9 @@ $PythonVersion = '3.12'
 $YtdlpVersion = '2026.11.23'
 $PiperVersion = '1.8.0'
 $VoskVersion = '0.3.44'
+$CublasVersion = '12.9.2.10'
+$CudnnVersion = '9.28.1.4'
+$NvrtcVersion = '12.9.86'
 $FfmpegBranch = '9.1'
 $Arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'
 
@@ -165,11 +168,22 @@ function InstallPython {
   'Python com faster-whisper: pronto.'
 }
 
-function InstallIntoPrivatePython([string]$Package) {
+function InstallIntoPrivatePython([string[]]$Packages) {
   InstallUv
   KeepUvInDataFolder
   if (-not (Works $PortablePython @('--version'))) { CreatePrivatePython }
-  & $Uv pip install --quiet --python $PortablePython $Package 2>&1 | Out-Null
+  & $Uv pip install --quiet --python $PortablePython @Packages 2>&1 | Out-Null
+}
+
+function InstallSpeechGpu {
+  switch (SpeechGpuState) {
+    'none' { return }
+    'ok' { 'Transcrição na placa de vídeo NVIDIA: já estava pronta.'; return }
+  }
+  'Placa de vídeo NVIDIA encontrada: baixando as bibliotecas que deixam a transcrição usar a placa (cerca de 1,3 GB, uma única vez)…'
+  InstallIntoPrivatePython @("nvidia-cublas-cu12==$CublasVersion", "nvidia-cudnn-cu12==$CudnnVersion", "nvidia-cuda-nvrtc-cu12==$NvrtcVersion")
+  if ($LASTEXITCODE -eq 0 -and (SpeechGpuState) -eq 'ok') { 'Transcrição na placa de vídeo NVIDIA: pronta.' }
+  else { 'Não consegui baixar as bibliotecas da placa de vídeo. A transcrição continua funcionando, só que mais devagar, no processador.' }
 }
 
 function InstallYtdlp {
@@ -341,7 +355,7 @@ function InstallRemotion {
 switch ($Step) {
   'node' { InstallNode }
   'ffmpeg' { InstallFfmpeg }
-  'python' { InstallPython }
+  'python' { InstallPython; InstallSpeechGpu }
   'ytdlp' { InstallYtdlp }
   'modelo' { InstallModel }
   'vosk' { InstallVosk }
@@ -351,6 +365,7 @@ switch ($Step) {
     InstallNode
     InstallFfmpeg
     InstallPython
+    InstallSpeechGpu
     InstallYtdlp
     InstallModel
     InstallVosk

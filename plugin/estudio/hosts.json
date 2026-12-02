@@ -73,7 +73,8 @@
         "www.eso.org": 200,
         "cdn.eso.org": 206
       },
-      "redirect: GitHub Release download (rodrigorjsf/studio speech model config.json, 2026-11-30)": "302 Location: https://release-assets.githubusercontent.com/github-production-release-asset/..."
+      "redirect: GitHub Release download (rodrigorjsf/studio speech model config.json, 2026-11-30)": "302 Location: https://release-assets.githubusercontent.com/github-production-release-asset/...",
+      "request: the PyPI JSON of nvidia-cublas-cu12 12.9.2.10, nvidia-cudnn-cu12 9.28.1.4 and nvidia-cuda-nvrtc-cu12 12.9.86, the graphics-card libraries the python step installs only where nvidia-smi answers (2026-12-01): every wheel's download URL": "https://files.pythonhosted.org/packages/..."
     },
     "notYetMeasured": "The second listener's model download itself: this repository's Release ouvinte-vosk-small-pt-0.3-6e1ce90 is not published yet; it is expected on the same download path as the speech model's Release. After the maintainer runs scripts/espelhar-vosk.sh, run one Preparação step vosk (instalar.sh vosk) through the proxy to confirm. The offline voice download itself: this repository's Release voz-pt-br-cadu-03b8afc is not published yet (its URL answers 404). A GitHub Release download redirects to release-assets.githubusercontent.com, measured on the speech model's Release (302) and on the ffmpeg and uv downloads, so the voice's bytes are expected there. After the maintainer runs scripts/espelhar-voz.sh, run one Preparação step voz (instalar.sh voz) through the proxy to confirm. instalar.ps1 was not run for the engine; its literal hosts are the same as instalar.sh's."
   },
@@ -110,13 +111,13 @@
     },
     {
       "host": "pypi.org",
-      "usedFor": "The package index uv reads to install faster-whisper, yt-dlp, the offline voice's engine (piper-tts) and the second listener (vosk).",
+      "usedFor": "The package index uv reads to install faster-whisper, yt-dlp, the offline voice's engine (piper-tts), the second listener (vosk) and, only on a computer with an NVIDIA card, the speech model's graphics-card libraries (nvidia-cublas-cu12, nvidia-cudnn-cu12, nvidia-cuda-nvrtc-cu12).",
       "evidence": "verified",
       "observedIn": "run: python (uv installing faster-whisper); run: uv installing piper-tts; run: instalar.sh vosk (uv installing vosk)"
     },
     {
       "host": "files.pythonhosted.org",
-      "usedFor": "Where the faster-whisper, yt-dlp, piper-tts and vosk packages are downloaded from.",
+      "usedFor": "Where the faster-whisper, yt-dlp, piper-tts and vosk packages are downloaded from, and, only on a computer with an NVIDIA card, nvidia-cublas-cu12, nvidia-cudnn-cu12 and nvidia-cuda-nvrtc-cu12 (about 1.3 GB).",
       "evidence": "verified",
       "observedIn": "run: python (uv installing faster-whisper); run: uv installing piper-tts; run: instalar.sh vosk (uv installing vosk)"
     },

@@ -66,6 +66,16 @@ function FindPython {
 function FindYtdlp { FindWorking @($PortableYtdlp, (OnPath 'yt-dlp')) @('--version') }
 function FindPiper { FindWorking @($PortablePiper) @('--help') }
 
+function HasNvidiaGpu { Works (OnPath 'nvidia-smi') @('-L') }
+
+function SpeechGpuState {
+  if (-not (HasNvidiaGpu)) { return 'none' }
+  $python = FindPython
+  if ($python -and $python -ne $PortablePython) { return 'none' }
+  if (Works $python @('-c', 'import importlib.util, sys; sys.exit(any(importlib.util.find_spec(p) is None for p in (''nvidia.cublas'', ''nvidia.cudnn'')))')) { return 'ok' }
+  return 'missing'
+}
+
 function FindVosk {
   $python = FindPython
   if ($python -and (Works $python @('-c', 'import vosk'))) { $python }

@@ -31,6 +31,15 @@ export const WORDS_FILE = 'palavras.json';
 export const TRANSCRIPT_FILE = 'transcript.md';
 
 const tail = (text, length = 600) => String(text ?? '').trim().slice(-length);
+const lastLine = (text) => String(text ?? '').trim().split('\n').at(-1) ?? '';
+const deviceOf = (stdout) => {
+  try {
+    const { dispositivo } = JSON.parse(lastLine(stdout));
+    return typeof dispositivo === 'string' ? { dispositivo } : {};
+  } catch {
+    return {};
+  }
+};
 const firstLine = (text) => String(text ?? '').split('\n').map((line) => line.trim()).find(Boolean) ?? '';
 
 export function downloadedVideo(folder) {
@@ -66,7 +75,7 @@ function transcribeWith(transcriber, { python, video, folder, modelos, idioma })
   const words = readJson(path.join(folder, WORDS_FILE));
   const problem = transcriptProblem(words);
   if (problem) return { reason: 'transcription-failed', message: `${WORDS_FILE} ${problem}` };
-  return { words };
+  return { words, ...deviceOf(r.stdout) };
 }
 
 export const transcribe = (options) => transcribeWith(TRANSCRIBER, options);

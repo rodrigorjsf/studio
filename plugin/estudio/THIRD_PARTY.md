@@ -395,3 +395,13 @@ SOFTWARE.
    See the License for the specific language governing permissions and
    limitations under the License.
 ```
+
+## 7. NVIDIA graphics-card libraries for the speech model, fetched only where an NVIDIA card is present (NVIDIA licence)
+
+| | |
+|---|---|
+| Packages | `nvidia-cublas-cu12` 12.9.2.10, `nvidia-cudnn-cu12` 9.28.1.4 and `nvidia-cuda-nvrtc-cu12` 12.9.86 (a dependency of cuBLAS, pinned too) from PyPI, https://developer.nvidia.com/cuda-zone; each wheel's metadata declares `LicenseRef-NVIDIA-Proprietary` and carries NVIDIA's licence agreement in its own `License.txt` |
+| Why | CTranslate2 4.x, which faster-whisper runs the speech model on, needs cuBLAS for CUDA 12 and cuDNN 9 to use an NVIDIA card; faster-whisper's documentation names these two PyPI packages as the way to provide them |
+| In this plugin | nothing is bundled and nothing is mirrored. Only on a computer where `nvidia-smi` answers, the Preparação step `python` (and `tudo`) has uv install the three pinned wheels (about 1.3 GB to download, about 2.1 GB installed) from PyPI into the plugin data folder's private Python; `scripts/transcrever.py` loads them from there. A computer without an NVIDIA card never downloads them. |
+
+**The libraries are not part of this package.** The wheels are fetched from PyPI onto the Criadora's own computer, under NVIDIA's own licence terms, which travel inside them; this plugin neither redistributes nor modifies them. Claude Code deletes the plugin data folder, and the libraries with it, when the plugin is uninstalled.

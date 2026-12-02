@@ -267,3 +267,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-12-01] update | Fixes from the verify-estudio run: number-aware speech alignment, per-shot framing and fusão, framing-aware Prova, title contrast, one caption-size rule
 
 Touched: [concepts/output-verification](concepts/output-verification.md), [concepts/brand-kit-per-front](concepts/brand-kit-per-front.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/fala-escrita.mjs`, `plugin/estudio/scripts/lib/alinhamento.mjs`, `plugin/estudio/scripts/lib/kit.mjs`, `plugin/estudio/scripts/lib/prova-quadros.mjs`, `plugin/estudio/scripts/lib/prova-sincronia.mjs`, `plugin/estudio/template/src/_shared/narrado.tsx`, `tests/narracao.test.mjs`, `tests/editar-projeto.test.mjs`, `tests/narrado-composicao.test.mjs`, `tests/prova-narrado.test.mjs`.
+
+## [2026-12-01] update | NVIDIA acceleration: the speech model on CUDA and the Pré-corte on NVENC
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [overview](overview.md). The Preparação's `python` step installs pinned cuBLAS 12 and cuDNN 9 wheels only where `nvidia-smi` answers, `transcrever.py` loads them, and the check reports `speech-gpu`; `plugin/estudio/scripts/lib/codificador.mjs` picks `h264_nvenc` or `libx264` once per run for every H.264 re-encode (the Pré-corte is the only one). Evidence: `tests/preparar.test.mjs`, `tests/transcrever.test.mjs`, `tests/codificador.test.mjs`, `tests/precorte.test.mjs`.

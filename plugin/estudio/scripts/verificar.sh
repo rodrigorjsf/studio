@@ -40,6 +40,7 @@ MODEL=$(model_state)
 VOSK=$(find_vosk)
 VOSK_MODEL=$(vosk_model_state)
 REMOTION=$(remotion_state "$ESTUDIO")
+SPEECH_GPU=$(speech_gpu_state)
 
 MISSING=
 [ -z "$NODE" ] && MISSING="$MISSING node"
@@ -48,6 +49,7 @@ MISSING=
 [ -z "$PYTHON" ] && MISSING="$MISSING python"
 [ -z "$YTDLP" ] && MISSING="$MISSING yt-dlp"
 [ "$MODEL" = missing ] && MISSING="$MISSING speech-model"
+[ -n "$PYTHON" ] && [ "$SPEECH_GPU" = missing ] && MISSING="$MISSING speech-gpu"
 if [ -z "$VOSK" ] || [ "$VOSK_MODEL" = missing ]; then MISSING="$MISSING vosk"; fi
 case "$REMOTION" in missing | outdated) MISSING="$MISSING remotion" ;; esac
 
@@ -58,8 +60,8 @@ json_text() {
 if [ -n "$JSON" ]; then
   LIST=
   for item in $MISSING; do LIST="$LIST${LIST:+, }\"$item\""; done
-  printf '{"os": "%s", "missing": [%s], "tools": {"node": %s, "ffmpeg": %s, "ffprobe": %s, "python": %s, "ytdlp": %s}, "remotion": "%s"}\n' \
-    "$OS_ID" "$LIST" "$(json_text "$NODE")" "$(json_text "$FFMPEG")" "$(json_text "$FFPROBE")" "$(json_text "$PYTHON")" "$(json_text "$YTDLP")" "$REMOTION"
+  printf '{"os": "%s", "missing": [%s], "tools": {"node": %s, "ffmpeg": %s, "ffprobe": %s, "python": %s, "ytdlp": %s}, "remotion": "%s", "speechGpu": "%s"}\n' \
+    "$OS_ID" "$LIST" "$(json_text "$NODE")" "$(json_text "$FFMPEG")" "$(json_text "$FFPROBE")" "$(json_text "$PYTHON")" "$(json_text "$YTDLP")" "$REMOTION" "$SPEECH_GPU"
 elif [ -n "$MISSING" ]; then
   echo "Estúdio setup check (nothing was installed): missing$MISSING. Before editing, the estudio skill asks the Criadora its one preparation question; never install anything without her yes."
 fi

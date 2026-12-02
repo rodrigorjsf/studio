@@ -62,5 +62,6 @@ export function speechEntry({ python, modelos, tipo, dir, renderFile, pacoteFold
   const folder = path.join(dir, ...pacoteFolder.split('/'), TRANSCRICAO_DA_PROVA);
   const heard = transcribe({ python, video: renderFile, folder, modelos, idioma: speechLanguageOf(dir) });
   if (heard.reason) return inconclusive('speech', `the speech model could not transcribe the render (${heard.reason}): ${heard.message}`);
-  return compare(referenceWords, heard.words, { ...wording, clock: (QC_WORDING[tipo] ?? QC_WORDING.gravado).source });
+  const entry = compare(referenceWords, heard.words, { ...wording, clock: (QC_WORDING[tipo] ?? QC_WORDING.gravado).source });
+  return heard.dispositivo ? { ...entry, dispositivo: heard.dispositivo } : entry;
 }

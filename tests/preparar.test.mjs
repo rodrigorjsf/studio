@@ -604,6 +604,92 @@ test('the ytdlp step creates the private Python when the computer has none, and 
   assert.equal(fs.existsSync(path.join(broken.data, 'runtime', 'python', 'bin', 'yt-dlp')), false);
 });
 
+function nvidiaCard(bin, { opens = true } = {}) {
+  stub(path.join(bin, 'nvidia-smi'), opens ? 'echo "GPU 0: NVIDIA GeForce RTX 3060"' : 'exit 9');
+}
+
+function privatePythonWithFasterWhisper(data) {
+  const libraries = path.join(data, 'runtime', 'python', 'nvidia-instaladas');
+  stub(path.join(data, 'runtime', 'python', 'bin', 'python'), `case "$*" in *nvidia.cublas*) [ -f "${libraries}" ] ;; *) exit 0 ;; esac`);
+  return libraries;
+}
+
+function uvThatInstallsNvidiaLibraries(data, libraries, { failPip = false } = {}) {
+  const log = path.join(data, '..', 'uv.log');
+  stub(path.join(data, 'runtime', 'uv', 'uv'), `
+echo "$1 UV_CACHE_DIR=$UV_CACHE_DIR $*" >> "${log}"
+case "$1" in
+  --version) echo uv 0.12 ;;
+  pip) ${failPip ? 'exit 1' : `: > "${libraries}"`} ;;
+esac`);
+  return () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []);
+}
+
+test('on a computer with an NVIDIA card the check asks for the graphics-card libraries of the speech model, and names the state', () => {
+  const m = freshMachine();
+  portableRuntimes(m.data);
+  privatePythonWithFasterWhisper(m.data);
+  preparedModel(m.data, modelFixture(m.root).upstream);
+  preparedListener(m.data);
+  const estudio = estudioFolder(tempRoot(), { remotion: true });
+  const withoutCard = json(run(verificar, ['--json', m.data, estudio], m.env));
+  assert.deepEqual({ missing: withoutCard.missing, speechGpu: withoutCard.speechGpu }, { missing: [], speechGpu: 'none' });
+
+  nvidiaCard(m.bin);
+  const withCard = json(run(verificar, ['--json', m.data, estudio], m.env));
+  assert.deepEqual({ missing: withCard.missing, speechGpu: withCard.speechGpu }, { missing: ['speech-gpu'], speechGpu: 'missing' });
+
+  nvidiaCard(m.bin, { opens: false });
+  assert.equal(json(run(verificar, ['--json', m.data, estudio], m.env)).speechGpu, 'none', 'a card nvidia-smi cannot open counts as no card');
+});
+
+test('the python step on a computer with an NVIDIA card installs the pinned CUDA libraries into the private Python once, and the check then finds nothing missing', () => {
+  const m = freshMachine();
+  portableRuntimes(m.data);
+  const libraries = privatePythonWithFasterWhisper(m.data);
+  nvidiaCard(m.bin);
+  const uvCalls = uvThatInstallsNvidiaLibraries(m.data, libraries);
+  const first = run(instalar, ['python', m.data, m.estudio], m.env);
+  assert.equal(first.code, 0, first.out + first.err);
+  assert.match(first.out, /Placa de vídeo NVIDIA encontrada: .*1,3 GB/);
+  assert.match(first.out, /Transcrição na placa de vídeo NVIDIA: pronta\./);
+  assert.doesNotMatch(first.out + first.err, JARGON);
+  const install = uvCalls().find((call) => call.startsWith('pip '));
+  assert.match(install, /nvidia-cublas-cu12==12\.9\.2\.10 nvidia-cudnn-cu12==9\.28\.1\.4 nvidia-cuda-nvrtc-cu12==12\.9\.86$/);
+  assert.ok(install.includes(`--python ${path.join(m.data, 'runtime', 'python', 'bin', 'python')}`));
+  assert.ok(install.includes(`UV_CACHE_DIR=${path.join(m.data, 'cache', 'uv')}`));
+  assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).speechGpu, 'ok');
+
+  const callsBefore = uvCalls().length;
+  const again = run(instalar, ['python', m.data, m.estudio], m.env);
+  assert.equal(again.code, 0, again.out + again.err);
+  assert.match(again.out, /Transcrição na placa de vídeo NVIDIA: já estava pronta\./);
+  assert.equal(uvCalls().length, callsBefore);
+});
+
+test('a computer without an NVIDIA card never downloads the CUDA libraries', () => {
+  const m = freshMachine();
+  portableRuntimes(m.data);
+  const libraries = privatePythonWithFasterWhisper(m.data);
+  const uvCalls = uvThatInstallsNvidiaLibraries(m.data, libraries);
+  const r = run(instalar, ['python', m.data, m.estudio], m.env);
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.doesNotMatch(r.out, /placa de vídeo/i);
+  assert.deepEqual(uvCalls(), []);
+});
+
+test('when the CUDA libraries cannot be installed the python step still succeeds, and says the transcription stays on the processor', () => {
+  const m = freshMachine();
+  portableRuntimes(m.data);
+  const libraries = privatePythonWithFasterWhisper(m.data);
+  nvidiaCard(m.bin);
+  uvThatInstallsNvidiaLibraries(m.data, libraries, { failPip: true });
+  const r = run(instalar, ['python', m.data, m.estudio], m.env);
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /Não consegui baixar as bibliotecas da placa de vídeo\. A transcrição continua funcionando, só que mais devagar, no processador\./);
+  assert.doesNotMatch(r.out + r.err, JARGON);
+});
+
 const vendorSources = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8')).sources;
 const VOICE_FILES = vendorSources.find((source) => source.id === 'local-voice').files.map((file) => file.name);
 const VOICE_FOLDER = ['modelos', 'voz', 'pt_BR-cadu-medium'];

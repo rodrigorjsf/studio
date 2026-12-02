@@ -130,5 +130,6 @@ export function alinharNarracao(folder, projetoNome, videoNome, python, modelos)
     diferencas: alignment.diferencas.slice(0, MOST_DIFFERENCES_SHOWN),
     totalDeDiferencas: alignment.diferencas.length,
     arquivo: NARRACAO_ALINHAMENTO,
+    ...(heard.dispositivo ? { dispositivo: heard.dispositivo } : {}),
   };
 }
