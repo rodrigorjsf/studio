@@ -51,6 +51,8 @@ function versaoParaJulgar() {
   assert.equal(run('registrar-video', dir, PROJETO, VIDEO, '{"nivel": 1, "status": "Construção"}').out.recorded, true);
   const { out } = run('nova-versao', dir, PROJETO, VIDEO);
   fs.writeFileSync(path.join(out.pasta, '01-abertura.png'), 'still');
+  fs.writeFileSync(path.join(out.pasta, 'render.mp4'), 'render');
+  assert.equal(run('prova', dir, PROJETO, VIDEO, 'revisao/v01/render.mp4', '', '', '', '').out.veredito, 'inconclusivo');
   return { dir, video, doc };
 }
 

@@ -1,0 +1,144 @@
+import { ASPECT_RATIOS, IMAGE_SIZES, SHOWS, generateImage } from './imagery.mjs';
+import { narrate } from './narration.mjs';
+import { MAX_VARIANTS, THUMBNAIL_ASPECT_RATIO, THUMBNAIL_SIZE, generateThumbnails } from './thumbnails.mjs';
+import { PRICE_DATE, imageCost, reviewListPrices } from './prices.mjs';
+import { SERVICES, testKey } from './services.mjs';
+import { VOICES } from './voices.mjs';
+import { AGY_MODEL } from './antigravity.mjs';
+import { AGY_FAILURES, REVIEW_MODEL, reviewVideo } from './video-review.mjs';
+
+export const structured = (value) => ({
+  content: [{ type: 'text', text: JSON.stringify(value) }],
+  structuredContent: value,
+});
+
+export const failure = (message) => ({
+  content: [{ type: 'text', text: message }],
+  isError: true,
+});
+
+export const refusal = ({ reason, message, details }) => ({
+  content: [{ type: 'text', text: message }],
+  structuredContent: { ok: false, reason, message, ...details },
+  isError: true,
+});
+
+const imagePrices = IMAGE_SIZES.map((imageSize) => `${imageSize} ${imageCost({ imageSize }).usd} USD`).join(', ');
+const thumbnailPrice = imageCost({ imageSize: THUMBNAIL_SIZE }).usd;
+const reviewPrices = reviewListPrices();
+const reviewPriceText = `list price of ${PRICE_DATE}: ${reviewPrices.now.perMinute} USD per minute of video plus ${reviewPrices.now.perReview} USD per review, and ${reviewPrices.later.perMinute} USD plus ${reviewPrices.later.perReview} USD from ${reviewPrices.laterFrom}`;
+
+export const tools = [
+  {
+    name: 'test_key',
+    description: 'Tests the key of one service and says in plain terms whether it works. The answer never contains the key.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        service: { type: 'string', enum: Object.keys(SERVICES), description: 'The service whose key is tested.' },
+      },
+      required: ['service'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      if (!Object.hasOwn(SERVICES, args.service)) {
+        return failure(`Unknown service. Choose one of: ${Object.keys(SERVICES).join(', ')}.`);
+      }
+      return structured(await testKey(args.service, environment));
+    },
+  },
+  {
+    name: 'narrate',
+    description: 'Narrates a text with one provider and voice and writes one audio file into the Vídeo folder, replacing a file of the same name and its .palavras.json word timings. A long text is split at sentence boundaries within the provider\'s limits and joined with no gap or click. The provider piper is the offline voice: it needs no key and no network, only the voice the voz step of the installer installs, and it costs nothing. Returns the file path, its duration, the path of the word timings when the provider returns them, and the cost. The answer never contains a key.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        provider: { type: 'string', enum: Object.keys(VOICES), description: 'The speech provider.' },
+        voice: { type: 'string', description: 'The provider\'s voice: a Chirp 3 HD or Azure voice name, an ElevenLabs voice id, a Gemini voice name, or the name of the offline voice such as pt_BR-cadu-medium.' },
+        text: { type: 'string', description: 'The whole text to narrate.' },
+        folder: { type: 'string', description: 'Absolute path of the Vídeo folder, or of a folder inside it such as its narracao folder, the audio is written into. A folder whose Narração is locked is refused with the reason locked.' },
+        fileName: { type: 'string', description: 'Name of the audio file, ending in .wav. Defaults to narracao.wav. An existing file of that name, and its .palavras.json, is replaced: use a new name to keep a narration.' },
+        style: { type: 'string', description: 'How the voice should sound, as a short natural-language direction. Only Gemini uses it.' },
+      },
+      required: ['provider', 'voice', 'text', 'folder'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await narrate(args, environment));
+    },
+  },
+  {
+    name: 'generate_image',
+    description: 'Generates one image with the Gemini API and writes it into the gerados folder of the Vídeo folder. The studio adds a clause that forbids text in the image. It never generates a document, nor the face of a real person who exists in photographs: those are refused, and the real archive item is used instead. Returns the file path, its size and the cost. The answer never contains a key.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        prompt: { type: 'string', description: 'What the image shows, in English.' },
+        shows: { type: 'string', enum: SHOWS, description: 'What the image is of. A document or the face of a real person is never generated.' },
+        folder: { type: 'string', description: 'Absolute path of the Vídeo folder.' },
+        fileName: { type: 'string', description: 'Name of the image file, ending in .png or .jpg. It goes into the gerados folder and never replaces a file.' },
+        style: { type: 'string', description: 'The Kit\'s visual style, added after the prompt so every image of the channel looks alike.' },
+        references: { type: 'array', items: { type: 'string' }, maxItems: 14, description: 'Absolute paths of the Kit\'s reference images, used as style anchors. Never a photograph of a real person.' },
+        aspectRatio: { type: 'string', enum: ASPECT_RATIOS, description: 'The frame. Defaults to 16:9.' },
+        imageSize: { type: 'string', enum: IMAGE_SIZES, description: `The size, which sets the price (list price of ${PRICE_DATE}: ${imagePrices}). Defaults to 2K.` },
+      },
+      required: ['prompt', 'shows', 'folder', 'fileName'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await generateImage(args, environment));
+    },
+  },
+  {
+    name: 'generate_thumbnails',
+    description: `Generates the thumbnail variants of a Vídeo with the Gemini API, from one to ${MAX_VARIANTS} (YouTube's thumbnail test takes at most ${MAX_VARIANTS}), each a ${THUMBNAIL_ASPECT_RATIO} image of size ${THUMBNAIL_SIZE} written into the gerados folder of the Vídeo folder. The studio adds a clause that forbids text in every image. The rules of generate_image hold: no document, and never the face of a real person who exists in photographs, which is refused with the advice to treat the archive photograph with the miniatura command instead. Every variant is checked before the first one is drawn, so a refused variant costs nothing. Priced per image at the list price of ${PRICE_DATE}: ${THUMBNAIL_SIZE} ${thumbnailPrice} USD. Returns each file's path, size and cost, and the total cost. The answer never contains a key.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        variants: {
+          type: 'array',
+          minItems: 1,
+          maxItems: MAX_VARIANTS,
+          description: 'The thumbnails to draw, each a different scene.',
+          items: {
+            type: 'object',
+            properties: {
+              prompt: { type: 'string', description: 'What the thumbnail shows, in English.' },
+              shows: { type: 'string', enum: SHOWS, description: 'What the image is of. A document or the face of a real person is never generated.' },
+              fileName: { type: 'string', description: 'Name of the image file, ending in .jpg, such as miniatura-1.jpg. It goes into the gerados folder and never replaces a file.' },
+            },
+            required: ['prompt', 'shows', 'fileName'],
+            additionalProperties: false,
+          },
+        },
+        folder: { type: 'string', description: 'Absolute path of the Vídeo folder.' },
+        style: { type: 'string', description: 'The Kit\'s visual style, added after every prompt so the thumbnails look like the channel.' },
+        references: { type: 'array', items: { type: 'string' }, maxItems: 14, description: 'Absolute paths of the Kit\'s reference images, used as style anchors. Never a photograph of a real person.' },
+      },
+      required: ['variants', 'folder'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await generateThumbnails(args, environment));
+    },
+  },
+  {
+    name: 'review_video',
+    description: `Has Gemini, a model from another family than the one that built the Vídeo, watch a whole rendered MP4 with its audio and judge it: pacing, music over the voice, transitions, a picture that does not match the narration. Its verdict joins the render's Pacote de provas as the second-opinion check, so a rejection blocks the review and the Entrega like any failed check. The Vídeo's Kit must turn the second opinion on (the refusal not-enabled otherwise, calling nobody), and the render must already have its Pacote and it must be current. Gemini is asked through the first of two instruments that can answer, and the answer and the Pacote name it in instrument. First the Antigravity CLI (agy, ${AGY_MODEL}) when it is installed and signed in: no API charge (cost 0 USD, her Antigravity plan quota), a time limit scaled to the video's length, run on a copy of the render in a temporary folder deleted afterwards. When agy fails or runs out of time the answer is the refusal agy-failed with its agyReason, and nothing is charged. Otherwise, or after that refusal with afterAgyFailed, the Gemini API (${REVIEW_MODEL}) with her key, priced from the file's length (${reviewPriceText}); the uploaded copy is deleted when the review ends, and agyFallback says why agy did not answer. Call it first with estimateOnly to get the instrument and its exact quote without calling anyone, clear that amount with the studio, then call it for real with the same arguments. Returns the verdict, its findings with their times, the Pacote's new verdict, the instrument and the cost. The answer never contains a key. With neither agy nor a Gemini key the answer is the refusal "missing": a Claude Crítico judges instead.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        folder: { type: 'string', description: 'Absolute path of the Vídeo folder.' },
+        render: { type: 'string', description: 'Path of the rendered MP4 inside the Vídeo folder, as the Prova was given it, such as revisao/v01/render.mp4.' },
+        brief: { type: 'string', description: 'What the Vídeo should be, in a few sentences: its subject, its shot list or its beats. Optional; it helps the reviewer tell a wrong picture from a right one.' },
+        estimateOnly: { type: 'boolean', description: 'True to get the instrument and the cost of the review without calling Gemini or uploading the video. Defaults to false.' },
+        afterAgyFailed: { type: 'string', enum: AGY_FAILURES, description: 'The agyReason of an agy-failed refusal on this render: skips agy and asks the Gemini API instead, recording why.' },
+      },
+      required: ['folder', 'render'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await reviewVideo(args, environment));
+    },
+  },
+];

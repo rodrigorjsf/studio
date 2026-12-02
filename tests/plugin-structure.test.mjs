@@ -27,6 +27,27 @@ import fs from 'node:fs';
 import os from 'node:os';
 
 const fixtureRoots = [];
+
+function manifestWithServer(changes = {}) {
+  return {
+    name: 'estudio',
+    version: '0.1.0',
+    userConfig: {
+      demo_api_key: { type: 'string', title: 'Demo key', description: 'A demo service key.', sensitive: true },
+      demo_region: { type: 'string', title: 'Demo region', description: 'A demo region.' },
+    },
+    mcpServers: {
+      services: {
+        command: 'sh',
+        args: ['${CLAUDE_PLUGIN_ROOT}/mcp/launch.sh'],
+        env: { DEMO_API_KEY: '${user_config.demo_api_key}', DEMO_REGION: '${user_config.demo_region}' },
+      },
+    },
+    ...changes,
+  };
+}
+
+const manifestFile = 'plugin/estudio/.claude-plugin/plugin.json';
 after(() => fixtureRoots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 
 function fixture(files = {}) {
@@ -37,11 +58,14 @@ function fixture(files = {}) {
       name: 'fixture', owner: { name: 'Fixture' },
       plugins: [{ name: 'estudio', source: './plugin/estudio' }],
     }),
-    'plugin/estudio/.claude-plugin/plugin.json': JSON.stringify({ name: 'estudio', version: '0.1.0' }),
+    'plugin/estudio/.claude-plugin/plugin.json': JSON.stringify(manifestWithServer()),
+    'plugin/estudio/mcp/launch.sh': 'exec true\n',
+    'plugin/estudio/mcp/server.mjs': 'export {};\n',
     'plugin/estudio/skills/estudio/SKILL.md': '---\nname: estudio\ndescription: Entry.\nmodel: claude-opus-5-5\neffort: medium\n---\nBody\n',
-    // Required by the check: the Social media persona and the bundled platform reference.
     'plugin/estudio/agents/social-media.md':
       '---\nname: social-media\nmodel: claude-sonnet-5-5\neffort: medium\ntools: Bash, Read, Write\ncolor: cyan\ndescription: A persona.\n---\nBody\n',
+    'plugin/estudio/agents/verificador-de-fatos.md':
+      '---\nname: verificador-de-fatos\nmodel: claude-sonnet-5-5\neffort: high\ntools: Bash, Read, WebFetch\ncolor: orange\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/skills/estudio/references/platform-rules.md':
       '# Platform rules\n\n## YouTube\n\n- [official] YouTube ignores every hashtag past 60. sourced: 2026-09-30 <https://support.google.com/youtube/answer/6390658>\n',
   };
@@ -82,6 +106,18 @@ const skill = (name, extra = '') => `---\nname: ${name}\ndescription: A step.\nm
 
 test('a skill outside the spec slash commands that shows up in her menu is rejected', () => {
   assertRejected(fixture({ 'plugin/estudio/skills/plano/SKILL.md': skill('plano') }), 'skills/plano/SKILL.md: not a slash command of the spec');
+});
+
+test('a skill body with a dollar amount Claude Code reads as an argument placeholder is rejected', () => {
+  const body = skill('novo-projeto').replace('Body', 'The plan gives $10 a month and needs a $5 prepayment.');
+  assertRejected(fixture({ 'plugin/estudio/skills/novo-projeto/SKILL.md': body }), 'skills/novo-projeto/SKILL.md: "$10"');
+});
+
+test('a skill body that writes amounts as USD passes', () => {
+  const body = skill('novo-projeto').replace('Body', 'The plan gives USD 10 a month; ${CLAUDE_PLUGIN_ROOT} stays.');
+  const { code, verdict } = check(fixture({ 'plugin/estudio/skills/novo-projeto/SKILL.md': body }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
 });
 
 test('a skill outside the spec slash commands hidden from her menu passes', () => {
@@ -186,6 +222,52 @@ test('a Crítico without an explicit tools allowlist (inherits every tool) is re
     }),
     'qc-tecnico.md: Crítico must declare a "tools" allowlist',
   );
+});
+
+const verificador = (fields = {}) => persona(Object.fromEntries(Object.entries({
+  name: 'verificador-de-fatos', model: 'claude-sonnet-5-5', effort: 'high', tools: 'Bash, Read, WebFetch', color: 'orange', ...fields,
+}).filter(([, value]) => value !== undefined)));
+
+test('a package without the Verificador de fatos persona is rejected', () => {
+  assertRejected(fixture({ 'plugin/estudio/agents/verificador-de-fatos.md': null }), 'agents/verificador-de-fatos.md is missing');
+});
+
+test('the Verificador de fatos holding an editing tool is rejected, whichever one', () => {
+  for (const tool of ['Edit', 'Write', 'MultiEdit', 'NotebookEdit']) {
+    assertRejected(
+      fixture({ 'plugin/estudio/agents/verificador-de-fatos.md': verificador({ tools: `Bash, Read, ${tool}` }) }),
+      `verificador-de-fatos.md: Crítico must not have editing tool "${tool}"`,
+    );
+  }
+});
+
+test('the Verificador de fatos without a tools allowlist (it would inherit every tool) is rejected', () => {
+  assertRejected(
+    fixture({ 'plugin/estudio/agents/verificador-de-fatos.md': verificador({ tools: undefined }) }),
+    'verificador-de-fatos.md: Crítico must declare a "tools" allowlist',
+  );
+});
+
+test('the Verificador de fatos without a color, or with one outside the eight, is rejected', () => {
+  assertRejected(fixture({ 'plugin/estudio/agents/verificador-de-fatos.md': verificador({ color: undefined }) }), 'verificador-de-fatos.md: missing "color"');
+  assertRejected(fixture({ 'plugin/estudio/agents/verificador-de-fatos.md': verificador({ color: 'magenta' }) }), 'verificador-de-fatos.md: "color" must be one of');
+});
+
+test('two Críticos on the same color are rejected, because the Críticos run side by side', () => {
+  assertRejected(
+    fixture({
+      'plugin/estudio/agents/qc-tecnico.md': persona({ name: 'qc-tecnico', model: 'claude-sonnet-5-5', effort: 'high', tools: 'Bash, Read', color: 'red' }),
+      'plugin/estudio/agents/verificador-de-fatos.md': verificador({ color: 'red' }),
+    }),
+    'verificador-de-fatos.md: Crítico color "red" is also the color of qc-tecnico',
+  );
+});
+
+test('a Crítico may share its color with a persona that is not a Crítico', () => {
+  const { verdict } = check(fixture({
+    'plugin/estudio/agents/artista-generativo.md': persona({ name: 'artista-generativo', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read', color: 'orange' }),
+  }));
+  assert.deepEqual(verdict.errors, []);
 });
 
 test('a Crítico with read-only tools plus Bash passes', () => {
@@ -479,15 +561,9 @@ test('estudio installs from the local marketplace via the CLI, with its skills a
   assert.equal(installed.code, 0, installed.out);
 
   const details = claude(['plugin', 'details', 'estudio@studio'], env);
-  // The entry skill, the Perfil interview (/estudio:perfil), the Projeto interview (/estudio:novo-projeto),
-  // the Projeto list (/estudio:projetos), the Projeto edit (/estudio:editar-projeto), the new Vídeo
-  // (/estudio:novo-video), its Plano (plano) and its edit (edicao), plus the Assistente
-  // de edição, the Roteirista-estrategista, the Diretor de arte, the Editor de pré-corte, the Motion
-  // designer, the Finalizador, the Artista generativo and the Montador Higgsedit personas, and the three
-  // Críticos: QC técnico, Guardião da marca and Revisor de plataforma.
   const skills = /Skills \(\d+\)([\s\S]*?)\n\s*Agents \(/.exec(details.out)?.[1] ?? '';
   for (const skill of ['estudio', 'perfil', 'novo-projeto', 'projetos', 'editar-projeto', 'novo-video', 'plano', 'edicao']) assert.match(skills, new RegExp(`\\b${skill}\\b`), details.out);
-  for (const agent of ['assistente-de-edicao', 'roteirista-estrategista', 'diretor-de-arte', 'editor-de-pre-corte', 'motion-designer', 'finalizador', 'qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'artista-generativo', 'montador-higgsedit', 'social-media']) {
+  for (const agent of ['assistente-de-edicao', 'roteirista-estrategista', 'diretor-de-arte', 'editor-de-pre-corte', 'motion-designer', 'finalizador', 'qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'verificador-de-fatos', 'artista-generativo', 'montador-higgsedit', 'social-media']) {
     assert.match(details.out, new RegExp(`Agents \\(\\d+\\)[\\s\\S]*${agent}`), details.out);
   }
 
@@ -536,6 +612,16 @@ test('the mirror script, the manifest and the transcriber agree on the speech mo
   assert.ok(vocabulary.some((name) => manifest.includes(name)), 'the manifest downloads no vocabulary file the transcriber accepts');
 });
 
+test('the Vosk mirror script, the manifest and the second listener agree on the model files', () => {
+  const vendor = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'vendor.json'), 'utf8'));
+  const manifest = vendor.sources.find((s) => s.id === 'local-listener').files.map((f) => f.name).sort();
+  const mirror = fs.readFileSync(path.join(repoRoot, 'scripts', 'espelhar-vosk.sh'), 'utf8').match(/^FILES="([^"]+)"/m)[1].split(/\s+/).sort();
+  assert.deepEqual(mirror, manifest, 'the mirror script publishes exactly the files the manifest downloads');
+  const listener = fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'scripts', 'transcrever-vosk.py'), 'utf8');
+  const acousticModels = [...listener.match(/^ACOUSTIC_MODEL_LOCATIONS = \(([^)]*)\)/m)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(acousticModels.some((name) => manifest.includes(name)), 'the manifest downloads no acoustic model file the second listener accepts');
+});
+
 // ---- the Preparação's host list (spec #29, ticket #33) ----
 // plugin/estudio/hosts.json is the one list of every host the Preparação reaches, given to the
 // Criadora only when a download is blocked by her cloud workspace's domain allowlist. The
@@ -557,6 +643,36 @@ test('the host list holds every host the Preparação reaches, each backed by a 
     assert.equal(entry.evidence, 'verified', `${entry.host} is backed by a captured run`);
     assert.ok(entry.observedIn?.trim(), `${entry.host} says where it was observed`);
   }
+});
+
+test('the host list holds every host the offline voice and its engine are fetched from, each backed by a measurement', () => {
+  const vendor = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'vendor.json'), 'utf8'));
+  const voice = vendor.sources.find((source) => source.id === 'local-voice');
+  const listed = new Map(hostList.hosts.map((entry) => [entry.host, entry]));
+  const engineHosts = ['pypi.org', 'files.pythonhosted.org'];
+  const releaseRedirectHost = 'release-assets.githubusercontent.com';
+
+  for (const host of new Set([...voice.files.map((file) => new URL(file.url).host), releaseRedirectHost, ...engineHosts])) {
+    assert.ok(listed.has(host), `the list lacks ${host}`);
+    assert.equal(listed.get(host).evidence, 'verified', host);
+  }
+  for (const host of engineHosts) assert.match(listed.get(host).observedIn, /piper-tts/, `${host} was observed while installing the engine`);
+  assert.ok(Object.keys(hostList.measured.captured).some((run) => run.includes('piper-tts')), 'a captured run installs the engine');
+});
+
+test('the host list holds every host the second listener and its package are fetched from, each backed by a measurement', () => {
+  const vendor = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'vendor.json'), 'utf8'));
+  const listener = vendor.sources.find((source) => source.id === 'local-listener');
+  const listed = new Map(hostList.hosts.map((entry) => [entry.host, entry]));
+  const packageHosts = ['pypi.org', 'files.pythonhosted.org'];
+  const releaseRedirectHost = 'release-assets.githubusercontent.com';
+
+  for (const host of new Set([...listener.files.map((file) => new URL(file.url).host), releaseRedirectHost, ...packageHosts])) {
+    assert.ok(listed.has(host), `the list lacks ${host}`);
+    assert.equal(listed.get(host).evidence, 'verified', host);
+  }
+  for (const host of packageHosts) assert.match(listed.get(host).observedIn, /vosk/, `${host} was observed while installing the package`);
+  assert.ok(Object.keys(hostList.measured.captured).some((run) => run.includes(`vosk==${listener.packageVersion}`)), 'a captured run installs the package at the pinned version');
 });
 
 const hostsFixture = ({ hosts, installer, vendorFiles } = {}) => fixture({
@@ -588,3 +704,271 @@ for (const host of ['huggingface.co', 'cdn-lfs.huggingface.co', 'cas-bridge.xeth
     assertRejected(hostsFixture({ hosts: ['github.com', host] }), `hosts.json lists the Hugging Face host ${host}`);
   });
 }
+
+const serverDeclaration = (changes) => ({ command: 'sh', args: ['${CLAUDE_PLUGIN_ROOT}/mcp/launch.sh'], env: { DEMO_API_KEY: '${user_config.demo_api_key}' }, ...changes });
+
+test('a package without the local MCP server declared is rejected', () => {
+  assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ mcpServers: undefined })) }), 'declares no local MCP server');
+});
+
+test('a package without a sensitive userConfig key is rejected', () => {
+  assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ userConfig: undefined })) }), 'declares no sensitive userConfig key');
+});
+
+for (const id of ['demo_api_key', 'demo_token', 'demo_secret', 'demo_password']) {
+  test(`a userConfig option "${id}" that is not sensitive is rejected`, () => {
+    const userConfig = { demo_api_key: { type: 'string', title: 'Key', description: 'A key.', sensitive: true }, [id === 'demo_api_key' ? 'other_api_key' : id]: { type: 'string', title: 'Other', description: 'Another.' } };
+    assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ userConfig })) }), 'looks like a key but is not "sensitive": true');
+  });
+}
+
+test('a sensitive key that never reaches the local server\'s environment is rejected', () => {
+  const mcpServers = { services: serverDeclaration({ env: {} }) };
+  assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ mcpServers })) }), 'userConfig "demo_api_key" is never passed to the local server');
+});
+
+test('a sensitive key on the local server\'s command line is rejected', () => {
+  const mcpServers = { services: serverDeclaration({ args: ['${CLAUDE_PLUGIN_ROOT}/mcp/launch.sh', '--key=${user_config.demo_api_key}'] }) };
+  assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ mcpServers })) }), 'passes the key "demo_api_key" on its command line');
+});
+
+for (const [label, args] of [
+  ['a file that does not exist', ['${CLAUDE_PLUGIN_ROOT}/mcp/missing.sh']],
+  ['a file outside the mcp folder', ['${CLAUDE_PLUGIN_ROOT}/skills/estudio/SKILL.md']],
+  ['a path that climbs out of the mcp folder', ['${CLAUDE_PLUGIN_ROOT}/mcp/../skills/estudio/SKILL.md']],
+  ['no file of the package at all', ['--version']],
+]) {
+  test(`a local server that runs ${label} is rejected`, () => {
+    const mcpServers = { services: serverDeclaration({ args }) };
+    assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ mcpServers })) }), 'must run a file of the package\'s mcp/ folder');
+  });
+}
+
+for (const [label, file, text] of [
+  ['a skill', 'plugin/estudio/skills/estudio/references/keys.md', 'Paste the key into demo_api_key.\n'],
+  ['an agent', 'plugin/estudio/agents/helper.md', '---\nname: helper\nmodel: claude-sonnet-5-5\neffort: medium\ntools: Read\ncolor: cyan\n---\nRead $DEMO_API_KEY.\n'],
+  ['a script', 'plugin/estudio/scripts/estudio.mjs', 'const key = process.env.DEMO_API_KEY;\n'],
+  ['a shell script, in another letter case', 'plugin/estudio/scripts/probe.sh', 'echo "$demo_api_key"\n'],
+]) {
+  test(`a service key name in ${label} outside the local server is rejected`, () => {
+    assertRejected(fixture({ [file]: text }), 'names the service key');
+  });
+}
+
+test('one key named in both its option id and its environment variable spelling is reported once per file', () => {
+  const { verdict } = check(fixture({ 'plugin/estudio/scripts/estudio.mjs': 'const key = process.env.DEMO_API_KEY;\nconst id = "demo_api_key";\n' }));
+  assert.equal(verdict.errors.filter((error) => error.includes('names the service key')).length, 1);
+});
+
+test('a service key name inside the local server\'s folder, or a longer word that only contains it, passes', () => {
+  const { code, verdict } = check(fixture({
+    'plugin/estudio/mcp/server.mjs': 'export const key = process.env.DEMO_API_KEY;\n',
+    'plugin/estudio/scripts/estudio.mjs': 'const unrelated = process.env.DEMO_API_KEY_OTHER_THING;\n',
+  }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
+const HARDWARE_FRIENDLY_RENDER = '"<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "out.mp4" --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M\n';
+
+for (const [label, rel, text] of [
+  ['a reference', 'plugin/estudio/skills/estudio/references/delivery.md', `# Delivery\n\n\`\`\`bash\n"<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "out.mp4" --codec=h264 --crf=17\n\`\`\`\n`],
+  ['a table row of a persona', 'plugin/estudio/agents/finalizador.md', `${persona({ name: 'finalizador', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read, Write', color: 'green' })}| The MP4 | \`"out.mp4" --codec=h264 --crf=17\` |\n`],
+  ['a script', 'plugin/estudio/scripts/entregar.sh', '#!/bin/sh\nremotion render src/index.ts Main out.mp4 --codec=h264 --crf 17\n'],
+]) {
+  test(`a delivery render instruction in ${label} that passes --crf is rejected`, () => {
+    assertRejected(fixture({ [rel]: text }), 'passes "--crf" to a render');
+  });
+}
+
+test('a delivery render that sets a video bitrate and allows hardware encoding passes', () => {
+  const { code, verdict } = check(fixture({
+    'plugin/estudio/skills/estudio/references/delivery.md': `# Delivery\n\n\`\`\`bash\n${HARDWARE_FRIENDLY_RENDER}\`\`\`\n`,
+  }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
+const serverHostsFixture = ({ source, hosts }) => fixture({
+  'plugin/estudio/mcp/server.mjs': source,
+  'plugin/estudio/hosts.json': hosts === null ? null : JSON.stringify({ hosts: hosts.map((host) => ({ host })) }),
+});
+
+test('a service host the local server reaches and the host list holds passes, a templated one needs its wildcard entry', () => {
+  const { verdict } = check(serverHostsFixture({
+    source: 'export const a = "https://api.demo.example/v1";\nexport const b = (region) => `https://${region}.speech.demo.example`;\n',
+    hosts: ['api.demo.example', '*.speech.demo.example'],
+  }));
+  assert.deepEqual(verdict.errors, []);
+});
+
+test('a service host the local server reaches and the host list lacks is rejected', () => {
+  assertRejected(
+    serverHostsFixture({ source: 'export const a = "https://api.demo.example/v1";\n', hosts: ['github.com'] }),
+    'mcp/server.mjs reaches api.demo.example, which hosts.json lacks',
+  );
+});
+
+test('a templated service host without its wildcard entry is rejected', () => {
+  assertRejected(
+    serverHostsFixture({ source: 'export const b = (region) => `https://${region}.speech.demo.example`;\n', hosts: ['eastus.speech.demo.example'] }),
+    'reaches *.speech.demo.example, which hosts.json lacks',
+  );
+});
+
+test('a local server that reaches the network without any host list is rejected', () => {
+  assertRejected(
+    serverHostsFixture({ source: 'export const a = "https://api.demo.example/v1";\n', hosts: null }),
+    'the local server reaches the network but hosts.json (the host list) is missing',
+  );
+});
+
+const shippedManifest = JSON.parse(fs.readFileSync(path.join(repoRoot, manifestFile), 'utf8'));
+
+test('the shipped manifest declares every service key as sensitive and hands it to the local server through its environment only', () => {
+  const keys = {
+    gemini_api_key: 'GEMINI_API_KEY',
+    google_tts_api_key: 'GOOGLE_TTS_API_KEY',
+    azure_speech_key: 'AZURE_SPEECH_KEY',
+    elevenlabs_api_key: 'ELEVENLABS_API_KEY',
+  };
+  const server = shippedManifest.mcpServers.services;
+  for (const [id, variable] of Object.entries(keys)) {
+    assert.equal(shippedManifest.userConfig[id].sensitive, true, `${id} is sensitive`);
+    assert.equal(server.env[variable], `\${user_config.${id}}`, `${variable} carries ${id}`);
+  }
+  assert.notEqual(shippedManifest.userConfig.azure_speech_region.sensitive, true);
+  assert.equal(server.env.AZURE_SPEECH_REGION, '${user_config.azure_speech_region}');
+  assert.deepEqual(server.args, ['${CLAUDE_PLUGIN_ROOT}/mcp/launch.sh']);
+  assert.ok(!JSON.stringify([server.command, server.args]).includes('user_config'));
+});
+
+test('the host list holds every service host the local server reaches, each backed by a measurement', () => {
+  const listed = new Map(hostList.hosts.map((entry) => [entry.host, entry]));
+  for (const host of ['generativelanguage.googleapis.com', 'texttospeech.googleapis.com', '*.tts.speech.microsoft.com', 'api.elevenlabs.io']) {
+    assert.ok(listed.has(host), `the list lacks ${host}`);
+    assert.equal(listed.get(host).evidence, 'verified');
+  }
+});
+
+test('the host list holds the hosts a reference video is downloaded from, each backed by a measurement', () => {
+  const listed = new Map(hostList.hosts.map((entry) => [entry.host, entry]));
+  for (const host of ['www.youtube.com', '*.googlevideo.com']) {
+    assert.ok(listed.has(host), `the list lacks ${host}`);
+    assert.equal(listed.get(host).evidence, 'verified');
+    assert.ok(listed.get(host).observedIn.includes('yt-dlp'), `${host} was observed in a yt-dlp run`);
+  }
+});
+
+const shippedMediaSources = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'fontes-de-midia.json'), 'utf8'));
+
+test('the media sources list names every free-licence and archive source of the spec', () => {
+  assert.deepEqual(
+    shippedMediaSources.fontes.map((source) => source.id),
+    ['pexels', 'pixabay', 'nasa', 'wikimedia-commons', 'internet-archive', 'smithsonian', 'the-met', 'esa-eso', 'natural-earth'],
+  );
+  for (const [need, order] of Object.entries(shippedMediaSources.busca)) {
+    assert.ok(order.every((id) => shippedMediaSources.fontes.some((source) => source.id === id)), `${need} names a source that is not listed`);
+  }
+});
+
+test('the host list holds every host a media source is fetched from, each backed by a measurement', () => {
+  const listed = new Map(hostList.hosts.map((entry) => [entry.host, entry]));
+  const hosts = [...shippedMediaSources.fontes.flatMap((source) => source.hosts), new URL(shippedMediaSources.musica.busca).hostname];
+  assert.ok(hosts.length >= 18);
+  for (const host of hosts) {
+    assert.ok(listed.has(host), `the list lacks ${host}`);
+    assert.equal(listed.get(host).evidence, 'verified', `${host} is backed by a measurement`);
+    assert.ok(listed.get(host).observedIn.trim() !== '', `${host} says where it was observed`);
+  }
+});
+
+const mediaSourcesFixture = ({ catalogue, hosts }) => fixture({
+  'plugin/estudio/fontes-de-midia.json': JSON.stringify(catalogue),
+  'plugin/estudio/hosts.json': hosts === null ? null : JSON.stringify({ hosts: hosts.map((host) => ({ host })) }),
+});
+
+const demoCatalogue = (changes = {}) => ({
+  schemaVersion: 1,
+  fontes: [{ id: 'demo', nome: 'Demo', hosts: ['api.demo.example', '*.cdn.demo.example'] }],
+  busca: { 'b-roll': ['demo'] },
+  musica: { busca: 'https://music.demo.example/search/{termo}/', humores: { tenso: 'tense' } },
+  ...changes,
+});
+
+test('a media source whose hosts, and a music search page whose host, the host list holds passes', () => {
+  const { code, verdict } = check(mediaSourcesFixture({ catalogue: demoCatalogue(), hosts: ['api.demo.example', '*.cdn.demo.example', 'music.demo.example'] }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
+test('a media source host the host list lacks is rejected', () => {
+  assertRejected(
+    mediaSourcesFixture({ catalogue: demoCatalogue(), hosts: ['api.demo.example', 'music.demo.example'] }),
+    'fontes-de-midia.json: demo reaches *.cdn.demo.example, which hosts.json lacks',
+  );
+});
+
+test('a music search page whose host the host list lacks is rejected', () => {
+  assertRejected(
+    mediaSourcesFixture({ catalogue: demoCatalogue(), hosts: ['api.demo.example', '*.cdn.demo.example'] }),
+    'fontes-de-midia.json: musica.busca reaches music.demo.example, which hosts.json lacks',
+  );
+});
+
+test('media sources without any host list are rejected', () => {
+  assertRejected(
+    mediaSourcesFixture({ catalogue: demoCatalogue(), hosts: null }),
+    'the media sources are fetched from the network but hosts.json (the host list) is missing',
+  );
+});
+
+test('a search order that names a source the list does not hold, a source without hosts and a repeated source id are rejected', () => {
+  const hosts = ['api.demo.example', '*.cdn.demo.example', 'music.demo.example'];
+  assertRejected(mediaSourcesFixture({ catalogue: demoCatalogue({ busca: { 'b-roll': ['demo', 'ausente'] } }), hosts }), 'busca b-roll names ausente, which is not a source');
+  assertRejected(mediaSourcesFixture({ catalogue: demoCatalogue({ fontes: [{ id: 'demo', nome: 'Demo', hosts: [] }] }), hosts }), 'source demo lists no host');
+  const twice = demoCatalogue({ fontes: [{ id: 'demo', hosts: ['api.demo.example'] }, { id: 'demo', hosts: ['api.demo.example'] }] });
+  assertRejected(mediaSourcesFixture({ catalogue: twice, hosts }), 'every source needs an id of its own');
+});
+
+test('an ffmpeg encode that sets -crf with a single dash is not a Remotion render and passes', () => {
+  const { code, verdict } = check(fixture({
+    'plugin/estudio/scripts/lib/encode.mjs': "export const args = ['-c:v', 'libx264', '-crf', '18'];\n",
+  }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
+const TEMPLATE_PACKAGE = 'plugin/estudio/template/package.json';
+const LICENSING_PAGE = 'https://www.remotion.dev/docs/license/pricing';
+const templatePackage = (description) => JSON.stringify({ name: 'estudio', version: '1.0.0', description });
+
+test('a template package that says it is built with Remotion and links the licensing page passes', () => {
+  const { code, verdict } = check(fixture({ [TEMPLATE_PACKAGE]: templatePackage(`Video studio. Built with Remotion, licensing: ${LICENSING_PAGE}`) }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
+test('a template package that does not say it is built with Remotion is rejected', () => {
+  assertRejected(fixture({ [TEMPLATE_PACKAGE]: templatePackage(`Video studio. Licensing: ${LICENSING_PAGE}`) }), 'template/package.json lacks the Remotion attribution');
+});
+
+test('a template package that names Remotion without the licensing page link is rejected', () => {
+  assertRejected(fixture({ [TEMPLATE_PACKAGE]: templatePackage('Video studio. Built with Remotion.') }), 'template/package.json lacks the Remotion attribution');
+});
+
+test('every skill that talks to her keeps her language when a persona report or a background task wakes it in English', () => {
+  const skillsDir = path.join(repoRoot, 'plugin', 'estudio', 'skills');
+  for (const name of fs.readdirSync(skillsDir)) {
+    const text = fs.readFileSync(path.join(skillsDir, name, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+    if (!text.includes('(pt-BR)**')) continue;
+    assert.match(text, /Her language is the language of her own messages: the personas' reports, background-task notices and command output are in English and never change it/, `skills/${name}/SKILL.md`);
+  }
+});
+
+test('the Diretor points her only to files inside her Estúdio, never to a temporary folder', () => {
+  for (const name of ['estudio', 'edicao', 'plano']) {
+    const text = fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'skills', name, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+    assert.match(text, /Every file you point her to lives in her Estúdio: a still or frame you made to show her is saved first in the Vídeo's folder/, `skills/${name}/SKILL.md`);
+  }
+});

@@ -23,7 +23,7 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 | `<master>` | the Master, relative to `<vídeo>` (the `master` field of `video.md`) |
 | `<versao>` | the version folder to fill, from `nova-versao` (e.g. `<vídeo>/revisao/v02`) |
 | `<plugin>` | the plugin's root folder |
-| `<node>`, `<ffprobe>` | the programs from the computer check |
+| `<node>`, `<ffmpeg>`, `<ffprobe>` | the programs from the computer check (`<ffmpeg>` only a Narrado Vídeo needs) |
 | her notes | Ajustes only: the consolidated list of the previous version (`revisao/vNN/decisao.json`), or the small fixes of an approval with changes |
 
 ## Read first
@@ -59,6 +59,43 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
    cd "<estudio>" && "<node>" "node_modules/typescript/bin/tsc" --noEmit
    ```
 
+## A Narrado Vídeo: no composition to write
+
+When the Diretor says the Vídeo is Narrado, it has no Master: the Narração is the locked layer and the template's `NarradoLongo` composition draws the whole Vídeo from the Plano's shots, their files (`ativo`), the Kit and the Narração's words, so you write no composition and no `<slug>`. When the Vídeo is a Short, the composition is `NarradoCurto` (9:16) and the render's name ends `9x16.mp4`: use the `composicao` that `partes-do-render` answers. The Diretor has sourced each shot's file and mixed the audio (`construcao/audio.wav`). Render the key stills of `<versao>` as below with `NarradoLongo` in place of `<slug>` and `--props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}'`, then render the Vídeo in chunks, never in one piece:
+
+Never edit the template's shared code (`src/_shared/`): a template upgrade replaces it. How each photo sits in the frame lives in the Vídeo's own `construcao/enquadramento.json`, which `NarradoLongo` and `NarradoCurto` read; the Plano says what a shot shows and stays as approved. Write only the shots that need it, keyed by shot number (1 is the Plano's first shot):
+
+```json
+{"tom": {"brilho": 0.85, "saturacao": 0.8, "azul": 0.15},
+ "cenas": {"3": {"modo": "cobrir", "foco": [50, 20], "ate": [50, 80]},
+           "6": {"modo": "inteiro", "fundo": "kit", "clarear": true, "area": "livre", "zoom": 0.04}}}
+```
+
+- `modo` `cobrir` (default): the file fills the frame; `foco` `[x%, y%]` is the part kept and `ate` slides it there by the shot's end (a pan over a panorama or a portrait photo). `inteiro`: the whole file is shown, on the Kit's `fundo` or on a blurred copy of itself (`fundo` `desfocado`); `clarear` lets a picture on black melt into a dark background; `area` `livre` keeps it above or below the caption band.
+- `zoom`: how much the slow move grows the picture (0 holds it still); `escurecer` (0 to 1): how dark the shot ends; `tom` grades every photo (`brilho`, `saturacao`, and `azul`, the share of the Kit's accent laid over it); a shot with `"tom": false` keeps its own colours.
+- The Kit's `movimento.transicao` sets the cut: `fusão` dissolves each shot into the next over `movimento.entradaMs`; anything else cuts.
+- A change to this file makes rendered parts stale: plan the chunks again.
+
+1. Plan the chunks. It refuses when a shot has no file or no record in the Registro de licenças, or when the audio is not mixed: report `reason` and `cenas` word for word.
+
+   ```bash
+   "<node>" "<plugin>/scripts/estudio.mjs" partes-do-render "<estudio>" "<projeto>" "<nome do vídeo>"
+   ```
+
+2. Render each part of `partes`, one after the other, muted and in its frame range:
+
+   ```bash
+   cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts NarradoLongo "<vídeo>/<arquivo of the part>" --props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}' --muted --frames=<quadros of the part> --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M
+   ```
+
+3. Join them with the mixed audio, without encoding the picture again:
+
+   ```bash
+   "<node>" "<plugin>/scripts/estudio.mjs" juntar-render "<estudio>" "<projeto>" "<nome do vídeo>" "<versao relative to the Vídeo>/<nome do vídeo> 16x9.mp4" "<ffmpeg>" "<ffprobe>"
+   ```
+
+   `reason` `missing-parts`, `part-frames-mismatch`, `part-has-audio` or `part-format-differs` names the parts (`partes`) to render again; `drift` means the picture and the sound are not on one clock: report it. A part that is only missing or wrong is rendered again, once, before you report.
+
 ## Render the key stills
 
 Pick three to five moments that show the edit best: the hook in the first seconds, each key moment, the call to action. Render one still per moment into `<versao>`, named `NN-<moment>.png` (e.g. `01-abertura.png`), frame = seconds × 30:
@@ -74,7 +111,7 @@ Look at every still: her face free (eyes, mouth, outline), text inside the Área
 The QC técnico checks every version before she sees its stills, on the whole edit. Render it in full into `<versao>`, in the Kit's Formato (`9x16` unless the Kit says otherwise), with no `--frames` and no speed change:
 
 ```bash
-cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "<versao>/<nome do vídeo> <formato>.mp4" --codec=h264 --crf=17
+cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "<versao>/<nome do vídeo> <formato>.mp4" --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M
 ```
 
 ## Ajustes: her notes

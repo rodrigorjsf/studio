@@ -10,6 +10,26 @@ export const isNonNegativeNumber = (v) => typeof v === 'number' && Number.isFini
 // A date string Date.parse reads (ISO).
 export const isIsoDate = (v) => typeof v === 'string' && !Number.isNaN(Date.parse(v));
 
+export const wholeCount = (v) => Number.isInteger(v) && v >= 0;
+
+export const isText = (value) => typeof value === 'string' && value.trim() !== '';
+
+export const nowOf = (environment = process.env) => new Date(environment.ESTUDIO_NOW ?? Date.now());
+
+export const isPercentage = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
+
+export const isLine = (v) => typeof v === 'string' && v.trim() !== '' && !/[\r\n]/.test(v);
+
+export function isHttpUrl(v) {
+  if (typeof v !== 'string' || /\s/.test(v)) return false;
+  try {
+    const { protocol, hostname, pathname, search } = new URL(v);
+    return (protocol === 'http:' || protocol === 'https:') && hostname.includes('.') && (pathname !== '/' || search !== '');
+  } catch {
+    return false;
+  }
+}
+
 // Text parsed as JSON: { value }, or { problem } saying why it is not valid JSON.
 export function parseJson(text) {
   try {
@@ -27,6 +47,19 @@ export function parseJsonObject(text, shape) {
   if (!isObject(value)) return { problem: `must be a JSON object with ${shape}` };
   return { value };
 }
+
+export function parseSingleInput(text, key, { of, problemOf }) {
+  const { value, problem } = parseJsonObject(text, key);
+  if (problem) return { problem };
+  const unknown = Object.keys(value).find((name) => name !== key);
+  if (unknown) return { problem: `${unknown} is not an input of ${of} (${key})` };
+  const message = key in value ? problemOf(value[key]) : null;
+  return message ? { problem: message } : { value };
+}
+
+export const foldedText = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+
+export const normalizedWords = (text) => foldedText(text).match(/[\p{L}\p{N}]+/gu) ?? [];
 
 // Text on one line: every run of whitespace, line breaks included, becomes one space.
 export const oneLine = (text) => text.replace(/\s+/g, ' ').trim();

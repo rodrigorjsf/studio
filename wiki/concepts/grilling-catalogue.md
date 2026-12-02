@@ -1,7 +1,7 @@
 ---
 title: Grilling catalogue
 type: concept
-updated: 2026-09-29
+updated: 2026-11-30
 sources: [../sources/estudio-profissional-de-video-report.md]
 ---
 
@@ -32,3 +32,7 @@ Behavioral constraint: real creators write one paragraph and approve with one wo
 ## Built: the Projeto Grilling (ticket #6)
 
 The `novo-projeto` skill (`plugin/estudio/skills/novo-projeto/SKILL.md`) asks the 16 brand-scope topics of the spec, in this order: business, audience, tone, references, camera behavior, framing, Prints, image interaction, animations, pacing, captions, color, sound, music policy, deliverables, credit budget. It groups them 3–4 per turn, with "decide você" on each, and harvests one-paragraph answers. Each topic is a pt-BR section of `projeto.md`, created by `novo-projeto` (`BRIEFING_SECTIONS` in `plugin/estudio/scripts/lib/projeto.mjs`). Reference images are copied into `kit/referencias/` and recorded in the Kit's `referencias`. A section still holding its placeholder keeps the Grilling open: `estado` reports the Projeto as `briefing: "incompleto"` (next step `concluir-projeto`), and `aprovar-kit` refuses it (`plugin/estudio/scripts/lib/briefing.mjs`).
+
+## Built: the Narrado catalogue (ticket #53, spec #48)
+
+A Narrado Projeto has no recording of the Criadora, so its briefing drops camera behavior, framing, Prints and image interaction and asks 14 topics instead: niche and language, audience, tone, references, cadence, visual recipe and style, animations, pacing, captions, color, sound, music (a folder of tracks she licensed), deliverables, and costs with the Gemini second opinion (`NARRADO_BRIEFING_SECTIONS` in `plugin/estudio/scripts/lib/briefing.mjs`). The answers about the channel go into the Kit's `canal` block, and the Kit summary she approves states them (`plugin/estudio/skills/novo-projeto/SKILL.md`). The template and the voice are steps of their own after the catalogue. The voice step follows a keys step and is a bake-off: every candidate voice her working keys allow reads one 30-second excerpt, she listens and picks, and `escolher-voz` records provider, voice and style in the Kit (ticket #57, [plugin architecture](plugin-architecture.md)). The template: she pastes 2–3 reference links, the studio measures them and averages them into the Kit's `canal.template` (ticket #59, [plugin architecture](plugin-architecture.md)).

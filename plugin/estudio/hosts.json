@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "note": "Every host the Preparação reaches, in one list. The Diretor gives it to the Criadora only after a Preparação download fails because her Claude cloud workspace blocks a host (see skills/estudio/references/getting-started.md). No Hugging Face host is here on purpose: the speech model is served from this repository's own GitHub Release. Keep it in step with the installers and with vendor.json: every literal host in them must be listed (uv's and npm's hosts are not literal, so they are listed by hand). GitHub, PyPI and uv change their redirect and download hosts over time: measure again on a real Preparação before editing.",
+  "note": "Every host the Preparação reaches, in one list. The Diretor gives it to the Criadora only after a Preparação download fails because her Claude cloud workspace blocks a host (see skills/estudio/references/getting-started.md). No Hugging Face host is here on purpose: the speech model, the offline voice and the second listener's model are served from this repository's own GitHub Releases. Keep it in step with the installers and with vendor.json: every literal host in them must be listed (uv's and npm's hosts are not literal, so they are listed by hand). The hosts yt-dlp reaches to download a reference video she pastes (the channel template's dissection) are listed too, YouTube's with a * wildcard for its per-server media hosts, and so are the hosts the plugin's local services server reaches (mcp/), a templated one such as Azure's regional host with a * wildcard, and the hosts of the free-licence media sources the Diretor fetches from (fontes-de-midia.json). GitHub, PyPI and uv change their redirect and download hosts over time: measure again on a real Preparação before editing.",
   "measured": {
     "date": "2026-09-30",
     "method": "instalar.sh run on Linux for the ffmpeg, python and remotion steps with HTTPS_PROXY pointing at a logging CONNECT proxy that prints every host a client opens. The node and macOS ffmpeg steps found a program already on the machine, so their exact download URLs were requested through the same proxy instead (curl -sIL / -r 0-1023). The Location header of a GitHub Release download was read with curl -sIL.",
@@ -12,6 +12,27 @@
         "pypi.org": 2,
         "files.pythonhosted.org": 2
       },
+      "run: uv pip install \"yt-dlp[default]\" into a fresh venv (hosts opened, count)": {
+        "pypi.org": 1,
+        "files.pythonhosted.org": 1
+      },
+      "run: uv venv (Python 3.12) and uv pip install piper-tts==1.8.0 into it, through a logging CONNECT proxy (hosts opened, count)": {
+        "releases.astral.sh": 1,
+        "pypi.org": 1,
+        "files.pythonhosted.org": 1
+      },
+      "run: instalar.sh vosk on an empty plugin data folder, through a logging CONNECT proxy: uv, the private Python with faster-whisper, then uv pip install vosk==0.3.44; the model files came from local file:// copies because the Release is not published (hosts opened, count)": {
+        "github.com": 1,
+        "release-assets.githubusercontent.com": 1,
+        "releases.astral.sh": 1,
+        "pypi.org": 3,
+        "files.pythonhosted.org": 3
+      },
+      "run: yt-dlp downloading one public video of 19 s, 480p or lower, through a logging CONNECT proxy (hosts opened, count)": {
+        "www.youtube.com": 1,
+        "manifest.googlevideo.com": 1,
+        "rr2---sn-oxunxg8pjvn-gxjl.googlevideo.com": 1
+      },
       "run: instalar.sh remotion (hosts opened, count)": {
         "registry.npmjs.org": 429
       },
@@ -19,23 +40,56 @@
         "nodejs.org": 2,
         "ffmpeg.martin-riedl.de": 1
       },
+      "request: the key test of each service, sent with an invalid probe key on 2026-11-30 (HTTP status)": {
+        "generativelanguage.googleapis.com": 400,
+        "texttospeech.googleapis.com": 400,
+        "brazilsouth.tts.speech.microsoft.com": 401,
+        "api.elevenlabs.io": 401
+      },
       "redirect: GitHub Release download (astral-sh/uv sha256 asset)": "302 Location: https://release-assets.githubusercontent.com/github-production-release-asset/...",
-      "redirect: martin-riedl /redirect/latest/macos/arm64/release/ffmpeg.zip": "redirects to https://ffmpeg.martin-riedl.de/download/macos/arm64/<build>/ffmpeg.zip (same host)"
+      "redirect: martin-riedl /redirect/latest/macos/arm64/release/ffmpeg.zip": "redirects to https://ffmpeg.martin-riedl.de/download/macos/arm64/<build>/ffmpeg.zip (same host)",
+      "request: the media sources' endpoints, probed on 2026-11-30 (HTTP status)": {
+        "pixabay.com": 200,
+        "cdn.pixabay.com": 200,
+        "api.pexels.com": 401,
+        "images.pexels.com": 200,
+        "videos.pexels.com": 206,
+        "commons.wikimedia.org": 200,
+        "upload.wikimedia.org": 206,
+        "archive.org": 200,
+        "dn790002.ca.archive.org (the redirect target of a download)": 206,
+        "images-api.nasa.gov": 200,
+        "images-assets.nasa.gov": 206,
+        "api.si.edu": 200,
+        "ids.si.edu": 200,
+        "collectionapi.metmuseum.org": 200,
+        "images.metmuseum.org": 206,
+        "www.naturalearthdata.com": 200,
+        "naciscdn.org": 206,
+        "esahubble.org": 200,
+        "cdn.esahubble.org": 206,
+        "esawebb.org": 200,
+        "cdn.esawebb.org": 206,
+        "www.eso.org": 200,
+        "cdn.eso.org": 206
+      },
+      "redirect: GitHub Release download (rodrigorjsf/studio speech model config.json, 2026-11-30)": "302 Location: https://release-assets.githubusercontent.com/github-production-release-asset/...",
+      "request: the PyPI JSON of nvidia-cublas-cu12 12.9.2.10, nvidia-cudnn-cu12 9.28.1.4 and nvidia-cuda-nvrtc-cu12 12.9.86, the graphics-card libraries the python step installs only where nvidia-smi answers (2026-12-01): every wheel's download URL": "https://files.pythonhosted.org/packages/..."
     },
-    "notYetMeasured": "The model download itself: this repository's Release modelo-large-v3-turbo-0a363e9 is not published yet (its URL answers 404), so its redirect was measured on another GitHub Release download, which uses the same path form. After the maintainer runs scripts/espelhar-modelo.sh, run one Preparação (instalar.sh modelo) through the proxy to confirm. instalar.ps1 was not run; its literal hosts are the same as instalar.sh's."
+    "notYetMeasured": "The second listener's model download itself: this repository's Release ouvinte-vosk-small-pt-0.3-6e1ce90 is not published yet; it is expected on the same download path as the speech model's Release. After the maintainer runs scripts/espelhar-vosk.sh, run one Preparação step vosk (instalar.sh vosk) through the proxy to confirm. The offline voice download itself: this repository's Release voz-pt-br-cadu-03b8afc is not published yet (its URL answers 404). A GitHub Release download redirects to release-assets.githubusercontent.com, measured on the speech model's Release (302) and on the ffmpeg and uv downloads, so the voice's bytes are expected there. After the maintainer runs scripts/espelhar-voz.sh, run one Preparação step voz (instalar.sh voz) through the proxy to confirm. instalar.ps1 was not run for the engine; its literal hosts are the same as instalar.sh's."
   },
   "hosts": [
     {
       "host": "github.com",
-      "usedFor": "The speech model (this repository's GitHub Release), ffmpeg on Linux and Windows (BtbN builds) and uv.",
+      "usedFor": "The speech model, the offline voice and the second listener's model (this repository's GitHub Releases), ffmpeg on Linux and Windows (BtbN builds) and uv.",
       "evidence": "verified",
       "observedIn": "run: ffmpeg (BtbN) and uv downloads"
     },
     {
       "host": "release-assets.githubusercontent.com",
-      "usedFor": "Where GitHub Release downloads redirect to: the bytes of ffmpeg and uv come from here (measured). The speech model's Release uses the same download path form, so its bytes are expected here too; that redirect is not measured yet (see measured.notYetMeasured).",
+      "usedFor": "Where GitHub Release downloads redirect to: the bytes of ffmpeg, uv and the speech model come from here (measured). The offline voice's Release uses the same download path form, so its bytes are expected here too; that Release is not published yet (see measured.notYetMeasured).",
       "evidence": "verified",
-      "observedIn": "run: redirect target of the ffmpeg and uv downloads"
+      "observedIn": "run: redirect target of the ffmpeg and uv downloads, and of the speech model's Release download"
     },
     {
       "host": "nodejs.org",
@@ -57,21 +111,195 @@
     },
     {
       "host": "pypi.org",
-      "usedFor": "The package index uv reads to install faster-whisper.",
+      "usedFor": "The package index uv reads to install faster-whisper, yt-dlp, the offline voice's engine (piper-tts), the second listener (vosk) and, only on a computer with an NVIDIA card, the speech model's graphics-card libraries (nvidia-cublas-cu12, nvidia-cudnn-cu12, nvidia-cuda-nvrtc-cu12).",
       "evidence": "verified",
-      "observedIn": "run: python (uv installing faster-whisper)"
+      "observedIn": "run: python (uv installing faster-whisper); run: uv installing piper-tts; run: instalar.sh vosk (uv installing vosk)"
     },
     {
       "host": "files.pythonhosted.org",
-      "usedFor": "Where the faster-whisper packages are downloaded from.",
+      "usedFor": "Where the faster-whisper, yt-dlp, piper-tts and vosk packages are downloaded from, and, only on a computer with an NVIDIA card, nvidia-cublas-cu12, nvidia-cudnn-cu12 and nvidia-cuda-nvrtc-cu12 (about 1.3 GB).",
       "evidence": "verified",
-      "observedIn": "run: python (uv installing faster-whisper)"
+      "observedIn": "run: python (uv installing faster-whisper); run: uv installing piper-tts; run: instalar.sh vosk (uv installing vosk)"
     },
     {
       "host": "registry.npmjs.org",
       "usedFor": "The Remotion dependencies (npm install).",
       "evidence": "verified",
       "observedIn": "run: remotion (npm install)"
+    },
+    {
+      "host": "generativelanguage.googleapis.com",
+      "usedFor": "The Gemini API, called by the plugin's local services server.",
+      "evidence": "verified",
+      "observedIn": "request: the key test's endpoint answered HTTP 400 to an invalid probe key"
+    },
+    {
+      "host": "texttospeech.googleapis.com",
+      "usedFor": "Google Cloud Text-to-Speech (Chirp 3 HD), called by the plugin's local services server.",
+      "evidence": "verified",
+      "observedIn": "request: the key test's endpoint answered HTTP 400 to an invalid probe key"
+    },
+    {
+      "host": "*.tts.speech.microsoft.com",
+      "usedFor": "Azure Speech, called by the plugin's local services server; one host per region, the region of the Criadora's Azure resource.",
+      "evidence": "verified",
+      "observedIn": "request: the key test's endpoint in region brazilsouth answered HTTP 401 to an invalid probe key"
+    },
+    {
+      "host": "api.elevenlabs.io",
+      "usedFor": "ElevenLabs, called by the plugin's local services server.",
+      "evidence": "verified",
+      "observedIn": "request: the key test's endpoint answered HTTP 401 to an invalid probe key"
+    },
+    {
+      "host": "www.youtube.com",
+      "usedFor": "The page and player data of a reference video the Criadora pastes, read by yt-dlp when the studio measures the video's structure for her channel's template.",
+      "evidence": "verified",
+      "observedIn": "run: yt-dlp downloading one public video through a logging proxy"
+    },
+    {
+      "host": "*.googlevideo.com",
+      "usedFor": "The manifest and the bytes of that reference video, which yt-dlp downloads for a moment and the studio deletes after measuring it; one host per media server, so it is listed with a wildcard.",
+      "evidence": "verified",
+      "observedIn": "run: yt-dlp downloading one public video through a logging proxy (manifest.googlevideo.com and rr2---sn-oxunxg8pjvn-gxjl.googlevideo.com)"
+    },
+    {
+      "host": "pixabay.com",
+      "usedFor": "Pixabay: its image and video API and the pages of its images, videos and music, which the Diretor searches for free-licence media and gives the Criadora as a link to download a music track by hand.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: the API documentation page answered HTTP 200; a music search page answered 403 to the script, so the Criadora opens that link in her own browser"
+    },
+    {
+      "host": "cdn.pixabay.com",
+      "usedFor": "Pixabay: the files of its images and videos.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image file answered HTTP 200"
+    },
+    {
+      "host": "api.pexels.com",
+      "usedFor": "Pexels: its search API for photos and videos.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a search without a key answered HTTP 401"
+    },
+    {
+      "host": "images.pexels.com",
+      "usedFor": "Pexels: the files of its photos.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a photo file answered HTTP 200"
+    },
+    {
+      "host": "videos.pexels.com",
+      "usedFor": "Pexels: the files of its videos.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a video file answered HTTP 206 to a range request"
+    },
+    {
+      "host": "commons.wikimedia.org",
+      "usedFor": "Wikimedia Commons: its API, which returns each file's licence and credit data.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: the API answered HTTP 200"
+    },
+    {
+      "host": "upload.wikimedia.org",
+      "usedFor": "Wikimedia Commons: the files themselves.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a file answered HTTP 206 to a range request"
+    },
+    {
+      "host": "archive.org",
+      "usedFor": "Internet Archive: its search and metadata API and the download address of each item.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: the search answered HTTP 200 and a download answered HTTP 302 to a media server"
+    },
+    {
+      "host": "*.archive.org",
+      "usedFor": "Internet Archive: the media servers a download redirects to, one host per server.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a download redirected to dn790002.ca.archive.org, which answered HTTP 206"
+    },
+    {
+      "host": "images-api.nasa.gov",
+      "usedFor": "NASA Image and Video Library: its search API.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a search answered HTTP 200"
+    },
+    {
+      "host": "images-assets.nasa.gov",
+      "usedFor": "NASA Image and Video Library: the files themselves.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a file answered HTTP 206 to a range request"
+    },
+    {
+      "host": "api.si.edu",
+      "usedFor": "Smithsonian Open Access: its search API.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a search with the public demo key answered HTTP 200"
+    },
+    {
+      "host": "ids.si.edu",
+      "usedFor": "Smithsonian Open Access: the images themselves.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image answered HTTP 200"
+    },
+    {
+      "host": "collectionapi.metmuseum.org",
+      "usedFor": "The Met Open Access: its collection API.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an object record answered HTTP 200"
+    },
+    {
+      "host": "images.metmuseum.org",
+      "usedFor": "The Met Open Access: the images themselves.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image answered HTTP 206 to a range request"
+    },
+    {
+      "host": "www.naturalearthdata.com",
+      "usedFor": "Natural Earth: the pages that link its public-domain map data.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: the downloads page answered HTTP 200"
+    },
+    {
+      "host": "naciscdn.org",
+      "usedFor": "Natural Earth: the map data files the site links to.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a map data file answered HTTP 206 to a range request"
+    },
+    {
+      "host": "esahubble.org",
+      "usedFor": "ESA/Hubble: the page of each image, with its credit line.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image page answered HTTP 200"
+    },
+    {
+      "host": "cdn.esahubble.org",
+      "usedFor": "ESA/Hubble: the image files.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image file answered HTTP 206 to a range request"
+    },
+    {
+      "host": "esawebb.org",
+      "usedFor": "ESA/Webb: the page of each image, with its credit line.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image page answered HTTP 200"
+    },
+    {
+      "host": "cdn.esawebb.org",
+      "usedFor": "ESA/Webb: the image files.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image file answered HTTP 206 to a range request"
+    },
+    {
+      "host": "www.eso.org",
+      "usedFor": "ESO: the page of each image, with its credit line.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image page answered HTTP 200"
+    },
+    {
+      "host": "cdn.eso.org",
+      "usedFor": "ESO: the image files.",
+      "evidence": "verified",
+      "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image file answered HTTP 206 to a range request"
     }
   ]
 }

@@ -14,6 +14,8 @@
 //
 // Choice values are matched ignoring accents and case ("media" is "média") and reported in
 // their canonical pt-BR spelling.
+import { foldedText } from './valores.mjs';
+
 const FREE_TEXT = ['quem-sou', 'trabalho', 'rotina', 'tempo-para-aprovar'];
 const CHOICES = {
   'nivel-tecnico': ['iniciante', 'intermediário', 'avançado'],
@@ -22,11 +24,9 @@ const CHOICES = {
 };
 export const PERFIL_QUESTIONS = [...FREE_TEXT, ...Object.keys(CHOICES)];
 
-const fold = (value) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
-
 function choice(key, value) {
   if (typeof value !== 'string') return null;
-  return CHOICES[key].find((option) => fold(option) === fold(value)) ?? null;
+  return CHOICES[key].find((option) => foldedText(option) === foldedText(value)) ?? null;
 }
 
 // Returns the Perfil's reported fields and the validation messages (empty when valid).

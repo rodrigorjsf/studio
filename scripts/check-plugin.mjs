@@ -18,9 +18,7 @@ import { PLATFORM_REFERENCE, platformReferenceFile, platformRules } from '../plu
 
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-// The three Críticos of CONTEXT.md, by agent name (= agents/<name>.md). They judge and
-// never edit. Bash stays allowed: QC técnico must run the `qc` command.
-const CRITICOS = new Set(['qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma']);
+const CRITICOS = new Set(['qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'verificador-de-fatos']);
 const EDITING_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 // The subagent `color` values Claude Code accepts (https://code.claude.com/docs/en/sub-agents).
 const AGENT_COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];
@@ -65,12 +63,16 @@ function checkPlugin(dir, expectedName, errors) {
   if (!/^\d+\.\d+\.\d+$/.test(manifest.version ?? '')) {
     errors.push(`${expectedName}: plugin.json "version" must be semver`);
   }
+  checkLocalServer(dir, manifest, expectedName, errors);
+  checkServerHosts(dir, expectedName, errors);
+  checkMediaSources(dir, expectedName, errors);
   checkPersonas(dir, expectedName, errors);
   checkSkills(dir, expectedName, errors);
-  checkPackageContents(dir, expectedName, errors);
+  checkPackageContents(dir, expectedName, errors, serviceKeyNames(manifest));
   checkPlatformReference(dir, expectedName, errors);
   checkNotionServers(dir, manifest, expectedName, errors);
   checkPreparacaoHosts(dir, expectedName, errors);
+  checkRemotionAttribution(dir, expectedName, errors);
 }
 
 // The bundled platform reference of the Texto do post (spec #39, ADR 0008): every rule keeps its
@@ -115,6 +117,27 @@ function checkHiggsfieldKeyPath(file, rel, pluginName, errors) {
   if (found) errors.push(`${pluginName}: ${rel} names the Higgsfield API-key path ("${found[0]}"); Higgsfield is reached only through her connector`);
 }
 
+const REMOTION_CRF_FLAG = /(?<![\w-])--crf\b/;
+
+function checkRenderWithoutCrf(file, rel, pluginName, errors) {
+  if (REMOTION_CRF_FLAG.test(fs.readFileSync(file, 'utf8'))) {
+    errors.push(`${pluginName}: ${rel} passes "--crf" to a render, which silently disables hardware encoding on a Mac; set a video bitrate instead`);
+  }
+}
+
+const REMOTION_LICENSING_PAGE = 'https://www.remotion.dev/docs/license/pricing';
+
+function checkRemotionAttribution(dir, pluginName, errors) {
+  const file = path.join(dir, 'template', 'package.json');
+  if (!fs.existsSync(file)) return;
+  const manifest = readJson(file, errors, `${pluginName}: template/package.json`);
+  if (!manifest) return;
+  const description = String(manifest.description ?? '');
+  if (!/built with remotion/i.test(description) || !description.includes(REMOTION_LICENSING_PAGE)) {
+    errors.push(`${pluginName}: template/package.json lacks the Remotion attribution ("Built with Remotion" and a link to ${REMOTION_LICENSING_PAGE} in its description)`);
+  }
+}
+
 // The package describes the plugin, not the upstream repo it was forked from (ticket #18): the
 // upstream output folder, install ritual, guide and script folders do not exist for her, and a
 // "pending: ticket #N" marker is work a ticket left unfinished.
@@ -136,17 +159,21 @@ function urlHosts(text) {
   return new Set([...text.matchAll(/https?:\/\/([a-z0-9][a-z0-9.-]*)/gi)].map((m) => m[1].toLowerCase()));
 }
 
-function checkPreparacaoHosts(dir, pluginName, errors) {
-  const installers = ['instalar.sh', 'instalar.ps1'].filter((name) => fs.existsSync(path.join(dir, 'scripts', name)));
+function listedHosts(dir, pluginName, errors, whoReachesTheNetwork) {
   const listFile = path.join(dir, 'hosts.json');
-  if (!installers.length && !fs.existsSync(listFile)) return;
   if (!fs.existsSync(listFile)) {
-    errors.push(`${pluginName}: the installers download from the network but hosts.json (the host list) is missing`);
-    return;
+    errors.push(`${pluginName}: ${whoReachesTheNetwork} but hosts.json (the host list) is missing`);
+    return null;
   }
   const list = readJson(listFile, errors, `${pluginName}: hosts.json`);
-  if (!list) return;
-  const listed = new Set((list.hosts ?? []).map((entry) => String(entry.host).toLowerCase()));
+  return list ? new Set((list.hosts ?? []).map((entry) => String(entry.host).toLowerCase())) : null;
+}
+
+function checkPreparacaoHosts(dir, pluginName, errors) {
+  const installers = ['instalar.sh', 'instalar.ps1'].filter((name) => fs.existsSync(path.join(dir, 'scripts', name)));
+  if (!installers.length && !fs.existsSync(path.join(dir, 'hosts.json'))) return;
+  const listed = listedHosts(dir, pluginName, errors, 'the installers download from the network');
+  if (!listed) return;
   for (const host of listed) {
     if (HUGGING_FACE_HOST.test(host.replace(/^\*\./, ''))) {
       errors.push(`${pluginName}: hosts.json lists the Hugging Face host ${host}; the speech model comes from our GitHub Release`);
@@ -166,6 +193,139 @@ function checkPreparacaoHosts(dir, pluginName, errors) {
         if (!listed.has(host)) errors.push(`${pluginName}: vendor.json ${source.id}/${file.name} uses ${host}, which hosts.json lacks`);
       }
     }
+  }
+}
+
+const MEDIA_SOURCES_FILE = 'fontes-de-midia.json';
+
+function checkMediaSources(dir, pluginName, errors) {
+  const file = path.join(dir, MEDIA_SOURCES_FILE);
+  if (!fs.existsSync(file)) return;
+  const where = `${pluginName}: ${MEDIA_SOURCES_FILE}`;
+  const catalogue = readJson(file, errors, where);
+  if (!catalogue) return;
+  const ids = new Set();
+  const reached = new Map();
+  for (const source of Array.isArray(catalogue.fontes) ? catalogue.fontes : []) {
+    if (typeof source?.id !== 'string' || ids.has(source.id)) {
+      errors.push(`${where}: every source needs an id of its own`);
+      continue;
+    }
+    ids.add(source.id);
+    if (!Array.isArray(source.hosts) || source.hosts.length === 0) errors.push(`${where}: source ${source.id} lists no host`);
+    for (const host of source.hosts ?? []) reached.set(String(host).toLowerCase(), source.id);
+  }
+  for (const [need, order] of Object.entries(catalogue.busca ?? {})) {
+    for (const id of order) if (!ids.has(id)) errors.push(`${where}: busca ${need} names ${id}, which is not a source`);
+  }
+  for (const host of urlHosts(String(catalogue.musica?.busca ?? ''))) reached.set(host, 'musica.busca');
+  if (reached.size === 0) return;
+  const listed = listedHosts(dir, pluginName, errors, 'the media sources are fetched from the network');
+  if (!listed) return;
+  for (const [host, origin] of reached) {
+    if (!listed.has(host)) errors.push(`${where}: ${origin} reaches ${host}, which hosts.json lacks`);
+  }
+}
+
+const SERVER_DIR = 'mcp';
+const SERVER_ROOT_REFERENCE = `\${CLAUDE_PLUGIN_ROOT}/${SERVER_DIR}/`;
+const SECRET_OPTION_ID = /(?:^|_)(?:key|token|secret|password)$/i;
+const USER_CONFIG_REFERENCE = /\$\{user_config\.([A-Za-z0-9_]+)\}/g;
+const MANIFEST_FILE = '.claude-plugin/plugin.json';
+const SERVER_HOST = /https?:\/\/([a-z0-9$][a-z0-9.${}_-]*)/gi;
+
+function declaredServers(manifest) {
+  const { mcpServers } = manifest;
+  return mcpServers && typeof mcpServers === 'object' && !Array.isArray(mcpServers) ? Object.entries(mcpServers) : [];
+}
+
+function runsFileOfServerFolder(dir, server) {
+  const script = (server.args ?? []).map(String).find((arg) => arg.startsWith(SERVER_ROOT_REFERENCE));
+  if (!script) return false;
+  const serverFolder = path.join(dir, SERVER_DIR);
+  const resolved = path.resolve(serverFolder, script.slice(SERVER_ROOT_REFERENCE.length));
+  return !path.relative(serverFolder, resolved).startsWith('..') && fs.existsSync(resolved);
+}
+
+const sensitiveKeyIds = (manifest) => Object.entries(manifest.userConfig ?? {})
+  .filter(([, option]) => option.sensitive === true)
+  .map(([id]) => id);
+
+function variablesOfKeys(manifest) {
+  const sensitiveIds = sensitiveKeyIds(manifest);
+  const variables = new Map();
+  for (const [, server] of declaredServers(manifest)) {
+    for (const [variable, value] of Object.entries(server.env ?? {})) {
+      for (const [, id] of String(value).matchAll(USER_CONFIG_REFERENCE)) {
+        if (sensitiveIds.includes(id)) variables.set(id, variable);
+      }
+    }
+  }
+  return variables;
+}
+
+function serviceKeyNames(manifest) {
+  const spellings = [...sensitiveKeyIds(manifest), ...variablesOfKeys(manifest).values()];
+  return [...new Map(spellings.map((name) => [name.toLowerCase(), name])).values()];
+}
+
+function checkLocalServer(dir, manifest, pluginName, errors) {
+  const where = `${pluginName}: plugin.json`;
+  const options = Object.entries(manifest.userConfig ?? {});
+  const sensitiveIds = sensitiveKeyIds(manifest);
+  if (sensitiveIds.length === 0) errors.push(`${where} declares no sensitive userConfig key (the service keys)`);
+  for (const [id, option] of options) {
+    if (SECRET_OPTION_ID.test(id) && option.sensitive !== true) errors.push(`${where}: userConfig "${id}" looks like a key but is not "sensitive": true`);
+  }
+  const servers = declaredServers(manifest);
+  if (servers.length === 0) errors.push(`${where} declares no local MCP server`);
+  for (const [name, server] of servers) {
+    const entry = `${where}: mcpServers "${name}"`;
+    if (!runsFileOfServerFolder(dir, server)) errors.push(`${entry} must run a file of the package's ${SERVER_DIR}/ folder`);
+    for (const [, id] of [server.command, ...(server.args ?? [])].join(' ').matchAll(USER_CONFIG_REFERENCE)) {
+      if (sensitiveIds.includes(id)) errors.push(`${entry} passes the key "${id}" on its command line; keys reach the server through env only`);
+    }
+  }
+  const variables = variablesOfKeys(manifest);
+  for (const id of sensitiveIds.filter((candidate) => !variables.has(candidate))) {
+    errors.push(`${where}: userConfig "${id}" is never passed to the local server's env`);
+  }
+}
+
+const escapeForPattern = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function checkServiceKeyNames(file, rel, keyNames, pluginName, errors) {
+  const text = fs.readFileSync(file, 'utf8');
+  for (const name of keyNames) {
+    if (new RegExp(`(?<![A-Za-z0-9_])${escapeForPattern(name)}(?![A-Za-z0-9_])`, 'i').test(text)) {
+      errors.push(`${pluginName}: ${rel} names the service key "${name}" outside the local server`);
+    }
+  }
+}
+
+function textFilesUnder(folder) {
+  return fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(folder, entry.name);
+    if (entry.isDirectory()) return textFilesUnder(full);
+    return TEXT_FILE.test(entry.name) ? [full] : [];
+  });
+}
+
+function checkServerHosts(dir, pluginName, errors) {
+  const serverFolder = path.join(dir, SERVER_DIR);
+  if (!fs.existsSync(serverFolder)) return;
+  const reached = new Map();
+  for (const file of textFilesUnder(serverFolder)) {
+    const rel = path.relative(dir, file).split(path.sep).join('/');
+    for (const [, host] of fs.readFileSync(file, 'utf8').matchAll(SERVER_HOST)) {
+      reached.set(host.toLowerCase().replace(/\$\{[^}]*\}/g, '*'), rel);
+    }
+  }
+  if (reached.size === 0) return;
+  const listed = listedHosts(dir, pluginName, errors, 'the local server reaches the network');
+  if (!listed) return;
+  for (const [host, rel] of reached) {
+    if (!listed.has(host)) errors.push(`${pluginName}: ${rel} reaches ${host}, which hosts.json lacks`);
   }
 }
 
@@ -190,7 +350,7 @@ const TEST_FILE = /\.(test|spec|seam)\.[^.]+$/;
 const MAX_FILES = 5000;
 const MAX_BYTES = 200 * 1024 * 1024;
 
-function checkPackageContents(dir, pluginName, errors) {
+function checkPackageContents(dir, pluginName, errors, serviceKeyNames) {
   let files = 0;
   let bytes = 0;
   const markdown = [];
@@ -213,7 +373,11 @@ function checkPackageContents(dir, pluginName, errors) {
         if (TEXT_FILE.test(entry.name)) {
           checkNotionTools(full, relPath, pluginName, errors);
           checkHiggsfieldKeyPath(full, relPath, pluginName, errors);
+          checkRenderWithoutCrf(full, relPath, pluginName, errors);
           checkUpstreamLeftovers(full, relPath, pluginName, errors);
+          if (relPath !== MANIFEST_FILE && !relPath.startsWith(`${SERVER_DIR}/`)) {
+            checkServiceKeyNames(full, relPath, serviceKeyNames, pluginName, errors);
+          }
         }
       }
     }
@@ -306,8 +470,12 @@ function checkSkills(dir, pluginName, errors) {
   for (const name of fs.readdirSync(skillsDir)) {
     const file = path.join(skillsDir, name, 'SKILL.md');
     if (!fs.existsSync(file)) continue;
-    const fields = frontmatter(fs.readFileSync(file, 'utf8'));
+    const text = fs.readFileSync(file, 'utf8');
+    const fields = frontmatter(text);
     checkPinnedModel(fields, `${pluginName}: skills/${name}/SKILL.md`, errors);
+    for (const placeholder of new Set(text.match(/\$\d+/g) ?? [])) {
+      errors.push(`${pluginName}: skills/${name}/SKILL.md: "${placeholder}" is replaced by an argument when the skill loads with arguments; write the amount as "USD ${placeholder.slice(1)}"`);
+    }
     if (SLASH_COMMANDS.has(name)) continue;
     if (fields['user-invocable'] !== 'false') {
       errors.push(`${pluginName}: skills/${name}/SKILL.md: not a slash command of the spec; set "user-invocable: false" to keep it off her menu`);
@@ -315,8 +483,7 @@ function checkSkills(dir, pluginName, errors) {
   }
 }
 
-// Personas the package must ship: the Social media writes every Texto do post (spec #39).
-const REQUIRED_PERSONAS = ['social-media.md'];
+const REQUIRED_PERSONAS = ['social-media.md', 'verificador-de-fatos.md'];
 
 function checkPersonas(dir, pluginName, errors) {
   const agentsDir = path.join(dir, 'agents');
@@ -324,6 +491,7 @@ function checkPersonas(dir, pluginName, errors) {
     errors.push(`${pluginName}: agents/${file} is missing (a required persona)`);
   }
   if (!fs.existsSync(agentsDir)) return;
+  const criticByColor = new Map();
   for (const file of fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md'))) {
     const fields = frontmatter(fs.readFileSync(path.join(agentsDir, file), 'utf8'));
     const where = `${pluginName}: agents/${file}`;
@@ -339,6 +507,11 @@ function checkPersonas(dir, pluginName, errors) {
       if (tools.length === 0) errors.push(`${where}: Crítico must declare a "tools" allowlist`);
       for (const tool of tools.filter((t) => EDITING_TOOLS.has(t))) {
         errors.push(`${where}: Crítico must not have editing tool "${tool}"`);
+      }
+      if (AGENT_COLORS.includes(fields.color)) {
+        const sharedWith = criticByColor.get(fields.color);
+        if (sharedWith) errors.push(`${where}: Crítico color "${fields.color}" is also the color of ${sharedWith}`);
+        else criticByColor.set(fields.color, fields.name || path.basename(file, '.md'));
       }
     } else if (tools.length === 0) {
       errors.push(`${where}: persona must declare a "tools" allowlist (without one it inherits every tool, her Notion connector included)`);

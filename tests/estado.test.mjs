@@ -117,11 +117,11 @@ test('a valid Estúdio reports each Projeto and Vídeo, what waits for the Criad
   // Nothing delivered with its dates recorded: no metrics yet.
   const semMetricas = { videos: 0, medias: null, porVideo: [] };
   const pre = {
-    briefing: 'completo', ingest: { transcricao: false, zonaDoRosto: false }, plano: 'ausente', quadros: 'ausentes', versao: null, aprovacoesAutomaticas: [], notion: semNotion,
+    briefing: 'completo', ingest: { transcricao: false, zonaDoRosto: false }, plano: 'ausente', quadros: 'ausentes', versao: null, videoLongo: null, aprovacoesAutomaticas: [], notion: semNotion,
   };
   assert.deepEqual(out.projetos, [
     {
-      id: 'Minha Empresa', briefing: 'completo', kit: 'ok', caderno: semCaderno('Minha Empresa'), notion: semNotion,
+      id: 'Minha Empresa', tipo: 'gravado', briefing: 'completo', kit: 'ok', caderno: semCaderno('Minha Empresa'), notion: semNotion,
       videos: [
         { id: 'Dica rápida', status: 'Construção', rodada: null, nivel: 1, ...pre, waitingForCriadora: false },
         { id: 'Lançamento', status: 'Revisão', rodada: 2, nivel: 1, ...pre, waitingForCriadora: true },
@@ -129,7 +129,7 @@ test('a valid Estúdio reports each Projeto and Vídeo, what waits for the Criad
       metricas: semMetricas,
     },
     {
-      id: 'Pessoal', briefing: 'completo', kit: 'ok', caderno: semCaderno('Pessoal'), notion: semNotion,
+      id: 'Pessoal', tipo: 'gravado', briefing: 'completo', kit: 'ok', caderno: semCaderno('Pessoal'), notion: semNotion,
       videos: [{ id: 'Receita antiga', status: 'Arquivado', rodada: 1, nivel: 2, ...pre, waitingForCriadora: false }],
       metricas: semMetricas,
     },

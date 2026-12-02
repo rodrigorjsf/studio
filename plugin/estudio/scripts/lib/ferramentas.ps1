@@ -17,6 +17,8 @@ $PortableNode = Join-Path $Runtime 'node\node.exe'
 $PortableFfmpeg = Join-Path $Runtime 'ffmpeg\ffmpeg.exe'
 $PortableFfprobe = Join-Path $Runtime 'ffmpeg\ffprobe.exe'
 $PortablePython = Join-Path $Runtime 'python\Scripts\python.exe'
+$PortableYtdlp = Join-Path $Runtime 'python\Scripts\yt-dlp.exe'
+$PortablePiper = Join-Path $Runtime 'python\Scripts\piper.exe'
 
 # The speech model: transcrever.py loads it from modelos\<model name> by path. The list of its
 # files (name, sha256, download URL) is the `speech-model` source of vendor.json; the
@@ -25,6 +27,14 @@ $ModelName = 'large-v3-turbo'
 $ModelDir = Join-Path $DataDir "modelos\$ModelName"
 $ModelPartialDir = Join-Path $DataDir 'partial\speech-model' # a model file cut halfway, continued by the next run
 $ModelManifest = if ($env:ESTUDIO_MODEL_MANIFEST) { $env:ESTUDIO_MODEL_MANIFEST } else { Join-Path $PSScriptRoot '..\..\vendor.json' }
+
+$VoiceName = 'pt_BR-cadu-medium'
+$VoiceDir = Join-Path $DataDir "modelos\voz\$VoiceName"
+$VoicePartialDir = Join-Path $DataDir 'partial\local-voice'
+
+$VoskModelName = 'vosk-model-small-pt-0.3'
+$VoskModelDir = Join-Path $DataDir "modelos\$VoskModelName"
+$VoskPartialDir = Join-Path $DataDir 'partial\local-listener'
 
 # The program exists and runs successfully.
 function Works([string]$Program, [string[]]$Arguments) {
@@ -53,31 +63,70 @@ function FindPython {
   FindWorking @($PortablePython, (OnPath 'python')) @('-c', 'import importlib.util, sys; sys.exit(importlib.util.find_spec(''faster_whisper'') is None)')
 }
 
-# ok | missing | not-an-estudio
-function RemotionState([string]$Folder) {
-  if (-not (Test-Path -LiteralPath (Join-Path $Folder 'estudio.json'))) { return 'not-an-estudio' }
-  if ((Test-Path -LiteralPath (Join-Path $Folder 'node_modules\remotion\package.json')) -and
-      (Test-Path -LiteralPath (Join-Path $Folder 'node_modules\@remotion\cli\package.json'))) { return 'ok' }
+function FindYtdlp { FindWorking @($PortableYtdlp, (OnPath 'yt-dlp')) @('--version') }
+function FindPiper { FindWorking @($PortablePiper) @('--help') }
+
+function HasNvidiaGpu { Works (OnPath 'nvidia-smi') @('-L') }
+
+function SpeechGpuState {
+  if (-not (HasNvidiaGpu)) { return 'none' }
+  $python = FindPython
+  if ($python -and $python -ne $PortablePython) { return 'none' }
+  if (Works $python @('-c', 'import importlib.util, sys; sys.exit(any(importlib.util.find_spec(p) is None for p in (''nvidia.cublas'', ''nvidia.cudnn'')))')) { return 'ok' }
   return 'missing'
 }
 
-# The speech-model files of the manifest ({name, sha256, url}); none when it cannot be read.
-function ModelFiles {
+function FindVosk {
+  $python = FindPython
+  if ($python -and (Works $python @('-c', 'import vosk'))) { $python }
+}
+
+$TemplatePackage = Join-Path $PSScriptRoot '..\..\template\package.json'
+$RemotionChecked = @('remotion', '@remotion/cli')
+
+function PackageVersion([string]$PackageFile) {
+  try { (Get-Content -LiteralPath $PackageFile -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json).version } catch { $null }
+}
+
+function TemplatePin([string]$Name) {
+  (Get-Content -LiteralPath $TemplatePackage -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json).dependencies.$Name
+}
+
+function RemotionState([string]$Folder) {
+  if (-not (Test-Path -LiteralPath (Join-Path $Folder 'estudio.json'))) { return 'not-an-estudio' }
+  $packageFiles = @{}
+  foreach ($name in $RemotionChecked) { $packageFiles[$name] = Join-Path $Folder ('node_modules\' + $name.Replace('/', '\') + '\package.json') }
+  foreach ($name in $RemotionChecked) { if (-not (Test-Path -LiteralPath $packageFiles[$name])) { return 'missing' } }
+  foreach ($name in $RemotionChecked) {
+    $installed = PackageVersion $packageFiles[$name]
+    if (-not $installed -or $installed -ne (TemplatePin $name)) { return 'outdated' }
+  }
+  return 'ok'
+}
+
+function SourceFiles([string]$Id) {
   try {
     $source = (Get-Content -LiteralPath $ModelManifest -Raw -Encoding UTF8 | ConvertFrom-Json).sources |
-      Where-Object { $_.id -eq 'speech-model' } | Select-Object -First 1
+      Where-Object { $_.id -eq $Id } | Select-Object -First 1
     @($source.files | Where-Object { $_.name })
   } catch { @() }
 }
 
+function ModelFiles { SourceFiles 'speech-model' }
+function VoiceFiles { SourceFiles 'local-voice' }
+function VoskFiles { SourceFiles 'local-listener' }
+
 # ok | missing. Missing when the manifest lists no file or any listed file is absent from the
 # model folder. Presence only: hashing 1.6 GB at every session start is too slow; instalar.ps1
 # verifies the sha256 of every file when it downloads or re-runs.
-function ModelState {
-  $files = @(ModelFiles)
-  if ($files.Count -eq 0) { return 'missing' }
-  foreach ($file in $files) {
-    if (-not (Test-Path -LiteralPath (Join-Path $ModelDir $file.name) -PathType Leaf)) { return 'missing' }
+function ModelState { FilesState @(ModelFiles) $ModelDir }
+function VoskModelState { FilesState @(VoskFiles) $VoskModelDir }
+
+function FilesState($Files, [string]$Dir) {
+  $Files = @($Files | Where-Object { $_ })
+  if ($Files.Count -eq 0) { return 'missing' }
+  foreach ($file in $Files) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Dir $file.name) -PathType Leaf)) { return 'missing' }
   }
   return 'ok'
 }

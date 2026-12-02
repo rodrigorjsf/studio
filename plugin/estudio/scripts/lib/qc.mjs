@@ -18,6 +18,9 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { nfc } from './estado.mjs';
+import { kitOfVideo, loudnessTargetOf } from './kit.mjs';
+import { NARRACAO_AUDIO } from './layout.mjs';
+import { lockOf } from './narracao-estagio.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 
 const EDICAO_FPS = 30;
@@ -26,7 +29,7 @@ const LOUDNESS_TOLERANCE_LU = 1.5;
 const BLACK_MIN_S = 0.5;
 const FROZEN_MIN_S = 2;
 
-const roundMs = (v) => Math.round(v * 1000) / 1000;
+export const roundMs = (v) => Math.round(v * 1000) / 1000;
 const rate = (fraction) => {
   const [num, den] = (fraction ?? '0/0').split('/').map(Number);
   return num / den > 0 ? num / den : 0;
@@ -59,7 +62,7 @@ export function probe(ffprobe, file) {
 }
 
 // Stretches [{inicio, fim}] a detector printed; a stretch still open at the end runs to `fim`.
-function stretches(log, startKey, endKey, fim) {
+export function stretches(log, startKey, endKey, fim) {
   const found = [];
   for (const [, key, value] of log.matchAll(new RegExp(`(${startKey}|${endKey})[:=]\\s*(-?[\\d.]+)`, 'g'))) {
     if (key === startKey) found.push({ inicio: Number(value), fim });
@@ -69,7 +72,7 @@ function stretches(log, startKey, endKey, fim) {
 }
 
 // A level from the ebur128 summary; null for silence (-inf, or the -70 LUFS absolute gate).
-const summaryLevel = (log, label) => {
+export const summaryLevel = (log, label) => {
   const m = log.match(new RegExp(`${label}:\\s+(-?[\\d.]+|-inf)`));
   const value = m && m[1] !== '-inf' ? Number(m[1]) : null;
   return value !== null && value > -70 ? value : null;
@@ -103,20 +106,50 @@ export function measure(ffmpeg, ffprobe, file) {
 }
 
 const overlaps = (a, b) => a.inicio < b.fim && b.inicio < a.fim;
-const formatStretch = (s) => `${s.inicio}–${s.fim} s`;
+export const formatStretch = (s) => `${s.inicio}–${s.fim} s`;
 
 // Why a file does not last as long as the Master, within one frame of the file itself plus a
 // millisecond for the rounding of the timestamps; null when it does.
-export function durationProblem(media, master) {
-  if (Math.abs(media.duracao - master.duracao) <= 1 / media.fps + 0.001) return null;
-  return `lasts ${roundMs(media.duracao)} s, the Master ${roundMs(master.duracao)} s (more than one frame apart)`;
+export function durationProblem(media, reference, source = 'the Master') {
+  if (Math.abs(media.duracao - reference.duracao) <= 1 / media.fps + 0.001) return null;
+  return `lasts ${roundMs(media.duracao)} s, ${source} ${roundMs(reference.duracao)} s (more than one frame apart)`;
+}
+
+export const WORDING = {
+  gravado: {
+    source: 'the Master', loudnessAgainst: 'the Master', voice: 'her original audio', playedOnce: 'her voice must play once, as recorded', exception: ', where the Master does not',
+  },
+  narrado: {
+    source: 'the Narração', loudnessAgainst: 'the Kit target', voice: 'the Narração', playedOnce: 'the Narração and its music bed must play once, mixed to the Kit target', exception: '',
+  },
+};
+
+function narradoQcReference(dir) {
+  const lock = lockOf(dir);
+  if (!lock) return { refusal: { reason: 'narracao-not-locked' } };
+  return {
+    reference: {
+      duracao: lock.duracaoSeg, faixasDeAudio: 1, loudnessIntegrado: loudnessTargetOf(kitOfVideo(dir)), pretos: [], congelados: [],
+    },
+    name: NARRACAO_AUDIO,
+  };
+}
+
+export const masterFileOf = (dir, record) => (typeof record.master === 'string' ? path.join(dir, ...record.master.split('/')) : null);
+
+export function referenceOf(ffmpeg, ffprobe, dir, record, tipo) {
+  if (tipo === 'narrado') return narradoQcReference(dir);
+  const masterFile = masterFileOf(dir, record);
+  const master = masterFile && measure(ffmpeg, ffprobe, masterFile);
+  return master ? { reference: master, name: record.master } : { refusal: { reason: 'probe-failed', master: record.master ?? null } };
 }
 
 // The reasons one measured render fails against the measured Master: [{check, message}].
-export function renderProblems(render, master) {
+export function renderProblems(render, reference, tipo = 'gravado') {
+  const wording = WORDING[tipo];
   const problems = [];
   const fail = (check, message) => problems.push({ check, message });
-  const duration = durationProblem(render, master);
+  const duration = durationProblem(render, reference, wording.source);
   if (duration) fail('duration', duration);
   if (!CANVASES.includes(`${render.largura}x${render.altura}`)) {
     fail('resolution', `is ${render.largura}×${render.altura}; a Formato's canvas is 1080×1920 (9:16), 1920×1080 (16:9) or 1080×1080 (1:1)`);
@@ -125,21 +158,21 @@ export function renderProblems(render, master) {
     fail('frame-rate', `runs at ${render.fps} fps${render.fpsConstante ? '' : ' (variable)'}; the edit runs at a constant ${EDICAO_FPS} fps`);
   }
   if (render.faixasDeAudio !== 1) {
-    fail('audio-tracks', `has ${render.faixasDeAudio} audio tracks; her original audio must play exactly once`);
-  } else if (master.faixasDeAudio > 0) {
-    const [heard, recorded] = [render.loudnessIntegrado, master.loudnessIntegrado];
+    fail('audio-tracks', `has ${render.faixasDeAudio} audio tracks; ${wording.voice} must play exactly once`);
+  } else if (reference.faixasDeAudio > 0) {
+    const [heard, recorded] = [render.loudnessIntegrado, reference.loudnessIntegrado];
     // Silence on both sides is her recording as it is; silence on one side only is a fault.
     const same = heard === null || recorded === null ? heard === recorded : Math.abs(heard - recorded) <= LOUDNESS_TOLERANCE_LU;
     if (!same) {
-      fail('loudness', `measures ${render.loudnessIntegrado ?? 'silence'} LUFS, the Master ${master.loudnessIntegrado ?? 'silence'} LUFS (more than ${LOUDNESS_TOLERANCE_LU} LU apart): her voice must play once, as recorded`);
+      fail('loudness', `measures ${render.loudnessIntegrado ?? 'silence'} LUFS, ${wording.loudnessAgainst} ${reference.loudnessIntegrado ?? 'silence'} LUFS (more than ${LOUDNESS_TOLERANCE_LU} LU apart): ${wording.playedOnce}`);
     }
   }
-  const pretos = render.pretos.filter((s) => !master.pretos.some((m) => overlaps(s, m)));
-  if (pretos.length > 0) fail('black-frames', `turns black at ${pretos.map(formatStretch).join(', ')}, where the Master does not`);
+  const pretos = render.pretos.filter((s) => !reference.pretos.some((m) => overlaps(s, m)));
+  if (pretos.length > 0) fail('black-frames', `turns black at ${pretos.map(formatStretch).join(', ')}${wording.exception}`);
   const congelados = render.congelados
-    .filter((s) => !master.congelados.some((m) => overlaps(s, m)))
+    .filter((s) => !reference.congelados.some((m) => overlaps(s, m)))
     .filter((s) => !render.pretos.some((p) => overlaps(s, p)));
-  if (congelados.length > 0) fail('frozen-frames', `stands still at ${congelados.map(formatStretch).join(', ')}, where the Master does not`);
+  if (congelados.length > 0) fail('frozen-frames', `stands still at ${congelados.map(formatStretch).join(', ')}${wording.exception}`);
   return problems;
 }
 
@@ -149,27 +182,26 @@ export const PHOTOSENSITIVITY = {
 };
 
 export function qc(folder, projetoNome, videoNome, renderPath, ffmpeg, ffprobe) {
-  const { projeto, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
+  const { projeto, video, dir, tipo, refusal } = findVideo(folder, projetoNome, videoNome);
   if (refusal) return { passed: false, ...refusal };
   const refuse = (reason, extra = {}) => ({ passed: false, reason, projeto, video, ...extra });
   const { record, refusal: unreadable } = readVideoRecord({ dir, projeto, video });
   if (unreadable) return refuse(unreadable.reason, { message: unreadable.message });
   const renderFile = path.resolve(dir, renderPath);
   if (!fs.existsSync(renderFile)) return refuse('no-render', { render: renderFile });
-  const masterFile = typeof record.master === 'string' ? path.join(dir, ...record.master.split('/')) : null;
-  const master = masterFile && measure(ffmpeg, ffprobe, masterFile);
-  if (!master) return refuse('probe-failed', { master: record.master ?? null });
+  const { reference, name: referenceName, refusal: noReference } = referenceOf(ffmpeg, ffprobe, dir, record, tipo);
+  if (noReference) return refuse(noReference.reason, noReference);
   const medido = measure(ffmpeg, ffprobe, renderFile);
   if (!medido) return refuse('probe-failed', { render: renderFile });
-  const problemas = renderProblems(medido, master);
+  const problemas = renderProblems(medido, reference, tipo);
   return {
     passed: problemas.length === 0,
     projeto,
     video,
     render: nfc(renderFile),
-    master: record.master,
+    master: referenceName,
     problemas,
-    medidas: { render: medido, master },
+    medidas: { render: medido, master: reference },
     verificacaoManual: [PHOTOSENSITIVITY],
   };
 }

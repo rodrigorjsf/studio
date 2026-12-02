@@ -8,12 +8,15 @@ import { transcriptProblem, zonaProblem } from './ingest.mjs';
 import { validateKit } from './kit.mjs';
 import { readNotion } from './notion.mjs';
 import { readPerfil } from './perfil.mjs';
+import { declaredTipo, tipoProblem } from './tipo.mjs';
 import { platformReferenceState } from './plataforma.mjs';
+import { priceTableState } from './precos.mjs';
 import { readRascunhos } from './rascunho-issue.mjs';
 import {
   APROVACOES_AUTOMATICAS, CADERNO, DECISAO, KIT, MARKER, PALAVRAS, PERFIL, PLANO, PROJETO_DOC, PROJETOS, REVISAO, SCHEMA_VERSION, VIDEO_DOC, VIDEO_KIT, VIDEOS, ZONA_DO_ROSTO,
 } from './layout.mjs';
-import { isIsoDate, isNonNegativeNumber } from './valores.mjs';
+import { HISTORY_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD } from './registro.mjs';
+import { isIsoDate, isLine, isNonNegativeNumber, wholeCount } from './valores.mjs';
 
 // Files an OS or Claude drops into any folder; they do not make a folder "not empty".
 const IGNORABLE = new Set(['Thumbs.db', 'desktop.ini']);
@@ -25,6 +28,10 @@ const isIgnorable = (name) => name.startsWith('.') || IGNORABLE.has(name);
 // (the Diretor opened a Gate — Plano, Quadros de estilo, credits, Higgsedit — and awaits her decision).
 const STATUSES = new Map([
   ['Briefing', { waitsForCriadora: true, finished: false }],
+  ['Ideia', { waitsForCriadora: true, finished: false }],
+  ['Pesquisa', { waitsForCriadora: false, finished: false }],
+  ['Roteiro', { waitsForCriadora: false, finished: false }],
+  ['Narração', { waitsForCriadora: false, finished: false }],
   ['Planejamento', { waitsForCriadora: false, finished: false }],
   ['Construção', { waitsForCriadora: false, finished: false }],
   ['QC interno', { waitsForCriadora: false, finished: false }],
@@ -32,6 +39,7 @@ const STATUSES = new Map([
   ['Ajustes', { waitsForCriadora: false, finished: false }],
   ['Aprovado', { waitsForCriadora: false, finished: false }],
   ['Entregue', { waitsForCriadora: false, finished: true }],
+  ['Publicado', { waitsForCriadora: false, finished: true }],
   ['Arquivado', { waitsForCriadora: false, finished: true }],
 ]);
 export const NIVEIS = new Set([1, 2]);
@@ -41,7 +49,14 @@ export const DECISIONS = ['aprovar', 'aprovar-com-ajustes', 'pedir-mudancas'];
 // and the internal Crítico loop's turns with what they cost (tokens and seconds of persona runs).
 export const COUNTERS = ['perguntas', 'gates', 'aprovacoesAutomaticas', 'turnosInternos', 'tokensInternos', 'segundosInternos'];
 export const STATUS_NAMES = [...STATUSES.keys()];
-export const wholeCount = (v) => Number.isInteger(v) && v >= 0;
+const NARRADO_ONLY_STATUSES = ['Ideia', 'Pesquisa', 'Roteiro', 'Narração'];
+export const statusNames = (tipo) => STATUS_NAMES.filter((name) => {
+  if (tipo === 'narrado') return name !== 'Briefing';
+  if (tipo === 'gravado') return !NARRADO_ONLY_STATUSES.includes(name);
+  return true;
+});
+export { wholeCount };
+export const DELIVERED_STATUSES = new Set(['Entregue', 'Publicado']);
 
 // The Vídeo document's record fields other than Status, Rodada and Nível, each checked only
 // when present and not empty (older Vídeo documents have none of them).
@@ -51,6 +66,10 @@ const VIDEO_RECORD = [
   ['creditosGastos', isNonNegativeNumber, 'must be a number of credits, 0 or more'],
   ['creditosAprovadosEm', isIsoDate, 'must be a date (ISO)'],
   ['creditosParadosEm', isIsoDate, 'must be a date (ISO)'],
+  ['custoEstimado', isNonNegativeNumber, 'must be an amount in dollars, 0 or more'],
+  ['custoGasto', isNonNegativeNumber, 'must be an amount in dollars, 0 or more'],
+  ['custoAprovadoEm', isIsoDate, 'must be a date (ISO)'],
+  ['custoParadoEm', isIsoDate, 'must be a date (ISO)'],
   ['higgseditCreditosEstimados', isNonNegativeNumber, 'must be a number of credits, 0 or more'],
   ['higgseditCreditosGastos', isNonNegativeNumber, 'must be a number of credits, 0 or more'],
   ['higgseditAprovadoEm', isIsoDate, 'must be a date (ISO)'],
@@ -58,6 +77,10 @@ const VIDEO_RECORD = [
   ['iniciadoEm', isIsoDate, 'must be a date (ISO)'],
   ['entregueEm', isIsoDate, 'must be a date (ISO)'],
   ['arquivadoEm', isIsoDate, 'must be a date (ISO)'],
+  ['videoLongo', isLine, 'must be the name of the long Vídeo, in one line'],
+  ...PUBLICATION_RECORD,
+  ...PERFORMANCE_RECORD,
+  ...HISTORY_RECORD,
 ];
 // The numbers of one delivered Vídeo, for the Projeto's metrics: its counters, its Rodadas and
 // the minutes from `novo-video` to the Entrega. Null when it cannot be measured: not delivered
@@ -113,6 +136,14 @@ export function subfolders(dir) {
     .filter((entry) => entry.isDirectory() && !isIgnorable(entry.name))
     .map((entry) => entry.name)
     .sort((a, b) => byName(nfc(a), nfc(b)));
+}
+
+export function filesWithExtension(dir, extensions) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir)
+    .filter((name) => extensions.has(path.extname(name).toLowerCase()))
+    .map(nfc)
+    .sort();
 }
 
 // The versions of a Vídeo's edit, `revisao/v01`, `revisao/v02`…, oldest first.
@@ -183,8 +214,15 @@ export function estado(folder) {
     const briefing = path.join(dir, PROJETO_DOC);
     // `incompleto` while a section still waits for her answer: the Grilling was interrupted.
     let briefingState = 'incompleto';
+    let tipo = null;
     if (fs.existsSync(briefing)) {
-      if (readDoc(briefing) && unansweredSections(fs.readFileSync(briefing, 'utf8')) === 0) briefingState = 'completo';
+      const briefingData = readDoc(briefing);
+      if (briefingData) {
+        const declared = declaredTipo(briefingData);
+        if (tipoProblem(declared)) fail(briefing, `tipo ${JSON.stringify(declared)} ${tipoProblem(declared)}`);
+        else tipo = declared;
+        if (unansweredSections(fs.readFileSync(briefing, 'utf8')) === 0) briefingState = 'completo';
+      }
     } else fail(briefing, 'missing: every Projeto needs its briefing document');
 
     // The Kit's state: `pendente` (no kit.json yet), `invalido`, `aguardando-aprovacao`
@@ -193,7 +231,7 @@ export function estado(folder) {
     let kit = 'pendente';
     if (fs.existsSync(kitFile)) {
       const data = readJson(kitFile);
-      const problems = data === null ? null : validateKit(data, dir);
+      const problems = data === null ? null : validateKit(data, dir, tipo);
       problems?.forEach((message) => fail(kitFile, message));
       if (problems === null || problems.length > 0) kit = 'invalido';
       else kit = data.aprovadoEm ? 'ok' : 'aguardando-aprovacao';
@@ -203,7 +241,7 @@ export function estado(folder) {
     const videos = subfolders(path.join(dir, VIDEOS)).map((videoName) => {
       const doc = path.join(dir, VIDEOS, videoName, VIDEO_DOC);
       const video = {
-        id: nfc(videoName), status: null, rodada: null, nivel: null, briefing: 'completo',
+        id: nfc(videoName), status: null, videoLongo: null, rodada: null, nivel: null, briefing: 'completo',
         ingest: { transcricao: false, zonaDoRosto: false }, plano: 'ausente', quadros: 'ausentes', versao: null,
         aprovacoesAutomaticas: [], notion: notion(path.join(dir, VIDEOS, videoName)), waitingForCriadora: false,
       };
@@ -242,7 +280,7 @@ export function estado(folder) {
       // The Vídeo's own Kit (its Kit snapshot), when it has one, is held to the same schema.
       const ownKit = path.join(dir, VIDEOS, videoName, VIDEO_KIT);
       const ownKitData = fs.existsSync(ownKit) ? readJson(ownKit) : null;
-      if (ownKitData !== null) validateKit(ownKitData, dir).forEach((message) => fail(ownKit, message));
+      if (ownKitData !== null) validateKit(ownKitData, dir, tipo).forEach((message) => fail(ownKit, message));
       if (!fs.existsSync(doc)) {
         fail(doc, 'missing: every Vídeo needs its document');
         return video;
@@ -252,8 +290,8 @@ export function estado(folder) {
       // `incompleto` while a section of the Vídeo's short briefing still waits for her answer.
       if (unansweredSections(fs.readFileSync(doc, 'utf8')) > 0) video.briefing = 'incompleto';
       const status = typeof data.status === 'string' ? nfc(data.status) : data.status;
-      if (!STATUSES.has(status)) {
-        fail(doc, `status ${JSON.stringify(data.status ?? null)} is not one of: ${[...STATUSES.keys()].join(', ')}`);
+      if (!statusNames(tipo).includes(status)) {
+        fail(doc, `status ${JSON.stringify(data.status ?? null)} is not one of: ${statusNames(tipo).join(', ')}`);
       } else {
         video.status = status;
         const { waitsForCriadora, finished } = STATUSES.get(status);
@@ -268,12 +306,16 @@ export function estado(folder) {
       for (const [key, check, problem] of VIDEO_RECORD) {
         if (data[key] != null && !check(data[key])) fail(doc, `${key} ${JSON.stringify(data[key])} ${problem}`);
       }
+      if (video.status === 'Publicado' && (data.url == null || data.publicadoEm == null)) {
+        fail(doc, 'a Publicado Vídeo needs its url and publicadoEm');
+      }
+      if (isLine(data.videoLongo)) video.videoLongo = nfc(data.videoLongo);
       const numbers = measurement(video, data);
       if (numbers) measured.push(numbers);
       return video;
     });
     return {
-      id: nfc(name), briefing: briefingState, kit, caderno: cadernoOf(dir), notion: notion(dir), videos, metricas: metrics(measured),
+      id: nfc(name), tipo, briefing: briefingState, kit, caderno: cadernoOf(dir), notion: notion(dir), videos, metricas: metrics(measured),
     };
   });
 
@@ -283,7 +325,7 @@ export function estado(folder) {
 
   // Delivered Vídeos whose Kit learnings she has not answered yet (`arquivar` archives them).
   const aprendizadosPendentes = projetos.flatMap((projeto) => projeto.videos
-    .filter((video) => video.status === 'Entregue')
+    .filter((video) => DELIVERED_STATUSES.has(video.status))
     .map((video) => ({ projeto: projeto.id, video: video.id })));
 
   // The Rascunhos de issue with no decision yet: the close of a Vídeo offers them to her (never a Gate Autonomia approves).
@@ -297,6 +339,7 @@ export function estado(folder) {
     folder, isEstudio, isEmpty, errors, perfil, caderno: cadernoOf(folder), projetos, waiting, aprendizadosPendentes, rascunhosPendentes,
     // The bundled platform reference of the Texto do post: `desatualizada` once its newest `sourced:` date is over 6 months old.
     referenciaDePlataforma: platformReferenceState(),
+    tabelaDePrecos: priceTableState(),
     nextStep: nextStep({ errors, perfil, projetos, waiting }),
   };
 }

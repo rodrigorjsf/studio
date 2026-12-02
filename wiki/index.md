@@ -2,7 +2,7 @@
 
 Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEMA.md).
 
-- [Overview](overview.md) — current synthesis of the studio plugin project (updated 2026-11-30)
+- [Overview](overview.md) — current synthesis of the studio plugin project (updated 2026-12-02)
 
 ## Sources
 
@@ -15,6 +15,8 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 
 - [Research — post copy and hashtags (2026)](sources/post-copy-and-hashtags-2026.md) — what post text and hashtags do on Reels/TikTok/Shorts; Instagram 5-tag cap, YouTube 60 (updated 2026-09-30)
 - [Grilling record — Narrado Projetos (2026-11-30)](sources/grilling-canal-dark-narrado-2026-11-30.md) — 27 decisions for faceless-channel Projetos: keys, kinds, truth, proof (updated 2026-11-30)
+- [Spike — a sensitive plugin key reaches the local MCP server (WSL CLI)](sources/key-path-spike-wsl.md) — ticket #52: key path proven with a real Gemini key; plain `.credentials.json` on WSL (updated 2026-11-30)
+- [Spike — whisper alignment of a known script, per voice](sources/whisper-alignment-spike.md) — ticket #58: whisper timings on six voices, Vosk as the sync-check instrument (updated 2026-11-30)
 - [Research — canal dark (faceless long-form YouTube) mode](sources/canal-dark-research.md) — case study, measured template, TTS tiers, visuals, free media, policy checks, Remotion at 25 min, Google AI Pro credit, verification (updated 2026-11-30)
 - [Grilling record — Caderno and Social media (2026-09-30)](sources/grilling-caderno-and-social-media-2026-09-30.md) — 17 planned decisions: feedback memory, issue drafts, Texto do post (updated 2026-09-30)
 
@@ -25,16 +27,16 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 ## Concepts
 
 - [Approval gate](concepts/approval-gate.md) — one gate primitive: maker, internal critic, consolidated notes, decision, round counter; review Rodadas in versioned folders; credit Gate and ~20% stop (updated 2026-09-30)
-- [Brand kit per front](concepts/brand-kit-per-front.md) — persisted, enforced identity per Projeto, built as projetos/<projeto>/kit.json (updated 2026-09-30)
+- [Brand kit per front](concepts/brand-kit-per-front.md) — persisted, enforced identity per Projeto, built as projetos/<projeto>/kit.json, with the Narrado channel block (updated 2026-11-30)
 - [Canal dark production](concepts/canal-dark-production.md) — faceless long-form mode: measured template, added stages, policy as pipeline checks, open questions; not built (updated 2026-11-30)
 - [Caderno](concepts/caderno.md) — two-layer memory of Elogios, Queixas, Soluções, built in ticket #40; Diretor sole writer via the `caderno` command; issue drafts published only on her consent, built in ticket #43 (updated 2026-09-30)
-- [Grilling catalogue](concepts/grilling-catalogue.md) — brand vs per-video interview topics translated under locked-final-cut (updated 2026-09-29)
-- [Licence ledger](concepts/licence-ledger.md) — per-asset licence record for free media, credits block, usable and excluded sources; not built (updated 2026-11-30)
+- [Grilling catalogue](concepts/grilling-catalogue.md) — brand vs per-video interview topics translated under locked-final-cut, with the Narrado catalogue (updated 2026-11-30)
+- [Licence ledger](concepts/licence-ledger.md) — per-asset licence record for free media, credits block, usable and excluded sources; built in ticket #63 (updated 2026-11-30)
 - [Output verification](concepts/output-verification.md) — Lauren Tan's "Prove It Works" applied to rendered Vídeos; what QC técnico checks today (updated 2026-11-30)
-- [Narration TTS](concepts/narration-tts.md) — PT-BR TTS in free, moderate and premium tiers with cost per video and timing; not built (updated 2026-11-30)
+- [Narration TTS](concepts/narration-tts.md) — PT-BR TTS in free, moderate and premium tiers plus the offline Piper fallback, with cost per video and timing (updated 2026-11-30)
 - [Notion context](concepts/notion-context.md) — read-only Páginas Notion per Projeto/Vídeo, Resumo Notion, Kit wins (updated 2026-09-30)
-- [Picture lock](concepts/picture-lock.md) — the seam between creative loop and finishing; the Pré-corte cuts once, then the Master locks (updated 2026-09-30)
-- [Plugin architecture](concepts/plugin-architecture.md) — director entry skill, subagents between gates, data locations, surfaces, Pré-corte, build/review/Entrega, technical QC, Nível 2 credits and generated assets, agent colors, the upstream-leftover check, the speech model mirrored on our GitHub Release and fetched by the Preparação's `modelo` step, offline transcription (exit 3 when the model is missing), the host list with allowlist guidance, and the repo root cleaned of upstream leftovers, canal dark findings on render flags, Remotion version and a stale Higgsfield cost table, and the single done-gate with CI and the plugin-loaded guard (updated 2026-11-30)
+- [Picture lock](concepts/picture-lock.md) — the seam between creative loop and finishing; the Pré-corte cuts once, then the Master locks; a Narrado Vídeo has neither (updated 2026-11-30)
+- [Plugin architecture](concepts/plugin-architecture.md) — director entry skill, subagents between gates, data locations, surfaces, Pré-corte, build/review/Entrega, technical QC, Nível 2 credits and generated assets, agent colors, the upstream-leftover check, the speech model mirrored on our GitHub Release and fetched by the Preparação's `modelo` step, offline transcription (exit 3 when the model is missing), the host list with allowlist guidance, and the repo root cleaned of upstream leftovers, canal dark findings on render flags, Remotion version and a stale Higgsfield cost table, the single done-gate with CI and the plugin-loaded guard, and long-form render readiness (Remotion 4.0.547, bitrate instead of crf, the Remotion attribution, refreshed Higgsfield prices), the shared test environment and the tracked verify-estudio skill (updated 2026-12-02)
 - [Short-form 9:16 rules](concepts/short-form-9x16.md) — 1080×1920 primary, 3 s hook, ~900×1400 safe box, evidence tiers (updated 2026-09-30)
 - [Texto do post](concepts/post-copy.md) — post text by the Social media (built, ticket #44), judged by the Revisor de plataforma on official rules only (ticket #45); bundled dated rules; older Vídeos on request (updated 2026-09-30)
 - [Technical vs editorial QC](concepts/qc-technical-vs-editorial.md) — automatable checks vs independent critic checks (updated 2026-09-29)

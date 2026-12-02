@@ -8,7 +8,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KIT, KIT_ASSETS, VIDEO_KIT } from './layout.mjs';
+import { KIT, KIT_ASSETS, MUSICA, VIDEO_KIT } from './layout.mjs';
+import { DEFAULT_TIPO } from './tipo.mjs';
 import { isIsoDate, isObject, readJson } from './valores.mjs';
 
 const KIT_SCHEMA_VERSION = 1;
@@ -26,8 +27,39 @@ export const plataformasDoKit = (kit) => [...(kit?.plataformas ?? PLATAFORMAS)];
 // Remotion template, which previews it before any Projeto exists, so both read one file.
 const DEFAULT_KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'template', 'src', '_shared', 'kit-padrao.json');
 
-export function defaultKit() {
-  return JSON.parse(fs.readFileSync(DEFAULT_KIT, 'utf8'));
+const NARRADO_DEFAULTS = {
+  formato: '16:9',
+  entregaveis: { formatos: ['16:9', '9:16'], overlays: false },
+  musica: { politica: 'arquivo-dela' },
+  plataformas: ['shorts'],
+  canal: {
+    nicho: '',
+    subnicho: '',
+    idioma: 'pt-BR',
+    cadencia: { videosPorSemana: null, horario: '' },
+    template: {
+      duracaoMin: null,
+      palavrasPorMinuto: null,
+      aberturaSeg: null,
+      teseSeg: null,
+      rehookMin: null,
+      arco: [],
+      planosPorMinuto: null,
+      mixDeAtivos: [],
+      loudnessLufs: null,
+      formulaDoTitulo: '',
+    },
+    voz: { provedor: null, voz: null, estilo: '' },
+    visual: { receita: 'C', estilo: '', ancoras: [] },
+    pastaDeMusica: MUSICA,
+    custo: { porVideo: null, porMes: null },
+    segundaOpiniaoGemini: false,
+  },
+};
+
+export function defaultKit(tipo = DEFAULT_TIPO) {
+  const kit = JSON.parse(fs.readFileSync(DEFAULT_KIT, 'utf8'));
+  return tipo === 'narrado' ? { ...kit, ...structuredClone(NARRADO_DEFAULTS) } : kit;
 }
 
 // ---- checkers: each returns null when the value is fine, or a plain problem ----
@@ -37,7 +69,14 @@ const flag = (v) => (typeof v === 'boolean' ? null : 'must be true or false');
 const positive = (v) => (typeof v === 'number' && v > 0 ? null : 'must be a number above 0');
 const positiveInt = (v) => (Number.isInteger(v) && v > 0 ? null : 'must be a whole number above 0');
 const weight = (v) => (Number.isInteger(v) && v >= 100 && v <= 900 ? null : 'must be a font weight from 100 to 900');
-const budget = (v) => (v === null || (typeof v === 'number' && v >= 0) ? null : 'must be a number of credits (0 or more) or null');
+const positiveOrNull = (v) => (v === null || (typeof v === 'number' && v > 0) ? null : 'must be a number above 0, or null');
+const language = (v) => (typeof v === 'string' && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(v) ? null : 'must be a language code like "pt-BR"');
+const nameOrNull = (what) => (v) => (v === null || (typeof v === 'string' && v.trim() !== '') ? null : `must be the name of a ${what}, or null`);
+const share = (v) => (typeof v === 'number' && v >= 0 && v <= 1 ? null : 'must be a share from 0 to 1');
+const loudness = (v) => (v === null || (typeof v === 'number' && v >= -40 && v <= 0) ? null : 'must be a loudness in LUFS from -40 to 0, or null');
+const amountOrNull = (message) => (v) => (v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0) ? null : message);
+const dollars = amountOrNull('must be an amount in dollars (0 or more), or null');
+const budget = amountOrNull('must be a number of credits (0 or more) or null');
 const color = (v) => (typeof v === 'string' && /^#[0-9A-Fa-f]{6}$/.test(v) ? null : 'must be a color like "#1A2B3C"');
 const isoDateOrNull = (v) => (v === null || isIsoDate(v) ? null : 'must be a date (ISO) or null');
 const orNull = (check) => (v, ...rest) => (v === null ? null : check(v, ...rest));
@@ -91,6 +130,81 @@ export function plataformasValidas(kit) {
   return ok;
 }
 
+const VISUAL_RECIPES = ['A', 'B', 'C'];
+export const SPEECH_PROVIDERS = ['google-tts', 'azure-speech', 'elevenlabs', 'gemini', 'piper'];
+const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+
+const musicFolder = (v, ctx) => {
+  const parts = typeof v === 'string' ? v.split('/') : [];
+  const inside = parts.length > 0 && !parts.some((part) => ['', '.', '..'].includes(part)) && !v.includes('\\') && !v.includes(':');
+  if (!inside) return 'must be a folder inside the Projeto, like "musica"';
+  return fs.statSync(path.join(ctx.projetoDir, ...parts), { throwIfNoEntry: false })?.isDirectory() ? null : `folder not found: ${v}`;
+};
+
+const speechProvider = (v) => (v === null || SPEECH_PROVIDERS.includes(v) ? null : `must be one of: ${SPEECH_PROVIDERS.join(', ')}, or null`);
+const voice = (v, ctx, where) => {
+  const message = shape({ provedor: speechProvider, voz: nameOrNull('voice'), estilo: text })(v, ctx, where);
+  if (message) return message;
+  return (v.provedor === null) === (v.voz === null) ? null : 'must set provedor and voz together, or neither';
+};
+
+const assetMixItem = shape({ ativo: text, parte: share });
+const assetMix = (v, ctx, where) => {
+  if (!Array.isArray(v)) return 'must be a list';
+  v.forEach((item, i) => ctx.check(assetMixItem, item, `${where}[${i}]`));
+  if (v.length === 0) return null;
+  const kinds = v.map((item) => item?.ativo);
+  if (new Set(kinds).size < kinds.length) ctx.problem(where, 'must not repeat an asset kind');
+  const total = v.reduce((sum, item) => sum + (isNumber(item?.parte) ? item.parte : 0), 0);
+  return Math.abs(total - 1) <= 0.01 ? null : 'must add up to 1';
+};
+
+const CANAL_SHAPE = shape({
+  nicho: text,
+  subnicho: text,
+  idioma: language,
+  cadencia: shape({ videosPorSemana: positiveOrNull, horario: text }),
+  template: shape({
+    duracaoMin: positiveOrNull,
+    palavrasPorMinuto: positiveOrNull,
+    aberturaSeg: positiveOrNull,
+    teseSeg: positiveOrNull,
+    rehookMin: positiveOrNull,
+    arco: listOf(text),
+    planosPorMinuto: positiveOrNull,
+    mixDeAtivos: assetMix,
+    loudnessLufs: loudness,
+    formulaDoTitulo: text,
+  }),
+  voz: voice,
+  visual: shape({ receita: oneOf(VISUAL_RECIPES), estilo: text, ancoras: listOf(asset) }),
+  pastaDeMusica: musicFolder,
+  custo: shape({ porVideo: dollars, porMes: dollars }),
+  segundaOpiniaoGemini: flag,
+});
+
+const checkCanal = (v, ctx, where) => {
+  const message = CANAL_SHAPE(v, ctx, where);
+  const custo = isObject(v?.custo) ? v.custo : {};
+  if (!message && isNumber(custo.porVideo) && isNumber(custo.porMes) && custo.porMes < custo.porVideo) {
+    ctx.problem(`${where}.custo.porMes`, 'must not be below canal.custo.porVideo');
+  }
+  return message;
+};
+
+export function channelAnswerProblems(kit) {
+  return ['nicho', 'subnicho']
+    .filter((key) => typeof kit?.canal?.[key] !== 'string' || kit.canal[key].trim() === '')
+    .map((key) => `canal.${key} must be answered in the interview`);
+}
+
+export const LEGIBLE_CAPTION_PX = 40;
+
+const legibleCaption = (v) => {
+  if (typeof v !== 'number' || !(v > 0)) return 'must be a number above 0';
+  return v >= LEGIBLE_CAPTION_PX ? null : `must be at least ${LEGIBLE_CAPTION_PX} (px on the frame's short side at 1080 px, in every Formato)`;
+};
+
 const KIT_SHAPE = shape({
   schemaVersion: (v) => (v === KIT_SCHEMA_VERSION ? null : `must be ${KIT_SCHEMA_VERSION}`),
   aprovadoEm: isoDateOrNull,
@@ -98,7 +212,7 @@ const KIT_SHAPE = shape({
   cores: mapOf(color, ['primaria', 'destaque', 'fundo', 'texto']),
   tipografia: shape({ titulo: font, texto: font, escala: mapOf(positive, ['titulo', 'corpo']) }),
   legendas: shape({
-    ativas: flag, estilo: text, fonte: oneOf(['titulo', 'texto']), tamanho: positive,
+    ativas: flag, estilo: text, fonte: oneOf(['titulo', 'texto']), tamanho: legibleCaption,
     cor: color, destaque: orNull(color), posicao: oneOf(['superior', 'centro', 'inferior']),
     caixaAlta: flag, palavrasPorVez: positiveInt,
   }),
@@ -122,9 +236,33 @@ const KIT_SHAPE = shape({
   ativos: shape({ logos: listOf(asset), fontes: listOf(asset), cartaoFinal: orNull(asset), outros: listOf(asset) }),
 });
 
+export const TITLE_CONTRAST_MIN = 3;
+
+const channelLuminance = (hex) => {
+  const value = parseInt(hex, 16) / 255;
+  return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+};
+
+const luminanceOf = (color) => {
+  const [red, green, blue] = [1, 3, 5].map((at) => channelLuminance(color.slice(at, at + 2)));
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+};
+
+export const contrastRatio = (one, other) => {
+  const [lighter, darker] = [luminanceOf(one), luminanceOf(other)].sort((a, b) => b - a);
+  return (lighter + 0.05) / (darker + 0.05);
+};
+
+function titleContrastProblem(cores) {
+  const { primaria, texto, fundo } = cores ?? {};
+  if ([primaria, texto, fundo].some((value) => color(value))) return null;
+  if (Math.max(contrastRatio(primaria, fundo), contrastRatio(texto, fundo)) >= TITLE_CONTRAST_MIN) return null;
+  return `cores.primaria (${primaria}) and cores.texto (${texto}) are both under ${TITLE_CONTRAST_MIN}:1 contrast against cores.fundo (${fundo}): a title drawn on the background would not be readable`;
+}
+
 // Every problem of a parsed kit.json, as plain `field: problem` messages. `projetoDir`
 // is the Projeto folder, where asset paths must resolve.
-export function validateKit(kit, projetoDir) {
+export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
   const problems = [];
   const ctx = {
     projetoDir,
@@ -136,13 +274,21 @@ export function validateKit(kit, projetoDir) {
     },
   };
   ctx.check(KIT_SHAPE, kit, '');
+  if (isObject(kit) && tipo === 'narrado') ctx.check(checkCanal, kit.canal, '.canal', 'canal' in kit);
+  if (isObject(kit) && tipo === 'gravado' && 'canal' in kit) ctx.problem('.canal', 'is only for a Narrado Projeto');
   // The default Formato is the one every Vídeo gets unless she asks, so it must be delivered.
   const formatos = kit?.entregaveis?.formatos;
   if (FORMATOS.includes(kit?.formato) && Array.isArray(formatos) && formatos.length > 0 && !formatos.includes(kit.formato)) {
     problems.push(`formato ${JSON.stringify(kit.formato)} must be listed in entregaveis.formatos`);
   }
+  const contrast = isObject(kit) ? titleContrastProblem(kit.cores) : null;
+  if (contrast) problems.push(contrast);
   return problems;
 }
+
+export const DEFAULT_LOUDNESS_LUFS = -14;
+
+export const loudnessTargetOf = (kit) => kit?.canal?.template?.loudnessLufs ?? DEFAULT_LOUDNESS_LUFS;
 
 // The Kit a Vídeo follows, given its folder (`projetos/<p>/videos/<v>`): its own Kit snapshot when
 // it has one, else its Projeto's. Undefined when the file is missing or not JSON.

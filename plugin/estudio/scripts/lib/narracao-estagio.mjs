@@ -1,0 +1,98 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { sha256Of } from '../../mcp/file-hash.mjs';
+import { nfc } from './estado.mjs';
+import {
+  NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_REGISTRO, ROTEIRO,
+} from './layout.mjs';
+import { narratedLines, scriptWordsIn, sentencesOf } from './roteiro.mjs';
+import { isObject, readJson } from './valores.mjs';
+import { findVideo, readVideoRecord } from './video.mjs';
+
+const TRECHO_CHARACTERS = 700;
+const MIN_ID_DIGITS = 3;
+
+export const videoPath = (dir, relative) => path.join(dir, ...relative.split('/'));
+
+const charactersIn = (text) => [...text].length;
+
+function trechosOfLine(line) {
+  const trechos = [];
+  for (const sentence of sentencesOf(line)) {
+    const last = trechos.at(-1);
+    const joined = last === undefined ? sentence : `${last} ${sentence}`;
+    if (last !== undefined && charactersIn(joined) <= TRECHO_CHARACTERS) trechos[trechos.length - 1] = joined;
+    else trechos.push(sentence);
+  }
+  return trechos;
+}
+
+export function planOf(roteiroText) {
+  const texts = narratedLines(roteiroText).flatMap(trechosOfLine);
+  const digits = Math.max(MIN_ID_DIGITS, String(texts.length).length);
+  return texts.map((texto, index) => ({
+    id: index + 1,
+    texto,
+    arquivo: `${NARRACAO}/trecho-${String(index + 1).padStart(digits, '0')}.wav`,
+  }));
+}
+
+export const openedOnFirstWord = (words) => words.map((word, index) => (index === 0 ? { ...word, s: 0 } : word));
+
+export const scriptWordsOf = (trechos) => trechos.flatMap(({ id, texto }) => scriptWordsIn(texto).map((w) => ({ w, trecho: id })));
+
+export const lockOf = (dir) => {
+  const record = readJson(videoPath(dir, NARRACAO_REGISTRO));
+  return isObject(record) && typeof record.aprovadoEm === 'string' ? record : null;
+};
+
+export function intactLock(dir) {
+  const lock = lockOf(dir);
+  if (!lock) return { reason: 'narracao-not-locked' };
+  const audio = videoPath(dir, NARRACAO_AUDIO);
+  return fs.existsSync(audio) && sha256Of(audio) === lock.sha256 ? { lock } : { reason: 'narracao-changed' };
+}
+
+export function narracaoStage(folder, projetoNome, videoNome, { changes = false, assembled = false } = {}) {
+  const found = findVideo(folder, projetoNome, videoNome);
+  if (found.refusal) return { refusal: found.refusal };
+  const {
+    projeto, video, dir, tipo,
+  } = found;
+  const refuse = (reason, extra = {}) => ({ refusal: { reason, projeto, video, ...extra } });
+  if (tipo !== 'narrado') return refuse('not-narrado');
+  const { record, refusal } = readVideoRecord(found);
+  if (refusal) return { refusal };
+  const status = typeof record.status === 'string' ? nfc(record.status) : null;
+  const locked = lockOf(dir);
+  if (!locked && status !== 'Narração') return refuse('not-narracao', { status });
+  const roteiro = videoPath(dir, ROTEIRO);
+  if (!fs.existsSync(roteiro)) return refuse('no-roteiro');
+  const trechos = planOf(fs.readFileSync(roteiro, 'utf8'));
+  if (trechos.length === 0) return refuse('empty-roteiro');
+  if (changes && locked) return refuse('narracao-locked', { aprovadoEm: locked.aprovadoEm });
+  const assemblyRefusal = assembled ? assemblyProblem(dir, trechos) : null;
+  if (assemblyRefusal) return refuse(assemblyRefusal);
+  return {
+    projeto, video, dir, status, locked, trechos,
+  };
+}
+
+export function assemblyProblem(dir, trechos) {
+  const mapa = readJson(videoPath(dir, NARRACAO_MAPA));
+  if (!fs.existsSync(videoPath(dir, NARRACAO_AUDIO)) || !Array.isArray(mapa?.trechos)) return 'not-assembled';
+  const trechosCurrent = mapa.trechos.length === trechos.length && trechos.every((trecho) => {
+    const entry = mapa.trechos.find((candidate) => candidate.id === trecho.id);
+    return entry?.texto === trecho.texto && fs.existsSync(videoPath(dir, trecho.arquivo)) && entry.sha256 === sha256Of(videoPath(dir, trecho.arquivo));
+  });
+  const audioCurrent = mapa.audioSha256 === sha256Of(videoPath(dir, NARRACAO_AUDIO));
+  return trechosCurrent && audioCurrent ? null : 'stale-assembly';
+}
+
+export function alignmentOf(dir, trechos) {
+  const alignment = readJson(videoPath(dir, NARRACAO_ALINHAMENTO));
+  if (!isObject(alignment) || !Array.isArray(alignment.palavras)) return { reason: 'not-aligned' };
+  const sameAudio = alignment.audioSha256 === sha256Of(videoPath(dir, NARRACAO_AUDIO));
+  const sameScript = alignment.palavras.map(({ w }) => w).join(' ') === scriptWordsOf(trechos).map(({ w }) => w).join(' ');
+  return sameAudio && sameScript ? { alignment } : { reason: 'stale-alignment' };
+}

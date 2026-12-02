@@ -5,13 +5,14 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { h264Encoder } from './codificador.mjs';
 import { replaceFrontmatter } from './frontmatter.mjs';
 import { transcriptProblem } from './ingest.mjs';
 import {
   MASTER, PALAVRAS, PRECORTE_MAPA, TRANSCRICAO_ORIGINAL, TRANSCRIPT_MD, VIDEO_DOC,
 } from './layout.mjs';
-import { STATUS_NAMES } from './estado.mjs';
-import { findVideo, readVideoRecord } from './video.mjs';
+import { statusNames } from './estado.mjs';
+import { findRecordedVideo, readVideoRecord } from './video.mjs';
 import { parseJson } from './valores.mjs';
 
 // A silence at least this long (seconds) before the first word, between two words or after the
@@ -37,7 +38,7 @@ function readTranscript(dir) {
 // whether they add up to an untrimmed recording (`semCorte`), so the Diretor warns her and
 // offers the Pré-corte.
 export function pausas(folder, projetoNome, videoNome, ffprobe) {
-  const { projeto, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
+  const { projeto, video, dir, refusal } = findRecordedVideo(folder, projetoNome, videoNome);
   if (refusal) return { analyzed: false, ...refusal };
   const words = readTranscript(dir);
   if (!words) return { analyzed: false, reason: 'no-transcript' };
@@ -57,7 +58,8 @@ export function pausas(folder, projetoNome, videoNome, ffprobe) {
 // The Pré-corte is Esteira step 3, between the ingest and the Plano: only a Vídeo still before
 // `Planejamento` may be cut. Once the Plano is timed on the Master, the Master is locked
 // (`locked-final-cut`) and never cut again.
-const CUTTABLE = new Set(STATUS_NAMES.slice(0, STATUS_NAMES.indexOf('Planejamento')));
+const GRAVADO_STATUSES = statusNames('gravado');
+const CUTTABLE = new Set(GRAVADO_STATUSES.slice(0, GRAVADO_STATUSES.indexOf('Planejamento')));
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 const mmss = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(3).padStart(6, '0')}`;
 
@@ -103,7 +105,7 @@ function cut(ffmpeg, source, target, segments, audio) {
   const r = spawnSync(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-y', '-i', source, '-filter_complex', graph,
     '-map', '[v]', ...(audio ? ['-map', '[a]', '-c:a', 'aac', '-b:a', '192k'] : []),
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', target,
+    ...h264Encoder(ffmpeg).args, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', target,
   ], { encoding: 'utf8' });
   return r.status === 0 ? null : (r.stderr || r.error?.message || 'ffmpeg failed').trim().split('\n').slice(-3).join('\n');
 }
@@ -126,7 +128,7 @@ export function precorte(folder, projetoNome, videoNome, approvedText, ffmpeg, f
   if (notJson) return { cut: false, reason: 'invalid-segments', message: notJson };
   const problem = segmentsProblem(approved);
   if (problem) return { cut: false, reason: 'invalid-segments', message: problem };
-  const { projeto, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
+  const { projeto, video, dir, refusal } = findRecordedVideo(folder, projetoNome, videoNome);
   if (refusal) return { cut: false, ...refusal };
 
   const doc = readVideoRecord({ dir, projeto, video });
@@ -190,5 +192,5 @@ export function precorte(folder, projetoNome, videoNome, approvedText, ffmpeg, f
   fs.mkdirSync(path.dirname(at(dir, PRECORTE_MAPA)), { recursive: true });
   fs.writeFileSync(at(dir, PRECORTE_MAPA), `${JSON.stringify({ ...report, feitoEm: new Date().toISOString() }, null, 2)}\n`);
   fs.writeFileSync(path.join(dir, VIDEO_DOC), replaceFrontmatter(docText, { ...record, master }));
-  return { cut: true, projeto, video, ...report, palavras: kept.flat().length, palavrasCortadas: words.length - kept.flat().length };
+  return { cut: true, projeto, video, ...report, codificador: h264Encoder(ffmpeg).codificador, palavras: kept.flat().length, palavrasCortadas: words.length - kept.flat().length };
 }

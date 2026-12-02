@@ -97,6 +97,25 @@ test('an edit that breaks the Kit is refused with its problems, and nothing chan
   assert.equal(fs.existsSync(kitFile(dir, 'Minha Empresa', 'Lançamento')), false, 'a refused edit freezes nothing');
 });
 
+test('an edit whose title colors both vanish on the background is refused, and one with a readable text color passes', () => {
+  const dir = estudioAprovado();
+  const darkOnDark = run('editar-kit', dir, 'Minha Empresa', '{"cores": {"primaria": "#0B1A2E", "fundo": "#05080F", "texto": "#1A2233"}}').out;
+  assert.equal(darkOnDark.edited, false);
+  assert.deepEqual(darkOnDark.errors, [
+    'cores.primaria (#0B1A2E) and cores.texto (#1A2233) are both under 3:1 contrast against cores.fundo (#05080F): a title drawn on the background would not be readable',
+  ]);
+  const readable = run('editar-kit', dir, 'Minha Empresa', '{"cores": {"primaria": "#0B1A2E", "fundo": "#05080F", "texto": "#E8EEF6"}}').out;
+  assert.equal(readable.edited, true);
+});
+
+test('a caption size under what a phone can read is refused, so the Kit and the platform rule never disagree', () => {
+  const dir = estudioAprovado();
+  const small = run('editar-kit', dir, 'Minha Empresa', '{"legendas": {"tamanho": 32}}').out;
+  assert.equal(small.edited, false);
+  assert.deepEqual(small.errors, ['legendas.tamanho must be at least 40 (px on the frame\'s short side at 1080 px, in every Formato)']);
+  assert.equal(run('editar-kit', dir, 'Minha Empresa', '{"legendas": {"tamanho": 40}}').out.edited, true);
+});
+
 test('an edit must be a JSON object of Kit fields, and cannot touch the approval stamp or the schema version', () => {
   const dir = estudioAprovado();
   const before = fs.readFileSync(kitFile(dir, 'Minha Empresa'), 'utf8');

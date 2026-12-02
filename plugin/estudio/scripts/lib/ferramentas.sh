@@ -20,6 +20,8 @@ PORTABLE_NODE="$RUNTIME/node/bin/node"
 PORTABLE_FFMPEG="$RUNTIME/ffmpeg/ffmpeg"
 PORTABLE_FFPROBE="$RUNTIME/ffmpeg/ffprobe"
 PORTABLE_PYTHON="$RUNTIME/python/bin/python"
+PORTABLE_YTDLP="$RUNTIME/python/bin/yt-dlp"
+PORTABLE_PIPER="$RUNTIME/python/bin/piper"
 
 # The speech model: transcrever.py loads it from modelos/<model name> by path. The list of its
 # files (name, sha256, download URL) is the `speech-model` source of vendor.json; the
@@ -28,6 +30,14 @@ MODEL_NAME=large-v3-turbo
 MODEL_DIR="$DATA_DIR/modelos/$MODEL_NAME"
 MODEL_PARTIAL_DIR="$DATA_DIR/partial/speech-model"
 MODEL_MANIFEST=${ESTUDIO_MODEL_MANIFEST:-$SCRIPT_DIR/../vendor.json}
+
+VOICE_NAME=pt_BR-cadu-medium
+VOICE_DIR="$DATA_DIR/modelos/voz/$VOICE_NAME"
+VOICE_PARTIAL_DIR="$DATA_DIR/partial/local-voice"
+
+VOSK_MODEL_NAME=vosk-model-small-pt-0.3
+VOSK_MODEL_DIR="$DATA_DIR/modelos/$VOSK_MODEL_NAME"
+VOSK_PARTIAL_DIR="$DATA_DIR/partial/local-listener"
 
 # works <program> <args…>: the program exists and runs successfully.
 works() {
@@ -53,6 +63,8 @@ find_working() {
 find_node() { find_working --version "$PORTABLE_NODE" "$(on_path node)"; }
 find_ffmpeg() { find_working -version "$PORTABLE_FFMPEG" "$(on_path ffmpeg)"; }
 find_ffprobe() { find_working -version "$PORTABLE_FFPROBE" "$(on_path ffprobe)"; }
+find_ytdlp() { find_working --version "$PORTABLE_YTDLP" "$(on_path yt-dlp)"; }
+find_piper() { find_working --help "$PORTABLE_PIPER"; }
 
 # Python counts only with faster-whisper installed. On macOS /usr/bin/python3 is a stub
 # that opens a system window offering the developer tools, so it is never touched.
@@ -65,30 +77,65 @@ find_python() {
   done
 }
 
-# remotion_state <folder>: ok | missing | not-an-estudio
-remotion_state() {
-  if [ ! -f "$1/estudio.json" ]; then echo not-an-estudio
-  elif [ -f "$1/node_modules/remotion/package.json" ] && [ -f "$1/node_modules/@remotion/cli/package.json" ]; then echo ok
+has_nvidia_gpu() { works "$(on_path nvidia-smi)" -L; }
+
+speech_gpu_state() {
+  if ! has_nvidia_gpu; then echo none; return; fi
+  speech_python=$(find_python)
+  if [ -n "$speech_python" ] && [ "$speech_python" != "$PORTABLE_PYTHON" ]; then echo none; return; fi
+  if works "$speech_python" -c 'import importlib.util, sys; sys.exit(any(importlib.util.find_spec(p) is None for p in ("nvidia.cublas", "nvidia.cudnn")))'; then echo ok
   else echo missing
   fi
 }
 
-# model_files <manifest>: one "<name> <sha256> <url>" line per file of the speech-model
-# source. vendor.json is pretty-printed JSON and this runs with only the basic system tools
-# (no node, no jq), so it flattens the text and reads the file objects with sed.
-model_files() {
-  sed -n '/"id": *"speech-model"/,$p' "$1" 2>/dev/null | tr -d '\r\n' | tr '{}' '\n\n' \
+find_vosk() {
+  candidate=$(find_python)
+  if works "$candidate" -c 'import vosk'; then echo "$candidate"; fi
+}
+
+TEMPLATE_PACKAGE="$SCRIPT_DIR/../template/package.json"
+REMOTION_CHECKED="remotion @remotion/cli"
+
+package_version() {
+  sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1" 2>/dev/null | head -n 1
+}
+
+template_pin() {
+  sed -n "s|.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*|\1|p" "$TEMPLATE_PACKAGE" 2>/dev/null | head -n 1
+}
+
+remotion_state() {
+  if [ ! -f "$1/estudio.json" ]; then echo not-an-estudio; return; fi
+  for package in $REMOTION_CHECKED; do
+    if [ ! -f "$1/node_modules/$package/package.json" ]; then echo missing; return; fi
+  done
+  for package in $REMOTION_CHECKED; do
+    installed=$(package_version "$1/node_modules/$package/package.json")
+    if [ -z "$installed" ] || [ "$installed" != "$(template_pin "$package")" ]; then echo outdated; return; fi
+  done
+  echo ok
+}
+
+source_files() {
+  sed -n "/\"id\": *\"$2\"/,\$p" "$1" 2>/dev/null | sed '1!{/"id": *"/,$d;}' | tr -d '\r\n' | tr '{}' '\n\n' \
     | sed -n 's/.*"name": *"\([^"]*\)".*"sha256": *"\([0-9a-f]*\)".*"url": *"\([^"]*\)".*/\1 \2 \3/p'
 }
+
+model_files() { source_files "$1" speech-model; }
+voice_files() { source_files "$1" local-voice; }
+vosk_files() { source_files "$1" local-listener; }
 
 # model_state: ok | missing. Missing when the manifest lists no file or any listed file is
 # absent from the model folder. Presence only: hashing 1.6 GB at every session start is too slow;
 # instalar.sh verifies the sha256 of every file when it downloads or re-runs.
-model_state() {
-  list=$(model_files "$MODEL_MANIFEST")
+model_state() { files_state "$(model_files "$MODEL_MANIFEST")" "$MODEL_DIR"; }
+vosk_model_state() { files_state "$(vosk_files "$MODEL_MANIFEST")" "$VOSK_MODEL_DIR"; }
+
+files_state() {
+  list=$1
   if [ -z "$list" ]; then echo missing; return; fi
   while read -r name _; do
-    if [ ! -f "$MODEL_DIR/$name" ]; then echo missing; return; fi
+    if [ ! -f "$2/$name" ]; then echo missing; return; fi
   done <<END
 $list
 END

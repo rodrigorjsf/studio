@@ -151,7 +151,7 @@ In practice, Claude is the one who runs these commands. They are here so she kno
 
 ## 9. Remotion license
 
-Remotion is free for **individuals, non-profit organizations and companies with up to 3 people**. Larger companies need a paid license. Check the current terms at [remotion.dev/license](https://www.remotion.dev/license).
+Remotion is free for **individuals, non-profit organizations and companies with up to 3 people**. Larger companies need a paid license. Check the current terms and pricing at [remotion.dev/docs/license/pricing](https://www.remotion.dev/docs/license/pricing).
 
 ## 10. Going further
 

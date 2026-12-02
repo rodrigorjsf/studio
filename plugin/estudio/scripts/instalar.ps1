@@ -31,8 +31,8 @@ param(
 $ProgressPreference = 'SilentlyContinue' # the progress bar slows downloads tenfold
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-if ($Step -notin @('node', 'ffmpeg', 'python', 'modelo', 'remotion', 'tudo') -or -not $DataDir) {
-  [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|modelo|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
+if ($Step -notin @('node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'vosk', 'voz', 'remotion', 'tudo') -or -not $DataDir) {
+  [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|ytdlp|modelo|vosk|voz|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
   exit 2
 }
 . (Join-Path $PSScriptRoot 'lib\ferramentas.ps1')
@@ -41,12 +41,16 @@ if ($Step -notin @('node', 'ffmpeg', 'python', 'modelo', 'remotion', 'tudo') -or
 # the list the Diretor hands the Criadora when her cloud workspace blocks a download. Add a
 # host there when a URL here gains one.
 # Node, uv and Python are pinned: a re-run months later installs the same, tested programs.
-# ffmpeg follows its 9.0 release branch (BtbN rebuilds it; martin-riedl on macOS serves its
-# latest release), because neither host keeps a fixed per-version download link.
 $NodeVersion = 'v22.23.3'
 $UvVersion = '0.12.21'
 $PythonVersion = '3.12'
-$FfmpegBranch = '9.0' # BtbN release branch n9.0
+$YtdlpVersion = '2026.11.23'
+$PiperVersion = '1.8.0'
+$VoskVersion = '0.3.44'
+$CublasVersion = '12.9.2.10'
+$CudnnVersion = '9.28.1.4'
+$NvrtcVersion = '12.9.86'
+$FfmpegBranch = '9.1'
 $Arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'
 
 $Tmp = Join-Path $DataDir 'tmp'
@@ -121,35 +125,74 @@ function InstallFfmpeg {
   'ffmpeg: pronto.'
 }
 
-function InstallPython {
-  if (FindPython) { 'Python com faster-whisper: já estava pronto.'; return }
-  'Python com faster-whisper (a transcrição das suas falas): baixando cerca de 150 MB…'
-  $uv = Join-Path $Runtime 'uv\uv.exe'
-  if (-not (Works $uv @('--version'))) {
-    $arch = if ($Arm) { 'aarch64' } else { 'x86_64' }
-    $t = NewTmp 'uv'
-    if (-not (Download "https://github.com/astral-sh/uv/releases/download/$UvVersion/uv-$arch-pc-windows-msvc.zip" "$t\uv.zip")) { Fail 'baixar o Python' }
-    if (-not (Unzip "$t\uv.zip" "$t\x")) { Fail 'abrir o Python' }
-    if (-not (Store "$t\x" 'uv')) { Fail 'guardar o Python' }
-  }
-  # Everything uv downloads or caches stays in the plugin data folder.
+$Uv = Join-Path $Runtime 'uv\uv.exe'
+
+function InstallUv {
+  if (Works $Uv @('--version')) { return }
+  $arch = if ($Arm) { 'aarch64' } else { 'x86_64' }
+  $t = NewTmp 'uv'
+  if (-not (Download "https://github.com/astral-sh/uv/releases/download/$UvVersion/uv-$arch-pc-windows-msvc.zip" "$t\uv.zip")) { Fail 'baixar o Python' }
+  if (-not (Unzip "$t\uv.zip" "$t\x")) { Fail 'abrir o Python' }
+  if (-not (Store "$t\x" 'uv')) { Fail 'guardar o Python' }
+}
+
+function KeepUvInDataFolder {
   $env:UV_CACHE_DIR = Join-Path $DataDir 'cache\uv'
   $env:UV_PYTHON_INSTALL_DIR = Join-Path $Runtime 'uv-python'
   $env:UV_PYTHON_BIN_DIR = Join-Path $Runtime 'uv-python\bin'
   $env:UV_PYTHON_PREFERENCE = 'only-managed'
   $env:UV_NO_CONFIG = '1'
   $env:UV_NO_PROGRESS = '1'
-  $venv = Join-Path $Runtime 'python'
-  Remove-Item -LiteralPath $venv -Recurse -Force -ErrorAction SilentlyContinue
-  & $uv venv --quiet --python $PythonVersion $venv 2>&1 | Out-Null
-  if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $venv -Recurse -Force -ErrorAction SilentlyContinue; Fail 'baixar o Python' }
+}
+
+$PrivatePython = Join-Path $Runtime 'python'
+
+function CreatePrivatePython {
+  Remove-Item -LiteralPath $PrivatePython -Recurse -Force -ErrorAction SilentlyContinue
+  & $Uv venv --quiet --python $PythonVersion $PrivatePython 2>&1 | Out-Null
+  if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $PrivatePython -Recurse -Force -ErrorAction SilentlyContinue; Fail 'baixar o Python' }
+}
+
+function InstallPython {
+  if (FindPython) { 'Python com faster-whisper: já estava pronto.'; return }
+  'Python com faster-whisper (a transcrição das suas falas): baixando cerca de 150 MB…'
+  InstallUv
+  KeepUvInDataFolder
+  CreatePrivatePython
   # PyAV 19 dropped an argument faster-whisper 1.2.1 still passes: every transcription fails.
-  & $uv pip install --quiet --python $PortablePython 'faster-whisper==1.2.1' 'av<19' 2>&1 | Out-Null
+  & $Uv pip install --quiet --python $PortablePython 'faster-whisper==1.2.1' 'av<19' 2>&1 | Out-Null
   if ($LASTEXITCODE -ne 0 -or -not (FindPython)) {
-    Remove-Item -LiteralPath $venv -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $PrivatePython -Recurse -Force -ErrorAction SilentlyContinue
     Fail 'baixar o faster-whisper'
   }
   'Python com faster-whisper: pronto.'
+}
+
+function InstallIntoPrivatePython([string[]]$Packages) {
+  InstallUv
+  KeepUvInDataFolder
+  if (-not (Works $PortablePython @('--version'))) { CreatePrivatePython }
+  & $Uv pip install --quiet --python $PortablePython @Packages 2>&1 | Out-Null
+}
+
+function InstallSpeechGpu {
+  switch (SpeechGpuState) {
+    'none' { return }
+    'ok' { 'Transcrição na placa de vídeo NVIDIA: já estava pronta.'; return }
+  }
+  'Placa de vídeo NVIDIA encontrada: baixando as bibliotecas que deixam a transcrição usar a placa (cerca de 1,3 GB, uma única vez)…'
+  InstallIntoPrivatePython @("nvidia-cublas-cu12==$CublasVersion", "nvidia-cudnn-cu12==$CudnnVersion", "nvidia-cuda-nvrtc-cu12==$NvrtcVersion")
+  if ($LASTEXITCODE -eq 0 -and (SpeechGpuState) -eq 'ok') { 'Transcrição na placa de vídeo NVIDIA: pronta.' }
+  else { 'Não consegui baixar as bibliotecas da placa de vídeo. A transcrição continua funcionando, só que mais devagar, no processador.' }
+}
+
+function InstallYtdlp {
+  if (FindYtdlp) { 'yt-dlp: já estava pronto.'; return }
+  'yt-dlp (baixa por um instante os vídeos de referência que você colar): baixando cerca de 20 MB…'
+  InstallIntoPrivatePython "yt-dlp[default]==$YtdlpVersion"
+  if ($LASTEXITCODE -ne 0) { Fail 'baixar o yt-dlp' }
+  if (-not (FindYtdlp)) { Fail 'fazer o yt-dlp funcionar' }
+  'yt-dlp: pronto.'
 }
 
 # Downloads Url into Partial, continuing the partial file an interrupted run left, and prints a
@@ -157,7 +200,7 @@ function InstallPython {
 # the tests serve fixtures) is read the same way, from the same offset. A server that cannot
 # continue (HTTP 416) restarts the file once. Progress goes straight to the console, because
 # anything a function outputs would become part of its return value.
-function FetchModelFile([string]$Url, [string]$Partial, [bool]$Again = $false) {
+function FetchReleaseFile([string]$Url, [string]$Partial, [bool]$Again = $false) {
   $name = Split-Path -Leaf $Partial
   $offset = 0L
   if (Test-Path -LiteralPath $Partial -PathType Leaf) { $offset = (Get-Item -LiteralPath $Partial).Length }
@@ -176,7 +219,7 @@ function FetchModelFile([string]$Url, [string]$Partial, [bool]$Again = $false) {
         while ($e -and -not ($e -is [Net.WebException])) { $e = $e.InnerException }
         if (-not $Again -and $e -and $e.Response -and [int]$e.Response.StatusCode -eq 416) {
           Remove-Item -LiteralPath $Partial -Force -ErrorAction SilentlyContinue
-          return (FetchModelFile $Url $Partial $true)
+          return (FetchReleaseFile $Url $Partial $true)
         }
         return $false
       }
@@ -203,50 +246,78 @@ function FetchModelFile([string]$Url, [string]$Partial, [bool]$Again = $false) {
   }
 }
 
-# The speech model comes from our own GitHub Release, never from Hugging Face. Each file lands in
-# the model folder only after its sha256 matches the manifest. A download cut halfway waits in
-# partial\speech-model\ and the next run continues it from where it stopped, so a slow link that
-# needs several runs still gets through the ~1.6 GB model.bin.
-function InstallModel {
-  $files = @(ModelFiles)
-  if ($files.Count -eq 0) { Fail 'ler a lista de arquivos do modelo de fala' }
-  $pending = @($files | Where-Object {
-    $destination = Join-Path $ModelDir $_.name
+function InstallFiles($Files, [string]$Dir, [string]$PartialDir, [string]$Label, [string]$Intro, [string]$OfWhat) {
+  $Files = @($Files | Where-Object { $_ })
+  if ($Files.Count -eq 0) { Fail "ler a lista de arquivos $OfWhat" }
+  $pending = @($Files | Where-Object {
+    $destination = Join-Path $Dir $_.name
     -not ((Test-Path -LiteralPath $destination -PathType Leaf) -and ((Sha256Of $destination) -eq $_.sha256))
   })
-  if ($pending.Count -eq 0) { 'Modelo de fala: já estava pronto.'; return }
-  'Modelo de fala (o que entende as suas falas, baixado uma só vez): baixando cerca de 1,6 GB, pode levar alguns minutos…'
+  if ($pending.Count -eq 0) { "${Label}: já estava pronto."; return }
+  $Intro
   try {
-    New-Item -ItemType Directory -Path $ModelDir -Force | Out-Null
-    New-Item -ItemType Directory -Path $ModelPartialDir -Force | Out-Null
-  } catch { Fail 'preparar o modelo de fala' }
-  $partialRoot = Split-Path -Parent $ModelPartialDir
+    New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+    New-Item -ItemType Directory -Path $PartialDir -Force | Out-Null
+  } catch { Fail "preparar $OfWhat" }
+  $partialRoot = Split-Path -Parent $PartialDir
   $n = 0
   foreach ($file in $pending) {
     $n++
-    $partial = Join-Path $ModelPartialDir $file.name
+    $partial = Join-Path $PartialDir $file.name.Replace('/', '__')
     $started = (Test-Path -LiteralPath $partial -PathType Leaf) -and (Get-Item -LiteralPath $partial).Length -gt 0
     if ($started) { "  ($n de $($pending.Count)) continuando $($file.name) de onde parou…" }
     else { "  ($n de $($pending.Count)) baixando $($file.name)…" }
-    $destination = Join-Path $ModelDir $file.name
+    $destination = Join-Path $Dir $file.name
     Remove-Item -LiteralPath $destination -Force -ErrorAction SilentlyContinue
     if (-not $started -or (Sha256Of $partial) -ne $file.sha256) {
-      if (-not (FetchModelFile $file.url $partial)) {
+      if (-not (FetchReleaseFile $file.url $partial)) {
         $arrived = (Test-Path -LiteralPath $partial -PathType Leaf) -and (Get-Item -LiteralPath $partial).Length -gt 0
-        if (-not $arrived) { Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue } # nothing to continue
-        Fail "baixar o arquivo $($file.name) do modelo de fala"
+        if (-not $arrived) { Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue }
+        Fail "baixar o arquivo $($file.name) $OfWhat"
       }
     }
     if ((Sha256Of $partial) -ne $file.sha256) {
-      Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue # only this file was waiting there
-      "O arquivo $($file.name) do modelo de fala chegou corrompido e foi apagado. Tente de novo: o que já estava pronto continua pronto."
+      Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue
+      "O arquivo $($file.name) $OfWhat chegou corrompido e foi apagado. Tente de novo: o que já estava pronto continua pronto."
       Remove-Item -LiteralPath $Tmp -Recurse -Force -ErrorAction SilentlyContinue
       exit 1
     }
-    try { Move-Item -LiteralPath $partial -Destination $destination } catch { Fail "guardar o arquivo $($file.name) do modelo de fala" }
+    try {
+      New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+      Move-Item -LiteralPath $partial -Destination $destination
+    } catch { Fail "guardar o arquivo $($file.name) $OfWhat" }
   }
-  Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue # empty: every file moved in
-  'Modelo de fala: pronto.'
+  Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue
+  "${Label}: pronto."
+}
+
+function InstallModel {
+  InstallFiles (ModelFiles) $ModelDir $ModelPartialDir 'Modelo de fala' 'Modelo de fala (o que entende as suas falas, baixado uma só vez): baixando cerca de 1,6 GB, pode levar alguns minutos…' 'do modelo de fala'
+}
+
+function InstallVosk {
+  if (-not (FindPython)) { InstallPython }
+  if (FindVosk) { 'Segundo ouvinte (Vosk), o programa: já estava pronto.' }
+  else {
+    'Segundo ouvinte (o Vosk, que confere se cada imagem entra na palavra certa), o programa: baixando cerca de 15 MB…'
+    InstallIntoPrivatePython "vosk==$VoskVersion"
+    if ($LASTEXITCODE -ne 0) { Fail 'baixar o programa do segundo ouvinte' }
+    if (-not (FindVosk)) { Fail 'fazer o programa do segundo ouvinte funcionar' }
+    'Segundo ouvinte (Vosk), o programa: pronto.'
+  }
+  InstallFiles (VoskFiles) $VoskModelDir $VoskPartialDir 'Modelo do segundo ouvinte' 'Modelo do segundo ouvinte (em português, baixado uma só vez): baixando cerca de 32 MB…' 'do modelo do segundo ouvinte'
+}
+
+function InstallVoice {
+  if (FindPiper) { 'Voz offline, o programa: já estava pronto.' }
+  else {
+    'Voz offline (narra sem chave e sem internet), o programa: baixando cerca de 50 MB…'
+    InstallIntoPrivatePython "piper-tts==$PiperVersion"
+    if ($LASTEXITCODE -ne 0) { Fail 'baixar o programa da voz offline' }
+    if (-not (FindPiper)) { Fail 'fazer o programa da voz offline funcionar' }
+    'Voz offline, o programa: pronto.'
+  }
+  InstallFiles (VoiceFiles) $VoiceDir $VoicePartialDir 'Voz offline' "Voz offline (a voz $VoiceName, baixada uma só vez): baixando cerca de 65 MB…" 'da voz offline'
 }
 
 function InstallRemotion {
@@ -256,9 +327,12 @@ function InstallRemotion {
       if ($Step -eq 'tudo') { 'Remotion: fica para quando esta pasta virar o seu Estúdio.'; return }
       [Console]::Error.WriteLine('Remotion: esta pasta ainda não é um Estúdio.'); exit 2
     }
+    'outdated' { 'Remotion: este Estúdio usa uma versão antiga, sem as correções para vídeos longos. Atualizando só o Remotion; seus vídeos e arquivos continuam como estão.' }
   }
   $node = FindNode
   if (-not $node) { Fail 'preparar o Remotion, porque o Node ainda não está pronto' }
+  & $node (Join-Path $PSScriptRoot 'alinhar-remotion.mjs') (Resolve-Path -LiteralPath $Estudio).ProviderPath $TemplatePackage
+  if ($LASTEXITCODE -ne 0) { Fail 'atualizar o Remotion' }
   'Remotion (o editor de animações), dentro da pasta do Estúdio: baixando cerca de 250 MB…'
   $nodeDir = Split-Path -Parent $node
   $npmCli = Join-Path $nodeDir 'node_modules\npm\bin\npm-cli.js'
@@ -281,14 +355,20 @@ function InstallRemotion {
 switch ($Step) {
   'node' { InstallNode }
   'ffmpeg' { InstallFfmpeg }
-  'python' { InstallPython }
+  'python' { InstallPython; InstallSpeechGpu }
+  'ytdlp' { InstallYtdlp }
   'modelo' { InstallModel }
+  'vosk' { InstallVosk }
+  'voz' { InstallVoice }
   'remotion' { InstallRemotion }
   'tudo' {
     InstallNode
     InstallFfmpeg
     InstallPython
+    InstallSpeechGpu
+    InstallYtdlp
     InstallModel
+    InstallVosk
     InstallRemotion
     'Computador preparado para editar vídeos.'
   }

@@ -33,8 +33,8 @@ case "$(uname -s)" in
 esac
 
 case "$STEP" in
-  node | ffmpeg | python | modelo | remotion | tudo) ;;
-  *) echo "uso: instalar.sh <node|ffmpeg|python|modelo|remotion|tudo> \"<pasta de dados>\" [\"<pasta do Estúdio>\"]" >&2; exit 2 ;;
+  node | ffmpeg | python | ytdlp | modelo | vosk | voz | remotion | tudo) ;;
+  *) echo "uso: instalar.sh <node|ffmpeg|python|ytdlp|modelo|vosk|voz|remotion|tudo> \"<pasta de dados>\" [\"<pasta do Estúdio>\"]" >&2; exit 2 ;;
 esac
 if [ -z "$DATA_DIR" ]; then echo "uso: falta a pasta de dados do plugin" >&2; exit 2; fi
 # Absolute, so the paths still resolve after the Remotion step changes folder.
@@ -46,12 +46,16 @@ mkdir -p "$DATA_DIR" && DATA_DIR=$(cd "$DATA_DIR" && pwd) || { echo "uso: pasta 
 # the list the Diretor hands the Criadora when her cloud workspace blocks a download. Add a
 # host there when a URL here gains one.
 # Node, uv and Python are pinned: a re-run months later installs the same, tested programs.
-# ffmpeg follows its 9.0 release branch (BtbN rebuilds it; martin-riedl on macOS serves its
-# latest release), because neither host keeps a fixed per-version download link.
 NODE_VERSION=v22.23.3
 UV_VERSION=0.12.21
 PYTHON_VERSION=3.12
-FFMPEG_BRANCH=9.0 # BtbN release branch n9.0 (Linux)
+YTDLP_VERSION=2026.11.23
+PIPER_VERSION=1.8.0
+VOSK_VERSION=0.3.44
+CUBLAS_VERSION=12.9.2.10
+CUDNN_VERSION=9.28.1.4
+NVRTC_VERSION=12.9.86
+FFMPEG_BRANCH=9.1
 
 case "$(uname -m)" in
   arm64 | aarch64) ARM=1 ;;
@@ -124,39 +128,75 @@ install_ffmpeg() {
   echo "ffmpeg: pronto."
 }
 
-install_python() {
-  if [ -n "$(find_python)" ]; then echo "Python com faster-whisper: já estava pronto."; return; fi
-  echo "Python com faster-whisper (a transcrição das suas falas): baixando cerca de 150 MB…"
-  UV="$RUNTIME/uv/uv"
-  if ! works "$UV" --version; then
-    if [ "$SYSTEM" = Darwin ]; then os_id=apple-darwin; else os_id=unknown-linux-gnu; fi
-    if [ -n "$ARM" ]; then arch=aarch64; else arch=x86_64; fi
-    new_tmp uv || fail "preparar o Python"
-    download "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-$arch-$os_id.tar.gz" "$TMP/uv.tar.gz" || fail "baixar o Python"
-    tar -xzf "$TMP/uv.tar.gz" -C "$TMP/uv" --strip-components=1 || fail "abrir o Python"
-    store "$TMP/uv" uv || fail "guardar o Python"
-  fi
-  # Everything uv downloads or caches stays in the plugin data folder.
+UV="$RUNTIME/uv/uv"
+
+install_uv() {
+  if works "$UV" --version; then return; fi
+  if [ "$SYSTEM" = Darwin ]; then os_id=apple-darwin; else os_id=unknown-linux-gnu; fi
+  if [ -n "$ARM" ]; then arch=aarch64; else arch=x86_64; fi
+  new_tmp uv || fail "preparar o Python"
+  download "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-$arch-$os_id.tar.gz" "$TMP/uv.tar.gz" || fail "baixar o Python"
+  tar -xzf "$TMP/uv.tar.gz" -C "$TMP/uv" --strip-components=1 || fail "abrir o Python"
+  store "$TMP/uv" uv || fail "guardar o Python"
+}
+
+keep_uv_in_data_folder() {
   export UV_CACHE_DIR="$DATA_DIR/cache/uv"
   export UV_PYTHON_INSTALL_DIR="$RUNTIME/uv-python"
   export UV_PYTHON_BIN_DIR="$RUNTIME/uv-python/bin"
   export UV_PYTHON_PREFERENCE=only-managed
   export UV_NO_CONFIG=1
   export UV_NO_PROGRESS=1
+}
+
+create_private_python() {
   rm -rf "$RUNTIME/python"
   "$UV" venv --quiet --python "$PYTHON_VERSION" "$RUNTIME/python" || { rm -rf "$RUNTIME/python"; fail "baixar o Python"; }
+}
+
+install_python() {
+  if [ -n "$(find_python)" ]; then echo "Python com faster-whisper: já estava pronto."; return; fi
+  echo "Python com faster-whisper (a transcrição das suas falas): baixando cerca de 150 MB…"
+  install_uv
+  keep_uv_in_data_folder
+  create_private_python
   # PyAV 19 dropped an argument faster-whisper 1.2.1 still passes: every transcription fails.
   "$UV" pip install --quiet --python "$PORTABLE_PYTHON" "faster-whisper==1.2.1" "av<19" || { rm -rf "$RUNTIME/python"; fail "baixar o faster-whisper"; }
   [ -n "$(find_python)" ] || { rm -rf "$RUNTIME/python"; fail "fazer a transcrição funcionar"; }
   echo "Python com faster-whisper: pronto."
 }
 
-# fetch_model_file <url> <partial file>: downloads into the partial file, continuing it when an
-# earlier run was interrupted, and prints a progress line every $PROGRESS_SECONDS so a download of
-# minutes never looks frozen. A server that cannot continue (curl 33, HTTP 416) restarts it once.
-fetch_model_file() {
+install_into_private_python() {
+  install_uv
+  keep_uv_in_data_folder
+  works "$PORTABLE_PYTHON" --version || create_private_python
+  "$UV" pip install --quiet --python "$PORTABLE_PYTHON" "$@"
+}
+
+install_speech_gpu() {
+  case "$(speech_gpu_state)" in
+    none) return ;;
+    ok) echo "Transcrição na placa de vídeo NVIDIA: já estava pronta."; return ;;
+  esac
+  echo "Placa de vídeo NVIDIA encontrada: baixando as bibliotecas que deixam a transcrição usar a placa (cerca de 1,3 GB, uma única vez)…"
+  if install_into_private_python "nvidia-cublas-cu12==$CUBLAS_VERSION" "nvidia-cudnn-cu12==$CUDNN_VERSION" "nvidia-cuda-nvrtc-cu12==$NVRTC_VERSION" && [ "$(speech_gpu_state)" = ok ]; then
+    echo "Transcrição na placa de vídeo NVIDIA: pronta."
+  else
+    echo "Não consegui baixar as bibliotecas da placa de vídeo. A transcrição continua funcionando, só que mais devagar, no processador."
+  fi
+}
+
+install_ytdlp() {
+  if [ -n "$(find_ytdlp)" ]; then echo "yt-dlp: já estava pronto."; return; fi
+  echo "yt-dlp (baixa por um instante os vídeos de referência que você colar): baixando cerca de 20 MB…"
+  install_into_private_python "yt-dlp[default]==$YTDLP_VERSION" || fail "baixar o yt-dlp"
+  [ -n "$(find_ytdlp)" ] || fail "fazer o yt-dlp funcionar"
+  echo "yt-dlp: pronto."
+}
+
+fetch_release_file() {
   command -v curl >/dev/null 2>&1 || return 1
-  name=${2##*/}
+  shown=${2##*/}
   curl -fL --retry 3 --silent --show-error -C - -w '%{http_code}' -o "$2" "$1" > "$2.code" &
   CURL_PID=$!
   ticks=0 # fifths of a second (GNU, macOS and busybox sleep all take fractions)
@@ -164,7 +204,7 @@ fetch_model_file() {
     sleep 0.2 2>/dev/null || sleep 1
     ticks=$((ticks + 1))
     if [ "$ticks" -ge $((PROGRESS_SECONDS * 5)) ] && kill -0 "$CURL_PID" 2>/dev/null; then
-      echo "    $name: $(megabytes_of "$2") MB baixados até agora…"
+      echo "    $shown: $(megabytes_of "$2") MB baixados até agora…"
       ticks=0
     fi
   done
@@ -176,7 +216,7 @@ fetch_model_file() {
   [ "$status" = 0 ] && return 0
   if [ -z "$3" ] && { [ "$status" = 33 ] || [ "$code" = 416 ]; }; then
     rm -f "$2"
-    fetch_model_file "$1" "$2" again
+    fetch_release_file "$1" "$2" again
     return
   fi
   return 1
@@ -188,51 +228,77 @@ megabytes_of() {
   echo $(($5 / 1048576))
 }
 
-# The speech model comes from our own GitHub Release, never from Hugging Face. Each file lands in
-# the model folder only after its sha256 matches the manifest. A download cut halfway waits in
-# partial/speech-model/ and the next run continues it from where it stopped, so a slow link that
-# needs several runs still gets through the ~1.6 GB model.bin.
-install_model() {
-  list=$(model_files "$MODEL_MANIFEST")
-  [ -n "$list" ] || fail "ler a lista de arquivos do modelo de fala"
+install_files() {
+  list=$1 dir=$2 partial_dir=$3 label=$4 intro=$5 of_what=$6
+  [ -n "$list" ] || fail "ler a lista de arquivos $of_what"
   pending=
   while read -r name sha url; do
-    if [ -f "$MODEL_DIR/$name" ] && [ "$(sha256_of "$MODEL_DIR/$name")" = "$sha" ]; then continue; fi
+    if [ -f "$dir/$name" ] && [ "$(sha256_of "$dir/$name")" = "$sha" ]; then continue; fi
     pending="$pending$name $sha $url
 "
   done <<END
 $list
 END
-  if [ -z "$pending" ]; then echo "Modelo de fala: já estava pronto."; return; fi
-  echo "Modelo de fala (o que entende as suas falas, baixado uma só vez): baixando cerca de 1,6 GB, pode levar alguns minutos…"
+  if [ -z "$pending" ]; then echo "$label: já estava pronto."; return; fi
+  echo "$intro"
   total=$(printf '%s' "$pending" | sed -n '$=')
-  mkdir -p "$MODEL_DIR" "$MODEL_PARTIAL_DIR" || fail "preparar o modelo de fala"
+  mkdir -p "$dir" "$partial_dir" || fail "preparar $of_what"
   n=0
   while read -r name sha url; do
     [ -n "$name" ] || continue # the here-document ends with an empty line
     n=$((n + 1))
-    partial="$MODEL_PARTIAL_DIR/$name"
+    partial="$partial_dir/$(printf '%s' "$name" | sed 's|/|__|g')"
     if [ -s "$partial" ]; then echo "  ($n de $total) continuando $name de onde parou…"
     else echo "  ($n de $total) baixando $name…"
     fi
-    rm -f "$MODEL_DIR/$name"
+    rm -f "$dir/$name"
     if [ ! -s "$partial" ] || [ "$(sha256_of "$partial")" != "$sha" ]; then
-      if ! fetch_model_file "$url" "$partial"; then
-        [ -s "$partial" ] || rm -rf "${MODEL_PARTIAL_DIR%/*}" # nothing arrived: nothing to continue
-        fail "baixar o arquivo $name do modelo de fala"
+      if ! fetch_release_file "$url" "$partial"; then
+        [ -s "$partial" ] || rm -rf "${partial_dir%/*}"
+        fail "baixar o arquivo $name $of_what"
       fi
     fi
     if [ "$(sha256_of "$partial")" != "$sha" ]; then
-      rm -rf "${MODEL_PARTIAL_DIR%/*}" # only this file was waiting there
-      echo "O arquivo $name do modelo de fala chegou corrompido e foi apagado. Tente de novo: o que já estava pronto continua pronto."
+      rm -rf "${partial_dir%/*}"
+      echo "O arquivo $name $of_what chegou corrompido e foi apagado. Tente de novo: o que já estava pronto continua pronto."
       exit 1
     fi
-    mv "$partial" "$MODEL_DIR/$name" || fail "guardar o arquivo $name do modelo de fala"
+    mkdir -p "$(dirname "$dir/$name")" && mv "$partial" "$dir/$name" || fail "guardar o arquivo $name $of_what"
   done <<END
 $pending
 END
-  rm -rf "${MODEL_PARTIAL_DIR%/*}" # empty: every file moved into the model folder
-  echo "Modelo de fala: pronto."
+  rm -rf "${partial_dir%/*}"
+  echo "$label: pronto."
+}
+
+install_model() {
+  install_files "$(model_files "$MODEL_MANIFEST")" "$MODEL_DIR" "$MODEL_PARTIAL_DIR" "Modelo de fala" \
+    "Modelo de fala (o que entende as suas falas, baixado uma só vez): baixando cerca de 1,6 GB, pode levar alguns minutos…" "do modelo de fala"
+}
+
+install_vosk() {
+  [ -n "$(find_python)" ] || install_python
+  if [ -n "$(find_vosk)" ]; then echo "Segundo ouvinte (Vosk), o programa: já estava pronto."
+  else
+    echo "Segundo ouvinte (o Vosk, que confere se cada imagem entra na palavra certa), o programa: baixando cerca de 15 MB…"
+    install_into_private_python "vosk==$VOSK_VERSION" || fail "baixar o programa do segundo ouvinte"
+    [ -n "$(find_vosk)" ] || fail "fazer o programa do segundo ouvinte funcionar"
+    echo "Segundo ouvinte (Vosk), o programa: pronto."
+  fi
+  install_files "$(vosk_files "$MODEL_MANIFEST")" "$VOSK_MODEL_DIR" "$VOSK_PARTIAL_DIR" "Modelo do segundo ouvinte" \
+    "Modelo do segundo ouvinte (em português, baixado uma só vez): baixando cerca de 32 MB…" "do modelo do segundo ouvinte"
+}
+
+install_voice() {
+  if [ -n "$(find_piper)" ]; then echo "Voz offline, o programa: já estava pronto."
+  else
+    echo "Voz offline (narra sem chave e sem internet), o programa: baixando cerca de 50 MB…"
+    install_into_private_python "piper-tts==$PIPER_VERSION" || fail "baixar o programa da voz offline"
+    [ -n "$(find_piper)" ] || fail "fazer o programa da voz offline funcionar"
+    echo "Voz offline, o programa: pronto."
+  fi
+  install_files "$(voice_files "$MODEL_MANIFEST")" "$VOICE_DIR" "$VOICE_PARTIAL_DIR" "Voz offline" \
+    "Voz offline (a voz $VOICE_NAME, baixada uma só vez): baixando cerca de 65 MB…" "da voz offline"
 }
 
 install_remotion() {
@@ -241,9 +307,11 @@ install_remotion() {
     not-an-estudio)
       if [ "$STEP" = tudo ]; then echo "Remotion: fica para quando esta pasta virar o seu Estúdio."; return; fi
       echo "Remotion: esta pasta ainda não é um Estúdio." >&2; exit 2 ;;
+    outdated) echo "Remotion: este Estúdio usa uma versão antiga, sem as correções para vídeos longos. Atualizando só o Remotion; seus vídeos e arquivos continuam como estão." ;;
   esac
   NODE=$(find_node)
   [ -n "$NODE" ] || fail "preparar o Remotion, porque o Node ainda não está pronto"
+  "$NODE" "$SCRIPT_DIR/alinhar-remotion.mjs" "$ESTUDIO" "$TEMPLATE_PACKAGE" || fail "atualizar o Remotion"
   echo "Remotion (o editor de animações), dentro da pasta do Estúdio: baixando cerca de 250 MB…"
   NODE_DIR=$(dirname "$NODE")
   NPM_CLI="$NODE_DIR/../lib/node_modules/npm/bin/npm-cli.js"
@@ -265,13 +333,19 @@ case "$STEP" in
     install_node
     install_ffmpeg
     install_python
+    install_speech_gpu
+    install_ytdlp
     install_model
+    install_vosk
     install_remotion
     echo "Computador preparado para editar vídeos."
     ;;
   node) install_node ;;
   ffmpeg) install_ffmpeg ;;
-  python) install_python ;;
+  python) install_python; install_speech_gpu ;;
+  ytdlp) install_ytdlp ;;
   modelo) install_model ;;
+  vosk) install_vosk ;;
+  voz) install_voice ;;
   remotion) install_remotion ;;
 esac

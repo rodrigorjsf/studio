@@ -72,7 +72,7 @@ The [edicao skill](../../edicao/SKILL.md): the Motion designer builds the Vídeo
 1. `npm run typecheck`.
 2. Stills at the start, middle and end of each layout change, into the version folder:
    `npx remotion still src/index.ts <Composicao> "<vídeo>/revisao/v01/01-abertura.png" --frame=450`
-3. The three Críticos judge the version before she sees it: the QC técnico runs `qc` on the full render, the Guardião da marca holds the frames against the Kit, the Revisor de plataforma checks the Área livre, the hook and caption readability. None of them made the version.
+3. The three Críticos judge the version before she sees it: the QC técnico runs `qc` and the Prova (`prova`, which writes the Pacote de provas `abrir-revisao` requires) on the full render, the Guardião da marca holds the frames against the Kit, the Revisor de plataforma checks the Área livre, the hook and caption readability. None of them made the version.
 4. The Diretor shows her the key stills and holds her review in Rodadas (`abrir-revisao`, `decidir-revisao`).
 
 ### 5. Render and Entrega
@@ -80,12 +80,26 @@ The [edicao skill](../../edicao/SKILL.md): the Motion designer builds the Vídeo
 The Finalizador renders into `entrega/`:
 
 - **Final MP4:**
-  `npx remotion render src/index.ts <Composicao> "<vídeo>/entrega/<nome> 9x16.mp4" --codec=h264 --crf=17`
+  `npx remotion render src/index.ts <Composicao> "<vídeo>/entrega/<nome> 9x16.mp4" --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M`
 - **Transparent overlay** (on request):
   `npx remotion render src/index.ts <Composicao> "<vídeo>/entrega/<nome> sobreposição.mov" --props='{"sobreposicao": true}' --image-format=png --pixel-format=yuva444p10le --codec=prores --prores-profile=4444 --muted` (`--muted`: without it Remotion adds a silent audio track, and an overlay carries none)
 - **Validation:** the `qc` command on each MP4 (duration equal to the Master's ±1 frame, a Formato's canvas, 30 fps, a single audio track, loudness equal to the Master's with integrated loudness and true peak reported, no black or frozen stretch the Master does not have; photosensitivity flagged for a person to check), then `entregar`, which runs the same checks on every MP4 and, on an overlay, the duration and no audio track. A failed QC blocks the Entrega.
 - The Diretor tells her where the files are, opens the `entrega/` folder, and names duration, Formato and timecodes (for overlays).
 - Delete only the intermediates the studio created itself. Her recording and her Prints are never deleted.
+
+### A long Narrado Vídeo
+
+A Narrado Vídeo (up to 30 minutes, 16:9) is rendered as parts, never in one piece, so a crash costs one part and a Windows computer never builds one command with hundreds of audio files:
+
+1. **The audio is mixed once, outside Remotion.** `mixar-audio` joins the Narração and the music bed (ducked under the voice) into `construcao/audio.wav` at the Kit's target loudness, and the picture is rendered `--muted`.
+2. **The picture is rendered in parts.** `partes-do-render` splits the Narração's frames into parts of 9000 (five minutes at 30 fps), the last one shorter, and gives each part's file and `--frames` range. Each part is rendered with the same options:
+   `npx remotion render src/index.ts NarradoLongo "<vídeo>/construcao/partes/parte-01.mp4" --props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}' --muted --frames=0-8999 --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M`
+3. **The parts are joined without encoding the picture again.** `juntar-render` checks every part (its frame count, no audio track, one codec, size and frame rate), joins them with ffmpeg's concat demuxer and `-c copy`, encodes the mixed audio once as AAC, and measures the result: one frame every 1/30 s from the first to the last, each part boundary on its place, and the audio starting and ending within one frame of the picture. A join that drifts is deleted and refused (`drift`).
+4. **The Entrega copies the approved version's render**; it is not rendered again.
+
+A Short is rendered the same way with `NarradoCurto`, 1080 by 1920: `partes-do-render` names the composition in `composicao`, and the render is named `<nome do vídeo> 9x16.mp4`. Its text stays inside the Área livre (250 px clear at the top, 420 px at the bottom), and a card's title shrinks to fit it.
+
+`NarradoLongo` reads the Plano's shots, the Narração's length and its words, and the Kit, so it needs no composition of its own: stills with `npx remotion still src/index.ts NarradoLongo "<vídeo>/revisao/v01/01-abertura.png" --frame=450 --props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}'`.
 
 ---
 

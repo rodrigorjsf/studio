@@ -163,3 +163,119 @@ Touched: [sources/grilling-canal-dark-narrado-2026-11-30](sources/grilling-canal
 ## [2026-11-30] update | Done-gate script, CI, wiki/raw integrity check, plugin-loaded guard
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `scripts/check.mjs`, `scripts/check-wiki.mjs`, `.github/workflows/check.yml`, `plugin/estudio/skills/estudio/SKILL.md`.
+
+## [2026-11-30] update | Long-form render readiness: Remotion 4.0.547, bitrate instead of crf, attribution, Higgsfield prices
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `plugin/estudio/template/package.json`, `scripts/check-plugin.mjs`, `plugin/estudio/skills/estudio/references/level-2-higgsfield.md`, `tests/remotion-pin.test.mjs`, `tests/higgsfield-costs.test.mjs`.
+
+## [2026-11-30] update | Narrado Projeto kind and the channel block of its Kit
+
+Touched: [concepts/brand-kit-per-front](concepts/brand-kit-per-front.md), [concepts/grilling-catalogue](concepts/grilling-catalogue.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/kit.mjs`, `plugin/estudio/scripts/lib/tipo.mjs`, `tests/projeto-narrado.test.mjs`.
+
+## [2026-11-30] update | Narrado Vídeo without a recording and its Status flow
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [concepts/picture-lock](concepts/picture-lock.md). Evidence: `plugin/estudio/scripts/lib/video.mjs`, `plugin/estudio/scripts/lib/estado.mjs`, `tests/video-narrado.test.mjs`.
+
+## [2026-11-30] update | Reference dissection into the channel's template; yt-dlp joins the Preparação
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/grilling-catalogue](concepts/grilling-catalogue.md), [concepts/brand-kit-per-front](concepts/brand-kit-per-front.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/dissecar.mjs`, `plugin/estudio/scripts/lib/referencia.mjs`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/hosts.json`, `tests/dissecar.test.mjs`.
+
+## [2026-11-30] update | Publicado and the channel history
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md). Evidence: `plugin/estudio/scripts/lib/publicado.mjs`, `plugin/estudio/scripts/lib/registro.mjs`, `plugin/estudio/scripts/lib/estado.mjs`, `plugin/estudio/skills/edicao/SKILL.md`, `tests/publicado.test.mjs`.
+
+## [2026-11-30] update | Guided key setup and voice bake-off in the Projeto Grilling
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/grilling-catalogue](concepts/grilling-catalogue.md), [concepts/brand-kit-per-front](concepts/brand-kit-per-front.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/voz.mjs`, `plugin/estudio/scripts/lib/kit.mjs`, `plugin/estudio/skills/novo-projeto/SKILL.md`, `tests/voz-narrado.test.mjs`, `tests/mcp-voice-bake-off.test.mjs`.
+
+## [2026-11-30] update | Dossiê de fontes, the Verificador de fatos and the script Gate
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [entities/studio-personas](entities/studio-personas.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/dossie.mjs`, `plugin/estudio/agents/verificador-de-fatos.md`, `scripts/check-plugin.mjs`, `tests/dossie.test.mjs`, `tests/plugin-structure.test.mjs`.
+
+## [2026-11-30] update | Ideia: vidIQ outliers, brainstorm with sources and the topic Gate
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/outliers.mjs`, `plugin/estudio/scripts/lib/tema.mjs`, `plugin/estudio/skills/novo-video/SKILL.md`, `tests/ideia.test.mjs`.
+
+## [2026-11-30] update | Registro de licenças, free-licence media and the music folder
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [concepts/licence-ledger](concepts/licence-ledger.md), [overview](overview.md), [index](index.md). Evidence: `plugin/estudio/scripts/lib/licencas.mjs`, `plugin/estudio/scripts/lib/musica.mjs`, `plugin/estudio/fontes-de-midia.json`, `plugin/estudio/hosts.json`, `scripts/check-plugin.mjs`, `tests/licencas.test.mjs`, `tests/plugin-structure.test.mjs`.
+
+## [2026-11-30] update | Gemini images and the cost ledger
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [concepts/approval-gate](concepts/approval-gate.md). Evidence: `plugin/estudio/mcp/imagery.mjs`, `plugin/estudio/mcp/prices.mjs`, `plugin/estudio/scripts/lib/custo.mjs`, `plugin/estudio/scripts/lib/precos.mjs`, `tests/mcp-generate-image.test.mjs`, `tests/custo.test.mjs`.
+
+## [2026-11-30] update | The Prova and the Pacote de provas for Gravado renders
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/output-verification](concepts/output-verification.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/prova.mjs`, `plugin/estudio/scripts/lib/pacote.mjs`, `plugin/estudio/scripts/lib/revisao.mjs`, `plugin/estudio/scripts/lib/entrega.mjs`, `plugin/estudio/agents/qc-tecnico.md`, `tests/prova.test.mjs`.
+
+## [2026-11-30] ingest | Note — the offline voice for Projetos without keys
+
+Touched: [concepts/narration-tts](concepts/narration-tts.md), [concepts/plugin-architecture](concepts/plugin-architecture.md). Raw source: `raw/research/canal-dark/notes/offline-voice.md`; no separate source page, the note is the summary.
+
+## [2026-11-30] update | The offline voice, the keyless speech provider
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/narration-tts](concepts/narration-tts.md), [concepts/canal-dark-production](concepts/canal-dark-production.md). Evidence: `plugin/estudio/mcp/offline-voice.mjs`, `plugin/estudio/mcp/voices.mjs`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/vendor.json`, `scripts/espelhar-voz.sh`.
+
+## [2026-11-30] update | An Estúdio created before the Remotion upgrade is reported outdated and updated by the Preparação
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `plugin/estudio/scripts/lib/ferramentas.sh`, `plugin/estudio/scripts/lib/ferramentas.ps1`, `plugin/estudio/scripts/alinhar-remotion.mjs`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/skills/estudio/SKILL.md`, `tests/preparar.test.mjs`.
+
+## [2026-11-30] update | The second opinion joins the Pacote de provas: Gemini watches the MP4, a Claude Crítico when there is no key
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/output-verification](concepts/output-verification.md), [overview](overview.md). Evidence: `plugin/estudio/mcp/video-review.mjs`, `plugin/estudio/mcp/pacote.mjs`, `plugin/estudio/mcp/mp4-duration.mjs`, `plugin/estudio/mcp/prices.mjs`, `plugin/estudio/scripts/lib/segunda-opiniao.mjs`, `plugin/estudio/scripts/lib/prova.mjs`, `tests/mcp-review-video.test.mjs`, `tests/segunda-opiniao.test.mjs`.
+
+## [2026-11-30] update | A Google Flow prompt sheet and the ingest of her Flow downloads
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `plugin/estudio/scripts/lib/flow.mjs`, `plugin/estudio/mcp/imagery.mjs`, `plugin/estudio/skills/estudio/references/level-2-higgsfield.md`, `tests/flow.test.mjs`.
+
+## [2026-11-30] update | novo-video names a missing recording and an unknown Projeto instead of printing the usage line
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `plugin/estudio/scripts/lib/video.mjs`, `plugin/estudio/scripts/estudio.mjs`, `plugin/estudio/skills/novo-video/SKILL.md`, `tests/video-narrado.test.mjs`.
+
+## [2026-11-30] update | a later Google Flow sheet adds to the earlier one instead of replacing it
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). Evidence: `plugin/estudio/scripts/lib/flow.mjs`, `plugin/estudio/skills/estudio/references/level-2-higgsfield.md`, `tests/flow.test.mjs`.
+
+## [2026-11-30] ingest | Spikes #52 (key path in the WSL CLI) and #58 (whisper alignment per voice)
+
+Touched: [sources/key-path-spike-wsl](sources/key-path-spike-wsl.md), [sources/whisper-alignment-spike](sources/whisper-alignment-spike.md), [concepts/narration-tts](concepts/narration-tts.md), [concepts/output-verification](concepts/output-verification.md), [concepts/plugin-architecture](concepts/plugin-architecture.md), [overview](overview.md), [index](index.md). ADR 0009 accepted, ADR 0012 amended.
+
+## [2026-11-30] update | The Narração stage: narrate by stretch, listen, fix a stretch, lock with word timings
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/narracao.mjs`, `plugin/estudio/scripts/lib/narracao-alinhar.mjs`, `plugin/estudio/scripts/lib/alinhamento.mjs`, `plugin/estudio/scripts/lib/autonomia.mjs`, `tests/narracao.test.mjs`, `tests/mcp-narrate-stretch.test.mjs`.
+
+## [2026-11-30] update | The Narrado long-form build: shot list on the Narração, 16:9 composition, pre-mixed audio, chunked render, Críticos against the Narração
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/plano-narrado.mjs`, `plugin/estudio/scripts/lib/audio-narrado.mjs`, `plugin/estudio/scripts/lib/render-narrado.mjs`, `plugin/estudio/scripts/lib/qc.mjs`, `plugin/estudio/template/src/_shared/narrado.tsx`, `tests/render-narrado.test.mjs`, `tests/narrado-composicao.test.mjs`, `tests/plano-narrado.test.mjs`.
+
+## [2026-11-30] update | The Prova of Narrado Vídeos: speech against the approved script, the Narração's own pauses, frames against the shot list, each insert against its word with Vosk
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/output-verification](concepts/output-verification.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/prova.mjs`, `plugin/estudio/scripts/lib/prova-fala.mjs`, `plugin/estudio/scripts/lib/prova-quadros.mjs`, `plugin/estudio/scripts/lib/prova-sincronia.mjs`, `plugin/estudio/scripts/transcrever-vosk.py`, `tests/prova-narrado.test.mjs`, `tests/transcrever-vosk.test.mjs`.
+
+## [2026-11-30] update | The Folha de publicação and the thumbnails: sheet with sources, credits and chapters, three text-free thumbnails, the Entrega with its Shorts
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/folha-de-publicacao.mjs`, `plugin/estudio/scripts/lib/miniatura.mjs`, `plugin/estudio/scripts/lib/entrega-narrado.mjs`, `plugin/estudio/mcp/thumbnails.mjs`, `tests/folha-de-publicacao.test.mjs`, `tests/miniatura.test.mjs`, `tests/entrega-narrado.test.mjs`, `tests/mcp-generate-thumbnails.test.mjs`.
+
+## [2026-11-30] update | The Shorts: three linked Vídeos cut from the locked Narração and recomposed in 9:16
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/curto.mjs`, `plugin/estudio/scripts/lib/render-narrado.mjs`, `plugin/estudio/template/src/_shared/narrado.tsx`, `plugin/estudio/template/src/Root.tsx`, `tests/curto.test.mjs`, `tests/curto-render.test.mjs`, `tests/narrado-curto-composicao.test.mjs`, `tests/prova-curto.test.mjs`.
+
+## [2026-11-30] update | The Preparação installs the Prova's second listener: the `vosk` step, its model mirrored on a Release, the check, the mirror script
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/output-verification](concepts/output-verification.md), [concepts/canal-dark-production](concepts/canal-dark-production.md). Evidence: `plugin/estudio/vendor.json`, `plugin/estudio/scripts/instalar.sh`, `plugin/estudio/scripts/instalar.ps1`, `plugin/estudio/scripts/verificar.sh`, `plugin/estudio/scripts/verificar.ps1`, `scripts/espelhar-vosk.sh`, `tests/preparar.test.mjs`, `tests/espelhar-vosk.test.mjs`, `tests/terceiros.test.mjs`.
+
+## [2026-12-01] update | Fixes from the verify-estudio run: number-aware speech alignment, per-shot framing and fusão, framing-aware Prova, title contrast, one caption-size rule
+
+Touched: [concepts/output-verification](concepts/output-verification.md), [concepts/brand-kit-per-front](concepts/brand-kit-per-front.md), [concepts/canal-dark-production](concepts/canal-dark-production.md), [overview](overview.md). Evidence: `plugin/estudio/scripts/lib/fala-escrita.mjs`, `plugin/estudio/scripts/lib/alinhamento.mjs`, `plugin/estudio/scripts/lib/kit.mjs`, `plugin/estudio/scripts/lib/prova-quadros.mjs`, `plugin/estudio/scripts/lib/prova-sincronia.mjs`, `plugin/estudio/template/src/_shared/narrado.tsx`, `tests/narracao.test.mjs`, `tests/editar-projeto.test.mjs`, `tests/narrado-composicao.test.mjs`, `tests/prova-narrado.test.mjs`.
+
+## [2026-12-01] update | NVIDIA acceleration: the speech model on CUDA and the Pré-corte on NVENC
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [overview](overview.md). The Preparação's `python` step installs pinned cuBLAS 12 and cuDNN 9 wheels only where `nvidia-smi` answers, `transcrever.py` loads them, and the check reports `speech-gpu`; `plugin/estudio/scripts/lib/codificador.mjs` picks `h264_nvenc` or `libx264` once per run for every H.264 re-encode (the Pré-corte is the only one). Evidence: `tests/preparar.test.mjs`, `tests/transcrever.test.mjs`, `tests/codificador.test.mjs`, `tests/precorte.test.mjs`.
+
+## [2026-12-02] update | the second opinion asks Gemini through the Antigravity CLI before the Gemini API
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/output-verification](concepts/output-verification.md), [overview](overview.md). `review_video` tries a signed-in `agy` first (no API charge, her Antigravity plan's quota), then the Gemini API after an `agy-failed` refusal cleared through the cost gate, then the Claude Crítico; the Pacote names the `instrument`. Evidence: `plugin/estudio/mcp/antigravity.mjs`, `plugin/estudio/mcp/video-review.mjs`, `docs/adr/0012-every-render-is-watched-and-heard-before-ready.md`, `tests/mcp-review-video.test.mjs`, `tests/segunda-opiniao.test.mjs`.
+
+## [2026-12-02] update | one test environment, declared Check commands, the verify-estudio skill tracked and its sandbox fixed
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [overview](overview.md). `scripts/test-env.mjs` links `node_modules` into worktrees and prepares a shared plugin data folder with the plugin's installer; `docs/agents/run-spec.md` declares the Check commands; `verify-estudio launch` falls back to `/tmp` when its root lies in a git repository, seeds the plugin data folder unless `--fresh`, and stands in for `explorer.exe`, `wslview` and `xdg-open`. Evidence: `tests/test-env.test.mjs`, `.claude/skills/verify-estudio/bin/verify-estudio`, `docs/developer-guide.md`.

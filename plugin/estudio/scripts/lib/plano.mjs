@@ -32,9 +32,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { nfc } from './estado.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
+import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
 import { boxProblem } from './ingest.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { PALAVRAS, PLANO, PRINTS, VIDEO_DOC, ZONA_DO_ROSTO } from './layout.mjs';
+import { narradoProblems, narradoShotReference } from './plano-narrado.mjs';
 import { notionLevels } from './notion.mjs';
 import { findVideo, kitGaps, registrarVideo } from './video.mjs';
 import { readJson } from './valores.mjs';
@@ -47,16 +49,9 @@ export const SCENES = ['camera', 'camera-enfase', 'camera-motion', 'camera-espac
 const MOVING_CAMERA = new Set(['camera-enfase', 'camera-espaco', 'aula', 'demo', 'transformacao']);
 // Scenes with no camera at all (full-screen content): nothing there can cover her face.
 const NO_CAMERA = new Set(['cena', 'broll']);
-// Seconds: word timings are rounded to the millisecond.
-const SAME_TIME = 0.001;
 // The Área livre of a vertical 9:16 frame (1920 px tall): the apps cover about 250 px at the top
 // and 420 px at the bottom (buttons, caption, handle). Text sits between, as fractions of the frame.
 const AREA_LIVRE_9_16 = { topo: 250 / 1920, base: 1 - 420 / 1920 };
-
-const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
-// A spoken word as the Plano and the transcript both write it: composed accents, no case, no
-// punctuation around it ("pesquisa," is "pesquisa").
-const plain = (word) => nfc(String(word)).toLowerCase().replace(/^[\p{P}\p{S}\s]+|[\p{P}\p{S}\s]+$/gu, '');
 
 const round = (v) => Math.round(v * 10000) / 10000;
 const overlaps = (a, b) => a.x < b.x + b.largura && b.x < a.x + a.largura && a.y < b.y + b.altura && b.y < a.y + a.altura;
@@ -74,15 +69,9 @@ function sceneProblems(cena, n, { palavras, duracao, zona, formato, prints }) {
   const { gatilho } = cena;
   if (gatilho == null) {
     if (cena.tipo !== 'camera') say('needs a gatilho {indice, palavra}: every insert starts on a spoken word');
-  } else if (!Number.isInteger(gatilho.indice) || gatilho.indice < 0 || gatilho.indice >= palavras.length) {
-    say(`gatilho indice ${JSON.stringify(gatilho.indice ?? null)} is not a word of the transcript (0–${palavras.length - 1})`);
   } else {
-    const spoken = palavras[gatilho.indice];
-    if (plain(spoken.w) !== plain(gatilho.palavra ?? '')) {
-      say(`gatilho word ${gatilho.indice} is ${JSON.stringify(spoken.w)}, not ${JSON.stringify(gatilho.palavra ?? null)}`);
-    } else if (cena.inicio < spoken.s - SAME_TIME) {
-      say(`starts at ${cena.inicio} s, before ${JSON.stringify(plain(spoken.w))} is said (${spoken.s} s)`);
-    }
+    const problem = triggerProblem(gatilho, palavras, cena.inicio);
+    if (problem) say(problem);
   }
   if (cena.fim > duracao + SAME_TIME) say(`ends at ${cena.fim} s, after the Master (${duracao} s)`);
 
@@ -166,26 +155,42 @@ function quadrosProblems(quadros, dir, duracao, labelled) {
   });
 }
 
+const NARRADO_FIELDS_WITHOUT_LOOK = ['camera.', 'imagens.', 'canal.'];
+
+function lookGaps(kit, tipo) {
+  const isLookField = (field) => !field.startsWith('som.')
+    && (tipo !== 'narrado' || field === 'canal.visual.estilo' || !NARRADO_FIELDS_WITHOUT_LOOK.some((prefix) => field.startsWith(prefix)));
+  return kitGaps(kit).filter(isLookField);
+}
+
+function recordedReference(dir) {
+  const palavras = readJson(path.join(dir, ...PALAVRAS.split('/')));
+  const zona = readJson(path.join(dir, ZONA_DO_ROSTO));
+  if (!Array.isArray(palavras) || !isNumber(zona?.duracao)) return { reason: 'ingest-incomplete' };
+  return { palavras, duracao: zona.duracao, zona: zona.zona ?? null };
+}
+
 export function plano(folder, projetoNome, videoNome) {
-  const { projeto, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
+  const { projeto, tipo, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
   if (refusal) return { checked: false, ...refusal };
   const planoFile = path.join(dir, PLANO);
   if (!fs.existsSync(planoFile)) return { checked: false, reason: 'no-plano', projeto, video };
   const data = readJson(planoFile);
   if (data === null || typeof data !== 'object' || Array.isArray(data)) return { checked: false, reason: 'invalid-plano', projeto, video };
-  const palavras = readJson(path.join(dir, ...PALAVRAS.split('/')));
-  const zona = readJson(path.join(dir, ZONA_DO_ROSTO));
-  if (!Array.isArray(palavras) || !isNumber(zona?.duracao)) return { checked: false, reason: 'ingest-incomplete', projeto, video };
+  const narrado = tipo === 'narrado';
+  const reference = narrado ? narradoShotReference(dir) : recordedReference(dir);
+  if (reference.reason) return { checked: false, reason: reference.reason, projeto, video };
 
   // The Vídeo follows its own Kit (its Kit snapshot) when it has one, else the Projeto's.
   const kit = kitOfVideo(dir);
   // Without its Kit, the Formato (Área livre) and the Gate shape are unknown: fail closed.
   if (kit === null || typeof kit !== 'object' || Array.isArray(kit)) return { checked: false, reason: 'invalid-kit', projeto, video };
   const printsDir = path.join(dir, PRINTS);
+  const { palavras, duracao, zona = null } = reference;
   const context = {
     palavras,
-    duracao: zona.duracao,
-    zona: zona.zona ?? null,
+    duracao,
+    zona,
     formato: kit?.formato,
     prints: fs.existsSync(printsDir) ? fs.readdirSync(printsDir).map(nfc) : [],
   };
@@ -198,17 +203,18 @@ export function plano(folder, projetoNome, videoNome) {
   const nivel = record.nivel ?? null;
   const cenas = Array.isArray(data.cenas) ? data.cenas : [];
   const whole = planoProblems(data, nivel);
+  const shots = narrado ? narradoProblems(cenas, { palavras, duracao, template: kit.canal?.template }) : null;
   const planoProblemList = [
     ...whole.problems,
     ...notionProblems(data.resumosNotion, dir, Boolean(data.aprovadoEm)),
-    ...cenas.flatMap((cena, i) => sceneProblems(cena, i + 1, context)),
+    ...(shots ? shots.problems : cenas.flatMap((cena, i) => sceneProblems(cena, i + 1, context))),
   ];
-  const quadrosProblemList = quadrosProblems(data.quadros, dir, zona.duracao, whole.labelled);
+  const quadrosProblemList = quadrosProblems(data.quadros, dir, duracao, whole.labelled);
   // One Gate approves the Plano and the Quadros together when the Kit already defines the whole
   // style (no look text field of it left empty); otherwise the look is still open, and the Quadros
   // get a Gate of their own after the Plano's.
   // Only the look counts: an empty sound preference (`som.*`) leaves nothing to see on a Quadro.
-  const lacunasDoKit = kitGaps(kit).filter((field) => !field.startsWith('som.'));
+  const lacunasDoKit = lookGaps(kit, tipo);
   // Scenes that draw over a moved camera: the Zona do rosto could not be checked on them.
   const rostoNaoVerificado = cenas
     .map((cena, i) => (MOVING_CAMERA.has(cena?.tipo) && cena.elementos?.length > 0 ? i + 1 : null))
@@ -223,6 +229,7 @@ export function plano(folder, projetoNome, videoNome) {
     pronto: { plano: planoProblemList.length === 0, quadros: quadrosProblemList.length === 0 },
     problemas: { plano: planoProblemList, quadros: quadrosProblemList },
     rostoNaoVerificado,
+    ...(shots ? { ritmo: shots.ritmo, mix: shots.mix } : {}),
   };
 }
 

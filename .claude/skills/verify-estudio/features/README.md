@@ -1,0 +1,42 @@
+# Estúdio verification map
+
+This directory is the maintained source for verifying what a creator can do with the `estudio` plugin. The creator touches the plugin only through a Claude Code session: slash commands and the Diretor's conversation. Read this index before a drive, then use the matching feature file as the recipe.
+
+## Baseline preconditions
+
+- `verify-estudio launch` created a fresh run: a throwaway `CLAUDE_CONFIG_DIR` with the `studio` marketplace added from this repo and `estudio@studio` installed, plus an empty Estúdio folder `Meu Estúdio` outside any git repo. Its plugin data folder is seeded from the prepared test folder (`node scripts/test-env.mjs prepare`) unless the feature needs `launch --fresh` (the first session does).
+- `verify-estudio doctor <run>` ends `doctor: OK`: the sandbox marker matches, the plugin is enabled, all five `userConfig` keys are unset, no provider key is exported, and no turn of the run is still alive.
+- The repo's `plugin/estudio/` is the code under test. A directory marketplace makes the session's `${CLAUDE_PLUGIN_ROOT}` point at the working tree, so commit or stash unrelated edits first and record `git rev-parse HEAD` (launch writes `repo-head.txt`).
+- `with-claude-token` is on `PATH`. No other credential is read, copied or printed.
+- The run is keyless: the voice is Piper (`provider: "piper"`), the second opinion falls back to a Claude Crítico, pictures come from free-licence archives and text cards. No paid provider is called; a step that would call one is stopped and reported.
+
+## Driving conventions
+
+- Start each feature from the state its preconditions name; features build on each other in this order: [first session](./estudio-preparacao-perfil.md), [Narrado Projeto](./projeto-narrado.md), [Narrado script and Narração](./narrado-roteiro-narracao.md), [Narrado Plano to Entrega](./narrado-plano-render-entrega.md). [Gravado Vídeo](./video-gravado.md) is an independent branch after the first session.
+- Every creator action is one `verify-estudio turn <run> -- "<pt-BR message>"`. The first turn of a run passes `--new`; every later turn resumes the run's session.
+- Play the creator: answer in pt-BR, front-load every answer a stage will ask for in one paragraph, and give explicit Gate answers (`aprovar`, a topic name). Never type a key, never answer for the Diretor, never run `estudio.mjs` to do a step the Diretor should do.
+- `verify-estudio estado <run> <label>` is the only direct CLI use: a read-only second view after a turn.
+- Turns that install, research, narrate, build or render take 10 to 60 minutes: run them in the background with `--timeout 3600` and wait for the completion notice. One render at a time.
+- Budget: count every `claude -p` turn and its `total_cost_usd` (in `turns/NN.json`).
+
+## Proof and skip reporting
+
+- Proof of a step is the transcript line where the Diretor did it: `command-name>/estudio:<skill>`, a `Skill` call, a `Task`/`Agent` call naming a persona, or its own `Bash` call to `estudio.mjs <command>` with the JSON answer.
+- Pair each action with a side effect from a second view: `estado`, a file in the Estúdio, ffprobe of a render, the `pacote.json` of a Pacote de provas.
+- A turn with `permission_denials` fails the drive: the Diretor silently does something else when a tool is denied.
+- A stage that stalls is reported with the turn number, the Diretor's last message and the command output that stopped it. Stop the journey there; do not replace the Diretor's step with a direct command.
+- Report each feature as `verified` (driven this run), `stalled at <step>`, `unreachable: <prerequisite>` (keys, paid accounts, a recording) or `not yet driven`.
+
+## Feature entry contract
+
+Each feature file starts with an H1 title and one paragraph describing the user-visible behavior, then exactly four H2 sections in this order: `Sub-features`, `How to get to it (user POV)`, `Driving it with verify-estudio` (starting with `Preconditions:`), and `Gotchas`. Keep implementation detail out unless it is a stable handle (a command name, a file the creator sees, a JSON field of `estado`).
+
+## Features
+
+Status after run `20261201-134834`: first session, Narrado Projeto (keyless path), Narrado script and Narração, and Narrado Plano to Entrega verified end to end for one long pilot Vídeo (no Shorts); Gravado Vídeo not yet driven. Not proven: the template step, keyed voices and `test_key` `works`, Azure F0 steering, the Google AI Pro amounts (product bug), Shorts, Gemini second opinion and generated thumbnails, Autonomia `alta`, Nível 2 cost Gate.
+
+- [First session](./estudio-preparacao-perfil.md) covers the computer check, the Preparação, creating the Estúdio and the Perfil Grilling.
+- [Narrado Projeto](./projeto-narrado.md) covers the channel catalogue, the template step, the keys step, the offline voice audition and the Kit Gate.
+- [Narrado script and Narração](./narrado-roteiro-narracao.md) covers Ideia (outliers, brainstorm, topic Gate), Pesquisa (Dossiê), Roteiro with the Verificador de fatos, and the Narração with its lock.
+- [Narrado Plano to Entrega](./narrado-plano-render-entrega.md) covers the shot list and its Críticos, sourcing free-licence assets, the render, the Pacote de provas, her review and the Entrega requirements.
+- [Gravado Vídeo](./video-gravado.md) covers a recorded Vídeo from the Original to the delivered vertical MP4.

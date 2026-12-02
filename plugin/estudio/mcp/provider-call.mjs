@@ -1,0 +1,39 @@
+import { Refusal } from './refusal.mjs';
+import { SERVICES } from './services.mjs';
+
+const REJECTED_STATUSES = new Set([400, 401, 403, 404, 422]);
+
+const hostOf = (url) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return 'the provider';
+  }
+};
+
+export async function send({
+  serviceId, method, url, headers, body, duplex, timeoutMs, purpose, alsoCheck,
+}) {
+  const { label } = SERVICES[serviceId];
+  let response;
+  let payload;
+  try {
+    response = await fetch(url, {
+      method, headers, body, duplex, signal: AbortSignal.timeout(timeoutMs),
+    });
+    payload = Buffer.from(await response.arrayBuffer());
+  } catch {
+    throw new Refusal('unreachable', `The studio could not reach ${hostOf(url)}. On a cloud workspace the address may be blocked: the plugin's host list names every address the studio needs.`);
+  }
+  const { status } = response;
+  if (response.ok) return { payload, headers: response.headers };
+  if (REJECTED_STATUSES.has(status)) {
+    throw new Refusal('rejected', `${label} did not accept the request (HTTP ${status}). Check that the key is the one for ${label} and was copied whole, and ${alsoCheck}.`);
+  }
+  if (status === 429) {
+    throw new Refusal('limited', `${label} is limiting requests or the quota is used up (HTTP ${status}). Wait a few minutes, or check the plan's quota.`);
+  }
+  throw new Refusal('unexpected', `${label} answered with HTTP ${status}, so ${purpose} could not be made. Try again in a few minutes.`);
+}
+
+export const post = async (request) => (await send({ ...request, method: 'POST' })).payload;

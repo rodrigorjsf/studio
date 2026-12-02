@@ -1,0 +1,266 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { sha256Of } from '../../mcp/file-hash.mjs';
+import { mixedAudioProblem } from './audio-narrado.mjs';
+import { narradoBuildStage } from './construcao-narrado.mjs';
+import { nfc } from './estado.mjs';
+import { NARRADO_FPS, ONE_FRAME } from './plano-narrado.mjs';
+import {
+  AUDIO_MIXADO, CONSTRUCAO, ENQUADRAMENTO, PARTES_DO_RENDER, PARTES_PLANO, PLANO,
+} from './layout.mjs';
+import { openProjeto } from './licencas.mjs';
+import { lockOf, videoPath } from './narracao-estagio.mjs';
+import { plano } from './plano.mjs';
+import { works } from './programa.mjs';
+import { roundMs } from './qc.mjs';
+import {
+  isLine, isObject, parseSingleInput, readJson,
+} from './valores.mjs';
+
+export const COMPOSITION = 'NarradoLongo';
+export const SHORT_COMPOSITION = 'NarradoCurto';
+export const FRAMES_PER_PART = 9000;
+const FRAME_TOLERANCE = 0.001;
+const AUDIO_BITRATE = '384k';
+const AUDIO_SAMPLE_RATE = 48000;
+const BUFFER_BYTES = 256 * 1024 * 1024;
+const JOINED_PICTURE = `${CONSTRUCAO}/imagem.mp4`;
+const PARTS_LIST = `${CONSTRUCAO}/partes.txt`;
+const SHOT_KINDS_WITH_FILE = ['arquivo', 'ia'];
+
+const partName = (number, digits) => `parte-${String(number).padStart(digits, '0')}.mp4`;
+const framesOf = (seconds) => Math.round(seconds * NARRADO_FPS);
+const compositionOf = (record) => (isLine(record.videoLongo) ? SHORT_COMPOSITION : COMPOSITION);
+
+function buildContext(folder, projetoNome, videoNome) {
+  const stage = narradoBuildStage(folder, projetoNome, videoNome);
+  if (stage.refusal) return { refusal: stage.refusal };
+  const { projeto, video, dir, record } = stage;
+  const refuse = (reason, extra = {}) => ({ refusal: { reason, projeto, video, ...extra } });
+  const checked = plano(folder, projetoNome, videoNome);
+  if (!checked.checked) return refuse(checked.reason);
+  const document = readJson(videoPath(dir, PLANO));
+  if (!document.aprovadoEm) return refuse('plano-not-approved');
+  if (!checked.pronto.plano) return refuse('not-ready', { problemas: checked.problemas.plano });
+  const lock = lockOf(dir);
+  const mixProblem = mixedAudioProblem(dir, lock);
+  if (mixProblem) return refuse(mixProblem);
+  return {
+    projeto, video, dir, document, lock, folder, projetoNome, composition: compositionOf(record),
+  };
+}
+
+function assetProblems({ dir, document, video, folder, projetoNome }) {
+  const registro = openProjeto(folder, projetoNome);
+  const missing = [];
+  const unrecorded = [];
+  document.cenas.forEach((cena, index) => {
+    if (!SHOT_KINDS_WITH_FILE.includes(cena.tipo)) return;
+    const shot = { cena: index + 1, tipo: cena.tipo, ativo: cena.ativo ?? null };
+    const file = cena.ativo ? videoPath(dir, cena.ativo) : null;
+    if (!file || !fs.statSync(file, { throwIfNoEntry: false })?.isFile()) {
+      missing.push(shot);
+      return;
+    }
+    if (cena.tipo !== 'arquivo') return;
+    const hash = sha256Of(file);
+    const recorded = registro.entradas?.find((entry) => entry.hash === hash
+      && (nfc(entry.arquivo) === nfc(`videos/${video}/${cena.ativo}`) || entry.colocacoes.some((place) => nfc(place.video) === nfc(video))));
+    if (!recorded) unrecorded.push(shot);
+  });
+  return { missing, unrecorded };
+}
+
+const framingHashOf = (dir) => (fs.existsSync(videoPath(dir, ENQUADRAMENTO)) ? sha256Of(videoPath(dir, ENQUADRAMENTO)) : null);
+
+function partsPlan(totalFrames, framesPerPart) {
+  const count = Math.ceil(totalFrames / framesPerPart);
+  const digits = Math.max(2, String(count).length);
+  return Array.from({ length: count }, (_, index) => {
+    const de = index * framesPerPart;
+    const ate = Math.min(totalFrames, de + framesPerPart) - 1;
+    return { n: index + 1, de, ate, quadros: ate - de + 1, arquivo: `${PARTES_DO_RENDER}/${partName(index + 1, digits)}` };
+  });
+}
+
+function framesPerPartOf(requestText) {
+  if (requestText === undefined) return { framesPerPart: FRAMES_PER_PART };
+  const { value, problem } = parseSingleInput(requestText, 'quadrosPorParte', {
+    of: 'the plan',
+    problemOf: (frames) => (Number.isInteger(frames) && frames > 0 ? null : 'quadrosPorParte must be a whole number above 0'),
+  });
+  if (problem) return { refusal: { reason: 'invalid-request', message: problem } };
+  return { framesPerPart: value.quadrosPorParte ?? FRAMES_PER_PART };
+}
+
+export function partesDoRender(folder, projetoNome, videoNome, requestText) {
+  const context = buildContext(folder, projetoNome, videoNome);
+  if (context.refusal) return { planned: false, ...context.refusal };
+  const { projeto, video, dir, lock, composition } = context;
+  const { framesPerPart, refusal } = framesPerPartOf(requestText);
+  if (refusal) return { planned: false, projeto, video, ...refusal };
+  const assets = assetProblems(context);
+  if (assets.missing.length > 0) return { planned: false, reason: 'missing-assets', projeto, video, cenas: assets.missing };
+  if (assets.unrecorded.length > 0) return { planned: false, reason: 'unrecorded-assets', projeto, video, cenas: assets.unrecorded };
+
+  const totalFrames = framesOf(lock.duracaoSeg);
+  const partes = partsPlan(totalFrames, framesPerPart);
+  const folderOfParts = videoPath(dir, PARTES_DO_RENDER);
+  fs.mkdirSync(folderOfParts, { recursive: true });
+  fs.readdirSync(folderOfParts).filter((name) => name.endsWith('.mp4')).forEach((name) => fs.rmSync(path.join(folderOfParts, name)));
+  fs.writeFileSync(videoPath(dir, PARTES_PLANO), `${JSON.stringify({
+    schemaVersion: 1,
+    composicao: composition,
+    fps: NARRADO_FPS,
+    quadros: totalFrames,
+    quadrosPorParte: framesPerPart,
+    planoSha256: sha256Of(videoPath(dir, PLANO)),
+    audioSha256: sha256Of(videoPath(dir, AUDIO_MIXADO)),
+    enquadramentoSha256: framingHashOf(dir),
+    partes,
+  }, null, 2)}\n`);
+  return {
+    planned: true,
+    projeto,
+    video,
+    composicao: composition,
+    fps: NARRADO_FPS,
+    quadros: totalFrames,
+    pasta: PARTES_DO_RENDER,
+    partes: partes.map(({ n, de, ate, quadros, arquivo }) => ({ n, quadros: `${de}-${ate}`, total: quadros, arquivo })),
+  };
+}
+
+function probePart(ffprobe, file) {
+  const run = spawnSync(ffprobe, ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height,pix_fmt,avg_frame_rate,nb_frames', '-of', 'json', file], { encoding: 'utf8' });
+  if (run.status !== 0) return null;
+  const streams = JSON.parse(run.stdout).streams ?? [];
+  const picture = streams.find((stream) => stream.codec_type === 'video');
+  if (!picture) return null;
+  return {
+    audioStreams: streams.filter((stream) => stream.codec_type === 'audio').length,
+    format: [picture.codec_name, picture.width, picture.height, picture.pix_fmt, picture.avg_frame_rate].join(' '),
+    frames: Number(picture.nb_frames),
+  };
+}
+
+function partsProblem(dir, ffprobe, plan) {
+  const missing = plan.partes.filter(({ arquivo }) => !fs.existsSync(videoPath(dir, arquivo))).map(({ n }) => n);
+  if (missing.length > 0) return { reason: 'missing-parts', partes: missing };
+  const probed = plan.partes.map((part) => ({ part, media: probePart(ffprobe, videoPath(dir, part.arquivo)) }));
+  const unreadable = probed.filter(({ media }) => media === null).map(({ part }) => part.n);
+  if (unreadable.length > 0) return { reason: 'unreadable-parts', partes: unreadable };
+  const withSound = probed.filter(({ media }) => media.audioStreams > 0).map(({ part }) => part.n);
+  if (withSound.length > 0) return { reason: 'part-has-audio', partes: withSound };
+  const short = probed.filter(({ part, media }) => media.frames !== part.quadros).map(({ part, media }) => ({ n: part.n, esperados: part.quadros, encontrados: media.frames }));
+  if (short.length > 0) return { reason: 'part-frames-mismatch', partes: short };
+  const formats = [...new Set(probed.map(({ media }) => media.format))];
+  if (formats.length > 1) return { reason: 'part-format-differs', formatos: formats };
+  return null;
+}
+
+function concatList(dir, plan) {
+  const quote = (file) => file.split(path.sep).join('/').replaceAll("'", "'\\''");
+  return plan.partes.map(({ arquivo }) => `file '${quote(videoPath(dir, arquivo))}'\n`).join('');
+}
+
+function packetTimes(ffprobe, file, stream) {
+  const run = spawnSync(ffprobe, ['-v', 'error', '-select_streams', stream, '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', file], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
+  if (run.status !== 0) return null;
+  return run.stdout.split('\n').filter(Boolean).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+}
+
+function streamTiming(ffprobe, file, stream) {
+  const run = spawnSync(ffprobe, ['-v', 'error', '-select_streams', stream, '-show_entries', 'stream=start_time,duration', '-of', 'json', file], { encoding: 'utf8' });
+  const [timing] = run.status === 0 ? JSON.parse(run.stdout).streams ?? [] : [];
+  const [start, duration] = [Number(timing?.start_time), Number(timing?.duration)];
+  return Number.isFinite(start) && duration > 0 ? { start, end: start + duration } : null;
+}
+
+function driftOf(ffprobe, file, plan) {
+  const pictureTimes = packetTimes(ffprobe, file, 'v:0');
+  const picture = streamTiming(ffprobe, file, 'v:0');
+  const audio = streamTiming(ffprobe, file, 'a:0');
+  if (!pictureTimes || picture === null || audio === null) return { problems: ['the joined file could not be measured'] };
+  const problems = [];
+  if (pictureTimes.length !== plan.quadros) problems.push(`the picture has ${pictureTimes.length} frames, the plan ${plan.quadros}`);
+  const junctions = plan.partes.slice(1).map(({ de }) => ({
+    quadro: de, esperado: roundMs(de / plan.fps), medido: pictureTimes[de] === undefined ? null : roundMs(pictureTimes[de]),
+  }));
+  const offsets = pictureTimes.map((time, index) => Math.abs(time - index / plan.fps));
+  const worst = Math.max(0, ...offsets);
+  if (worst > FRAME_TOLERANCE) problems.push(`a frame sits ${roundMs(worst)} s off its place on the 30 fps clock`);
+  const startGap = audio.start - picture.start;
+  if (Math.abs(startGap) > ONE_FRAME) problems.push(`the audio starts ${roundMs(startGap)} s from the picture's start (more than one frame)`);
+  const endGap = audio.end - picture.start - pictureTimes.length / plan.fps;
+  if (Math.abs(endGap) > ONE_FRAME) problems.push(`the audio ends ${roundMs(endGap)} s from the picture's end (more than one frame)`);
+  return {
+    problems,
+    deriva: {
+      maximaDoQuadroSeg: roundMs(worst), inicioDoAudioSeg: roundMs(startGap), fimDoAudioSeg: roundMs(endGap), juncoes: junctions,
+    },
+    duracaoImagemSeg: roundMs(pictureTimes.length / plan.fps),
+    duracaoAudioSeg: roundMs(audio.end - audio.start),
+  };
+}
+
+function destinationOf(dir, destino) {
+  const parts = typeof destino === 'string' ? destino.split('/') : [];
+  const inside = parts.length > 0 && !path.isAbsolute(destino) && !destino.includes('\\') && !parts.some((part) => ['', '.', '..'].includes(part));
+  return inside && destino.toLowerCase().endsWith('.mp4') ? videoPath(dir, destino) : null;
+}
+
+export function juntarRender(folder, projetoNome, videoNome, destino, ffmpeg, ffprobe) {
+  const context = buildContext(folder, projetoNome, videoNome);
+  if (context.refusal) return { joined: false, ...context.refusal };
+  const { projeto, video, dir } = context;
+  const refuse = (reason, extra = {}) => ({ joined: false, reason, projeto, video, ...extra });
+  const target = destinationOf(dir, destino);
+  if (!target) return refuse('invalid-destino', { destino: destino ?? null });
+  if (fs.existsSync(target)) return refuse('destino-exists', { destino });
+  if (!works(ffmpeg, '-version') || !works(ffprobe, '-version')) return refuse('no-ffmpeg');
+  const plan = readJson(videoPath(dir, PARTES_PLANO));
+  if (!isObject(plan) || !Array.isArray(plan.partes)) return refuse('no-partes-plan');
+  const current = plan.planoSha256 === sha256Of(videoPath(dir, PLANO)) && plan.audioSha256 === sha256Of(videoPath(dir, AUDIO_MIXADO))
+    && (plan.enquadramentoSha256 ?? null) === framingHashOf(dir);
+  if (!current) return refuse('stale-partes');
+  const problem = partsProblem(dir, ffprobe, plan);
+  if (problem) return refuse(problem.reason, problem);
+
+  const picture = videoPath(dir, JOINED_PICTURE);
+  const list = videoPath(dir, PARTS_LIST);
+  const discardScratch = () => [picture, list].forEach((file) => fs.rmSync(file, { force: true }));
+  fs.writeFileSync(list, concatList(dir, plan));
+  const concatenated = spawnSync(ffmpeg, ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', picture], { encoding: 'utf8' });
+  if (concatenated.status !== 0) {
+    discardScratch();
+    return refuse('join-failed', { message: concatenated.stderr.trim() });
+  }
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const muxed = spawnSync(ffmpeg, [
+    '-v', 'error', '-y', '-i', picture, '-i', videoPath(dir, AUDIO_MIXADO), '-map', '0:v:0', '-map', '1:a:0',
+    '-c:v', 'copy', '-c:a', 'aac', '-b:a', AUDIO_BITRATE, '-ar', String(AUDIO_SAMPLE_RATE), '-movflags', '+faststart', target,
+  ], { encoding: 'utf8' });
+  discardScratch();
+  if (muxed.status !== 0) {
+    fs.rmSync(target, { force: true });
+    return refuse('join-failed', { message: muxed.stderr.trim() });
+  }
+  const measured = driftOf(ffprobe, target, plan);
+  if (measured.problems.length > 0) {
+    fs.rmSync(target, { force: true });
+    return refuse('drift', { problemas: measured.problems, deriva: measured.deriva ?? null });
+  }
+  return {
+    joined: true,
+    projeto,
+    video,
+    arquivo: nfc(destino),
+    partes: plan.partes.length,
+    quadros: plan.quadros,
+    duracaoImagemSeg: measured.duracaoImagemSeg,
+    duracaoAudioSeg: measured.duracaoAudioSeg,
+    deriva: measured.deriva,
+  };
+}

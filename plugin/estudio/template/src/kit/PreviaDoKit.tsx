@@ -4,7 +4,7 @@
 // value on screen comes from the `kit` prop, none is written here.
 import React from 'react';
 import {AbsoluteFill, Img, useVideoConfig} from 'remotion';
-import {projectFile, DEFAULT_KIT, KitProps, scaleToFrame} from '../_shared/kit';
+import {projectFile, DEFAULT_KIT, KitProps, scaleToFrame, titleColorOn} from '../_shared/kit';
 import {fontStyle, KitCaptions, Word, useKitEntrance, useKitFonts} from '../_shared/marca';
 
 // Sample copy only (pt-BR, what she reads on the preview). Brand values come from the Kit.
@@ -32,7 +32,7 @@ export const PreviaDoKit: React.FC<KitProps> = ({projeto, kit = DEFAULT_KIT}) =>
         }}
       >
         {logo ? <Img src={projectFile(projeto, logo)} style={{height: px(120), objectFit: 'contain', alignSelf: 'flex-start'}} /> : null}
-        <div style={{...fontStyle(tipografia.titulo), fontSize: px(tipografia.escala.titulo), color: cores.primaria, lineHeight: 1.05}}>
+        <div style={{...fontStyle(tipografia.titulo), fontSize: px(tipografia.escala.titulo), color: titleColorOn(cores), lineHeight: 1.05}}>
           {SAMPLE_TITLE}
         </div>
         <div style={{width: px(160), height: px(14), background: cores.destaque}} />

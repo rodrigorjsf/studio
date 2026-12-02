@@ -16,21 +16,21 @@
 // passes them before submitting; the balance is read again before each one.
 import fs from 'node:fs';
 import path from 'node:path';
-import { isFinished, nfc } from './estado.mjs';
+import { isFinished, nfc, subfolders } from './estado.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
 import {
-  GERADOS, GERADOS_REGISTRO, HIGGSEDIT, HIGGSEDIT_PEDIDOS, HIGGSEDIT_REGISTRO, PLANO, VIDEO_DOC,
+  GENERATED_FILE, GERADOS, GERADOS_REGISTRO, HIGGSEDIT, HIGGSEDIT_PEDIDOS, HIGGSEDIT_REGISTRO, PLANO, VIDEO_DOC,
 } from './layout.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
 import { isNonNegativeNumber, isObject, parseJson, readJson } from './valores.mjs';
 
 // Spending more than this share over the approved estimate stops the work (~20%).
-const OVERSPEND_MARGIN = 0.2;
+export const OVERSPEND_MARGIN = 0.2;
 const isCredits = isNonNegativeNumber;
 // Credits are kept to the cent: quoted costs such as 1.75 per second add up without float noise.
 const toCents = (v) => Math.round(v * 100) / 100;
-const limitFor = (estimados) => toCents(estimados * (1 + OVERSPEND_MARGIN));
+export const stopLimit = (estimate, round) => round(estimate * (1 + OVERSPEND_MARGIN));
 
 // A budget's fields in video.md, and the refusal a spend gets before its Gate.
 const GENERATION_BUDGET = {
@@ -45,10 +45,21 @@ const otherBudget = (budget) => (budget === GENERATION_BUDGET ? HIGGSEDIT_BUDGET
 const creditsOr0 = (v) => (isCredits(v) ? v : 0);
 // What a budget holds of the Kit's: the larger of its estimate and what it spent.
 const usedBy = (record, budget) => Math.max(creditsOr0(record[budget.estimados]), creditsOr0(record[budget.gastos]));
-const approvedIn = (record, budget, month) => typeof record[budget.aprovadoEm] === 'string' && record[budget.aprovadoEm].startsWith(month);
+export const approvedInMonth = (record, field, month) => typeof record[field] === 'string' && record[field].startsWith(month);
+const approvedIn = (record, budget, month) => approvedInMonth(record, budget.aprovadoEm, month);
+
+export function videoRecordsIn(videosDir) {
+  return subfolders(videosDir).flatMap((name) => {
+    try {
+      return [{ name, record: parseFrontmatter(fs.readFileSync(path.join(videosDir, name, VIDEO_DOC), 'utf8')) }];
+    } catch {
+      return [];
+    }
+  });
+}
 
 // The JSON input of a command, checked against the keys it accepts (nothing else is written).
-function readInput(text, accepted, required) {
+export function readInput(text, accepted, required) {
   const { value: input, problem: notJson } = parseJson(text);
   if (notJson) return { problem: notJson };
   if (!isObject(input)) return { problem: `must be a JSON object with ${accepted.join(', ')}` };
@@ -60,7 +71,7 @@ function readInput(text, accepted, required) {
 }
 
 // The Vídeo, its record and its Kit (its own Kit snapshot when it has one), or the refusal.
-function creditVideo(folder, projetoNome, videoNome) {
+export function videoWithKit(folder, projetoNome, videoNome) {
   const found = findVideo(folder, projetoNome, videoNome);
   if (found.refusal) return found;
   const { projeto, video, dir } = found;
@@ -74,17 +85,9 @@ function creditVideo(folder, projetoNome, videoNome) {
 // The credits her other Vídeos of the Projeto (in `videosDir`, all but `self`) were approved for
 // in `month`: for each budget approved that month, the larger of its estimate and what it spent.
 function approvedThisMonth(videosDir, self, month) {
-  return fs.readdirSync(videosDir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && entry.name !== self)
-    .reduce((sum, entry) => {
-      let data;
-      try {
-        data = parseFrontmatter(fs.readFileSync(path.join(videosDir, entry.name, VIDEO_DOC), 'utf8'));
-      } catch {
-        return sum;
-      }
-      return sum + [GENERATION_BUDGET, HIGGSEDIT_BUDGET].filter((b) => approvedIn(data, b, month)).reduce((s, b) => s + usedBy(data, b), 0);
-    }, 0);
+  return videoRecordsIn(videosDir)
+    .filter(({ name }) => name !== self)
+    .reduce((sum, { record }) => sum + [GENERATION_BUDGET, HIGGSEDIT_BUDGET].filter((b) => approvedIn(record, b, month)).reduce((s, b) => s + usedBy(record, b), 0), 0);
 }
 
 // Her Gate on one budget of a Nível 2 Vídeo whose Plano she approved: a new total estimate,
@@ -121,7 +124,7 @@ function approve(found, budget, creditosEstimados, saldo) {
     // the one the other budget's stop holds open.
     if (current[budget.paradoEm]) {
       delete current[budget.paradoEm];
-      if (!current[otherBudget(budget).paradoEm]) current.gate = null;
+      if (!current[otherBudget(budget).paradoEm] && !current.custoParadoEm) current.gate = null;
     }
     current.gates = (current.gates ?? 0) + 1;
   });
@@ -131,7 +134,7 @@ function approve(found, budget, creditosEstimados, saldo) {
     projeto,
     video,
     creditosEstimados,
-    limite: limitFor(creditosEstimados),
+    limite: stopLimit(creditosEstimados, toCents),
     creditosGastos: data[budget.gastos],
     saldo,
     gates: data.gates,
@@ -149,7 +152,7 @@ export function aprovarCreditos(folder, projetoNome, videoNome, inputText) {
   const { input, problem } = readInput(inputText, ['saldo', 'creditosEstimados'], ['saldo']);
   const invalid = problem ?? balanceProblem(input);
   if (invalid) return { approved: false, reason: 'invalid-input', message: invalid };
-  const found = creditVideo(folder, projetoNome, videoNome);
+  const found = videoWithKit(folder, projetoNome, videoNome);
   if (found.refusal) return { approved: false, ...found.refusal };
   const plano = readJson(path.join(found.dir, PLANO));
   return approve(found, GENERATION_BUDGET, input.creditosEstimados ?? plano?.creditosEstimados, input.saldo);
@@ -175,7 +178,7 @@ export function aprovarHiggsedit(folder, projetoNome, videoNome, inputText) {
   }
   const invalid = balanceProblem(input) ?? trechoProblem(input.trecho);
   if (invalid) return { approved: false, reason: 'invalid-input', message: invalid };
-  const found = creditVideo(folder, projetoNome, videoNome);
+  const found = videoWithKit(folder, projetoNome, videoNome);
   if (found.refusal) return { approved: false, ...found.refusal };
   const pedido = input.pedido.trim();
   const out = approve(found, HIGGSEDIT_BUDGET, input.creditosEstimados, input.saldo);
@@ -207,7 +210,7 @@ function spend(found, budget, { arquivo, creditos, saldo }, { pasta, registro, e
   if (ledger.some((item) => item.arquivo === file)) return refuse('duplicate-file', { arquivo: file });
   const gastos = creditsOr0(record[budget.gastos]);
   const estimados = record[budget.estimados];
-  const limite = limitFor(estimados);
+  const limite = stopLimit(estimados, toCents);
   if (gastos + creditos > limite + 1e-9) {
     const { data, message } = updateVideoRecord(dir, (current) => {
       current.gate = 'aberto';
@@ -240,8 +243,6 @@ function spend(found, budget, { arquivo, creditos, saldo }, { pasta, registro, e
 // A prompt must forbid text in the image, in English or pt-BR ("no text", "sem texto"): every
 // word she sees is drawn at the montage, sharp and correct.
 const FORBIDS_TEXT = /\b(no text|sem texto)\b/i;
-// What a generation may be saved as: one image or clip, directly inside the Vídeo's `gerados/`.
-const GENERATED_FILE = /^[^/\\]+\.(png|jpe?g|webp|mp4|mov)$/i;
 const SPEND_FIELDS = ['arquivo', 'creditos', 'saldo', 'modelo', 'prompt'];
 
 // A file directly inside `pasta` that `extensions` accepts ("<pasta>/<name>.<ext>"); `what` names it.
@@ -268,7 +269,7 @@ export function gastarCreditos(folder, projetoNome, videoNome, inputText) {
   const { input, problem } = readInput(inputText, SPEND_FIELDS, SPEND_FIELDS);
   const invalid = problem ?? spendProblem(input) ?? generationProblem(input);
   if (invalid) return { authorized: false, reason: 'invalid-input', message: invalid };
-  const found = creditVideo(folder, projetoNome, videoNome);
+  const found = videoWithKit(folder, projetoNome, videoNome);
   if (found.refusal) return { authorized: false, ...found.refusal };
   return spend(found, GENERATION_BUDGET, input, {
     pasta: GERADOS,
@@ -287,7 +288,7 @@ export function gastarHiggsedit(folder, projetoNome, videoNome, inputText) {
   const invalid = problem ?? spendProblem(input)
     ?? fileProblem(input.arquivo, { pasta: HIGGSEDIT, extensions: MONTAGE_FILE, what: 'a video', example: `${HIGGSEDIT}/01_transicao_3d.mp4` });
   if (invalid) return { authorized: false, reason: 'invalid-input', message: invalid };
-  const found = creditVideo(folder, projetoNome, videoNome);
+  const found = videoWithKit(folder, projetoNome, videoNome);
   if (found.refusal) return { authorized: false, ...found.refusal };
   // Each run keeps the stretch of the request it was paid for, so every file keeps its place.
   const trecho = readJson(path.join(found.dir, ...HIGGSEDIT_PEDIDOS.split('/')))?.at(-1)?.trecho ?? null;

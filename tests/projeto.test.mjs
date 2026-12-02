@@ -61,6 +61,7 @@ test('novo-projeto creates the briefing, a Kit with the defaults and the assets 
   assert.deepEqual(state.errors, []);
   assert.deepEqual(state.projetos, [{
     id: 'Minha Empresa',
+    tipo: 'gravado',
     briefing: 'incompleto',
     kit: 'aguardando-aprovacao',
     caderno: { caminho: path.join(projetoDir(dir, 'Minha Empresa'), 'caderno.md'), existe: false },
@@ -245,7 +246,7 @@ test('an interrupted Projeto is completed: novo-projeto adds only the missing fi
   assert.deepEqual(run('estado', dir).out.nextStep, { action: 'concluir-projeto', projeto: 'Pessoal' });
 
   const { out } = run('novo-projeto', dir, 'Pessoal');
-  assert.deepEqual(out, { created: true, resumed: true, projeto: 'Pessoal', path: 'projetos/Pessoal' });
+  assert.deepEqual(out, { created: true, resumed: true, projeto: 'Pessoal', tipo: 'gravado', path: 'projetos/Pessoal' });
   assert.equal(fs.readFileSync(briefingFile, 'utf8'), '---\nnome: Pessoal\n---\n## Negócio\n\nReceitas de família.\n');
   assert.equal(readKit(dir, 'Pessoal').formato, '9:16');
   assert.deepEqual(run('estado', dir).out.nextStep, { action: 'aprovar-kit', projeto: 'Pessoal' });

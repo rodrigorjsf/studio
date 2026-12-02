@@ -1,7 +1,7 @@
 ---
 title: Brand kit per front
 type: concept
-updated: 2026-09-30
+updated: 2026-11-30
 sources: [../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md]
 ---
 
@@ -20,7 +20,7 @@ Related: [grilling-catalogue](grilling-catalogue.md).
 ## Built: Kit de marca schema and approval Gate (ticket #6)
 
 - As built, the Kit lives at `projetos/<projeto>/kit.json` with its assets in `projetos/<projeto>/kit/`. This supersedes the `marca/tokens.json` layout above, which ticket #3's layout contract (`plugin/estudio/scripts/lib/layout.mjs`) had already changed.
-- The schema is enforced in code by `plugin/estudio/scripts/lib/kit.mjs`. `estado` reports each bad field, for example `cores.destaque must be a color like "#1A2B3C"`. Asset paths must exist inside `kit/`. The field-by-field description the Entrevistador follows is `plugin/estudio/skills/novo-projeto/references/kit-schema.md`.
+- The schema is enforced in code by `plugin/estudio/scripts/lib/kit.mjs`. `estado` reports each bad field, for example `cores.destaque must be a color like "#1A2B3C"`. Asset paths must exist inside `kit/`. The field-by-field description the Entrevistador follows is `plugin/estudio/skills/novo-projeto/references/kit-schema.md`. Since 2026-12-01 the Kit refuses a palette where neither `primaria` nor `texto` reaches 3:1 contrast against `fundo` (titles on the background use `primaria`, or `texto` when `primaria` would vanish), and a `legendas.tamanho` under 40; sizes are px on the frame's short side at 1080 in every Formato, the same unit the Revisor de plataforma judges captions in, so the brand and platform Críticos no longer deadlock on 16:9 captions (`plugin/estudio/scripts/lib/kit.mjs`, `tests/editar-projeto.test.mjs`).
 - Defaults are written by `novo-projeto`: Formato `9:16` and `musica.politica: "no-app"` (she adds the music in the app).
 - Approval Gate: a valid Kit reads `aguardando-aprovacao` in `estado` until `aprovar-kit` stamps `aprovadoEm`, which refuses an invalid Kit. Only then is the Kit `ok` and the Projeto usable. Tests: `tests/projeto.test.mjs`.
 
@@ -46,3 +46,9 @@ After the Entrega the Diretor proposes at most three learnings from the Vídeo (
 ## Built: the Kit records the Projeto's platforms (ticket #41, spec #39)
 
 The Kit gained an optional `plataformas` field, a non-empty list without repeats of `reels`, `tiktok` and `shorts`, validated in `plugin/estudio/scripts/lib/kit.mjs`; a Kit without it reads as all three (`plataformasDoKit`). New Projetos get all three from `kit-padrao.json`. The Projeto Grilling asks it after the topic catalogue (`plugin/estudio/skills/novo-projeto/SKILL.md`) and `editar-kit` changes it, reporting the effective list as `plataformas`. Vídeos in progress keep their Kit as with any edit. Proof: `tests/plataformas.test.mjs`. The Social media persona that reads it is a later ticket of the same spec.
+
+## Built: the Narrado kind and the channel block of its Kit (ticket #53, spec #48)
+
+A Projeto is Gravado or Narrado (ADR 0010). The kind is `tipo` in the frontmatter of `projeto.md`, written by `novo-projeto "<folder>" "<projeto>" ["<tipo>"]`; a briefing without it reads as `gravado`, so no Estúdio is migrated, and `estado` reports `tipo` on each Projeto (`plugin/estudio/scripts/lib/tipo.mjs`, `estado.mjs`). A different kind on an existing Projeto is refused (`tipo-differs`), and `editar-kit` refuses to edit `tipo`.
+
+A Narrado Kit carries a validated `canal` block (`plugin/estudio/scripts/lib/kit.mjs`): niche, sub-niche, language (`pt-BR` default), cadence, the template measured from reference videos (filled by the Grilling's template step, ticket #59) and the voice (provider, voice name and style, filled by the Grilling's voice step through `escolher-voz`, ticket #57; the provider is one of `google-tts`, `azure-speech`, `elevenlabs`, `gemini`, and a voice is set together with its provider), visual recipe A/B/C with style and anchor images, the music folder (`musica/`, created by `novo-projeto`), cost ceilings in dollars per Vídeo and per month, and the Gemini second-opinion flag. A Gravado Kit must not have the block. `novo-projeto` also defaults a Narrado Kit to 16:9, deliverables `16:9` and `9:16`, `plataformas: ["shorts"]` and `musica.politica: "arquivo-dela"`. `aprovar-kit` and `editar-kit` refuse an empty niche or sub-niche; `editar-kit` merges `canal` field by field and Vídeos already started keep the Kit they began with. Field list: `plugin/estudio/skills/novo-projeto/references/kit-schema.md`. Proof: `tests/projeto-narrado.test.mjs`.

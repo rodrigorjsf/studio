@@ -23,6 +23,7 @@ flowchart TB
       C["scripts/estudio.mjs — deterministic CLI"]
       R["template/ — Remotion template"]
       H["hooks/ — session-start computer check"]
+      V["mcp/ — local services server, the only holder of service keys"]
     end
   end
   M --> pkg
@@ -32,7 +33,7 @@ flowchart TB
 
   classDef ship fill:#DCEBFF,stroke:#2A6FDB,color:#111
   classDef dev fill:#F2F2F2,stroke:#888,color:#111
-  class S,A,C,R,H ship
+  class S,A,C,R,H,V ship
   class M,T,W dev
 ```
 
@@ -52,16 +53,42 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 | What | Command |
 |---|---|
 | **Done-gate** (everything below that CI runs on every PR) | `node scripts/check.mjs` (`npm run check`): tests, typecheck, split layouts, plugin structure, wiki and raw integrity |
-| Full test suite | `node --test "tests/**/*.test.mjs"` (`npm test`; add `--test-concurrency=1` when the render tests contend) |
+| Full test suite | `node scripts/test-env.mjs run -- node --test --test-concurrency=1 "tests/**/*.test.mjs"` (see [Test environment](#test-environment); `npm test` runs it in parallel, where the render tests can time out on a small machine) |
 | Typecheck (TypeScript + split-layout guard) | `tsc --noEmit -p tsconfig.json && node scripts/check-split-layouts.mjs` (`npm run typecheck`); the split rule lives in the template's own guard, `plugin/estudio/template/scripts/guard.mjs`, which every Estúdio's `npm run typecheck` also runs (plus the brand-value check on `src/videos/`) |
 | Plugin structure check | `node scripts/check-plugin.mjs .` |
+| Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs tests/mcp-narrate-offline.test.mjs tests/mcp-generate-image.test.mjs tests/mcp-generate-thumbnails.test.mjs` |
 | Validate with Claude Code | `claude plugin validate --strict --json .` and `… plugin/estudio` |
 | Mirror the speech model on the GitHub Release (maintainer; publishing is outward, see the script header) | `sh scripts/espelhar-modelo.sh [--dry-run]` |
+| Mirror the offline voice on its GitHub Release (maintainer, once before the first release that offers it; publishing is outward, so `--dry-run` first) | `sh scripts/espelhar-voz.sh [--dry-run] [--force]` |
+| Mirror the second listener's model (Vosk) on its GitHub Release (maintainer, once before the first release that ships the `vosk` step; publishing is outward, so `--dry-run` first) | `sh scripts/espelhar-vosk.sh [--dry-run] [--force]` |
 | Wiki and raw integrity | `node scripts/check-wiki.mjs .`: every `raw/research/<topic>/` file listed in its README, every wiki page in `wiki/index.md`, no broken relative link |
 | Try the plugin as a user | see [Test as a user](#test-as-a-user) |
 
 Tests that need ffmpeg, Python, `node_modules` or the `claude` CLI skip with the reason when those
 are missing; the skip count is not a failure.
+
+## Test environment
+
+Tests that need ffmpeg, Python, the speech models, Vosk or the offline voice skip without a prepared
+plugin data folder. `scripts/test-env.mjs` (plain `node`) gives every checkout one:
+
+- `node scripts/test-env.mjs run -- <command>` runs the command. In a git worktree without
+  `node_modules` it first links the main checkout's `node_modules` (and the template's, when the main
+  checkout has it). When the shared folder is prepared it sets `ESTUDIO_DADOS` to it and
+  `ESTUDIO_MODELOS` to its `modelos/`; otherwise it runs the command unchanged after one line saying the
+  real-tool tests will skip and the command that prepares the folder.
+- `node scripts/test-env.mjs prepare` runs the plugin's own `instalar.sh` into the shared folder, once
+  per Preparação step (`node ffmpeg python ytdlp modelo vosk voz`), and marks it prepared only when every
+  step succeeded. It downloads about 2 GB; run it once per machine.
+- `node scripts/test-env.mjs folder` prints the shared folder and exits 0 only when it is prepared.
+
+The shared folder is `$XDG_CACHE_HOME/estudio/test-dados` (default `~/.cache/estudio/test-dados`);
+`ESTUDIO_TEST_DADOS` overrides it. `tests/test-env.test.mjs` covers the script with temporary repos and a
+stand-in installer.
+
+The Check commands of the `/run-spec` kit (`typecheck:`, `lint:`, `test:` and `max-parallel:`) are
+declared in [docs/agents/run-spec.md](agents/run-spec.md); its `test:` command runs the suite serially
+through this script.
 
 ## Test as a user
 
@@ -76,10 +103,42 @@ A usage test only means something when the plugin is really loaded and the sessi
 
 ## Test seams (spec #1, Testing Decisions)
 
-1. **The deterministic CLI** (`plugin/estudio/scripts/estudio.mjs`: `estado`, `qc`, `precorte`, `caderno`, `rascunho-issue`, `texto-do-post`, `revisar-texto` and
-   the Gate commands), driven with fixture Estúdio folders and synthetic ffmpeg clips.
+1. **The deterministic CLI** (`plugin/estudio/scripts/estudio.mjs`: `estado`, `qc`, `precorte`, `caderno`, `rascunho-issue`, `texto-do-post`, `revisar-texto`, `dissecar` / `concluir-dissecacao`, `escolher-voz`, `narracao` / `montar-narracao` / `alinhar-narracao` / `aprovar-narracao`, `novo-curto` / `montar-curto`, `ler-outliers`, `conferir-temas`, `escolher-tema`, `dossie`, `registrar-licenca` / `bloco-de-creditos`, `importar-musica` / `escolher-musica`, `mixar-audio` / `partes-do-render` / `juntar-render` and
+   the Gate commands), driven with fixture Estúdio folders and synthetic ffmpeg clips. `tests/dissecar.test.mjs` swaps only the network and the speech model: a stand-in `yt-dlp` copies a synthetic clip with known cuts, and a stand-in Python answers `transcrever.py` with known words; ffmpeg and the frame sampler run for real.
 2. **The Remotion template**: typecheck plus still renders that prove the Kit reaches the frame.
 3. **The plugin structure**: `scripts/check-plugin.mjs`, covered by `tests/plugin-structure.test.mjs`.
+4. **The local services server** (spec #48, ADR 0009): `plugin/estudio/mcp/server.mjs` started over stdio, with every
+   provider's base URL (`ESTUDIO_<SERVICE>_BASE_URL`) pointed at a local fake HTTP server, covered by
+   `tests/mcp-server.test.mjs`. It asserts the tools' results and that no key appears in any output. The narration tool's tests
+   (`tests/mcp-narrate.test.mjs`) share the session helpers in `tests/support/` and give each provider a fake endpoint
+   that speaks its wire contract (`tests/support/fake-voices.mjs`): a provider's request or response format changes in the
+   server and in its fake together. `tests/mcp-voice-bake-off.test.mjs` narrates one excerpt with several voices of several providers, as the Grilling's voice step does.
+   The offline voice (provider `piper`) is tested with a stand-in `piper` program in a temporary plugin data folder (`tests/support/offline-voice.mjs`, `tests/mcp-narrate-offline.test.mjs`); one test runs the real engine and skips with its reason unless `ESTUDIO_DADOS` holds a plugin data folder where `instalar.sh voz` ran.
+   `tests/mcp-generate-image.test.mjs` does the same for the image tool, with a fake Gemini endpoint (`tests/support/fake-images.mjs`), and `tests/mcp-generate-thumbnails.test.mjs` for the thumbnail tool against the same fake.
+   `tests/mcp-review-video.test.mjs` tests the second opinion against a fake Gemini Files and Interactions endpoint (`tests/support/fake-review.mjs`) and a stand-in `agy` program put first on the server's `PATH` (`standInAgy`, `withoutAgy`): every session of that file and of `tests/segunda-opiniao.test.mjs` sets its own `PATH`, so a signed-in Antigravity CLI on the maintainer's machine never runs inside them. One test runs the real `agy` on the pilot render of a verify-estudio run and skips with its reason when `agy` is not signed in or the render is absent; it takes about five minutes.
+   `tests/mcp-narrate-stretch.test.mjs` narrates a Vídeo's stretches through the server and the CLI together and re-narrates one against a fake provider.
+
+A Narrado Vídeo's script and sources are two files of its folder: `roteiro.md` and `dossie.json` (the Dossiê de fontes; its fields are in the
+[novo-video skill](../plugin/estudio/skills/novo-video/SKILL.md)). `estudio.mjs dossie` checks them, `aprovar-roteiro` moves the Vídeo from Roteiro to Narração,
+and `tests/dossie.test.mjs` drives both with fixture Estúdio folders.
+
+A Narrado Vídeo's Narração is four commands over the `narracao/` folder of its Vídeo folder: `narracao` cuts the approved script into stretches of at most 700 characters (`trecho-001.wav`, `trecho-002.wav`…, one per stretch, written by the server's `narrate`), `montar-narracao` joins them into `narracao.wav` and writes `trechos.json` (each stretch's start, end, text and file fingerprint), `alinhar-narracao` has `transcrever.py` hear the joined file and match it to the script word by word (`alinhamento.json`, `fala/`), and `aprovar-narracao` locks it: it writes `transcricao/palavras.json` and `narracao.json` and moves the Vídeo to Planejamento. Replacing a stretch is narrating its file again and joining again; after the lock every one of them refuses with `narracao-locked`, and the server's `narrate` refuses the folder with `locked`. `tests/narracao.test.mjs` drives the four as processes with a stand-in Python that answers `transcrever.py` with known words.
+
+A Narrado Vídeo is built on its Narração, and its picture is rendered in parts. `plano` checks its shot list against the locked Narração (`plano-narrado.mjs`: every shot on a word of it, the shots end to end from 0 to its last second, the template's shots per minute, archive first and AI second), `mixar-audio` pre-mixes the Narração and the music bed into `construcao/audio.wav` at the Kit's target loudness, `partes-do-render` plans the muted parts the template's `NarradoLongo` composition is rendered in (9000 frames each, or `quadrosPorParte`) and refuses a shot with no file or no record in the Registro de licenças, and `juntar-render` joins the parts with `-c copy`, muxes the mixed audio and deletes the result when a frame is off the 30 fps clock or the audio is more than a frame from the picture. `qc` and `entregar` hold a Narrado render against the Narração and the Kit target instead of a Master. `tests/plano-narrado.test.mjs`, `tests/audio-narrado.test.mjs` and `tests/qc-narrado.test.mjs` drive the commands with fixture Estúdios and synthetic ffmpeg files; `tests/narrado-composicao.test.mjs` renders stills of `NarradoLongo` and `tests/render-narrado.test.mjs` renders real chunks, joins them and measures the boundary with ffmpeg as a second instrument (they skip without `node_modules` or ffmpeg, as the other render tests do).
+
+A Narrado topic's three Shorts are Vídeos of their own that name the long one (`videoLongo` in `video.md`, shown by `estado` and `historico`). `novo-curto "<projeto>" "<vídeo longo>" "<curto>" '{"inicio": {"indice", "palavra"}, "fim": {"indice", "palavra"}, "gancho"?}'` (`plugin/estudio/scripts/lib/curto.mjs`) is for a long Vídeo whose Narração is locked and intact: it cuts the stretch from the locked audio (10 ms fades, the cut half way into the silence before and after the words, at most 0.15 s), times its words from 0 (the first word opens the Short), writes the Short's own `narracao/narracao.wav`, `narracao/narracao.json` (the lock) and `transcricao/palavras.json`, keeps the stretch and the long Narração's fingerprint in `narracao/curto.json`, copies the Kit the long Vídeo follows into the Short's `kit.json`, copies the files of the long Plano's shots over the stretch into the Short's folder (adding the Short as a placement of their licence entries), and starts the Short at `Planejamento`, so `plano`, `mixar-audio`, `partes-do-render`, `qc`, `prova` and `entregar` read it as they read any Narrado Vídeo. It refuses a stretch outside the Narração, a stretch that makes a Short shorter than 45 s or longer than 60 s, a long Narração not locked or changed, a Short of a Short, a fourth Short (an `Arquivado` one frees its place) and a hook line (`gancho`) that looks factual without restating a claim of the long Dossiê. With a `gancho` the Short waits at `Planejamento` for its extra narrated line (`narracao/gancho.wav`, written by the server's `narrate`); `montar-curto` has the speech model align the line, joins it before the stretch, checks 45 to 60 s and locks. `partes-do-render` renders a Short with the `NarradoCurto` composition (1080 by 1920; text inside the Área livre, a card's title shrunk to fit it and kept clear of the captions). `tests/curto.test.mjs` drives both commands with fixture Estúdios and a stand-in Python, `tests/curto-render.test.mjs` plans and renders a chunk of a Short, `tests/narrado-curto-composicao.test.mjs` renders stills of `NarradoCurto` and measures where the text lands, and `tests/prova-curto.test.mjs` proves vertical renders of a Short with one known flaw each.
+
+A Narrado Vídeo's Ideia stage is three commands: `ler-outliers` reads the vidIQ data she pasted (or the rows the Diretor read off her Print) from a file and refuses malformed rows, `conferir-temas` flags topics the channel history already covers, and `escolher-tema` is the topic Gate that moves the Vídeo from Ideia to Pesquisa. `tests/ideia.test.mjs` drives all three as processes; the brainstorm itself is in the [novo-video skill](../plugin/estudio/skills/novo-video/SKILL.md).
+
+A Narrado Projeto's third-party assets are recorded in `licencas.json` (the Registro de licenças) by `registrar-licenca` and `importar-musica`, which refuse a licence that forbids commercial use or lets an asset only be linked; `bloco-de-creditos` generates a Vídeo's credits block and `escolher-musica` picks a track of the Projeto's music folder by mood. `plugin/estudio/fontes-de-midia.json` holds the free-licence sources, their search order and the music search link; `tests/licencas.test.mjs` drives the commands with fixture Estúdio folders.
+
+A long Narrado Vídeo is delivered with its Folha de publicação: `folha-de-publicacao` writes `entrega/folha-de-publicacao.md` (three titles; the description with the summary, the Dossiê's sources, the credits block and the chapters placed by the locked Narração's word timings; the three thumbnails; the "AI use" reminder) and refuses a claim with no complete source or an asset with no credit; `miniatura` fits a generated image or a treated archive photograph to `entrega/miniatura-<N>.jpg` (1280 by 720, under 2 MB), and the server's `generate_thumbnails` draws up to three text-free variants. `entregar` refuses such a Vídeo with no current sheet (`no-folha`, `stale-folha`) or while a Short that names it in `videoLongo` is not yet delivered (`shorts-not-ready`), and its answer carries the sheet, the thumbnails and each Short with its files and its Texto do post. `tests/folha-de-publicacao.test.mjs`, `tests/miniatura.test.mjs` and `tests/entrega-narrado.test.mjs` drive them with fixture Estúdios (the last two need ffmpeg).
+
+A Narrado Vídeo's money is counted in dollars, apart from the Higgsfield credits: `aprovar-custo` records her approval of the Plano's `custoEstimado`, `gastar-custo` clears and records each payment in the Vídeo's `custo.json`
+and stops ~20% over the estimate or at the Kit's ceilings, and `custo` reports the Projeto's month. They share the stop margin and the input checks with the credit commands in `plugin/estudio/scripts/lib/creditos.mjs`;
+the dated price table is `plugin/estudio/mcp/prices.mjs`, whose staleness (`lib/precos.mjs`) `estado` and `custo` report. `tests/custo.test.mjs` drives all of it with fixture Estúdio folders.
+
+A render is proved before it is called ready: `estudio.mjs prova` writes the Pacote de provas beside the render (`prova/<render>/pacote.json`, its frames and contact sheet) and `abrir-revisao` and `entregar` refuse a render with no current, passing Pacote. `tests/prova.test.mjs` runs it on renders with one known flaw each (silent track, skipped speech, clipping, a missing scene, a long silence) and stands in only for the speech model with a fake `python`; `tests/prova-narrado.test.mjs` does the same for a Narrado Vídeo (a sentence skipped from the approved script, a shot shown as another shot's still, a shot lost to black, an insert late or early against its word, a voice late against the Narração) and stands in for both recognizers, the speech model (`transcrever.py`) and Vosk (`transcrever-vosk.py`, the second instrument of the sync check); the gate tests of `tests/revisao.test.mjs`, `tests/qc-interno.test.mjs` and `tests/entrega.test.mjs` make a Pacote with the real command and no tools, which leaves every check inconclusive. A Narrado Kit can turn on a second opinion that joins the Pacote: the services server's `review_video` tool has Gemini watch the whole MP4 (`tests/mcp-review-video.test.mjs` runs it against a fake Gemini endpoint), and `estudio.mjs segunda-opiniao` records a Claude Crítico's verdict when there is no key (`tests/segunda-opiniao.test.mjs`).
 
 A good test drives one of these public entry points and asserts only on observable output (JSON,
 files, exit codes), never on prompt wording.
@@ -91,11 +150,13 @@ files, exit codes), never on prompt wording.
   `green`, `yellow`, `purple`, `orange`, `pink`, `cyan`). Colors group the Esteira stages: cyan
   ingest and Pré-corte, purple Plano and Quadros de estilo, blue the Remotion build, orange the two
   personas that spend Higgsfield credits, green render and Entrega, and one warm color per Crítico
-  (red QC técnico, yellow Guardião da marca, pink Revisor de plataforma), because the three run side
-  by side. The package must ship the Social media (`agents/social-media.md`).
+  (red QC técnico, yellow Guardião da marca, pink Revisor de plataforma, orange Verificador de fatos), because the three
+  version Críticos run side by side. The Verificador judges the script before any credit is spent, so it shares orange with
+  the two credit spenders without ever running beside them. The package must ship the Social media (`agents/social-media.md`).
 - **Skills** (`plugin/estudio/skills/*/SKILL.md`) pin the same way: `model: claude-opus-5-5` and
   `effort: medium`, the spec's setting for the Diretor and the Entrevistador on the main thread.
-- **Críticos** (`qc-tecnico`, `guardiao-da-marca`, `revisor-de-plataforma`) hold no editing tool.
+- **Críticos** (`qc-tecnico`, `guardiao-da-marca`, `revisor-de-plataforma`, `verificador-de-fatos`) hold no editing tool, and no two of them share a color. The package must ship the Verificador de fatos
+  (`agents/verificador-de-fatos.md`).
 - **Self-contained package**: every relative link resolves inside `plugin/estudio/`; skills call
   scripts through `${CLAUDE_PLUGIN_ROOT}`.
 - **Notion is read-only**: only `notion-fetch`, no Notion server, no persona with a Notion tool.
@@ -103,12 +164,19 @@ files, exit codes), never on prompt wording.
 - **No upstream leftovers**: the package never names the upstream `edicoes/`, `guias/` or
   `tools/*.py` paths, `npm run instalar`, or a `ticket #N` marker. It describes the plugin, not
   the repo it was forked from.
+- **Delivery render without `--crf`**: no text file of the package passes `--crf` to a render, because it silently disables hardware encoding on a Mac; instructions set `--hardware-acceleration=if-possible --video-bitrate=8M`, and prose names the option as "CRF" without the dashes.
+- **Remotion attribution and version**: the `description` of `plugin/estudio/template/package.json` says "Built with Remotion" and links https://www.remotion.dev/docs/license/pricing; its Remotion packages and the repo's own share one exact version, 4.0.540 or later (`tests/remotion-pin.test.mjs`). An Estúdio scaffolded before that version keeps its old pins, because `criar` never overwrites her files: `verificar` reports it `outdated`, and the Preparação's `remotion` step (`scripts/alinhar-remotion.mjs`, then `npm install`) updates them (`tests/preparar.test.mjs`).
 - **Preparação host list**: every literal https host in `scripts/instalar.sh`, `scripts/instalar.ps1`
-  and the `vendor.json` file URLs is in `plugin/estudio/hosts.json`, and no Hugging Face host is.
-  The Diretor hands that list to the Criadora when a download is blocked by her cloud workspace.
+  and the `vendor.json` file URLs is in `plugin/estudio/hosts.json`, and no Hugging Face host is: the speech model, the offline voice and the second listener's model are mirrored on this repository's GitHub Releases, and the engine and package hosts (`pypi.org`, `files.pythonhosted.org`) carry a measurement from installing `piper-tts` and `vosk` (`tests/plugin-structure.test.mjs`).
+  The Diretor hands that list to the Criadora when a download is blocked by her cloud workspace. The hosts yt-dlp reaches to download a reference video (`www.youtube.com`, `*.googlevideo.com`) are not literal in the installers: they are listed by hand, each measured with a logging proxy (`tests/plugin-structure.test.mjs`). Every host of `fontes-de-midia.json` (the media sources and the music search page) is in the list too, each probed with a descriptive User-Agent, and the structure check rejects one the list lacks.
 - **Platform reference provenance**: the file must exist, and every rule of `skills/estudio/references/platform-rules.md`
   (a top-level bullet) carries a source label (`[official]`, `[study]` or `[marketing]`), a
   `sourced: YYYY-MM-DD` date and an https URL, and the file links nothing outside the package.
+- **Local services server** (`plugin/estudio/mcp/`, ADR 0009): the manifest declares sensitive `userConfig` keys and
+  the server that runs a file of `mcp/`; each key reaches the server through its `env` only, never its command line; a
+  `userConfig` option named like a key (`*_key`, `*_token`, `*_secret`, `*_password`) must be `sensitive`; no key id or
+  environment variable name appears in any text file outside `mcp/` and the manifest; every literal host in `mcp/`
+  (a templated one such as Azure's regional host as `*.host`) is in `hosts.json`.
 - Size cap: 5,000 files and 200 MB.
 
 ## Quarterly refresh of the platform reference
@@ -128,6 +196,21 @@ drift too far, but the refresh itself is yours.
    `[marketing]`.
 3. Run `node scripts/check-plugin.mjs .` (it rejects a rule missing its label, date or URL) and the
    full test suite, then bump the plugin version and push.
+
+## Refreshing the price table
+
+The cost ledger prices every voice and image from `plugin/estudio/mcp/prices.mjs`: bundled, dated by
+`PRICE_DATE`, never looked up live. `estudio.mjs estado` (`tabelaDePrecos`) and every cost command
+(`precos`) report `desatualizada: true` once that date is more than 3 months old, so the Criadora is
+told that every estimate is approximate, but the refresh itself is yours.
+
+1. Re-check each list price on its provider's pricing page: Chirp 3 HD, Azure Speech (neural and
+   HD), the ElevenLabs API, Gemini text-to-speech (its rate doubles on 2027-01-01, already in the
+   table) and the Gemini image sizes.
+2. Change the rate in `prices.mjs`, move `PRICE_DATE` to the day you re-checked, and change the
+   prices that `tests/mcp-narrate.test.mjs`, `tests/mcp-generate-image.test.mjs` and `tests/mcp-generate-thumbnails.test.mjs` assert.
+3. Run those tests and `tests/custo.test.mjs`, then `node scripts/check.mjs`, then bump the plugin
+   version and push.
 
 ## Language
 

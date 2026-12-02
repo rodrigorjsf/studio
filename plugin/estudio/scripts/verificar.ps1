@@ -22,16 +22,21 @@ $tools = [ordered]@{
   ffmpeg = FindFfmpeg
   ffprobe = FindFfprobe
   python = FindPython
+  ytdlp = FindYtdlp
 }
 $model = ModelState
+$vosk = if ((FindVosk) -and (VoskModelState) -eq 'ok') { 'ok' } else { 'missing' }
 $remotion = RemotionState $Estudio
+$speechGpu = SpeechGpuState
 $missing = New-Object System.Collections.Generic.List[string]
-foreach ($name in $tools.Keys) { if (-not $tools[$name]) { $missing.Add($name) } }
+foreach ($name in $tools.Keys) { if (-not $tools[$name]) { $missing.Add($(if ($name -eq 'ytdlp') { 'yt-dlp' } else { $name })) } }
 if ($model -eq 'missing') { $missing.Add('speech-model') }
-if ($remotion -eq 'missing') { $missing.Add('remotion') }
+if ($tools.python -and $speechGpu -eq 'missing') { $missing.Add('speech-gpu') }
+if ($vosk -eq 'missing') { $missing.Add('vosk') }
+if ($remotion -in @('missing', 'outdated')) { $missing.Add('remotion') }
 
 if ($Json) {
-  [ordered]@{ os = 'windows'; missing = [string[]]$missing.ToArray(); tools = $tools; remotion = $remotion } |
+  [ordered]@{ os = 'windows'; missing = [string[]]$missing.ToArray(); tools = $tools; remotion = $remotion; speechGpu = $speechGpu } |
     ConvertTo-Json -Compress -Depth 3
 } elseif ($missing.Count -gt 0) {
   "Estúdio setup check (nothing was installed): missing $($missing -join ' '). Before editing, the estudio skill asks the Criadora its one preparation question; never install anything without her yes."

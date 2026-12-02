@@ -45,9 +45,9 @@ With `<texto>` there is nothing to look at: skip to "A Texto do post" below.
 |---|---|
 | `area-livre` | in a vertical 9:16 frame (1080×1920), any text or caption reaches the top 250 px (13% of the height) or the bottom 420 px (22%), where the apps draw their buttons, caption and handle; in 16:9 or 1:1, text touches the outer 5% of the frame |
 | `gancho` | nothing on screen in the first 3 seconds gives the viewer a reason to stay: no text, motion or visual change beyond her talking, or the hook the Plano promised is missing or comes later |
-| `legenda-legivel` | a caption cannot be read on a phone: smaller than about 40 px at 1080 px width, low contrast with what is behind it, more than about 5 words on screen at once, or on screen for less than about 0.3 s per word |
+| `legenda-legivel` | a caption cannot be read on a phone: smaller than 40 px on the frame's short side scaled to 1080 px (the Kit's own unit: the height of a 1920×1080 frame, the width of a 1080×1920 one), low contrast with what is behind it, more than about 5 words on screen at once, or on screen for less than about 0.3 s per word |
 
-On Quadros de estilo (stills, no motion) skip `gancho` unless a Quadro shows the opening. Captions off in the Kit (`legendas.ativas: false`) are not a rejection; other text still must be readable. A frame where you cannot tell (mid-transition) is not a rejection.
+The Kit refuses a `legendas.tamanho` under 40, so a caption drawn at the Kit's size is never a `legenda-legivel` rejection for its size: size rejections are for captions drawn smaller than the Kit says, which the Guardião da marca rejects too. On Quadros de estilo (stills, no motion) skip `gancho` unless a Quadro shows the opening. Captions off in the Kit (`legendas.ativas: false`) are not a rejection; other text still must be readable. A frame where you cannot tell (mid-transition) is not a rejection.
 
 ## A Plano, before it reaches her
 

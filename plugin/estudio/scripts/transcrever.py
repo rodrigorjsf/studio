@@ -26,7 +26,9 @@ import sys
 sys.dont_write_bytecode = True  # never leave __pycache__ inside the installed plugin
 
 import argparse
+import importlib.util
 import json
+import os
 from pathlib import Path
 
 DEFAULT_MODEL = "large-v3-turbo"
@@ -38,6 +40,7 @@ REQUIRED_MODEL_FILES = ("model.bin", "config.json", "tokenizer.json")
 VOCABULARY_FILES = ("vocabulary.json", "vocabulary.txt")  # either spelling, depending on the model
 # The graphics card when there is one, the processor otherwise.
 DEVICES = [("cuda", "float16"), ("cpu", "int8")]
+NVIDIA_LIBRARY_PACKAGES = ("nvidia.cublas", "nvidia.cudnn")
 
 
 def mmss(t: float) -> str:
@@ -57,7 +60,43 @@ def model_prepared(folder: Path) -> bool:
             and any((folder / name).is_file() for name in VOCABULARY_FILES))
 
 
+def nvidia_library_folders() -> list[Path]:
+    folders = []
+    for package in NVIDIA_LIBRARY_PACKAGES:
+        try:
+            spec = importlib.util.find_spec(package)
+        except ModuleNotFoundError:
+            continue
+        locations = spec.submodule_search_locations if spec else None
+        for root in locations or []:
+            folders += [Path(root) / sub for sub in ("lib", "bin") if (Path(root) / sub).is_dir()]
+    return folders
+
+
+def load_nvidia_libraries() -> None:
+    folders = nvidia_library_folders()
+    if os.name == "nt":
+        for folder in folders:
+            os.add_dll_directory(str(folder))
+        os.environ["PATH"] = os.pathsep.join([*map(str, folders), os.environ.get("PATH", "")])
+        return
+    import ctypes
+
+    pending = sorted(library for folder in folders for library in folder.glob("lib*.so*"))
+    while pending:
+        unresolved = []
+        for library in pending:
+            try:
+                ctypes.CDLL(str(library), mode=ctypes.RTLD_GLOBAL)
+            except OSError:
+                unresolved.append(library)
+        if len(unresolved) == len(pending):
+            return
+        pending = unresolved
+
+
 def transcribe(video: Path, language: str, folder: Path, prompt: str | None):
+    load_nvidia_libraries()
     from faster_whisper import WhisperModel  # imported here: a usage error needs no model
 
     errors = []

@@ -28,23 +28,29 @@ You can use Claude in three ways. All of them run the plugin:
 
 ## 2. Prepare the computer (the plugin's installer)
 
-She installs the plugin from the `studio` marketplace; she never clones a repository, opens a terminal or uses a package manager. The programs and the speech model it needs come from its own no-admin installer, the **Preparação**. The `estudio` skill runs it only after the Criadora answers "sim" to one question, "Posso preparar seu computador para editar vídeos? (~2 GB, ~15 min, grátis)"; see *The preparation question* in the skill. **Every download the studio needs happens here, once.** Nothing is downloaded in the middle of an edit, and transcribing a video afterwards needs no internet.
+She installs the plugin from the `studio` marketplace; she never clones a repository, opens a terminal or uses a package manager. The programs and the speech model it needs come from its own no-admin installer, the **Preparação**. The `estudio` skill runs it only after the Criadora answers "sim" to one question, "Posso preparar seu computador para editar vídeos? (~2 GB, ~15 min, grátis)"; see *The preparation question* in the skill. **Every download the studio needs happens here, once**, with one exception: the reference videos she pastes for a Narrado Projeto's template, which yt-dlp downloads to a temporary folder when she pastes them and the studio deletes as soon as they are measured. Nothing else is downloaded in the middle of an edit, and transcribing a video afterwards needs no internet.
 
 | What | Where it goes | Size (download) |
 |---|---|---|
 | Portable Node (official build, pinned version) | plugin data folder, `runtime/node/` | ~30–50 MB |
 | Static ffmpeg + ffprobe | plugin data folder, `runtime/ffmpeg/` | ~30–200 MB, by system |
 | Python through `uv`, with faster-whisper in its own environment | plugin data folder, `runtime/uv/`, `runtime/uv-python/`, `runtime/python/` | ~150 MB |
+| yt-dlp (pinned version), in the same environment: it downloads, for a moment, only the reference videos she pastes when a Narrado Projeto's template is measured | plugin data folder, `runtime/python/` | ~20 MB |
 | The speech model (`large-v3-turbo`, five files, each checked against its sha256) | plugin data folder, `modelos/large-v3-turbo/` | ~1.6 GB |
+| The second listener, for the Prova of a Narrado Vídeo (`vosk`, pinned, in the same environment, and its Portuguese model, fourteen files each checked against its sha256) | plugin data folder, `runtime/python/` and `modelos/vosk-model-small-pt-0.3/` | ~40 MB |
 | Remotion dependencies (`npm install` of the Estúdio's `package.json`) | the Estúdio folder, `node_modules/` | ~250 MB |
+| Optional, only when a Narrado Projeto has no key: the offline voice (Piper engine pinned in the same environment, and the voice `pt_BR-cadu-medium` with its `MODEL_CARD`, each file checked against its sha256) | plugin data folder, `runtime/python/` and `modelos/voz/` | ~100 MB |
 
-About **2 GB in all**, the figure the preparation question states. The model comes from a GitHub Release of the plugin's own repository (see *the speech model* below), so no other website is involved.
+About **2 GB in all**, the figure the preparation question states (the offline voice is not in it: the Projeto Grilling offers it, and runs `instalar.sh voz`, only when she has no key). The model comes from a GitHub Release of the plugin's own repository (see *the speech model* below), so no other website is involved.
 
 - Nothing needs an admin password or opens a system window: every file lands in a folder she owns, and download caches stay in the plugin data folder too.
 - Claude Code deletes the plugin data folder when the plugin is uninstalled, so the runtimes leave with it. `node_modules/` is part of her Estúdio folder, like her videos, and stays.
 - Every step is safe to repeat: a program that already works — the studio's own or one already on the computer — is not downloaded again.
-- The programs the studio downloads are **not** on the computer's PATH. Run them by the full path the computer check prints (`tools.node`, `tools.ffmpeg`, `tools.ffprobe`, `tools.python`).
+- The programs the studio downloads are **not** on the computer's PATH. Run them by the full path the computer check prints (`tools.node`, `tools.ffmpeg`, `tools.ffprobe`, `tools.python`, `tools.ytdlp`).
 - **The speech model.** `instalar.sh modelo` (Windows: `instalar.ps1 -Step modelo`) reads the file list from the plugin's `vendor.json` (source `speech-model`), downloads each file, checks its sha256, and deletes and reports any file that fails. A file that is already there and verified is skipped, so a re-run downloads nothing and an interrupted run resumes with the missing files. The computer check reports `speech-model` in `missing` when any file is absent; it never downloads.
+- **The second listener.** `instalar.sh vosk` (Windows: `instalar.ps1 -Step vosk`) is part of `tudo` and is in `missing` as `vosk` when the `vosk` package is absent from the Python of `tools.python` or any file of its model is absent. It makes the private Python first (with faster-whisper) when `python` was not there, installs the pinned `vosk` into it, then downloads the model's fourteen files listed in `vendor.json` (source `local-listener`) from this repository's GitHub Release into `modelos/vosk-model-small-pt-0.3/` (the `ivector/` files go into their folder), with the same sha256 check, resume and no-op re-run as the speech model. Without it the sync check of the Prova answers inconclusive on every Narrado Vídeo.
+- **The offline voice.** `instalar.sh voz` (Windows: `instalar.ps1 -Step voz`) is not part of `tudo` and is never in `missing`. It installs the pinned `piper-tts` (GPL-3 code, fetched and run only as a separate process) into the private Python, then downloads the three files of the voice listed in `vendor.json` (source `local-voice`) from this repository's GitHub Release, with the same sha256 check, resume and no-op re-run as the speech model. The services server's `narrate` tool then offers provider `piper`.
+- **The NVIDIA graphics card.** On a computer where `nvidia-smi` answers, `instalar.sh python` (Windows: `instalar.ps1 -Step python`, and `tudo` on both) also installs the pinned `nvidia-cublas-cu12` 12.9.2.10, `nvidia-cudnn-cu12` 9.28.1.4 and `nvidia-cuda-nvrtc-cu12` 12.9.86 (about 1.3 GB, from PyPI, under the NVIDIA licence: see `THIRD_PARTY.md` section 7) into the private Python, and `transcrever.py` loads them, so the speech model runs on the card (`dispositivo: "cuda"` in its summary) instead of the processor. A computer without an NVIDIA card never downloads them. The computer check reports `speech-gpu` in `missing` while the card is there and the libraries are not. If they cannot be installed, or the card still fails to open, the transcription runs on the processor as before. macOS has no NVIDIA card and is not affected.
 - **If the model is missing when a transcription starts,** `transcrever.py` stops with exit 3 and writes nothing: it never downloads. Offer the Preparação again (it fetches only what is missing).
 - Nothing else is installed: no other plugin, marketplace or skill. What the studio needs from third-party skills ships inside the plugin (section 3).
 
@@ -63,7 +69,7 @@ When it fails, tell her in plain pt-BR, in **one message with the whole list** (
 
 **On a Team or Enterprise plan only an admin can change this list**, in **Admin settings → Capabilities**. Tell her she cannot see the setting herself, and give her the message to send: the admin adds the hosts from the list, in the same place. Then wait; do not try workarounds.
 
-The list has no Hugging Face host: the speech model comes from this repository's own GitHub Release (see *the speech model* above), so transcribing never needs one. If a session asks her to allow a Hugging Face address, something in the plugin is wrong; do not ask her to add it.
+The list has no Hugging Face host: the speech model and the offline voice come from this repository's own GitHub Releases (see *the speech model* above), so transcribing never needs one. If a session asks her to allow a Hugging Face address, something in the plugin is wrong; do not ask her to add it.
 
 ## 3. What ships inside the plugin
 

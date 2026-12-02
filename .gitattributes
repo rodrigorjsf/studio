@@ -1,6 +1,7 @@
 * text=auto
 *.jpg binary
 *.sh text eol=lf
+.claude/skills/*/bin/* text eol=lf
 
 # Vendored third-party files: byte-exact, their sha256 is pinned in plugin/estudio/vendor.json.
 plugin/estudio/scripts/frames/** -text

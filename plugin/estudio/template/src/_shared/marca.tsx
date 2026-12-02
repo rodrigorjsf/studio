@@ -53,7 +53,24 @@ export const useKitEntrance = (kit: Kit, inicio: number) => {
 export type Word = {texto: string; inicio: number};
 
 // Where each caption position sits, as a fraction of the frame height.
-const CAPTION_POSITION = {superior: {top: '14%'}, centro: {top: '50%', transform: 'translateY(-50%)'}, inferior: {bottom: '22%'}} as const;
+const CAPTION_EDGE = {superior: 14, inferior: 22};
+const CAPTION_POSITION = {
+  superior: {top: `${CAPTION_EDGE.superior}%`}, centro: {top: '50%', transform: 'translateY(-50%)'}, inferior: {bottom: `${CAPTION_EDGE.inferior}%`},
+} as const;
+const CAPTION_LINE_HEIGHT = 1.2;
+const CAPTION_RESERVED_LINES = 2;
+
+export const captionBand = (kit: Kit, width: number, height: number): {from: number; to: number} | null => {
+  const {legendas} = kit;
+  if (!legendas.ativas || legendas.posicao === 'centro') return null;
+  const reserved = scaleToFrame(legendas.tamanho, width, height) * CAPTION_LINE_HEIGHT * CAPTION_RESERVED_LINES;
+  if (legendas.posicao === 'superior') {
+    const from = (height * CAPTION_EDGE.superior) / 100;
+    return {from, to: from + reserved};
+  }
+  const to = height - (height * CAPTION_EDGE.inferior) / 100;
+  return {from: to - reserved, to};
+};
 
 // The Projeto's caption style: groups of `palavrasPorVez` words. With the style
 // "palavra-destacada" (the default) the word being spoken takes the highlight color; any
@@ -80,7 +97,7 @@ export const KitCaptions: React.FC<{kit: Kit; palavras: Word[]}> = ({kit, palavr
           fontSize: scaleToFrame(legendas.tamanho, width, height),
           color: legendas.cor,
           textTransform: legendas.caixaAlta ? 'uppercase' : 'none',
-          lineHeight: 1.2,
+          lineHeight: CAPTION_LINE_HEIGHT,
         }}
       >
         {grupo.map((palavra, i) => (

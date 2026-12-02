@@ -89,6 +89,24 @@ Higgsedit, Higgsfield's own cloud editor, is **not** used to assemble the edit, 
 - **Each paid run.** The **Montador Higgsedit** (the `montador-higgsedit` agent) clears every run with `gastar-higgsedit` (the file in `higgsedit/`, the quoted cost, the balance): the same ~20% stop as the generated imagery, on its own estimate (`over-limit`; only a new `aprovar-higgsedit` lifts it). The results go into the Vídeo's `higgsedit/` folder; `pedidos.json` keeps each request she approved and `higgsedit.json` each paid run.
 - **The same Críticos and rules.** Her Master stays one continuous layer with her audio once; triggers come from word timing; her face stays free. A stretch is placed over her Master in the Remotion edit with `<Gerado>` (muted); the whole Vídeo's render goes into the version folder. Either way the version passes the QC técnico (`qc`), the other Críticos and her review, and the Entrega's `entregar`, like any version.
 
+### Gemini images and the cost in dollars (Narrado Vídeos)
+
+A Narrado Vídeo has no Higgsfield credits to spend: its Nível 2 images come from the Gemini API, drawn by the studio's local server (`generate_image`, held key, price in the answer), and are paid in dollars from the Google Cloud credit her plan gives. The flow is the credit flow of section 3 with dollars in place of credits: an estimate, her approval, a clearance before each payment, a stop at ~20% over.
+
+- **The estimate.** The Plano's `custoEstimado` is `{voz, imagens, clipes, revisao}` in dollars, priced from the studio's dated price table (the `imageSize` entry of the `generate_image` tool lists the image prices with their date). `estudio.mjs custo "." "<projeto>"` reports the table's date in `precos`; when it is over three months old, `precos.aviso` says every estimate is approximate, and the Diretor tells her before she approves. `estado` reports the same table as `tabelaDePrecos`.
+- **Her Gate.** `aprovar-custo "." "<projeto>" "<nome do vídeo>" ['<json>']` records her approval of the estimate (the Plano's, or `{"custoEstimado": {...}}` after a stop), with the limit 20% over it, and counts the Gate. It refuses, changing nothing: `over-budget` (the Kit's `canal.custo`: `porVideo`, and `porMes` counting the month's spending and approvals of the Projeto's other Vídeos), `plano-not-approved`, `no-estimate`, `not-nivel-2` (images or clips are only for Nível 2; a cost of voice and review alone needs no Nível), `below-spent` (a new estimate is never below what was already spent), `finished`, `invalid-input`. Autonomia never approves it.
+- **Each payment.** `gastar-custo "." "<projeto>" "<nome do vídeo>" '{"categoria": "voz|imagem|clipe|revisao", "servico", "usd", "arquivo"?, "descricao"?}'` clears and records it in the Vídeo's `custo.json` ledger and in `custoGasto`. An image or clip names its file in `gerados/` and is refused when the file was already paid for (`duplicate-file`). The voice is paid before the Plano, because the Narração comes first, and a re-narration is still paid while her Narração Gate is open; an image or clip needs her cost Gate. Past the limit it refuses with `over-limit`, **stops the work** and opens her Gate (`custoParadoEm`): nothing more is paid until a new `aprovar-custo` with a larger `custoEstimado` (`awaiting-approval`). The Kit's ceilings stop it too, without a Gate (`over-video-ceiling`, `over-monthly-ceiling`).
+- **The report.** `custo "." "<projeto>"` gives, for the month, each Vídeo's estimate and actual cost by category (`voz`, `imagem`, `clipe`, `revisao`), what the month spent and what is left of the Kit's monthly ceiling.
+- **The credit commands are the model.** `aprovar-custo` and `gastar-custo` share the stop margin, the input checks and the Vídeo lookup with `aprovar-creditos` and `gastar-creditos` (`lib/creditos.mjs`). Closing a stop of one never closes the Gate another stop holds open.
+
+### Google Flow by hand (her Flow allowance)
+
+When she prefers to generate a Vídeo's images or clips herself in Google Flow, the studio writes the prompts and takes the downloads back; it never drives Flow. Nothing is paid through the studio, so there is no cost Gate for these shots.
+
+1. **The prompt sheet.** Run `folha-do-flow "." "<projeto>" "<nome do vídeo>" '{"planos": [{"nome": "03_porto.png", "mostra": "place", "prompt": "<the scene, in English>"}]}'`, one entry per shot. `nome` is the name the file will have in `gerados/` (an image `.png`, `.jpg`, `.webp`; a clip `.mp4`, `.mov`); `mostra` is one of the `shows` values of `generate_image`. The sheet adds the Kit's `canal.visual.estilo` and the clause that forbids text, keeps the truth rules of the Gemini images (`reason: "forbidden"` with `nome`: no document, no face of a real person; show her the real archive item instead), and refuses a name already in `gerados/` (`exists`). `written: true` gives `folha`: show her each `nome` with its `prompt` to paste into Flow. A later sheet adds its shots to the earlier one, so the shots still to ingest stay on it.
+2. **The ingest.** For each file she downloads, ask for its path and run `ingerir-flow "." "<projeto>" "<nome do vídeo>" '{"nome": "03_porto.png", "baixado": "<path of the download>"}'`. It copies the file into `gerados/` under the sheet's name and answers `ingested: true` with `faltam`, the shots still missing. It refuses, copying nothing: `no-folha` (write the sheet first), `not-in-folha` (`folha` lists the names), `wrong-kind` (an image given for a clip, or the reverse), `file-not-found`, `exists` (that shot was already ingested: name a redo anew in a new sheet).
+3. **Look at each file** as the Artista generativo does: any letter, logo or watermark, a face that looks like a real person, anything that reads as a document, or a style far from the Kit is redone, never edited to hide it.
+
 ## 4. Reference models and costs
 
 | Use | Model | Approx. cost | Note |
@@ -97,10 +115,12 @@ Higgsedit, Higgsfield's own cloud editor, is **not** used to assemble the edit, 
 | Isolated object | `nano_banana_pro`, 1:1 | 2 cr | then remove the background |
 | Variation of the same scene | `nano_banana_pro` + `image_references` = generation id | 2 cr | e.g. full desk → empty desk |
 | Remove background | `image_background_remover` | — | **requires `prompt`** ("remove background, keep only the X") |
-| Standard image → video | `kling3_0`, mode `pro`, sound `off` | ~1.75 cr/s | `start_image`; accepts `end_image` for transformation |
-| "Hero" image → video | `seedance_2_0`, 1080p, `generate_audio: false` | ~9 cr/s | main scenes |
+| Standard image → video | `kling3_0`, mode `pro`, sound `off` | ~2.5 cr/s | 1080p (2 cr/s at 720p); `start_image`; accepts `end_image` for transformation |
+| "Hero" image → video | `seedance_2_0`, 1080p, `generate_audio: false` | ~12 cr/s | main scenes; 60 credits for 5 s (one Higgsfield post says 45) |
+| Newest "hero" image → video | Seedance 2.5, 1080p (read its id with `models_explore`) | ~16 cr/s | 80 credits for 5 s; Higgsfield's default for a new clip |
 | Realistic scene | `veo3_1`, `veo-3-1-fast`, quality `high`, 8 s | 22 cr | text → video, no identifiable people |
 
+- Prices checked: 2026-11-30, from Higgsfield's pricing and credit pages (https://higgsfield.ai/pricing.md, https://higgsfield.ai/blog/higgsfield-pricing-explained, https://higgsfield.ai/blog/ai-video-credits-explained).
 - Costs change. Claude confirms with `models_explore` when the model or the parameter changes, and uses `models_explore(action: "recommend")` when in doubt about which model to use.
 - If a batch comes back with `submission_failed` suggesting a preset, resubmit with `declined_preset_id` equal to the suggested id.
 - Diagrams, flows, chips and texts are built at assembly (0 credits). Higgsfield generates illustrations, objects and B-rolls.

@@ -59,6 +59,8 @@ function versaoConstruida(dir) {
   const { out } = run('nova-versao', dir, PROJETO, VIDEO);
   assert.equal(out.ready, true, JSON.stringify(out));
   for (const nome of ['01-abertura.png', '02-numero.png']) fs.writeFileSync(path.join(out.pasta, nome), 'still');
+  fs.writeFileSync(path.join(out.pasta, 'render.mp4'), `render of ${out.versao}`);
+  assert.equal(run('prova', dir, PROJETO, VIDEO, `revisao/${out.versao}/render.mp4`, '', '', '', '').out.veredito, 'inconclusivo');
   // The three Críticos approve it (ticket #13): her review opens only after them.
   const aprovado = { veredito: 'aprovado', motivos: [] };
   const vereditos = { 'qc-tecnico': aprovado, 'guardiao-da-marca': aprovado, 'revisor-de-plataforma': aprovado };

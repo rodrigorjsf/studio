@@ -13,24 +13,28 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { nfc } from './estado.mjs';
+import { narradoPackaging } from './entrega-narrado.mjs';
+import { filesWithExtension, nfc } from './estado.mjs';
 import { ENTREGA } from './layout.mjs';
-import { durationProblem, measure, PHOTOSENSITIVITY, probe, renderProblems } from './qc.mjs';
+import { provaProblem } from './pacote.mjs';
+import {
+  durationProblem, measure, PHOTOSENSITIVITY, probe, referenceOf, renderProblems,
+} from './qc.mjs';
 import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
 
 const extension = (name) => path.extname(name).toLowerCase();
 const DELIVERABLE = new Set(['.mp4', '.mov']);
 
-function fileProblems(name, file, master, { ffmpeg, ffprobe }) {
+function fileProblems(name, file, reference, { ffmpeg, ffprobe, tipo }) {
   if (extension(name) === '.mp4') {
     const media = measure(ffmpeg, ffprobe, file);
     if (!media) return [`${name}: cannot be read as a video`];
-    return renderProblems(media, master).map(({ message }) => `${name}: ${message}`);
+    return renderProblems(media, reference, tipo).map(({ message }) => `${name}: ${message}`);
   }
   const media = probe(ffprobe, file);
   if (!media) return [`${name}: cannot be read as a video`];
   const problems = [];
-  const duration = durationProblem(media, master);
+  const duration = durationProblem(media, reference);
   if (duration) problems.push(`${name}: ${duration}`);
   if (media.faixasDeAudio > 0) {
     problems.push(`${name}: an overlay carries no audio (${media.faixasDeAudio} track${media.faixasDeAudio > 1 ? 's' : ''}); her voice is in the Master`);
@@ -51,7 +55,7 @@ function opener(folder) {
 }
 
 export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
-  const { projeto, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
+  const { projeto, video, dir, tipo, refusal } = findVideo(folder, projetoNome, videoNome);
   if (refusal) return { delivered: false, ...refusal };
   const refuse = (reason, extra = {}) => ({ delivered: false, reason, projeto, video, ...extra });
   const { record, refusal: unreadable } = readVideoRecord({ dir, projeto, video });
@@ -60,16 +64,20 @@ export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
   if (status !== 'Aprovado') return refuse('not-approved', { status });
 
   const pasta = path.join(dir, ENTREGA);
-  const arquivos = fs.existsSync(pasta)
-    ? fs.readdirSync(pasta).filter((name) => DELIVERABLE.has(extension(name))).map(nfc).sort()
-    : [];
+  const arquivos = filesWithExtension(pasta, DELIVERABLE);
   if (arquivos.length === 0) return refuse('no-deliverable', { pasta });
   // Overlays finish an edit elsewhere; the Entrega itself is always a full MP4 with her voice.
   if (!arquivos.some((name) => extension(name) === '.mp4')) return refuse('no-main-video', { pasta, arquivos });
-  const master = typeof record.master === 'string' ? measure(ffmpeg, ffprobe, path.join(dir, ...record.master.split('/'))) : null;
-  if (!master) return refuse('probe-failed', { master: record.master ?? null });
-  const problemas = arquivos.flatMap((name) => fileProblems(name, path.join(pasta, name), master, { ffmpeg, ffprobe }));
+  const { reference, refusal: noReference } = referenceOf(ffmpeg, ffprobe, dir, record, tipo);
+  if (noReference) return refuse(noReference.reason, noReference);
+  const problemas = arquivos.flatMap((name) => fileProblems(name, path.join(pasta, name), reference, { ffmpeg, ffprobe, tipo }));
   if (problemas.length > 0) return refuse('not-ready', { problemas });
+  const proof = provaProblem(dir, ENTREGA, arquivos.filter((name) => extension(name) === '.mp4'));
+  if (proof.reason) return refuse(proof.reason, proof);
+  const { refusal: packagingRefusal, report: packaging } = narradoPackaging({
+    folder, projetoNome, video, dir, tipo, record,
+  });
+  if (packagingRefusal) return refuse(packagingRefusal.reason, packagingRefusal);
 
   const entregueEm = new Date().toISOString();
   const { data, message } = updateVideoRecord(dir, (current) => {
@@ -78,5 +86,5 @@ export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
     current.entregueEm = entregueEm;
   });
   if (!data) return refuse('invalid-document', { message });
-  return { delivered: true, projeto, video, status: data.status, entregueEm, pasta, arquivos, abrir: opener(pasta), verificacaoManual: [PHOTOSENSITIVITY] };
+  return { delivered: true, projeto, video, status: data.status, entregueEm, pasta, arquivos, abrir: opener(pasta), verificacaoManual: [PHOTOSENSITIVITY], provasInconclusivas: proof.inconclusivos, ...packaging };
 }

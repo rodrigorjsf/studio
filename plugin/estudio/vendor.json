@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "note": "Third-party material in this package. Attribution and license texts: THIRD_PARTY.md. Each files[] entry of a vendored-subset source is a verbatim copy; its sha256 is checked by the repo's tests, so a change without updating this manifest fails. A mirrored source (the speech model) is not bundled: its files[] entries (name, sha256, Release URL) are what the Preparação downloads and verifies.",
+  "note": "Third-party material in this package. Attribution and license texts: THIRD_PARTY.md. Each files[] entry of a vendored-subset source is a verbatim copy; its sha256 is checked by the repo's tests, so a change without updating this manifest fails. A mirrored source (the speech model, the offline voice, the second listener's model) is not bundled: its files[] entries (name, sha256, Release URL) are what the Preparação downloads and verifies.",
   "sources": [
     {
       "id": "watch-skill",
@@ -41,6 +41,125 @@
       "upstreamPath": "packages/skills/skills/remotion/rules",
       "distilledInto": "skills/estudio/references/remotion",
       "files": []
+    },
+    {
+      "id": "local-voice",
+      "host": "huggingface.co",
+      "owner": "rhasspy",
+      "repo": "piper-voices",
+      "servedAs": "pt/pt_BR/cadu/medium",
+      "sha": "03b8afc6a42ab34599a268d00c874e0024f4345c",
+      "voice": "pt_BR-cadu-medium",
+      "license": "CC0-1.0",
+      "mode": "mirrored",
+      "mirror": {
+        "repo": "rodrigorjsf/studio",
+        "releaseTag": "voz-pt-br-cadu-03b8afc"
+      },
+      "files": [
+        {
+          "name": "pt_BR-cadu-medium.onnx",
+          "sha256": "d5a662e3f606d5a49dd29ba9ce90c304ae45dd9543f8b0c773bcb0de282499de",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/voz-pt-br-cadu-03b8afc/pt_BR-cadu-medium.onnx"
+        },
+        {
+          "name": "pt_BR-cadu-medium.onnx.json",
+          "sha256": "28c27ae86debf5e304176c5be533bbb3a483e456f42272eeb7dbfede48dae741",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/voz-pt-br-cadu-03b8afc/pt_BR-cadu-medium.onnx.json"
+        },
+        {
+          "name": "MODEL_CARD",
+          "sha256": "ccd97b4369f50e6fba3a4fb730643ef2675f87b43c5d22298404c58f8204a375",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/voz-pt-br-cadu-03b8afc/MODEL_CARD"
+        }
+      ]
+    },
+    {
+      "id": "local-listener",
+      "host": "alphacephei.com",
+      "servedAs": "vosk/models/vosk-model-small-pt-0.3.zip",
+      "model": "vosk-model-small-pt-0.3",
+      "archiveSha256": "6e1ce909032e1afa7a88e68a3d628ecafff302bdf195befab308826c395e93b7",
+      "package": "vosk",
+      "packageVersion": "0.3.44",
+      "license": "Apache-2.0",
+      "mode": "mirrored",
+      "mirror": {
+        "repo": "rodrigorjsf/studio",
+        "releaseTag": "ouvinte-vosk-small-pt-0.3-6e1ce90"
+      },
+      "files": [
+        {
+          "name": "Gr.fst",
+          "sha256": "d81023936f5557c06930802b1db4880f56d6ac51b16ed4e5060ceba06895442c",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/ouvinte-vosk-small-pt-0.3-6e1ce90/Gr.fst"
+        },
+        {
+          "name": "HCLr.fst",
+          "sha256": "8b45be1fa72913d61e37ac0b411177803848f4cda7728f74139b39acd1c0cf36",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/ouvinte-vosk-small-pt-0.3-6e1ce90/HCLr.fst"
+        },
+        {
+          "name": "README",
+          "sha256": "85353085fa2096ef12cac654fa9534b186bef9b56a61f544da3ebfbd006b78bb",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/ouvinte-vosk-small-pt-0.3-6e1ce90/README"
+        },
+        {
+          "name": "disambig_tid.int",
+          "sha256": "ca8970bc50b8ae2452749f75f5a12049e511075f9fc3f63acc1526c280a33748",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/ouvinte-vosk-small-pt-0.3-6e1ce90/disambig_tid.int"
+        },
+        {
+          "name": "final.mdl",
+          "sha256": "3e10e43ec01cf8d968bcc24c626a2eae2bfa77863bee82f36a554854afa1f147",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/ouvinte-vosk-small-pt-0.3-6e1ce90/final.mdl"
+        },
+        {
+          "name": "ivector/final.dubm",
+          "sha256": "28dcdc395b13a2085d20f7a2e850ef7e5216ba33ded76391b9690dd60f5143de",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/ouvinte-vosk-small-pt-0.3-6e1ce90/ivector__final.dubm"
+        },
+        {
+          "name": "ivector/final.ie",
+          "sha256": "9345786636c358c9539591da71fb685ae82d8a96ce5de533fb8ac5fdafa965f0",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/ouvinte-vosk-small-pt-0.3-6e1ce90/ivector__final.ie"
+        },
+        {
+          "name": "ivector/final.mat",
+          "sha256": "e310571390a3183718fce914bb022d297777c7ed860892a1812b576a698ec420",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/ouvinte-vosk-small-pt-0.3-6e1ce90/ivector__final.mat"
+        },
+        {
+          "name": "ivector/global_cmvn.stats",
+          "sha256": "8848c2dcf9919fbb3db574cbce59f980c3b11107c29adfa1fc42a4faed27e1a8",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/ouvinte-vosk-small-pt-0.3-6e1ce90/ivector__global_cmvn.stats"
+        },
+        {
+          "name": "ivector/online_cmvn.conf",
+          "sha256": "a2f3571754b64297cb7efb2e7ca3df61995c5a45fcbb97188f90613552bb2dfe",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/ouvinte-vosk-small-pt-0.3-6e1ce90/ivector__online_cmvn.conf"
+        },
+        {
+          "name": "ivector/splice.conf",
+          "sha256": "9f0c5f7c82d18eaf25d8bce470efa9f7741f88411fe428774bc0a9bb69a24756",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/ouvinte-vosk-small-pt-0.3-6e1ce90/ivector__splice.conf"
+        },
+        {
+          "name": "mfcc.conf",
+          "sha256": "d3d4c517da7e6d02ed85803eebf77bca3f7f48c9ab6dc035013250b36187f274",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/ouvinte-vosk-small-pt-0.3-6e1ce90/mfcc.conf"
+        },
+        {
+          "name": "phones.txt",
+          "sha256": "dc207b906747b59e9e3da0af30e8f8d6712c9897ad7df06929d4b2cae7ee13f1",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/ouvinte-vosk-small-pt-0.3-6e1ce90/phones.txt"
+        },
+        {
+          "name": "word_boundary.int",
+          "sha256": "b8f981d84d8765fb15003ac54ec0f9599efa65a00d6d4d60086e5969ad45ff01",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/ouvinte-vosk-small-pt-0.3-6e1ce90/word_boundary.int"
+        }
+      ]
     },
     {
       "id": "speech-model",

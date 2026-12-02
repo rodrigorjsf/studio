@@ -1,0 +1,321 @@
+#!/usr/bin/env bash
+set -uo pipefail
+
+SELF_DIR=$(cd "$(dirname "$0")" && pwd)
+REPO=$(cd "$SELF_DIR/../../../.." && pwd)
+GIT_COMMON=$(git -C "$REPO" rev-parse --git-common-dir 2>/dev/null) || { echo "not inside the studio repo" >&2; exit 2; }
+case "$GIT_COMMON" in /*) ;; *) GIT_COMMON="$REPO/$GIT_COMMON" ;; esac
+RUNS="$GIT_COMMON/verify-estudio/runs"
+MODEL=${VERIFY_ESTUDIO_MODEL:-claude-opus-5-5}
+TOOLS=${VERIFY_ESTUDIO_TOOLS:-"Bash Read Write Edit Glob Grep WebSearch WebFetch Agent Task Skill TodoWrite mcp__plugin_estudio_services__test_key mcp__plugin_estudio_services__narrate mcp__plugin_estudio_services__review_video mcp__plugin_estudio_services__generate_image mcp__plugin_estudio_services__generate_thumbnails"}
+DISALLOWED=${VERIFY_ESTUDIO_DISALLOWED:-}
+MARKER=.verify-estudio-sandbox
+
+usage() {
+  cat <<'USAGE'
+verify-estudio: drive the estudio plugin through a real, headless Claude Code session in a
+throwaway Claude configuration, and keep the evidence inside the repo's .git folder.
+
+Usage (run from anywhere; <run> is the id `launch` prints):
+  verify-estudio launch [--fresh] [<run>]       sandbox config + Estúdio folder, plugin installed;
+                                                the plugin data folder is seeded from the prepared
+                                                test folder (scripts/test-env.mjs) unless --fresh
+  verify-estudio doctor <run>                   read-only: is this sandbox safe and worth driving?
+  verify-estudio turn <run> [--new] [--timeout <s>] [--prompt-file <f> | -- "<prompt>"]
+                                                one `claude -p` turn as the creator; resumes the
+                                                run's session unless --new
+  verify-estudio estado <run> [<label>]         read-only second view (estudio.mjs estado)
+  verify-estudio evidence <run>                 copy renders, Pacotes, Estúdio docs, ffprobe
+  verify-estudio cleanup <run>                  kill what the run started, delete the sandbox,
+                                                then prove the evidence survived
+  verify-estudio paths <run>                    print the run's paths (shell-sourceable)
+  verify-estudio restore <run> [--prepare <seed-modelos-dir>]
+                                                rebuild a cleaned-up run's sandbox at the same paths
+                                                from its evidence, so its session can be resumed
+                                                (a stand-in: record it in stand-ins.md)
+
+Environment knobs: VERIFY_ESTUDIO_MODEL (default claude-opus-5-5, the model the skills pin),
+VERIFY_ESTUDIO_TOOLS (the --allowedTools list), VERIFY_ESTUDIO_DISALLOWED (default
+empty: headless sessions do not offer AskUserQuestion anyway), VERIFY_ESTUDIO_SANDBOX_ROOT (default ${TMPDIR:-/tmp}; /tmp when that lies inside a git repository).
+USAGE
+}
+
+die() { echo "verify-estudio: $*" >&2; exit 1; }
+need_run() {
+  [ -n "${1:-}" ] || die "missing <run>"
+  [ -f "$RUNS/$1/run.env" ] || die "no run '$1' under $RUNS"
+  # shellcheck source=/dev/null
+  . "$RUNS/$1/run.env"
+}
+claude_in_sandbox() { with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" "$@"; }
+installed_root() { jq -r '.plugins["estudio@studio"][0].installPath // empty' "$CONFIG/plugins/installed_plugins.json" 2>/dev/null; }
+plugin_root() { [ -n "$(installed_root)" ] && echo "$REPO/plugin/estudio"; }
+plugin_data() { ls -d "$CONFIG"/plugins/data/estudio* 2>/dev/null | head -1; }
+next_n() { local n; n=$(ls "$EVIDENCE/turns"/*.cmd 2>/dev/null | wc -l); printf '%02d' $((n + 1)); }
+
+guard_sandbox() {
+  [ -n "${CONFIG:-}" ] || die "CONFIG unset"
+  case "$CONFIG" in "$HOME/.claude" | "$HOME/.claude/" | "") die "refusing: CONFIG is the real ~/.claude" ;; esac
+  [ -f "$CONFIG/$MARKER" ] && [ "$(cat "$CONFIG/$MARKER")" = "$RUN" ] || die "refusing: $CONFIG has no marker for run $RUN"
+}
+
+inside_git() {
+  local abs
+  abs=$(cd "$1" 2>/dev/null && pwd -P) || return 1
+  case "$abs/" in */.git/*) return 0 ;; esac
+  env -u GIT_DIR -u GIT_WORK_TREE -u GIT_COMMON_DIR git -C "$abs" rev-parse >/dev/null 2>&1
+}
+
+sandbox_root() {
+  local root=${VERIFY_ESTUDIO_SANDBOX_ROOT:-${TMPDIR:-/tmp}}
+  mkdir -p "$root" 2>/dev/null
+  inside_git "$root" || { printf '%s\n' "$root"; return 0; }
+  echo "verify-estudio: $root lies inside a git repository or a .git folder, where Claude Code refuses the Diretor's writes; the sandbox goes under /tmp instead" >&2
+  inside_git /tmp && die "/tmp lies inside a git repository too; set VERIFY_ESTUDIO_SANDBOX_ROOT to a folder outside any"
+  echo /tmp
+}
+
+install_openers() {
+  mkdir -p "$SANDBOX/bin"
+  local opener
+  for opener in explorer.exe wslview xdg-open; do
+    printf '#!/bin/sh\nprintf '"'"'%%s %%s\\n'"'"' "$(date -Is)" "%s $*" >> %q\nexit 0\n' "$opener" "$EVIDENCE/opened.log" > "$SANDBOX/bin/$opener"
+    chmod +x "$SANDBOX/bin/$opener"
+  done
+}
+
+seed_plugin_data() {
+  local source=$1 data="$CONFIG/plugins/data/estudio-studio" link target file
+  mkdir -p "$data"
+  echo "seeding the plugin data folder from $source (a copy of several GB)"
+  cp -a --reflink=auto "$source/." "$data/" || die "could not copy $source into $data"
+  rm -f "$data/.preparado"
+  while IFS= read -r -d '' link; do
+    target=$(readlink "$link")
+    case "$target" in "$source"/*) ln -sfn "$data${target#"$source"}" "$link" ;; esac
+  done < <(find "$data" -type l -print0)
+  while IFS= read -r file; do
+    SOURCE="$source" DATA="$data" perl -pi -e 's/\Q$ENV{SOURCE}\E/$ENV{DATA}/g' "$file"
+  done < <(grep -rlIF -- "$source" "$data/runtime" 2>/dev/null)
+}
+
+cmd_launch() {
+  local fresh=0
+  [ "${1:-}" = --fresh ] && { fresh=1; shift; }
+  RUN=${1:-$(date +%Y%m%d-%H%M%S)}
+  EVIDENCE="$RUNS/$RUN"
+  [ -e "$EVIDENCE/run.env" ] && die "run $RUN exists"
+  local root; root=$(sandbox_root) || exit 1
+  SANDBOX=$(mktemp -d "$root/verify-estudio-$RUN.XXXX")
+  CONFIG="$SANDBOX/config"
+  WORK="$SANDBOX/Meu Estúdio"
+  mkdir -p "$CONFIG" "$WORK" "$EVIDENCE/turns" "$EVIDENCE/transcripts" "$EVIDENCE/estado"
+  echo "$RUN" > "$CONFIG/$MARKER"
+  { printf 'RUN=%q\nEVIDENCE=%q\nSANDBOX=%q\nCONFIG=%q\nWORK=%q\n' "$RUN" "$EVIDENCE" "$SANDBOX" "$CONFIG" "$WORK"; } > "$EVIDENCE/run.env"
+  : > "$EVIDENCE/pids"
+  git -C "$REPO" rev-parse HEAD > "$EVIDENCE/repo-head.txt"
+  git -C "$REPO" status --porcelain >> "$EVIDENCE/repo-head.txt"
+  guard_sandbox
+  { claude_in_sandbox claude plugin marketplace add "$REPO" && claude_in_sandbox claude plugin install estudio@studio; } 2>&1 | tee "$EVIDENCE/launch.log"
+  [ -n "$(plugin_root)" ] || die "plugin did not install (see $EVIDENCE/launch.log)"
+  install_openers
+  printf -- '- %s: `explorer.exe`, `wslview` and `xdg-open` are stand-ins first on every turn'"'"'s PATH (`%s`); each logs its arguments to `opened.log` and exits 0, so no window opens on the host.\n' "$(date -Is)" "$SANDBOX/bin" >> "$EVIDENCE/stand-ins.md"
+  local prepared
+  if [ $fresh = 1 ]; then
+    echo "fresh: --fresh; the first session's Preparação fills an empty plugin data folder" | tee "$EVIDENCE/plugin-data.txt"
+  elif prepared=$(cd "$REPO" && node scripts/test-env.mjs folder); then
+    seed_plugin_data "$prepared"
+    echo "seeded: from $prepared (node scripts/test-env.mjs prepare)" | tee "$EVIDENCE/plugin-data.txt"
+    printf -- '- %s: the plugin data folder was seeded from the prepared folder `%s`, so the drive starts on a prepared computer; launch with `--fresh` to drive the Preparação.\n' "$(date -Is)" "$prepared" >> "$EVIDENCE/stand-ins.md"
+  else
+    echo "fresh: no prepared folder at ${prepared:-?} (node scripts/test-env.mjs prepare makes one); the first session's Preparação fills an empty plugin data folder" | tee "$EVIDENCE/plugin-data.txt"
+  fi
+  echo "run: $RUN"
+  echo "evidence: $EVIDENCE"
+  echo "sandbox: $SANDBOX"
+}
+
+cmd_doctor() {
+  need_run "$1"; guard_sandbox
+  local ok=1 root data cfg
+  root=$(plugin_root)
+  [ -n "$root" ] && [ -f "$root/scripts/estudio.mjs" ] && echo "ok  plugin installed (cache $(installed_root)); sessions run $root (version $(jq -r .version "$root/.claude-plugin/plugin.json"))" || { echo "BAD plugin not installed in sandbox"; ok=0; }
+  [ -z "$(git -C "$REPO" status --porcelain -- plugin/estudio)" ] && echo "ok  plugin/estudio has no uncommitted change (HEAD $(git -C "$REPO" rev-parse --short HEAD))" || { echo "BAD plugin/estudio has uncommitted changes: the session runs them"; ok=0; }
+  jq -e '.enabledPlugins["estudio@studio"] == true' "$CONFIG/settings.json" >/dev/null 2>&1 && echo "ok  estudio@studio enabled in sandbox settings" || { echo "BAD estudio@studio not enabled"; ok=0; }
+  if [ -n "$root" ] && ! diff -rq "$REPO/plugin/estudio" "$(installed_root)" -x node_modules >/dev/null 2>&1; then
+    if [ "$(cd "$root" 2>/dev/null && pwd -P)" = "$(cd "$REPO/plugin/estudio" && pwd -P)" ]; then
+      echo "--  cache copy predates HEAD; sessions run the repo's plugin/estudio in place"
+    else echo "BAD installed copy differs from the repo's plugin/estudio (stale install: launch a new run)"; ok=0; fi
+  else echo "ok  installed copy matches repo plugin/estudio"; fi
+  cfg=$(claude_in_sandbox claude plugin configure estudio@studio 2>&1)
+  local unset_n set_n
+  unset_n=$(printf '%s\n' "$cfg" | grep -c 'not set)')
+  set_n=$(printf '%s\n' "$cfg" | grep -E '^\s*❯ ' | grep -vc 'not set)')
+  local keys want_set
+  keys=${VERIFY_ESTUDIO_KEYS:-}
+  want_set=0
+  [ -n "$keys" ] && want_set=$(printf '%s\n' "$keys" | tr ',' '\n' | grep -c .)
+  if [ "$want_set" -eq 0 ]; then
+    if [ "$unset_n" -eq 5 ] && [ "$set_n" -eq 0 ]; then echo "ok  all 5 userConfig options unset (keyless run)"
+    else echo "BAD userConfig: $unset_n unset, $set_n set; the run must be keyless"; ok=0; fi
+  else
+    local k missing=0
+    for k in $(printf '%s\n' "$keys" | tr ',' ' '); do
+      printf '%s\n' "$cfg" | grep -E "^\s*❯ $k " | grep -q 'not set)' && { echo "BAD userConfig $k is not set (store it from the maintainer's terminal)"; missing=1; }
+      printf '%s\n' "$cfg" | grep -qE "^\s*❯ $k " || { echo "BAD userConfig $k is not an option of the plugin"; missing=1; }
+    done
+    if [ "$missing" -eq 0 ] && [ "$set_n" -eq "$want_set" ] && [ "$unset_n" -eq $((5 - want_set)) ]; then echo "ok  userConfig keyed run: only $keys set"
+    else echo "BAD userConfig: $unset_n unset, $set_n set; expected only $keys set"; ok=0; fi
+  fi
+  for v in GEMINI_API_KEY GOOGLE_TTS_API_KEY AZURE_SPEECH_KEY AZURE_SPEECH_REGION ELEVENLABS_API_KEY ANTHROPIC_API_KEY; do
+    [ -n "${!v:-}" ] && { echo "BAD $v is exported in the harness environment"; ok=0; }
+  done
+  local opener missing_openers=
+  for opener in explorer.exe wslview xdg-open; do [ -x "$SANDBOX/bin/$opener" ] || missing_openers="$missing_openers $opener"; done
+  [ -z "$missing_openers" ] && echo "ok  opener stand-ins first on every turn's PATH ($SANDBOX/bin)" || { echo "BAD opener stand-ins missing:$missing_openers"; ok=0; }
+  [ -f "$EVIDENCE/plugin-data.txt" ] && echo "--  plugin data: $(cat "$EVIDENCE/plugin-data.txt")"
+  [ -d "$WORK" ] && echo "ok  Estúdio folder $WORK" || { echo "BAD Estúdio folder missing"; ok=0; }
+  git -C "$WORK" rev-parse --show-toplevel >/dev/null 2>&1 && { echo "BAD Estúdio folder is inside a git repo"; ok=0; } || echo "ok  Estúdio folder is outside any git repo"
+  data=$(plugin_data)
+  [ -n "$data" ] && echo "ok  plugin data folder $data" || echo "--  plugin data folder not created yet (first session creates it)"
+  if [ -n "$root" ]; then
+    echo "--  computer check: $(sh "$root/scripts/verificar.sh" --json "${data:-$SANDBOX/none}" "$WORK")"
+  fi
+  [ -f "$EVIDENCE/session" ] && echo "--  session $(cat "$EVIDENCE/session")"
+  local live=0 p
+  while read -r p; do [ -n "$p" ] && kill -0 -- "-$p" 2>/dev/null && live=$((live + 1)); done < "$EVIDENCE/pids"
+  [ "$live" -eq 0 ] && echo "ok  no turn of this run is still running" || { echo "BAD $live process group(s) of this run still alive"; ok=0; }
+  [ $ok = 1 ] && echo "doctor: OK" || { echo "doctor: NOT OK"; return 1; }
+}
+
+cmd_turn() {
+  need_run "$1"; shift; guard_sandbox
+  local new=0 timeout=1800 prompt='' pfile=''
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --new) new=1; shift ;;
+      --timeout) timeout=$2; shift 2 ;;
+      --prompt-file) pfile=$2; shift 2 ;;
+      --) shift; prompt="$*"; break ;;
+      *) die "unknown option $1" ;;
+    esac
+  done
+  [ -n "$pfile" ] && prompt=$(cat "$pfile")
+  [ -n "$prompt" ] || die "empty prompt"
+  local n; n=$(next_n)
+  local base="$EVIDENCE/turns/$n"
+  local resume=()
+  if [ $new = 0 ] && [ -f "$EVIDENCE/session" ]; then resume=(--resume "$(cat "$EVIDENCE/session")"); fi
+  local dis=(); [ -n "$DISALLOWED" ] && dis=(--disallowedTools "$DISALLOWED")
+  printf '%s\n' "$prompt" > "$base.prompt"
+  printf 'cd %q && with-claude-token env CLAUDE_CONFIG_DIR=%q PATH=%q:"$PATH" timeout %s claude -p --model %q %s --permission-mode acceptEdits --allowedTools %q %s --output-format stream-json --verbose -- "$(cat %q)"\n' \
+    "$WORK" "$CONFIG" "$SANDBOX/bin" "$timeout" "$MODEL" "${resume[*]}" "$TOOLS" "${dis[*]:+--disallowedTools $DISALLOWED}" "$base.prompt" > "$base.cmd"
+  echo "turn $n: $(date -Is) started" | tee -a "$EVIDENCE/turns.log"
+  (
+    cd "$WORK" || exit 1
+    exec setsid with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" PATH="$SANDBOX/bin:$PATH" timeout "$timeout" \
+      claude -p --model "$MODEL" "${resume[@]}" --permission-mode acceptEdits --allowedTools "$TOOLS" "${dis[@]}" \
+      --output-format stream-json --verbose -- "$prompt"
+  ) > "$base.jsonl" 2> "$base.stderr" &
+  local pid=$!
+  echo "$pid" >> "$EVIDENCE/pids"
+  wait "$pid"; local rc=$?
+  echo "turn $n: $(date -Is) exit $rc" | tee -a "$EVIDENCE/turns.log"
+  jq -sc 'map(select(.type=="result")) | last' "$base.jsonl" > "$base.json" 2>/dev/null
+  echo "turn $n: result events $(jq -c 'select(.type=="result")' "$base.jsonl" 2>/dev/null | wc -l)" >> "$EVIDENCE/turns.log"
+  local sid; sid=$(jq -r '.session_id // empty' "$base.json" 2>/dev/null)
+  [ -z "$sid" ] && sid=$(jq -r 'select(.type=="system" and .subtype=="init") | .session_id' "$base.jsonl" 2>/dev/null | head -1)
+  if [ "$rc" = 0 ] && [ -n "$sid" ]; then echo "$sid" > "$EVIDENCE/session"; fi
+  copy_transcripts
+  echo "--- turn $n summary"
+  jq -r '"session \(.session_id)  cost $\(.total_cost_usd)  turns \(.num_turns)  is_error \(.is_error)  denials \(.permission_denials|length)"' "$base.json" 2>/dev/null
+  jq -r '.permission_denials[]? | "DENIED \(.tool_name) \(.tool_input|tostring|.[0:200])"' "$base.json" 2>/dev/null
+  echo "--- Diretor said (every result event of the turn):"; jq -r 'select(.type=="result") | .result // empty' "$base.jsonl" 2>/dev/null
+  [ "$rc" = 0 ] || { echo "turn $n FAILED (exit $rc; 124 = timeout). stderr: $base.stderr"; return 1; }
+  [ "$(jq '.permission_denials|length' "$base.json" 2>/dev/null || echo 1)" = 0 ] || { echo "turn $n had permission denials: the drive is not trustworthy until they are understood"; return 3; }
+}
+
+copy_transcripts() {
+  [ -d "$CONFIG/projects" ] && cp -a "$CONFIG/projects/." "$EVIDENCE/transcripts/" 2>/dev/null
+  return 0
+}
+
+cmd_estado() {
+  need_run "$1"; guard_sandbox
+  local label=${2:-$(date +%H%M%S)} root; root=$(plugin_root)
+  node "$root/scripts/estudio.mjs" estado "$WORK" | tee "$EVIDENCE/estado/$label.json" | jq -c '{nextStep, waiting, projetos: [.projetos[]? | {id, tipo, kit, videos: [.videos[]? | {id, status, rodada, plano, quadros, versao}]}]}'
+}
+
+cmd_evidence() {
+  need_run "$1"; guard_sandbox
+  local data ffprobe out="$EVIDENCE/estudio"
+  data=$(plugin_data); ffprobe=$(ls "$data"/runtime/ffmpeg/ffprobe 2>/dev/null || command -v ffprobe)
+  mkdir -p "$out"
+  (cd "$WORK" && find . -path ./node_modules -prune -o -type f -print) | sort > "$out/files.txt"
+  rsync -a --exclude node_modules --exclude '.remotion' "$WORK/" "$out/tree/" 2>/dev/null || cp -a "$WORK/." "$out/tree/"
+  rm -rf "$out/tree/node_modules"
+  : > "$EVIDENCE/ffprobe.txt"
+  while IFS= read -r -d '' f; do
+    { echo "== $f"; [ -n "$ffprobe" ] && "$ffprobe" -v error -show_entries format=duration:stream=index,codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels -of compact "$f"; } >> "$EVIDENCE/ffprobe.txt" 2>&1
+  done < <(find "$WORK/projetos" -type f -name '*.mp4' -print0 2>/dev/null)
+  find "$WORK/projetos" -path '*prova*' -name pacote.json -print 2>/dev/null > "$EVIDENCE/pacotes.txt"
+  copy_transcripts
+  echo "token-like strings in evidence: $(grep -rIlE 'sk-ant-|(^|[^A-Za-z0-9+/_-])AIza[0-9A-Za-z_-]{20}' "$EVIDENCE" 2>/dev/null | wc -l) file(s)" | tee "$EVIDENCE/secret-scan.txt"
+  cat "$EVIDENCE/ffprobe.txt"; echo "pacotes:"; cat "$EVIDENCE/pacotes.txt"
+}
+
+cmd_cleanup() {
+  need_run "$1"; guard_sandbox
+  local p
+  while read -r p; do
+    [ -n "$p" ] || continue
+    if kill -0 -- "-$p" 2>/dev/null; then kill -TERM -- "-$p" 2>/dev/null; echo "stopped process group $p"; fi
+  done < "$EVIDENCE/pids"
+  copy_transcripts
+  case "$SANDBOX" in */verify-estudio-"$RUN".*) rm -rf "$SANDBOX" && echo "removed sandbox $SANDBOX" ;; *) die "refusing to delete $SANDBOX" ;; esac
+  local scratch
+  for scratch in /tmp/claude-"$(id -u)"/-tmp-verify-estudio-"$RUN"-*; do
+    [ -d "$scratch" ] && rm -rf "$scratch" && echo "removed session scratchpad $scratch"
+  done
+  echo "evidence still at $EVIDENCE:"
+  ls "$EVIDENCE"
+  [ -f "$EVIDENCE/run.env" ] && [ -d "$EVIDENCE/turns" ] || die "evidence missing after cleanup"
+}
+
+cmd_restore() {
+  need_run "$1"; shift
+  [ -e "$SANDBOX" ] && die "sandbox $SANDBOX still exists"
+  [ -d "$EVIDENCE/estudio/tree" ] && [ -d "$EVIDENCE/transcripts" ] || die "no Estúdio copy or transcripts in $EVIDENCE (run evidence before cleanup)"
+  mkdir -p "$CONFIG" "$WORK"
+  echo "$RUN" > "$CONFIG/$MARKER"
+  guard_sandbox
+  { claude_in_sandbox claude plugin marketplace add "$REPO" && claude_in_sandbox claude plugin install estudio@studio; } 2>&1 | tee -a "$EVIDENCE/launch.log"
+  install_openers
+  mkdir -p "$CONFIG/projects"; cp -a "$EVIDENCE/transcripts/." "$CONFIG/projects/"
+  cp -a "$EVIDENCE/estudio/tree/." "$WORK/"
+  local data="$CONFIG/plugins/data/estudio-studio" root; root=$(plugin_root); mkdir -p "$data"
+  if [ "${1:-}" = --prepare ]; then
+    [ -n "${2:-}" ] && [ -d "$2/large-v3-turbo" ] && { mkdir -p "$data/modelos"; cp -a "$2/." "$data/modelos/"; }
+    local step
+    for step in ffmpeg python ytdlp modelo vosk voz remotion; do
+      (cd "$WORK" && sh "$root/scripts/instalar.sh" "$step" "$data" ".") 2>&1 | tail -2 | tee -a "$EVIDENCE/restore.log"
+    done
+  fi
+  printf -- '- %s: sandbox restored from evidence by `verify-estudio restore`%s.\n' "$(date -Is)" "${1:+ with the Preparação rerun by the harness}" >> "$EVIDENCE/stand-ins.md"
+  echo "restored $SANDBOX; resume with: verify-estudio turn $RUN -- \"...\""
+}
+
+cmd_paths() { need_run "$1"; cat "$RUNS/$1/run.env"; echo "PLUGIN_ROOT=$(plugin_root)"; echo "PLUGIN_DATA=$(plugin_data)"; }
+
+sub=${1:-}; shift || true
+case "$sub" in
+  launch) cmd_launch "$@" ;;
+  doctor) cmd_doctor "$@" ;;
+  turn) cmd_turn "$@" ;;
+  estado) cmd_estado "$@" ;;
+  evidence) cmd_evidence "$@" ;;
+  cleanup) cmd_cleanup "$@" ;;
+  paths) cmd_paths "$@" ;;
+  restore) cmd_restore "$@" ;;
+  *) usage; exit 2 ;;
+esac

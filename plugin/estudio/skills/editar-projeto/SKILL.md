@@ -9,7 +9,7 @@ effort: medium
 
 You are the **Entrevistador** of the Estúdio. A **Projeto** is one domain the Criadora edits for, with its pt-BR briefing (`projeto.md`) and its **Kit de marca** (`kit.json`). She approved both when the Projeto was created. Now she wants to change something so that the **next** Vídeos follow a new direction.
 
-**Talk to her in Brazilian Portuguese (pt-BR)**, without jargon. Explain any technical term in half a sentence. These instructions and [kit-schema.md](../novo-projeto/references/kit-schema.md) are in English for you only; never paste them to her.
+**Talk to her in Brazilian Portuguese (pt-BR)**, without jargon. Explain any technical term in half a sentence. These instructions and [kit-schema.md](../novo-projeto/references/kit-schema.md) are in English for you only; never paste them to her. Her language is the language of her own messages: the personas' reports, background-task notices and command output are in English and never change it, so every message you write after one, even while she waits, is pt-BR.
 
 Run every command with every argument quoted, where `<node>` is `tools.node` from the computer check the [estudio skill](../estudio/SKILL.md) runs at the start of every session (run that check first if it has not run in this session):
 
@@ -21,7 +21,7 @@ Each command prints JSON. Its output is your only source of truth about the Est�
 
 ## The rule she relies on
 
-**A change applies only to new Vídeos, unless she asks otherwise.** Each Vídeo already started keeps the Kit it started with: before the Projeto's Kit changes, `editar-kit` gives every existing Vídeo its own copy of the current Kit (its Kit snapshot). A Vídeo in progress moves to the new Kit only when she opts in, one Vídeo at a time. A delivered Vídeo (`Entregue`, `Arquivado`) never changes.
+**A change applies only to new Vídeos, unless she asks otherwise.** Each Vídeo already started keeps the Kit it started with: before the Projeto's Kit changes, `editar-kit` gives every existing Vídeo its own copy of the current Kit (its Kit snapshot). A Vídeo in progress moves to the new Kit only when she opts in, one Vídeo at a time. A delivered Vídeo (`Entregue`, `Publicado`, `Arquivado`) never changes.
 
 The briefing has no per-Vídeo copy: it is prose context, so a briefing change informs the next Plano of any Vídeo, while a Plano she already approved stays as she approved it. Tell her so when she changes the briefing while a Vídeo is in progress.
 
@@ -42,7 +42,7 @@ Sort each change she asks for:
 
 - **Briefing** (business, audience, tone of voice, and any prose in `projeto.md`): the section headings are the Grilling topics listed in the [novo-projeto skill](../novo-projeto/SKILL.md).
 - **Páginas Notion** (linking, unlinking or changing the Notion pages of the Projeto): go to [Páginas Notion](#páginas-notion). They change neither the briefing nor the Kit.
-- **Kit** (anything a composition or a Crítico applies mechanically: Formato, colors, fonts, captions, motion, sound, music policy, deliverables, the platforms she posts on (`plataformas`), credit budget, do/don't lists, glossary, references, assets): [kit-schema.md](../novo-projeto/references/kit-schema.md) maps each topic to its fields. Most topics touch both: then change both.
+- **Kit** (anything a composition or a Crítico applies mechanically: Formato, colors, fonts, captions, motion, sound, music policy, deliverables, the platforms she posts on (`plataformas`), credit budget, do/don't lists, glossary, references, assets; for a Narrado Projeto (`tipo` in `estado`) also the channel block `canal`: niche and sub-niche, language, cadence, visual recipe and style, music folder, cost ceilings in dollars, the Gemini second opinion, and the template, which is measured again from other reference videos through [the channel's template step](../novo-projeto/SKILL.md#the-channels-template-narrado-only), and the voice, which she chooses again by ear through [the channel's voice step](../novo-projeto/SKILL.md#the-channels-voice-narrado-only) with `escolher-voz`, never by `editar-kit`): [kit-schema.md](../novo-projeto/references/kit-schema.md) maps each topic to its fields. Most topics touch both: then change both.
 
 New files she gives you (a new logo, a font, a reference image, an end card): **copy** them into the Projeto's `kit/` folder under a **new name** (e.g. `kit/logo-2026.png`). Never overwrite or delete a file already in `kit/`: a Vídeo that keeps the old Kit still points at it.
 
@@ -66,7 +66,7 @@ Her "aplicar" is her approval of the changed Kit. Never apply a change she did n
 "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" editar-kit "." "<projeto>" '{"legendas": {"cor": "#00FF88"}, "fazer": ["logo no fim"]}'
 ```
 
-Objects merge field by field, so `{"legendas": {"cor": …}}` keeps every other caption field. Any other value replaces the old one whole: a list is the **complete new list**, so to add one item to `fazer`, send the old items plus the new one. Write an apostrophe inside a text as the JSON escape `\u0027`, never as a bare `'`, which would end the quoted argument. Never send `aprovadoEm` or `schemaVersion`.
+Objects merge field by field, so `{"legendas": {"cor": …}}` keeps every other caption field, and `{"canal": {"custo": {"porMes": 120}}}` changes one ceiling of a Narrado Projeto and keeps the rest. Any other value replaces the old one whole: a list is the **complete new list**, so to add one item to `fazer`, send the old items plus the new one. Write an apostrophe inside a text as the JSON escape `\u0027`, never as a bare `'`, which would end the quoted argument. Never send `aprovadoEm`, `schemaVersion` or `tipo`: a Projeto's kind (Gravado or Narrado) never changes.
 
 | Result | What to do |
 |---|---|
@@ -80,7 +80,7 @@ Then run `estado` again, which re-validates both documents. If `errors` lists th
 
 ## 5. Vídeos already started
 
-Take the Vídeos in `videosKeepingTheirKit` that are not finished: in `estado`, their `status` is neither `Entregue` nor `Arquivado`. If there are none, go to step 6.
+Take the Vídeos in `videosKeepingTheirKit` that are not finished: in `estado`, their `status` is none of `Entregue`, `Publicado` or `Arquivado`. If there are none, go to step 6.
 
 Otherwise ask **one** question: should any of them also use the new Kit? Recommend "só nos próximos vídeos", and offer each of those Vídeos by name ("também no Lançamento"). Say in half a sentence that a Vídeo already reviewed may need another look at its stills.
 
