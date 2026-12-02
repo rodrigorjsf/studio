@@ -97,7 +97,7 @@ A Narrado Projeto has no recording of hers, so the camera, framing, Prints and i
 | 11 | Som | Sound effects: none, subtle or striking. | `som.efeitos` |
 | 12 | Música | The music comes from a folder of tracks she downloaded and is licensed to use. The folder is `musica/` inside the Projeto: copy the tracks she gives you into it. | `canal.pastaDeMusica`; `musica.politica` stays `arquivo-dela` |
 | 13 | Entregáveis | The long Vídeo is 16:9 and its Shorts are 9:16. Logo and end card. | `formato`, `entregaveis`, `ativos` |
-| 14 | Custos e segunda opinião | The most she accepts to spend, in dollars, per Vídeo and per month (`null` means "not set"; the month's ceiling cannot be below one Vídeo's). Whether a second AI (Gemini) watches each finished Vídeo; it needs a Gemini key, and without one a Claude Crítico gives that opinion in its place. The default is off. | `canal.custo`, `canal.segundaOpiniaoGemini` |
+| 14 | Custos e segunda opinião | The most she accepts to spend, in dollars, per Vídeo and per month (`null` means "not set"; the month's ceiling cannot be below one Vídeo's). Whether a second AI (Gemini) watches each finished Vídeo; it asks the Antigravity CLI (`agy`) first when it is installed and signed in on her computer (no API charge, her Antigravity plan's quota), else the Gemini API with her key, and with neither a Claude Crítico gives that opinion in its place. The default is off. | `canal.custo`, `canal.segundaOpiniaoGemini` |
 
 The channel's voice (`canal.voz`) and the template measured from reference videos (`canal.template`) are not asked in the catalogue: only [the channel's voice step](#the-channels-voice-narrado-only) fills the voice, through `escolher-voz`, after [the channel's keys](#the-channels-keys-narrado-only), and only [the channel's template step](#the-channels-template-narrado-only) fills the template. Never invent values for either.
 
@@ -202,7 +202,7 @@ Then she opens `/plugin configure`, chooses the Estúdio plugin, pastes the key 
 | `unreachable` | The computer or the cloud workspace cannot reach that service. Give the whole host list in one message, as in [getting-started.md](../estudio/references/getting-started.md#if-a-preparação-download-is-blocked), then test again. |
 | `unexpected` | The service answered something strange. Suggest trying again in a few minutes. |
 
-She may leave the step with no working key. Then the voice step offers only the offline voice, which needs no key. Say plainly that it sounds flatter than the voices that ask for a key, and that she can add a key later and change the voice through `/estudio:editar-projeto`. When she turned on the Gemini second opinion in the catalogue but has no Gemini key, say that it needs one, and offer to turn it off.
+She may leave the step with no working key. Then the voice step offers only the offline voice, which needs no key. Say plainly that it sounds flatter than the voices that ask for a key, and that she can add a key later and change the voice through `/estudio:editar-projeto`. When she turned on the Gemini second opinion in the catalogue but has no Gemini key, say that it needs one or the Antigravity CLI (`agy`) signed in on her computer, and offer to turn it off.
 
 ### The channel's voice (Narrado only)
 

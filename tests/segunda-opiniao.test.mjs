@@ -5,7 +5,9 @@ import path from 'node:path';
 import { parseFrontmatter } from '../plugin/estudio/scripts/lib/frontmatter.mjs';
 import { callTool, openSession } from './support/mcp-session.mjs';
 import { SERVICE_ACCESS, environmentOf } from './support/service-access.mjs';
-import { mp4Of, providerReviewing, reviewAnswer } from './support/fake-review.mjs';
+import {
+  mp4Of, providerReviewing, reviewAnswer, standInAgy, withoutAgy,
+} from './support/fake-review.mjs';
 import {
   addVideo, canalAprovado, cleanup, gravadoAprovado, projetoDir, run,
 } from './support/narrado.mjs';
@@ -75,6 +77,7 @@ test('without a Gemini key a Claude Crítico\'s verdict joins the Pacote as the 
     check: 'second-opinion',
     status: 'passed',
     judge: 'claude-critico',
+    instrument: 'claude-critico',
     fallbackFrom: 'gemini',
     fallbackReason: 'no-key',
     message: claude().resumo,
@@ -244,7 +247,7 @@ test('Gemini\'s verdict is not registered here: it enters the Pacote through its
 });
 
 async function geminiSession(provider) {
-  const { server } = await openSession({ ...environmentOf(GEMINI, GOOD_KEY, provider.url), ESTUDIO_POLL_INTERVAL_MS: '10' });
+  const { server } = await openSession({ ...environmentOf(GEMINI, GOOD_KEY, provider.url), ESTUDIO_POLL_INTERVAL_MS: '10', ...withoutAgy() });
   return server;
 }
 
@@ -303,7 +306,7 @@ test('a review Gemini approves lets her review open', async () => {
 test('with no Gemini key the review is refused as missing, the Claude Crítico judges in its place and the ledger holds no dollars for it', async () => {
   const dir = narradoComProva();
   costApproved(dir);
-  const { server } = await openSession({});
+  const { server } = await openSession(withoutAgy());
 
   const refused = await callTool(server, 'review_video', { folder: videoDir(dir), render: RENDER, estimateOnly: true });
   const out = segunda(dir, claude({ veredito: 'reprovado', motivos: ['frame-judgement: scene 2: placeholder'], resumo: 'One scene is a placeholder.' }));
@@ -311,9 +314,32 @@ test('with no Gemini key the review is refused as missing, the Claude Crítico j
   assert.equal(refused.structuredContent.reason, 'missing');
   assert.equal(out.recorded, true, JSON.stringify(out));
   assert.equal(opinionOf(dir).judge, 'claude-critico');
+  assert.equal(opinionOf(dir).instrument, 'claude-critico');
+  assert.equal(out.instrument, 'claude-critico');
   assert.equal(opinionOf(dir).fallbackReason, 'no-key');
   assert.equal(pacoteOf(dir).veredito, 'reprovado');
   const report = run('custo', dir, PROJETO).out.videos.find((entry) => entry.video === VIDEO);
   assert.equal(report.porCategoria.revisao, 0);
+  assert.equal(report.custoGasto, 0);
+});
+
+test('agy\'s verdict stands like the Gemini API\'s: it holds no dollars in the ledger and the Claude Crítico cannot replace it', async () => {
+  const dir = narradoComProva();
+  costApproved(dir);
+  const { server } = await openSession(standInAgy({
+    opinion: { verdict: 'rejected', summary: 'One problem.', findings: [{ at: '00:05', aspect: 'audio', message: 'A click.' }] },
+  }).environment);
+  const folder = videoDir(dir);
+
+  const quote = resultOf(await callTool(server, 'review_video', { folder, render: RENDER, estimateOnly: true }));
+  const review = resultOf(await callTool(server, 'review_video', { folder, render: RENDER }));
+
+  assert.equal(quote.instrument, 'agy');
+  assert.equal(quote.cost.usd, 0);
+  assert.equal(review.instrument, 'agy');
+  assert.equal(opinionOf(dir).instrument, 'agy');
+  assert.equal(pacoteOf(dir).veredito, 'reprovado');
+  assertRefused(dir, segunda(dir, claude()), 'gemini-already-judged');
+  const report = run('custo', dir, PROJETO).out.videos.find((entry) => entry.video === VIDEO);
   assert.equal(report.custoGasto, 0);
 });

@@ -1,4 +1,62 @@
+import { after } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { startProvider } from './mcp-session.mjs';
+
+const agyFolders = [];
+after(() => agyFolders.forEach((folder) => fs.rmSync(folder, { recursive: true, force: true })));
+
+function agyFolder() {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-stand-in-agy-'));
+  agyFolders.push(folder);
+  return folder;
+}
+
+export const AGY_MODEL = 'gemini-4-neon-high';
+
+export const withoutAgy = () => ({ PATH: agyFolder() });
+
+export function standInAgy({
+  signedIn = true, model = AGY_MODEL, review = 'answers', opinion = { verdict: 'approved', summary: 'agy watched it and found nothing wrong.', findings: [] },
+} = {}) {
+  const folder = agyFolder();
+  const log = path.join(folder, 'calls.jsonl');
+  const program = path.join(folder, 'agy');
+  const behaviour = { signedIn, model, review, opinion, log };
+  fs.writeFileSync(program, `#!${process.execPath}
+const fs = require('node:fs');
+const path = require('node:path');
+const behaviour = ${JSON.stringify(behaviour)};
+const args = process.argv.slice(2);
+const folder = process.cwd();
+const files = fs.readdirSync(folder);
+const video = files.includes('video.mp4') ? fs.readFileSync(path.join(folder, 'video.mp4')).toString('base64') : null;
+fs.appendFileSync(behaviour.log, JSON.stringify({ args, folder, files, video, keys: Object.keys(process.env) }) + '\\n');
+if (!behaviour.signedIn) {
+  console.log('Error: Please sign in to view available models. Launch the CLI without arguments to sign in.');
+  process.exit(1);
+}
+if (args[0] === 'models') {
+  console.log('Fetching available models...');
+  console.log(behaviour.model + '\\tGemini 4 Neon (High)');
+  console.log('claude-opus-5-5-high\\tClaude Opus 5.5 (High)');
+  process.exit(0);
+}
+if (behaviour.review === 'hangs') setInterval(() => {}, 1000);
+else if (behaviour.review === 'fails') {
+  console.error('quota exhausted for this plan');
+  process.exit(3);
+} else if (behaviour.review === 'unreadable') {
+  console.log(JSON.stringify({ status: 'SUCCESS', response: 'Looks fine.', structured_output: { verdict: 'maybe' } }));
+} else {
+  console.log(JSON.stringify({ status: 'SUCCESS', response: JSON.stringify(behaviour.opinion), structured_output: behaviour.opinion }));
+}
+`);
+  fs.chmodSync(program, 0o755);
+  const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+  return { environment: { PATH: folder }, calls };
+}
 
 export const REVIEW_MODEL = 'gemini-3.8-flash';
 export const UPLOADED_FILE = 'files/fake-video-1';

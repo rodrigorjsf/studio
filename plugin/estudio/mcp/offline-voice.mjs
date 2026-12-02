@@ -2,13 +2,12 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Refusal } from './refusal.mjs';
-import { SERVICES } from './services.mjs';
+import { withoutKeys } from './services.mjs';
 import { decodeAudio, resampled } from './wav.mjs';
 
 const VOICE_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const OUTPUT_VOLUME = '0.89';
 const NARRATION_SAMPLE_RATE = 24000;
-const KEY_VARIABLES = new Set(Object.values(SERVICES).map(({ keyVariable }) => keyVariable));
 
 export const OFFLINE_LABEL = 'The offline voice';
 
@@ -40,8 +39,6 @@ function recordedSampleRate(model) {
   }
   return rate;
 }
-
-const withoutKeys = (environment) => Object.fromEntries(Object.entries(environment).filter(([name]) => !KEY_VARIABLES.has(name)));
 
 function runEngine({ engine, model }, text, environment, timeoutMs) {
   return new Promise((resolve, reject) => {

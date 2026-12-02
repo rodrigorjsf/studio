@@ -39,6 +39,10 @@ export const SERVICES = {
   },
 };
 
+const KEY_VARIABLES = new Set(Object.values(SERVICES).map(({ keyVariable }) => keyVariable));
+
+export const withoutKeys = (environment) => Object.fromEntries(Object.entries(environment).filter(([name]) => !KEY_VARIABLES.has(name)));
+
 const outcome = (service, ok, reason, message, extra = {}) => ({ service, ok, reason, message, ...extra });
 
 export function requestTimeoutMs(environment, fallbackMs = DEFAULT_REQUEST_TIMEOUT_MS) {

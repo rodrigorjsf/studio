@@ -1,13 +1,16 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { callTool, openSession, startProvider } from './support/mcp-session.mjs';
+import {
+  callTool, openSession as openAnySession, repoRoot, startProvider,
+} from './support/mcp-session.mjs';
 import { SERVICE_ACCESS, environmentOf } from './support/service-access.mjs';
 import {
-  REVIEW_MODEL, SESSION_PATH, UPLOADED_FILE, mp4Of, providerReviewing, reviewAnswer,
+  AGY_MODEL, REVIEW_MODEL, mp4Of, providerReviewing, reviewAnswer, standInAgy, withoutAgy,
 } from './support/fake-review.mjs';
 
 const temporaryFolders = [];
@@ -23,6 +26,8 @@ const PASSED_CHECKS = [
   { check: 'loudness', status: 'passed', integrated: -16.1 },
   { check: 'frames', status: 'passed', quadros: [] },
 ];
+
+const openSession = (environment) => openAnySession({ ...withoutAgy(), ...environment });
 
 const resultOf = (result) => JSON.parse(result.content[0].text);
 const refusalOf = (result) => ({ reason: result.structuredContent.reason, message: result.content[0].text });
@@ -88,6 +93,8 @@ test('Gemini watches the whole MP4 and its verdict enters the Pacote as the seco
     check: 'second-opinion',
     status: 'passed',
     judge: 'gemini',
+    instrument: 'gemini-api',
+    agyFallback: 'absent',
     model: REVIEW_MODEL,
     message: 'The pacing holds and the music stays under the voice.',
     findings: [],
@@ -532,4 +539,209 @@ test('the render folder the Prova wrote beside is where the opinion goes, whatev
   const written = JSON.parse(fs.readFileSync(path.join(entrega, 'prova', 'final.mp4', 'pacote.json'), 'utf8'));
   assert.equal(written.checks.at(-1).check, 'second-opinion');
   assert.deepEqual(pacoteOf(video), video.pacote);
+});
+
+async function reviewThroughAgy(agy, args = {}, { key = GOOD_KEY, extraEnvironment = {}, video = videoWithPacote() } = {}) {
+  const provider = await providerReviewing(GOOD_KEY);
+  const environment = key ? environmentOf(GEMINI, key, provider.url) : { [GEMINI.baseUrlVariable]: provider.url };
+  const { server } = await openAnySession({
+    ...environment, ESTUDIO_POLL_INTERVAL_MS: '10', ...agy.environment, ...extraEnvironment,
+  });
+  const result = await callTool(server, 'review_video', { folder: video.folder, render: RENDER, ...args });
+  return {
+    result, provider, server, video,
+  };
+}
+
+const reviewsAsked = (agy) => agy.calls().filter((call) => call.args[0] === '-p');
+
+test('a signed-in agy watches the render first, the Gemini API is never called and the Pacote names agy at no API charge', async () => {
+  const agy = standInAgy();
+
+  const { result, provider, video } = await reviewThroughAgy(agy);
+
+  const review = resultOf(result);
+  assert.equal(review.ok, true);
+  assert.equal(review.instrument, 'agy');
+  assert.equal(review.model, AGY_MODEL);
+  assert.equal(review.cost.usd, 0);
+  assert.match(review.cost.basis, /Antigravity plan/);
+  assert.equal(provider.requests.length, 0);
+  assert.deepEqual(pacoteOf(video).checks.at(-1), {
+    check: 'second-opinion',
+    status: 'passed',
+    judge: 'gemini',
+    instrument: 'agy',
+    model: AGY_MODEL,
+    message: 'agy watched it and found nothing wrong.',
+    findings: [],
+    cost: review.cost,
+  });
+});
+
+test('agy gets only a copy of the render in a folder of its own, the review schema and the Gemini model, and the folder is gone afterwards', async () => {
+  const agy = standInAgy();
+
+  const { video } = await reviewThroughAgy(agy, { brief: 'A documentary on the Mars Climate Orbiter.' });
+
+  const [asked] = reviewsAsked(agy);
+  assert.deepEqual(asked.files, ['video.mp4']);
+  assert.equal(Buffer.from(asked.video, 'base64').equals(fs.readFileSync(video.file)), true);
+  assert.equal(fs.existsSync(asked.folder), false);
+  const option = (name) => asked.args[asked.args.indexOf(name) + 1];
+  assert.equal(option('--model'), AGY_MODEL);
+  assert.equal(option('--output-format'), 'json');
+  assert.equal(option('--mode'), 'plan');
+  assert.deepEqual(JSON.parse(option('--json-schema')).required, ['verdict', 'summary', 'findings']);
+  assert.match(option('-p'), /did not make this video/);
+  assert.match(option('-p'), /Mars Climate Orbiter/);
+  assert.match(option('--print-timeout'), /^\d+s$/);
+  assert.equal(asked.keys.includes(GEMINI.keyVariable), false);
+});
+
+test('agy\'s time limit grows with the length of the render', async () => {
+  const agy = standInAgy();
+
+  await reviewThroughAgy(agy, {}, { video: videoWithPacote({ seconds: 47 }) });
+
+  const [asked] = reviewsAsked(agy);
+  assert.equal(asked.args[asked.args.indexOf('--print-timeout') + 1], '590s');
+});
+
+test('agy\'s rejection fails the Pacote with its findings', async () => {
+  const agy = standInAgy({
+    opinion: { verdict: 'rejected', summary: 'One problem.', findings: [{ at: '00:22', aspect: 'picture', message: 'The card covers the subject.' }] },
+  });
+
+  const { result, video } = await reviewThroughAgy(agy);
+
+  assert.equal(resultOf(result).status, 'failed');
+  assert.equal(pacoteOf(video).veredito, 'reprovado');
+  assert.equal(pacoteOf(video).checks.at(-1).message, 'One problem. 00:22 The card covers the subject.');
+});
+
+test('the estimate with agy signed in quotes agy at 0 USD with its time limit, at most an hour, and runs no review', async () => {
+  const agy = standInAgy();
+
+  const { result, provider, video } = await reviewThroughAgy(agy, { estimateOnly: true });
+
+  const estimate = resultOf(result);
+  assert.equal(estimate.instrument, 'agy');
+  assert.equal(estimate.cost.usd, 0);
+  assert.equal(estimate.timeLimitSeconds, 3600);
+  assert.equal(reviewsAsked(agy).length, 0);
+  assert.equal(provider.requests.length, 0);
+  assert.deepEqual(pacoteOf(video), video.pacote);
+});
+
+test('with agy signed in and no Gemini key, agy still judges', async () => {
+  const { result } = await reviewThroughAgy(standInAgy(), {}, { key: null });
+
+  assert.equal(resultOf(result).instrument, 'agy');
+});
+
+for (const [label, agy, agyFallback] of [
+  ['an agy that is not installed', { environment: withoutAgy(), calls: () => [] }, 'absent'],
+  ['an agy that is not signed in', standInAgy({ signedIn: false }), 'not-signed-in'],
+  ['an agy whose plan has no Gemini model', standInAgy({ model: 'claude-opus-5-5-high' }), 'no-gemini-model'],
+]) {
+  test(`${label} is skipped: the Gemini API judges, and the Pacote says why agy did not`, async () => {
+    const { result, provider, video } = await reviewThroughAgy(agy);
+
+    const review = resultOf(result);
+    assert.equal(review.instrument, 'gemini-api');
+    assert.equal(review.agyFallback, agyFallback);
+    assert.equal(review.model, REVIEW_MODEL);
+    assert.equal(provider.heard.interactions.length, 1);
+    assert.equal(reviewsAsked(agy).length, 0);
+    const opinion = pacoteOf(video).checks.at(-1);
+    assert.equal(opinion.instrument, 'gemini-api');
+    assert.equal(opinion.agyFallback, agyFallback);
+    assert.equal(opinion.cost.usd, COST_OF_TEN_MINUTES.before);
+  });
+}
+
+test('an agy that is not signed in and no Gemini key is the refusal "missing" that names both', async () => {
+  const { result, provider } = await reviewThroughAgy(standInAgy({ signedIn: false }), {}, { key: null });
+
+  assert.equal(refusalOf(result).reason, 'missing');
+  assert.match(refusalOf(result).message, /not signed in/);
+  assert.match(refusalOf(result).message, /Gemini API key/);
+  assert.equal(result.structuredContent.agyFallback, 'not-signed-in');
+  assert.equal(provider.requests.length, 0);
+});
+
+for (const [label, behaviour, agyReason, extraEnvironment] of [
+  ['an agy review that fails', 'fails', 'failed', {}],
+  ['an agy review that answers no readable verdict', 'unreadable', 'unreadable', {}],
+  ['an agy review that runs out of time', 'hangs', 'timed-out', { ESTUDIO_AGY_TIMEOUT_MS: '300' }],
+]) {
+  test(`${label} is the refusal agy-failed, charges nothing, leaves the Pacote and its folder is deleted`, async () => {
+    const agy = standInAgy({ review: behaviour });
+
+    const { result, provider, video } = await reviewThroughAgy(agy, {}, { extraEnvironment });
+
+    assert.equal(refusalOf(result).reason, 'agy-failed');
+    assert.equal(result.structuredContent.agyReason, agyReason);
+    assert.match(refusalOf(result).message, /afterAgyFailed/);
+    assert.equal(provider.requests.length, 0);
+    assert.deepEqual(pacoteOf(video), video.pacote);
+    const [asked] = reviewsAsked(agy);
+    assert.equal(fs.existsSync(asked.folder), false);
+  });
+}
+
+test('after agy failed, the Gemini API is quoted and asks for the review without trying agy again, and the Pacote records why', async () => {
+  const agy = standInAgy({ review: 'fails' });
+
+  const quote = await reviewThroughAgy(agy, { afterAgyFailed: 'failed', estimateOnly: true });
+  const { result, video, provider } = await reviewThroughAgy(agy, { afterAgyFailed: 'failed' });
+
+  assert.equal(resultOf(quote.result).instrument, 'gemini-api');
+  assert.equal(resultOf(quote.result).cost.usd, COST_OF_TEN_MINUTES.before);
+  assert.equal(agy.calls().length, 0);
+  assert.equal(resultOf(result).instrument, 'gemini-api');
+  assert.equal(provider.heard.interactions.length, 1);
+  assert.equal(pacoteOf(video).checks.at(-1).agyFallback, 'failed');
+});
+
+test('an afterAgyFailed that is not a reason agy gives is refused and nobody is called', async () => {
+  const agy = standInAgy();
+
+  const { result, provider } = await reviewThroughAgy(agy, { afterAgyFailed: 'bored' });
+
+  assert.equal(refusalOf(result).reason, 'invalid');
+  assert.equal(agy.calls().length, 0);
+  assert.equal(provider.requests.length, 0);
+});
+
+const PILOT = path.join(repoRoot, '.git', 'verify-estudio', 'runs', '20261201-134834', 'estudio', 'tree', 'projetos', 'Órbita Perdida', 'videos', 'Piloto', 'entrega', 'Piloto 16x9.mp4');
+
+function signedInAgy() {
+  const run = spawnSync('agy', ['models'], { encoding: 'utf8', timeout: 30000 });
+  if (run.error) return 'agy is not installed on this computer';
+  if (run.status !== 0 || /sign in/i.test(`${run.stdout}${run.stderr}`)) return 'agy is not signed in on this computer';
+  if (!run.stdout.split('\n').some((line) => line.startsWith(AGY_MODEL))) return `agy does not offer ${AGY_MODEL}`;
+  if (!fs.existsSync(PILOT)) return 'the pilot render of the verify-estudio run is not on this computer';
+  return null;
+}
+
+const agySkip = signedInAgy();
+
+test('the real agy watches the pilot render and its verdict enters the Pacote', { skip: agySkip ?? false, timeout: 1800000 }, async (t) => {
+  const video = videoWithPacote({ bytes: fs.readFileSync(PILOT), seconds: 47 });
+  const { server } = await openAnySession({ PATH: process.env.PATH, HOME: os.homedir() });
+
+  const result = await callTool(server, 'review_video', { folder: video.folder, render: RENDER, brief: 'A 47-second documentary opening on the Mars Climate Orbiter, lost in 1999 over a units mix-up.' });
+
+  const review = resultOf(result);
+  t.diagnostic(JSON.stringify(review));
+  assert.equal(review.ok, true, JSON.stringify(result));
+  assert.equal(review.instrument, 'agy');
+  assert.ok(['passed', 'failed'].includes(review.status));
+  const opinion = pacoteOf(video).checks.at(-1);
+  assert.equal(opinion.instrument, 'agy');
+  assert.equal(opinion.model, AGY_MODEL);
+  assert.equal(opinion.cost.usd, 0);
+  assert.equal(fs.readdirSync(os.tmpdir()).some((name) => name.startsWith('estudio-agy-')), false);
 });

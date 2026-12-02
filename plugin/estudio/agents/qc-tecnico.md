@@ -73,7 +73,7 @@ A check that could not run (no Python or speech model, no Vosk or its model, no 
 
 ## The second opinion, when Gemini cannot give it
 
-Only when the Diretor's message says the Vídeo's Kit turns the second opinion on and that Gemini could not judge this render (it has no key, or its review was refused), you give the second opinion in its place. You did not build the Vídeo, so you are the judge that is never its author.
+Only when the Diretor's message says the Vídeo's Kit turns the second opinion on and that Gemini could not judge this render (neither the Antigravity CLI nor a Gemini key could watch it, or its review was refused), you give the second opinion in its place. You did not build the Vídeo, so you are the judge that is never its author.
 
 Read the Pacote (`<render folder>/prova/<render>/pacote.json`: every check and the measurements), the contact sheet and each frame as above, the render's transcript (`transcricao/` beside the Pacote) and, beside it, the Plano (`plano.json`) and, in a Narrado Vídeo, its approved script. Judge what a viewer would notice: a picture that does not match its scene or the narration, text that cannot be read, a narration that departs from the script, a stretch where the measurements show trouble the checks let pass, a pace that drags or rushes. Never judge the topic or her taste.
 

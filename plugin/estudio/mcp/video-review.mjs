@@ -3,6 +3,9 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
+import {
+  AGY_MODEL, agyCost, agyReadiness, agyTimeLimitMs, reviewWithAgy,
+} from './antigravity.mjs';
 import { API_REVISION, INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
 import { mp4DurationSeconds } from './mp4-duration.mjs';
 import { refuseInput, requireVideoFolder } from './outputs.mjs';
@@ -18,6 +21,7 @@ export const REVIEW_MODEL = 'gemini-3.8-flash';
 export const ASPECTS = ['pacing', 'music-over-voice', 'transitions', 'picture', 'narration', 'audio', 'other'];
 
 const VERDICTS = ['approved', 'rejected'];
+export const AGY_FAILURES = ['timed-out', 'failed', 'unreadable'];
 const VIDEO_MIME_TYPE = 'video/mp4';
 const UPLOAD_DISPLAY_NAME = 'estudio-review';
 const MAX_BRIEF_CHARACTERS = 8000;
@@ -29,7 +33,7 @@ const UPLOADED_FILE_NAME = /^files\/[A-Za-z0-9_-]+$/;
 const GEMINI_LABEL = SERVICES.gemini.label;
 const VIDEO_FILE_CHECK = 'that the video file is a valid MP4';
 
-const REVIEW_SCHEMA = {
+export const REVIEW_SCHEMA = {
   type: 'object',
   properties: {
     verdict: { type: 'string', enum: VERDICTS },
@@ -78,7 +82,9 @@ function requireSecondOpinionOn(folder) {
 }
 
 function requestOf(args) {
-  const { folder, render, brief, estimateOnly } = args;
+  const {
+    folder, render, brief, estimateOnly, afterAgyFailed,
+  } = args;
   requireVideoFolder(folder);
   const isMp4Path = typeof render === 'string' && path.extname(render).toLowerCase() === '.mp4';
   const located = isMp4Path ? locateRender(folder, render) : { reason: 'render-outside-video' };
@@ -90,12 +96,14 @@ function requestOf(args) {
     throw refuseInput(`The brief must be text of at most ${MAX_BRIEF_CHARACTERS} characters.`);
   }
   if (estimateOnly !== undefined && typeof estimateOnly !== 'boolean') throw refuseInput('estimateOnly must be true or false.');
+  if (afterAgyFailed !== undefined && !AGY_FAILURES.includes(afterAgyFailed)) throw refuseInput(`afterAgyFailed must be the agyReason of the agy-failed refusal: ${AGY_FAILURES.join(', ')}.`);
   return {
     folder,
     located,
     renderFile: located.file,
     brief: typeof brief === 'string' ? brief.trim() : '',
     estimateOnly: estimateOnly === true,
+    afterAgyFailed,
   };
 }
 
@@ -183,14 +191,15 @@ async function discardUpload(gemini, name) {
   }
 }
 
+const isFinding = (finding) => typeof finding?.at === 'string' && ASPECTS.includes(finding.aspect) && typeof finding.message === 'string' && finding.message.trim() !== '';
+
+const isOpinion = (opinion) => VERDICTS.includes(opinion?.verdict)
+  && typeof opinion.summary === 'string' && opinion.summary.trim() !== ''
+  && Array.isArray(opinion.findings) && opinion.findings.every(isFinding);
+
 function opinionOf(payload) {
-  const text = lastOutputBlock(parsed(payload), 'text')?.text;
-  const opinion = parsedText(text);
-  const isFinding = (finding) => typeof finding?.at === 'string' && ASPECTS.includes(finding.aspect) && typeof finding.message === 'string' && finding.message.trim() !== '';
-  const valid = VERDICTS.includes(opinion?.verdict)
-    && typeof opinion.summary === 'string' && opinion.summary.trim() !== ''
-    && Array.isArray(opinion.findings) && opinion.findings.every(isFinding);
-  if (!valid) throw unexpected(`${GEMINI_LABEL} answered without a verdict the studio can read, so the video was not judged. Try again in a few minutes.`);
+  const opinion = parsedText(lastOutputBlock(parsed(payload), 'text')?.text);
+  if (!isOpinion(opinion)) throw unexpected(`${GEMINI_LABEL} answered without a verdict the studio can read, so the video was not judged. Try again in a few minutes.`);
   return opinion;
 }
 
@@ -218,58 +227,89 @@ async function watchVideo(gemini, { renderFile, brief }) {
   }
 }
 
-function quoteReview(request, environment) {
-  const { sha256 } = currentPacote(request);
-  const { key, baseUrl, missing } = credentialsOf('gemini', environment);
-  if (missing) throw new Refusal('missing', missing);
+function durationOf(request) {
   const durationSeconds = mp4DurationSeconds(request.renderFile);
   if (!durationSeconds) throw refuseInput('The studio could not read the length of that render, so it cannot be priced or reviewed. Check that it is a finished MP4.');
-  return {
-    gemini: geminiSession({ baseUrl, key, environment }),
-    sha256,
-    durationSeconds,
-    cost: reviewCost({ durationSeconds, today: todayOf(environment) }),
-  };
+  return durationSeconds;
 }
 
-function recordOpinion(request, { sha256, opinion, cost }) {
+function recordOpinion(request, { sha256, opinion, details }) {
   const status = opinion.verdict === 'approved' && opinion.findings.length === 0 ? 'passed' : 'failed';
   const entry = {
     check: SECOND_OPINION,
     status,
     judge: 'gemini',
-    model: REVIEW_MODEL,
+    ...details,
     message: status === 'passed' ? opinion.summary : findingsText(opinion.summary, opinion.findings),
     findings: opinion.findings,
-    cost,
   };
   const current = currentPacote(request);
   if (current.sha256 !== sha256) throw new Refusal('prova-stale', PACOTE_REFUSALS['prova-stale']);
   const next = recordSecondOpinion(current, entry);
-  return { status, veredito: next.veredito, pacoteRelative: current.pacoteRelative };
+  return {
+    ok: true,
+    provider: 'gemini',
+    judge: 'gemini',
+    ...details,
+    status,
+    veredito: next.veredito,
+    summary: opinion.summary,
+    findings: opinion.findings,
+    pacote: current.pacoteRelative,
+  };
+}
+
+async function reviewThroughAgy(request, environment, { agy, sha256, durationSeconds }) {
+  const details = { instrument: 'agy', model: AGY_MODEL, cost: agyCost() };
+  const timeLimitMs = agyTimeLimitMs(environment, durationSeconds);
+  if (request.estimateOnly) {
+    return {
+      ok: true, estimateOnly: true, provider: 'gemini', ...details, durationSeconds, timeLimitSeconds: Math.round(timeLimitMs / 1000),
+    };
+  }
+  const outcome = await reviewWithAgy({
+    binary: agy.binary,
+    renderFile: request.renderFile,
+    prompt: promptOf(request.brief),
+    schema: REVIEW_SCHEMA,
+    timeoutMs: timeLimitMs,
+    environment,
+    isOpinion,
+  });
+  if (!outcome.opinion) {
+    throw new Refusal('agy-failed', `${outcome.message} Nothing was charged and the Pacote is as it was. The Gemini API comes next: quote it with afterAgyFailed set to this agyReason, clear that amount, then call it with the same afterAgyFailed.`, { agyReason: outcome.reason });
+  }
+  return { ...recordOpinion(request, { sha256, opinion: outcome.opinion, details }), durationSeconds };
+}
+
+async function reviewThroughApi(request, environment, { agyFallback, agyMessage, sha256, durationSeconds }) {
+  const { key, baseUrl, missing } = credentialsOf('gemini', environment);
+  if (missing) throw new Refusal('missing', `${agyMessage} ${missing}`, { agyFallback });
+  const details = {
+    instrument: 'gemini-api', agyFallback, model: REVIEW_MODEL, cost: reviewCost({ durationSeconds, today: todayOf(environment) }),
+  };
+  if (request.estimateOnly) {
+    return {
+      ok: true, estimateOnly: true, provider: 'gemini', ...details, agyMessage, durationSeconds,
+    };
+  }
+  const opinion = await watchVideo(geminiSession({ baseUrl, key, environment }), request);
+  return { ...recordOpinion(request, { sha256, opinion, details }), agyMessage, durationSeconds };
 }
 
 export async function reviewVideo(args, environment) {
   const request = requestOf(args);
   requireSecondOpinionOn(request.folder);
-  const {
-    gemini, sha256, durationSeconds, cost,
-  } = quoteReview(request, environment);
-  if (request.estimateOnly) return { ok: true, estimateOnly: true, provider: 'gemini', model: REVIEW_MODEL, durationSeconds, cost };
-
-  const opinion = await watchVideo(gemini, request);
-  const { status, veredito, pacoteRelative } = recordOpinion(request, { sha256, opinion, cost });
-  return {
-    ok: true,
-    provider: 'gemini',
-    judge: 'gemini',
-    model: REVIEW_MODEL,
-    status,
-    veredito,
-    summary: opinion.summary,
-    findings: opinion.findings,
-    pacote: pacoteRelative,
-    durationSeconds,
-    cost,
-  };
+  const { sha256 } = currentPacote(request);
+  const durationSeconds = durationOf(request);
+  if (request.afterAgyFailed) {
+    return reviewThroughApi(request, environment, {
+      agyFallback: request.afterAgyFailed, agyMessage: 'The Antigravity CLI (agy) could not review this render.', sha256, durationSeconds,
+    });
+  }
+  const agy = await agyReadiness(environment);
+  if (agy.ready) return reviewThroughAgy(request, environment, { agy, sha256, durationSeconds });
+  return reviewThroughApi(request, environment, {
+    agyFallback: agy.reason, agyMessage: agy.message, sha256, durationSeconds,
+  });
 }

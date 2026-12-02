@@ -271,3 +271,7 @@ Touched: [concepts/output-verification](concepts/output-verification.md), [conce
 ## [2026-12-01] update | NVIDIA acceleration: the speech model on CUDA and the Pré-corte on NVENC
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [overview](overview.md). The Preparação's `python` step installs pinned cuBLAS 12 and cuDNN 9 wheels only where `nvidia-smi` answers, `transcrever.py` loads them, and the check reports `speech-gpu`; `plugin/estudio/scripts/lib/codificador.mjs` picks `h264_nvenc` or `libx264` once per run for every H.264 re-encode (the Pré-corte is the only one). Evidence: `tests/preparar.test.mjs`, `tests/transcrever.test.mjs`, `tests/codificador.test.mjs`, `tests/precorte.test.mjs`.
+
+## [2026-12-02] update | the second opinion asks Gemini through the Antigravity CLI before the Gemini API
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [concepts/output-verification](concepts/output-verification.md), [overview](overview.md). `review_video` tries a signed-in `agy` first (no API charge, her Antigravity plan's quota), then the Gemini API after an `agy-failed` refusal cleared through the cost gate, then the Claude Crítico; the Pacote names the `instrument`. Evidence: `plugin/estudio/mcp/antigravity.mjs`, `plugin/estudio/mcp/video-review.mjs`, `docs/adr/0012-every-render-is-watched-and-heard-before-ready.md`, `tests/mcp-review-video.test.mjs`, `tests/segunda-opiniao.test.mjs`.

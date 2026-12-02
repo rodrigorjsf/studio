@@ -4,7 +4,8 @@ import { MAX_VARIANTS, THUMBNAIL_ASPECT_RATIO, THUMBNAIL_SIZE, generateThumbnail
 import { PRICE_DATE, imageCost, reviewListPrices } from './prices.mjs';
 import { SERVICES, testKey } from './services.mjs';
 import { VOICES } from './voices.mjs';
-import { REVIEW_MODEL, reviewVideo } from './video-review.mjs';
+import { AGY_MODEL } from './antigravity.mjs';
+import { AGY_FAILURES, REVIEW_MODEL, reviewVideo } from './video-review.mjs';
 
 export const structured = (value) => ({
   content: [{ type: 'text', text: JSON.stringify(value) }],
@@ -123,14 +124,15 @@ export const tools = [
   },
   {
     name: 'review_video',
-    description: `Has Gemini (${REVIEW_MODEL}), a model from another family than the one that built the Vídeo, watch a whole rendered MP4 with its audio and judge it: pacing, music over the voice, transitions, a picture that does not match the narration. Its verdict joins the render's Pacote de provas as the second-opinion check, so a rejection blocks the review and the Entrega like any failed check. The Vídeo's Kit must turn the second opinion on (the refusal not-enabled otherwise, calling nobody), and the render must already have its Pacote and it must be current. The review is priced from the file's length (${reviewPriceText}): call it first with estimateOnly to get the exact quote without calling Gemini, clear that amount with the studio, then call it for real. The uploaded copy is deleted when the review ends. Returns the verdict, its findings with their times, the Pacote's new verdict and the cost. The answer never contains a key. With no Gemini key the answer is the refusal "missing": a Claude Crítico judges instead.`,
+    description: `Has Gemini, a model from another family than the one that built the Vídeo, watch a whole rendered MP4 with its audio and judge it: pacing, music over the voice, transitions, a picture that does not match the narration. Its verdict joins the render's Pacote de provas as the second-opinion check, so a rejection blocks the review and the Entrega like any failed check. The Vídeo's Kit must turn the second opinion on (the refusal not-enabled otherwise, calling nobody), and the render must already have its Pacote and it must be current. Gemini is asked through the first of two instruments that can answer, and the answer and the Pacote name it in instrument. First the Antigravity CLI (agy, ${AGY_MODEL}) when it is installed and signed in: no API charge (cost 0 USD, her Antigravity plan quota), a time limit scaled to the video's length, run on a copy of the render in a temporary folder deleted afterwards. When agy fails or runs out of time the answer is the refusal agy-failed with its agyReason, and nothing is charged. Otherwise, or after that refusal with afterAgyFailed, the Gemini API (${REVIEW_MODEL}) with her key, priced from the file's length (${reviewPriceText}); the uploaded copy is deleted when the review ends, and agyFallback says why agy did not answer. Call it first with estimateOnly to get the instrument and its exact quote without calling anyone, clear that amount with the studio, then call it for real with the same arguments. Returns the verdict, its findings with their times, the Pacote's new verdict, the instrument and the cost. The answer never contains a key. With neither agy nor a Gemini key the answer is the refusal "missing": a Claude Crítico judges instead.`,
     inputSchema: {
       type: 'object',
       properties: {
         folder: { type: 'string', description: 'Absolute path of the Vídeo folder.' },
         render: { type: 'string', description: 'Path of the rendered MP4 inside the Vídeo folder, as the Prova was given it, such as revisao/v01/render.mp4.' },
         brief: { type: 'string', description: 'What the Vídeo should be, in a few sentences: its subject, its shot list or its beats. Optional; it helps the reviewer tell a wrong picture from a right one.' },
-        estimateOnly: { type: 'boolean', description: 'True to get the cost of the review without calling Gemini or uploading the video. Defaults to false.' },
+        estimateOnly: { type: 'boolean', description: 'True to get the instrument and the cost of the review without calling Gemini or uploading the video. Defaults to false.' },
+        afterAgyFailed: { type: 'string', enum: AGY_FAILURES, description: 'The agyReason of an agy-failed refusal on this render: skips agy and asks the Gemini API instead, recording why.' },
       },
       required: ['folder', 'render'],
       additionalProperties: false,
