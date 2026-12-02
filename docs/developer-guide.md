@@ -53,7 +53,7 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 | What | Command |
 |---|---|
 | **Done-gate** (everything below that CI runs on every PR) | `node scripts/check.mjs` (`npm run check`): tests, typecheck, split layouts, plugin structure, wiki and raw integrity |
-| Full test suite | `node --test "tests/**/*.test.mjs"` (`npm test`; add `--test-concurrency=1` when the render tests contend) |
+| Full test suite | `node scripts/test-env.mjs run -- node --test --test-concurrency=1 "tests/**/*.test.mjs"` (see [Test environment](#test-environment); `npm test` runs it in parallel, where the render tests can time out on a small machine) |
 | Typecheck (TypeScript + split-layout guard) | `tsc --noEmit -p tsconfig.json && node scripts/check-split-layouts.mjs` (`npm run typecheck`); the split rule lives in the template's own guard, `plugin/estudio/template/scripts/guard.mjs`, which every Estúdio's `npm run typecheck` also runs (plus the brand-value check on `src/videos/`) |
 | Plugin structure check | `node scripts/check-plugin.mjs .` |
 | Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs tests/mcp-narrate-offline.test.mjs tests/mcp-generate-image.test.mjs tests/mcp-generate-thumbnails.test.mjs` |
@@ -66,6 +66,29 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 
 Tests that need ffmpeg, Python, `node_modules` or the `claude` CLI skip with the reason when those
 are missing; the skip count is not a failure.
+
+## Test environment
+
+Tests that need ffmpeg, Python, the speech models, Vosk or the offline voice skip without a prepared
+plugin data folder. `scripts/test-env.mjs` (plain `node`) gives every checkout one:
+
+- `node scripts/test-env.mjs run -- <command>` runs the command. In a git worktree without
+  `node_modules` it first links the main checkout's `node_modules` (and the template's, when the main
+  checkout has it). When the shared folder is prepared it sets `ESTUDIO_DADOS` to it and
+  `ESTUDIO_MODELOS` to its `modelos/`; otherwise it runs the command unchanged after one line saying the
+  real-tool tests will skip and the command that prepares the folder.
+- `node scripts/test-env.mjs prepare` runs the plugin's own `instalar.sh` into the shared folder, once
+  per Preparação step (`node ffmpeg python ytdlp modelo vosk voz`), and marks it prepared only when every
+  step succeeded. It downloads about 2 GB; run it once per machine.
+- `node scripts/test-env.mjs folder` prints the shared folder and exits 0 only when it is prepared.
+
+The shared folder is `$XDG_CACHE_HOME/estudio/test-dados` (default `~/.cache/estudio/test-dados`);
+`ESTUDIO_TEST_DADOS` overrides it. `tests/test-env.test.mjs` covers the script with temporary repos and a
+stand-in installer.
+
+The Check commands of the `/run-spec` kit (`typecheck:`, `lint:`, `test:` and `max-parallel:`) are
+declared in [docs/agents/run-spec.md](agents/run-spec.md); its `test:` command runs the suite serially
+through this script.
 
 ## Test as a user
 
