@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  addVideo, cleanup, estudio, gravadoAprovado, run, runWithEnv,
+  addVideo, cleanup, cli, estudio, gravadoAprovado, run, runWithEnv,
 } from './support/narrado.mjs';
 import { PROJETO as CANAL, VIDEO as LONGO, videoComRender, videoPlanejando } from './support/construcao.mjs';
 import { SHORT, curtoEmConstrucao } from './support/curto.mjs';
@@ -31,6 +31,7 @@ function comandos(dir, request, { processadores = '12', projeto = PROJETO, video
 }
 
 const renderCommand = (dir, composition, output, ...flags) => `cd "${dir}" && "${process.execPath}" ${REMOTION} render src/index.ts ${composition} "${output}" ${flags.join(' ')}`;
+const registrarRender = (dir, versao) => `"${process.execPath}" "${cli}" registrar-render "${dir}" "${PROJETO}" "${VIDEO}" "${versao}" "${COMPOSICAO}"`;
 
 test('the full render of a Gravado version carries the encoder this computer opens, the bitrate and the concurrency of its processor', standInFfmpeg, () => {
   const { dir, video } = gravadoComRemotion({ behaviour: 'opens' });
@@ -39,7 +40,7 @@ test('the full render of a Gravado version carries the encoder this computer ope
   assert.deepEqual(answer.versao, {
     formato: '9:16',
     arquivo: 'revisao/v01/Dica rápida 9x16.mp4',
-    comando: renderCommand(dir, COMPOSICAO, path.join(video, 'revisao', 'v01', 'Dica rápida 9x16.mp4'), '--codec=h264', '--hardware-acceleration=if-possible', '--video-bitrate=8M', '--concurrency=3'),
+    comando: `${renderCommand(dir, COMPOSICAO, path.join(video, 'revisao', 'v01', 'Dica rápida 9x16.mp4'), '--codec=h264', '--hardware-acceleration=if-possible', '--video-bitrate=8M', '--concurrency=3')} && ${registrarRender(dir, 'v01')}`,
   });
 });
 
@@ -48,7 +49,7 @@ test('on a computer where NVENC does not open, every render command says the har
   const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' });
   assert.equal(answer.aceleracao.flag, '--hardware-acceleration=disable');
   assert.equal(answer.aceleracao.motivo, 'nvenc-did-not-open');
-  assert.equal(answer.versao.comando, renderCommand(dir, COMPOSICAO, path.join(video, 'revisao', 'v01', 'Dica rápida 9x16.mp4'), '--codec=h264', '--hardware-acceleration=disable', '--video-bitrate=8M', '--concurrency=3'));
+  assert.equal(answer.versao.comando, `${renderCommand(dir, COMPOSICAO, path.join(video, 'revisao', 'v01', 'Dica rápida 9x16.mp4'), '--codec=h264', '--hardware-acceleration=disable', '--video-bitrate=8M', '--concurrency=3')} && ${registrarRender(dir, 'v01')}`);
 });
 
 for (const [processors, concurrency] of [['2', 2], ['4', 2], ['12', 3], ['32', 4]]) {
@@ -56,7 +57,7 @@ for (const [processors, concurrency] of [['2', 2], ['4', 2], ['12', 3], ['32', 4
     const { dir } = gravadoComRemotion();
     const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processadores: processors });
     assert.equal(answer.concorrencia, concurrency);
-    assert.ok(answer.versao.comando.endsWith(`--concurrency=${concurrency}`), answer.versao.comando);
+    assert.ok(answer.versao.comando.includes(` --concurrency=${concurrency} && `), answer.versao.comando);
   });
 }
 

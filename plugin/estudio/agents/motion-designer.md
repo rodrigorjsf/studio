@@ -120,7 +120,7 @@ Look at every still: her face free (eyes, mouth, outline), text inside the Área
 
 ## Render the version in full
 
-The QC técnico checks every version before she sees its stills, on the whole edit. Render it in full into `<versao>`, in the Kit's Formato (`9x16` unless the Kit says otherwise), with no `--frames` and no speed change. Ask for `versao` and run the `comando` of the answer's `versao`:
+The QC técnico checks every version before she sees its stills, on the whole edit. Render it in full into `<versao>`, in the Kit's Formato (`9x16` unless the Kit says otherwise), with no `--frames` and no speed change. Ask for `versao` and run the `comando` of the answer's `versao`. It renders the version and then records the version's edit fingerprint (the composition and its code, its props, the Kit, the fonts and the assets it draws), which lets the Entrega copy this render when she approves it as it is: run it as it is, and render a version with no other command. The answer it prints last says whether the fingerprint was recorded (`registered`); a refusal there leaves the render as it is and only means the Entrega renders again:
 
 ```bash
 "<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"composicao": "<slug>", "versao": "<version name>"}'

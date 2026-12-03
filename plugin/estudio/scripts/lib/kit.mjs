@@ -293,6 +293,10 @@ export const loudnessTargetOf = (kit) => kit?.canal?.template?.loudnessLufs ?? D
 // The Kit a Vídeo follows, given its folder (`projetos/<p>/videos/<v>`): its own Kit snapshot when
 // it has one, else its Projeto's. Undefined when the file is missing or not JSON.
 export function kitOfVideo(videoDir) {
+  return readJson(kitFileOfVideo(videoDir));
+}
+
+export function kitFileOfVideo(videoDir) {
   const own = path.join(videoDir, VIDEO_KIT);
-  return readJson(fs.existsSync(own) ? own : path.join(videoDir, '..', '..', KIT));
+  return fs.existsSync(own) ? own : path.join(videoDir, '..', '..', KIT);
 }

@@ -299,3 +299,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-03] update | a Pacote de provas belongs to the bytes it observed (spec #79, ticket #83)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/pacote.mjs, tests/entrega-narrado.test.mjs, tests/prova.test.mjs, tests/segunda-opiniao.test.mjs, docs/adr/0012-every-render-is-watched-and-heard-before-ready.md.
+
+## [2026-12-03] update | an approved Gravado version without changes is copied to the Entrega (spec #79, ticket #84)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/impressao.mjs, plugin/estudio/scripts/lib/render-comandos.mjs, plugin/estudio/agents/finalizador.md, tests/entrega-gravado.test.mjs, tests/edicao.test.mjs.

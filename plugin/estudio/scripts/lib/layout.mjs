@@ -96,6 +96,7 @@ export const PRECORTE_MAPA = 'precorte/mapa.json';
 export const REVISAO = 'revisao';
 export const DECISAO = 'decisao.json';
 export const NOTAS_MD = 'notas.md';
+export const IMPRESSAO_DA_EDICAO = 'impressao-da-edicao.json';
 export const QC_INTERNO = 'qc-interno.json';
 export const ENTREGA = 'entrega';
 export const PROVA = 'prova';

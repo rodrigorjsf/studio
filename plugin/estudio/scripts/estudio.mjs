@@ -27,6 +27,7 @@ import { concluirDissecacao, dissecar } from './lib/dissecar.mjs';
 import { aprovarRoteiro, dossie } from './lib/dossie.mjs';
 import { entregar } from './lib/entrega.mjs';
 import { folhaDePublicacao } from './lib/folha-de-publicacao.mjs';
+import { registrarRender } from './lib/impressao.mjs';
 import { folhaDoFlow, ingerirFlow } from './lib/flow.mjs';
 import { miniatura } from './lib/miniatura.mjs';
 import { estado } from './lib/estado.mjs';
@@ -114,6 +115,7 @@ const COMMANDS = {
   'mixar-audio': { run: mixarAudio, args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'], optional: ["'<json>'"] },
   aceleracao: { run: (folder) => remotionAcceleration(folder), args: [] },
   'comandos-de-render': { run: comandosDeRender, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'registrar-render': { run: registrarRender, args: ['"<projeto>"', '"<vídeo>"', '"<versão>"', '"<composição>"'] },
   'partes-do-render': { run: partesDoRender, args: ['"<projeto>"', '"<vídeo>"'], optional: ["'<json>'"] },
   'juntar-render': { run: juntarRender, args: ['"<projeto>"', '"<vídeo>"', '"<destino>"', '"<ffmpeg>"', '"<ffprobe>"'] },
   'aprovar-creditos': { run: aprovarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
