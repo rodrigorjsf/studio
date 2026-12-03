@@ -9,6 +9,7 @@ import { findVideo, readVideoRecord } from './video.mjs';
 import { isObject, parseJsonObject } from './valores.mjs';
 
 const REMOTION_CLI = '"node_modules/@remotion/cli/remotion-cli.js"';
+const BUNDLER = '--rspack';
 const VIDEO_BITRATE = '--video-bitrate=8M';
 const PROCESSORS_PER_CONCURRENCY = 4;
 const MIN_CONCURRENCY = 2;
@@ -76,7 +77,7 @@ function stillProblem(still) {
 const renderFlagsOf = (folder, environment) => {
   const aceleracao = remotionAcceleration(folder);
   const concorrencia = concurrencyFor(processorsOf(environment));
-  return { aceleracao, concorrencia, flags: [aceleracao.flag, VIDEO_BITRATE, `--concurrency=${concorrencia}`] };
+  return { aceleracao, concorrencia, flags: [BUNDLER, aceleracao.flag, VIDEO_BITRATE, `--concurrency=${concorrencia}`] };
 };
 
 function stillCommands({ folder, dir, projeto, video, narrado, composition }, stills) {
@@ -86,7 +87,7 @@ function stillCommands({ folder, dir, projeto, video, narrado, composition }, st
     const propsFlags = Object.keys(props).length > 0 ? [propsFlag(props)] : [];
     return {
       arquivo: still.arquivo,
-      comando: remotionCommand(folder, 'still', still.composicao ?? composition, videoPath(dir, still.arquivo), [...propsFlags, `--frame=${still.quadro}`]),
+      comando: remotionCommand(folder, 'still', still.composicao ?? composition, videoPath(dir, still.arquivo), [...propsFlags, `--frame=${still.quadro}`, BUNDLER]),
     };
   });
 }

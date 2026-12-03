@@ -125,7 +125,7 @@ function checkRenderWithoutCrf(file, rel, pluginName, errors) {
   }
 }
 
-const RENDER_FLAG = /(?<![\w-])(--(?:hardware-acceleration|concurrency|video-bitrate))\b/;
+const RENDER_FLAG = /(?<![\w-])(--(?:hardware-acceleration|concurrency|video-bitrate|rspack))\b/;
 const RENDER_FLAG_FOLDERS = ['agents/', 'skills/'];
 
 function checkRenderFlagsOnlyInAnswers(file, rel, pluginName, errors) {
