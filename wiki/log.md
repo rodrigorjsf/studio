@@ -288,3 +288,5 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). The Fi
 
 Touched: created [sources/concat-research](sources/concat-research.md), [sources/tts-local-pt-br-survey](sources/tts-local-pt-br-survey.md), [sources/tts-local-pt-br-bakeoff](sources/tts-local-pt-br-bakeoff.md); updated [concepts/narration-tts](concepts/narration-tts.md) (Kokoro `pm_alex` decision, spec #93; contradiction flagged on Piper's quality), [overview](overview.md), [index](index.md). Skipped [concepts/plugin-architecture](concepts/plugin-architecture.md): nothing built yet, the Kokoro voice and the Concat bench are not in the code. Concat decided the same day: not adopted now, watched until it leaves beta and publishes a project schema; the bench was cancelled.
 
+## [2026-12-03] update | done-gate runs tests through the test environment; repo llm-wiki skill folded into SCHEMA
+Updated concepts/plugin-architecture.md, index.md; evidence: scripts/check.mjs, tests/check.test.mjs, wiki/SCHEMA.md, CLAUDE.md, docs/developer-guide.md.

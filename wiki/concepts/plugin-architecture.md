@@ -1,7 +1,7 @@
 ---
 title: Plugin architecture
 type: concept
-updated: 2026-12-02
+updated: 2026-12-03
 sources: [../../raw/research/canal-dark/notes/offline-voice.md, ../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md, ../sources/canal-dark-research.md]
 ---
 
@@ -297,7 +297,7 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 
 ## Built: one done-gate, CI and a plugin-loaded guard (2026-11-30 retro)
 
-- `scripts/check.mjs` (`npm run check`) is the single done-gate: tests, typecheck, split layouts, plugin structure, and `scripts/check-wiki.mjs`, which fails when a `raw/research/<topic>/` file is missing from its README, a wiki page is missing from `index.md`, or a wiki link is broken (`tests/check-wiki.test.mjs`). `.github/workflows/check.yml` runs it on every PR and push to `main`; before this the repo had no CI or git hook.
+- `scripts/check.mjs` (`npm run check`) is the single done-gate: tests, typecheck, split layouts, plugin structure, and `scripts/check-wiki.mjs`, which fails when a `raw/research/<topic>/` file is missing from its README, a wiki page is missing from `index.md`, or a wiki link is broken (`tests/check-wiki.test.mjs`). `.github/workflows/check.yml` runs it on every PR and push to `main`; before this the repo had no CI or git hook. Since 2026-12-03 its test step runs through `scripts/test-env.mjs run`: serially when the shared folder is prepared (the real-tool tests run; a parallel run there was killed for low memory on a 7.7 GB machine), in parallel when it is not, with a line saying the real-tool tests skip; `--print-steps` prints the plan (`tests/check.test.mjs`). A change confined to `raw/` and `wiki/` needs only `check-wiki.mjs` locally (root `CLAUDE.md`). The repo's own `llm-wiki` skill was removed, since the same-named personal skill shadowed it; its conventions live in `wiki/SCHEMA.md`, which also names the README raw index, the release store for large binaries, and `check-wiki.mjs` as the mechanical check.
 - One test environment per machine (2026-12-02, run-spec user round 4): `scripts/test-env.mjs run -- <command>` links the main checkout's `node_modules` into a worktree and sets `ESTUDIO_DADOS` and `ESTUDIO_MODELOS` when the shared folder (`~/.cache/estudio/test-dados`, `ESTUDIO_TEST_DADOS` overrides it) is prepared; `prepare` fills that folder with the plugin's own `instalar.sh`. `docs/agents/run-spec.md` declares the Check commands, its `test:` running the suite serially through the script (`tests/test-env.test.mjs`, `docs/developer-guide.md`).
 - The verification skills are tracked (`.claude/skills/verify-estudio/`, `create-verification-skill/`, `maintain-verification-skill/`). `verify-estudio launch` keeps its sandbox out of git repositories and `.git` folders, seeds the sandbox's plugin data folder from the prepared test folder unless `--fresh`, and puts logging stand-ins for `explorer.exe`, `wslview` and `xdg-open` first on every turn's `PATH` (`.claude/skills/verify-estudio/bin/verify-estudio`).
 - The estudio `SKILL.md` now starts by checking that the plugin is loaded: an empty or literal `${CLAUDE_PLUGIN_ROOT}` makes the Diretor stop and explain how to install and enable it (plugin 0.4.1). The README gained a "comando não reconhecido" note, and `docs/developer-guide.md` a "Test as a user" recipe (plugin really loaded, folder outside git, clean config), after a usage test failed because the Desktop app does not load plugins in WSL sessions.
