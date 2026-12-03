@@ -135,10 +135,10 @@ export function partesDoRender(folder, projetoNome, videoNome, requestText) {
 
 function probePart(ffprobe, file) {
   const probed = streamsOf(ffprobe, file);
-  const picture = probed?.streams.find((stream) => stream.codec_type === 'video');
+  const picture = probed?.picture;
   if (!picture) return null;
   return {
-    audioStreams: probed.streams.filter((stream) => stream.codec_type === 'audio').length,
+    audioStreams: probed.audio.length,
     // The profile and level tell NVENC parts from x264 ones: joined without re-encoding, a file
     // whose stream parameters change at a part boundary can glitch there.
     format: [picture.codec_name, picture.profile, picture.level, picture.width, picture.height, picture.pix_fmt, picture.avg_frame_rate].join(' '),
@@ -174,8 +174,8 @@ function timingOf(stream) {
 function driftOf(ffprobe, file, plan) {
   const pictureTimes = packetTimesOf(ffprobe, file, 'v:0');
   const probed = streamsOf(ffprobe, file);
-  const picture = timingOf(probed?.streams.find((stream) => stream.codec_type === 'video'));
-  const audio = timingOf(probed?.streams.find((stream) => stream.codec_type === 'audio'));
+  const picture = timingOf(probed?.picture);
+  const audio = timingOf(probed?.audio[0]);
   if (!pictureTimes || picture === null || audio === null) return { problems: ['the joined file could not be measured'] };
   const problems = [];
   if (pictureTimes.length !== plan.quadros) problems.push(`the picture has ${pictureTimes.length} frames, the plan ${plan.quadros}`);

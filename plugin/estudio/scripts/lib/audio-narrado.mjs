@@ -115,12 +115,12 @@ function produceMix({
   const outputMeasures = measuresOf({ ffmpeg, ffprobe, file: output });
   const duracaoSeg = outputMeasures?.media.duracao ?? null;
   if (duracaoSeg === null || Math.abs(duracaoSeg - lock.duracaoSeg) > ONE_FRAME) return failed('duration-off', { duracaoSeg, narracao: lock.duracaoSeg });
-  const integrado = outputMeasures.audio.loudnessIntegrado ?? null;
-  if (integrado === null || Math.abs(integrado - target) > LOUDNESS_TOLERANCE_LU) {
-    return failed('loudness-off-target', { alvo: target, medido: integrado });
+  const integrated = outputMeasures.audio.loudnessIntegrado ?? null;
+  if (integrated === null || Math.abs(integrated - target) > LOUDNESS_TOLERANCE_LU) {
+    return failed('loudness-off-target', { alvo: target, medido: integrated });
   }
   return {
-    duracaoSeg, level: { integrado, truePeak: outputMeasures.audio.truePeak }, sha256: outputMeasures.sha256,
+    duracaoSeg, level: { integrado: integrated, truePeak: outputMeasures.audio.truePeak }, sha256: outputMeasures.sha256,
   };
 }
 

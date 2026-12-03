@@ -27,8 +27,12 @@ export function streamsOf(ffprobe, file) {
   const run = spawnSync(ffprobe, ['-v', 'error', '-show_entries', PROBED_ENTRIES, '-of', 'json', file], { encoding: 'utf8' });
   if (run.status !== 0) return null;
   try {
-    const { streams, format } = JSON.parse(run.stdout);
-    return { streams: streams ?? [], format: format ?? {} };
+    const { streams = [], format = {} } = JSON.parse(run.stdout);
+    return {
+      picture: streams.find((stream) => stream.codec_type === 'video'),
+      audio: streams.filter((stream) => stream.codec_type === 'audio'),
+      format,
+    };
   } catch {
     return null;
   }
@@ -37,22 +41,21 @@ export function streamsOf(ffprobe, file) {
 export function mediaOf(ffprobe, file) {
   const probed = streamsOf(ffprobe, file);
   if (!probed) return null;
-  const picture = probed.streams.find((stream) => stream.codec_type === 'video');
-  const audio = probed.streams.filter((stream) => stream.codec_type === 'audio');
+  const { picture, audio } = probed;
   const fps = rate(picture?.avg_frame_rate);
   const duracao = Number(picture?.duration ?? probed.format.duration);
   if (!(duracao > 0) || (picture && !(fps > 0)) || (!picture && audio.length === 0)) return null;
   const audioStart = Number.parseFloat(audio[0]?.start_time);
   return {
     duracao,
-    temImagem: Boolean(picture),
+    hasPicture: Boolean(picture),
     largura: picture?.width ?? null,
     altura: picture?.height ?? null,
     fps: picture ? Math.round(fps * 1000) / 1000 : null,
     fpsConstante: picture ? Math.abs(rate(picture.r_frame_rate) - fps) < 0.01 : false,
     faixasDeAudio: audio.length,
     canaisDeAudio: audio[0]?.channels ?? 0,
-    inicioDoAudio: Number.isFinite(audioStart) ? audioStart : 0,
+    audioStart: Number.isFinite(audioStart) ? audioStart : 0,
   };
 }
 
@@ -117,19 +120,19 @@ function audioOf(ffmpeg, file, media, speechCopy) {
 function keptMeasures(folder, sha256) {
   const entry = readJson(path.join(folder, ENTRY));
   const valid = isObject(entry) && entry.schemaVersion === SCHEMA_VERSION && entry.sha256 === sha256
-    && isObject(entry.media) && isObject(entry.audio) && (entry.imagem === null || isObject(entry.imagem));
+    && isObject(entry.media) && isObject(entry.audio) && (entry.picture === null || isObject(entry.picture));
   if (!valid) return null;
-  const copia16k = typeof entry.copia16k === 'string' ? path.join(folder, entry.copia16k) : null;
-  if (copia16k && !fs.existsSync(copia16k)) return null;
+  const speechCopy = typeof entry.speechCopy === 'string' ? path.join(folder, entry.speechCopy) : null;
+  if (speechCopy && !fs.existsSync(speechCopy)) return null;
   return {
-    sha256, media: entry.media, imagem: entry.imagem, audio: entry.audio, copia16k,
+    sha256, media: entry.media, picture: entry.picture, audio: entry.audio, speechCopy,
   };
 }
 
 function keep(folder, measures) {
-  const { copia16k, ...rest } = measures;
+  const { speechCopy, ...rest } = measures;
   const entry = {
-    schemaVersion: SCHEMA_VERSION, ...rest, copia16k: copia16k ? path.basename(copia16k) : null, medidoEm: nowOf().toISOString(),
+    schemaVersion: SCHEMA_VERSION, ...rest, speechCopy: speechCopy ? path.basename(speechCopy) : null, medidoEm: nowOf().toISOString(),
   };
   try {
     fs.mkdirSync(folder, { recursive: true });
@@ -140,7 +143,7 @@ function keep(folder, measures) {
 }
 
 function speechCopyOf(folder, file, media) {
-  if (!media.temImagem || media.faixasDeAudio === 0) return null;
+  if (!media.hasPicture || media.faixasDeAudio === 0) return null;
   try {
     fs.mkdirSync(folder, { recursive: true });
   } catch {
@@ -157,12 +160,12 @@ export function measuresOf({ ffmpeg, ffprobe, file }) {
   if (kept) return kept;
   const media = mediaOf(ffprobe, file);
   if (!media) return null;
-  const imagem = media.temImagem ? pictureOf(ffmpeg, file, media) : null;
-  const speechCopy = speechCopyOf(folder, file, media);
-  const audio = audioOf(ffmpeg, file, media, speechCopy);
-  if (!audio || (media.temImagem && !imagem)) return null;
+  const picture = media.hasPicture ? pictureOf(ffmpeg, file, media) : null;
+  const speechCopyFile = speechCopyOf(folder, file, media);
+  const audio = audioOf(ffmpeg, file, media, speechCopyFile);
+  if (!audio || (media.hasPicture && !picture)) return null;
   const measures = {
-    sha256, media, imagem, audio, copia16k: speechCopy && fs.existsSync(speechCopy) ? speechCopy : null,
+    sha256, media, picture, audio, speechCopy: speechCopyFile && fs.existsSync(speechCopyFile) ? speechCopyFile : null,
   };
   keep(folder, measures);
   return measures;

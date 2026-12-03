@@ -27,7 +27,7 @@ const EDICAO_FPS = 30;
 const CANVASES = ['1080x1920', '1920x1080', '1080x1080'];
 const LOUDNESS_TOLERANCE_LU = 1.5;
 
-export const pictureMedia = (media) => (media?.temImagem ? media : null);
+export const pictureMedia = (media) => (media?.hasPicture ? media : null);
 
 export const probe = (ffprobe, file) => pictureMedia(mediaOf(ffprobe, file));
 
@@ -44,8 +44,8 @@ export function measure(ffmpeg, ffprobe, file) {
     fpsConstante: media.fpsConstante,
     faixasDeAudio: media.faixasDeAudio,
     canaisDeAudio: media.canaisDeAudio,
-    pretos: measures.imagem.pretos,
-    congelados: measures.imagem.congelados,
+    pretos: measures.picture.pretos,
+    congelados: measures.picture.congelados,
     loudnessIntegrado: semAudio ? null : loudnessIntegrado,
     truePeak: semAudio ? null : truePeak,
   };

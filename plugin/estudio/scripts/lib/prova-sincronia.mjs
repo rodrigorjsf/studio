@@ -176,12 +176,12 @@ export function syncEntry({
   const language = speechLanguageOf(dir);
   if (language !== LANGUAGE) return inconclusive('sync', `the second instrument has a Portuguese model only, and this Vídeo's language is "${language}"`);
   if (media.faixasDeAudio === 0) return inconclusive('sync', 'the render has no audio track to hear the words in');
-  if (!measures?.copia16k) return inconclusive('sync', 'ffmpeg could not extract the render\'s audio');
+  if (!measures?.speechCopy) return inconclusive('sync', 'ffmpeg could not extract the render\'s audio');
   const heard = listen({
-    python: tools.python, modelos, audio: measures.copia16k, folder: path.join(dir, ...pacoteFolder.split('/'), SINCRONIA_DA_PROVA),
+    python: tools.python, modelos, audio: measures.speechCopy, folder: path.join(dir, ...pacoteFolder.split('/'), SINCRONIA_DA_PROVA),
   });
   if (heard.reason) return inconclusive('sync', heard.reason);
-  const audioStart = media.inicioDoAudio;
+  const audioStart = media.audioStart;
   const playedWords = heard.words.map((word) => ({ ...word, s: word.s + audioStart, e: word.e + audioStart }));
   const offsets = clockOffsets(palavras, playedWords);
   if (!offsets) return inconclusive('sync', 'the transcripts are too long to compare word by word');
