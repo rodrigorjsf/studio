@@ -11,7 +11,7 @@ import { mp4DurationSeconds } from './mp4-duration.mjs';
 import { refuseInput, requireVideoFolder } from './outputs.mjs';
 import {
   SECOND_OPINION, findingsText, loadCurrentPacote, locateRender, recordSecondOpinion,
-} from './pacote.mjs';
+} from '../scripts/lib/pacote.mjs';
 import { reviewCost, todayOf } from './prices.mjs';
 import { send } from './provider-call.mjs';
 import { Refusal } from './refusal.mjs';

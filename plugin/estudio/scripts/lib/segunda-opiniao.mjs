@@ -1,6 +1,6 @@
 import {
   SECOND_OPINION, findingsText, loadCurrentPacote, locateRender, recordSecondOpinion,
-} from '../../mcp/pacote.mjs';
+} from './pacote.mjs';
 import { readInput, videoWithKit } from './creditos.mjs';
 import { wholeCount } from './estado.mjs';
 import { updateVideoRecord } from './video.mjs';

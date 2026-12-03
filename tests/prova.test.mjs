@@ -123,6 +123,21 @@ test('a render with a silent track fails on loudness and on silence, and nothing
   assert.equal(byCheck(out).clipping.status, 'passed');
 });
 
+test('the same bytes in another folder under another name get the same verdict and the same checks', needs, () => {
+  const original = render('estourada-e-silenciosa.mp4', '-af', "volume=20dB,aformat=sample_fmts=s16,volume=enable='between(t,1,5)':volume=0");
+  const moved = 'entrega/outro nome.mp4';
+  fs.mkdirSync(path.join(videoDir, 'entrega'), { recursive: true });
+  fs.copyFileSync(path.join(videoDir, ...original.split('/')), path.join(videoDir, ...moved.split('/')));
+
+  const first = prova(original);
+  const second = prova(moved);
+
+  const outcomeOf = (out) => [out.veredito, out.checks.map(({ check, status, message }) => [check, status, message ?? null])];
+  assert.deepEqual(outcomeOf(second), outcomeOf(first));
+  assert.equal(first.veredito, 'reprovado');
+  assert.notEqual(second.pacote, first.pacote);
+});
+
 test('a long silence the Master does not have fails, and a short one is not a fault', needs, () => {
   const longa = prova(render('silencio-longo.mp4', '-af', "volume=enable='between(t,1,5)':volume=0"));
   assert.deepEqual(failed(longa), ['silence']);

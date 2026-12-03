@@ -192,12 +192,26 @@ test('a Vídeo or a Projeto the studio does not know is refused with the usual r
 
 test('a render with no Pacote, or a Pacote made on other bytes, is refused until the Prova runs', () => {
   const dir = narradoComProva();
-  fs.copyFileSync(path.join(videoDir(dir), ...RENDER.split('/')), path.join(videoDir(dir), 'revisao', 'v01', 'sem-prova.mp4'));
+  fs.writeFileSync(path.join(videoDir(dir), 'revisao', 'v01', 'sem-prova.mp4'), mp4Of(603));
 
   assertRefused(dir, segunda(dir, claude(), 'revisao/v01/sem-prova.mp4'), 'no-prova');
   fs.writeFileSync(path.join(videoDir(dir), ...RENDER.split('/')), mp4Of(602));
   assertRefused(dir, segunda(dir, claude()), 'prova-stale');
   assert.equal(opinionOf(dir), undefined);
+});
+
+test('a byte-for-byte copy of a proved render carries its Pacote, and the second opinion is recorded there', () => {
+  const dir = narradoComProva();
+  const copy = 'revisao/v01/copia.mp4';
+  fs.copyFileSync(path.join(videoDir(dir), ...RENDER.split('/')), path.join(videoDir(dir), ...copy.split('/')));
+
+  const out = segunda(dir, claude(), copy);
+
+  assert.equal(out.recorded, true, JSON.stringify(out));
+  assert.equal(out.render, copy);
+  assert.equal(out.pacote, 'revisao/v01/prova/final.mp4/pacote.json');
+  assert.equal(opinionOf(dir).judge, 'claude-critico');
+  assert.equal(fs.existsSync(path.dirname(pacoteFile(dir, copy))), false);
 });
 
 test('a Pacote that cannot be read is refused', () => {
