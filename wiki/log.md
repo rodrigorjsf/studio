@@ -283,3 +283,8 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [overv
 ## [2026-12-02] update | render hardware encoding chosen by probing Remotion's own ffmpeg
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). The Finalizador and the Motion designer ask `estudio.mjs aceleracao` once per run and pass its `flag`; a fixed `--hardware-acceleration=if-possible` failed every render on a computer without an NVIDIA card. Evidence: `plugin/estudio/scripts/lib/codificador.mjs`, `plugin/estudio/agents/finalizador.md`, `plugin/estudio/agents/motion-designer.md`, `tests/aceleracao.test.mjs`. The probe runs Remotion's ffmpeg directly and says why it answered `disable`; `juntar-render` refuses parts of different H.264 profiles. Evidence: `plugin/estudio/scripts/lib/render-narrado.mjs`, `tests/render-narrado.test.mjs`.
+
+## [2026-12-02] ingest | Concat research, local pt-BR TTS survey and blind bake-off with the Kokoro ONNX note
+
+Touched: created [sources/concat-research](sources/concat-research.md), [sources/tts-local-pt-br-survey](sources/tts-local-pt-br-survey.md), [sources/tts-local-pt-br-bakeoff](sources/tts-local-pt-br-bakeoff.md); updated [concepts/narration-tts](concepts/narration-tts.md) (Kokoro `pm_alex` decision, spec #93; contradiction flagged on Piper's quality), [overview](overview.md), [index](index.md). Skipped [concepts/plugin-architecture](concepts/plugin-architecture.md): nothing built yet, the Kokoro voice and the Concat bench are not in the code. Open: Concat as an editable Entrega copy awaits a measured bench.
+

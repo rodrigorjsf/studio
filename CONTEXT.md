@@ -188,6 +188,10 @@ _Avoid_: iteration, revision (for the round itself), pass
 How the studio produces visuals: Nível 1 uses only what costs nothing (local drawing, free-licence media); Nível 2 adds paid AI-generated images and video, from Higgsfield credits or the Gemini API. The narration voice is chosen in the Kit de marca, outside the Nível.
 _Avoid_: tier, plan, mode
 
+**Escada de custo**:
+The order in which the studio picks who runs a step that has free and paid options (the narration voice, a transcription, an image): first open-source software on the Criadora's own computer, at no cost; then a cloud service's free allowance, with her key; a paid service only when she asks for it, or when nothing lower on the ladder reaches the quality the step needs, and always behind a Gate.
+_Avoid_: tier, plano grátis, free-first
+
 **Entrega**:
 The finished file handed to the Criadora, in the requested Formato, inside the Vídeo's folder.
 _Avoid_: export, output, render (for the delivered file)

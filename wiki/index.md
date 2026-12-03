@@ -19,6 +19,9 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 - [Spike — whisper alignment of a known script, per voice](sources/whisper-alignment-spike.md) — ticket #58: whisper timings on six voices, Vosk as the sync-check instrument (updated 2026-11-30)
 - [Research — canal dark (faceless long-form YouTube) mode](sources/canal-dark-research.md) — case study, measured template, TTS tiers, visuals, free media, policy checks, Remotion at 25 min, Google AI Pro credit, verification (updated 2026-11-30)
 - [Grilling record — Caderno and Social media (2026-09-30)](sources/grilling-caderno-and-social-media-2026-09-30.md) — 17 planned decisions: feedback memory, issue drafts, Texto do post (updated 2026-09-30)
+- [Research — Concat as a delivery tool](sources/concat-research.md) — Concat (AGPL Rust editor): MCP headless surface, Linux encode/decode limits, Kokoro pt-BR only on main, AGPL consequences (updated 2026-12-02)
+- [Research — local, free pt-BR TTS engines](sources/tts-local-pt-br-survey.md) — desk shortlist of open pt-BR engines by licence and runtime; ~25 ruled out; no TTS word timings (updated 2026-12-02)
+- [Bake-off — local pt-BR TTS, blind listening and ONNX](sources/tts-local-pt-br-bakeoff.md) — blind ratings against Gemini (Kokoro `pm_alex` 4/5 with spelled numbers, every other local voice 1/5) and Kokoro on onnxruntime without PyTorch (updated 2026-12-02)
 
 ## Entities
 
@@ -33,7 +36,7 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 - [Grilling catalogue](concepts/grilling-catalogue.md) — brand vs per-video interview topics translated under locked-final-cut, with the Narrado catalogue (updated 2026-11-30)
 - [Licence ledger](concepts/licence-ledger.md) — per-asset licence record for free media, credits block, usable and excluded sources; built in ticket #63 (updated 2026-11-30)
 - [Output verification](concepts/output-verification.md) — Lauren Tan's "Prove It Works" applied to rendered Vídeos; what QC técnico checks today (updated 2026-11-30)
-- [Narration TTS](concepts/narration-tts.md) — PT-BR TTS in free, moderate and premium tiers plus the offline Piper fallback, with cost per video and timing (updated 2026-11-30)
+- [Narration TTS](concepts/narration-tts.md) — PT-BR TTS in free, moderate and premium tiers; the offline Piper voice being replaced by Kokoro `pm_alex` after a blind bake-off (spec #93), with cost per video and timing (updated 2026-12-02)
 - [Notion context](concepts/notion-context.md) — read-only Páginas Notion per Projeto/Vídeo, Resumo Notion, Kit wins (updated 2026-09-30)
 - [Picture lock](concepts/picture-lock.md) — the seam between creative loop and finishing; the Pré-corte cuts once, then the Master locks; a Narrado Vídeo has neither (updated 2026-11-30)
 - [Plugin architecture](concepts/plugin-architecture.md) — director entry skill, subagents between gates, data locations, surfaces, Pré-corte, build/review/Entrega, technical QC, Nível 2 credits and generated assets, agent colors, the upstream-leftover check, the speech model mirrored on our GitHub Release and fetched by the Preparação's `modelo` step, offline transcription (exit 3 when the model is missing), the host list with allowlist guidance, and the repo root cleaned of upstream leftovers, canal dark findings on render flags, Remotion version and a stale Higgsfield cost table, the single done-gate with CI and the plugin-loaded guard, and long-form render readiness (Remotion 4.0.547, bitrate instead of crf, the Remotion attribution, refreshed Higgsfield prices), the shared test environment and the tracked verify-estudio skill (updated 2026-12-02)
