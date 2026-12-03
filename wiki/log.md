@@ -317,3 +317,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-03] update | the second opinion watches a reduced copy of the render (spec #79, ticket #88)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/mcp/review-copy.mjs, plugin/estudio/mcp/video-review.mjs, plugin/estudio/mcp/programs.mjs, plugin/estudio/mcp/tools.mjs, tests/mcp-review-video.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | the Narração keeps only what the studio reads (spec #79, ticket #90)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/mcp/narration.mjs, plugin/estudio/mcp/voices.mjs, plugin/estudio/mcp/tools.mjs, plugin/estudio/scripts/lib/narracao-estagio.mjs, plugin/estudio/skills/novo-video/SKILL.md, plugin/estudio/skills/novo-projeto/SKILL.md, tests/narracao.test.mjs, tests/mcp-narrate.test.mjs, tests/mcp-narrate-stretch.test.mjs, tests/mcp-narrate-offline.test.mjs, tests/mcp-voice-bake-off.test.mjs, docs/developer-guide.md.

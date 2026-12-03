@@ -67,7 +67,7 @@ test('every candidate voice narrates the same excerpt into a file of its own in 
 
   results.forEach((result) => assert.notEqual(result.isError, true));
   assert.deepEqual(results.map((result) => outcomeOf(result).path), CANDIDATES.map(({ fileName }) => path.join(session.folder, fileName)));
-  assert.deepEqual(fs.readdirSync(session.folder).sort(), [...CANDIDATES.map(({ fileName }) => fileName), '6-elevenlabs-JBFqnCBsd6RMkjVDRZzb.palavras.json'].sort());
+  assert.deepEqual(fs.readdirSync(session.folder).sort(), CANDIDATES.map(({ fileName }) => fileName).sort());
   for (const result of results) {
     const { path: audioFile, chunks } = outcomeOf(result);
     const audio = readWavFile(fs.readFileSync(audioFile));

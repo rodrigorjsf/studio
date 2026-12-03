@@ -7,7 +7,7 @@ import {
 } from './support/narrado.mjs';
 import { readWavFile, wavBytes } from './support/fake-voices.mjs';
 import {
-  NARRATED_WORDS, PROJETO, ROTEIRO, VIDEO, VOZ, bytesOf, hasShell, heardWords, narracaoFile, narrar, narrarTudo, pastaDoVideo, speechStandIn, toneSamples, trechoName, videoNarrando,
+  NARRATED_WORDS, PROJETO, ROTEIRO, VIDEO, VOZ, bytesOf, hasShell, heardWords, longSentence, narracaoFile, narrar, narrarTudo, pastaDoVideo, plannedStretches, speechStandIn, toneSamples, trechoName, unpunctuatedParagraph, videoNarrando,
 } from './support/narracao.mjs';
 
 const needsShell = hasShell ? {} : { skip: 'needs /bin/sh to stand in for the computer\'s Python' };
@@ -61,6 +61,27 @@ test('a paragraph longer than 700 characters is split at sentence boundaries, an
   for (const trecho of trechos) assert.ok(trecho.caracteres <= 700, `trecho ${trecho.id} has ${trecho.caracteres} characters`);
   assert.equal(trechos.map((trecho) => trecho.texto).join(' '), sentences.join(' '));
   assert.deepEqual(trechos.map((trecho) => trecho.arquivo), ['narracao/trecho-001.wav', 'narracao/trecho-002.wav', 'narracao/trecho-003.wav']);
+});
+
+const STRETCH_LIMIT = 700;
+
+test('a sentence of 4000 characters is cut at its clauses into stretches within the limit, and no word is lost or moved', () => {
+  const sentence = longSentence(4000);
+  const { trechos } = plannedStretches(sentence);
+  assert.ok(sentence.length >= 4000);
+  assert.ok(trechos.length >= Math.ceil(sentence.length / STRETCH_LIMIT));
+  for (const trecho of trechos) assert.ok(trecho.caracteres <= STRETCH_LIMIT, `trecho ${trecho.id} has ${trecho.caracteres} characters`);
+  for (const trecho of trechos.slice(0, -1)) assert.match(trecho.texto, /,$/, `trecho ${trecho.id} does not end at a clause`);
+  assert.equal(trechos.map((trecho) => trecho.texto).join(' '), sentence);
+});
+
+test('a paragraph of 5000 characters without punctuation is cut at word boundaries into stretches within the limit, and no word is lost or moved', () => {
+  const paragraph = unpunctuatedParagraph(5000);
+  const { trechos } = plannedStretches(paragraph);
+  assert.ok(paragraph.length >= 5000);
+  assert.ok(trechos.length >= Math.ceil(paragraph.length / STRETCH_LIMIT));
+  for (const trecho of trechos) assert.ok(trecho.caracteres <= STRETCH_LIMIT, `trecho ${trecho.id} has ${trecho.caracteres} characters`);
+  assert.equal(trechos.map((trecho) => trecho.texto).join(' '), paragraph);
 });
 
 test('a stretch is narrated once its audio file is in the narracao folder, and its text is no longer repeated', () => {

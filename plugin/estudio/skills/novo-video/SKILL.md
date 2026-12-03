@@ -165,7 +165,7 @@ The approved script becomes the Vídeo's **Narração**: the script read by the 
 "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" narracao "." "<projeto>" "<nome do vídeo>"
 ```
 
-It cuts the approved `roteiro.md` into **stretches** (`trechos`), at sentence boundaries and never across a paragraph, each of at most 700 characters, creates `narracao/` and says which are narrated. `voz` is the Kit's voice (`provedor`, `voz`, `estilo`); `trechos` lists `id`, `arquivo` and, for a stretch not narrated yet, its exact `texto`; `pendentes` counts them; `montada` and `alinhada` say whether the joined narration and its alignment are current for the files as they are; `travada` is the lock, when there is one.
+It cuts the approved `roteiro.md` into **stretches** (`trechos`), at sentence boundaries and never across a paragraph, each of at most 700 characters (a sentence longer than that is cut at a clause, or at a word where it has none), creates `narracao/` and says which are narrated. `voz` is the Kit's voice (`provedor`, `voz`, `estilo`); `trechos` lists `id`, `arquivo` and, for a stretch not narrated yet, its exact `texto`; `pendentes` counts them; `montada` and `alinhada` say whether the joined narration and its alignment are current for the files as they are; `travada` is the lock, when there is one.
 
 | Result | What to do |
 |---|---|

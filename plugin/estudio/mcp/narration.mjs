@@ -13,10 +13,11 @@ import { encodeWav, joinWithoutClicks } from './wav.mjs';
 const DEFAULT_FILE_NAME = 'narracao.wav';
 const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.wav$/;
 const NARRATION_TIMEOUT_MS = 180000;
-const TIMINGS_SUFFIX = '.palavras.json';
+const OBSOLETE_TIMINGS_SUFFIX = '.palavras.json';
 const MILLISECONDS = 1000;
 
 const roundedSeconds = (seconds) => Math.round(seconds * MILLISECONDS) / MILLISECONDS;
+const obsoleteTimingsFile = (folder, fileName) => path.join(folder, `${fileName.slice(0, -'.wav'.length)}${OBSOLETE_TIMINGS_SUFFIX}`);
 
 const lockRecords = (folder) => [path.join(folder, path.basename(NARRACAO_REGISTRO)), path.join(folder, ...NARRACAO_REGISTRO.split('/'))];
 const holdsLockedNarration = (folder) => lockRecords(folder).some((record) => typeof readJson(record)?.aprovadoEm === 'string');
@@ -45,12 +46,6 @@ const costOf = ({ provider, voice }, spoken, today) => speechCost({
 });
 
 function take(spoken, chunk, part) {
-  const offset = spoken.frames / part.sampleRate;
-  if (part.words) {
-    spoken.words.push(...part.words.map(({ w, s, e }) => ({ w, s: roundedSeconds(offset + s), e: roundedSeconds(offset + e) })));
-  } else {
-    spoken.timed = false;
-  }
   spoken.sampleRate = part.sampleRate;
   spoken.clips.push(part.samples);
   spoken.frames += part.samples.length;
@@ -58,7 +53,7 @@ function take(spoken, chunk, part) {
 }
 
 async function synthesizeChunks(chunks, request, access, today) {
-  const spoken = { clips: [], words: [], timed: true, sampleRate: null, frames: 0, characters: 0 };
+  const spoken = { clips: [], sampleRate: null, frames: 0, characters: 0 };
   for (const chunk of chunks) {
     try {
       const part = await VOICES[request.provider].synthesize({
@@ -80,11 +75,9 @@ async function synthesizeChunks(chunks, request, access, today) {
 
 function writeNarration({ folder, fileName }, spoken) {
   const audioFile = path.join(folder, fileName);
-  const timingsFile = path.join(folder, `${fileName.slice(0, -'.wav'.length)}${TIMINGS_SUFFIX}`);
-  fs.rmSync(timingsFile, { force: true });
-  if (spoken.timed) writeAtomically(timingsFile, `${JSON.stringify(spoken.words)}\n`, 'the audio');
+  fs.rmSync(obsoleteTimingsFile(folder, fileName), { force: true });
   writeAtomically(audioFile, encodeWav(joinWithoutClicks(spoken.clips, spoken.sampleRate), spoken.sampleRate), 'the audio');
-  return { audioFile, timings: spoken.timed ? { path: timingsFile, words: spoken.words.length } : null };
+  return audioFile;
 }
 
 export async function narrate(args, environment) {
@@ -95,7 +88,7 @@ export async function narrate(args, environment) {
   const chunks = chunkText(request.text, VOICES[request.provider].limit);
   const today = todayOf(environment);
   const spoken = await synthesizeChunks(chunks, request, access, today);
-  const { audioFile, timings } = writeNarration(request, spoken);
+  const audioFile = writeNarration(request, spoken);
 
   return {
     ok: true,
@@ -106,7 +99,6 @@ export async function narrate(args, environment) {
     sampleRate: spoken.sampleRate,
     chunks: chunks.length,
     characters: spoken.characters,
-    timings,
     cost: costOf(request, spoken, today),
   };
 }
