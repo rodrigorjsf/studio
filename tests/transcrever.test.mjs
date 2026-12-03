@@ -114,6 +114,74 @@ test('a models folder that does not exist yet is also "model not prepared", and 
   assert.equal(fs.existsSync(models), false);
 });
 
+function speechEngineStandIn(name, { card, processors }) {
+  const dir = path.join(root, name);
+  const log = path.join(dir, 'construcoes.jsonl');
+  fs.mkdirSync(path.join(dir, 'faster_whisper'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'sitecustomize.py'), ['import os', `os.cpu_count = lambda: ${processors}`, ''].join('\n'));
+  fs.writeFileSync(path.join(dir, 'faster_whisper', '__init__.py'), [
+    'import json',
+    `LOG = ${JSON.stringify(log)}`,
+    `CARD = ${card ? 'True' : 'False'}`,
+    'class Word:',
+    '    def __init__(self, word, start, end):',
+    '        self.word, self.start, self.end = word, start, end',
+    'class Segment:',
+    '    start = 0.0',
+    '    text = " olá mundo"',
+    '    words = [Word(" olá", 0.1, 0.5), Word(" mundo", 0.6, 1.0)]',
+    'class Info:',
+    '    duration = 2.0',
+    'class WhisperModel:',
+    '    def __init__(self, folder, device, compute_type, **options):',
+    '        with open(LOG, "a", encoding="utf-8") as log:',
+    '            log.write(json.dumps({"device": device, "compute_type": compute_type, **options}) + "\\n")',
+    '        if device == "cuda" and not CARD:',
+    '            raise RuntimeError("no NVIDIA card here")',
+    '    def transcribe(self, video, **options):',
+    '        return iter([Segment()]), Info()',
+    '',
+  ].join('\n'));
+  return {
+    env: { ...process.env, PYTHONPATH: dir },
+    constructions: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []),
+  };
+}
+
+function preparedSpeechModel(name) {
+  const models = path.join(root, name, 'modelos');
+  const folder = path.join(models, 'large-v3-turbo');
+  fs.mkdirSync(folder, { recursive: true });
+  for (const file of ['model.bin', 'config.json', 'tokenizer.json', 'vocabulary.json']) fs.writeFileSync(path.join(folder, file), '{}');
+  const clip = path.join(root, name, 'fala.mp4');
+  fs.writeFileSync(clip, 'not a real video: the stand-in engine never reads it');
+  return { models, clip, out: path.join(root, name, 'saída') };
+}
+
+for (const [processors, threads] of [[2, 4], [6, 4], [8, 4], [12, 6], [32, 16]]) {
+  test(`on the processor of a computer with ${processors} logical threads the speech model gets ${threads}, and the summary says so`, needsAnyPython, () => {
+    const engine = speechEngineStandIn(`motor sem placa ${processors}`, { card: false, processors });
+    const { models, clip, out } = preparedSpeechModel(`modelo sem placa ${processors}`);
+    const r = spawnSync(anyPython, [transcrever, clip, out, '--modelos', models], { encoding: 'utf8', env: engine.env });
+    assert.equal(r.status, 0, r.stderr);
+    const summary = JSON.parse(r.stdout);
+    assert.equal(summary.dispositivo, 'cpu');
+    assert.equal(summary.threads, threads);
+    assert.equal(engine.constructions().find(({ device }) => device === 'cpu').cpu_threads, threads);
+  });
+}
+
+test('on a computer with the card the speech model stays on cuda and no processor thread count is reported', needsAnyPython, () => {
+  const engine = speechEngineStandIn('motor com placa', { card: true, processors: 6 });
+  const { models, clip, out } = preparedSpeechModel('modelo com placa');
+  const r = spawnSync(anyPython, [transcrever, clip, out, '--modelos', models], { encoding: 'utf8', env: engine.env });
+  assert.equal(r.status, 0, r.stderr);
+  const summary = JSON.parse(r.stdout);
+  assert.equal(summary.dispositivo, 'cuda');
+  assert.equal('threads' in summary, false);
+  assert.deepEqual(engine.constructions().map(({ device }) => device), ['cuda']);
+  assert.equal('cpu_threads' in engine.constructions()[0], false);
+});
 test('with no network, a real transcription writes a word-timed palavras.json and a transcript', needsModel, () => {
   // 2 s of a tone over a still frame: no speech, so any word found must still be well formed.
   const clip = path.join(root, 'Minha gravação.mp4');
@@ -136,6 +204,7 @@ test('with no network, a real transcription writes a word-timed palavras.json an
   const summary = JSON.parse(r.stdout);
   assert.ok(Math.abs(summary.duracao - 2) < 0.1, `duration of the clip (got ${summary.duracao})`);
   assert.equal(summary.dispositivo, summary.dispositivo === 'cuda' ? 'cuda' : 'cpu');
+  assert.equal('threads' in summary, summary.dispositivo === 'cpu');
 
   const words = JSON.parse(fs.readFileSync(path.join(out, 'palavras.json'), 'utf8'));
   assert.ok(Array.isArray(words));
@@ -160,9 +229,52 @@ test('on a computer with an NVIDIA card and its libraries installed, the speech 
   const out = path.join(root, 'transcrição na placa');
   const r = spawnSync(tools.python, [transcrever, clip, out, '--modelos', process.env.ESTUDIO_MODELOS, '--modelo', MODEL], { encoding: 'utf8', timeout: 600000 });
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(JSON.parse(r.stdout).dispositivo, 'cuda');
+  const summary = JSON.parse(r.stdout);
+  assert.equal(summary.dispositivo, 'cuda');
+  assert.equal('threads' in summary, false);
   assert.match(fs.readFileSync(path.join(out, 'transcript.md'), 'utf8'), /^<!-- .+ \| cuda \| 2\.\d+s -->/);
 });
+
+const spikeFolder = path.join(repoRoot, 'raw', 'research', 'canal-dark', 'alignment-spike');
+const spikeVoices = [
+  { voice: 'pt-BR-AntonioNeural', median: 0.030, p90: 0.100 },
+  { voice: 'pt-BR-FranciscaNeural', median: 0.025, p90: 0.095 },
+  { voice: 'pt-BR-ThalitaMultilingualNeural', median: 0.034, p90: 0.095 },
+];
+const START_RESOLUTION_SECONDS = 0.005;
+const uv = process.env.ESTUDIO_DADOS ? path.join(process.env.ESTUDIO_DADOS, 'runtime', 'uv', 'uv') : null;
+const needsSpikeSynthesizer = ready && uv && fs.existsSync(uv) ? {} : { skip: 'set ESTUDIO_DADOS and ESTUDIO_MODELOS to a prepared test environment (its uv fetches the spike\'s synthesizer)' };
+
+for (const { voice, median, p90 } of spikeVoices) {
+  test(`on the processor, spike #58's reading by ${voice} keeps its word start errors within the spike's bounds`, needsSpikeSynthesizer, (t) => {
+    const take = path.join(root, `${voice}.mp3`);
+    const boundaries = path.join(root, `${voice}.boundaries.json`);
+    const synthesized = spawnSync(uv, [
+      'run', '--quiet', '--no-project', '--python', tools.python, '--with', 'edge-tts',
+      'python', path.join(spikeFolder, 'edge_gen.py'), voice, path.join(spikeFolder, 'roteiro.txt'), take, boundaries,
+    ], { encoding: 'utf8', timeout: 300000 });
+    if (synthesized.status !== 0) return t.skip(`the spike's synthesizer is out of reach: ${synthesized.stderr.trim().split('\n').at(-1)}`);
+    const spikeBoundaries = JSON.parse(fs.readFileSync(path.join(spikeFolder, 'out', `${voice}.boundaries.json`), 'utf8'));
+    if (JSON.stringify(JSON.parse(fs.readFileSync(boundaries, 'utf8'))) !== JSON.stringify(spikeBoundaries)) return t.skip(`${voice} no longer reads the take the spike measured`);
+
+    const out = path.join(root, `${voice} na CPU`);
+    const heard = spawnSync(tools.python, [transcrever, take, out, '--modelos', process.env.ESTUDIO_MODELOS], {
+      encoding: 'utf8', timeout: 600000, env: { ...process.env, CUDA_VISIBLE_DEVICES: '-1' },
+    });
+    assert.equal(heard.status, 0, heard.stderr);
+    const summary = JSON.parse(heard.stdout);
+    assert.equal(summary.dispositivo, 'cpu');
+    assert.ok(Number.isInteger(summary.threads) && summary.threads >= 4, `threads (got ${summary.threads})`);
+
+    const scored = spawnSync(tools.python, [
+      path.join(spikeFolder, 'analyse.py'), path.join(spikeFolder, 'roteiro.txt'), path.join(out, 'palavras.json'), '--ref', boundaries,
+    ], { encoding: 'utf8' });
+    assert.equal(scored.status, 0, scored.stderr);
+    const errors = JSON.parse(scored.stdout);
+    assert.ok(errors.median_s <= median + START_RESOLUTION_SECONDS, `median start error ${errors.median_s} s against the spike's ${median} s`);
+    assert.ok(errors.p90_s <= p90 + START_RESOLUTION_SECONDS, `p90 start error ${errors.p90_s} s against the spike's ${p90} s`);
+  });
+}
 
 test('the studio hands on which device heard the speech, so the Narração alignment and the Prova can name it', () => {
   const python = path.join(root, 'python que ouve na placa');

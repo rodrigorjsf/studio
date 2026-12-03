@@ -311,3 +311,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-03] update | the Prova pulls its frames in parallel (spec #79, ticket #86)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/prova-quadros.mjs, plugin/estudio/scripts/lib/prova.mjs, plugin/estudio/scripts/estudio.mjs, tests/prova.test.mjs.
+
+## [2026-12-03] update | the speech model uses the processor's threads (spec #79, ticket #87)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/transcrever.py, plugin/estudio/skills/estudio/references/getting-started.md, tests/transcrever.test.mjs.
