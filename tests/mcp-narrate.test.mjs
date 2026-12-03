@@ -49,7 +49,7 @@ for (const spec of VOICE_PROVIDERS) {
     assert.equal(narration.chunks, 1);
     assert.deepEqual(provider.heardTexts, [SHORT_SCRIPT]);
     assert.equal(provider.heardRequests[0].voice, spec.voice);
-    assert.deepEqual(fs.readdirSync(folder).sort(), spec.id === 'elevenlabs' ? ['narracao.palavras.json', 'narracao.wav'] : ['narracao.wav']);
+    assert.deepEqual(fs.readdirSync(folder), ['narracao.wav']);
   });
 
   test(`${spec.id}: the call reports its cost in dollars at the provider's list price`, async () => {
@@ -145,61 +145,34 @@ test('one word longer than a request is cut into parts that give it back whole',
 });
 
 const [GOOGLE, AZURE, ELEVENLABS, GEMINI] = VOICE_PROVIDERS;
-const WORDS_PER_SENTENCE = 8;
 
-test('ElevenLabs timings come back as words on the clock of the joined file', async () => {
-  const { result, folder } = await narrateWith(ELEVENLABS, { text: LONG_SCRIPT });
-
-  const { timings } = narrationOf(result);
-  const words = JSON.parse(fs.readFileSync(timings.path, 'utf8'));
-  assert.equal(timings.path, path.join(folder, 'narracao.palavras.json'));
-  assert.equal(timings.words, 300 * WORDS_PER_SENTENCE);
-  assert.equal(words.length, 300 * WORDS_PER_SENTENCE);
-  assert.deepEqual(words[0], { w: 'Frase', s: 0, e: 0.05 });
-  assert.deepEqual(words[208 * WORDS_PER_SENTENCE], { w: 'Frase', s: 1, e: 1.05 });
-  assert.deepEqual(words.at(-1), { w: 'testes.', s: 45.08, e: 45.15 });
-});
-
-for (const spec of [GOOGLE, AZURE, GEMINI]) {
-  test(`${spec.id}: a provider that returns no timings leaves the timings out`, async () => {
+for (const spec of VOICE_PROVIDERS) {
+  test(`${spec.id}: a long script leaves only its audio in the folder and its answer has no timings`, async () => {
     const { result, folder } = await narrateWith(spec, { text: LONG_SCRIPT });
 
-    assert.equal(narrationOf(result).timings, null);
+    assert.equal('timings' in narrationOf(result), false);
     assert.deepEqual(fs.readdirSync(folder), ['narracao.wav']);
   });
 }
 
-test('ElevenLabs answering without timings leaves the timings out', async () => {
-  const withoutAlignment = { ...ELEVENLABS, answer: (response, clip) => {
-    response.writeHead(200, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({ audio_base64: Buffer.from(clip.buffer).toString('base64'), alignment: null }));
-  } };
-
-  const { result, folder } = await narrateWith(withoutAlignment, { text: SHORT_SCRIPT });
-
-  assert.equal(narrationOf(result).timings, null);
-  assert.deepEqual(fs.readdirSync(folder), ['narracao.wav']);
-});
-
-test('a narration without timings never sits beside the timings of the narration it replaced', async () => {
+test('the timings an earlier version of the studio wrote beside an audio file are removed when that file is narrated again', async () => {
   const folder = newVideoFolder();
-  const elevenlabs = await providerVoicing(ELEVENLABS, GOOD_KEY);
-  const google = await providerVoicing(GOOGLE, GOOD_KEY);
-  const first = await openSession(environmentOf(ELEVENLABS, GOOD_KEY, elevenlabs.url));
-  const second = await openSession(environmentOf(GOOGLE, GOOD_KEY, google.url));
+  fs.writeFileSync(path.join(folder, 'trecho-01.wav'), 'an earlier take');
+  fs.writeFileSync(path.join(folder, 'trecho-01.palavras.json'), '[]\n');
+  fs.writeFileSync(path.join(folder, 'trecho-02.palavras.json'), '[]\n');
+  const provider = await providerVoicing(GOOGLE, GOOD_KEY);
+  const { server } = await openSession(environmentOf(GOOGLE, GOOD_KEY, provider.url));
 
-  await callTool(first.server, 'narrate', { provider: 'elevenlabs', voice: ELEVENLABS.voice, text: SHORT_SCRIPT, folder });
-  assert.deepEqual(fs.readdirSync(folder).sort(), ['narracao.palavras.json', 'narracao.wav']);
-  await callTool(second.server, 'narrate', { provider: 'google-tts', voice: GOOGLE.voice, text: SHORT_SCRIPT, folder });
+  await callTool(server, 'narrate', { provider: GOOGLE.id, voice: GOOGLE.voice, text: SHORT_SCRIPT, folder, fileName: 'trecho-01.wav' });
 
-  assert.deepEqual(fs.readdirSync(folder), ['narracao.wav']);
+  assert.deepEqual(fs.readdirSync(folder).sort(), ['trecho-01.wav', 'trecho-02.palavras.json']);
 });
 
-test('the file name chosen by the caller names the audio and its timings', async () => {
+test('the file name chosen by the caller names the audio', async () => {
   const { result, folder } = await narrateWith(ELEVENLABS, { text: SHORT_SCRIPT, fileName: 'trecho-01.wav' });
 
   assert.equal(narrationOf(result).path, path.join(folder, 'trecho-01.wav'));
-  assert.deepEqual(fs.readdirSync(folder).sort(), ['trecho-01.palavras.json', 'trecho-01.wav']);
+  assert.deepEqual(fs.readdirSync(folder), ['trecho-01.wav']);
 });
 
 const SECRET = 'sk-never-leak-THIS-0123456789';
@@ -291,7 +264,7 @@ for (const spec of VOICE_PROVIDERS) {
     assert.deepEqual(fs.readdirSync(folder), []);
   });
 
-  test(`${spec.id}: a key the provider accepts is never in the result, the audio file or the timings`, async () => {
+  test(`${spec.id}: a key the provider accepts is never in the result or the audio file`, async () => {
     const provider = await providerVoicing(spec, SECRET);
     const { server } = await openSession(environmentOf(spec, SECRET, provider.url));
     const folder = newVideoFolder();

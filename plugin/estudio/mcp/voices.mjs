@@ -28,26 +28,6 @@ function jsonOf(payload, label) {
   }
 }
 
-function wordsOf(alignment) {
-  const { characters, character_start_times_seconds: starts, character_end_times_seconds: ends } = alignment ?? {};
-  if (!Array.isArray(characters) || !Array.isArray(starts) || !Array.isArray(ends) || starts.length !== characters.length || ends.length !== characters.length) return null;
-  const words = [];
-  let current = null;
-  characters.forEach((character, index) => {
-    if (/^\s*$/.test(character)) {
-      current = null;
-      return;
-    }
-    if (!current) {
-      current = { w: '', s: starts[index], e: ends[index] };
-      words.push(current);
-    }
-    current.w += character;
-    current.e = ends[index];
-  });
-  return words;
-}
-
 export const VOICES = {
   'google-tts': {
     limit: { unit: 'bytes', max: 5000 },
@@ -99,7 +79,7 @@ export const VOICES = {
       const answer = jsonOf(payload, SERVICES[serviceId].label);
       const audio = base64Bytes(answer.audio_base64);
       if (!audio) throw noAudio(SERVICES[serviceId].label);
-      return { ...decodeAudio(audio, SAMPLE_RATE), words: wordsOf(answer.alignment) };
+      return decodeAudio(audio, SAMPLE_RATE);
     },
   },
   gemini: {

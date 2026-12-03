@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { chunkText } from '../../mcp/chunking.mjs';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { nfc } from './estado.mjs';
 import {
@@ -16,13 +17,15 @@ export const videoPath = (dir, relative) => path.join(dir, ...relative.split('/'
 
 const charactersIn = (text) => [...text].length;
 
+const piecesWithinLimit = (sentence) => chunkText(sentence, { unit: 'characters', max: TRECHO_CHARACTERS });
+
 function trechosOfLine(line) {
   const trechos = [];
-  for (const sentence of sentencesOf(line)) {
+  for (const piece of sentencesOf(line).flatMap(piecesWithinLimit)) {
     const last = trechos.at(-1);
-    const joined = last === undefined ? sentence : `${last} ${sentence}`;
+    const joined = last === undefined ? piece : `${last} ${piece}`;
     if (last !== undefined && charactersIn(joined) <= TRECHO_CHARACTERS) trechos[trechos.length - 1] = joined;
-    else trechos.push(sentence);
+    else trechos.push(piece);
   }
   return trechos;
 }

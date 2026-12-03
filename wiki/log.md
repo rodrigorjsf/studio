@@ -320,3 +320,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/m
 
 ## [2026-12-03] update | the Narrado parts are joined with their audio in one pass (spec #79, ticket #89)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/render-narrado.mjs, plugin/estudio/skills/estudio/references/level-1-remotion.md, tests/render-narrado.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | the Narração keeps only what the studio reads (spec #79, ticket #90)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/mcp/narration.mjs, plugin/estudio/mcp/voices.mjs, plugin/estudio/mcp/tools.mjs, plugin/estudio/scripts/lib/narracao-estagio.mjs, plugin/estudio/skills/novo-video/SKILL.md, plugin/estudio/skills/novo-projeto/SKILL.md, tests/narracao.test.mjs, tests/mcp-narrate.test.mjs, tests/mcp-narrate-stretch.test.mjs, tests/mcp-narrate-offline.test.mjs, tests/mcp-voice-bake-off.test.mjs, docs/developer-guide.md.

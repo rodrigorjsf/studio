@@ -8,6 +8,9 @@ import { readWavFile, scriptOf } from './support/fake-voices.mjs';
 import {
   OFFLINE_TONE_HERTZ, OFFLINE_VOICE, frequencyOf, installOfflineVoice, newTemporaryFolder,
 } from './support/offline-voice.mjs';
+import {
+  LONG_TEXTS, pastaDoVideo, plannedStretches,
+} from './support/narracao.mjs';
 
 const SAMPLE_RATE = 24000;
 const OFFLINE_CHUNK_CHARACTERS = 2500;
@@ -25,6 +28,25 @@ async function narrateOffline(installation, args = {}, extraEnvironment = {}) {
   return { result, folder, server };
 }
 
+for (const [name, text] of LONG_TEXTS) {
+  test(`the offline voice narrates ${name}, planned as several stretches, with one engine run for each`, async () => {
+    const installation = installOfflineVoice();
+    const { dir, trechos } = plannedStretches(text);
+    const { server } = await openSession(installation.environment);
+
+    const results = [];
+    for (const { arquivo, texto } of trechos) {
+      results.push(await callTool(server, 'narrate', {
+        provider: 'piper', voice: OFFLINE_VOICE, text: texto, folder: path.join(pastaDoVideo(dir), path.dirname(arquivo)), fileName: path.basename(arquivo),
+      }));
+    }
+
+    assert.ok(trechos.length > 1);
+    assert.deepEqual(installation.runs().map(({ heard }) => heard), trechos.map(({ texto }) => [texto]));
+    for (const result of results) assert.equal(narrationOf(result).chunks, 1);
+  });
+}
+
 test('the offline voice narrates a short text into one 24 kHz mono file with no key and no network', async () => {
   const installation = installOfflineVoice();
 
@@ -40,7 +62,7 @@ test('the offline voice narrates a short text into one 24 kHz mono file with no 
   assert.equal(narration.voice, OFFLINE_VOICE);
   assert.equal(narration.chunks, 1);
   assert.equal(narration.characters, SHORT_SCRIPT.length);
-  assert.equal(narration.timings, null);
+  assert.equal('timings' in narration, false);
   assert.deepEqual(fs.readdirSync(folder), ['narracao.wav']);
 });
 
@@ -254,5 +276,5 @@ test('the installed offline voice narrates a short Portuguese text, on this comp
   const peak = audio.samples.reduce((largest, sample) => Math.max(largest, Math.abs(sample)), 0);
   assert.ok(peak < 32700, `a peak of ${peak}`);
   assert.equal(narration.cost.usd, 0);
-  assert.equal(narration.timings, null);
+  assert.equal('timings' in narration, false);
 });

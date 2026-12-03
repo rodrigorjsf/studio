@@ -47,6 +47,28 @@ export function videoNarrando({ roteiro = ROTEIRO, voz = VOZ, status = 'Narraç�
   return dir;
 }
 
+export function longSentence(characters) {
+  const clauses = [];
+  while (clauses.join(', ').length < characters) clauses.push(`a nuvem ${clauses.length + 1} subiu sobre a baía`);
+  return `${clauses.join(', ')}.`;
+}
+
+export function unpunctuatedParagraph(characters) {
+  const words = [];
+  while (words.join(' ').length < characters) words.push(`palavra${words.length + 1}`);
+  return words.join(' ');
+}
+
+export const LONG_TEXTS = [
+  ['a sentence of 4000 characters', longSentence(4000)],
+  ['a paragraph of 5000 characters without punctuation', unpunctuatedParagraph(5000)],
+];
+
+export function plannedStretches(text) {
+  const dir = videoNarrando({ roteiro: `# Capítulo\n\n${text}\n` });
+  return { dir, trechos: run('narracao', dir, PROJETO, VIDEO).out.trechos };
+}
+
 export function toneSamples(seconds, hertz, sampleRate = 24000) {
   return Int16Array.from({ length: Math.round(seconds * sampleRate) }, (_, frame) => Math.round(8000 * Math.sin((2 * Math.PI * hertz * frame) / sampleRate)));
 }
