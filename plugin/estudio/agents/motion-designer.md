@@ -67,7 +67,7 @@ Before your first render, ask once which encoder this computer can use, and put 
 "<node>" "<plugin>/scripts/estudio.mjs" aceleracao "<estudio>"
 ```
 
-It tries the NVIDIA card through Remotion's own ffmpeg (`--hardware-acceleration=if-possible`, NVENC) and answers `--hardware-acceleration=disable` on a computer without one, where `if-possible` makes the render fail; a Mac always encodes through VideoToolbox. Ask once per run, so every part of one render is encoded alike.
+It tries the NVIDIA card through Remotion's own ffmpeg (`--hardware-acceleration=if-possible`, NVENC) and answers `--hardware-acceleration=disable` on a computer without one, where `if-possible` makes the render fail; a Mac always encodes through VideoToolbox. Ask once per run, so every part of one render is encoded alike; when you resume a render whose earlier parts came from another answer, `juntar-render` refuses them as `part-format-differs`, and those parts are rendered again.
 
 ## A Narrado Vídeo: no composition to write
 

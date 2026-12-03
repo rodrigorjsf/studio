@@ -26,7 +26,15 @@ if (!fs.existsSync(remotionCli)) skip = 'run `npm ci` first: the Remotion depend
 else if (!tools.ffmpeg || !tools.ffprobe) skip = 'no provisioned ffmpeg (set ESTUDIO_DADOS to an installed plugin data folder)';
 const needs = skip ? { skip } : {};
 
-const DELIVERY_FLAGS = ['--codec=h264', remotionAcceleration(repoRoot).flag, '--video-bitrate=8M'];
+// The Finalizador's own delivery flags, as its table writes them, with this computer's answer to
+// `aceleracao` where the table says <aceleracao>: the test renders what the persona is told to.
+function finalizadorDeliveryFlags() {
+  const persona = fs.readFileSync(path.join(pluginRoot, 'agents', 'finalizador.md'), 'utf8').replaceAll('\r\n', '\n');
+  const row = persona.split('\n').find((line) => line.startsWith("| The MP4 in the Kit's Formato"));
+  const flags = row?.match(/mp4" (--codec=h264 <aceleracao> --video-bitrate=8M)`/)?.[1];
+  assert.ok(flags, `finalizador.md's delivery row no longer reads --codec=h264 <aceleracao> --video-bitrate=8M: ${row}`);
+  return flags;
+}
 const PROJETO = 'Minha Empresa';
 const VIDEO = 'Dica rápida';
 let root;
@@ -85,7 +93,7 @@ before(async () => {
     remotionCli, 'render', 'src/index.ts', 'EdicaoComLegendas', saida, '--log=error', ...extra,
   ], { cwd: estudio, maxBuffer: 64 * 1024 * 1024 });
   await Promise.all([
-    renderizar(arquivo, [`--props=${JSON.stringify(props)}`, ...DELIVERY_FLAGS]),
+    renderizar(arquivo, [`--props=${JSON.stringify(props)}`, ...finalizadorDeliveryFlags().replace('<aceleracao>', remotionAcceleration(repoRoot).flag).split(' ')]),
     renderizar(sobreposicao, [`--props=${JSON.stringify({ ...props, sobreposicao: true })}`,
       '--codec=prores', '--prores-profile=4444', '--pixel-format=yuva444p10le', '--image-format=png', '--muted']),
   ]);
@@ -95,6 +103,10 @@ before(async () => {
 
 after(() => {
   if (root) fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('the Finalizador renders the Entrega with the encoder this computer answered, never a fixed hardware flag', () => {
+  assert.equal(finalizadorDeliveryFlags(), '--codec=h264 <aceleracao> --video-bitrate=8M');
 });
 
 test('the edit lasts exactly as long as her Master, in the vertical Formato of her Kit', needs, () => {
