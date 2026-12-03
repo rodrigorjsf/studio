@@ -293,3 +293,6 @@ Updated concepts/plugin-architecture.md, index.md; evidence: scripts/check.mjs, 
 
 ## [2026-12-03] update | a rendered file is measured once and every Crítico reads the same measures (spec #79, ticket #82)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/medidas.mjs, tests/medidas.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | a Pacote de provas belongs to the bytes it observed (spec #79, ticket #83)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/pacote.mjs, tests/entrega-narrado.test.mjs, tests/prova.test.mjs, tests/segunda-opiniao.test.mjs, docs/adr/0012-every-render-is-watched-and-heard-before-ready.md.

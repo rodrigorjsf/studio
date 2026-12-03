@@ -97,7 +97,7 @@ A Narrado Vídeo (up to 30 minutes, 16:9) is rendered as parts, never in one pie
 2. **The picture is rendered in parts.** `partes-do-render` splits the Narração's frames into parts of 9000 (five minutes at 30 fps), the last one shorter, and gives each part's file and `--frames` range. Each part is rendered with the same options:
    `npx remotion render src/index.ts NarradoLongo "<vídeo>/construcao/partes/parte-01.mp4" --props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}' --muted --frames=0-8999 --codec=h264 <aceleracao> --video-bitrate=8M`
 3. **The parts are joined without encoding the picture again.** `juntar-render` checks every part (its frame count, no audio track, one codec, size and frame rate), joins them with ffmpeg's concat demuxer and `-c copy`, encodes the mixed audio once as AAC, and measures the result: one frame every 1/30 s from the first to the last, each part boundary on its place, and the audio starting and ending within one frame of the picture. A join that drifts is deleted and refused (`drift`).
-4. **The Entrega copies the approved version's render**; it is not rendered again.
+4. **The Entrega copies the approved version's render**; it is not rendered again, and it carries that render's Pacote de provas, so it is not proved again.
 
 A Short is rendered the same way with `NarradoCurto`, 1080 by 1920: `partes-do-render` names the composition in `composicao`, and the render is named `<nome do vídeo> 9x16.mp4`. Its text stays inside the Área livre (250 px clear at the top, 420 px at the bottom), and a card's title shrinks to fit it.
 

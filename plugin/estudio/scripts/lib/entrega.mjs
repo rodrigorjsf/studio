@@ -86,5 +86,5 @@ export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
     current.entregueEm = entregueEm;
   });
   if (!data) return refuse('invalid-document', { message });
-  return { delivered: true, projeto, video, status: data.status, entregueEm, pasta, arquivos, abrir: opener(pasta), verificacaoManual: [PHOTOSENSITIVITY], provasInconclusivas: proof.inconclusivos, ...packaging };
+  return { delivered: true, projeto, video, status: data.status, entregueEm, pasta, arquivos, abrir: opener(pasta), verificacaoManual: [PHOTOSENSITIVITY], provasInconclusivas: proof.inconclusivos, pacotesHerdados: proof.herdados, ...packaging };
 }

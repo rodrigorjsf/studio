@@ -40,6 +40,33 @@ function aprovadoComRender() {
 
 const entregar = (dir) => run('entregar', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe).out;
 
+const APPROVED_RENDER = 'revisao/v01/Pompeia 16x9.mp4';
+const DELIVERED_RENDER = 'entrega/Pompeia 16x9.mp4';
+
+function renderOfApprovedVersion() {
+  const prepared = videoParaEmbalar({ beats: ONE_BEAT });
+  const { video, dir } = prepared;
+  const approved = path.join(video, ...APPROVED_RENDER.split('/'));
+  fs.mkdirSync(path.dirname(approved), { recursive: true });
+  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=1920x1080:r=30:d=${SECONDS}`, '-i', tone, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', approved);
+  run('prova', dir, PROJETO, VIDEO, APPROVED_RENDER, tools.ffmpeg, tools.ffprobe, '', '');
+  return { ...prepared, approved };
+}
+
+function copyToEntrega({ video, approved }) {
+  const copy = path.join(video, ...DELIVERED_RENDER.split('/'));
+  fs.mkdirSync(path.dirname(copy), { recursive: true });
+  fs.copyFileSync(approved, copy);
+  return copy;
+}
+
+function changeOneByte(file) {
+  const bytes = fs.readFileSync(file);
+  const at = bytes.indexOf('Lavf') + 'Lavf'.length;
+  bytes[at] = bytes[at] === 0x39 ? 0x38 : bytes[at] + 1;
+  fs.writeFileSync(file, bytes);
+}
+
 function addShort(dir, name, { status = 'Entregue', longo = VIDEO, mp4 = true, texto = null } = {}) {
   const folder = path.join(projetoDir(dir, PROJETO), 'videos', name);
   fs.mkdirSync(path.join(folder, 'entrega'), { recursive: true });
@@ -70,6 +97,37 @@ test('with its sheet and thumbnails the Narrado Vídeo is delivered, and the ans
   assert.equal(out.folha, 'entrega/folha-de-publicacao.md');
   assert.deepEqual(out.miniaturas, MINIATURAS);
   assert.deepEqual(out.curtos, []);
+});
+
+test('a Narrado Entrega copied byte for byte from a proved render is delivered with that render\'s Pacote, and no Prova runs for the copy', needsFfmpeg, () => {
+  const prepared = renderOfApprovedVersion();
+  const { dir, video } = prepared;
+  copyToEntrega(prepared);
+  assert.equal(folha(dir).out.generated, true);
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.deepEqual(out.arquivos, ['Pompeia 16x9.mp4']);
+  assert.deepEqual(out.pacotesHerdados, [{
+    arquivo: 'Pompeia 16x9.mp4', de: APPROVED_RENDER, pacote: 'revisao/v01/prova/Pompeia 16x9.mp4/pacote.json',
+  }]);
+  assert.equal(fs.existsSync(path.join(video, 'entrega', 'prova')), false);
+});
+
+test('a copy that differs by one byte from the proved render is proved again before it is delivered', needsFfmpeg, () => {
+  const prepared = renderOfApprovedVersion();
+  const { dir, video } = prepared;
+  changeOneByte(copyToEntrega(prepared));
+  assert.equal(folha(dir).out.generated, true);
+
+  const refused = entregar(dir);
+  assert.deepEqual([refused.delivered, refused.reason, refused.renders], [false, 'no-prova', ['Pompeia 16x9.mp4']]);
+
+  run('prova', dir, PROJETO, VIDEO, DELIVERED_RENDER, tools.ffmpeg, tools.ffprobe, '', '');
+  const out = entregar(dir);
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.deepEqual(out.pacotesHerdados, []);
+  assert.equal(fs.existsSync(path.join(video, 'entrega', 'prova', 'Pompeia 16x9.mp4', 'pacote.json')), true);
 });
 
 test('a source added to the Dossiê after the sheet was made makes the sheet stale, and nothing is delivered', needsFfmpeg, () => {
