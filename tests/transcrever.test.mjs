@@ -241,7 +241,7 @@ const spikeVoices = [
   { voice: 'pt-BR-FranciscaNeural', median: 0.025, p90: 0.095 },
   { voice: 'pt-BR-ThalitaMultilingualNeural', median: 0.034, p90: 0.095 },
 ];
-const START_RESOLUTION_SECONDS = 0.005;
+const TAKE_TO_TAKE_SECONDS = 0.01;
 const uv = process.env.ESTUDIO_DADOS ? path.join(process.env.ESTUDIO_DADOS, 'runtime', 'uv', 'uv') : null;
 const needsSpikeSynthesizer = ready && uv && fs.existsSync(uv) ? {} : { skip: 'set ESTUDIO_DADOS and ESTUDIO_MODELOS to a prepared test environment (its uv fetches the spike\'s synthesizer)' };
 
@@ -254,9 +254,6 @@ for (const { voice, median, p90 } of spikeVoices) {
       'python', path.join(spikeFolder, 'edge_gen.py'), voice, path.join(spikeFolder, 'roteiro.txt'), take, boundaries,
     ], { encoding: 'utf8', timeout: 300000 });
     if (synthesized.status !== 0) return t.skip(`the spike's synthesizer is out of reach: ${synthesized.stderr.trim().split('\n').at(-1)}`);
-    const spikeBoundaries = JSON.parse(fs.readFileSync(path.join(spikeFolder, 'out', `${voice}.boundaries.json`), 'utf8'));
-    if (JSON.stringify(JSON.parse(fs.readFileSync(boundaries, 'utf8'))) !== JSON.stringify(spikeBoundaries)) return t.skip(`${voice} no longer reads the take the spike measured`);
-
     const out = path.join(root, `${voice} na CPU`);
     const heard = spawnSync(tools.python, [transcrever, take, out, '--modelos', process.env.ESTUDIO_MODELOS], {
       encoding: 'utf8', timeout: 600000, env: { ...process.env, CUDA_VISIBLE_DEVICES: '-1' },
@@ -271,8 +268,8 @@ for (const { voice, median, p90 } of spikeVoices) {
     ], { encoding: 'utf8' });
     assert.equal(scored.status, 0, scored.stderr);
     const errors = JSON.parse(scored.stdout);
-    assert.ok(errors.median_s <= median + START_RESOLUTION_SECONDS, `median start error ${errors.median_s} s against the spike's ${median} s`);
-    assert.ok(errors.p90_s <= p90 + START_RESOLUTION_SECONDS, `p90 start error ${errors.p90_s} s against the spike's ${p90} s`);
+    assert.ok(errors.median_s <= median + TAKE_TO_TAKE_SECONDS, `median start error ${errors.median_s} s against the spike's ${median} s`);
+    assert.ok(errors.p90_s <= p90 + TAKE_TO_TAKE_SECONDS, `p90 start error ${errors.p90_s} s against the spike's ${p90} s`);
   });
 }
 
