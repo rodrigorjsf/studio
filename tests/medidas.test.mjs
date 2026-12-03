@@ -10,7 +10,7 @@ import {
 import { VIDEO as NARRADO_VIDEO, videoPlanejando } from './support/construcao.mjs';
 import { toneSamples } from './support/narracao.mjs';
 import {
-  ffmpeg, needsFfmpeg, streamsOf, tools,
+  ffmpeg, loggingFfmpegScript, needsFfmpeg, streamsOf, tools,
 } from './support/tools.mjs';
 
 const PROJETO = 'Minha Empresa';
@@ -40,7 +40,7 @@ function loggingFfmpeg() {
   const folder = fs.mkdtempSync(path.join(root, 'ffmpeg '));
   const log = path.join(folder, 'chamadas.log');
   const program = path.join(folder, 'ffmpeg');
-  fs.writeFileSync(program, `#!/bin/sh\nprintf '%s\\n' "$*" >> "${log}"\nexec "${tools.ffmpeg}" "$@"\n`);
+  fs.writeFileSync(program, loggingFfmpegScript(log));
   fs.chmodSync(program, 0o755);
   const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : []);
   const wholeReads = (file) => calls().filter((call) => call.includes(`-i ${file}`) && !call.includes(' -ss '));

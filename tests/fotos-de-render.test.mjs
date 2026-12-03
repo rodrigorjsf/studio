@@ -12,7 +12,7 @@ import {
 } from './support/fotos.mjs';
 import { SHORT } from './support/curto.mjs';
 import {
-  needsFfmpeg, needsRender, pixelsNear, solidImage, streamsOf, tools,
+  failingFfmpegScript, needsFfmpeg, needsRender, pixelsNear, solidImage, streamsOf, tools,
 } from './support/tools.mjs';
 import { repoRoot } from './support/narrado.mjs';
 
@@ -242,7 +242,7 @@ test('a plan with no working ffmpeg is refused before anything is written', need
 test('a copy ffmpeg cannot draw stops the plan, names the photo and leaves no half-made copy', needsStandIn, () => {
   const { dir, video } = twoPhotoVideo();
   const failing = path.join(path.dirname(dir), 'ffmpeg-que-falha');
-  fs.writeFileSync(failing, '#!/bin/sh\n[ "$1" = "-version" ] && exit 0\necho "no space left" >&2\nexit 1\n', { mode: 0o755 });
+  fs.writeFileSync(failing, failingFfmpegScript('no space left'), { mode: 0o755 });
   const refused = run('partes-do-render', dir, PROJETO, VIDEO, failing, tools.ffprobe).out;
   assert.deepEqual([refused.planned, refused.reason, refused.ativo, refused.message], [false, 'render-copy-failed', 'ativos/grande.jpg', 'no space left']);
   assert.deepEqual(copiesOf(video), []);

@@ -9,7 +9,7 @@ import { askRenderCommands, runAnswered } from './support/comandos.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
 import { toneSamples } from './support/narracao.mjs';
 import {
-  ffmpeg, needsFfmpeg, needsRender, streamsOf, tools,
+  failingFfmpegScript, ffmpeg, loggingFfmpegScript, needsFfmpeg, needsRender, streamsOf, tools,
 } from './support/tools.mjs';
 
 after(cleanup);
@@ -44,17 +44,17 @@ const plan = (dir, quadrosPorParte = PART_FRAMES) => run('partes-do-render', dir
 const joinWith = (ffmpegProgram, dir, destino = DESTINO) => run('juntar-render', dir, PROJETO, VIDEO, destino, ffmpegProgram, tools.ffprobe).out;
 const join = (dir, destino = DESTINO) => joinWith(tools.ffmpeg, dir, destino);
 const inVideo = (video, relative) => path.join(video, ...relative.split('/'));
-const UNIT_SEPARATOR = '\u001f';
 
-function loggingFfmpeg() {
+function ffmpegStandIn(scriptFor) {
   const folder = keepForCleanup(fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio ffmpeg ')));
   const log = path.join(folder, 'chamadas.log');
   const program = path.join(folder, 'ffmpeg');
-  fs.writeFileSync(program, `#!/bin/sh\nIFS=$(printf '\\037')\nprintf '%s\\n' "$*" >> "${log}"\nexec "${tools.ffmpeg}" "$@"\n`);
-  fs.chmodSync(program, 0o755);
-  const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map((call) => call.split(UNIT_SEPARATOR)) : []);
-  return { program, encodings: () => calls().filter((args) => !args.includes('-version')) };
+  fs.writeFileSync(program, scriptFor(log), { mode: 0o755 });
+  const joinCalls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : []).filter((call) => !call.includes('-version'));
+  return { program, joinCalls };
 }
+
+const loggingFfmpeg = () => ffmpegStandIn(loggingFfmpegScript);
 
 const filesUnder = (folder) => fs.readdirSync(folder, { recursive: true })
   .filter((entry) => fs.statSync(path.join(folder, entry)).isFile())
@@ -156,7 +156,9 @@ test('the chunks and the mixed audio are joined by one ffmpeg command that write
   const out = joinWith(stand.program, prepared.dir);
   assert.equal(out.joined, true, JSON.stringify(out));
   const file = inVideo(prepared.video, DESTINO);
-  assert.deepEqual(stand.encodings().map((args) => args.at(-1)), [file]);
+  const calls = stand.joinCalls();
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].endsWith(` ${file}`), calls[0]);
   assert.deepEqual(filesUnder(prepared.video), [...filesBefore, DESTINO].sort());
   assert.deepEqual(streamsOf(file, 'codec_type,codec_name').map((stream) => stream.codec_type).sort(), ['audio', 'video']);
 });
@@ -166,14 +168,14 @@ test('a chunk with sound or in another format is refused before ffmpeg is asked 
   fakeParts(loud, { withSound: true });
   const loudStand = loggingFfmpeg();
   assert.equal(joinWith(loudStand.program, loud.dir).reason, 'part-has-audio');
-  assert.deepEqual(loudStand.encodings(), []);
+  assert.deepEqual(loudStand.joinCalls(), []);
 
   const slow = readyToRender();
   fakeParts(slow);
   fakePart(inVideo(slow.video, slow.planned.partes[1].arquivo), { rate: 24 });
   const slowStand = loggingFfmpeg();
   assert.equal(joinWith(slowStand.program, slow.dir).reason, 'part-format-differs');
-  assert.deepEqual(slowStand.encodings(), []);
+  assert.deepEqual(slowStand.joinCalls(), []);
   assert.equal(fs.existsSync(inVideo(slow.video, DESTINO)), false);
 });
 
@@ -181,10 +183,8 @@ test('an ffmpeg that fails while joining leaves no joined file and no scratch fi
   const prepared = readyToRender();
   fakeParts(prepared);
   const filesBefore = filesUnder(prepared.video);
-  const folder = keepForCleanup(fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio ffmpeg ')));
-  const failing = path.join(folder, 'ffmpeg');
-  fs.writeFileSync(failing, '#!/bin/sh\n[ "$1" = "-version" ] && exit 0\necho "no space left" >&2\nexit 1\n', { mode: 0o755 });
-  const out = joinWith(failing, prepared.dir);
+  const failing = ffmpegStandIn(() => failingFfmpegScript('no space left'));
+  const out = joinWith(failing.program, prepared.dir);
   assert.deepEqual([out.joined, out.reason, out.message], [false, 'join-failed', 'no space left']);
   assert.deepEqual(filesUnder(prepared.video), filesBefore);
 });

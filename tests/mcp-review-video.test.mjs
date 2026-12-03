@@ -13,7 +13,7 @@ import {
   AGY_MODEL, REVIEW_MODEL, mp4Of, providerReviewing, reviewAnswer, standInAgy, withoutAgy,
 } from './support/fake-review.mjs';
 import {
-  ffmpeg, needsFfmpeg, streamsOf, tools,
+  ffmpeg, loggingFfmpegScript, needsFfmpeg, streamsOf, tools,
 } from './support/tools.mjs';
 
 const temporaryFolders = [];
@@ -737,7 +737,6 @@ function realRender(size, { noise = 0 } = {}) {
   return realRenders.get(key);
 }
 
-const loggingFfmpeg = (log) => `#!/bin/sh\nprintf '%s\\n' "$*" >> "${log}"\nexec "${tools.ffmpeg}" "$@"\n`;
 
 const failingEncodeFfmpeg = `#!/bin/sh
 case "$*" in
@@ -880,7 +879,7 @@ test('a render already within the limits is uploaded as it is, without a re-enco
   const original = realRender('640x360');
   const log = path.join(temporaryFolder('estudio-calls-'), 'ffmpeg.log');
 
-  const { provider, result } = await reviewOf(original, { ffmpegScript: loggingFfmpeg(log) });
+  const { provider, result } = await reviewOf(original, { ffmpegScript: loggingFfmpegScript(log) });
 
   assert.equal(resultOf(result).ok, true);
   assert.equal(resultOf(result).upload, 'original-within-limits');
@@ -941,7 +940,7 @@ test('ffmpeg and ffprobe are found on the computer\'s PATH when the plugin data 
 test('the estimate re-encodes nothing and calls nobody', needsFfmpeg, async () => {
   const log = path.join(temporaryFolder('estudio-calls-'), 'ffmpeg.log');
 
-  const { provider, result } = await reviewOf(realRender('2560x1440'), { ffmpegScript: loggingFfmpeg(log), args: { estimateOnly: true } });
+  const { provider, result } = await reviewOf(realRender('2560x1440'), { ffmpegScript: loggingFfmpegScript(log), args: { estimateOnly: true } });
 
   assert.equal(resultOf(result).estimateOnly, true);
   assert.equal(provider.requests.length, 0);
@@ -999,7 +998,7 @@ for (const [label, options] of [
     const before = new Set(reviewCopyFolders());
     const log = path.join(temporaryFolder('estudio-calls-'), 'ffmpeg.log');
 
-    await reviewOf(realRender('2560x1440'), { ffmpegScript: loggingFfmpeg(log), ...options });
+    await reviewOf(realRender('2560x1440'), { ffmpegScript: loggingFfmpegScript(log), ...options });
 
     assert.equal(fs.existsSync(log), true, 'the copy was never made');
     assert.deepEqual(reviewCopyFolders().filter((name) => !before.has(name)), []);

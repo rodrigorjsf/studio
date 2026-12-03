@@ -11,6 +11,9 @@ export const remotionCli = path.join(repoRoot, 'node_modules', '@remotion', 'cli
 export const needsFfmpeg = tools.ffmpeg && tools.ffprobe ? {} : { skip: 'no provisioned ffmpeg (set ESTUDIO_DADOS to an installed plugin data folder)' };
 export const needsRender = fs.existsSync(remotionCli) ? needsFfmpeg : { skip: 'run `npm ci` first: the Remotion dependencies are missing' };
 
+export const loggingFfmpegScript = (log) => `#!/bin/sh\nprintf '%s\\n' "$*" >> "${log}"\nexec "${tools.ffmpeg}" "$@"\n`;
+export const failingFfmpegScript = (message) => `#!/bin/sh\n[ "$1" = "-version" ] && exit 0\necho "${message}" >&2\nexit 1\n`;
+
 export function ffmpeg(...args) {
   const r = spawnSync(tools.ffmpeg, ['-v', 'error', '-y', ...args], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
