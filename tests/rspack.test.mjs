@@ -95,8 +95,8 @@ for (const composition of Object.keys(stillsOfEveryComposition(''))) {
     const webpackCommand = withWebpack.comando.replace(BUNDLER_FLAG, '');
     assert.notEqual(webpackCommand, withWebpack.comando);
     await Promise.all([withRspack, { ...withWebpack, comando: webpackCommand }].map(runAnswered));
-    const [bundled, unbundled] = [withRspack, withWebpack].map(({ file }) => rawPixelsOf(file));
-    assert.ok(bundled.length > 0);
-    assert.ok(bundled.equals(unbundled), `${composition} differs between rspack and webpack`);
+    const [rspackPixels, webpackPixels] = [withRspack, withWebpack].map(({ file }) => rawPixelsOf(file));
+    assert.ok(rspackPixels.length > 0);
+    assert.ok(rspackPixels.equals(webpackPixels), `${composition} differs between rspack and webpack`);
   });
 }
