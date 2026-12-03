@@ -1,20 +1,18 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile, spawnSync } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { remotionAcceleration } from '../plugin/estudio/scripts/lib/codificador.mjs';
-import { cleanup, repoRoot, run } from './support/narrado.mjs';
+import { cleanup, run } from './support/narrado.mjs';
+import { askRenderCommands, runAnswered } from './support/comandos.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
 import { toneSamples } from './support/narracao.mjs';
 import {
-  ffmpeg, needsFfmpeg, needsRender, remotionCli, streamsOf, tools,
+  ffmpeg, needsFfmpeg, needsRender, streamsOf, tools,
 } from './support/tools.mjs';
 
 after(cleanup);
 
-let ACCELERATION;
 const SECONDS = 4;
 const SAMPLE_RATE = 24000;
 const FRAME_RATE = 30;
@@ -90,13 +88,8 @@ let rendered;
 
 before(async () => {
   if (needsRender.skip) return;
-  ACCELERATION = remotionAcceleration(repoRoot).flag;
   const prepared = readyToRender();
-  const props = JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null });
-  await Promise.all(prepared.planned.partes.map(({ quadros, arquivo }) => promisify(execFile)(process.execPath, [
-    remotionCli, 'render', 'src/index.ts', 'NarradoLongo', inVideo(prepared.video, arquivo), '--log=error', `--props=${props}`,
-    '--muted', `--frames=${quadros}`, '--codec=h264', ACCELERATION, '--video-bitrate=8M',
-  ], { cwd: prepared.dir, maxBuffer: 64 * 1024 * 1024 })));
+  await Promise.all(askRenderCommands(prepared.dir, PROJETO, VIDEO, { partes: true }).partes.map(runAnswered));
   rendered = { ...prepared, joined: join(prepared.dir), file: inVideo(prepared.video, DESTINO) };
 });
 
@@ -222,18 +215,14 @@ test('a whole Narrado build, cards and photos rendered in one chunk, passes the 
     { tipo: 'cartao', inicio: 0, fim: 4, visual: 'cartão da data', texto: 'Dia 1', gatilho: { indice: 0, palavra: 'palavra0' } },
     { tipo: 'arquivo', inicio: 4, fim: 8, visual: 'fotografia', fonte: 'wikimedia-commons', busca: 'x', ativo: 'ativos/foto.png', gatilho: { indice: 8, palavra: 'palavra8' } },
   ];
-  const { dir, video } = videoComRender({
+  const { dir } = videoComRender({
     duracao: 8, cenas, assets: { 'foto.png': 'textured' }, kit: { ...QUIET_KIT, canal: { template: { planosPorMinuto: 15, loudnessLufs: -16 } } },
   });
   assert.equal(mix(dir).mixed, true);
   const planned = run('partes-do-render', dir, PROJETO, VIDEO).out;
   assert.equal(planned.planned, true, JSON.stringify(planned));
   assert.equal(planned.partes.length, 1);
-  await promisify(execFile)(process.execPath, [
-    remotionCli, 'render', 'src/index.ts', 'NarradoLongo', inVideo(video, planned.partes[0].arquivo), '--log=error',
-    `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null })}`,
-    '--muted', '--codec=h264', ACCELERATION, '--video-bitrate=8M',
-  ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  await Promise.all(askRenderCommands(dir, PROJETO, VIDEO, { partes: true }).partes.map(runAnswered));
   assert.equal(join(dir).joined, true);
   const judged = run('qc', dir, PROJETO, VIDEO, DESTINO, tools.ffmpeg, tools.ffprobe).out;
   assert.equal(judged.passed, true, JSON.stringify(judged.problemas));

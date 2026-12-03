@@ -42,6 +42,7 @@ import { pausas, precorte } from './lib/precorte.mjs';
 import { historico, publicar, registrarDesempenho } from './lib/publicado.mjs';
 import { lerOutliers } from './lib/outliers.mjs';
 import { prova } from './lib/prova.mjs';
+import { comandosDeRender } from './lib/render-comandos.mjs';
 import { juntarRender, partesDoRender } from './lib/render-narrado.mjs';
 import { segundaOpiniao } from './lib/segunda-opiniao.mjs';
 import { remotionAcceleration } from './lib/codificador.mjs';
@@ -112,6 +113,7 @@ const COMMANDS = {
   'escolher-musica': { run: escolherMusica, args: ['"<projeto>"', '"<humor>"'] },
   'mixar-audio': { run: mixarAudio, args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'], optional: ["'<json>'"] },
   aceleracao: { run: (folder) => remotionAcceleration(folder), args: [] },
+  'comandos-de-render': { run: comandosDeRender, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'partes-do-render': { run: partesDoRender, args: ['"<projeto>"', '"<vídeo>"'], optional: ["'<json>'"] },
   'juntar-render': { run: juntarRender, args: ['"<projeto>"', '"<vídeo>"', '"<destino>"', '"<ffmpeg>"', '"<ffprobe>"'] },
   'aprovar-creditos': { run: aprovarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },

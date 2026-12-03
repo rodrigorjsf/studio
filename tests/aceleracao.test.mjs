@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { remotionAcceleration } from '../plugin/estudio/scripts/lib/codificador.mjs';
 import { pluginRoot, repoRoot } from './support/narrado.mjs';
+import { installRemotionStandIn, standInFfmpeg } from './support/remotion-stand-in.mjs';
 
 const cli = path.join(pluginRoot, 'scripts', 'estudio.mjs');
 const tempRoots = [];
@@ -17,37 +18,8 @@ after(() => tempRoots.forEach((root) => fs.rmSync(root, { recursive: true, force
 function estudioWithRemotion({ behaviour = 'opens' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio aceleração '));
   tempRoots.push(root);
-  const bin = path.join(root, 'node_modules', '@remotion', 'compositor-stand-in');
-  fs.mkdirSync(bin, { recursive: true });
-  const log = path.join(root, 'chamadas.log');
-  const ffmpeg = path.join(bin, 'ffmpeg');
-  fs.writeFileSync(ffmpeg, `#!${process.execPath}
-const fs = require('node:fs');
-const args = process.argv.slice(2);
-const input = args.includes('-') && args.indexOf('-i') === args.indexOf('-') - 1 ? fs.readFileSync(0) : Buffer.alloc(0);
-const png = input.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ args, png, libraries: process.env.LD_LIBRARY_PATH ?? '' }) + '\\n');
-const behaviour = ${JSON.stringify(behaviour)};
-if (behaviour === 'hangs') setInterval(() => {}, 1000);
-else if (behaviour === 'crashes') process.kill(process.pid, 'SIGSEGV');
-else if (behaviour === 'opens') process.exit(0);
-else { process.stderr.write('[h264_nvenc @ 0x1] Cannot load libcuda.so.1\\nError while opening encoder\\n'); process.exit(1); }
-`);
-  fs.chmodSync(ffmpeg, 0o755);
-  const renderer = path.join(root, 'node_modules', '@remotion', 'renderer');
-  fs.mkdirSync(renderer, { recursive: true });
-  fs.writeFileSync(path.join(renderer, 'package.json'), '{"name": "@remotion/renderer", "main": "index.js"}');
-  fs.writeFileSync(path.join(renderer, 'index.js'), `const path = require('node:path');
-exports.RenderInternals = {
-  getExecutablePath: ({ type }) => path.join(${JSON.stringify(bin)}, type === 'compositor' ? 'remotion' : type),
-  makeFileExecutableIfItIsNot: () => {},
-};
-`);
-  const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
-  return { root, bin, calls };
+  return installRemotionStandIn(root, { behaviour });
 }
-
-const standInFfmpeg = process.platform === 'win32' ? { skip: 'the stand-in ffmpeg is a script with a shebang' } : {};
 
 function aceleracao(folder) {
   const r = spawnSync(process.execPath, [cli, 'aceleracao', folder], { encoding: 'utf8' });

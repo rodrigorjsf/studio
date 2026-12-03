@@ -13,7 +13,7 @@ import { DEFAULT_TIPO } from './tipo.mjs';
 import { isIsoDate, isObject, readJson } from './valores.mjs';
 
 const KIT_SCHEMA_VERSION = 1;
-const FORMATOS = ['9:16', '16:9', '1:1'];
+export const FORMATOS = ['9:16', '16:9', '1:1'];
 // no-app: she adds the music herself in Instagram/TikTok (trending audio, no copyright mute).
 const POLITICAS_MUSICA = ['no-app', 'arquivo-dela', 'sem-musica'];
 // The platforms a Projeto posts on; the Social media writes a Texto do post for each of them.

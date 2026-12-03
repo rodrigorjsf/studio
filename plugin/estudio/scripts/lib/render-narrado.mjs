@@ -32,7 +32,7 @@ const SHOT_KINDS_WITH_FILE = ['arquivo', 'ia'];
 
 const partName = (number, digits) => `parte-${String(number).padStart(digits, '0')}.mp4`;
 const framesOf = (seconds) => Math.round(seconds * NARRADO_FPS);
-const compositionOf = (record) => (isLine(record.videoLongo) ? SHORT_COMPOSITION : COMPOSITION);
+export const compositionOf = (record) => (isLine(record.videoLongo) ? SHORT_COMPOSITION : COMPOSITION);
 
 function buildContext(folder, projetoNome, videoNome) {
   const stage = narradoBuildStage(folder, projetoNome, videoNome);
@@ -205,6 +205,16 @@ function destinationOf(dir, destino) {
   return inside && destino.toLowerCase().endsWith('.mp4') ? videoPath(dir, destino) : null;
 }
 
+const hashIfPresent = (dir, relative) => (fs.existsSync(videoPath(dir, relative)) ? sha256Of(videoPath(dir, relative)) : null);
+
+export function currentPartsPlan(dir) {
+  const plan = readJson(videoPath(dir, PARTES_PLANO));
+  if (!isObject(plan) || !Array.isArray(plan.partes)) return { reason: 'no-partes-plan' };
+  const current = plan.planoSha256 === hashIfPresent(dir, PLANO) && plan.audioSha256 === hashIfPresent(dir, AUDIO_MIXADO)
+    && (plan.enquadramentoSha256 ?? null) === framingHashOf(dir);
+  return current ? { plan } : { reason: 'stale-partes' };
+}
+
 export function juntarRender(folder, projetoNome, videoNome, destino, ffmpeg, ffprobe) {
   const context = buildContext(folder, projetoNome, videoNome);
   if (context.refusal) return { joined: false, ...context.refusal };
@@ -214,11 +224,8 @@ export function juntarRender(folder, projetoNome, videoNome, destino, ffmpeg, ff
   if (!target) return refuse('invalid-destino', { destino: destino ?? null });
   if (fs.existsSync(target)) return refuse('destino-exists', { destino });
   if (!works(ffmpeg, '-version') || !works(ffprobe, '-version')) return refuse('no-ffmpeg');
-  const plan = readJson(videoPath(dir, PARTES_PLANO));
-  if (!isObject(plan) || !Array.isArray(plan.partes)) return refuse('no-partes-plan');
-  const current = plan.planoSha256 === sha256Of(videoPath(dir, PLANO)) && plan.audioSha256 === sha256Of(videoPath(dir, AUDIO_MIXADO))
-    && (plan.enquadramentoSha256 ?? null) === framingHashOf(dir);
-  if (!current) return refuse('stale-partes');
+  const { plan, reason } = currentPartsPlan(dir);
+  if (reason) return refuse(reason);
   const problem = partsProblem(dir, ffprobe, plan);
   if (problem) return refuse(problem.reason, problem);
 

@@ -59,19 +59,19 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
    cd "<estudio>" && "<node>" "node_modules/typescript/bin/tsc" --noEmit
    ```
 
-## Hardware encoding
+## The Remotion commands
 
-Before your first render, ask once which encoder this computer can use, and put the `flag` it answers wherever a command in this file says `<aceleracao>`:
+One command answers every Remotion command you run, the stills included. It owns the composition id, the output path and every option of a render: the encoder this computer's Remotion can open (the NVIDIA card, VideoToolbox on a Mac, else software), the video bitrate and the concurrency. Ask it for what you render, and run each `comando` it answers exactly as it is: never add, drop or change an option.
 
 ```bash
-"<node>" "<plugin>/scripts/estudio.mjs" aceleracao "<estudio>"
+"<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '<json>'
 ```
 
-It tries the NVIDIA card through Remotion's own ffmpeg (`--hardware-acceleration=if-possible`, NVENC) and answers `--hardware-acceleration=disable` on a computer without one, where `if-possible` makes the render fail; a Mac always encodes through VideoToolbox. Ask once per run, so every part of one render is encoded alike; when you resume a render whose earlier parts came from another answer, `juntar-render` refuses them as `part-format-differs`, and those parts are rendered again.
+`<json>` names what you need: `composicao` (the `<slug>`; a Narrado Vídeo needs none), `quadros` (the key stills), `versao` (the version's name, the last folder of `<versao>`, such as `"v02"`: the full render of a Gravado Vídeo) or `partes: true` (the parts of a Narrado Vídeo, planned by `partes-do-render`). Its answer holds `aceleracao`, which says why a computer encodes in software when it does. A refusal says why in `reason`: report it word for word. Ask again for each round of renders, so every part of one render is encoded alike; when you resume a render whose earlier parts came from another answer, `juntar-render` refuses them as `part-format-differs`, and those parts are rendered again.
 
 ## A Narrado Vídeo: no composition to write
 
-When the Diretor says the Vídeo is Narrado, it has no Master: the Narração is the locked layer and the template's `NarradoLongo` composition draws the whole Vídeo from the Plano's shots, their files (`ativo`), the Kit and the Narração's words, so you write no composition and no `<slug>`. When the Vídeo is a Short, the composition is `NarradoCurto` (9:16) and the render's name ends `9x16.mp4`: use the `composicao` that `partes-do-render` answers. The Diretor has sourced each shot's file and mixed the audio (`construcao/audio.wav`). Render the key stills of `<versao>` as below with `NarradoLongo` in place of `<slug>` and `--props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}'`, then render the Vídeo in chunks, never in one piece:
+When the Diretor says the Vídeo is Narrado, it has no Master: the Narração is the locked layer and the template's `NarradoLongo` composition draws the whole Vídeo from the Plano's shots, their files (`ativo`), the Kit and the Narração's words, so you write no composition and no `<slug>`. When the Vídeo is a Short, the composition is `NarradoCurto` (9:16) and the render's name ends `9x16.mp4`: use the `composicao` that `partes-do-render` answers. The Diretor has sourced each shot's file and mixed the audio (`construcao/audio.wav`). Render the key stills of `<versao>` as below, asking for them without a `composicao` (the answer draws a Narrado Vídeo with `NarradoLongo`, and a Short with `NarradoCurto`), then render the Vídeo in chunks, never in one piece:
 
 Never edit the template's shared code (`src/_shared/`): a template upgrade replaces it. How each photo sits in the frame lives in the Vídeo's own `construcao/enquadramento.json`, which `NarradoLongo` and `NarradoCurto` read; the Plano says what a shot shows and stays as approved. Write only the shots that need it, keyed by shot number (1 is the Plano's first shot):
 
@@ -92,11 +92,13 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
    "<node>" "<plugin>/scripts/estudio.mjs" partes-do-render "<estudio>" "<projeto>" "<nome do vídeo>"
    ```
 
-2. Render each part of `partes`, one after the other, muted and in its frame range:
+2. Ask for the parts of that plan and run each `comando` of `partes`, one after the other (each is muted and in its frame range):
 
    ```bash
-   cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts NarradoLongo "<vídeo>/<arquivo of the part>" --props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}' --muted --frames=<quadros of the part> --codec=h264 <aceleracao> --video-bitrate=8M
+   "<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"partes": true}'
    ```
+
+   `reason` `no-partes-plan` or `stale-partes` means the chunks were not planned, or the Plano, the audio or the framing changed since: plan them again.
 
 3. Join them with the mixed audio, without encoding the picture again:
 
@@ -108,20 +110,20 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 
 ## Render the key stills
 
-Pick three to five moments that show the edit best: the hook in the first seconds, each key moment, the call to action. Render one still per moment into `<versao>`, named `NN-<moment>.png` (e.g. `01-abertura.png`), frame = seconds × 30:
+Pick three to five moments that show the edit best: the hook in the first seconds, each key moment, the call to action. Render one still per moment into `<versao>`, named `NN-<moment>.png` (e.g. `01-abertura.png`), frame = seconds × 30. Ask for every still at once, each `arquivo` being the file relative to `<vídeo>` (`revisao/<version name>/01-abertura.png`; `revisao/<version name>/ajustes/…` for the small fixes of an approval), and run each `comando` of `quadros`:
 
 ```bash
-cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" still src/index.ts <slug> "<versao>/01-abertura.png" --frame=<frame>
+"<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"composicao": "<slug>", "quadros": [{"arquivo": "revisao/<version name>/01-abertura.png", "quadro": <frame>}]}'
 ```
 
 Look at every still: her face free (eyes, mouth, outline), text inside the Área livre, Prints whole, the Kit's colors and fonts, no black border. Fix and render again what fails.
 
 ## Render the version in full
 
-The QC técnico checks every version before she sees its stills, on the whole edit. Render it in full into `<versao>`, in the Kit's Formato (`9x16` unless the Kit says otherwise), with no `--frames` and no speed change:
+The QC técnico checks every version before she sees its stills, on the whole edit. Render it in full into `<versao>`, in the Kit's Formato (`9x16` unless the Kit says otherwise), with no `--frames` and no speed change. Ask for `versao` and run the `comando` of the answer's `versao`:
 
 ```bash
-cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "<versao>/<nome do vídeo> <formato>.mp4" --codec=h264 <aceleracao> --video-bitrate=8M
+"<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"composicao": "<slug>", "versao": "<version name>"}'
 ```
 
 ## Ajustes: her notes

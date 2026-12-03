@@ -27,23 +27,15 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 
 ## Render
 
-Render into `<vídeo>/entrega/`, from `<estudio>`, one file per deliverable, named after the Vídeo and its Formato (`9x16`, `16x9`, `1x1`). Every command starts with `cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug>`, followed by:
-
-| Deliverable | Output file and options |
-|---|---|
-| The MP4 in the Kit's Formato (always) | `"<vídeo>/entrega/<nome do vídeo> <formato>.mp4" --codec=h264 <aceleracao> --video-bitrate=8M`, `<formato>` being the Kit's (`9x16` unless she chose otherwise) |
-| Each other Formato she asked for | `"<vídeo>/entrega/<nome do vídeo> <formato>.mp4" --codec=h264 <aceleracao> --video-bitrate=8M --props='{"formato": "<16:9 or 1:1>"}'` |
-| Transparent overlays (on request) | `"<vídeo>/entrega/<nome do vídeo> sobreposição.mov" --codec=prores --prores-profile=4444 --pixel-format=yuva444p10le --image-format=png --muted --props='{"sobreposicao": true}'` (`--muted`: without it Remotion adds a silent audio track, and an overlay carries none) |
-
-**Hardware encoding.** Before your first render, ask once which encoder this computer can use, and put the `flag` it answers where the table above says `<aceleracao>`:
+Render into `<vídeo>/entrega/`, one file per deliverable, named after the Vídeo and its Formato (`9x16`, `16x9`, `1x1`). One command answers every render command of the Entrega: the MP4 of each Formato the Kit lists (`entregaveis.formatos`, the Kit's own `formato` first, `9x16` unless she chose otherwise) and the transparent overlay when the Kit asks for it (`entregaveis.overlays`). It owns the composition id, the output paths and every option of a render, among them the encoder this computer's Remotion can open (the NVIDIA card, VideoToolbox on a Mac, else software), the video bitrate and the concurrency:
 
 ```bash
-"<node>" "<plugin>/scripts/estudio.mjs" aceleracao "<estudio>"
+"<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"composicao": "<slug>", "entrega": true}'
 ```
 
-It tries the NVIDIA card through Remotion's own ffmpeg (`--hardware-acceleration=if-possible`, NVENC) and answers `--hardware-acceleration=disable` on a computer without one, where `if-possible` makes the render fail; a Mac always encodes through VideoToolbox. Ask once per run, so every part of one render is encoded alike.
+Run the `comando` of each file of `entrega` and of `sobreposicao`, one after the other, exactly as the answer gives it: never add, drop or change an option. A Formato or the overlay the Diretor named for this Vídeo only, beyond the Kit, goes in the request: `{"composicao": "<slug>", "entrega": {"formatos": ["16:9"], "sobreposicao": true}}`. An overlay carries no audio track, and the answer renders it without sound. Ask once per run, so every file of one render is encoded alike; a refusal says why in `reason`: report it.
 
-Render each file in full: no `--frames`, no speed change, no other audio. Set the quality with `--video-bitrate` alone: a constant-quality (CRF) option makes Remotion encode in software, which is slow for a long Vídeo on a Mac. Never delete or overwrite a file in `entrega/` that you did not render (or copy) in this run.
+Render each file in full: no `--frames`, no speed change, no other audio. The quality is a video bitrate, never a constant-quality (CRF) option, which makes Remotion encode in software, slow for a long Vídeo on a Mac: the answer already says so. Never delete or overwrite a file in `entrega/` that you did not render (or copy) in this run.
 
 **The whole Vídeo montaged in Higgsedit** (on her explicit request, when the Diretor says so): there is no composition to render. Copy the approved version's render (`<vídeo>/revisao/vNN/<nome do vídeo> <formato>.mp4`, the Diretor names it) byte for byte to `<vídeo>/entrega/<nome do vídeo> <formato>.mp4`. It is the only deliverable: a whole-Vídeo Higgsedit montage comes in the Kit's Formato alone, without other Formatos or overlays.
 
