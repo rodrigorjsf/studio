@@ -779,7 +779,7 @@ for (const [label, rel, text] of [
   });
 }
 
-const RENDER_FLAGS = ['--hardware-acceleration=disable', '--concurrency=3', '--video-bitrate=8M'];
+const RENDER_FLAGS = ['--hardware-acceleration=disable', '--concurrency=3', '--video-bitrate=8M', '--rspack'];
 
 for (const flag of RENDER_FLAGS) {
   for (const [label, rel, text] of [

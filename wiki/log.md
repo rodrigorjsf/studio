@@ -299,3 +299,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-03] update | a Pacote de provas belongs to the bytes it observed (spec #79, ticket #83)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/pacote.mjs, tests/entrega-narrado.test.mjs, tests/prova.test.mjs, tests/segunda-opiniao.test.mjs, docs/adr/0012-every-render-is-watched-and-heard-before-ready.md.
+
+## [2026-12-03] update | renders and stills bundle with rspack wherever it draws the same pixels (spec #79, ticket #81)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/render-comandos.mjs, tests/rspack.test.mjs, tests/render-comandos.test.mjs, tests/plugin-structure.test.mjs, docs/developer-guide.md.
