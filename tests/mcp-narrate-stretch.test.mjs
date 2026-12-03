@@ -9,7 +9,7 @@ import {
   CLIP_FRAMES, SAMPLE_RATE, VOICE_PROVIDERS, providerVoicing, readWavFile, toneClip,
 } from './support/fake-voices.mjs';
 import {
-  LONG_TEXTS, PROJETO, VIDEO, hasShell, heardWords, narracaoFile, pastaDoVideo, plannedStretches, speechStandIn, toneSamples, videoNarrando,
+  LONG_TEXTS, PROJETO, VIDEO, hasShell, heardByStretch, narracaoFile, narrarTudo, pastaDoVideo, plannedStretches, speechStandIn, toneSamples, videoNarrando,
 } from './support/narracao.mjs';
 
 after(cleanup);
@@ -93,10 +93,9 @@ test('once the Narração is locked the server refuses to narrate into its folde
   const speech = speechStandIn();
   after(speech.remove);
   const dir = videoNarrando({ voz: { provedor: GOOGLE.id, voz: GOOGLE.voice, estilo: '' } });
-  const stage = stageOf(dir);
-  await narrateStretches(dir, stage.trechos, toneClip());
+  narrarTudo(dir);
   assemble(dir);
-  assert.equal(speech.align(dir, heardWords()).pronto, true);
+  assert.equal(speech.align(dir, heardByStretch()).pronto, true);
   assert.equal(run('aprovar-narracao', dir, PROJETO, VIDEO).out.approved, true);
   const locked = fs.readFileSync(narracaoFile(dir, 'narracao.wav'));
   const stretch = fs.readFileSync(narracaoFile(dir, 'trecho-002.wav'));

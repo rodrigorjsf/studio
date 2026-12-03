@@ -326,3 +326,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/m
 
 ## [2026-12-03] update | a byte-identical copy of a measured file is not measured again (spec #79, ticket #102)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/medidas.mjs, plugin/estudio/scripts/lib/pastas.mjs, plugin/estudio/scripts/lib/pacote.mjs, plugin/estudio/scripts/lib/qc.mjs, plugin/estudio/scripts/lib/entrega.mjs, plugin/estudio/scripts/lib/prova.mjs, tests/medidas.test.mjs, tests/entrega-narrado.test.mjs, tests/prova-narrado.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | fixing one stretch of a Narração aligns only that stretch (spec #79, ticket #91)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/narracao-alinhar.mjs, plugin/estudio/scripts/lib/referencia.mjs, plugin/estudio/scripts/transcrever.py, plugin/estudio/skills/novo-video/SKILL.md, docs/adr/0012-every-render-is-watched-and-heard-before-ready.md, tests/narracao.test.mjs, tests/transcrever.test.mjs, tests/mcp-narrate-stretch.test.mjs, docs/developer-guide.md.

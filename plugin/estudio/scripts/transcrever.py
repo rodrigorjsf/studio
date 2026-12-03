@@ -102,7 +102,7 @@ def processor_threads() -> int:
     return max(FASTER_WHISPER_DEFAULT_THREADS, logical // LOGICAL_THREADS_PER_CORE)
 
 
-def transcribe(video: Path, language: str, folder: Path, prompt: str | None):
+def transcribe(videos: list[Path], language: str, folder: Path, prompt: str | None):
     load_nvidia_libraries()
     from faster_whisper import WhisperModel  # imported here: a usage error needs no model
 
@@ -112,10 +112,13 @@ def transcribe(video: Path, language: str, folder: Path, prompt: str | None):
         options = {"cpu_threads": threads} if threads else {}
         try:
             model = WhisperModel(str(folder), device=device, compute_type=compute, **options)
-            segments, info = model.transcribe(
-                str(video), language=language, word_timestamps=True, vad_filter=True, initial_prompt=prompt)
-            # The generator decodes only here; CUDA errors surface on this line.
-            return list(segments), info, device, threads
+            heard = []
+            for video in videos:
+                segments, info = model.transcribe(
+                    str(video), language=language, word_timestamps=True, vad_filter=True, initial_prompt=prompt)
+                decoded = list(segments)
+                heard.append((decoded, info))
+            return heard, device, threads
         except Exception as err:  # noqa: BLE001 — try the next device, report all at the end
             errors.append(f"{device}: {err}")
     raise SystemExit("a transcrição falhou:\n" + "\n".join(errors))
@@ -129,9 +132,13 @@ def main() -> None:
     ap.add_argument("--idioma", default="pt")
     ap.add_argument("--kit", type=Path)
     ap.add_argument("--modelo", default=DEFAULT_MODEL)
+    ap.add_argument("--tambem", nargs=2, action="append", default=[], type=Path, metavar=("VIDEO", "SAIDA"),
+                    help="one more video heard by the same load of the model, with its own output folder and summary line")
     args = ap.parse_args()
-    if not args.video.is_file():
-        ap.error(f"video not found: {args.video}")
+    jobs = [(args.video, args.saida), *map(tuple, args.tambem)]
+    for video, _ in jobs:
+        if not video.is_file():
+            ap.error(f"video not found: {video}")
 
     folder = args.modelos / args.modelo
     if not model_prepared(folder):
@@ -140,20 +147,20 @@ def main() -> None:
               file=sys.stderr)
         sys.exit(EXIT_MODEL_NOT_PREPARED)
 
-    args.saida.mkdir(parents=True, exist_ok=True)
-    segments, info, device, threads = transcribe(args.video, args.idioma, folder, glossary_prompt(args.kit))
-
-    words = [{"w": w.word.strip(), "s": round(w.start, 3), "e": round(w.end, 3)}
-             for segment in segments for w in (segment.words or [])]
-    (args.saida / "palavras.json").write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
-    lines = [f"<!-- {args.modelo} | {device} | {info.duration:.3f}s -->"]
-    lines += [f"[{mmss(s.start)}] {s.text.strip()}" for s in segments]
-    (args.saida / "transcript.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    summary = {"palavras": len(words), "frases": len(segments), "duracao": round(info.duration, 3),
-               "modelo": args.modelo, "dispositivo": device}
-    if threads:
-        summary["threads"] = threads
-    print(json.dumps({**summary, "saida": str(args.saida)}, ensure_ascii=False))
+    heard, device, threads = transcribe([video for video, _ in jobs], args.idioma, folder, glossary_prompt(args.kit))
+    for (_, saida), (segments, info) in zip(jobs, heard):
+        saida.mkdir(parents=True, exist_ok=True)
+        words = [{"w": w.word.strip(), "s": round(w.start, 3), "e": round(w.end, 3)}
+                 for segment in segments for w in (segment.words or [])]
+        (saida / "palavras.json").write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
+        lines = [f"<!-- {args.modelo} | {device} | {info.duration:.3f}s -->"]
+        lines += [f"[{mmss(s.start)}] {s.text.strip()}" for s in segments]
+        (saida / "transcript.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        summary = {"palavras": len(words), "frases": len(segments), "duracao": round(info.duration, 3),
+                   "modelo": args.modelo, "dispositivo": device}
+        if threads:
+            summary["threads"] = threads
+        print(json.dumps({**summary, "saida": str(saida)}, ensure_ascii=False))
 
 
 if __name__ == "__main__":

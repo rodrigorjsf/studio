@@ -78,19 +78,42 @@ export function narrar(dir, id, seconds, hertz = 440, sampleRate = 24000) {
   fs.writeFileSync(narracaoFile(dir, trechoName(id)), wavBytes(toneSamples(seconds, hertz, sampleRate), sampleRate));
 }
 
-export function narrarTudo(dir, seconds = [2, 3, 1]) {
+export const STRETCH_SECONDS = [3.6, 2, 1.2];
+export const STRETCH_WORD_COUNTS = [18, 10, 6];
+
+export function narrarTudo(dir, seconds = STRETCH_SECONDS) {
   seconds.forEach((length, index) => narrar(dir, index + 1, length, 300 + 100 * index));
 }
 
+const roundMs = (value) => Math.round(value * 1000) / 1000;
+
 export function heardWords(words = NARRATED_WORDS, secondsPerWord = 0.2) {
-  const round = (value) => Math.round(value * 1000) / 1000;
-  return words.map((w, index) => ({ w, s: round(index * secondsPerWord), e: round(index * secondsPerWord + 0.15) }));
+  return words.map((w, index) => ({ w, s: roundMs(index * secondsPerWord), e: roundMs(index * secondsPerWord + 0.15) }));
+}
+
+export function heardByStretch(counts = STRETCH_WORD_COUNTS, words = NARRATED_WORDS, secondsPerWord = 0.2) {
+  let first = 0;
+  return counts.map((count) => {
+    const stretch = heardWords(words.slice(first, first + count), secondsPerWord);
+    first += count;
+    return stretch;
+  });
+}
+
+function stretchesHeard(dir, heard) {
+  if (heard.length > 0 && Array.isArray(heard[0])) return heard;
+  if (!fs.existsSync(narracaoFile(dir, 'trechos.json'))) return [];
+  const map = JSON.parse(fs.readFileSync(narracaoFile(dir, 'trechos.json'), 'utf8'));
+  return map.trechos.map(({ inicio, fim }) => heard
+    .filter(({ s }) => s >= inicio && s < fim)
+    .map(({ w, s, e }) => ({ w, s: roundMs(s - inicio), e: roundMs(e - inicio) })));
 }
 
 export const hasShell = fs.existsSync('/bin/sh');
 
 export function speechStandIn() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio narração '));
+  const callsFile = path.join(root, 'calls.log');
   const script = (name, body) => {
     const file = path.join(root, name);
     fs.writeFileSync(file, `#!/bin/sh\n${body}\n`);
@@ -98,10 +121,30 @@ export function speechStandIn() {
     return file;
   };
   const python = script('python', `
+hear() {
+  mkdir -p "$2"
+  if [ -d "$ESTUDIO_HEARD" ]; then
+    cp "$ESTUDIO_HEARD/$(basename "$1").json" "$2/palavras.json"
+  else
+    cp "$ESTUDIO_HEARD" "$2/palavras.json"
+  fi
+}
 case "$1" in
   *transcrever.py)
-    mkdir -p "$3"
-    cp "$ESTUDIO_HEARD" "$3/palavras.json"
+    shift
+    heard="$(basename "$1")"
+    hear "$1" "$2"
+    shift 2
+    while [ $# -gt 0 ]; do
+      if [ "$1" = "--tambem" ]; then
+        heard="$heard $(basename "$2")"
+        hear "$2" "$3"
+        shift 3
+      else
+        shift
+      fi
+    done
+    echo "$heard" >> "${callsFile}"
     echo '{"palavras": 0}' ;;
   *) exit 1 ;;
 esac`);
@@ -116,10 +159,21 @@ esac`);
     fs.writeFileSync(file, JSON.stringify(heard));
     return { ESTUDIO_HEARD: file };
   };
+  const hearingStretches = (dir, heard) => {
+    const folder = path.join(root, `heard-${heardFiles += 1}`);
+    fs.mkdirSync(folder);
+    stretchesHeard(dir, heard).forEach((words, index) => {
+      fs.writeFileSync(path.join(folder, `${trechoName(index + 1)}.json`), JSON.stringify(words));
+    });
+    return { ESTUDIO_HEARD: folder };
+  };
+  const speechCalls = () => (fs.existsSync(callsFile) ? fs.readFileSync(callsFile, 'utf8').split('\n').filter(Boolean) : []);
   return {
     align(dir, heard, { withPython = python } = {}) {
-      return runWithEnv(hearing(heard), 'alinhar-narracao', dir, PROJETO, VIDEO, withPython, path.join(root, 'modelos')).out;
+      return runWithEnv(hearingStretches(dir, heard), 'alinhar-narracao', dir, PROJETO, VIDEO, withPython, path.join(root, 'modelos')).out;
     },
+    speechCalls,
+    forgetCalls: () => fs.rmSync(callsFile, { force: true }),
     python,
     modelos: path.join(root, 'modelos'),
     hearing,

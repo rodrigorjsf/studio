@@ -1,14 +1,18 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import {
   ERROR_RATE_LIMIT, alignmentOps, speechErrors, tokensOf,
 } from './alinhamento.mjs';
+import { transcriptProblem } from './ingest.mjs';
 import {
   NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_FALA, NARRACAO_MAPA,
 } from './layout.mjs';
 import { narracaoStage, scriptWordsOf, videoPath } from './narracao-estagio.mjs';
 import { roundMs } from './medidas.mjs';
-import { speechLanguageOf, transcribe } from './referencia.mjs';
+import {
+  WORDS_FILE, speechLanguageOf, transcribeEach,
+} from './referencia.mjs';
 import { nowOf, readJson } from './valores.mjs';
 
 const INSTRUMENT = 'faster-whisper';
@@ -90,10 +94,55 @@ function alignmentOver(scriptWords, ops, errors, duration) {
   };
 }
 
+const referenceOf = (scriptWords) => tokensOf(scriptWords.map(({ w }) => ({ w, s: 0, e: 0 })));
+
 export function alignScript(scriptWords, heardWords, duration) {
-  const reference = tokensOf(scriptWords.map(({ w }) => ({ w, s: 0, e: 0 })));
-  const ops = alignmentOps(reference, tokensOf(heardWords));
+  const ops = alignmentOps(referenceOf(scriptWords), tokensOf(heardWords));
   return ops ? alignmentOver(scriptWords, ops, speechErrors(ops, scriptWords.length), duration) : null;
+}
+
+function opsOfStretches(scriptWords, heardByStretch) {
+  const reference = referenceOf(scriptWords);
+  const ops = [];
+  let heardBefore = 0;
+  for (const { id, words } of heardByStretch) {
+    const own = reference.filter(({ source }) => scriptWords[source].trecho === id);
+    const heard = tokensOf(words).map((token) => ({ ...token, source: token.source + heardBefore }));
+    heardBefore += words.length;
+    const stretchOps = alignmentOps(own, heard);
+    if (!stretchOps) return null;
+    ops.push(...stretchOps);
+  }
+  return ops;
+}
+
+export function alignStretches(scriptWords, heardByStretch, duration) {
+  const ops = opsOfStretches(scriptWords, heardByStretch);
+  return ops ? alignmentOver(scriptWords, ops, speechErrors(ops, scriptWords.length), duration) : null;
+}
+
+const heardFolderOf = (dir, { sha256 }, idioma) => videoPath(dir, `${NARRACAO_FALA}/${sha256}.${idioma}`);
+
+function wordsHeardBefore(folder) {
+  const words = readJson(path.join(folder, WORDS_FILE));
+  return transcriptProblem(words) === null ? words : null;
+}
+
+function hearStretches({ dir, stretches, python, modelos }) {
+  const idioma = speechLanguageOf(dir);
+  const folderOf = (stretch) => heardFolderOf(dir, stretch, idioma);
+  const unheard = new Map(stretches
+    .filter((stretch) => wordsHeardBefore(folderOf(stretch)) === null)
+    .map((stretch) => [folderOf(stretch), { video: videoPath(dir, stretch.arquivo), folder: folderOf(stretch) }]));
+  const hearing = unheard.size > 0 ? transcribeEach({ python, files: [...unheard.values()], modelos, idioma }) : {};
+  if (hearing.reason) return { reason: hearing.reason, message: hearing.message };
+  return {
+    heardByStretch: stretches.map((stretch) => ({
+      id: stretch.id,
+      words: wordsHeardBefore(folderOf(stretch)).map(({ w, s, e }) => ({ w, s: roundMs(s + stretch.inicio), e: roundMs(e + stretch.inicio) })),
+    })),
+    device: hearing.dispositivo ?? null,
+  };
 }
 
 export function alinharNarracao(folder, projetoNome, videoNome, python, modelos) {
@@ -104,12 +153,13 @@ export function alinharNarracao(folder, projetoNome, videoNome, python, modelos)
   const refuse = (reason, extra = {}) => ({
     aligned: false, reason, projeto, video, ...extra,
   });
-  const heard = transcribe({
-    python, video: videoPath(dir, NARRACAO_AUDIO), folder: videoPath(dir, NARRACAO_FALA), modelos, idioma: speechLanguageOf(dir),
+  const { duracaoSeg, trechos: stretches } = readJson(videoPath(dir, NARRACAO_MAPA));
+  const heard = hearStretches({
+    dir, stretches, python, modelos,
   });
   if (heard.reason) return refuse(heard.reason, { message: heard.message });
 
-  const alignment = alignScript(scriptWordsOf(trechos), heard.words, readJson(videoPath(dir, NARRACAO_MAPA)).duracaoSeg);
+  const alignment = alignStretches(scriptWordsOf(trechos), heard.heardByStretch, duracaoSeg);
   if (!alignment) return refuse('too-long');
   fs.writeFileSync(videoPath(dir, NARRACAO_ALINHAMENTO), `${JSON.stringify({
     schemaVersion: 1,
@@ -130,6 +180,6 @@ export function alinharNarracao(folder, projetoNome, videoNome, python, modelos)
     diferencas: alignment.diferencas.slice(0, MOST_DIFFERENCES_SHOWN),
     totalDeDiferencas: alignment.diferencas.length,
     arquivo: NARRACAO_ALINHAMENTO,
-    ...(heard.dispositivo ? { dispositivo: heard.dispositivo } : {}),
+    ...(heard.device ? { dispositivo: heard.device } : {}),
   };
 }

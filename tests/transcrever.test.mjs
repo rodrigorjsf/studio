@@ -182,6 +182,49 @@ test('on a computer with the card the speech model stays on cuda and no processo
   assert.deepEqual(engine.constructions().map(({ device }) => device), ['cuda']);
   assert.equal('cpu_threads' in engine.constructions()[0], false);
 });
+test('several files given with --tambem are heard by one load of the speech model, each into its own folder', needsAnyPython, () => {
+  const engine = speechEngineStandIn('motor para vários arquivos', { card: true, processors: 6 });
+  const { models, clip, out } = preparedSpeechModel('modelo para vários arquivos');
+  const second = path.join(root, 'modelo para vários arquivos', 'segunda fala.mp4');
+  const third = path.join(root, 'modelo para vários arquivos', 'terceira fala.mp4');
+  fs.writeFileSync(second, 'x');
+  fs.writeFileSync(third, 'x');
+  const outSecond = path.join(root, 'modelo para vários arquivos', 'saída da segunda');
+  const outThird = path.join(root, 'modelo para vários arquivos', 'saída da terceira');
+
+  const r = spawnSync(anyPython, [
+    transcrever, clip, out, '--modelos', models, '--tambem', second, outSecond, '--tambem', third, outThird,
+  ], { encoding: 'utf8', env: engine.env });
+
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(engine.constructions().length, 1);
+  for (const folder of [out, outSecond, outThird]) {
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(folder, 'palavras.json'), 'utf8')), [
+      { w: 'olá', s: 0.1, e: 0.5 }, { w: 'mundo', s: 0.6, e: 1 },
+    ]);
+    assert.match(fs.readFileSync(path.join(folder, 'transcript.md'), 'utf8'), /^<!-- large-v3-turbo \| cuda \| 2\.000s -->/);
+  }
+  const summaries = r.stdout.trim().split('\n').map((line) => JSON.parse(line));
+  assert.deepEqual(summaries.map(({ saida }) => saida), [out, outSecond, outThird]);
+  assert.equal(summaries.at(-1).dispositivo, 'cuda');
+});
+
+test('a file given with --tambem that does not exist is a usage error before any model loads, and nothing is written', needsAnyPython, () => {
+  const engine = speechEngineStandIn('motor com arquivo faltando', { card: true, processors: 6 });
+  const { models, clip, out } = preparedSpeechModel('modelo com arquivo faltando');
+  const outMissing = path.join(root, 'modelo com arquivo faltando', 'saída do que falta');
+
+  const r = spawnSync(anyPython, [
+    transcrever, clip, out, '--modelos', models, '--tambem', path.join(root, 'não existe.mp4'), outMissing,
+  ], { encoding: 'utf8', env: engine.env });
+
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /video not found/);
+  assert.equal(engine.constructions().length, 0);
+  assert.equal(fs.existsSync(out), false);
+  assert.equal(fs.existsSync(outMissing), false);
+});
+
 test('with no network, a real transcription writes a word-timed palavras.json and a transcript', needsModel, () => {
   // 2 s of a tone over a still frame: no speech, so any word found must still be well formed.
   const clip = path.join(root, 'Minha gravação.mp4');
