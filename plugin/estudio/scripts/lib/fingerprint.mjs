@@ -5,7 +5,7 @@ import { sha256Of } from '../../mcp/file-hash.mjs';
 import { decisionFile, versions } from './estado.mjs';
 import { kitFileOfVideo, kitOfVideo } from './kit.mjs';
 import {
-  COMPOSITION_ID, EDIT_FINGERPRINT, KIT_ASSETS, matches, renderFileOf, REVISAO, VERSION_NAME,
+  compositionIdProblem, EDIT_FINGERPRINT, KIT_ASSETS, renderFileOf, REVISAO, versionNameProblem,
 } from './layout.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 import { isObject, nowOf, readJson } from './valores.mjs';
@@ -107,8 +107,8 @@ function videoContext(folder, projetoNome, videoNome) {
 }
 
 export function registrarRender(folder, projetoNome, videoNome, versao, composicao) {
-  if (!matches(VERSION_NAME, versao)) return { registered: false, reason: 'invalid-request', message: 'versao must be a version name such as v01' };
-  if (!matches(COMPOSITION_ID, composicao)) return { registered: false, reason: 'invalid-request', message: 'composicao must be a composition id: letters, digits and dashes' };
+  const invalid = versionNameProblem(versao) ?? compositionIdProblem(composicao);
+  if (invalid) return { registered: false, reason: 'invalid-request', message: invalid };
   const context = videoContext(folder, projetoNome, videoNome);
   if (context.refusal) return { registered: false, ...context.refusal };
   const { projeto, video, dir, tipo, record, kit } = context;

@@ -2,12 +2,11 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
-import { FOTOS_DO_RENDER } from './layout.mjs';
+import { FOTOS_DO_RENDER, IMAGE_FILE } from './layout.mjs';
 import { streamsOf } from './medidas.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { isNonNegativeNumber } from './valores.mjs';
 
-const IMAGE_FILE = /\.(jpe?g|png|webp)$/i;
 const JPEG_FILE = /\.jpe?g$/i;
 const FRAME_LONG_SIDE_MULTIPLE = 2;
 const KEN_BURNS_ZOOM = 0.08;

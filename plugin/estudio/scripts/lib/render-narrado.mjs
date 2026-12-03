@@ -29,7 +29,7 @@ const AUDIO_BITRATE = '384k';
 const AUDIO_SAMPLE_RATE = 48000;
 const PARTS_LIST = `${CONSTRUCAO}/partes.txt`;
 const SHOT_KINDS_WITH_FILE = ['arquivo', 'ia'];
-const FRAMES = {
+const FRAME_SIZES = {
   [COMPOSITION]: { largura: 1920, altura: 1080 },
   [SHORT_COMPOSITION]: { largura: 1080, altura: 1920 },
 };
@@ -77,7 +77,8 @@ function assetProblems({ dir, document, video, folder, projetoNome }) {
   return { missing, unrecorded };
 }
 
-const framingHashOf = (dir) => (fs.existsSync(videoPath(dir, ENQUADRAMENTO)) ? sha256Of(videoPath(dir, ENQUADRAMENTO)) : null);
+const hashIfPresent = (dir, relative) => (fs.existsSync(videoPath(dir, relative)) ? sha256Of(videoPath(dir, relative)) : null);
+const framingHashOf = (dir) => hashIfPresent(dir, ENQUADRAMENTO);
 
 function partsPlan(totalFrames, framesPerPart) {
   const count = Math.ceil(totalFrames / framesPerPart);
@@ -99,13 +100,17 @@ function framesPerPartOf(requestText) {
   return { framesPerPart: value.quadrosPorParte ?? FRAMES_PER_PART };
 }
 
+export const narradoProps = (projeto, video) => ({ projeto, video, formato: null });
+
+export const renderPropsFileOf = (dir, plan) => ((plan?.fotos?.length ?? 0) > 0 ? videoPath(dir, PROPS_DO_RENDER) : null);
+
 function writeRenderProps({ dir, projeto, video, document }, copies) {
   const file = videoPath(dir, PROPS_DO_RENDER);
   if (copies.length === 0) {
     fs.rmSync(file, { force: true });
     return;
   }
-  const props = { projeto, video, formato: null, cenas: shotsDrawingCopies(document.cenas, copies) };
+  const props = { ...narradoProps(projeto, video), cenas: shotsDrawingCopies(document.cenas, copies) };
   fs.writeFileSync(file, `${JSON.stringify(props)}\n`);
 }
 
@@ -120,7 +125,7 @@ export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, 
   if (assets.missing.length > 0) return { planned: false, reason: 'missing-assets', projeto, video, cenas: assets.missing };
   if (assets.unrecorded.length > 0) return { planned: false, reason: 'unrecorded-assets', projeto, video, cenas: assets.unrecorded };
   const made = makeRenderCopies({
-    dir, document, frame: FRAMES[composition], framing: readJson(videoPath(dir, ENQUADRAMENTO)), ffmpeg, ffprobe,
+    dir, document, frame: FRAME_SIZES[composition], framing: readJson(videoPath(dir, ENQUADRAMENTO)), ffmpeg, ffprobe,
   });
   if (made.refusal) return { planned: false, projeto, video, ...made.refusal };
 
@@ -226,8 +231,6 @@ function destinationOf(dir, destino) {
   const inside = parts.length > 0 && !path.isAbsolute(destino) && !destino.includes('\\') && !parts.some((part) => ['', '.', '..'].includes(part));
   return inside && destino.toLowerCase().endsWith('.mp4') ? videoPath(dir, destino) : null;
 }
-
-const hashIfPresent = (dir, relative) => (fs.existsSync(videoPath(dir, relative)) ? sha256Of(videoPath(dir, relative)) : null);
 
 export function currentPartsPlan(dir) {
   const plan = readJson(videoPath(dir, PARTES_PLANO));

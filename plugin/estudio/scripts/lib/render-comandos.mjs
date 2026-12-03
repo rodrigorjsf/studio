@@ -6,11 +6,13 @@ import { remotionAcceleration } from './codificador.mjs';
 import { approvalOutcome } from './fingerprint.mjs';
 import { FORMATOS, kitOfVideo } from './kit.mjs';
 import {
-  COMPOSITION_ID, ENTREGA, matches, PROPS_DO_RENDER, renderFileOf, REVISAO, VERSION_NAME,
+  compositionIdProblem, ENTREGA, matches, renderFileOf, REVISAO, versionNameProblem,
 } from './layout.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
-import { compositionOf, currentPartsPlan } from './render-narrado.mjs';
+import {
+  compositionOf, currentPartsPlan, narradoProps, renderPropsFileOf,
+} from './render-narrado.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 import { isObject, parseJsonObject } from './valores.mjs';
 
@@ -44,8 +46,7 @@ function processorsOf(environment) {
 const doubleQuoted = (text) => `"${text.replace(/[\\"$`]/g, '\\$&')}"`;
 const singleQuoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 const propsFlag = (props) => `--props=${singleQuoted(JSON.stringify(props))}`;
-const propsFileFlag = (dir) => `--props=${doubleQuoted(videoPath(dir, PROPS_DO_RENDER))}`;
-const drawsCopies = (plan) => (plan?.fotos?.length ?? 0) > 0;
+const propsFileFlag = (file) => `--props=${doubleQuoted(file)}`;
 
 function remotionCommand(estudio, verb, composition, output, flags) {
   return [
@@ -58,8 +59,8 @@ function requestProblem(request) {
   const unknown = Object.keys(request).find((key) => !ASKS.includes(key));
   if (unknown) return `${unknown} is not something to ask for (${ASKS.join(', ')})`;
   if (!ASKS.slice(1).some((key) => key in request)) return `ask for at least one of ${ASKS.slice(1).join(', ')}`;
-  if ('composicao' in request && !matches(COMPOSITION_ID, request.composicao)) return 'composicao must be a composition id: letters, digits and dashes';
-  if ('versao' in request && !matches(VERSION_NAME, request.versao)) return 'versao must be a version name such as v01';
+  if ('composicao' in request && compositionIdProblem(request.composicao)) return compositionIdProblem(request.composicao);
+  if ('versao' in request && versionNameProblem(request.versao)) return versionNameProblem(request.versao);
   if ('partes' in request && request.partes !== true) return 'partes must be true';
   if ('quadros' in request) {
     if (!Array.isArray(request.quadros) || request.quadros.length === 0) return 'quadros must be a list of stills';
@@ -83,7 +84,7 @@ function stillProblem(still) {
   if (!isObject(still)) return 'every still must be an object {arquivo, quadro}';
   if (!isInsideVideo(still.arquivo) || !matches(STILL_FILE, still.arquivo)) return 'a still\'s arquivo must be a .png path inside the Vídeo folder';
   if (!Number.isInteger(still.quadro) || still.quadro < 0) return 'a still\'s quadro must be a whole frame number';
-  if ('composicao' in still && !matches(COMPOSITION_ID, still.composicao)) return 'a still\'s composicao must be a composition id: letters, digits and dashes';
+  if ('composicao' in still && compositionIdProblem(still.composicao)) return compositionIdProblem(still.composicao, 'a still\'s composicao');
   if ('props' in still && !isObject(still.props)) return 'a still\'s props must be an object';
   return null;
 }
@@ -95,11 +96,12 @@ const renderFlagsOf = (folder, environment) => {
 };
 
 function stillCommands({ folder, dir, projeto, video, narrado, composition }, stills, plan) {
-  const baseProps = narrado ? { projeto, video, formato: null } : {};
+  const baseProps = narrado ? narradoProps(projeto, video) : {};
+  const propsFile = renderPropsFileOf(dir, plan);
   return stills.map((still) => {
     const props = { ...baseProps, ...still.props };
-    const fromCopies = narrado && !still.props && drawsCopies(plan) && (still.composicao ?? composition) === plan.composicao;
-    const propsFlags = fromCopies || Object.keys(props).length > 0 ? [fromCopies ? propsFileFlag(dir) : propsFlag(props)] : [];
+    const fromCopies = narrado && !still.props && propsFile && (still.composicao ?? composition) === plan.composicao;
+    const propsFlags = fromCopies || Object.keys(props).length > 0 ? [fromCopies ? propsFileFlag(propsFile) : propsFlag(props)] : [];
     return {
       arquivo: still.arquivo,
       comando: remotionCommand(folder, 'still', still.composicao ?? composition, videoPath(dir, still.arquivo), [...propsFlags, `--frame=${still.quadro}`, BUNDLER]),
@@ -108,11 +110,12 @@ function stillCommands({ folder, dir, projeto, video, narrado, composition }, st
 }
 
 function partCommands({ folder, dir, projeto, video }, plan, flags) {
+  const propsFile = renderPropsFileOf(dir, plan);
   return plan.partes.map(({ n, de, ate, arquivo }) => ({
     n,
     arquivo,
     comando: remotionCommand(folder, 'render', plan.composicao, videoPath(dir, arquivo), [
-      drawsCopies(plan) ? propsFileFlag(dir) : propsFlag({ projeto, video, formato: null }), '--muted', `--frames=${de}-${ate}`, '--codec=h264', ...flags,
+      propsFile ? propsFileFlag(propsFile) : propsFlag(narradoProps(projeto, video)), '--muted', `--frames=${de}-${ate}`, '--codec=h264', ...flags,
     ]),
   }));
 }
