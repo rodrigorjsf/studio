@@ -1,7 +1,12 @@
 import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { remotionAcceleration } from './codificador.mjs';
+import { approvalOutcome } from './fingerprint.mjs';
 import { FORMATOS, kitOfVideo } from './kit.mjs';
-import { ENTREGA, REVISAO } from './layout.mjs';
+import {
+  COMPOSITION_ID, ENTREGA, matches, renderFileOf, REVISAO, VERSION_NAME,
+} from './layout.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
 import { compositionOf, currentPartsPlan } from './render-narrado.mjs';
@@ -10,13 +15,12 @@ import { isObject, parseJsonObject } from './valores.mjs';
 
 const REMOTION_CLI = '"node_modules/@remotion/cli/remotion-cli.js"';
 const BUNDLER = '--rspack';
+const ESTUDIO_CLI = fileURLToPath(new URL('../estudio.mjs', import.meta.url));
 const VIDEO_BITRATE = '--video-bitrate=8M';
 const PROCESSORS_PER_CONCURRENCY = 4;
 const MIN_CONCURRENCY = 2;
 const MAX_CONCURRENCY = 4;
 const ASKS = ['composicao', 'versao', 'partes', 'quadros', 'entrega'];
-const COMPOSITION_ID = /^[\p{L}\p{N}-]+$/u;
-const VERSION_NAME = /^v\d{2,}$/;
 const STILL_FILE = /\.png$/i;
 const OVERLAY_FLAGS = ['--codec=prores', '--prores-profile=4444', '--pixel-format=yuva444p10le', '--image-format=png', '--muted'];
 
@@ -27,11 +31,9 @@ function processorsOf(environment) {
   return Number.isInteger(stated) && stated > 0 ? stated : os.availableParallelism();
 }
 
-const matches = (pattern, value) => typeof value === 'string' && pattern.test(value);
 const doubleQuoted = (text) => `"${text.replace(/[\\"$`]/g, '\\$&')}"`;
 const singleQuoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 const propsFlag = (props) => `--props=${singleQuoted(JSON.stringify(props))}`;
-const formatName = (formato) => formato.replace(':', 'x');
 
 function remotionCommand(estudio, verb, composition, output, flags) {
   return [
@@ -102,18 +104,38 @@ function partCommands({ folder, dir, projeto, video }, plan, flags) {
   }));
 }
 
-function deliveryCommands({ folder, dir, video, composition }, kit, request, flags) {
+function deliveryCommands({
+  folder, dir, projeto, video, composition, record,
+}, kit, request, flags) {
   const mp4Of = (formato, folderName) => {
-    const arquivo = `${folderName}/${video} ${formatName(formato)}.mp4`;
+    const arquivo = renderFileOf(folderName, video, formato);
     const props = formato === kit.formato ? [] : [propsFlag({ formato })];
     return { formato, arquivo, comando: remotionCommand(folder, 'render', composition, videoPath(dir, arquivo), [...props, '--codec=h264', ...flags]) };
   };
+  const recordedAfter = (render, versao) => `${render.comando} && ${[
+    doubleQuoted(process.execPath), doubleQuoted(ESTUDIO_CLI), 'registrar-render',
+    ...[folder, projeto, video, versao, composition].map(doubleQuoted),
+  ].join(' ')}`;
+  const copiedOrRendered = (entry, outcome) => {
+    if (!outcome) return entry;
+    if (!outcome.copia) return { ...entry, ...outcome };
+    const target = videoPath(dir, entry.arquivo);
+    const copy = `mkdir -p ${doubleQuoted(path.dirname(target))} && cp ${doubleQuoted(videoPath(dir, outcome.copia.de))} ${doubleQuoted(target)}`;
+    return { ...entry, comando: copy, ...outcome };
+  };
   const answer = {};
-  if (request.versao) answer.versao = mp4Of(kit.formato, `${REVISAO}/${request.versao}`);
+  if (request.versao) {
+    const render = mp4Of(kit.formato, `${REVISAO}/${request.versao}`);
+    answer.versao = { ...render, comando: recordedAfter(render, request.versao) };
+  }
   if (request.entrega) {
     const wanted = request.entrega === true ? {} : request.entrega;
     const formatos = [...new Set([kit.formato, ...(kit.entregaveis?.formatos ?? []), ...(wanted.formatos ?? [])])];
-    answer.entrega = formatos.map((formato) => mp4Of(formato, ENTREGA));
+    const outcome = approvalOutcome({ folder, dir, video, record, kit, composition });
+    answer.entrega = formatos.map((formato) => {
+      const entry = mp4Of(formato, ENTREGA);
+      return formato === kit.formato ? copiedOrRendered(entry, outcome) : entry;
+    });
     if (wanted.sobreposicao ?? kit.entregaveis?.overlays === true) {
       const arquivo = `${ENTREGA}/${video} sobreposição.mov`;
       answer.sobreposicao = {
@@ -143,7 +165,9 @@ export function comandosDeRender(folder, projetoNome, videoNome, requestText, { 
   const stillWithoutComposition = request.quadros?.some((still) => !still.composicao);
   if (!narrado && !composition && (wantsDelivery || stillWithoutComposition)) return refuse('needs-composicao');
 
-  const context = { folder, dir, projeto, video, narrado, composition };
+  const context = {
+    folder, dir, projeto, video, narrado, composition, record,
+  };
   const answer = { answered: true, projeto, video };
   const rendersVideo = wantsDelivery || request.partes;
   const { flags, ...flagAnswer } = rendersVideo ? renderFlagsOf(folder, environment) : { flags: [] };

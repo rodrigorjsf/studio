@@ -302,3 +302,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-03] update | renders and stills bundle with rspack wherever it draws the same pixels (spec #79, ticket #81)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/render-comandos.mjs, tests/rspack.test.mjs, tests/render-comandos.test.mjs, tests/plugin-structure.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | an approved Gravado version without changes is copied to the Entrega (spec #79, ticket #84)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/fingerprint.mjs, plugin/estudio/scripts/lib/render-comandos.mjs, plugin/estudio/agents/finalizador.md, tests/entrega-gravado.test.mjs, tests/edicao.test.mjs.

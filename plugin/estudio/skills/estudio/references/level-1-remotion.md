@@ -80,7 +80,7 @@ One command answers every Remotion render command of the Entrega, so no persona 
 
 The Finalizador renders into `entrega/` by running what it answers:
 
-- **Final MP4:** the `comando` of each file of `entrega`, one per Formato the Kit lists (`entregaveis.formatos`, the Kit's own `formato` first).
+- **Final MP4:** the `comando` of each file of `entrega`, one per Formato the Kit lists (`entregaveis.formatos`, the Kit's own `formato` first). The Kit's own Formato is a copy, not a render, when the answer says so (`copia`): she approved the latest version as it was (`aprovar`) and its edit fingerprint, recorded when the version was rendered, still matches. The `comando` then copies the version's render byte for byte, and the copy carries its Pacote de provas. `aprovar-com-ajustes`, any change of the composition, its props, the Kit, a font or an asset, and every other Formato are rendered, the entry's `motivo` saying why.
 - **Transparent overlay** (the Kit's `entregaveis.overlays`, or on request): the `comando` of `sobreposicao`, rendered without sound because an overlay carries no audio track.
 - **Validation:** the `qc` command on each MP4 (duration equal to the Master's ±1 frame, a Formato's canvas, 30 fps, a single audio track, loudness equal to the Master's with integrated loudness and true peak reported, no black or frozen stretch the Master does not have; photosensitivity flagged for a person to check), then `entregar`, which runs the same checks on every MP4 and, on an overlay, the duration and no audio track. A failed QC blocks the Entrega.
 - The Diretor tells her where the files are, opens the `entrega/` folder, and names duration, Formato and timecodes (for overlays).
