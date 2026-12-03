@@ -27,7 +27,6 @@ export const FRAMES_PER_PART = 9000;
 const FRAME_TOLERANCE = 0.001;
 const AUDIO_BITRATE = '384k';
 const AUDIO_SAMPLE_RATE = 48000;
-const JOINED_PICTURE = `${CONSTRUCAO}/imagem.mp4`;
 const PARTS_LIST = `${CONSTRUCAO}/partes.txt`;
 const SHOT_KINDS_WITH_FILE = ['arquivo', 'ia'];
 const FRAMES = {
@@ -253,24 +252,17 @@ export function juntarRender(folder, projetoNome, videoNome, destino, ffmpeg, ff
   const problem = partsProblem(dir, ffprobe, plan);
   if (problem) return refuse(problem.reason, problem);
 
-  const picture = videoPath(dir, JOINED_PICTURE);
   const list = videoPath(dir, PARTS_LIST);
-  const discardScratch = () => [picture, list].forEach((file) => fs.rmSync(file, { force: true }));
   fs.writeFileSync(list, concatList(dir, plan));
-  const concatenated = spawnSync(ffmpeg, ['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', picture], { encoding: 'utf8' });
-  if (concatenated.status !== 0) {
-    discardScratch();
-    return refuse('join-failed', { message: concatenated.stderr.trim() });
-  }
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  const muxed = spawnSync(ffmpeg, [
-    '-v', 'error', '-y', '-i', picture, '-i', videoPath(dir, AUDIO_MIXADO), '-map', '0:v:0', '-map', '1:a:0',
+  const joined = spawnSync(ffmpeg, [
+    '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-i', videoPath(dir, AUDIO_MIXADO), '-map', '0:v:0', '-map', '1:a:0',
     '-c:v', 'copy', '-c:a', 'aac', '-b:a', AUDIO_BITRATE, '-ar', String(AUDIO_SAMPLE_RATE), '-movflags', '+faststart', target,
   ], { encoding: 'utf8' });
-  discardScratch();
-  if (muxed.status !== 0) {
+  fs.rmSync(list, { force: true });
+  if (joined.status !== 0) {
     fs.rmSync(target, { force: true });
-    return refuse('join-failed', { message: muxed.stderr.trim() });
+    return refuse('join-failed', { message: joined.stderr.trim() });
   }
   const measured = driftOf(ffprobe, target, plan);
   if (measured.problems.length > 0) {

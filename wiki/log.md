@@ -317,3 +317,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-03] update | the second opinion watches a reduced copy of the render (spec #79, ticket #88)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/mcp/review-copy.mjs, plugin/estudio/mcp/video-review.mjs, plugin/estudio/mcp/programs.mjs, plugin/estudio/mcp/tools.mjs, tests/mcp-review-video.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | the Narrado parts are joined with their audio in one pass (spec #79, ticket #89)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/render-narrado.mjs, plugin/estudio/skills/estudio/references/level-1-remotion.md, tests/render-narrado.test.mjs, docs/developer-guide.md.
