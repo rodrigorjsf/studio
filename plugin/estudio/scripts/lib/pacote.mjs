@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { writeAtomically } from '../../mcp/outputs.mjs';
+import { nfc } from './estado.mjs';
 import { PACOTE, PROVA } from './layout.mjs';
 import { nowOf, readJson } from './valores.mjs';
 
@@ -11,9 +12,9 @@ const SCHEMA_VERSION = 1;
 const STATUS_FAILED = 'failed';
 const PROVA_SEARCH_DEPTH = 2;
 
-const nfc = (name) => name.normalize('NFC');
-
 const isPacote = (record) => Array.isArray(record?.checks) && typeof record.sha256 === 'string';
+
+const relativeInVideo = (dir, file) => path.relative(dir, file).split(path.sep).join('/');
 
 export const insideVideo = (...parts) => nfc(path.posix.join(...parts));
 
@@ -25,13 +26,13 @@ export const checksWithStatus = (checks, status) => (checks ?? [])
 
 export function locateRender(dir, renderPath) {
   const file = path.resolve(dir, renderPath);
-  const relative = path.relative(dir, file).split(path.sep).join('/');
+  const relative = relativeInVideo(dir, file);
   if (relative.startsWith('..') || path.isAbsolute(relative)) return { reason: 'render-outside-video', file };
   if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return { reason: 'no-render', file };
   return { file, relative };
 }
 
-export const pacoteFolderOf = (renderRelative) => path.posix.join(path.posix.dirname(renderRelative), PROVA, path.posix.basename(renderRelative)).normalize('NFC');
+export const pacoteFolderOf = (renderRelative) => nfc(path.posix.join(path.posix.dirname(renderRelative), PROVA, path.posix.basename(renderRelative)));
 
 export const verdictOf = (checks) => {
   if (checks.some((entry) => entry.status === STATUS_FAILED)) return 'reprovado';
@@ -74,7 +75,7 @@ function pacoteCarriedBy(dir, sha256) {
   return {
     pacote: latest.record,
     pacoteFile: latest.file,
-    pacoteRelative: nfc(path.relative(dir, latest.file).split(path.sep).join('/')),
+    pacoteRelative: nfc(relativeInVideo(dir, latest.file)),
   };
 }
 

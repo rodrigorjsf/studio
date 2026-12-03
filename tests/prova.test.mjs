@@ -132,8 +132,8 @@ test('the same bytes in another folder under another name get the same verdict a
   const first = prova(original);
   const second = prova(moved);
 
-  const verdictOf = (out) => [out.veredito, out.checks.map(({ check, status, message }) => [check, status, message ?? null])];
-  assert.deepEqual(verdictOf(second), verdictOf(first));
+  const outcomeOf = (out) => [out.veredito, out.checks.map(({ check, status, message }) => [check, status, message ?? null])];
+  assert.deepEqual(outcomeOf(second), outcomeOf(first));
   assert.equal(first.veredito, 'reprovado');
   assert.notEqual(second.pacote, first.pacote);
 });
