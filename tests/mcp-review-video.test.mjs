@@ -12,6 +12,9 @@ import { SERVICE_ACCESS, environmentOf } from './support/service-access.mjs';
 import {
   AGY_MODEL, REVIEW_MODEL, mp4Of, providerReviewing, reviewAnswer, standInAgy, withoutAgy,
 } from './support/fake-review.mjs';
+import {
+  ffmpeg, needsFfmpeg, streamsOf, tools,
+} from './support/tools.mjs';
 
 const temporaryFolders = [];
 after(() => {
@@ -713,6 +716,304 @@ test('an afterAgyFailed that is not a reason agy gives is refused and nobody is 
   assert.equal(refusalOf(result).reason, 'invalid');
   assert.equal(agy.calls().length, 0);
   assert.equal(provider.requests.length, 0);
+});
+
+function temporaryFolder(prefix) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  temporaryFolders.push(folder);
+  return folder;
+}
+
+const realRenders = new Map();
+
+function realRender(size, { noise = 0 } = {}) {
+  const key = `${size}/${noise}`;
+  if (!realRenders.has(key)) {
+    const file = path.join(temporaryFolder('estudio-real-render-'), 'render.mp4');
+    const picture = `testsrc2=s=${size}:r=30:d=2${noise ? `,noise=alls=${noise}:allf=t` : ''}`;
+    ffmpeg('-f', 'lavfi', '-i', picture, '-f', 'lavfi', '-i', 'sine=frequency=440:duration=2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', file);
+    realRenders.set(key, fs.readFileSync(file));
+  }
+  return realRenders.get(key);
+}
+
+const loggingFfmpeg = (log) => `#!/bin/sh\nprintf '%s\\n' "$*" >> "${log}"\nexec "${tools.ffmpeg}" "$@"\n`;
+
+const failingEncodeFfmpeg = `#!/bin/sh
+case "$*" in
+  *-c:v*) echo "Conversion failed!" >&2; exit 1 ;;
+esac
+exec "${tools.ffmpeg}" "$@"
+`;
+
+function nvidiaStandIn({ lists, opens }) {
+  const folder = temporaryFolder('estudio-stand-in-');
+  const log = path.join(folder, 'ffmpeg.log');
+  const output = path.join(folder, 'copy.mp4');
+  const copy = realRender('640x360');
+  fs.writeFileSync(output, copy);
+  const script = `#!/bin/sh
+printf '%s\\n' "$*" >> "${log}"
+case "$*" in
+  *-encoders*) echo " V....D libx264 libx264 H.264"; ${lists ? 'echo " V....D h264_nvenc NVIDIA NVENC H.264 encoder (codec h264)"' : ':'} ;;
+  *lavfi*h264_nvenc*) ${opens ? 'exit 0' : 'echo "Cannot load libcuda.so.1" >&2; exit 1'} ;;
+  *) for last; do :; done; /bin/cp "${output}" "$last" ;;
+esac
+`;
+  const encodes = () => fs.readFileSync(log, 'utf8').split('\n').filter((call) => call.includes(path.basename(RENDER)));
+  return { script, copy, encodes };
+}
+
+function pluginDataWith(ffmpegScript) {
+  const data = temporaryFolder('estudio-dados-');
+  const folder = path.join(data, 'runtime', 'ffmpeg');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.writeFileSync(path.join(folder, 'ffmpeg'), ffmpegScript, { mode: 0o755 });
+  fs.symlinkSync(tools.ffprobe, path.join(folder, 'ffprobe'));
+  return data;
+}
+
+const ffmpegWithoutNvenc = () => `#!/bin/sh
+case "$*" in
+  *-encoders*) "${tools.ffmpeg}" "$@" | /usr/bin/grep -v h264_nvenc ;;
+  *) exec "${tools.ffmpeg}" "$@" ;;
+esac
+`;
+
+const realFfmpeg = () => `#!/bin/sh\nexec "${tools.ffmpeg}" "$@"\n`;
+
+function reviewOf(bytes, {
+  ffmpegScript = realFfmpeg(), args = {}, extraEnvironment = {}, ...reviewOptions
+} = {}) {
+  return reviewWith(args, {
+    video: videoWithPacote({ bytes, seconds: 2 }),
+    extraEnvironment: { CLAUDE_PLUGIN_DATA: pluginDataWith(ffmpegScript), ...extraEnvironment },
+    ...reviewOptions,
+  });
+}
+
+function probedUpload(bytes) {
+  const file = path.join(temporaryFolder('estudio-uploaded-'), 'uploaded.mp4');
+  fs.writeFileSync(file, bytes);
+  const streams = streamsOf(file);
+  const picture = streams.find((stream) => stream.codec_type === 'video');
+  return {
+    width: picture.width, height: picture.height, audio: streams.filter((stream) => stream.codec_type === 'audio'), bitsPerSecond: (bytes.length * 8) / 2,
+  };
+}
+
+const reviewCopyFolders = () => fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('estudio-review-copy-'));
+
+test('a render larger than 1080 px on its short side goes up as a copy of at most 1080 px, with its audio, smaller than the original', needsFfmpeg, async () => {
+  const original = realRender('2560x1440');
+
+  const { provider, result } = await reviewOf(original);
+
+  const [upload] = provider.heard.uploads;
+  const sent = probedUpload(upload.bytes);
+  assert.deepEqual([sent.width, sent.height], [1920, 1080]);
+  assert.equal(sent.audio.length, 1);
+  assert.ok(upload.bytes.length < original.length, `${upload.bytes.length} bytes against the original's ${original.length}`);
+  assert.equal(resultOf(result).upload, 'reduced-copy');
+});
+
+test('a computer without a usable NVIDIA card gets the same copy from libx264', { ...needsFfmpeg, skip: needsFfmpeg.skip ?? (fs.existsSync('/usr/bin/grep') ? false : 'no /usr/bin/grep') }, async () => {
+  const original = realRender('2560x1440');
+
+  const { provider } = await reviewOf(original, { ffmpegScript: ffmpegWithoutNvenc() });
+
+  const upload = provider.heard.uploads[0];
+  const sent = probedUpload(upload.bytes);
+  assert.deepEqual([sent.width, sent.height], [1920, 1080]);
+  assert.equal(sent.audio.length, 1);
+  assert.ok(upload.bytes.length < original.length);
+  assert.ok(upload.bytes.includes(Buffer.from('libx264')), 'the copy was not encoded by libx264');
+});
+
+test('a vertical render is reduced on its short side, which is its width', needsFfmpeg, async () => {
+  const original = realRender('1440x2560');
+
+  const { provider } = await reviewOf(original);
+
+  const sent = probedUpload(provider.heard.uploads[0].bytes);
+  assert.deepEqual([sent.width, sent.height], [1080, 1920]);
+  assert.equal(sent.audio.length, 1);
+});
+
+test('a render of 1080 px at a high bitrate goes up as a copy under the bitrate cap, still 1080 px', needsFfmpeg, async () => {
+  const original = realRender('1920x1080', { noise: 2 });
+  const originalBitsPerSecond = (original.length * 8) / 2;
+  assert.ok(originalBitsPerSecond > 5000000, 'the fixture must be a high bitrate render');
+
+  const { provider } = await reviewOf(original);
+
+  const sent = probedUpload(provider.heard.uploads[0].bytes);
+  assert.deepEqual([sent.width, sent.height], [1920, 1080]);
+  assert.equal(sent.audio.length, 1);
+  assert.ok(sent.bitsPerSecond < originalBitsPerSecond / 2, `${sent.bitsPerSecond} bits per second against the original's ${originalBitsPerSecond}`);
+  assert.ok(provider.heard.uploads[0].bytes.length < original.length);
+});
+
+test('the verdict names the original render in the Pacote, never the copy that was watched', needsFfmpeg, async () => {
+  const original = realRender('2560x1440');
+
+  const { provider, video } = await reviewOf(original);
+
+  const pacote = pacoteOf(video);
+  assert.equal(pacote.sha256, sha256(original));
+  assert.notEqual(pacote.sha256, sha256(provider.heard.uploads[0].bytes));
+  assert.equal(pacote.checks.at(-1).check, 'second-opinion');
+  assert.equal(pacote.checks.at(-1).status, 'passed');
+  assert.deepEqual(fs.readFileSync(video.file), original);
+});
+
+test('the Pacote still belongs to the render after the review, so a second review is accepted', needsFfmpeg, async () => {
+  const { server, video } = await reviewOf(realRender('2560x1440'));
+
+  const again = await callTool(server, 'review_video', { folder: video.folder, render: RENDER });
+
+  assert.equal(resultOf(again).ok, true);
+  assert.equal(pacoteOf(video).checks.filter((entry) => entry.check === 'second-opinion').length, 1);
+});
+
+test('a render already within the limits is uploaded as it is, without a re-encode', needsFfmpeg, async () => {
+  const original = realRender('640x360');
+  const log = path.join(temporaryFolder('estudio-calls-'), 'ffmpeg.log');
+
+  const { provider, result } = await reviewOf(original, { ffmpegScript: loggingFfmpeg(log) });
+
+  assert.equal(resultOf(result).ok, true);
+  assert.equal(resultOf(result).upload, 'original-within-limits');
+  assert.deepEqual(provider.heard.uploads[0].bytes, original);
+  assert.equal(fs.existsSync(log), false, 'ffmpeg ran');
+});
+
+test('a render ffprobe cannot read goes up as it is, and the answer says it was not measured', needsFfmpeg, async () => {
+  const original = mp4Of(60);
+
+  const { provider, result } = await reviewOf(original);
+
+  assert.equal(resultOf(result).ok, true);
+  assert.equal(resultOf(result).upload, 'original-unreadable');
+  assert.deepEqual(provider.heard.uploads[0].bytes, original);
+});
+
+test('a computer with no ffmpeg uploads the render as it is, and the answer says so', async () => {
+  const original = mp4Of(60);
+
+  const { provider, result } = await reviewWith({}, { video: videoWithPacote({ bytes: original }) });
+
+  assert.equal(resultOf(result).ok, true);
+  assert.equal(resultOf(result).upload, 'original-no-ffmpeg');
+  assert.deepEqual(provider.heard.uploads[0].bytes, original);
+});
+
+test('a large render already lighter than its copy would be goes up as it is', needsFfmpeg, async () => {
+  const file = path.join(temporaryFolder('estudio-light-render-'), 'render.mp4');
+  ffmpeg('-f', 'lavfi', '-i', 'color=c=black:s=2560x1440:r=30:d=4', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4', '-c:v', 'libx264', '-crf', '45', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '32k', '-shortest', file);
+  const original = fs.readFileSync(file);
+  const before = new Set(reviewCopyFolders());
+
+  const { provider, result } = await reviewWith({}, {
+    video: videoWithPacote({ bytes: original, seconds: 4 }),
+    extraEnvironment: { CLAUDE_PLUGIN_DATA: pluginDataWith(realFfmpeg()) },
+  });
+
+  assert.equal(resultOf(result).upload, 'original-lighter');
+  assert.deepEqual(provider.heard.uploads[0].bytes, original);
+  assert.deepEqual(reviewCopyFolders().filter((name) => !before.has(name)), []);
+});
+
+test('ffmpeg and ffprobe are found on the computer\'s PATH when the plugin data folder has none', needsFfmpeg, async () => {
+  const programs = temporaryFolder('estudio-path-');
+  fs.writeFileSync(path.join(programs, 'ffmpeg'), realFfmpeg(), { mode: 0o755 });
+  fs.symlinkSync(tools.ffprobe, path.join(programs, 'ffprobe'));
+  const original = realRender('2560x1440');
+
+  const { provider } = await reviewWith({}, {
+    video: videoWithPacote({ bytes: original, seconds: 2 }),
+    extraEnvironment: { PATH: programs },
+  });
+
+  assert.ok(provider.heard.uploads[0].bytes.length < original.length);
+});
+
+test('the estimate re-encodes nothing and calls nobody', needsFfmpeg, async () => {
+  const log = path.join(temporaryFolder('estudio-calls-'), 'ffmpeg.log');
+
+  const { provider, result } = await reviewOf(realRender('2560x1440'), { ffmpegScript: loggingFfmpeg(log), args: { estimateOnly: true } });
+
+  assert.equal(resultOf(result).estimateOnly, true);
+  assert.equal(provider.requests.length, 0);
+  assert.equal(fs.existsSync(log), false, 'ffmpeg ran');
+});
+
+test('on a computer whose NVIDIA card opens, the copy is encoded through NVENC under the review bitrate cap', needsFfmpeg, async () => {
+  const standIn = nvidiaStandIn({ lists: true, opens: true });
+
+  const { provider, result } = await reviewOf(realRender('2560x1440'), { ffmpegScript: standIn.script });
+
+  assert.equal(resultOf(result).ok, true, JSON.stringify(result));
+  const [encode] = standIn.encodes();
+  assert.match(encode, /-c:v h264_nvenc .*-cq 32/);
+  assert.match(encode, /-maxrate 2000k -bufsize 4000k/);
+  assert.match(encode, /-c:a aac -b:a 128k/);
+  assert.deepEqual(provider.heard.uploads[0].bytes, standIn.copy);
+});
+
+test('on a computer whose NVIDIA card does not open, the copy is encoded with libx264 under the same bitrate cap', needsFfmpeg, async () => {
+  const standIn = nvidiaStandIn({ lists: true, opens: false });
+
+  const { provider, result } = await reviewOf(realRender('2560x1440'), { ffmpegScript: standIn.script });
+
+  assert.equal(resultOf(result).ok, true, JSON.stringify(result));
+  const [encode] = standIn.encodes();
+  assert.match(encode, /-c:v libx264 .*-crf 30/);
+  assert.doesNotMatch(encode, /nvenc/);
+  assert.match(encode, /-maxrate 2000k -bufsize 4000k/);
+  assert.deepEqual(provider.heard.uploads[0].bytes, standIn.copy);
+});
+
+test('a copy that cannot be encoded is a refusal, nothing is uploaded and the Pacote is left as it was', needsFfmpeg, async () => {
+  const before = new Set(reviewCopyFolders());
+  const video = videoWithPacote({ bytes: realRender('2560x1440'), seconds: 2 });
+
+  const { result, provider } = await reviewWith({}, {
+    video,
+    extraEnvironment: { CLAUDE_PLUGIN_DATA: pluginDataWith(failingEncodeFfmpeg) },
+  });
+
+  assert.equal(result.isError, true);
+  assert.equal(refusalOf(result).reason, 'unexpected');
+  assert.match(refusalOf(result).message, /reduced copy/);
+  assert.equal(provider.requests.length, 0);
+  assert.deepEqual(pacoteOf(video), video.pacote);
+  assert.deepEqual(reviewCopyFolders().filter((name) => !before.has(name)), []);
+});
+
+for (const [label, options] of [
+  ['the review ends', {}],
+  ['Gemini rejects the key after the copy was made', { providerKey: 'another-key' }],
+]) {
+  test(`the copy is deleted when ${label}`, needsFfmpeg, async () => {
+    const before = new Set(reviewCopyFolders());
+    const log = path.join(temporaryFolder('estudio-calls-'), 'ffmpeg.log');
+
+    await reviewOf(realRender('2560x1440'), { ffmpegScript: loggingFfmpeg(log), ...options });
+
+    assert.equal(fs.existsSync(log), true, 'the copy was never made');
+    assert.deepEqual(reviewCopyFolders().filter((name) => !before.has(name)), []);
+  });
+}
+
+test('the tool says the upload is a reduced copy that the Pacote does not name', async () => {
+  const { server } = await openSession({});
+
+  const { result } = await server.request('tools/list', {});
+
+  const { description } = result.tools.find((candidate) => candidate.name === 'review_video');
+  assert.match(description, /reduced copy of the render, at most 1080 px on its short side/);
+  assert.match(description, /the Pacote still names the original render/);
 });
 
 const PILOT = path.join(repoRoot, '.git', 'verify-estudio', 'runs', '20261201-134834', 'estudio', 'tree', 'projetos', 'Órbita Perdida', 'videos', 'Piloto', 'entrega', 'Piloto 16x9.mp4');

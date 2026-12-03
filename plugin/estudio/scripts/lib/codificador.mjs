@@ -5,6 +5,8 @@ import zlib from 'node:zlib';
 
 const NVENC = { codificador: 'h264_nvenc', args: ['-c:v', 'h264_nvenc', '-preset', 'p5', '-tune', 'hq', '-rc', 'vbr', '-cq', '19', '-b:v', '0'] };
 const X264 = { codificador: 'libx264', args: ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18'] };
+const NVENC_CAPPED = ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '32', '-b:v', '0'];
+const X264_CAPPED = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30'];
 const PROBE_TIMEOUT_MS = 30_000;
 const chosenByFfmpeg = new Map();
 
@@ -27,6 +29,11 @@ export function h264Encoder(ffmpeg) {
   }
   return chosenByFfmpeg.get(ffmpeg);
 }
+
+export const h264CappedArgs = (ffmpeg, { ceiling, buffer }) => [
+  ...(h264Encoder(ffmpeg).codificador === NVENC.codificador ? NVENC_CAPPED : X264_CAPPED),
+  '-maxrate', ceiling, '-bufsize', buffer,
+];
 
 // A black 256×256 PNG: Remotion's own ffmpeg decodes only the pictures Remotion feeds it (no
 // test sources, no raw video), so the probe hands it one.

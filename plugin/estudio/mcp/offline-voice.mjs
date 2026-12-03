@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pluginDataFolder } from './programs.mjs';
 import { Refusal } from './refusal.mjs';
 import { withoutKeys } from './services.mjs';
 import { decodeAudio, resampled } from './wav.mjs';
@@ -17,7 +18,7 @@ function installation(environment, voice) {
   if (typeof voice !== 'string' || !VOICE_NAME.test(voice)) {
     throw new Refusal('invalid', 'Name the offline voice by its plain name, such as pt_BR-cadu-medium.');
   }
-  const dataFolder = (environment.CLAUDE_PLUGIN_DATA ?? '').trim();
+  const dataFolder = pluginDataFolder(environment);
   if (!dataFolder) throw notInstalled('The offline voice');
   const windows = process.platform === 'win32';
   const engine = path.join(dataFolder, 'runtime', 'python', windows ? 'Scripts' : 'bin', windows ? 'piper.exe' : 'piper');

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PRICE_DATE } from './prices.mjs';
+import { isWindows, programOnPath } from './programs.mjs';
 import { withoutKeys } from './services.mjs';
 
 export const AGY_MODEL = 'gemini-4-neon-high';
@@ -17,8 +18,6 @@ const VIDEO_NAME = 'video.mp4';
 const DETAIL_CHARACTERS = 300;
 const SIGN_IN = /sign in/i;
 
-const windows = () => process.platform === 'win32';
-
 export const agyCost = () => ({
   usd: 0,
   basis: `No API charge: the Antigravity CLI runs ${AGY_MODEL} on her own Antigravity plan and spends its quota, not dollars.`,
@@ -32,24 +31,6 @@ export function agyTimeLimitMs(environment, durationSeconds) {
   return Math.min(REVIEW_MAX_MS, REVIEW_BASE_MS + Math.ceil(durationSeconds) * REVIEW_MS_PER_VIDEO_SECOND);
 }
 
-function agyOnPath(environment) {
-  const names = windows() ? ['agy.exe', 'agy'] : ['agy'];
-  const folders = (environment.PATH ?? environment.Path ?? '').split(path.delimiter).filter(Boolean);
-  for (const folder of folders) {
-    for (const name of names) {
-      const candidate = path.join(folder, name);
-      try {
-        if (!fs.statSync(candidate).isFile()) continue;
-        if (!windows()) fs.accessSync(candidate, fs.constants.X_OK);
-        return candidate;
-      } catch {
-        continue;
-      }
-    }
-  }
-  return null;
-}
-
 const shortened = (text) => text.replace(/\s+/g, ' ').trim().slice(0, DETAIL_CHARACTERS);
 
 function runAgy(binary, args, { cwd, environment, timeoutMs }) {
@@ -58,7 +39,7 @@ function runAgy(binary, args, { cwd, environment, timeoutMs }) {
       cwd,
       env: withoutKeys(environment),
       stdio: ['ignore', 'pipe', 'pipe'],
-      detached: !windows(),
+      detached: !isWindows(),
       windowsHide: true,
     });
     let stdout = '';
@@ -66,7 +47,7 @@ function runAgy(binary, args, { cwd, environment, timeoutMs }) {
     let timedOut = false;
     const stop = (signal) => {
       try {
-        if (windows()) child.kill(signal);
+        if (isWindows()) child.kill(signal);
         else process.kill(-child.pid, signal);
       } catch {
         child.kill(signal);
@@ -91,7 +72,7 @@ function runAgy(binary, args, { cwd, environment, timeoutMs }) {
 }
 
 export async function agyReadiness(environment) {
-  const binary = agyOnPath(environment);
+  const binary = programOnPath('agy', environment);
   if (!binary) return { ready: false, reason: 'absent', message: `${AGY_LABEL} is not installed on this computer.` };
   const { code, stdout, stderr, timedOut } = await runAgy(binary, ['models'], { cwd: os.tmpdir(), environment, timeoutMs: MODELS_TIMEOUT_MS });
   if (SIGN_IN.test(`${stdout}\n${stderr}`)) return { ready: false, reason: 'not-signed-in', message: `${AGY_LABEL} is installed but not signed in.` };

@@ -314,3 +314,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-03] update | the speech model uses the processor's threads (spec #79, ticket #87)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/transcrever.py, plugin/estudio/skills/estudio/references/getting-started.md, tests/transcrever.test.mjs.
+
+## [2026-12-03] update | the second opinion watches a reduced copy of the render (spec #79, ticket #88)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/mcp/review-copy.mjs, plugin/estudio/mcp/video-review.mjs, plugin/estudio/mcp/programs.mjs, plugin/estudio/mcp/tools.mjs, tests/mcp-review-video.test.mjs, docs/developer-guide.md.
