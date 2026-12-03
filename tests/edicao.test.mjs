@@ -1,11 +1,11 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync, execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { runAnswered } from './support/comandos.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -49,13 +49,13 @@ function meanVolume(file) {
 let gravacao;
 
 function registerComposition(defaultProps) {
-  const root = path.join(estudio, 'src', 'Root.tsx');
+  const rootFile = path.join(estudio, 'src', 'Root.tsx');
   const registration = `    <Composition id="${SLUG}" component={EdicaoWithCaptions} {...DIMENSIONS['9:16']} fps={EDICAO_FPS} durationInFrames={EDICAO_FPS}
       defaultProps={${JSON.stringify({ ...defaultProps, formato: null })} satisfies EdicaoWithCaptionsProps} calculateMetadata={calculateEdicaoMetadata} />\n`;
-  const text = fs.readFileSync(root, 'utf8').replaceAll('\r\n', '\n');
+  const text = fs.readFileSync(rootFile, 'utf8').replaceAll('\r\n', '\n');
   const anchor = '    {/* Seus vídeos entram aqui';
   assert.ok(text.includes(anchor), 'the template Root no longer has the place where a Vídeo composition is registered');
-  fs.writeFileSync(root, text.replace(anchor, `${registration}${anchor}`));
+  fs.writeFileSync(rootFile, text.replace(anchor, `${registration}${anchor}`));
 }
 
 before(async () => {
@@ -88,7 +88,7 @@ before(async () => {
   const answered = run('comandos-de-render', estudio, PROJETO, VIDEO, JSON.stringify({ composicao: SLUG, entrega: { sobreposicao: true } }));
   assert.equal(answered.answered, true, JSON.stringify(answered));
   assert.deepEqual([...answered.entrega.map(({ arquivo: file }) => file), answered.sobreposicao.arquivo], ['entrega/Dica rápida 9x16.mp4', 'entrega/Dica rápida sobreposição.mov']);
-  await Promise.all([...answered.entrega, answered.sobreposicao].map(({ comando }) => promisify(execFile)('/bin/sh', ['-c', comando], { maxBuffer: 64 * 1024 * 1024 })));
+  await Promise.all([...answered.entrega, answered.sobreposicao].map(runAnswered));
   run('prova', estudio, PROJETO, VIDEO, 'entrega/Dica rápida 9x16.mp4', tools.ffmpeg, tools.ffprobe, '', '');
   entregue = run('entregar', estudio, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe);
 });

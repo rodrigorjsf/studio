@@ -26,8 +26,8 @@ function gravadoComRemotion({ behaviour = 'opens', kit } = {}) {
   return { dir, video: path.join(dir, 'projetos', PROJETO, 'videos', VIDEO) };
 }
 
-function comandos(dir, request, { processadores = '12', video = VIDEO } = {}) {
-  return runWithEnv({ ESTUDIO_PROCESSADORES: processadores }, 'comandos-de-render', dir, PROJETO, video, JSON.stringify(request)).out;
+function comandos(dir, request, { processadores = '12', projeto = PROJETO, video = VIDEO } = {}) {
+  return runWithEnv({ ESTUDIO_PROCESSADORES: processadores }, 'comandos-de-render', dir, projeto, video, JSON.stringify(request)).out;
 }
 
 const renderCommand = (dir, composition, output, ...flags) => `cd "${dir}" && "${process.execPath}" ${REMOTION} render src/index.ts ${composition} "${output}" ${flags.join(' ')}`;
@@ -159,7 +159,7 @@ const FOUR_SECOND_SHOTS = [
 ];
 const fourSecondVideo = () => videoComRender({ duracao: 4, cenas: FOUR_SECOND_SHOTS });
 const propsOf = (projeto, video) => `--props='${JSON.stringify({ projeto, video, formato: null })}'`;
-const askNarrado = (dir, request, video = LONGO) => runWithEnv({ ESTUDIO_PROCESSADORES: '12' }, 'comandos-de-render', dir, CANAL, video, JSON.stringify(request)).out;
+const askNarrado = (dir, request, video = LONGO) => comandos(dir, request, { projeto: CANAL, video });
 const acceleratedBy = (dir) => run('aceleracao', dir).out.flag;
 const mix = (dir, video) => run('mixar-audio', dir, CANAL, video, tools.ffmpeg, tools.ffprobe).out;
 const planParts = (dir, video, quadrosPorParte) => run('partes-do-render', dir, CANAL, video, JSON.stringify({ quadrosPorParte })).out;
