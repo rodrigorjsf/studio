@@ -9,7 +9,7 @@ import {
   CLIP_FRAMES, SAMPLE_RATE, VOICE_PROVIDERS, providerVoicing, readWavFile, toneClip,
 } from './support/fake-voices.mjs';
 import {
-  PROJETO, VIDEO, hasShell, heardWords, longSentence, narracaoFile, pastaDoVideo, plannedStretches, speechStandIn, toneSamples, unpunctuatedParagraph, videoNarrando,
+  LONG_TEXTS, PROJETO, VIDEO, hasShell, heardWords, narracaoFile, pastaDoVideo, plannedStretches, speechStandIn, toneSamples, videoNarrando,
 } from './support/narracao.mjs';
 
 after(cleanup);
@@ -65,11 +65,6 @@ test('re-narrating one stretch calls the provider for that stretch alone and rep
   assert.deepEqual(narrationAfter.slice(3 * SAMPLE_RATE), narrationBefore.slice(2 * SAMPLE_RATE));
   assert.equal(stageOf(dir).montada, true);
 });
-
-const LONG_TEXTS = [
-  ['a sentence of 4000 characters', longSentence(4000)],
-  ['a paragraph of 5000 characters without punctuation', unpunctuatedParagraph(5000)],
-];
 
 for (const spec of VOICE_PROVIDERS) {
   for (const [name, text] of LONG_TEXTS) {

@@ -9,7 +9,7 @@ import {
   OFFLINE_TONE_HERTZ, OFFLINE_VOICE, frequencyOf, installOfflineVoice, newTemporaryFolder,
 } from './support/offline-voice.mjs';
 import {
-  longSentence, pastaDoVideo, plannedStretches, unpunctuatedParagraph,
+  LONG_TEXTS, pastaDoVideo, plannedStretches,
 } from './support/narracao.mjs';
 
 const SAMPLE_RATE = 24000;
@@ -28,10 +28,7 @@ async function narrateOffline(installation, args = {}, extraEnvironment = {}) {
   return { result, folder, server };
 }
 
-for (const [name, text] of [
-  ['a sentence of 4000 characters', longSentence(4000)],
-  ['a paragraph of 5000 characters without punctuation', unpunctuatedParagraph(5000)],
-]) {
+for (const [name, text] of LONG_TEXTS) {
   test(`the offline voice narrates ${name}, planned as several stretches, with one engine run for each`, async () => {
     const installation = installOfflineVoice();
     const { dir, trechos } = plannedStretches(text);

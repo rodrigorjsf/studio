@@ -59,6 +59,11 @@ export function unpunctuatedParagraph(characters) {
   return words.join(' ');
 }
 
+export const LONG_TEXTS = [
+  ['a sentence of 4000 characters', longSentence(4000)],
+  ['a paragraph of 5000 characters without punctuation', unpunctuatedParagraph(5000)],
+];
+
 export function plannedStretches(text) {
   const dir = videoNarrando({ roteiro: `# Capítulo\n\n${text}\n` });
   return { dir, trechos: run('narracao', dir, PROJETO, VIDEO).out.trechos };
