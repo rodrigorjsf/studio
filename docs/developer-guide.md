@@ -52,7 +52,7 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 
 | What | Command |
 |---|---|
-| **Done-gate** (everything below that CI runs on every PR) | `node scripts/check.mjs` (`npm run check`): tests, typecheck, split layouts, plugin structure, wiki and raw integrity |
+| **Done-gate** (everything below that CI runs on every PR) | `node scripts/check.mjs` (`npm run check`): tests, typecheck, split layouts, plugin structure, wiki and raw integrity. Its tests run through the [test environment](#test-environment): one file at a time when it is prepared (the real-tool tests run), in parallel when it is not (they skip, and the gate says so); `--print-steps` shows the plan. A change confined to `raw/` and `wiki/` needs only `node scripts/check-wiki.mjs .` locally |
 | Full test suite | `node scripts/test-env.mjs run -- node --test --test-concurrency=1 "tests/**/*.test.mjs"` (see [Test environment](#test-environment); `npm test` runs it in parallel, where the render tests can time out on a small machine) |
 | Typecheck (TypeScript + split-layout guard) | `tsc --noEmit -p tsconfig.json && node scripts/check-split-layouts.mjs` (`npm run typecheck`); the split rule lives in the template's own guard, `plugin/estudio/template/scripts/guard.mjs`, which every Estúdio's `npm run typecheck` also runs (plus the brand-value check on `src/videos/`) |
 | Plugin structure check | `node scripts/check-plugin.mjs .` |

@@ -8,6 +8,7 @@ The video-director persona lives inside the plugin (`plugin/estudio/skills/estud
 - Vocabulary: [CONTEXT.md](CONTEXT.md). Decisions: [docs/adr/](docs/adr/). User-facing overview: [README.md](README.md); the Criadora is its example persona, not the only user.
 - Edit only what ships under `plugin/estudio/`; the package must not reference repo docs outside it.
 - Before calling work done: `node scripts/check.mjs` is green (tests, typecheck, plugin structure, wiki and raw integrity); CI runs it on every PR.
+  A change confined to `raw/` and `wiki/` is done when `node scripts/check-wiki.mjs .` passes; CI runs the full gate on the PR.
 
 ## Agent skills
 
@@ -25,7 +26,7 @@ Single-context: one `CONTEXT.md` + `docs/adr/` at the repo root. See `docs/agent
 
 ## LLM wiki
 
-Project knowledge lives in `wiki/` (schema: `wiki/SCHEMA.md`), maintained with the `llm-wiki` skill; immutable sources live in `raw/`.
+Project knowledge lives in `wiki/` (schema: `wiki/SCHEMA.md`, which wins over the skill's defaults), maintained with the personal `llm-wiki` skill; immutable sources live in `raw/`.
 
 ## Applied Learning
 
@@ -34,3 +35,4 @@ When something fails repeatedly, when User has to re-explain, or when a workarou
 - Tickets editing `CLAUDE.md` or deleting root folders: run in main session, not subagents.
 - `core.autocrlf=true` here: tests reading repo files must normalize CRLF to LF.
 - `npm` broken on the WSL box: run script bodies with `node` directly.
+- New `.claude/skills/<name>` is gitignored: add `!.claude/skills/<name>/` to `.gitignore`.

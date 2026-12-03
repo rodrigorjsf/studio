@@ -9,8 +9,8 @@ projetos/*
 projetos/000. exemplo/**/*.mp4
 projetos/000. exemplo/**/*.mov
 .claude/skills/*
-!.claude/skills/llm-wiki/
 !.claude/skills/verify-estudio/
+!.claude/skills/blind-listening-test/
 !.claude/skills/create-verification-skill/
 !.claude/skills/maintain-verification-skill/
 .claude/settings.local.json

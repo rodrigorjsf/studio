@@ -1,6 +1,6 @@
 # Wiki schema
 
-How this repo's LLM wiki is structured and maintained. The `llm-wiki` skill (`.claude/skills/llm-wiki/`) runs the operations; this file holds the conventions. Change a convention here, in one place.
+How this repo's LLM wiki is structured and maintained. The personal `llm-wiki` skill runs the operations (ingest, query, lint); this file holds every convention of this repo, and wins over the skill's defaults. Change a convention here, in one place.
 
 ## What this wiki covers
 
@@ -49,7 +49,7 @@ wiki/analyses/       filed-back answers: comparisons, decision inputs
 
 ## When the wiki must be updated
 
-1. A new file lands in `raw/` → ingest it.
+1. A new file lands in `raw/` → ingest it. A repo change gets no source page: it goes through `update` below.
 2. A change alters the studio's behavior, architecture, pipeline, personas, conventions or platform targets → run an `update`: edit the affected entity/concept pages and `overview.md`, then log `## [YYYY-MM-DD] update | <what changed>`. Code is not a raw source; the diff is the evidence, cited by commit or path.
 3. A question produces a reusable synthesis → file it under `analyses/`.
 4. Every 10 log entries, or on request → lint.
@@ -58,3 +58,9 @@ wiki/analyses/       filed-back answers: comparisons, decision inputs
 
 - Files in `raw/` are never edited after they land. A correction is a new file. Exception: `README.md` index files, which list a folder's contents and are updated when a file is added.
 - Research output goes to `raw/research/<topic-slug>/` (notes, report, transcripts, a `README.md` listing them).
+- The raw index is that folder `README.md`, not a `MANIFEST.tsv`: it lists every file in the folder.
+- Large binaries (audio, video, model files of several MB) stay out of git: publish them on a GitHub release of this repository, and list each file in the folder `README.md` with its release URL and sha256, checked against one downloaded copy.
+
+## Mechanical check
+
+`node scripts/check-wiki.mjs .` from the repo root is the wiki and raw integrity check (links, index, log, raw indexes); it replaces the `llm-wiki` skill's `wiki_check.py`, whose manifest findings do not apply here. A change confined to `raw/` and `wiki/` is done when it passes.
