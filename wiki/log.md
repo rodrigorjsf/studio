@@ -308,3 +308,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-03] update | Narrado photos are drawn from a render copy sized for the frame (spec #79, ticket #85)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/fotos-de-render.mjs, plugin/estudio/scripts/lib/render-narrado.mjs, plugin/estudio/scripts/lib/render-comandos.mjs, tests/fotos-de-render.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | the Prova pulls its frames in parallel (spec #79, ticket #86)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/prova-quadros.mjs, plugin/estudio/scripts/lib/prova.mjs, plugin/estudio/scripts/estudio.mjs, tests/prova.test.mjs.

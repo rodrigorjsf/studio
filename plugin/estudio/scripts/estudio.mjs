@@ -144,4 +144,4 @@ const usageText = `usage: estudio.mjs ${usage}`;
 if (!entry || !folder || args.length < entry.args.length || args.length > maxArgs) usageError(usageText);
 const target = path.resolve(folder);
 if (!fs.statSync(target, { throwIfNoEntry: false })?.isDirectory()) usageError(`not a folder: ${target}`);
-process.stdout.write(`${JSON.stringify(entry.run(target, ...args), null, 2)}\n`);
+process.stdout.write(`${JSON.stringify(await entry.run(target, ...args), null, 2)}\n`);

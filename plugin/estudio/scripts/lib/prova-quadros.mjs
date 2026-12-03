@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { kitOfVideo } from './kit.mjs';
@@ -17,6 +17,7 @@ const SHEET_COLUMNS = 6;
 const SHEET_TILE_HEIGHT = 360;
 const SHEET_GAP = 6;
 const BUFFER_BYTES = 16 * 1024 * 1024;
+const FRAME_POOL = 5;
 const IMAGE_FILE = /\.(png|jpe?g|webp)$/i;
 const LOOK_WIDTH = 32;
 const SHOWS_ANOTHER_BY = 0.06;
@@ -50,17 +51,40 @@ function viewingSize(media) {
   return { width: evenSide(media.largura * factor), height: evenSide(media.altura * factor) };
 }
 
-function extractFrame({ ffmpeg, renderFile, media, tempo, file }) {
+function outputOf(command, args) {
+  return new Promise((resolve) => {
+    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'ignore'] });
+    const chunks = [];
+    child.stdout.on('data', (chunk) => chunks.push(chunk));
+    child.once('error', () => resolve(null));
+    child.once('close', (code) => resolve(code === 0 ? Buffer.concat(chunks) : null));
+  });
+}
+
+async function extractFrame({ ffmpeg, renderFile, media, tempo, file }) {
   const { width, height } = viewingSize(media);
   const graph = `[0:v:0]scale=${width}:${height},split[viewing][probe];[probe]scale=${SAMPLE_SIDE}:${SAMPLE_SIDE},format=gray[sample]`;
-  const run = spawnSync(ffmpeg, [
+  const sample = await outputOf(ffmpeg, [
     '-v', 'error', '-y', '-ss', String(tempo), '-i', renderFile, '-an', '-filter_complex', graph,
     '-map', '[viewing]', '-frames:v', '1', file,
     '-map', '[sample]', '-frames:v', '1', '-f', 'rawvideo', '-',
-  ], { maxBuffer: BUFFER_BYTES });
-  const sample = run.status === 0 ? run.stdout : null;
+  ]);
   if (!sample || sample.length !== SAMPLE_SIDE * SAMPLE_SIDE || !fs.existsSync(file)) return { problem: 'could not be extracted' };
   return deviationOf([...sample]) < BLANK_DEVIATION ? { problem: 'is a blank frame' } : {};
+}
+
+async function mapInPool(items, size, work) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next;
+      next += 1;
+      results[index] = await work(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker));
+  return results;
 }
 
 const lookSizeOf = (media) => ({ width: LOOK_WIDTH, height: Math.max(2, Math.round((LOOK_WIDTH * media.altura) / media.largura)) });
@@ -149,7 +173,47 @@ function contactSheet({ ffmpeg, folder, files }) {
   return run.status === 0 && fs.existsSync(sheet) ? sheet : null;
 }
 
-export function frameEntry({
+function shotsOf({ scenes, folder, media }) {
+  return scenes.map((scene) => {
+    const tempo = roundMs((scene.inicio + scene.fim) / 2);
+    const quadro = {
+      cena: scene.cena, tempo, visual: scene.visual, ...scene.detalhes, arquivo: null,
+    };
+    return {
+      scene, quadro, file: path.join(folder, frameName(scene.cena)), reached: tempo < media.duracao,
+    };
+  });
+}
+
+async function extractedShots({
+  shots, ffmpeg, renderFile, media,
+}) {
+  const reached = shots.filter((shot) => shot.reached);
+  const extractions = await mapInPool(reached, FRAME_POOL, ({ quadro, file }) => extractFrame({
+    ffmpeg, renderFile, media, tempo: quadro.tempo, file,
+  }));
+  const extractionOf = new Map(reached.map((shot, index) => [shot, extractions[index]]));
+  return shots.map((shot) => ({ ...shot, extraction: extractionOf.get(shot) }));
+}
+
+function judgedShots({ shots, media, pacoteFolder }) {
+  const problems = [];
+  const goodFrames = [];
+  for (const {
+    scene, quadro, file, reached, extraction,
+  } of shots) {
+    if (!reached) {
+      problems.push(`${describe(quadro)} is after the render ends (${roundMs(media.duracao)} s)`);
+      continue;
+    }
+    if (fs.existsSync(file)) quadro.arquivo = insideVideo(pacoteFolder, QUADROS_DA_PROVA, frameName(scene.cena));
+    if (extraction.problem) problems.push(`${describe(quadro)} ${extraction.problem}`);
+    else goodFrames.push({ scene, quadro });
+  }
+  return { problems, goodFrames };
+}
+
+export async function frameEntry({
   ffmpeg, renderFile, media, dir, pacoteFolder, tipo,
 }) {
   const scenes = planoScenes(dir, tipo === 'narrado');
@@ -157,28 +221,14 @@ export function frameEntry({
   const folder = path.join(dir, ...pacoteFolder.split('/'), QUADROS_DA_PROVA);
   fs.rmSync(folder, { recursive: true, force: true });
   fs.mkdirSync(folder, { recursive: true });
-  const quadros = [];
-  const goodFrames = [];
-  const problems = [];
-  for (const scene of scenes) {
-    const tempo = roundMs((scene.inicio + scene.fim) / 2);
-    const quadro = {
-      cena: scene.cena, tempo, visual: scene.visual, ...scene.detalhes, arquivo: null,
-    };
-    quadros.push(quadro);
-    if (tempo >= media.duracao) {
-      problems.push(`${describe(quadro)} is after the render ends (${roundMs(media.duracao)} s)`);
-      continue;
-    }
-    const file = path.join(folder, frameName(scene.cena));
-    const { problem } = extractFrame({ ffmpeg, renderFile, media, tempo, file });
-    if (fs.existsSync(file)) quadro.arquivo = insideVideo(pacoteFolder, QUADROS_DA_PROVA, frameName(scene.cena));
-    if (problem) problems.push(`${describe(quadro)} ${problem}`);
-    else goodFrames.push({ scene, quadro });
-  }
+  const shots = await extractedShots({
+    shots: shotsOf({ scenes, folder, media }), ffmpeg, renderFile, media,
+  });
+  const { problems, goodFrames } = judgedShots({ shots, media, pacoteFolder });
   if (tipo === 'narrado') problems.push(...shownPictureProblems({
     ffmpeg, dir, media, folder, entries: goodFrames,
   }));
+  const quadros = shots.map(({ quadro }) => quadro);
   const files = quadros.filter(({ arquivo }) => arquivo).map(({ cena }) => path.join(folder, frameName(cena)));
   const sheet = files.length > 0 ? contactSheet({ ffmpeg, folder: path.join(folder, '..'), files }) : null;
   return {
