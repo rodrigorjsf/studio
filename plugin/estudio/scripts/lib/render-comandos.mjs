@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +14,8 @@ import { compositionOf, currentPartsPlan } from './render-narrado.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 import { isObject, parseJsonObject } from './valores.mjs';
 
-const REMOTION_CLI = '"node_modules/@remotion/cli/remotion-cli.js"';
+const REMOTION_CLI_FILE = 'node_modules/@remotion/cli/remotion-cli.js';
+const REMOTION_CLI = `"${REMOTION_CLI_FILE}"`;
 const BUNDLER = '--rspack';
 const ESTUDIO_CLI = fileURLToPath(new URL('../estudio.mjs', import.meta.url));
 const VIDEO_BITRATE = '--video-bitrate=8M';
@@ -22,6 +24,14 @@ const MIN_CONCURRENCY = 2;
 const MAX_CONCURRENCY = 4;
 const ASKS = ['composicao', 'versao', 'partes', 'quadros', 'entrega'];
 const STILL_FILE = /\.png$/i;
+const REFUSAL_MESSAGES = {
+  'needs-composicao': 'add composicao, the Gravado Vídeo\'s composition id, to ask for its version, its Entrega or a still without a composicao of its own',
+  'gravado-has-no-parts': 'a Gravado Vídeo renders in one pass: ask for versao, not partes',
+  'narrado-renders-in-parts': 'a Narrado Vídeo renders in parts that juntar-render joins: ask for partes, not versao',
+  'narrado-delivery-is-a-copy': 'a Narrado Vídeo\'s Entrega is the approved version\'s render copied byte for byte: copy it and render nothing',
+  'no-kit': 'the Vídeo has no Kit (kit.json in the Vídeo or its Projeto): finish the Projeto\'s Kit, then ask again',
+  'no-remotion': `this Estúdio has no Remotion (${REMOTION_CLI_FILE} is missing): run the Preparação, which installs the Estúdio's Remotion dependencies, then ask again`,
+};
 const OVERLAY_FLAGS = ['--codec=prores', '--prores-profile=4444', '--pixel-format=yuva444p10le', '--image-format=png', '--muted'];
 
 export const concurrencyFor = (processors) => Math.min(MAX_CONCURRENCY, Math.max(MIN_CONCURRENCY, Math.floor(processors / PROCESSORS_PER_CONCURRENCY)));
@@ -157,7 +167,9 @@ export function comandosDeRender(folder, projetoNome, videoNome, requestText, { 
   const found = findVideo(folder, projetoNome, videoNome);
   if (found.refusal) return { answered: false, ...found.refusal };
   const { projeto, video, dir, tipo } = found;
-  const refuse = (reason) => ({ answered: false, reason, projeto, video });
+  const refuse = (reason) => ({
+    answered: false, reason, ...(REFUSAL_MESSAGES[reason] ? { message: REFUSAL_MESSAGES[reason] } : {}), projeto, video,
+  });
   const narrado = tipo === 'narrado';
   const wantsDelivery = 'versao' in request || 'entrega' in request;
   if (narrado && wantsDelivery) return refuse(request.entrega ? 'narrado-delivery-is-a-copy' : 'narrado-renders-in-parts');
@@ -167,6 +179,7 @@ export function comandosDeRender(folder, projetoNome, videoNome, requestText, { 
   const composition = narrado ? compositionOf(record) : request.composicao;
   const stillWithoutComposition = request.quadros?.some((still) => !still.composicao);
   if (!narrado && !composition && (wantsDelivery || stillWithoutComposition)) return refuse('needs-composicao');
+  if (!fs.existsSync(path.join(folder, REMOTION_CLI_FILE))) return refuse('no-remotion');
 
   const context = {
     folder, dir, projeto, video, narrado, composition, record,

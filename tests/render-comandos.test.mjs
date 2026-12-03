@@ -7,7 +7,7 @@ import {
 } from './support/narrado.mjs';
 import { PROJETO as CANAL, VIDEO as LONGO, videoComRender, videoPlanejando } from './support/construcao.mjs';
 import { SHORT, curtoEmConstrucao } from './support/curto.mjs';
-import { installRemotionStandIn, standInFfmpeg } from './support/remotion-stand-in.mjs';
+import { installRemotionCliStandIn, installRemotionStandIn, standInFfmpeg } from './support/remotion-stand-in.mjs';
 import { needsFfmpeg, tools } from './support/tools.mjs';
 
 after(cleanup);
@@ -126,8 +126,20 @@ for (const [label, request, reason] of [
     const { dir } = gravadoComRemotion();
     const answer = comandos(dir, request);
     assert.deepEqual([answer.answered, answer.reason], [false, reason]);
+    assert.ok(answer.message.length > 0, JSON.stringify(answer));
   });
 }
+
+test('an Estúdio without the Remotion dependencies is refused as no-remotion, and the message sends her to the Preparação', () => {
+  const dir = estudio();
+  gravadoAprovado(dir, PROJETO);
+  addVideo(dir, PROJETO, VIDEO, 'Construção');
+  for (const request of [{ composicao: COMPOSICAO, versao: 'v01' }, { composicao: COMPOSICAO, quadros: [{ arquivo: 'revisao/v01/a.png', quadro: 1 }] }]) {
+    const answer = comandos(dir, request);
+    assert.deepEqual([answer.answered, answer.reason], [false, 'no-remotion'], JSON.stringify(answer));
+    assert.match(answer.message, /Preparação/);
+  }
+});
 
 for (const [label, request] of [
   ['nothing asked', {}],
@@ -160,6 +172,11 @@ const FOUR_SECOND_SHOTS = [
 ];
 const fourSecondVideo = () => videoComRender({ duracao: 4, cenas: FOUR_SECOND_SHOTS });
 const propsOf = (projeto, video) => `--props='${JSON.stringify({ projeto, video, formato: null })}'`;
+function planejandoComRemotion() {
+  const planned = videoPlanejando();
+  installRemotionCliStandIn(planned.dir);
+  return planned;
+}
 const askNarrado = (dir, request, video = LONGO) => comandos(dir, request, { projeto: CANAL, video });
 const acceleratedBy = (dir) => run('aceleracao', dir).out.flag;
 const mix = (dir, video) => run('mixar-audio', dir, CANAL, video, tools.ffmpeg, tools.ffprobe).out;
@@ -200,14 +217,14 @@ test('the key stills of a Short are drawn by the vertical composition and those 
 });
 
 test('a Narrado still can add props of its own to the ones the composition always gets', () => {
-  const { dir } = videoPlanejando();
+  const { dir } = planejandoComRemotion();
   const cenas = [{ tipo: 'cartao', inicio: 0, fim: 2, texto: 'Dia 1' }];
   const answer = askNarrado(dir, { quadros: [{ arquivo: 'quadros/A.png', quadro: 12, props: { cenas } }] });
   assert.ok(answer.quadros[0].comando.includes(`--props='${JSON.stringify({ projeto: CANAL, video: LONGO, formato: null, cenas })}'`), answer.quadros[0].comando);
 });
 
 test('parts are not answered before the Vídeo has a part plan', () => {
-  const { dir } = videoPlanejando();
+  const { dir } = planejandoComRemotion();
   const answer = askNarrado(dir, { partes: true });
   assert.deepEqual([answer.answered, answer.reason], [false, 'no-partes-plan']);
 });
@@ -225,10 +242,12 @@ test('a Narrado Vídeo has no version render to answer: it is rendered in parts 
   const { dir } = videoPlanejando();
   const answer = askNarrado(dir, { versao: 'v01' });
   assert.deepEqual([answer.answered, answer.reason], [false, 'narrado-renders-in-parts']);
+  assert.ok(answer.message.length > 0, JSON.stringify(answer));
 });
 
 test('a Narrado Vídeo has no Entrega render to answer: its Entrega is a copy of the approved render', () => {
   const { dir } = videoPlanejando();
   const answer = askNarrado(dir, { entrega: true });
   assert.deepEqual([answer.answered, answer.reason], [false, 'narrado-delivery-is-a-copy']);
+  assert.ok(answer.message.length > 0, JSON.stringify(answer));
 });

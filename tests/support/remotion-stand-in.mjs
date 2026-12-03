@@ -3,7 +3,14 @@ import path from 'node:path';
 
 export const standInFfmpeg = process.platform === 'win32' ? { skip: 'the stand-in ffmpeg is a script with a shebang' } : {};
 
+export function installRemotionCliStandIn(root) {
+  const cli = path.join(root, 'node_modules', '@remotion', 'cli');
+  fs.mkdirSync(cli, { recursive: true });
+  fs.writeFileSync(path.join(cli, 'remotion-cli.js'), '');
+}
+
 export function installRemotionStandIn(root, { behaviour = 'opens' } = {}) {
+  installRemotionCliStandIn(root);
   const bin = path.join(root, 'node_modules', '@remotion', 'compositor-stand-in');
   fs.mkdirSync(bin, { recursive: true });
   const log = path.join(root, 'chamadas.log');
