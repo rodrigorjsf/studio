@@ -231,7 +231,7 @@ async function watchVideo(gemini, { renderFile, brief }) {
 async function watchReducedCopy(gemini, { renderFile, brief }, { durationSeconds, environment }) {
   const copy = await reviewCopyOf({ renderFile, durationSeconds, environment });
   try {
-    return await watchVideo(gemini, { renderFile: copy.file, brief });
+    return { opinion: await watchVideo(gemini, { renderFile: copy.file, brief }), upload: copy.upload };
   } finally {
     copy.discard();
   }
@@ -303,8 +303,10 @@ async function reviewThroughApi(request, environment, { agyFallback, agyMessage,
       ok: true, estimateOnly: true, provider: 'gemini', ...details, agyMessage, durationSeconds,
     };
   }
-  const opinion = await watchReducedCopy(geminiSession({ baseUrl, key, environment }), request, { durationSeconds, environment });
-  return { ...recordOpinion(request, { sha256, opinion, details }), agyMessage, durationSeconds };
+  const { opinion, upload } = await watchReducedCopy(geminiSession({ baseUrl, key, environment }), request, { durationSeconds, environment });
+  return {
+    ...recordOpinion(request, { sha256, opinion, details }), agyMessage, durationSeconds, upload,
+  };
 }
 
 export async function reviewVideo(args, environment) {

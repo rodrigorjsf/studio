@@ -2,14 +2,13 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { h264Encoder } from '../scripts/lib/codificador.mjs';
+import { h264CappedArgs } from '../scripts/lib/codificador.mjs';
 import { ffmpegProgram } from './programs.mjs';
 import { Refusal } from './refusal.mjs';
 import { withoutKeys } from './services.mjs';
 
 export const REVIEW_COPY_MAX_SHORT_SIDE = 1080;
 
-const VIDEO_BITRATE = '1500k';
 const VIDEO_CEILING = '2000k';
 const VIDEO_BUFFER = '4000k';
 const AUDIO_BITRATE = '128k';
@@ -21,11 +20,6 @@ const ENCODE_MAX_MS = 7200000;
 const FOLDER_PREFIX = 'estudio-review-copy-';
 const COPY_NAME = 'review.mp4';
 const SCALE_TO_SHORT_SIDE = `scale='if(gt(iw,ih),-2,min(iw,${REVIEW_COPY_MAX_SHORT_SIDE}))':'if(gt(iw,ih),min(ih,${REVIEW_COPY_MAX_SHORT_SIDE}),-2)'`;
-
-const ENCODER_ARGS = {
-  h264_nvenc: ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr'],
-  libx264: ['-c:v', 'libx264', '-preset', 'veryfast'],
-};
 
 function run(program, args, { environment, timeoutMs }) {
   return new Promise((resolve) => {
@@ -60,18 +54,11 @@ const exceedsLimits = ({ width, height }, renderFile, durationSeconds) => Math.m
 const encodeArgs = (ffmpeg, renderFile, copyFile) => [
   '-hide_banner', '-loglevel', 'error', '-y', '-i', renderFile,
   '-map', '0:v:0', '-map', '0:a:0?', '-vf', SCALE_TO_SHORT_SIDE,
-  ...ENCODER_ARGS[h264Encoder(ffmpeg).codificador],
-  '-b:v', VIDEO_BITRATE, '-maxrate', VIDEO_CEILING, '-bufsize', VIDEO_BUFFER, '-pix_fmt', 'yuv420p',
+  ...h264CappedArgs(ffmpeg, { ceiling: VIDEO_CEILING, buffer: VIDEO_BUFFER }), '-pix_fmt', 'yuv420p',
   '-c:a', 'aac', '-b:a', AUDIO_BITRATE, '-movflags', '+faststart', copyFile,
 ];
 
-export async function reviewCopyOf({ renderFile, durationSeconds, environment }) {
-  const original = { file: renderFile, discard() {} };
-  const ffmpeg = ffmpegProgram('ffmpeg', environment);
-  const ffprobe = ffmpegProgram('ffprobe', environment);
-  if (!ffmpeg || !ffprobe) return original;
-  const picture = await pictureOf(ffprobe, renderFile, environment);
-  if (!picture || !exceedsLimits(picture, renderFile, durationSeconds)) return original;
+async function encodedCopy({ ffmpeg, renderFile, durationSeconds, environment }) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), FOLDER_PREFIX));
   const discard = () => fs.rmSync(folder, { recursive: true, force: true });
   const file = path.join(folder, COPY_NAME);
@@ -82,4 +69,22 @@ export async function reviewCopyOf({ renderFile, durationSeconds, environment })
     throw new Refusal('unexpected', 'The studio could not make the reduced copy of the video that Gemini watches, so it was not reviewed. Check that the render plays, then try again.');
   }
   return { file, discard };
+}
+
+export async function reviewCopyOf({ renderFile, durationSeconds, environment }) {
+  const original = (upload) => ({ file: renderFile, discard() {}, upload });
+  const ffmpeg = ffmpegProgram('ffmpeg', environment);
+  const ffprobe = ffmpegProgram('ffprobe', environment);
+  if (!ffmpeg || !ffprobe) return original('original-no-ffmpeg');
+  const picture = await pictureOf(ffprobe, renderFile, environment);
+  if (!picture) return original('original-unreadable');
+  if (!exceedsLimits(picture, renderFile, durationSeconds)) return original('original-within-limits');
+  const copy = await encodedCopy({
+    ffmpeg, renderFile, durationSeconds, environment,
+  });
+  if (fs.statSync(copy.file).size >= fs.statSync(renderFile).size) {
+    copy.discard();
+    return original('original-lighter');
+  }
+  return { ...copy, upload: 'reduced-copy' };
 }

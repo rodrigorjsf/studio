@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PRICE_DATE } from './prices.mjs';
-import { programOnPath } from './programs.mjs';
+import { isWindows, programOnPath } from './programs.mjs';
 import { withoutKeys } from './services.mjs';
 
 export const AGY_MODEL = 'gemini-4-neon-high';
@@ -17,8 +17,6 @@ const KILL_GRACE_MS = 2000;
 const VIDEO_NAME = 'video.mp4';
 const DETAIL_CHARACTERS = 300;
 const SIGN_IN = /sign in/i;
-
-const windows = () => process.platform === 'win32';
 
 export const agyCost = () => ({
   usd: 0,
@@ -41,7 +39,7 @@ function runAgy(binary, args, { cwd, environment, timeoutMs }) {
       cwd,
       env: withoutKeys(environment),
       stdio: ['ignore', 'pipe', 'pipe'],
-      detached: !windows(),
+      detached: !isWindows(),
       windowsHide: true,
     });
     let stdout = '';
@@ -49,7 +47,7 @@ function runAgy(binary, args, { cwd, environment, timeoutMs }) {
     let timedOut = false;
     const stop = (signal) => {
       try {
-        if (windows()) child.kill(signal);
+        if (isWindows()) child.kill(signal);
         else process.kill(-child.pid, signal);
       } catch {
         child.kill(signal);
