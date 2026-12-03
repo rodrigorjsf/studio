@@ -29,5 +29,5 @@ Primary-source read of [Concat](https://github.com/jub0t/Concat) on 2026-12-02, 
 ## What it settled
 
 - **Speech:** Concat adds nothing beyond Kokoro itself. The [TTS bake-off](tts-local-pt-br-bakeoff.md) runs Kokoro directly, and its `pm_alex` voice became the free-voice candidate ([narration TTS](../concepts/narration-tts.md)).
-- **Still open:** Concat as an editable copy of the Entrega. A measured bench is pending, so the report alone does not decide it ([plugin architecture](../concepts/plugin-architecture.md)).
+- **Decided 2026-12-02: not adopted now.** The maintainer chose to keep Remotion as the only montage engine (ADR 0002) and not to build an editable Concat copy of the Entrega, and to watch Concat until it leaves beta and publishes a project schema. The planned bench was cancelled. The reasons: three months old, weekly releases, an undocumented project format, open MCP bugs (#891, #781), CPU-only decode on Linux, and overlays that would reach Concat pre-rendered, without editable text.
 - **Measured in the session (no raw note):** `concat --mcp headless` from the v0.2.13 AppImage started on WSL2 and listed 50 tools. Nothing was rendered.

@@ -19,7 +19,7 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 - [Spike — whisper alignment of a known script, per voice](sources/whisper-alignment-spike.md) — ticket #58: whisper timings on six voices, Vosk as the sync-check instrument (updated 2026-11-30)
 - [Research — canal dark (faceless long-form YouTube) mode](sources/canal-dark-research.md) — case study, measured template, TTS tiers, visuals, free media, policy checks, Remotion at 25 min, Google AI Pro credit, verification (updated 2026-11-30)
 - [Grilling record — Caderno and Social media (2026-09-30)](sources/grilling-caderno-and-social-media-2026-09-30.md) — 17 planned decisions: feedback memory, issue drafts, Texto do post (updated 2026-09-30)
-- [Research — Concat as a delivery tool](sources/concat-research.md) — Concat (AGPL Rust editor): MCP headless surface, Linux encode/decode limits, Kokoro pt-BR only on main, AGPL consequences (updated 2026-12-02)
+- [Research — Concat as a delivery tool](sources/concat-research.md) — Concat (AGPL Rust editor): MCP headless surface, Linux encode/decode limits, Kokoro pt-BR only on main, AGPL consequences; not adopted, watched until it leaves beta (updated 2026-12-02)
 - [Research — local, free pt-BR TTS engines](sources/tts-local-pt-br-survey.md) — desk shortlist of open pt-BR engines by licence and runtime; ~25 ruled out; no TTS word timings (updated 2026-12-02)
 - [Bake-off — local pt-BR TTS, blind listening and ONNX](sources/tts-local-pt-br-bakeoff.md) — blind ratings against Gemini (Kokoro `pm_alex` 4/5 with spelled numbers, every other local voice 1/5) and Kokoro on onnxruntime without PyTorch (updated 2026-12-02)
 
