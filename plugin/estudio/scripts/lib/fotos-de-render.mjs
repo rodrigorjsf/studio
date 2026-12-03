@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { FOTOS_DO_RENDER } from './layout.mjs';
+import { streamsOf } from './medidas.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { isNonNegativeNumber } from './valores.mjs';
 
 const IMAGE_FILE = /\.(jpe?g|png|webp)$/i;
 const JPEG_FILE = /\.jpe?g$/i;
-const FRAMES_OF_LONG_SIDE = 2;
+const FRAME_LONG_SIDE_MULTIPLE = 2;
 const KEN_BURNS_ZOOM = 0.08;
 const KEN_BURNS_DRIFT = 0.02;
 const MAX_COPY_SHARE = 0.9;
@@ -29,22 +30,22 @@ function probeJson(program, args) {
 }
 
 function codedSizeOf(ffprobe, file) {
-  const stream = probeJson(ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json', file])?.streams?.[0];
-  return stream?.width > 0 && stream?.height > 0 ? { largura: stream.width, altura: stream.height } : null;
+  const picture = streamsOf(ffprobe, file)?.picture;
+  return picture?.width > 0 && picture?.height > 0 ? { largura: picture.width, altura: picture.height } : null;
 }
 
 function shownSizeOf(ffprobe, file, coded) {
-  const frame = probeJson(ffprobe, [
+  const firstPicture = probeJson(ffprobe, [
     '-v', 'error', '-select_streams', 'v:0', '-read_intervals', '%+#1', '-show_frames', '-show_entries', 'frame=width:frame_side_data', '-of', 'json', file,
   ])?.frames?.[0];
-  const rotation = frame?.side_data_list?.find((data) => 'rotation' in data)?.rotation ?? 0;
+  const rotation = firstPicture?.side_data_list?.find((data) => 'rotation' in data)?.rotation ?? 0;
   return Math.abs(rotation) % 180 === 90 ? { largura: coded.altura, altura: coded.largura } : coded;
 }
 
 function copySizeOf(photo, frame, zoom) {
   const scale = 1 + KEN_BURNS_DRIFT + zoom;
   const needed = Math.max((frame.largura * scale) / photo.largura, (frame.altura * scale) / photo.altura);
-  const share = Math.max((FRAMES_OF_LONG_SIDE * longSideOf(frame)) / longSideOf(photo), needed);
+  const share = Math.max((FRAME_LONG_SIDE_MULTIPLE * longSideOf(frame)) / longSideOf(photo), needed);
   if (share > MAX_COPY_SHARE) return null;
   return { largura: Math.round(photo.largura * share), altura: Math.round(photo.altura * share) };
 }
@@ -77,7 +78,7 @@ function encodeCopy({ ffmpeg, source, target, size }) {
 function copyOf({ dir, ativo, zoom, frame, ffmpeg, ffprobe }) {
   const source = videoPath(dir, ativo);
   const coded = codedSizeOf(ffprobe, source);
-  if (!coded || longSideOf(coded) <= FRAMES_OF_LONG_SIDE * longSideOf(frame)) return null;
+  if (!coded || longSideOf(coded) <= FRAME_LONG_SIDE_MULTIPLE * longSideOf(frame)) return null;
   const original = shownSizeOf(ffprobe, source, coded);
   const size = copySizeOf(original, frame, zoom);
   if (!size) return null;
