@@ -6,8 +6,9 @@ import { mixedAudioProblem } from './audio-narrado.mjs';
 import { narradoBuildStage } from './construcao-narrado.mjs';
 import { nfc } from './estado.mjs';
 import { NARRADO_FPS, ONE_FRAME } from './plano-narrado.mjs';
+import { copiesAreCurrent, makeRenderCopies, shotsDrawingCopies } from './fotos-de-render.mjs';
 import {
-  AUDIO_MIXADO, CONSTRUCAO, ENQUADRAMENTO, PARTES_DO_RENDER, PARTES_PLANO, PLANO,
+  AUDIO_MIXADO, CONSTRUCAO, ENQUADRAMENTO, PARTES_DO_RENDER, PARTES_PLANO, PLANO, PROPS_DO_RENDER,
 } from './layout.mjs';
 import { openProjeto } from './licencas.mjs';
 import {
@@ -29,6 +30,10 @@ const AUDIO_SAMPLE_RATE = 48000;
 const JOINED_PICTURE = `${CONSTRUCAO}/imagem.mp4`;
 const PARTS_LIST = `${CONSTRUCAO}/partes.txt`;
 const SHOT_KINDS_WITH_FILE = ['arquivo', 'ia'];
+const FRAMES = {
+  [COMPOSITION]: { largura: 1920, altura: 1080 },
+  [SHORT_COMPOSITION]: { largura: 1080, altura: 1920 },
+};
 
 const partName = (number, digits) => `parte-${String(number).padStart(digits, '0')}.mp4`;
 const framesOf = (seconds) => Math.round(seconds * NARRADO_FPS);
@@ -95,21 +100,37 @@ function framesPerPartOf(requestText) {
   return { framesPerPart: value.quadrosPorParte ?? FRAMES_PER_PART };
 }
 
-export function partesDoRender(folder, projetoNome, videoNome, requestText) {
+function writeRenderProps({ dir, projeto, video, document }, copies) {
+  const file = videoPath(dir, PROPS_DO_RENDER);
+  if (copies.length === 0) {
+    fs.rmSync(file, { force: true });
+    return;
+  }
+  const props = { projeto, video, formato: null, cenas: shotsDrawingCopies(document.cenas, copies) };
+  fs.writeFileSync(file, `${JSON.stringify(props)}\n`);
+}
+
+export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, requestText) {
   const context = buildContext(folder, projetoNome, videoNome);
   if (context.refusal) return { planned: false, ...context.refusal };
-  const { projeto, video, dir, lock, composition } = context;
+  const { projeto, video, dir, lock, composition, document } = context;
   const { framesPerPart, refusal } = framesPerPartOf(requestText);
   if (refusal) return { planned: false, projeto, video, ...refusal };
+  if (!works(ffmpeg, '-version') || !works(ffprobe, '-version')) return { planned: false, reason: 'no-ffmpeg', projeto, video };
   const assets = assetProblems(context);
   if (assets.missing.length > 0) return { planned: false, reason: 'missing-assets', projeto, video, cenas: assets.missing };
   if (assets.unrecorded.length > 0) return { planned: false, reason: 'unrecorded-assets', projeto, video, cenas: assets.unrecorded };
+  const made = makeRenderCopies({
+    dir, document, frame: FRAMES[composition], framing: readJson(videoPath(dir, ENQUADRAMENTO)), ffmpeg, ffprobe,
+  });
+  if (made.refusal) return { planned: false, projeto, video, ...made.refusal };
 
   const totalFrames = framesOf(lock.duracaoSeg);
   const partes = partsPlan(totalFrames, framesPerPart);
   const folderOfParts = videoPath(dir, PARTES_DO_RENDER);
   fs.mkdirSync(folderOfParts, { recursive: true });
   fs.readdirSync(folderOfParts).filter((name) => name.endsWith('.mp4')).forEach((name) => fs.rmSync(path.join(folderOfParts, name)));
+  writeRenderProps(context, made.copies);
   fs.writeFileSync(videoPath(dir, PARTES_PLANO), `${JSON.stringify({
     schemaVersion: 1,
     composicao: composition,
@@ -119,6 +140,7 @@ export function partesDoRender(folder, projetoNome, videoNome, requestText) {
     planoSha256: sha256Of(videoPath(dir, PLANO)),
     audioSha256: sha256Of(videoPath(dir, AUDIO_MIXADO)),
     enquadramentoSha256: framingHashOf(dir),
+    fotos: made.copies,
     partes,
   }, null, 2)}\n`);
   return {
@@ -129,6 +151,7 @@ export function partesDoRender(folder, projetoNome, videoNome, requestText) {
     fps: NARRADO_FPS,
     quadros: totalFrames,
     pasta: PARTES_DO_RENDER,
+    fotos: made.copies.map(({ sha256, ...copy }) => copy),
     partes: partes.map(({ n, de, ate, quadros, arquivo }) => ({ n, quadros: `${de}-${ate}`, total: quadros, arquivo })),
   };
 }
@@ -211,7 +234,8 @@ export function currentPartsPlan(dir) {
   const plan = readJson(videoPath(dir, PARTES_PLANO));
   if (!isObject(plan) || !Array.isArray(plan.partes)) return { reason: 'no-partes-plan' };
   const current = plan.planoSha256 === hashIfPresent(dir, PLANO) && plan.audioSha256 === hashIfPresent(dir, AUDIO_MIXADO)
-    && (plan.enquadramentoSha256 ?? null) === framingHashOf(dir);
+    && (plan.enquadramentoSha256 ?? null) === framingHashOf(dir)
+    && copiesAreCurrent(dir, plan.fotos ?? []);
   return current ? { plan } : { reason: 'stale-partes' };
 }
 

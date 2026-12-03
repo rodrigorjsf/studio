@@ -13,7 +13,7 @@ import {
 after(cleanup);
 
 const mix = (dir) => run('mixar-audio', dir, PROJETO, SHORT, tools.ffmpeg, tools.ffprobe).out;
-const plan = (dir, request) => run('partes-do-render', dir, PROJETO, SHORT, ...(request ? [JSON.stringify(request)] : [])).out;
+const plan = (dir, request) => run('partes-do-render', dir, PROJETO, SHORT, tools.ffmpeg, tools.ffprobe, ...(request ? [JSON.stringify(request)] : [])).out;
 
 test('a Short is planned for the vertical composition over its own Narração, its reused assets already recorded for it', needsFfmpeg, () => {
   const { dir, duracao } = curtoEmConstrucao();

@@ -305,3 +305,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-03] update | an approved Gravado version without changes is copied to the Entrega (spec #79, ticket #84)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/fingerprint.mjs, plugin/estudio/scripts/lib/render-comandos.mjs, plugin/estudio/agents/finalizador.md, tests/entrega-gravado.test.mjs, tests/edicao.test.mjs.
+
+## [2026-12-03] update | Narrado photos are drawn from a render copy sized for the frame (spec #79, ticket #85)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/fotos-de-render.mjs, plugin/estudio/scripts/lib/render-narrado.mjs, plugin/estudio/scripts/lib/render-comandos.mjs, tests/fotos-de-render.test.mjs, docs/developer-guide.md.
