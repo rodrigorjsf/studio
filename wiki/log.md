@@ -293,3 +293,6 @@ Updated concepts/plugin-architecture.md, index.md; evidence: scripts/check.mjs, 
 
 ## [2026-12-03] update | a rendered file is measured once and every Crítico reads the same measures (spec #79, ticket #82)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/medidas.mjs, tests/medidas.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | one command answers every Remotion render command of a Vídeo (spec #79, ticket #80)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/render-comandos.mjs, tests/render-comandos.test.mjs, tests/plugin-structure.test.mjs, tests/edicao.test.mjs.

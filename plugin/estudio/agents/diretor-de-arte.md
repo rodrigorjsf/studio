@@ -31,13 +31,13 @@ Read `<vídeo>/plano.json`, `<vídeo>/zona-do-rosto.json` (`zona`, `duracao`), `
 
 ## Render each Quadro
 
-The Estúdio's template has the composition `QuadroDeEstilo`: her Master full frame at that moment, the direction's text in the Kit's title font and colors, and the caption in the Kit's style. Render it from `<estudio>` (the Estúdio's own Remotion), one still per label, with the frame number = `tempo` × 30:
+The Estúdio's template has the composition `QuadroDeEstilo`: her Master full frame at that moment, the direction's text in the Kit's title font and colors, and the caption in the Kit's style. One command answers the still commands, which run from `<estudio>` (the Estúdio's own Remotion): ask for one still per label, with the frame number = `tempo` × 30 and `arquivo` the file relative to `<vídeo>`, and run each `comando` of `quadros` exactly as the answer gives it. A refusal says why in `reason`: report it.
 
 ```bash
-cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" still src/index.ts QuadroDeEstilo "<vídeo>/quadros/A.png" --frame=<tempo × 30> --props='<json>'
+"<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"quadros": [{"arquivo": "quadros/A.png", "quadro": <tempo × 30>, "composicao": "QuadroDeEstilo", "props": {…}}]}'
 ```
 
-The props (JSON; put the JSON in a file and pass `--props=<file>` when it holds quotes or accents):
+The `props` of each still (a JSON object; the answer hands it to the composition):
 
 | Prop | Value |
 |---|---|
@@ -55,13 +55,13 @@ Then look at every still you rendered. Her face must be free (eyes, mouth and th
 
 ## A Narrado Vídeo
 
-A Narrado Vídeo has no Master and no face: its Quadros are stills of the long composition, which draws the Plano's shots on the Narração with the Kit's colors, fonts and card style. Pick the moments from `plano.json`'s shots (a card, an archive shot, an AI shot) and render each from `<estudio>`:
+A Narrado Vídeo has no Master and no face: its Quadros are stills of the long composition, which draws the Plano's shots on the Narração with the Kit's colors, fonts and card style. Pick the moments from `plano.json`'s shots (a card, an archive shot, an AI shot) and ask for each still the same way, without a `composicao` and without the props the answer already gives the composition (`projeto`, `video`, `formato`):
 
 ```bash
-cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" still src/index.ts NarradoLongo "<vídeo>/quadros/A.png" --frame=<tempo × 30> --props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}'
+"<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"quadros": [{"arquivo": "quadros/A.png", "quadro": <tempo × 30>}]}'
 ```
 
-A Short (the Diretor says so) is drawn by `NarradoCurto` instead, 9:16 whatever the Kit's Formato, with every title inside the Área livre. `NarradoLongo` is 16:9 whatever the Kit's Formato and reads the Plano, the Narração and its words itself. A shot of kind `arquivo` or `ia` shows its file only once the shot has its `ativo`, which comes after the Plano is approved: before that, render the Quadro on a `cartao` shot, or give the props `cenas` of your own, `[{"tipo": "cartao", "inicio": <s>, "fim": <s>, "texto": "<text>"}]` over the Plano's moment, to show the card's look. Never write a color or a font by hand.
+A Short (the Diretor says so) is drawn by `NarradoCurto` instead, which the answer picks, 9:16 whatever the Kit's Formato, with every title inside the Área livre. `NarradoLongo` is 16:9 whatever the Kit's Formato and reads the Plano, the Narração and its words itself. A shot of kind `arquivo` or `ia` shows its file only once the shot has its `ativo`, which comes after the Plano is approved: before that, render the Quadro on a `cartao` shot, or give the still `props` of your own, `{"cenas": [{"tipo": "cartao", "inicio": <s>, "fim": <s>, "texto": "<text>"}]}` over the Plano's moment, to show the card's look. Never write a color or a font by hand.
 
 ## Record them
 
