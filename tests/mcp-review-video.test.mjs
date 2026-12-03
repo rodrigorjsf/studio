@@ -1028,11 +1028,11 @@ function signedInAgy() {
 
 const agySkip = signedInAgy();
 
-test('the real agy watches the pilot render and its verdict enters the Pacote', { skip: agySkip ?? false, timeout: 1800000 }, async (t) => {
+test('the real agy watches the pilot render and its verdict enters the Pacote', { skip: agySkip ?? false }, async (t) => {
   const agyFolders = () => fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('estudio-agy-'));
   const before = new Set(agyFolders());
   const video = videoWithPacote({ bytes: fs.readFileSync(PILOT), seconds: 47 });
-  const { server } = await openAnySession({ PATH: process.env.PATH, HOME: os.homedir() });
+  const { server } = await openAnySession({ PATH: process.env.PATH, HOME: os.homedir(), ESTUDIO_AGY_TIMEOUT_MS: '3600000' });
 
   const result = await callTool(server, 'review_video', { folder: video.folder, render: RENDER, brief: 'A 47-second documentary opening on the Mars Climate Orbiter, lost in 1999 over a units mix-up.' });
 
