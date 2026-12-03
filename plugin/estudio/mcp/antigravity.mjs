@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { PRICE_DATE } from './prices.mjs';
+import { programOnPath } from './programs.mjs';
 import { withoutKeys } from './services.mjs';
 
 export const AGY_MODEL = 'gemini-4-neon-high';
@@ -30,24 +31,6 @@ export function agyTimeLimitMs(environment, durationSeconds) {
   const configured = Number(environment.ESTUDIO_AGY_TIMEOUT_MS);
   if (configured > 0) return configured;
   return Math.min(REVIEW_MAX_MS, REVIEW_BASE_MS + Math.ceil(durationSeconds) * REVIEW_MS_PER_VIDEO_SECOND);
-}
-
-function agyOnPath(environment) {
-  const names = windows() ? ['agy.exe', 'agy'] : ['agy'];
-  const folders = (environment.PATH ?? environment.Path ?? '').split(path.delimiter).filter(Boolean);
-  for (const folder of folders) {
-    for (const name of names) {
-      const candidate = path.join(folder, name);
-      try {
-        if (!fs.statSync(candidate).isFile()) continue;
-        if (!windows()) fs.accessSync(candidate, fs.constants.X_OK);
-        return candidate;
-      } catch {
-        continue;
-      }
-    }
-  }
-  return null;
 }
 
 const shortened = (text) => text.replace(/\s+/g, ' ').trim().slice(0, DETAIL_CHARACTERS);
@@ -91,7 +74,7 @@ function runAgy(binary, args, { cwd, environment, timeoutMs }) {
 }
 
 export async function agyReadiness(environment) {
-  const binary = agyOnPath(environment);
+  const binary = programOnPath('agy', environment);
   if (!binary) return { ready: false, reason: 'absent', message: `${AGY_LABEL} is not installed on this computer.` };
   const { code, stdout, stderr, timedOut } = await runAgy(binary, ['models'], { cwd: os.tmpdir(), environment, timeoutMs: MODELS_TIMEOUT_MS });
   if (SIGN_IN.test(`${stdout}\n${stderr}`)) return { ready: false, reason: 'not-signed-in', message: `${AGY_LABEL} is installed but not signed in.` };

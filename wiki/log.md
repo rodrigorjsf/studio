@@ -311,3 +311,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-03] update | the Prova pulls its frames in parallel (spec #79, ticket #86)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/prova-quadros.mjs, plugin/estudio/scripts/lib/prova.mjs, plugin/estudio/scripts/estudio.mjs, tests/prova.test.mjs.
+
+## [2026-12-03] update | the second opinion watches a reduced copy of the render (spec #79, ticket #88)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/mcp/review-copy.mjs, plugin/estudio/mcp/video-review.mjs, plugin/estudio/mcp/programs.mjs, plugin/estudio/mcp/tools.mjs, tests/mcp-review-video.test.mjs, docs/developer-guide.md.
