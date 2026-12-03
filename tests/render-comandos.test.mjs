@@ -133,6 +133,7 @@ for (const [label, request] of [
   ['an unknown key', { rodar: true }],
   ['a composition id that would end the shell command', { composicao: 'x; rm -rf ~', versao: 'v01' }],
   ['a version that is not a version name', { composicao: COMPOSICAO, versao: '../v01' }],
+  ['a composition id that is not text', { composicao: 7, versao: 'v01' }],
   ['a still outside the Vídeo folder', { composicao: COMPOSICAO, quadros: [{ arquivo: '../fora.png', quadro: 1 }] }],
   ['a still that is not a PNG', { composicao: COMPOSICAO, quadros: [{ arquivo: 'revisao/v01/a.jpg', quadro: 1 }] }],
   ['a frame that is not a whole number', { composicao: COMPOSICAO, quadros: [{ arquivo: 'revisao/v01/a.png', quadro: 1.5 }] }],

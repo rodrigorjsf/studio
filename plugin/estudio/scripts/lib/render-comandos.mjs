@@ -1,5 +1,4 @@
 import os from 'node:os';
-import path from 'node:path';
 import { remotionAcceleration } from './codificador.mjs';
 import { FORMATOS, kitOfVideo } from './kit.mjs';
 import { ENTREGA, REVISAO } from './layout.mjs';
@@ -27,6 +26,7 @@ function processorsOf(environment) {
   return Number.isInteger(stated) && stated > 0 ? stated : os.availableParallelism();
 }
 
+const matches = (pattern, value) => typeof value === 'string' && pattern.test(value);
 const doubleQuoted = (text) => `"${text.replace(/[\\"$`]/g, '\\$&')}"`;
 const singleQuoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 const propsFlag = (props) => `--props=${singleQuoted(JSON.stringify(props))}`;
@@ -43,8 +43,8 @@ function requestProblem(request) {
   const unknown = Object.keys(request).find((key) => !ASKS.includes(key));
   if (unknown) return `${unknown} is not something to ask for (${ASKS.join(', ')})`;
   if (!ASKS.slice(1).some((key) => key in request)) return `ask for at least one of ${ASKS.slice(1).join(', ')}`;
-  if ('composicao' in request && !COMPOSITION_ID.test(request.composicao)) return 'composicao must be a composition id: letters, digits and dashes';
-  if ('versao' in request && !VERSION_NAME.test(request.versao)) return 'versao must be a version name such as v01';
+  if ('composicao' in request && !matches(COMPOSITION_ID, request.composicao)) return 'composicao must be a composition id: letters, digits and dashes';
+  if ('versao' in request && !matches(VERSION_NAME, request.versao)) return 'versao must be a version name such as v01';
   if ('partes' in request && request.partes !== true) return 'partes must be true';
   if ('quadros' in request) {
     if (!Array.isArray(request.quadros) || request.quadros.length === 0) return 'quadros must be a list of stills';
@@ -66,11 +66,62 @@ function requestProblem(request) {
 
 function stillProblem(still) {
   if (!isObject(still)) return 'every still must be an object {arquivo, quadro}';
-  if (!isInsideVideo(still.arquivo) || !STILL_FILE.test(still.arquivo)) return 'a still\'s arquivo must be a .png path inside the Vídeo folder';
+  if (!isInsideVideo(still.arquivo) || !matches(STILL_FILE, still.arquivo)) return 'a still\'s arquivo must be a .png path inside the Vídeo folder';
   if (!Number.isInteger(still.quadro) || still.quadro < 0) return 'a still\'s quadro must be a whole frame number';
-  if ('composicao' in still && !COMPOSITION_ID.test(still.composicao)) return 'a still\'s composicao must be a composition id: letters, digits and dashes';
+  if ('composicao' in still && !matches(COMPOSITION_ID, still.composicao)) return 'a still\'s composicao must be a composition id: letters, digits and dashes';
   if ('props' in still && !isObject(still.props)) return 'a still\'s props must be an object';
   return null;
+}
+
+const renderFlagsOf = (folder, environment) => {
+  const aceleracao = remotionAcceleration(folder);
+  const concorrencia = concurrencyFor(processorsOf(environment));
+  return { aceleracao, concorrencia, flags: [aceleracao.flag, VIDEO_BITRATE, `--concurrency=${concorrencia}`] };
+};
+
+function stillCommands({ folder, dir, projeto, video, narrado, composition }, stills) {
+  const baseProps = narrado ? { projeto, video, formato: null } : {};
+  return stills.map((still) => {
+    const props = { ...baseProps, ...still.props };
+    const propsFlags = Object.keys(props).length > 0 ? [propsFlag(props)] : [];
+    return {
+      arquivo: still.arquivo,
+      comando: remotionCommand(folder, 'still', still.composicao ?? composition, videoPath(dir, still.arquivo), [...propsFlags, `--frame=${still.quadro}`]),
+    };
+  });
+}
+
+function partCommands({ folder, dir, projeto, video }, plan, flags) {
+  return plan.partes.map(({ n, de, ate, arquivo }) => ({
+    n,
+    arquivo,
+    comando: remotionCommand(folder, 'render', plan.composicao, videoPath(dir, arquivo), [
+      propsFlag({ projeto, video, formato: null }), '--muted', `--frames=${de}-${ate}`, '--codec=h264', ...flags,
+    ]),
+  }));
+}
+
+function deliveryCommands({ folder, dir, video, composition }, kit, request, flags) {
+  const mp4Of = (formato, folderName) => {
+    const arquivo = `${folderName}/${video} ${formatName(formato)}.mp4`;
+    const props = formato === kit.formato ? [] : [propsFlag({ formato })];
+    return { formato, arquivo, comando: remotionCommand(folder, 'render', composition, videoPath(dir, arquivo), [...props, '--codec=h264', ...flags]) };
+  };
+  const answer = {};
+  if (request.versao) answer.versao = mp4Of(kit.formato, `${REVISAO}/${request.versao}`);
+  if (request.entrega) {
+    const wanted = request.entrega === true ? {} : request.entrega;
+    const formatos = [...new Set([kit.formato, ...(kit.entregaveis?.formatos ?? []), ...(wanted.formatos ?? [])])];
+    answer.entrega = formatos.map((formato) => mp4Of(formato, ENTREGA));
+    if (wanted.sobreposicao ?? kit.entregaveis?.overlays === true) {
+      const arquivo = `${ENTREGA}/${video} sobreposição.mov`;
+      answer.sobreposicao = {
+        arquivo,
+        comando: remotionCommand(folder, 'render', composition, videoPath(dir, arquivo), [propsFlag({ sobreposicao: true }), ...OVERLAY_FLAGS, ...flags]),
+      };
+    }
+  }
+  return answer;
 }
 
 export function comandosDeRender(folder, projetoNome, videoNome, requestText, { environment = process.env } = {}) {
@@ -80,77 +131,32 @@ export function comandosDeRender(folder, projetoNome, videoNome, requestText, { 
   const found = findVideo(folder, projetoNome, videoNome);
   if (found.refusal) return { answered: false, ...found.refusal };
   const { projeto, video, dir, tipo } = found;
-  const refuse = (reason, extra = {}) => ({ answered: false, reason, projeto, video, ...extra });
+  const refuse = (reason) => ({ answered: false, reason, projeto, video });
   const narrado = tipo === 'narrado';
-  if (narrado && ('versao' in request || 'entrega' in request)) {
-    return refuse(request.entrega ? 'narrado-delivery-is-a-copy' : 'narrado-renders-in-parts');
-  }
+  const wantsDelivery = 'versao' in request || 'entrega' in request;
+  if (narrado && wantsDelivery) return refuse(request.entrega ? 'narrado-delivery-is-a-copy' : 'narrado-renders-in-parts');
   if (!narrado && request.partes) return refuse('gravado-has-no-parts');
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return { answered: false, ...refusal };
   const composition = narrado ? compositionOf(record) : request.composicao;
-  const stillsWithoutComposition = request.quadros?.some((still) => !still.composicao && !composition);
-  if (!narrado && (('versao' in request || 'entrega' in request || stillsWithoutComposition) && !composition)) return refuse('needs-composicao');
+  const stillWithoutComposition = request.quadros?.some((still) => !still.composicao);
+  if (!narrado && !composition && (wantsDelivery || stillWithoutComposition)) return refuse('needs-composicao');
 
+  const context = { folder, dir, projeto, video, narrado, composition };
   const answer = { answered: true, projeto, video };
-  const rendersVideo = ['versao', 'partes', 'entrega'].some((key) => key in request);
-  const flags = [];
-  if (rendersVideo) {
-    const aceleracao = remotionAcceleration(folder);
-    const concorrencia = concurrencyFor(processorsOf(environment));
-    Object.assign(answer, { aceleracao, concorrencia });
-    flags.push(aceleracao.flag, VIDEO_BITRATE, `--concurrency=${concorrencia}`);
-  }
-  const inVideo = (relative) => videoPath(dir, relative);
-
-  if (request.quadros) {
-    const baseProps = narrado ? { projeto, video, formato: null } : {};
-    answer.quadros = request.quadros.map((still) => {
-      const props = { ...baseProps, ...still.props };
-      const propsFlags = Object.keys(props).length > 0 ? [propsFlag(props)] : [];
-      return {
-        arquivo: still.arquivo,
-        comando: remotionCommand(folder, 'still', still.composicao ?? composition, inVideo(still.arquivo), [...propsFlags, `--frame=${still.quadro}`]),
-      };
-    });
-  }
-
+  const rendersVideo = wantsDelivery || request.partes;
+  const { flags, ...flagAnswer } = rendersVideo ? renderFlagsOf(folder, environment) : { flags: [] };
+  Object.assign(answer, flagAnswer);
+  if (request.quadros) answer.quadros = stillCommands(context, request.quadros);
   if (request.partes) {
     const { plan, reason } = currentPartsPlan(dir);
     if (reason) return refuse(reason);
-    answer.partes = plan.partes.map(({ n, de, ate, arquivo }) => ({
-      n,
-      arquivo,
-      comando: remotionCommand(folder, 'render', plan.composicao, inVideo(arquivo), [
-        propsFlag({ projeto, video, formato: null }), '--muted', `--frames=${de}-${ate}`, '--codec=h264', ...flags,
-      ]),
-    }));
+    answer.partes = partCommands(context, plan, flags);
   }
-
-  if ('versao' in request || 'entrega' in request) {
+  if (wantsDelivery) {
     const kit = kitOfVideo(dir);
     if (!isObject(kit)) return refuse('no-kit');
-    const deliveryOf = (formato, folderName) => {
-      const arquivo = `${folderName}/${video} ${formatName(formato)}.mp4`;
-      const props = formato === kit.formato ? [] : [propsFlag({ formato })];
-      return { formato, arquivo, comando: remotionCommand(folder, 'render', composition, inVideo(arquivo), [...props, '--codec=h264', ...flags]) };
-    };
-    if (request.versao) {
-      const { formato, arquivo, comando } = deliveryOf(kit.formato, `${REVISAO}/${request.versao}`);
-      answer.versao = { formato, arquivo, comando };
-    }
-    if (request.entrega) {
-      const wanted = request.entrega === true ? {} : request.entrega;
-      const formatos = [...new Set([kit.formato, ...(kit.entregaveis?.formatos ?? []), ...(wanted.formatos ?? [])])];
-      answer.entrega = formatos.map((formato) => deliveryOf(formato, ENTREGA));
-      if (wanted.sobreposicao ?? kit.entregaveis?.overlays === true) {
-        const arquivo = `${ENTREGA}/${video} sobreposição.mov`;
-        answer.sobreposicao = {
-          arquivo,
-          comando: remotionCommand(folder, 'render', composition, inVideo(arquivo), [propsFlag({ sobreposicao: true }), ...OVERLAY_FLAGS, ...flags]),
-        };
-      }
-    }
+    Object.assign(answer, deliveryCommands(context, kit, request, flags));
   }
   return answer;
 }
