@@ -973,20 +973,20 @@ test('on a computer whose NVIDIA card does not open, the copy is encoded with li
   assert.deepEqual(provider.heard.uploads[0].bytes, standIn.copy);
 });
 
-test('a copy that cannot be encoded is a refusal, nothing is uploaded and the Pacote is left as it was', needsFfmpeg, async () => {
+test('a render whose copy cannot be encoded goes up as it is, the answer says so, and no copy folder is left', needsFfmpeg, async () => {
   const before = new Set(reviewCopyFolders());
-  const video = videoWithPacote({ bytes: realRender('2560x1440'), seconds: 2 });
+  const original = realRender('2560x1440');
+  const video = videoWithPacote({ bytes: original, seconds: 2 });
 
   const { result, provider } = await reviewWith({}, {
     video,
     extraEnvironment: { CLAUDE_PLUGIN_DATA: pluginDataWith(failingEncodeFfmpeg) },
   });
 
-  assert.equal(result.isError, true);
-  assert.equal(refusalOf(result).reason, 'unexpected');
-  assert.match(refusalOf(result).message, /reduced copy/);
-  assert.equal(provider.requests.length, 0);
-  assert.deepEqual(pacoteOf(video), video.pacote);
+  assert.equal(resultOf(result).ok, true, JSON.stringify(result));
+  assert.equal(resultOf(result).upload, 'original-copy-failed');
+  assert.deepEqual(provider.heard.uploads[0].bytes, original);
+  assert.equal(pacoteOf(video).sha256, sha256(original));
   assert.deepEqual(reviewCopyFolders().filter((name) => !before.has(name)), []);
 });
 
@@ -1013,6 +1013,7 @@ test('the tool says the upload is a reduced copy that the Pacote does not name',
   const { description } = result.tools.find((candidate) => candidate.name === 'review_video');
   assert.match(description, /reduced copy of the render, at most 1080 px on its short side/);
   assert.match(description, /the Pacote still names the original render/);
+  assert.match(description, /one whose copy could not be made/);
 });
 
 const PILOT = path.join(repoRoot, '.git', 'verify-estudio', 'runs', '20261201-134834', 'estudio', 'tree', 'projetos', 'Órbita Perdida', 'videos', 'Piloto', 'entrega', 'Piloto 16x9.mp4');

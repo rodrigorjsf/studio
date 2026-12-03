@@ -4,7 +4,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { h264CappedArgs } from '../scripts/lib/codificador.mjs';
 import { ffmpegProgram } from './programs.mjs';
-import { Refusal } from './refusal.mjs';
 import { withoutKeys } from './services.mjs';
 
 export const REVIEW_COPY_MAX_SHORT_SIDE = 1080;
@@ -66,7 +65,7 @@ async function encodedCopy({ ffmpeg, renderFile, durationSeconds, environment })
   const encoded = await run(ffmpeg, encodeArgs(ffmpeg, renderFile, file), { environment, timeoutMs });
   if (encoded.code !== 0 || !fs.existsSync(file)) {
     discard();
-    throw new Refusal('unexpected', 'The studio could not make the reduced copy of the video that Gemini watches, so it was not reviewed. Check that the render plays, then try again.');
+    return null;
   }
   return { file, discard };
 }
@@ -82,6 +81,7 @@ export async function reviewCopyOf({ renderFile, durationSeconds, environment })
   const copy = await encodedCopy({
     ffmpeg, renderFile, durationSeconds, environment,
   });
+  if (!copy) return original('original-copy-failed');
   if (fs.statSync(copy.file).size >= fs.statSync(renderFile).size) {
     copy.discard();
     return original('original-lighter');
