@@ -77,10 +77,12 @@ The [edicao skill](../../edicao/SKILL.md): the Motion designer builds the Vídeo
 
 ### 5. Render and Entrega
 
+`<aceleracao>` is the `flag` that `estudio.mjs aceleracao "<estudio>"` answers once per run: `--hardware-acceleration=if-possible` when Remotion's own ffmpeg opens an NVIDIA card (NVENC) or on a Mac (VideoToolbox), else `--hardware-acceleration=disable`, because on Linux and Windows `if-possible` picks NVENC whenever ffmpeg lists it and the render fails without the card.
+
 The Finalizador renders into `entrega/`:
 
 - **Final MP4:**
-  `npx remotion render src/index.ts <Composicao> "<vídeo>/entrega/<nome> 9x16.mp4" --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M`
+  `npx remotion render src/index.ts <Composicao> "<vídeo>/entrega/<nome> 9x16.mp4" --codec=h264 <aceleracao> --video-bitrate=8M`
 - **Transparent overlay** (on request):
   `npx remotion render src/index.ts <Composicao> "<vídeo>/entrega/<nome> sobreposição.mov" --props='{"sobreposicao": true}' --image-format=png --pixel-format=yuva444p10le --codec=prores --prores-profile=4444 --muted` (`--muted`: without it Remotion adds a silent audio track, and an overlay carries none)
 - **Validation:** the `qc` command on each MP4 (duration equal to the Master's ±1 frame, a Formato's canvas, 30 fps, a single audio track, loudness equal to the Master's with integrated loudness and true peak reported, no black or frozen stretch the Master does not have; photosensitivity flagged for a person to check), then `entregar`, which runs the same checks on every MP4 and, on an overlay, the duration and no audio track. A failed QC blocks the Entrega.
@@ -93,7 +95,7 @@ A Narrado Vídeo (up to 30 minutes, 16:9) is rendered as parts, never in one pie
 
 1. **The audio is mixed once, outside Remotion.** `mixar-audio` joins the Narração and the music bed (ducked under the voice) into `construcao/audio.wav` at the Kit's target loudness, and the picture is rendered `--muted`.
 2. **The picture is rendered in parts.** `partes-do-render` splits the Narração's frames into parts of 9000 (five minutes at 30 fps), the last one shorter, and gives each part's file and `--frames` range. Each part is rendered with the same options:
-   `npx remotion render src/index.ts NarradoLongo "<vídeo>/construcao/partes/parte-01.mp4" --props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}' --muted --frames=0-8999 --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M`
+   `npx remotion render src/index.ts NarradoLongo "<vídeo>/construcao/partes/parte-01.mp4" --props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}' --muted --frames=0-8999 --codec=h264 <aceleracao> --video-bitrate=8M`
 3. **The parts are joined without encoding the picture again.** `juntar-render` checks every part (its frame count, no audio track, one codec, size and frame rate), joins them with ffmpeg's concat demuxer and `-c copy`, encodes the mixed audio once as AAC, and measures the result: one frame every 1/30 s from the first to the last, each part boundary on its place, and the audio starting and ending within one frame of the picture. A join that drifts is deleted and refused (`drift`).
 4. **The Entrega copies the approved version's render**; it is not rendered again.
 

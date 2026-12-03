@@ -133,14 +133,16 @@ export function partesDoRender(folder, projetoNome, videoNome, requestText) {
 }
 
 function probePart(ffprobe, file) {
-  const run = spawnSync(ffprobe, ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,width,height,pix_fmt,avg_frame_rate,nb_frames', '-of', 'json', file], { encoding: 'utf8' });
+  const run = spawnSync(ffprobe, ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,profile,level,width,height,pix_fmt,avg_frame_rate,nb_frames', '-of', 'json', file], { encoding: 'utf8' });
   if (run.status !== 0) return null;
   const streams = JSON.parse(run.stdout).streams ?? [];
   const picture = streams.find((stream) => stream.codec_type === 'video');
   if (!picture) return null;
   return {
     audioStreams: streams.filter((stream) => stream.codec_type === 'audio').length,
-    format: [picture.codec_name, picture.width, picture.height, picture.pix_fmt, picture.avg_frame_rate].join(' '),
+    // The profile and level tell NVENC parts from x264 ones: joined without re-encoding, a file
+    // whose stream parameters change at a part boundary can glitch there.
+    format: [picture.codec_name, picture.profile, picture.level, picture.width, picture.height, picture.pix_fmt, picture.avg_frame_rate].join(' '),
     frames: Number(picture.nb_frames),
   };
 }

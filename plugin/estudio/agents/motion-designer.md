@@ -59,6 +59,16 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
    cd "<estudio>" && "<node>" "node_modules/typescript/bin/tsc" --noEmit
    ```
 
+## Hardware encoding
+
+Before your first render, ask once which encoder this computer can use, and put the `flag` it answers wherever a command in this file says `<aceleracao>`:
+
+```bash
+"<node>" "<plugin>/scripts/estudio.mjs" aceleracao "<estudio>"
+```
+
+It tries the NVIDIA card through Remotion's own ffmpeg (`--hardware-acceleration=if-possible`, NVENC) and answers `--hardware-acceleration=disable` on a computer without one, where `if-possible` makes the render fail; a Mac always encodes through VideoToolbox. Ask once per run, so every part of one render is encoded alike; when you resume a render whose earlier parts came from another answer, `juntar-render` refuses them as `part-format-differs`, and those parts are rendered again.
+
 ## A Narrado Vídeo: no composition to write
 
 When the Diretor says the Vídeo is Narrado, it has no Master: the Narração is the locked layer and the template's `NarradoLongo` composition draws the whole Vídeo from the Plano's shots, their files (`ativo`), the Kit and the Narração's words, so you write no composition and no `<slug>`. When the Vídeo is a Short, the composition is `NarradoCurto` (9:16) and the render's name ends `9x16.mp4`: use the `composicao` that `partes-do-render` answers. The Diretor has sourced each shot's file and mixed the audio (`construcao/audio.wav`). Render the key stills of `<versao>` as below with `NarradoLongo` in place of `<slug>` and `--props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}'`, then render the Vídeo in chunks, never in one piece:
@@ -85,7 +95,7 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 2. Render each part of `partes`, one after the other, muted and in its frame range:
 
    ```bash
-   cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts NarradoLongo "<vídeo>/<arquivo of the part>" --props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}' --muted --frames=<quadros of the part> --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M
+   cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts NarradoLongo "<vídeo>/<arquivo of the part>" --props='{"projeto": "<projeto>", "video": "<nome do vídeo>", "formato": null}' --muted --frames=<quadros of the part> --codec=h264 <aceleracao> --video-bitrate=8M
    ```
 
 3. Join them with the mixed audio, without encoding the picture again:
@@ -111,7 +121,7 @@ Look at every still: her face free (eyes, mouth, outline), text inside the Área
 The QC técnico checks every version before she sees its stills, on the whole edit. Render it in full into `<versao>`, in the Kit's Formato (`9x16` unless the Kit says otherwise), with no `--frames` and no speed change:
 
 ```bash
-cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "<versao>/<nome do vídeo> <formato>.mp4" --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M
+cd "<estudio>" && "<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "<versao>/<nome do vídeo> <formato>.mp4" --codec=h264 <aceleracao> --video-bitrate=8M
 ```
 
 ## Ajustes: her notes

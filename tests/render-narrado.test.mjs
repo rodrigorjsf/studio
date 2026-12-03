@@ -4,7 +4,8 @@ import { execFile, spawnSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
-import { cleanup, run } from './support/narrado.mjs';
+import { remotionAcceleration } from '../plugin/estudio/scripts/lib/codificador.mjs';
+import { cleanup, repoRoot, run } from './support/narrado.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
 import { toneSamples } from './support/narracao.mjs';
 import {
@@ -13,6 +14,7 @@ import {
 
 after(cleanup);
 
+let ACCELERATION;
 const SECONDS = 4;
 const SAMPLE_RATE = 24000;
 const FRAME_RATE = 30;
@@ -51,10 +53,10 @@ function readyToRender(options) {
   return { ...prepared, planned };
 }
 
-function fakePart(file, { frames = PART_FRAMES, rate = FRAME_RATE, withSound = false } = {}) {
+function fakePart(file, { frames = PART_FRAMES, rate = FRAME_RATE, withSound = false, profile = 'high' } = {}) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const sound = withSound ? ['-f', 'lavfi', '-i', 'sine=frequency=300:duration=5', '-shortest'] : [];
-  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=1920x1080:r=${rate}`, ...sound, '-frames:v', String(frames), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-g', String(PART_FRAMES), file);
+  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=1920x1080:r=${rate}`, ...sound, '-frames:v', String(frames), '-c:v', 'libx264', '-profile:v', profile, '-pix_fmt', 'yuv420p', '-g', String(PART_FRAMES), file);
 }
 
 function fakeParts(prepared, options) {
@@ -88,11 +90,12 @@ let rendered;
 
 before(async () => {
   if (needsRender.skip) return;
+  ACCELERATION = remotionAcceleration(repoRoot).flag;
   const prepared = readyToRender();
   const props = JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null });
   await Promise.all(prepared.planned.partes.map(({ quadros, arquivo }) => promisify(execFile)(process.execPath, [
     remotionCli, 'render', 'src/index.ts', 'NarradoLongo', inVideo(prepared.video, arquivo), '--log=error', `--props=${props}`,
-    '--muted', `--frames=${quadros}`, '--codec=h264', '--hardware-acceleration=if-possible', '--video-bitrate=8M',
+    '--muted', `--frames=${quadros}`, '--codec=h264', ACCELERATION, '--video-bitrate=8M',
   ], { cwd: prepared.dir, maxBuffer: 64 * 1024 * 1024 })));
   rendered = { ...prepared, joined: join(prepared.dir), file: inVideo(prepared.video, DESTINO) };
 });
@@ -151,6 +154,13 @@ test('a chunk missing, short, with sound or in another format stops the join and
   fakePart(inVideo(slow.video, slow.planned.partes[1].arquivo), { rate: 24 });
   assert.equal(join(slow.dir).reason, 'part-format-differs');
   assert.equal(fs.existsSync(inVideo(slow.video, DESTINO)), false);
+
+  // A part encoded by another encoder (an earlier run with NVENC, this one without) has another profile.
+  const mixed = readyToRender();
+  fakeParts(mixed);
+  fakePart(inVideo(mixed.video, mixed.planned.partes[1].arquivo), { profile: 'main' });
+  assert.equal(join(mixed.dir).reason, 'part-format-differs');
+  assert.equal(fs.existsSync(inVideo(mixed.video, DESTINO)), false);
 });
 
 test('chunks of a Plano or an audio that changed since the plan are stale, and a file already there is never overwritten', needsFfmpeg, () => {
@@ -222,7 +232,7 @@ test('a whole Narrado build, cards and photos rendered in one chunk, passes the 
   await promisify(execFile)(process.execPath, [
     remotionCli, 'render', 'src/index.ts', 'NarradoLongo', inVideo(video, planned.partes[0].arquivo), '--log=error',
     `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null })}`,
-    '--muted', '--codec=h264', '--hardware-acceleration=if-possible', '--video-bitrate=8M',
+    '--muted', '--codec=h264', ACCELERATION, '--video-bitrate=8M',
   ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
   assert.equal(join(dir).joined, true);
   const judged = run('qc', dir, PROJETO, VIDEO, DESTINO, tools.ffmpeg, tools.ffprobe).out;
