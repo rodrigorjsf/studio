@@ -44,6 +44,7 @@ import { lerOutliers } from './lib/outliers.mjs';
 import { prova } from './lib/prova.mjs';
 import { juntarRender, partesDoRender } from './lib/render-narrado.mjs';
 import { segundaOpiniao } from './lib/segunda-opiniao.mjs';
+import { remotionAcceleration } from './lib/codificador.mjs';
 import { qc } from './lib/qc.mjs';
 import { qcInterno } from './lib/qc-interno.mjs';
 import { revisarTexto } from './lib/revisar-texto.mjs';
@@ -110,6 +111,7 @@ const COMMANDS = {
   'importar-musica': { run: importarMusica, args: ['"<projeto>"', "'<json>'"] },
   'escolher-musica': { run: escolherMusica, args: ['"<projeto>"', '"<humor>"'] },
   'mixar-audio': { run: mixarAudio, args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'], optional: ["'<json>'"] },
+  aceleracao: { run: (folder) => remotionAcceleration(folder), args: [] },
   'partes-do-render': { run: partesDoRender, args: ['"<projeto>"', '"<vídeo>"'], optional: ["'<json>'"] },
   'juntar-render': { run: juntarRender, args: ['"<projeto>"', '"<vídeo>"', '"<destino>"', '"<ffmpeg>"', '"<ffprobe>"'] },
   'aprovar-creditos': { run: aprovarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },

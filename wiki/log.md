@@ -279,3 +279,7 @@ Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [conce
 ## [2026-12-02] update | one test environment, declared Check commands, the verify-estudio skill tracked and its sandbox fixed
 
 Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md), [overview](overview.md). `scripts/test-env.mjs` links `node_modules` into worktrees and prepares a shared plugin data folder with the plugin's installer; `docs/agents/run-spec.md` declares the Check commands; `verify-estudio launch` falls back to `/tmp` when its root lies in a git repository, seeds the plugin data folder unless `--fresh`, and stands in for `explorer.exe`, `wslview` and `xdg-open`. Evidence: `tests/test-env.test.mjs`, `.claude/skills/verify-estudio/bin/verify-estudio`, `docs/developer-guide.md`.
+
+## [2026-12-02] update | render hardware encoding chosen by probing Remotion's own ffmpeg
+
+Touched: [concepts/plugin-architecture](concepts/plugin-architecture.md). The Finalizador and the Motion designer ask `estudio.mjs aceleracao` once per run and pass its `flag`; a fixed `--hardware-acceleration=if-possible` failed every render on a computer without an NVIDIA card. Evidence: `plugin/estudio/scripts/lib/codificador.mjs`, `plugin/estudio/agents/finalizador.md`, `plugin/estudio/agents/motion-designer.md`, `tests/aceleracao.test.mjs`.

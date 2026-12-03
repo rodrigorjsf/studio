@@ -729,6 +729,8 @@ function signedInAgy() {
 const agySkip = signedInAgy();
 
 test('the real agy watches the pilot render and its verdict enters the Pacote', { skip: agySkip ?? false, timeout: 1800000 }, async (t) => {
+  const agyFolders = () => fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('estudio-agy-'));
+  const before = new Set(agyFolders());
   const video = videoWithPacote({ bytes: fs.readFileSync(PILOT), seconds: 47 });
   const { server } = await openAnySession({ PATH: process.env.PATH, HOME: os.homedir() });
 
@@ -743,5 +745,5 @@ test('the real agy watches the pilot render and its verdict enters the Pacote', 
   assert.equal(opinion.instrument, 'agy');
   assert.equal(opinion.model, AGY_MODEL);
   assert.equal(opinion.cost.usd, 0);
-  assert.equal(fs.readdirSync(os.tmpdir()).some((name) => name.startsWith('estudio-agy-')), false);
+  assert.deepEqual(agyFolders().filter((name) => !before.has(name)), [], 'the run leaves none of its own temporary folders');
 });

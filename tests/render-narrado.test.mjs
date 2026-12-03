@@ -4,7 +4,8 @@ import { execFile, spawnSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
-import { cleanup, run } from './support/narrado.mjs';
+import { remotionAcceleration } from '../plugin/estudio/scripts/lib/codificador.mjs';
+import { cleanup, repoRoot, run } from './support/narrado.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
 import { toneSamples } from './support/narracao.mjs';
 import {
@@ -13,6 +14,7 @@ import {
 
 after(cleanup);
 
+const ACCELERATION = remotionAcceleration(repoRoot).flag;
 const SECONDS = 4;
 const SAMPLE_RATE = 24000;
 const FRAME_RATE = 30;
@@ -92,7 +94,7 @@ before(async () => {
   const props = JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null });
   await Promise.all(prepared.planned.partes.map(({ quadros, arquivo }) => promisify(execFile)(process.execPath, [
     remotionCli, 'render', 'src/index.ts', 'NarradoLongo', inVideo(prepared.video, arquivo), '--log=error', `--props=${props}`,
-    '--muted', `--frames=${quadros}`, '--codec=h264', '--hardware-acceleration=if-possible', '--video-bitrate=8M',
+    '--muted', `--frames=${quadros}`, '--codec=h264', ACCELERATION, '--video-bitrate=8M',
   ], { cwd: prepared.dir, maxBuffer: 64 * 1024 * 1024 })));
   rendered = { ...prepared, joined: join(prepared.dir), file: inVideo(prepared.video, DESTINO) };
 });
@@ -222,7 +224,7 @@ test('a whole Narrado build, cards and photos rendered in one chunk, passes the 
   await promisify(execFile)(process.execPath, [
     remotionCli, 'render', 'src/index.ts', 'NarradoLongo', inVideo(video, planned.partes[0].arquivo), '--log=error',
     `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null })}`,
-    '--muted', '--codec=h264', '--hardware-acceleration=if-possible', '--video-bitrate=8M',
+    '--muted', '--codec=h264', ACCELERATION, '--video-bitrate=8M',
   ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
   assert.equal(join(dir).joined, true);
   const judged = run('qc', dir, PROJETO, VIDEO, DESTINO, tools.ffmpeg, tools.ffprobe).out;

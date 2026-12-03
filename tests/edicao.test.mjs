@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { remotionAcceleration } from '../plugin/estudio/scripts/lib/codificador.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -25,7 +26,7 @@ if (!fs.existsSync(remotionCli)) skip = 'run `npm ci` first: the Remotion depend
 else if (!tools.ffmpeg || !tools.ffprobe) skip = 'no provisioned ffmpeg (set ESTUDIO_DADOS to an installed plugin data folder)';
 const needs = skip ? { skip } : {};
 
-const DELIVERY_FLAGS = ['--codec=h264', '--hardware-acceleration=if-possible', '--video-bitrate=8M'];
+const DELIVERY_FLAGS = ['--codec=h264', remotionAcceleration(repoRoot).flag, '--video-bitrate=8M'];
 const PROJETO = 'Minha Empresa';
 const VIDEO = 'Dica rápida';
 let root;
