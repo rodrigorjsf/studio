@@ -7,7 +7,7 @@ import {
 } from './layout.mjs';
 import { inconclusive, insideVideo } from './pacote.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
-import { roundMs } from './qc.mjs';
+import { roundMs } from './medidas.mjs';
 import { readJson } from './valores.mjs';
 
 const VIEWING_LONG_SIDE = 960;

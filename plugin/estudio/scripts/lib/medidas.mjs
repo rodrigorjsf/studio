@@ -1,0 +1,169 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { sha256Of } from '../../mcp/file-hash.mjs';
+import { isObject, nowOf, readJson } from './valores.mjs';
+
+const SCHEMA_VERSION = 1;
+const STORE = 'medidas';
+const ENTRY = 'medidas.json';
+const BLACK_MIN_SECONDS = 0.5;
+const FROZEN_MIN_SECONDS = 2;
+const SILENCE_FLOOR_DB = -50;
+export const SILENCE_MIN_SECONDS = 3;
+const SPEECH_SAMPLE_RATE = 16000;
+const BUFFER_BYTES = 64 * 1024 * 1024;
+const PACKET_BUFFER_BYTES = 256 * 1024 * 1024;
+const PROBED_ENTRIES = 'format=duration:stream=codec_type,codec_name,profile,level,width,height,pix_fmt,avg_frame_rate,r_frame_rate,start_time,duration,channels,nb_frames';
+
+export const roundMs = (v) => Math.round(v * 1000) / 1000;
+
+const rate = (fraction) => {
+  const [num, den] = (fraction ?? '0/0').split('/').map(Number);
+  return num / den > 0 ? num / den : 0;
+};
+
+export function streamsOf(ffprobe, file) {
+  const run = spawnSync(ffprobe, ['-v', 'error', '-show_entries', PROBED_ENTRIES, '-of', 'json', file], { encoding: 'utf8' });
+  if (run.status !== 0) return null;
+  try {
+    const { streams, format } = JSON.parse(run.stdout);
+    return { streams: streams ?? [], format: format ?? {} };
+  } catch {
+    return null;
+  }
+}
+
+export function mediaOf(ffprobe, file) {
+  const probed = streamsOf(ffprobe, file);
+  if (!probed) return null;
+  const picture = probed.streams.find((stream) => stream.codec_type === 'video');
+  const audio = probed.streams.filter((stream) => stream.codec_type === 'audio');
+  const fps = rate(picture?.avg_frame_rate);
+  const duracao = Number(picture?.duration ?? probed.format.duration);
+  if (!(duracao > 0) || (picture && !(fps > 0)) || (!picture && audio.length === 0)) return null;
+  const audioStart = Number.parseFloat(audio[0]?.start_time);
+  return {
+    duracao,
+    temImagem: Boolean(picture),
+    largura: picture?.width ?? null,
+    altura: picture?.height ?? null,
+    fps: picture ? Math.round(fps * 1000) / 1000 : null,
+    fpsConstante: picture ? Math.abs(rate(picture.r_frame_rate) - fps) < 0.01 : false,
+    faixasDeAudio: audio.length,
+    canaisDeAudio: audio[0]?.channels ?? 0,
+    inicioDoAudio: Number.isFinite(audioStart) ? audioStart : 0,
+  };
+}
+
+export function packetTimesOf(ffprobe, file, stream) {
+  const run = spawnSync(ffprobe, ['-v', 'error', '-select_streams', stream, '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', file], { encoding: 'utf8', maxBuffer: PACKET_BUFFER_BYTES });
+  if (run.status !== 0) return null;
+  return run.stdout.split('\n').filter(Boolean).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
+}
+
+function stretches(log, startKey, endKey, fim) {
+  const found = [];
+  for (const [, key, value] of log.matchAll(new RegExp(`(${startKey}|${endKey})[:=]\\s*(-?[\\d.]+)`, 'g'))) {
+    if (key === startKey) found.push({ inicio: Number(value), fim });
+    else if (found.length > 0) found[found.length - 1].fim = Number(value);
+  }
+  return found.map((s) => ({ inicio: roundMs(s.inicio), fim: roundMs(s.fim) }));
+}
+
+const summaryLevel = (log, label) => {
+  const m = log.match(new RegExp(`${label}:\\s+(-?[\\d.]+|-inf)`));
+  const value = m && m[1] !== '-inf' ? Number(m[1]) : null;
+  return value !== null && value > -70 ? value : null;
+};
+
+function statisticAfterOverall(log, label) {
+  const overall = log.slice(log.search(/\]\s+Overall\s*$/m));
+  const found = overall.match(new RegExp(`${label}:\\s+(-?inf|-?[\\d.]+)`));
+  if (!found || found[1].endsWith('inf')) return null;
+  return Number(found[1]);
+}
+
+function pictureOf(ffmpeg, file, media) {
+  const graph = `[0:v:0]blackdetect=d=${BLACK_MIN_SECONDS}:pix_th=0.10,freezedetect=n=-60dB:d=${FROZEN_MIN_SECONDS}[v]`;
+  const run = spawnSync(ffmpeg, ['-hide_banner', '-nostats', '-i', file, '-an', '-filter_complex', graph, '-map', '[v]', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
+  if (run.status !== 0) return null;
+  return {
+    pretos: stretches(run.stderr, 'black_start', 'black_end', media.duracao),
+    congelados: stretches(run.stderr, 'lavfi.freezedetect.freeze_start', 'lavfi.freezedetect.freeze_end', media.duracao),
+  };
+}
+
+function audioOf(ffmpeg, file, media, speechCopy) {
+  if (media.faixasDeAudio === 0) return { semAudio: true };
+  const upmix = media.canaisDeAudio === 1 ? 'pan=stereo|c0=c0|c1=c0,' : '';
+  const graph = `${upmix}silencedetect=n=${SILENCE_FLOOR_DB}dB:d=${SILENCE_MIN_SECONDS},astats,ebur128=peak=true`;
+  const copyOutput = speechCopy
+    ? ['-map', '0:a:0', '-vn', '-ac', '1', '-ar', String(SPEECH_SAMPLE_RATE), '-c:a', 'pcm_s16le', '-f', 'wav', speechCopy]
+    : [];
+  const run = spawnSync(ffmpeg, ['-hide_banner', '-nostats', '-y', '-i', file, '-vn', '-map', '0:a:0', '-af', graph, '-f', 'null', '-', ...copyOutput], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
+  if (run.status !== 0) return null;
+  const log = run.stderr;
+  const summary = log.slice(log.lastIndexOf('Summary:'));
+  return {
+    loudnessIntegrado: summaryLevel(summary, 'I'),
+    truePeak: summaryLevel(summary, 'Peak'),
+    picoDeAmostra: statisticAfterOverall(log, 'Peak level dB'),
+    fatorDeAchatamento: statisticAfterOverall(log, 'Flat factor'),
+    silencios: stretches(log, 'silence_start', 'silence_end', media.duracao),
+  };
+}
+
+function keptMeasures(folder, sha256) {
+  const entry = readJson(path.join(folder, ENTRY));
+  const valid = isObject(entry) && entry.schemaVersion === SCHEMA_VERSION && entry.sha256 === sha256
+    && isObject(entry.media) && isObject(entry.audio) && (entry.imagem === null || isObject(entry.imagem));
+  if (!valid) return null;
+  const copia16k = typeof entry.copia16k === 'string' ? path.join(folder, entry.copia16k) : null;
+  if (copia16k && !fs.existsSync(copia16k)) return null;
+  return {
+    sha256, media: entry.media, imagem: entry.imagem, audio: entry.audio, copia16k,
+  };
+}
+
+function keep(folder, measures) {
+  const { copia16k, ...rest } = measures;
+  const entry = {
+    schemaVersion: SCHEMA_VERSION, ...rest, copia16k: copia16k ? path.basename(copia16k) : null, medidoEm: nowOf().toISOString(),
+  };
+  try {
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, ENTRY), `${JSON.stringify(entry, null, 2)}\n`);
+  } catch {
+    fs.rmSync(path.join(folder, ENTRY), { force: true });
+  }
+}
+
+function speechCopyOf(folder, file, media) {
+  if (!media.temImagem || media.faixasDeAudio === 0) return null;
+  try {
+    fs.mkdirSync(folder, { recursive: true });
+  } catch {
+    return null;
+  }
+  return path.join(folder, `${path.basename(file, path.extname(file))}.wav`);
+}
+
+export function measuresOf({ ffmpeg, ffprobe, file }) {
+  if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return null;
+  const sha256 = sha256Of(file);
+  const folder = path.join(path.dirname(file), STORE, path.basename(file));
+  const kept = keptMeasures(folder, sha256);
+  if (kept) return kept;
+  const media = mediaOf(ffprobe, file);
+  if (!media) return null;
+  const imagem = media.temImagem ? pictureOf(ffmpeg, file, media) : null;
+  const speechCopy = speechCopyOf(folder, file, media);
+  const audio = audioOf(ffmpeg, file, media, speechCopy);
+  if (!audio || (media.temImagem && !imagem)) return null;
+  const measures = {
+    sha256, media, imagem, audio, copia16k: speechCopy && fs.existsSync(speechCopy) ? speechCopy : null,
+  };
+  keep(folder, measures);
+  return measures;
+}

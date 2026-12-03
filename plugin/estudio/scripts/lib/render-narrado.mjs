@@ -10,10 +10,12 @@ import {
   AUDIO_MIXADO, CONSTRUCAO, ENQUADRAMENTO, PARTES_DO_RENDER, PARTES_PLANO, PLANO,
 } from './layout.mjs';
 import { openProjeto } from './licencas.mjs';
+import {
+  packetTimesOf, roundMs, streamsOf,
+} from './medidas.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { plano } from './plano.mjs';
 import { works } from './programa.mjs';
-import { roundMs } from './qc.mjs';
 import {
   isLine, isObject, parseSingleInput, readJson,
 } from './valores.mjs';
@@ -24,7 +26,6 @@ export const FRAMES_PER_PART = 9000;
 const FRAME_TOLERANCE = 0.001;
 const AUDIO_BITRATE = '384k';
 const AUDIO_SAMPLE_RATE = 48000;
-const BUFFER_BYTES = 256 * 1024 * 1024;
 const JOINED_PICTURE = `${CONSTRUCAO}/imagem.mp4`;
 const PARTS_LIST = `${CONSTRUCAO}/partes.txt`;
 const SHOT_KINDS_WITH_FILE = ['arquivo', 'ia'];
@@ -133,13 +134,11 @@ export function partesDoRender(folder, projetoNome, videoNome, requestText) {
 }
 
 function probePart(ffprobe, file) {
-  const run = spawnSync(ffprobe, ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,profile,level,width,height,pix_fmt,avg_frame_rate,nb_frames', '-of', 'json', file], { encoding: 'utf8' });
-  if (run.status !== 0) return null;
-  const streams = JSON.parse(run.stdout).streams ?? [];
-  const picture = streams.find((stream) => stream.codec_type === 'video');
+  const probed = streamsOf(ffprobe, file);
+  const picture = probed?.streams.find((stream) => stream.codec_type === 'video');
   if (!picture) return null;
   return {
-    audioStreams: streams.filter((stream) => stream.codec_type === 'audio').length,
+    audioStreams: probed.streams.filter((stream) => stream.codec_type === 'audio').length,
     // The profile and level tell NVENC parts from x264 ones: joined without re-encoding, a file
     // whose stream parameters change at a part boundary can glitch there.
     format: [picture.codec_name, picture.profile, picture.level, picture.width, picture.height, picture.pix_fmt, picture.avg_frame_rate].join(' '),
@@ -167,23 +166,16 @@ function concatList(dir, plan) {
   return plan.partes.map(({ arquivo }) => `file '${quote(videoPath(dir, arquivo))}'\n`).join('');
 }
 
-function packetTimes(ffprobe, file, stream) {
-  const run = spawnSync(ffprobe, ['-v', 'error', '-select_streams', stream, '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', file], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
-  if (run.status !== 0) return null;
-  return run.stdout.split('\n').filter(Boolean).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
-}
-
-function streamTiming(ffprobe, file, stream) {
-  const run = spawnSync(ffprobe, ['-v', 'error', '-select_streams', stream, '-show_entries', 'stream=start_time,duration', '-of', 'json', file], { encoding: 'utf8' });
-  const [timing] = run.status === 0 ? JSON.parse(run.stdout).streams ?? [] : [];
-  const [start, duration] = [Number(timing?.start_time), Number(timing?.duration)];
+function timingOf(stream) {
+  const [start, duration] = [Number(stream?.start_time), Number(stream?.duration)];
   return Number.isFinite(start) && duration > 0 ? { start, end: start + duration } : null;
 }
 
 function driftOf(ffprobe, file, plan) {
-  const pictureTimes = packetTimes(ffprobe, file, 'v:0');
-  const picture = streamTiming(ffprobe, file, 'v:0');
-  const audio = streamTiming(ffprobe, file, 'a:0');
+  const pictureTimes = packetTimesOf(ffprobe, file, 'v:0');
+  const probed = streamsOf(ffprobe, file);
+  const picture = timingOf(probed?.streams.find((stream) => stream.codec_type === 'video'));
+  const audio = timingOf(probed?.streams.find((stream) => stream.codec_type === 'audio'));
   if (!pictureTimes || picture === null || audio === null) return { problems: ['the joined file could not be measured'] };
   const problems = [];
   if (pictureTimes.length !== plan.quadros) problems.push(`the picture has ${pictureTimes.length} frames, the plan ${plan.quadros}`);

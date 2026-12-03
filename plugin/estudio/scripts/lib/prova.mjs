@@ -8,11 +8,14 @@ import {
   checksWithStatus, inconclusive, insideVideo, locateRender, pacoteFolderOf, verdictOf,
 } from './pacote.mjs';
 import { works } from './programa.mjs';
-import { audioEntries, measureAudio, probeAudio } from './prova-audio.mjs';
+import { measuresOf } from './medidas.mjs';
+import { audioEntries } from './prova-audio.mjs';
 import { speechEntry } from './prova-fala.mjs';
 import { frameEntry } from './prova-quadros.mjs';
 import { syncEntry } from './prova-sincronia.mjs';
-import { WORDING, masterFileOf, probe } from './qc.mjs';
+import {
+  WORDING, masterFileOf, pictureMedia, probe,
+} from './qc.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 import { nowOf, readJson } from './valores.mjs';
 
@@ -26,22 +29,23 @@ function referenceFile(dir, record, tipo) {
 function measuredReference(tools, dir, record, tipo) {
   const file = referenceFile(dir, record, tipo);
   if (!file || !fs.existsSync(file)) return null;
-  const media = tipo === 'narrado' ? probeAudio(tools.ffprobe, file) : probe(tools.ffprobe, file);
-  return media ? measureAudio(tools.ffmpeg, file, media) : null;
+  return measuresOf({ ffmpeg: tools.ffmpeg, ffprobe: tools.ffprobe, file })?.audio ?? null;
 }
 
 function audioChecks({
-  tools, tipo, dir, record, renderFile, media,
+  tools, tipo, dir, record, measures, media,
 }) {
   if (!tools.ffmpeg || !tools.ffprobe) return { entries: AUDIO_CHECKS.map((check) => inconclusive(check, MEASURING_TOOLS_MISSING)), audio: null };
-  const audio = measureAudio(tools.ffmpeg, renderFile, media);
+  const audio = measures?.audio ?? null;
   if (!audio) return { entries: AUDIO_CHECKS.map((check) => inconclusive(check, 'ffmpeg could not decode the render\'s audio')), audio: null };
   return { entries: audioEntries(audio, measuredReference(tools, dir, record, tipo), media.duracao, (WORDING[tipo] ?? WORDING.gravado).source), audio };
 }
 
-function runChecks({ tools, modelos, tipo, dir, record, renderFile, media, pacoteFolder }) {
+function runChecks({
+  tools, modelos, tipo, dir, record, renderFile, media, measures, pacoteFolder,
+}) {
   const { entries, audio } = audioChecks({
-    tools, tipo, dir, record, renderFile, media,
+    tools, tipo, dir, record, measures, media,
   });
   const measuring = tools.ffmpeg && tools.ffprobe;
   const frames = measuring
@@ -50,7 +54,7 @@ function runChecks({ tools, modelos, tipo, dir, record, renderFile, media, pacot
     })
     : inconclusive('frames', MEASURING_TOOLS_MISSING);
   const speech = speechEntry({ python: tools.python, modelos, tipo, dir, renderFile, pacoteFolder });
-  const sync = tipo === 'narrado' ? [measuring ? syncEntry({ tools, modelos, dir, renderFile, media, pacoteFolder }) : inconclusive('sync', MEASURING_TOOLS_MISSING)] : [];
+  const sync = tipo === 'narrado' ? [measuring ? syncEntry({ tools, modelos, dir, renderFile, media, measures, pacoteFolder }) : inconclusive('sync', MEASURING_TOOLS_MISSING)] : [];
   return { checks: [...entries, frames, speech, ...sync], audio, folhaDeContato: frames.folhaDeContato ?? null };
 }
 
@@ -93,11 +97,14 @@ export function prova(folder, projetoNome, videoNome, renderPath, ffmpeg, ffprob
     ffprobe: works(ffprobe, '-version') ? ffprobe : null,
     python: works(python, '--version') ? python : null,
   };
-  const media = tools.ffprobe ? probe(tools.ffprobe, located.file) : null;
+  const measures = tools.ffmpeg && tools.ffprobe ? measuresOf({ ffmpeg: tools.ffmpeg, ffprobe: tools.ffprobe, file: located.file }) : null;
+  const media = measures ? pictureMedia(measures.media) : (tools.ffprobe ? probe(tools.ffprobe, located.file) : null);
   if (tools.ffprobe && !media) return refuse('probe-failed', { render: located.file });
 
   const pacoteFolder = pacoteFolderOf(located.relative);
-  const ran = runChecks({ tools, modelos, tipo, dir, record, renderFile: located.file, media, pacoteFolder });
+  const ran = runChecks({
+    tools, modelos, tipo, dir, record, renderFile: located.file, media, measures, pacoteFolder,
+  });
   const pacote = writePacote({ dir, pacoteFolder, tipo, renderFile: located.file, renderRelative: located.relative, media, ran });
   return {
     passed: pacote.veredito === 'aprovado',

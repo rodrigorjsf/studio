@@ -1,15 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { alignmentOps, tokensOf } from './alinhamento.mjs';
 import { isNumber } from './gatilho.mjs';
 import { transcriptProblem } from './ingest.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { PALAVRAS, PLANO, SINCRONIA_DA_PROVA } from './layout.mjs';
+import { roundMs } from './medidas.mjs';
 import { inconclusive } from './pacote.mjs';
 import { ONE_FRAME, START_WINDOW_AFTER_WORD } from './plano-narrado.mjs';
-import { roundMs } from './qc.mjs';
 import { speechLanguageOf, transcribeIndependently } from './referencia.mjs';
 import { readJson } from './valores.mjs';
 
@@ -20,7 +18,6 @@ const MIN_WORD_LETTERS = 3;
 const CLOCK_TOLERANCE_SECONDS = 0.5;
 const CUT_SEARCH_SECONDS = 2;
 const CUT_SCORE = 0.1;
-const HEARD_SAMPLE_RATE = 16000;
 const SHOWN_PROBLEMS = 3;
 const BUFFER_BYTES = 256 * 1024 * 1024;
 const DISSOLVE_FPS = 30;
@@ -48,20 +45,6 @@ function insertsOf(dir) {
   return plano.cenas
     .map((cena, index) => ({ cena: index + 1, inicio: cena?.inicio, indice: cena?.gatilho?.indice }))
     .filter(({ inicio, indice }) => isNumber(inicio) && inicio >= 0 && Number.isInteger(indice));
-}
-
-function extractAudio(ffmpeg, renderFile, folder) {
-  const file = path.join(folder, `${path.basename(renderFile, path.extname(renderFile))}.wav`);
-  const run = spawnSync(ffmpeg, [
-    '-v', 'error', '-y', '-i', renderFile, '-vn', '-map', '0:a:0', '-ac', '1', '-ar', String(HEARD_SAMPLE_RATE), '-c:a', 'pcm_s16le', file,
-  ], { maxBuffer: BUFFER_BYTES });
-  return run.status === 0 && fs.existsSync(file) ? file : null;
-}
-
-function audioStartOf(ffprobe, renderFile) {
-  const run = spawnSync(ffprobe, ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=start_time', '-of', 'csv=p=0', renderFile], { encoding: 'utf8' });
-  const start = Number.parseFloat(run.stdout);
-  return run.status === 0 && Number.isFinite(start) ? start : 0;
 }
 
 function pictureCuts(ffmpeg, renderFile) {
@@ -175,22 +158,15 @@ function verdictOf(insercoes) {
   };
 }
 
-function listen({ ffmpeg, python, modelos, renderFile, folder }) {
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-sincronia-'));
-  try {
-    const audio = extractAudio(ffmpeg, renderFile, scratch);
-    if (!audio) return { reason: 'ffmpeg could not extract the render\'s audio' };
-    const heard = transcribeIndependently({
-      python, video: audio, folder, modelos, idioma: LANGUAGE,
-    });
-    return heard.reason ? { reason: `the second instrument could not listen to the render (${heard.reason}): ${heard.message}` } : { words: heard.words };
-  } finally {
-    fs.rmSync(scratch, { recursive: true, force: true });
-  }
+function listen({ python, modelos, audio, folder }) {
+  const heard = transcribeIndependently({
+    python, video: audio, folder, modelos, idioma: LANGUAGE,
+  });
+  return heard.reason ? { reason: `the second instrument could not listen to the render (${heard.reason}): ${heard.message}` } : { words: heard.words };
 }
 
 export function syncEntry({
-  tools, modelos, dir, renderFile, media, pacoteFolder,
+  tools, modelos, dir, renderFile, media, measures, pacoteFolder,
 }) {
   const inserts = insertsOf(dir);
   if (inserts.length === 0) return inconclusive('sync', 'the Plano has no insert on a word of the Narração (a scene with a gatilho) to hold against the render');
@@ -200,11 +176,12 @@ export function syncEntry({
   const language = speechLanguageOf(dir);
   if (language !== LANGUAGE) return inconclusive('sync', `the second instrument has a Portuguese model only, and this Vídeo's language is "${language}"`);
   if (media.faixasDeAudio === 0) return inconclusive('sync', 'the render has no audio track to hear the words in');
+  if (!measures?.copia16k) return inconclusive('sync', 'ffmpeg could not extract the render\'s audio');
   const heard = listen({
-    ffmpeg: tools.ffmpeg, python: tools.python, modelos, renderFile, folder: path.join(dir, ...pacoteFolder.split('/'), SINCRONIA_DA_PROVA),
+    python: tools.python, modelos, audio: measures.copia16k, folder: path.join(dir, ...pacoteFolder.split('/'), SINCRONIA_DA_PROVA),
   });
   if (heard.reason) return inconclusive('sync', heard.reason);
-  const audioStart = audioStartOf(tools.ffprobe, renderFile);
+  const audioStart = media.inicioDoAudio;
   const playedWords = heard.words.map((word) => ({ ...word, s: word.s + audioStart, e: word.e + audioStart }));
   const offsets = clockOffsets(palavras, playedWords);
   if (!offsets) return inconclusive('sync', 'the transcripts are too long to compare word by word');

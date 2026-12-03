@@ -14,95 +14,41 @@
 //   - frozen-frames its picture stands still for 2 s or more where the Master does not (a black
 //                   stretch is reported as black only).
 // Photosensitivity (flashes) is not measured: it is always returned as a check left to a person.
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { nfc } from './estado.mjs';
 import { kitOfVideo, loudnessTargetOf } from './kit.mjs';
 import { NARRACAO_AUDIO } from './layout.mjs';
+import { measuresOf, mediaOf, roundMs } from './medidas.mjs';
 import { lockOf } from './narracao-estagio.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 
 const EDICAO_FPS = 30;
 const CANVASES = ['1080x1920', '1920x1080', '1080x1080'];
 const LOUDNESS_TOLERANCE_LU = 1.5;
-const BLACK_MIN_S = 0.5;
-const FROZEN_MIN_S = 2;
 
-export const roundMs = (v) => Math.round(v * 1000) / 1000;
-const rate = (fraction) => {
-  const [num, den] = (fraction ?? '0/0').split('/').map(Number);
-  return num / den > 0 ? num / den : 0;
-};
+export const pictureMedia = (media) => (media?.temImagem ? media : null);
 
-// Picture size, frame rate, duration and audio tracks from ffprobe; null when unreadable. The
-// picture's duration, not the container's: an AAC track runs a few milliseconds past the last frame.
-export function probe(ffprobe, file) {
-  const r = spawnSync(ffprobe, ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,width,height,avg_frame_rate,r_frame_rate,duration,channels', '-of', 'json', file], { encoding: 'utf8' });
-  if (r.status !== 0) return null;
-  try {
-    const { streams, format } = JSON.parse(r.stdout);
-    const picture = streams.find((s) => s.codec_type === 'video');
-    const audio = streams.filter((s) => s.codec_type === 'audio');
-    const fps = rate(picture?.avg_frame_rate);
-    const duracao = Number(picture?.duration ?? format.duration);
-    if (!(fps > 0) || !(duracao > 0)) return null;
-    return {
-      duracao,
-      largura: picture.width,
-      altura: picture.height,
-      fps: Math.round(fps * 1000) / 1000,
-      fpsConstante: Math.abs(rate(picture.r_frame_rate) - fps) < 0.01,
-      faixasDeAudio: audio.length,
-      canaisDeAudio: audio[0]?.channels ?? 0,
-    };
-  } catch {
-    return null;
-  }
-}
+export const probe = (ffprobe, file) => pictureMedia(mediaOf(ffprobe, file));
 
-// Stretches [{inicio, fim}] a detector printed; a stretch still open at the end runs to `fim`.
-export function stretches(log, startKey, endKey, fim) {
-  const found = [];
-  for (const [, key, value] of log.matchAll(new RegExp(`(${startKey}|${endKey})[:=]\\s*(-?[\\d.]+)`, 'g'))) {
-    if (key === startKey) found.push({ inicio: Number(value), fim });
-    else if (found.length > 0) found[found.length - 1].fim = Number(value);
-  }
-  return found.map((s) => ({ inicio: roundMs(s.inicio), fim: roundMs(s.fim) }));
-}
-
-// A level from the ebur128 summary; null for silence (-inf, or the -70 LUFS absolute gate).
-export const summaryLevel = (log, label) => {
-  const m = log.match(new RegExp(`${label}:\\s+(-?[\\d.]+|-inf)`));
-  const value = m && m[1] !== '-inf' ? Number(m[1]) : null;
-  return value !== null && value > -70 ? value : null;
-};
-
-// One decoding pass: black and frozen stretches of the picture; integrated loudness (LUFS) and
-// true peak (dBTP) of the first audio track, null when silent or absent. Loudness is measured as
-// the track plays in stereo: a mono recording goes to both channels, as Remotion renders it, so a
-// mono Master and its stereo render measure alike.
-function analyse(ffmpeg, file, media) {
-  const audio = media.faixasDeAudio > 0;
-  const upmix = media.canaisDeAudio === 1 ? 'pan=stereo|c0=c0|c1=c0,' : '';
-  const graph = `[0:v:0]blackdetect=d=${BLACK_MIN_S}:pix_th=0.10,freezedetect=n=-60dB:d=${FROZEN_MIN_S}[v]${audio ? `;[0:a:0]${upmix}ebur128=peak=true[a]` : ''}`;
-  const r = spawnSync(ffmpeg, ['-hide_banner', '-nostats', '-i', file, '-filter_complex', graph, '-map', '[v]', ...(audio ? ['-map', '[a]'] : []), '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (r.status !== 0) return null;
-  const log = r.stderr;
-  const summary = log.slice(log.lastIndexOf('Summary:'));
-  return {
-    pretos: stretches(log, 'black_start', 'black_end', media.duracao),
-    congelados: stretches(log, 'lavfi.freezedetect.freeze_start', 'lavfi.freezedetect.freeze_end', media.duracao),
-    loudnessIntegrado: audio ? summaryLevel(summary, 'I') : null,
-    truePeak: audio ? summaryLevel(summary, 'Peak') : null,
-  };
-}
-
-// Everything `qc` measures on one file; null when it cannot be read as a video.
 export function measure(ffmpeg, ffprobe, file) {
-  const media = probe(ffprobe, file);
-  const analysis = media && analyse(ffmpeg, file, media);
-  return analysis ? { ...media, duracao: roundMs(media.duracao), ...analysis } : null;
+  const measures = measuresOf({ ffmpeg, ffprobe, file });
+  const media = pictureMedia(measures?.media);
+  if (!media) return null;
+  const { semAudio, loudnessIntegrado, truePeak } = measures.audio;
+  return {
+    duracao: roundMs(media.duracao),
+    largura: media.largura,
+    altura: media.altura,
+    fps: media.fps,
+    fpsConstante: media.fpsConstante,
+    faixasDeAudio: media.faixasDeAudio,
+    canaisDeAudio: media.canaisDeAudio,
+    pretos: measures.imagem.pretos,
+    congelados: measures.imagem.congelados,
+    loudnessIntegrado: semAudio ? null : loudnessIntegrado,
+    truePeak: semAudio ? null : truePeak,
+  };
 }
 
 const overlaps = (a, b) => a.inicio < b.fim && b.inicio < a.fim;

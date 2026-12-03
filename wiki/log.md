@@ -290,3 +290,6 @@ Touched: created [sources/concat-research](sources/concat-research.md), [sources
 
 ## [2026-12-03] update | done-gate runs tests through the test environment; repo llm-wiki skill folded into SCHEMA
 Updated concepts/plugin-architecture.md, index.md; evidence: scripts/check.mjs, tests/check.test.mjs, wiki/SCHEMA.md, CLAUDE.md, docs/developer-guide.md.
+
+## [2026-12-03] update | a rendered file is measured once and every Crítico reads the same measures (spec #79, ticket #82)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/medidas.mjs, tests/medidas.test.mjs, docs/developer-guide.md.

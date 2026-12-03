@@ -10,7 +10,7 @@ import {
 import {
   alignmentOf, assemblyProblem, narracaoStage, openedOnFirstWord, videoPath,
 } from './narracao-estagio.mjs';
-import { roundMs } from './qc.mjs';
+import { roundMs } from './medidas.mjs';
 import { nowOf, readJson } from './valores.mjs';
 import { registrarVideo } from './video.mjs';
 

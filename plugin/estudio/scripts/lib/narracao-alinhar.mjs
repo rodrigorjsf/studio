@@ -7,7 +7,7 @@ import {
   NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_FALA, NARRACAO_MAPA,
 } from './layout.mjs';
 import { narracaoStage, scriptWordsOf, videoPath } from './narracao-estagio.mjs';
-import { roundMs } from './qc.mjs';
+import { roundMs } from './medidas.mjs';
 import { speechLanguageOf, transcribe } from './referencia.mjs';
 import { nowOf, readJson } from './valores.mjs';
 
