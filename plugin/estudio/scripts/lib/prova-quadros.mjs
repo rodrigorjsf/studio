@@ -1,13 +1,14 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { kitOfVideo } from './kit.mjs';
 import {
-  ENQUADRAMENTO, FOLHA_DE_CONTATO, PLANO, QUADROS_DA_PROVA,
+  ENQUADRAMENTO, FOLHA_DE_CONTATO, IMAGE_FILE, PLANO, QUADROS_DA_PROVA,
 } from './layout.mjs';
 import { inconclusive, insideVideo } from './pacote.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
 import { roundMs } from './medidas.mjs';
+import { outputOf } from './programa.mjs';
 import { readJson } from './valores.mjs';
 
 const VIEWING_LONG_SIDE = 960;
@@ -18,7 +19,6 @@ const SHEET_TILE_HEIGHT = 360;
 const SHEET_GAP = 6;
 const BUFFER_BYTES = 16 * 1024 * 1024;
 const FRAME_POOL = 5;
-const IMAGE_FILE = /\.(png|jpe?g|webp)$/i;
 const LOOK_WIDTH = 32;
 const SHOWS_ANOTHER_BY = 0.06;
 const DISTINGUISHABLE_BY = 0.05;
@@ -51,24 +51,15 @@ function viewingSize(media) {
   return { width: evenSide(media.largura * factor), height: evenSide(media.altura * factor) };
 }
 
-function outputOf(command, args) {
-  return new Promise((resolve) => {
-    const child = spawn(command, args, { stdio: ['ignore', 'pipe', 'ignore'] });
-    const chunks = [];
-    child.stdout.on('data', (chunk) => chunks.push(chunk));
-    child.once('error', () => resolve(null));
-    child.once('close', (code) => resolve(code === 0 ? Buffer.concat(chunks) : null));
-  });
-}
-
 async function extractFrame({ ffmpeg, renderFile, media, tempo, file }) {
   const { width, height } = viewingSize(media);
   const graph = `[0:v:0]scale=${width}:${height},split[viewing][probe];[probe]scale=${SAMPLE_SIDE}:${SAMPLE_SIDE},format=gray[sample]`;
-  const sample = await outputOf(ffmpeg, [
+  const extracted = await outputOf(ffmpeg, [
     '-v', 'error', '-y', '-ss', String(tempo), '-i', renderFile, '-an', '-filter_complex', graph,
     '-map', '[viewing]', '-frames:v', '1', file,
     '-map', '[sample]', '-frames:v', '1', '-f', 'rawvideo', '-',
   ]);
+  const sample = extracted.code === 0 ? extracted.stdout : null;
   if (!sample || sample.length !== SAMPLE_SIDE * SAMPLE_SIDE || !fs.existsSync(file)) return { problem: 'could not be extracted' };
   return deviationOf([...sample]) < BLANK_DEVIATION ? { problem: 'is a blank frame' } : {};
 }
