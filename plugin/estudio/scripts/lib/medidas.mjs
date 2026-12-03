@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
+import { directoriesIn, foldersNamedIn } from './pastas.mjs';
 import { isObject, nowOf, readJson } from './valores.mjs';
 
 const SCHEMA_VERSION = 1;
@@ -155,25 +156,9 @@ function speechCopyOf(folder, file, media) {
   return path.join(folder, speechCopyNameOf(file));
 }
 
-const directoriesIn = (folder) => {
-  try {
-    return fs.readdirSync(folder, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => path.join(folder, entry.name));
-  } catch {
-    return [];
-  }
-};
-
-function storeFoldersIn(videoDir) {
-  const visit = (folder, depth) => [
-    ...directoriesIn(path.join(folder, STORE)),
-    ...(depth === 0 ? [] : directoriesIn(folder)
-      .filter((child) => path.basename(child) !== STORE)
-      .flatMap((child) => visit(child, depth - 1))),
-  ];
-  return visit(videoDir, STORE_SEARCH_DEPTH).sort();
-}
+const storeFoldersIn = (videoDir) => foldersNamedIn(videoDir, STORE, STORE_SEARCH_DEPTH)
+  .flatMap(directoriesIn)
+  .sort();
 
 function measuresCopiedInto(folder, file, measures) {
   const speechCopy = measures.speechCopy && path.join(folder, speechCopyNameOf(file));

@@ -4,6 +4,7 @@ import { sha256Of } from '../../mcp/file-hash.mjs';
 import { writeAtomically } from '../../mcp/outputs.mjs';
 import { nfc } from './estado.mjs';
 import { PACOTE, PROVA } from './layout.mjs';
+import { directoriesIn, foldersNamedIn } from './pastas.mjs';
 import { nowOf, readJson } from './valores.mjs';
 
 export const SECOND_OPINION = 'second-opinion';
@@ -46,23 +47,8 @@ export function rendersIn(dir, folderRelative) {
     .sort();
 }
 
-function provaFoldersIn(dir) {
-  const found = [];
-  const visit = (folder, depth) => {
-    const own = path.join(folder, PROVA);
-    if (fs.statSync(own, { throwIfNoEntry: false })?.isDirectory()) found.push(own);
-    if (depth === 0) return;
-    fs.readdirSync(folder, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && entry.name !== PROVA)
-      .forEach((entry) => visit(path.join(folder, entry.name), depth - 1));
-  };
-  visit(dir, PROVA_SEARCH_DEPTH);
-  return found;
-}
-
-const pacotesOf = (dir) => provaFoldersIn(dir).flatMap((provaFolder) => fs.readdirSync(provaFolder, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory())
-  .map((entry) => path.join(provaFolder, entry.name, PACOTE))
+const pacotesOf = (dir) => foldersNamedIn(dir, PROVA, PROVA_SEARCH_DEPTH).flatMap((provaFolder) => directoriesIn(provaFolder)
+  .map((folder) => path.join(folder, PACOTE))
   .filter((file) => fs.existsSync(file))
   .map((file) => ({ file, record: readJson(file) }))
   .filter(({ record }) => isPacote(record)));
