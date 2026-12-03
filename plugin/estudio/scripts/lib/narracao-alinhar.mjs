@@ -1,18 +1,14 @@
 import fs from 'node:fs';
-import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import {
   ERROR_RATE_LIMIT, alignmentOps, speechErrors, tokensOf,
 } from './alinhamento.mjs';
-import { transcriptProblem } from './ingest.mjs';
 import {
   NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_FALA, NARRACAO_MAPA,
 } from './layout.mjs';
 import { narracaoStage, scriptWordsOf, videoPath } from './narracao-estagio.mjs';
 import { roundMs } from './medidas.mjs';
-import {
-  WORDS_FILE, speechLanguageOf, transcribeEach,
-} from './referencia.mjs';
+import { heardWordsIn, speechLanguageOf, transcribeEach } from './referencia.mjs';
 import { nowOf, readJson } from './valores.mjs';
 
 const INSTRUMENT = 'faster-whisper';
@@ -123,23 +119,30 @@ export function alignStretches(scriptWords, heardByStretch, duration) {
 
 const heardFolderOf = (dir, { sha256 }, idioma) => videoPath(dir, `${NARRACAO_FALA}/${sha256}.${idioma}`);
 
-function wordsHeardBefore(folder) {
-  const words = readJson(path.join(folder, WORDS_FILE));
-  return transcriptProblem(words) === null ? words : null;
+function checkedWordsIn(folder) {
+  const { words, problem } = heardWordsIn(folder);
+  return problem === null ? words : null;
 }
 
 function hearStretches({ dir, stretches, python, modelos }) {
   const idioma = speechLanguageOf(dir);
   const folderOf = (stretch) => heardFolderOf(dir, stretch, idioma);
-  const unheard = new Map(stretches
-    .filter((stretch) => wordsHeardBefore(folderOf(stretch)) === null)
-    .map((stretch) => [folderOf(stretch), { video: videoPath(dir, stretch.arquivo), folder: folderOf(stretch) }]));
-  const hearing = unheard.size > 0 ? transcribeEach({ python, files: [...unheard.values()], modelos, idioma }) : {};
+  const wordsByFolder = new Map();
+  const unheard = new Map();
+  for (const stretch of stretches) {
+    const folder = folderOf(stretch);
+    const words = checkedWordsIn(folder);
+    if (words === null) unheard.set(folder, { video: videoPath(dir, stretch.arquivo), folder });
+    else wordsByFolder.set(folder, words);
+  }
+  const files = [...unheard.values()];
+  const hearing = files.length > 0 ? transcribeEach({ python, files, modelos, idioma }) : {};
   if (hearing.reason) return { reason: hearing.reason, message: hearing.message };
+  files.forEach(({ folder }, index) => wordsByFolder.set(folder, hearing.heard[index]));
   return {
     heardByStretch: stretches.map((stretch) => ({
       id: stretch.id,
-      words: wordsHeardBefore(folderOf(stretch)).map(({ w, s, e }) => ({ w, s: roundMs(s + stretch.inicio), e: roundMs(e + stretch.inicio) })),
+      words: wordsByFolder.get(folderOf(stretch)).map(({ w, s, e }) => ({ w, s: roundMs(s + stretch.inicio), e: roundMs(e + stretch.inicio) })),
     })),
     device: hearing.dispositivo ?? null,
   };

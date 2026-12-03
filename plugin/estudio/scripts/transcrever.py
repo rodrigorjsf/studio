@@ -132,10 +132,10 @@ def main() -> None:
     ap.add_argument("--idioma", default="pt")
     ap.add_argument("--kit", type=Path)
     ap.add_argument("--modelo", default=DEFAULT_MODEL)
-    ap.add_argument("--tambem", nargs=2, action="append", default=[], type=Path, metavar=("VIDEO", "SAIDA"),
+    ap.add_argument("--outro-video", nargs=2, action="append", default=[], type=Path, metavar=("VIDEO", "SAIDA"),
                     help="one more video heard by the same load of the model, with its own output folder and summary line")
     args = ap.parse_args()
-    jobs = [(args.video, args.saida), *map(tuple, args.tambem)]
+    jobs = [(args.video, args.saida), *map(tuple, args.outro_video)]
     for video, _ in jobs:
         if not video.is_file():
             ap.error(f"video not found: {video}")

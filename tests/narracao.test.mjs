@@ -7,7 +7,7 @@ import {
 } from './support/narrado.mjs';
 import { readWavFile, wavBytes } from './support/fake-voices.mjs';
 import {
-  NARRATED_WORDS, PROJETO, ROTEIRO, VIDEO, VOZ, bytesOf, hasShell, heardByStretch, heardWords, longSentence, narracaoFile, narrar, narrarTudo, pastaDoVideo, plannedStretches, speechStandIn, toneSamples, trechoName, unpunctuatedParagraph, videoNarrando,
+  NARRATED_WORDS, PROJETO, ROTEIRO, VIDEO, VOZ, bytesOf, hasShell, heardByStretch, heardWords, longSentence, narracaoFile, narrar, narrarTudo, pastaDoVideo, plannedStretches, roundMs, speechStandIn, toneSamples, trechoName, unpunctuatedParagraph, videoNarrando,
 } from './support/narracao.mjs';
 
 const needsShell = hasShell ? {} : { skip: 'needs /bin/sh to stand in for the computer\'s Python' };
@@ -439,7 +439,7 @@ test('a Narração whose voice starts after a short lead-in is locked with its f
   const dir = narracaoMontada();
   const leadIn = 0.3;
   const [first, ...others] = heardByStretch();
-  const afterLeadIn = first.map((word) => ({ ...word, s: Math.round((word.s + leadIn) * 1000) / 1000, e: Math.round((word.e + leadIn) * 1000) / 1000 }));
+  const afterLeadIn = first.map((word) => ({ ...word, s: roundMs(word.s + leadIn), e: roundMs(word.e + leadIn) }));
   alinhar(dir, [afterLeadIn, ...others]);
   assert.equal(run('aprovar-narracao', dir, PROJETO, VIDEO).out.approved, true);
   const timings = JSON.parse(fs.readFileSync(path.join(pastaDoVideo(dir), 'transcricao', 'palavras.json'), 'utf8'));

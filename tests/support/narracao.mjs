@@ -85,7 +85,7 @@ export function narrarTudo(dir, seconds = STRETCH_SECONDS) {
   seconds.forEach((length, index) => narrar(dir, index + 1, length, 300 + 100 * index));
 }
 
-const roundMs = (value) => Math.round(value * 1000) / 1000;
+export const roundMs = (value) => Math.round(value * 1000) / 1000;
 
 export function heardWords(words = NARRATED_WORDS, secondsPerWord = 0.2) {
   return words.map((w, index) => ({ w, s: roundMs(index * secondsPerWord), e: roundMs(index * secondsPerWord + 0.15) }));
@@ -136,7 +136,7 @@ case "$1" in
     hear "$1" "$2"
     shift 2
     while [ $# -gt 0 ]; do
-      if [ "$1" = "--tambem" ]; then
+      if [ "$1" = "--outro-video" ]; then
         heard="$heard $(basename "$2")"
         hear "$2" "$3"
         shift 3

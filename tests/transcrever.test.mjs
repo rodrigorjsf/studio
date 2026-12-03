@@ -16,6 +16,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { transcribe } from '../plugin/estudio/scripts/lib/referencia.mjs';
+import { PROJETO, VIDEO, narracaoFile, videoNarrando } from './support/narracao.mjs';
+import { cleanup, run, runWithEnv } from './support/narrado.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -64,6 +66,7 @@ before(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio transcrição '));
 });
 after(() => root && fs.rmSync(root, { recursive: true, force: true }));
+after(cleanup);
 
 test('the no-network guard catches a connection attempt', needsAnyPython, () => {
   const guard = networkGuard('guarda de rede');
@@ -182,7 +185,7 @@ test('on a computer with the card the speech model stays on cuda and no processo
   assert.deepEqual(engine.constructions().map(({ device }) => device), ['cuda']);
   assert.equal('cpu_threads' in engine.constructions()[0], false);
 });
-test('several files given with --tambem are heard by one load of the speech model, each into its own folder', needsAnyPython, () => {
+test('several files given with --outro-video are heard by one load of the speech model, each into its own folder', needsAnyPython, () => {
   const engine = speechEngineStandIn('motor para vários arquivos', { card: true, processors: 6 });
   const { models, clip, out } = preparedSpeechModel('modelo para vários arquivos');
   const second = path.join(root, 'modelo para vários arquivos', 'segunda fala.mp4');
@@ -193,7 +196,7 @@ test('several files given with --tambem are heard by one load of the speech mode
   const outThird = path.join(root, 'modelo para vários arquivos', 'saída da terceira');
 
   const r = spawnSync(anyPython, [
-    transcrever, clip, out, '--modelos', models, '--tambem', second, outSecond, '--tambem', third, outThird,
+    transcrever, clip, out, '--modelos', models, '--outro-video', second, outSecond, '--outro-video', third, outThird,
   ], { encoding: 'utf8', env: engine.env });
 
   assert.equal(r.status, 0, r.stderr);
@@ -209,13 +212,13 @@ test('several files given with --tambem are heard by one load of the speech mode
   assert.equal(summaries.at(-1).dispositivo, 'cuda');
 });
 
-test('a file given with --tambem that does not exist is a usage error before any model loads, and nothing is written', needsAnyPython, () => {
+test('a file given with --outro-video that does not exist is a usage error before any model loads, and nothing is written', needsAnyPython, () => {
   const engine = speechEngineStandIn('motor com arquivo faltando', { card: true, processors: 6 });
   const { models, clip, out } = preparedSpeechModel('modelo com arquivo faltando');
   const outMissing = path.join(root, 'modelo com arquivo faltando', 'saída do que falta');
 
   const r = spawnSync(anyPython, [
-    transcrever, clip, out, '--modelos', models, '--tambem', path.join(root, 'não existe.mp4'), outMissing,
+    transcrever, clip, out, '--modelos', models, '--outro-video', path.join(root, 'não existe.mp4'), outMissing,
   ], { encoding: 'utf8', env: engine.env });
 
   assert.equal(r.status, 2);
@@ -288,17 +291,35 @@ const TAKE_TO_TAKE_SECONDS = 0.01;
 const uv = process.env.ESTUDIO_DADOS ? path.join(process.env.ESTUDIO_DADOS, 'runtime', 'uv', 'uv') : null;
 const needsSpikeSynthesizer = ready && uv && fs.existsSync(uv) ? {} : { skip: 'set ESTUDIO_DADOS and ESTUDIO_MODELOS to a prepared test environment (its uv fetches the spike\'s synthesizer)' };
 
-for (const { voice, median, p90 } of spikeVoices) {
-  test(`on the processor, spike #58's reading by ${voice} keeps its word start errors within the spike's bounds`, needsSpikeSynthesizer, (t) => {
+const spikeTakes = new Map();
+
+function spikeTake(voice) {
+  if (!spikeTakes.has(voice)) {
     const take = path.join(root, `${voice}.mp3`);
     const boundaries = path.join(root, `${voice}.boundaries.json`);
     const synthesized = spawnSync(uv, [
       'run', '--quiet', '--no-project', '--python', tools.python, '--with', 'edge-tts',
       'python', path.join(spikeFolder, 'edge_gen.py'), voice, path.join(spikeFolder, 'roteiro.txt'), take, boundaries,
     ], { encoding: 'utf8', timeout: 300000 });
-    if (synthesized.status !== 0) return t.skip(`the spike's synthesizer is out of reach: ${synthesized.stderr.trim().split('\n').at(-1)}`);
+    spikeTakes.set(voice, synthesized.status === 0 ? { take, boundaries } : { unreachable: synthesized.stderr.trim().split('\n').at(-1) });
+  }
+  return spikeTakes.get(voice);
+}
+
+function startErrors(wordsFile, boundaries) {
+  const scored = spawnSync(tools.python, [
+    path.join(spikeFolder, 'analyse.py'), path.join(spikeFolder, 'roteiro.txt'), wordsFile, '--ref', boundaries,
+  ], { encoding: 'utf8' });
+  assert.equal(scored.status, 0, scored.stderr);
+  return JSON.parse(scored.stdout);
+}
+
+for (const { voice, median, p90 } of spikeVoices) {
+  test(`on the processor, spike #58's reading by ${voice} keeps its word start errors within the spike's bounds`, needsSpikeSynthesizer, (t) => {
+    const reading = spikeTake(voice);
+    if (reading.unreachable) return t.skip(`the spike's synthesizer is out of reach: ${reading.unreachable}`);
     const out = path.join(root, `${voice} na CPU`);
-    const heard = spawnSync(tools.python, [transcrever, take, out, '--modelos', process.env.ESTUDIO_MODELOS], {
+    const heard = spawnSync(tools.python, [transcrever, reading.take, out, '--modelos', process.env.ESTUDIO_MODELOS], {
       encoding: 'utf8', timeout: 600000, env: { ...process.env, CUDA_VISIBLE_DEVICES: '-1' },
     });
     assert.equal(heard.status, 0, heard.stderr);
@@ -306,11 +327,54 @@ for (const { voice, median, p90 } of spikeVoices) {
     assert.equal(summary.dispositivo, 'cpu');
     assert.ok(Number.isInteger(summary.threads) && summary.threads >= 4, `threads (got ${summary.threads})`);
 
-    const scored = spawnSync(tools.python, [
-      path.join(spikeFolder, 'analyse.py'), path.join(spikeFolder, 'roteiro.txt'), path.join(out, 'palavras.json'), '--ref', boundaries,
+    const errors = startErrors(path.join(out, 'palavras.json'), reading.boundaries);
+    assert.ok(errors.median_s <= median + TAKE_TO_TAKE_SECONDS, `median start error ${errors.median_s} s against the spike's ${median} s`);
+    assert.ok(errors.p90_s <= p90 + TAKE_TO_TAKE_SECONDS, `p90 start error ${errors.p90_s} s against the spike's ${p90} s`);
+  });
+}
+
+const wordsIn = (text) => text.split(/\s+/).filter((part) => /[\p{L}\p{N}]/u.test(part)).length;
+
+function cutIntoStretches({ take, boundaries }, stretches, dir) {
+  const spoken = JSON.parse(fs.readFileSync(boundaries, 'utf8'));
+  const lastWordOfStretch = [];
+  let counted = 0;
+  let target = 0;
+  for (const { texto } of stretches.slice(0, -1)) {
+    target += wordsIn(texto);
+    const last = spoken.findIndex(({ w }) => { counted += wordsIn(w); return counted >= target; });
+    assert.equal(counted, target, `the synthesizer's words line up with the planned stretches at ${target} words`);
+    lastWordOfStretch.push(last);
+  }
+  const starts = [0, ...lastWordOfStretch.map((last) => (spoken[last].e + spoken[last + 1].s) / 2)];
+  stretches.forEach((_, index) => {
+    const range = index + 1 < starts.length ? ['-ss', String(starts[index]), '-to', String(starts[index + 1])] : ['-ss', String(starts[index])];
+    const cut = spawnSync(tools.ffmpeg, [
+      '-hide_banner', '-loglevel', 'error', '-y', '-i', take, ...range, '-ar', '24000', '-ac', '1', '-sample_fmt', 's16',
+      narracaoFile(dir, `trecho-${String(index + 1).padStart(3, '0')}.wav`),
     ], { encoding: 'utf8' });
-    assert.equal(scored.status, 0, scored.stderr);
-    const errors = JSON.parse(scored.stdout);
+    assert.equal(cut.status, 0, cut.stderr);
+  });
+}
+
+for (const { voice, median, p90 } of spikeVoices) {
+  test(`spike #58's reading by ${voice}, cut into the stretches the studio plans and aligned stretch by stretch, keeps its word start errors within the spike's bounds`, needsSpikeSynthesizer, (t) => {
+    const reading = spikeTake(voice);
+    if (reading.unreachable) return t.skip(`the spike's synthesizer is out of reach: ${reading.unreachable}`);
+    const dir = videoNarrando({ roteiro: `# Pompeia\n\n${fs.readFileSync(path.join(spikeFolder, 'roteiro.txt'), 'utf8').trim()}\n` });
+    const { trechos: stretches } = run('narracao', dir, PROJETO, VIDEO).out;
+    assert.ok(stretches.length >= 2, 'the script is long enough to be planned as several stretches');
+    cutIntoStretches(reading, stretches, dir);
+    assert.equal(run('montar-narracao', dir, PROJETO, VIDEO).out.assembled, true);
+
+    const aligned = runWithEnv({}, 'alinhar-narracao', dir, PROJETO, VIDEO, tools.python, process.env.ESTUDIO_MODELOS);
+
+    assert.equal(aligned.out.aligned, true);
+    assert.equal(aligned.out.pronto, true);
+    const { palavras } = JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8'));
+    const timed = path.join(root, `${voice} alinhada por trecho.json`);
+    fs.writeFileSync(timed, JSON.stringify(palavras.filter(({ estimada }) => !estimada)));
+    const errors = startErrors(timed, reading.boundaries);
     assert.ok(errors.median_s <= median + TAKE_TO_TAKE_SECONDS, `median start error ${errors.median_s} s against the spike's ${median} s`);
     assert.ok(errors.p90_s <= p90 + TAKE_TO_TAKE_SECONDS, `p90 start error ${errors.p90_s} s against the spike's ${p90} s`);
   });
