@@ -116,7 +116,7 @@ const COMMANDS = {
   aceleracao: { run: (folder) => remotionAcceleration(folder), args: [] },
   'comandos-de-render': { run: comandosDeRender, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'registrar-render': { run: registrarRender, args: ['"<projeto>"', '"<vídeo>"', '"<versão>"', '"<composição>"'] },
-  'partes-do-render': { run: partesDoRender, args: ['"<projeto>"', '"<vídeo>"'], optional: ["'<json>'"] },
+  'partes-do-render': { run: partesDoRender, args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'], optional: ["'<json>'"] },
   'juntar-render': { run: juntarRender, args: ['"<projeto>"', '"<vídeo>"', '"<destino>"', '"<ffmpeg>"', '"<ffprobe>"'] },
   'aprovar-creditos': { run: aprovarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'gastar-creditos': { run: gastarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },

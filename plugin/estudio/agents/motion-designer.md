@@ -86,10 +86,10 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 - The Kit's `movimento.transicao` sets the cut: `fusão` dissolves each shot into the next over `movimento.entradaMs`; anything else cuts.
 - A change to this file makes rendered parts stale: plan the chunks again.
 
-1. Plan the chunks. It refuses when a shot has no file or no record in the Registro de licenças, or when the audio is not mixed: report `reason` and `cenas` word for word.
+1. Plan the chunks. It refuses when a shot has no file or no record in the Registro de licenças, or when the audio is not mixed: report `reason` and `cenas` word for word (`no-ffmpeg` and `render-copy-failed`, with its `ativo` and `message`, the same way). It also makes, once per file, a render copy of each photo that is more than about twice the frame on its long side (`fotos` in its answer lists them, under the Vídeo's `construcao/fotos/`), and the commands you ask for next draw those copies instead of the photos: the photo files and their Registro de licenças entries stay as they are. A photo replaced after the plan makes it `stale-partes`: plan again.
 
    ```bash
-   "<node>" "<plugin>/scripts/estudio.mjs" partes-do-render "<estudio>" "<projeto>" "<nome do vídeo>"
+   "<node>" "<plugin>/scripts/estudio.mjs" partes-do-render "<estudio>" "<projeto>" "<nome do vídeo>" "<ffmpeg>" "<ffprobe>"
    ```
 
 2. Ask for the parts of that plan and run each `comando` of `partes`, one after the other (each is muted and in its frame range):

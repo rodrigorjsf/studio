@@ -163,7 +163,7 @@ const propsOf = (projeto, video) => `--props='${JSON.stringify({ projeto, video,
 const askNarrado = (dir, request, video = LONGO) => comandos(dir, request, { projeto: CANAL, video });
 const acceleratedBy = (dir) => run('aceleracao', dir).out.flag;
 const mix = (dir, video) => run('mixar-audio', dir, CANAL, video, tools.ffmpeg, tools.ffprobe).out;
-const planParts = (dir, video, quadrosPorParte) => run('partes-do-render', dir, CANAL, video, JSON.stringify({ quadrosPorParte })).out;
+const planParts = (dir, video, quadrosPorParte) => run('partes-do-render', dir, CANAL, video, tools.ffmpeg, tools.ffprobe, JSON.stringify({ quadrosPorParte })).out;
 
 test('a long Narrado Vídeo answers one muted render per part of its part plan, in its frame range, with the same flags', needsFfmpeg, () => {
   const { dir, video } = fourSecondVideo();

@@ -5,7 +5,7 @@ import { remotionAcceleration } from './codificador.mjs';
 import { approvalOutcome } from './fingerprint.mjs';
 import { FORMATOS, kitOfVideo } from './kit.mjs';
 import {
-  COMPOSITION_ID, ENTREGA, matches, renderFileOf, REVISAO, VERSION_NAME,
+  COMPOSITION_ID, ENTREGA, matches, PROPS_DO_RENDER, renderFileOf, REVISAO, VERSION_NAME,
 } from './layout.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
@@ -34,6 +34,8 @@ function processorsOf(environment) {
 const doubleQuoted = (text) => `"${text.replace(/[\\"$`]/g, '\\$&')}"`;
 const singleQuoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;
 const propsFlag = (props) => `--props=${singleQuoted(JSON.stringify(props))}`;
+const propsFileFlag = (dir) => `--props=${doubleQuoted(videoPath(dir, PROPS_DO_RENDER))}`;
+const drawsCopies = (plan) => (plan?.fotos?.length ?? 0) > 0;
 
 function remotionCommand(estudio, verb, composition, output, flags) {
   return [
@@ -82,11 +84,12 @@ const renderFlagsOf = (folder, environment) => {
   return { aceleracao, concorrencia, flags: [BUNDLER, aceleracao.flag, VIDEO_BITRATE, `--concurrency=${concorrencia}`] };
 };
 
-function stillCommands({ folder, dir, projeto, video, narrado, composition }, stills) {
+function stillCommands({ folder, dir, projeto, video, narrado, composition }, stills, plan) {
   const baseProps = narrado ? { projeto, video, formato: null } : {};
   return stills.map((still) => {
     const props = { ...baseProps, ...still.props };
-    const propsFlags = Object.keys(props).length > 0 ? [propsFlag(props)] : [];
+    const fromCopies = narrado && !still.props && drawsCopies(plan) && (still.composicao ?? composition) === plan.composicao;
+    const propsFlags = fromCopies || Object.keys(props).length > 0 ? [fromCopies ? propsFileFlag(dir) : propsFlag(props)] : [];
     return {
       arquivo: still.arquivo,
       comando: remotionCommand(folder, 'still', still.composicao ?? composition, videoPath(dir, still.arquivo), [...propsFlags, `--frame=${still.quadro}`, BUNDLER]),
@@ -99,7 +102,7 @@ function partCommands({ folder, dir, projeto, video }, plan, flags) {
     n,
     arquivo,
     comando: remotionCommand(folder, 'render', plan.composicao, videoPath(dir, arquivo), [
-      propsFlag({ projeto, video, formato: null }), '--muted', `--frames=${de}-${ate}`, '--codec=h264', ...flags,
+      drawsCopies(plan) ? propsFileFlag(dir) : propsFlag({ projeto, video, formato: null }), '--muted', `--frames=${de}-${ate}`, '--codec=h264', ...flags,
     ]),
   }));
 }
@@ -172,9 +175,9 @@ export function comandosDeRender(folder, projetoNome, videoNome, requestText, { 
   const rendersVideo = wantsDelivery || request.partes;
   const { flags, ...flagAnswer } = rendersVideo ? renderFlagsOf(folder, environment) : { flags: [] };
   Object.assign(answer, flagAnswer);
-  if (request.quadros) answer.quadros = stillCommands(context, request.quadros);
+  const { plan, reason } = narrado && (request.partes || request.quadros) ? currentPartsPlan(dir) : {};
+  if (request.quadros) answer.quadros = stillCommands(context, request.quadros, plan);
   if (request.partes) {
-    const { plan, reason } = currentPartsPlan(dir);
     if (reason) return refuse(reason);
     answer.partes = partCommands(context, plan, flags);
   }

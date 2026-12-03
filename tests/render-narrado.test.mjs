@@ -39,7 +39,7 @@ function fixture(options = {}) {
 }
 
 const mix = (dir) => run('mixar-audio', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe).out;
-const plan = (dir, quadrosPorParte = PART_FRAMES) => run('partes-do-render', dir, PROJETO, VIDEO, JSON.stringify({ quadrosPorParte })).out;
+const plan = (dir, quadrosPorParte = PART_FRAMES) => run('partes-do-render', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe, JSON.stringify({ quadrosPorParte })).out;
 const join = (dir, destino = DESTINO) => run('juntar-render', dir, PROJETO, VIDEO, destino, tools.ffmpeg, tools.ffprobe).out;
 const inVideo = (video, relative) => path.join(video, ...relative.split('/'));
 
@@ -219,7 +219,7 @@ test('a whole Narrado build, cards and photos rendered in one chunk, passes the 
     duracao: 8, cenas, assets: { 'foto.png': 'textured' }, kit: { ...QUIET_KIT, canal: { template: { planosPorMinuto: 15, loudnessLufs: -16 } } },
   });
   assert.equal(mix(dir).mixed, true);
-  const planned = run('partes-do-render', dir, PROJETO, VIDEO).out;
+  const planned = run('partes-do-render', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe).out;
   assert.equal(planned.planned, true, JSON.stringify(planned));
   assert.equal(planned.partes.length, 1);
   await Promise.all(askRenderCommands(dir, PROJETO, VIDEO, { partes: true }).partes.map(runAnswered));
@@ -233,7 +233,7 @@ test('a whole Narrado build, cards and photos rendered in one chunk, passes the 
 test('a chunk size that is not a whole number above 0, or another input, is refused before anything is planned', needsFfmpeg, () => {
   const prepared = fixture();
   mix(prepared.dir);
-  const refused = (input) => run('partes-do-render', prepared.dir, PROJETO, VIDEO, input).out;
+  const refused = (input) => run('partes-do-render', prepared.dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe, input).out;
   assert.deepEqual([refused('{"quadrosPorParte": 0}').reason, refused('{"quadrosPorParte": 0}').message], ['invalid-request', 'quadrosPorParte must be a whole number above 0']);
   assert.equal(refused('{"quadrosPorParte": 1.5}').reason, 'invalid-request');
   assert.equal(refused('{"partes": 2}').message, 'partes is not an input of the plan (quadrosPorParte)');
