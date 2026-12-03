@@ -6,7 +6,7 @@ import path from 'node:path';
 import { askRenderCommands, runAnswered } from './support/comandos.mjs';
 import { cleanup, run } from './support/narrado.mjs';
 import { PROJETO, VIDEO } from './support/construcao.mjs';
-import { standInFfmpeg } from './support/remotion-stand-in.mjs';
+import { needsShebangScripts } from './support/remotion-stand-in.mjs';
 import {
   SHOT_SECONDS, photoShot, planParts, shortWithPhoto, videoWithPhotos,
 } from './support/fotos.mjs';
@@ -19,7 +19,7 @@ import { repoRoot } from './support/narrado.mjs';
 after(cleanup);
 
 const COPY_NAME = /^construcao\/fotos\/[0-9a-f]{16}-(\d+)x(\d+)\.(jpg|png)$/;
-const needsStandIn = standInFfmpeg.skip ? standInFfmpeg : needsFfmpeg;
+const needsStandIn = needsShebangScripts.skip ? needsShebangScripts : needsFfmpeg;
 const SHOT_FRAMES = SHOT_SECONDS * 30;
 const PROPS_FLAG = /--props=(?:"([^"]+)"|'([^']+)')/;
 const inVideo = (video, relative) => path.join(video, ...relative.split('/'));

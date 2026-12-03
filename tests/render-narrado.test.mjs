@@ -6,10 +6,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { cleanup, keepForCleanup, run } from './support/narrado.mjs';
 import { askRenderCommands, runAnswered } from './support/comandos.mjs';
+import { loggingFfmpeg } from './support/ffmpeg-log.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
 import { toneSamples } from './support/narracao.mjs';
 import {
-  failingFfmpegScript, ffmpeg, loggingFfmpegScript, needsFfmpeg, needsRender, streamsOf, tools,
+  failingFfmpegScript, ffmpeg, needsFfmpeg, needsRender, streamsOf, tools,
 } from './support/tools.mjs';
 
 after(cleanup);
@@ -45,16 +46,18 @@ const joinWith = (ffmpegProgram, dir, destino = DESTINO) => run('juntar-render',
 const join = (dir, destino = DESTINO) => joinWith(tools.ffmpeg, dir, destino);
 const inVideo = (video, relative) => path.join(video, ...relative.split('/'));
 
-function ffmpegStandIn(scriptFor) {
-  const folder = keepForCleanup(fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio ffmpeg ')));
-  const log = path.join(folder, 'chamadas.log');
-  const program = path.join(folder, 'ffmpeg');
-  fs.writeFileSync(program, scriptFor(log), { mode: 0o755 });
-  const joinCalls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : []).filter((call) => !call.includes('-version'));
-  return { program, joinCalls };
+const standInFolder = () => keepForCleanup(fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio ffmpeg ')));
+
+function joinLoggingFfmpeg() {
+  const stand = loggingFfmpeg(standInFolder());
+  return { program: stand.program, joinCalls: () => stand.calls().filter((call) => !call.includes('-version')) };
 }
 
-const loggingFfmpeg = () => ffmpegStandIn(loggingFfmpegScript);
+function failingFfmpeg(message) {
+  const program = path.join(standInFolder(), 'ffmpeg');
+  fs.writeFileSync(program, failingFfmpegScript(message), { mode: 0o755 });
+  return program;
+}
 
 const filesUnder = (folder) => fs.readdirSync(folder, { recursive: true })
   .filter((entry) => fs.statSync(path.join(folder, entry)).isFile())
@@ -152,7 +155,7 @@ test('the chunks and the mixed audio are joined by one ffmpeg command that write
   const prepared = readyToRender();
   fakeParts(prepared);
   const filesBefore = filesUnder(prepared.video);
-  const stand = loggingFfmpeg();
+  const stand = joinLoggingFfmpeg();
   const out = joinWith(stand.program, prepared.dir);
   assert.equal(out.joined, true, JSON.stringify(out));
   const file = inVideo(prepared.video, DESTINO);
@@ -166,14 +169,14 @@ test('the chunks and the mixed audio are joined by one ffmpeg command that write
 test('a chunk with sound or in another format is refused before ffmpeg is asked to join anything', needsFfmpeg, () => {
   const loud = readyToRender();
   fakeParts(loud, { withSound: true });
-  const loudStand = loggingFfmpeg();
+  const loudStand = joinLoggingFfmpeg();
   assert.equal(joinWith(loudStand.program, loud.dir).reason, 'part-has-audio');
   assert.deepEqual(loudStand.joinCalls(), []);
 
   const slow = readyToRender();
   fakeParts(slow);
   fakePart(inVideo(slow.video, slow.planned.partes[1].arquivo), { rate: 24 });
-  const slowStand = loggingFfmpeg();
+  const slowStand = joinLoggingFfmpeg();
   assert.equal(joinWith(slowStand.program, slow.dir).reason, 'part-format-differs');
   assert.deepEqual(slowStand.joinCalls(), []);
   assert.equal(fs.existsSync(inVideo(slow.video, DESTINO)), false);
@@ -183,8 +186,7 @@ test('an ffmpeg that fails while joining leaves no joined file and no scratch fi
   const prepared = readyToRender();
   fakeParts(prepared);
   const filesBefore = filesUnder(prepared.video);
-  const failing = ffmpegStandIn(() => failingFfmpegScript('no space left'));
-  const out = joinWith(failing.program, prepared.dir);
+  const out = joinWith(failingFfmpeg('no space left'), prepared.dir);
   assert.deepEqual([out.joined, out.reason, out.message], [false, 'join-failed', 'no space left']);
   assert.deepEqual(filesUnder(prepared.video), filesBefore);
 });

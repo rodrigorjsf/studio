@@ -10,7 +10,7 @@ import { tools, needsFfmpeg, streamsOf } from './support/tools.mjs';
 const tempRoots = [];
 after(() => tempRoots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 
-function standInFfmpeg({ lists, opens }) {
+function needsShebangScripts({ lists, opens }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio codificador '));
   tempRoots.push(root);
   const log = path.join(root, 'chamadas.log');
@@ -29,19 +29,19 @@ esac
 const X264 = ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18'];
 
 test('an ffmpeg without NVENC encodes with libx264 at the quality the studio always used, and is never asked to open a graphics card', () => {
-  const ffmpeg = standInFfmpeg({ lists: false, opens: false });
+  const ffmpeg = needsShebangScripts({ lists: false, opens: false });
   assert.deepEqual(h264Encoder(ffmpeg.program), { codificador: 'libx264', args: X264 });
   assert.equal(ffmpeg.calls().some((call) => call.includes('h264_nvenc')), false);
 });
 
 test('an ffmpeg that lists NVENC but finds no NVIDIA device to open falls back to libx264', () => {
-  const ffmpeg = standInFfmpeg({ lists: true, opens: false });
+  const ffmpeg = needsShebangScripts({ lists: true, opens: false });
   assert.deepEqual(h264Encoder(ffmpeg.program), { codificador: 'libx264', args: X264 });
   assert.equal(ffmpeg.calls().filter((call) => call.includes('h264_nvenc')).length, 1);
 });
 
 test('an ffmpeg that opens an NVIDIA device encodes with NVENC at constant quality, and the probe runs once per ffmpeg', () => {
-  const ffmpeg = standInFfmpeg({ lists: true, opens: true });
+  const ffmpeg = needsShebangScripts({ lists: true, opens: true });
   const first = h264Encoder(ffmpeg.program);
   assert.equal(first.codificador, 'h264_nvenc');
   assert.deepEqual(first.args, ['-c:v', 'h264_nvenc', '-preset', 'p5', '-tune', 'hq', '-rc', 'vbr', '-cq', '19', '-b:v', '0']);

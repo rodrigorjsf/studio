@@ -7,7 +7,7 @@ import {
 } from './support/narrado.mjs';
 import { PROJETO as CANAL, VIDEO as LONGO, videoComRender, videoPlanejando } from './support/construcao.mjs';
 import { SHORT, curtoEmConstrucao } from './support/curto.mjs';
-import { installRemotionCliStandIn, installRemotionStandIn, standInFfmpeg } from './support/remotion-stand-in.mjs';
+import { installRemotionCliStandIn, installRemotionStandIn, needsShebangScripts } from './support/remotion-stand-in.mjs';
 import { needsFfmpeg, tools } from './support/tools.mjs';
 
 after(cleanup);
@@ -33,7 +33,7 @@ function comandos(dir, request, { processadores = '12', projeto = PROJETO, video
 const renderCommand = (dir, composition, output, ...flags) => `cd "${dir}" && "${process.execPath}" ${REMOTION} render src/index.ts ${composition} "${output}" ${flags.join(' ')}`;
 const registrarRender = (dir, versao) => `"${process.execPath}" "${cli}" registrar-render "${dir}" "${PROJETO}" "${VIDEO}" "${versao}" "${COMPOSICAO}"`;
 
-test('the full render of a Gravado version carries the encoder this computer opens, the bitrate and the concurrency of its processor', standInFfmpeg, () => {
+test('the full render of a Gravado version carries the encoder this computer opens, the bitrate and the concurrency of its processor', needsShebangScripts, () => {
   const { dir, video } = gravadoComRemotion({ behaviour: 'opens' });
   const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' });
   assert.equal(answer.answered, true, JSON.stringify(answer));
@@ -44,7 +44,7 @@ test('the full render of a Gravado version carries the encoder this computer ope
   });
 });
 
-test('on a computer where NVENC does not open, every render command says the hardware acceleration is disabled', standInFfmpeg, () => {
+test('on a computer where NVENC does not open, every render command says the hardware acceleration is disabled', needsShebangScripts, () => {
   const { dir, video } = gravadoComRemotion({ behaviour: 'fails' });
   const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' });
   assert.equal(answer.aceleracao.flag, '--hardware-acceleration=disable');
@@ -53,7 +53,7 @@ test('on a computer where NVENC does not open, every render command says the har
 });
 
 for (const [processors, concurrency] of [['2', 2], ['4', 2], ['12', 3], ['32', 4]]) {
-  test(`a computer with ${processors} logical processors renders with --concurrency=${concurrency}`, standInFfmpeg, () => {
+  test(`a computer with ${processors} logical processors renders with --concurrency=${concurrency}`, needsShebangScripts, () => {
     const { dir } = gravadoComRemotion();
     const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processadores: processors });
     assert.equal(answer.concorrencia, concurrency);
@@ -61,7 +61,7 @@ for (const [processors, concurrency] of [['2', 2], ['4', 2], ['12', 3], ['32', 4
   });
 }
 
-test('without a processor count of its own, the concurrency stays within the rule\'s bounds for this computer', standInFfmpeg, () => {
+test('without a processor count of its own, the concurrency stays within the rule\'s bounds for this computer', needsShebangScripts, () => {
   const { dir } = gravadoComRemotion();
   const answer = run('comandos-de-render', dir, PROJETO, VIDEO, JSON.stringify({ composicao: COMPOSICAO, versao: 'v01' })).out;
   assert.ok([2, 3, 4].includes(answer.concorrencia), JSON.stringify(answer));
@@ -69,7 +69,7 @@ test('without a processor count of its own, the concurrency stays within the rul
 
 const FORMATS_OF_THE_KIT = { entregaveis: { formatos: ['9:16', '16:9', '1:1'], overlays: true } };
 
-test('the Entrega answers one render per Formato the Kit lists, each with the same flags, and the overlay the Kit asks for', standInFfmpeg, () => {
+test('the Entrega answers one render per Formato the Kit lists, each with the same flags, and the overlay the Kit asks for', needsShebangScripts, () => {
   const { dir, video } = gravadoComRemotion({ kit: FORMATS_OF_THE_KIT });
   const answer = comandos(dir, { composicao: COMPOSICAO, entrega: true });
   const flags = ['--rspack', '--hardware-acceleration=if-possible', '--video-bitrate=8M', '--concurrency=3'];
@@ -85,21 +85,21 @@ test('the Entrega answers one render per Formato the Kit lists, each with the sa
   });
 });
 
-test('a Kit that lists only its own Formato and no overlay answers one render and no overlay', standInFfmpeg, () => {
+test('a Kit that lists only its own Formato and no overlay answers one render and no overlay', needsShebangScripts, () => {
   const { dir } = gravadoComRemotion();
   const answer = comandos(dir, { composicao: COMPOSICAO, entrega: true });
   assert.deepEqual(answer.entrega.map(({ formato }) => formato), ['9:16']);
   assert.equal('sobreposicao' in answer, false);
 });
 
-test('a Formato or an overlay she asked for this Vídeo only is added to what the Kit lists', standInFfmpeg, () => {
+test('a Formato or an overlay she asked for this Vídeo only is added to what the Kit lists', needsShebangScripts, () => {
   const { dir } = gravadoComRemotion();
   const answer = comandos(dir, { composicao: COMPOSICAO, entrega: { formatos: ['16:9'], sobreposicao: true } });
   assert.deepEqual(answer.entrega.map(({ formato }) => formato), ['9:16', '16:9']);
   assert.equal(answer.sobreposicao.arquivo, 'entrega/Dica rápida sobreposição.mov');
 });
 
-test('a still of a Gravado composition is answered with its frame and the bundler, and none of the render flags', standInFfmpeg, () => {
+test('a still of a Gravado composition is answered with its frame and the bundler, and none of the render flags', needsShebangScripts, () => {
   const { dir, video } = gravadoComRemotion();
   const answer = comandos(dir, { composicao: COMPOSICAO, quadros: [{ arquivo: 'revisao/v01/01-abertura.png', quadro: 45 }] });
   assert.deepEqual(answer.quadros, [{
@@ -109,7 +109,7 @@ test('a still of a Gravado composition is answered with its frame and the bundle
   assert.equal('aceleracao' in answer, false);
 });
 
-test('a style frame names its own composition and carries its props, an apostrophe in them included', standInFfmpeg, () => {
+test('a style frame names its own composition and carries its props, an apostrophe in them included', needsShebangScripts, () => {
   const { dir, video } = gravadoComRemotion();
   const props = { projeto: PROJETO, video: VIDEO, formato: null, titulo: "O que ninguém te diz d'água" };
   const answer = comandos(dir, { quadros: [{ arquivo: 'quadros/A.png', quadro: 24, composicao: 'QuadroDeEstilo', props }] });
@@ -122,7 +122,7 @@ for (const [label, request, reason] of [
   ['a still without any composition', { quadros: [{ arquivo: 'revisao/v01/a.png', quadro: 1 }] }, 'needs-composicao'],
   ['the parts of a long render', { partes: true }, 'gravado-has-no-parts'],
 ]) {
-  test(`${label} of a Gravado Vídeo is refused as ${reason}`, standInFfmpeg, () => {
+  test(`${label} of a Gravado Vídeo is refused as ${reason}`, needsShebangScripts, () => {
     const { dir } = gravadoComRemotion();
     const answer = comandos(dir, request);
     assert.deepEqual([answer.answered, answer.reason], [false, reason]);
@@ -152,7 +152,7 @@ for (const [label, request] of [
   ['a frame that is not a whole number', { composicao: COMPOSICAO, quadros: [{ arquivo: 'revisao/v01/a.png', quadro: 1.5 }] }],
   ['a Formato the Kit does not know', { composicao: COMPOSICAO, entrega: { formatos: ['4:3'] } }],
 ]) {
-  test(`a request with ${label} is refused as invalid-request`, standInFfmpeg, () => {
+  test(`a request with ${label} is refused as invalid-request`, needsShebangScripts, () => {
     const { dir } = gravadoComRemotion();
     const answer = comandos(dir, request);
     assert.deepEqual([answer.answered, answer.reason], [false, 'invalid-request']);
@@ -160,7 +160,7 @@ for (const [label, request] of [
   });
 }
 
-test('a Vídeo the Projeto does not have is refused as unknown-video', standInFfmpeg, () => {
+test('a Vídeo the Projeto does not have is refused as unknown-video', needsShebangScripts, () => {
   const { dir } = gravadoComRemotion();
   const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { video: 'Outro vídeo' });
   assert.deepEqual([answer.answered, answer.reason], [false, 'unknown-video']);

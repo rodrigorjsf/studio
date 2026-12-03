@@ -9,7 +9,7 @@ import {
 import { sha256Of } from '../plugin/estudio/mcp/file-hash.mjs';
 import { askRenderCommands, runAnswered } from './support/comandos.mjs';
 import { writeFile } from './support/folha.mjs';
-import { installRemotionStandIn, standInFfmpeg } from './support/remotion-stand-in.mjs';
+import { installRemotionStandIn, needsShebangScripts } from './support/remotion-stand-in.mjs';
 import { ffmpeg, needsFfmpeg, tools } from './support/tools.mjs';
 
 after(cleanup);
@@ -21,7 +21,7 @@ const COMPOSICAO = 'minha-empresa-dica-rapida';
 const OUTRA_COMPOSICAO = 'outro-video';
 const VERSION_RENDER = `revisao/v01/${VIDEO} 9x16.mp4`;
 const ENTREGA_RENDER = `entrega/${VIDEO} 9x16.mp4`;
-const withMedia = { ...standInFfmpeg, ...needsFfmpeg };
+const withMedia = { ...needsShebangScripts, ...needsFfmpeg };
 
 const bytesOf = (name) => Buffer.from(`bytes of ${name}`);
 
@@ -133,7 +133,7 @@ test('a copy that differs by one byte from the version is not delivered until it
   assert.deepEqual([refused.delivered, refused.reason], [false, 'no-prova']);
 });
 
-test('approving with small changes renders the Entrega again, and says why', standInFfmpeg, () => {
+test('approving with small changes renders the Entrega again, and says why', needsShebangScripts, () => {
   const { dir } = gravadoComVersao({ decisao: { decisao: 'aprovar-com-ajustes', notas: ['Trocar "vc" por "você" na legenda'] } });
   const entry = kitFormatEntry(dir);
   assert.equal(isCopy(entry), false);
@@ -141,14 +141,14 @@ test('approving with small changes renders the Entrega again, and says why', sta
   assert.match(entry.comando, / render src\/index\.ts minha-empresa-dica-rapida /);
 });
 
-test('a version she has not decided on yet, or sent back for changes, is answered as a render with no reason', standInFfmpeg, () => {
+test('a version she has not decided on yet, or sent back for changes, is answered as a render with no reason', needsShebangScripts, () => {
   const pending = gravadoComVersao({ decide: false });
   assert.deepEqual(Object.keys(kitFormatEntry(pending.dir)), ['formato', 'arquivo', 'comando']);
   const sentBack = gravadoComVersao({ decisao: { decisao: 'pedir-mudancas', notas: ['Legenda maior'] } });
   assert.deepEqual(Object.keys(kitFormatEntry(sentBack.dir)), ['formato', 'arquivo', 'comando']);
 });
 
-test('a Vídeo with no approved version is answered with the render it always had', standInFfmpeg, () => {
+test('a Vídeo with no approved version is answered with the render it always had', needsShebangScripts, () => {
   const dir = estudio();
   installRemotionStandIn(dir);
   gravadoAprovado(dir, PROJETO);
@@ -160,7 +160,7 @@ test('a Vídeo with no approved version is answered with the render it always ha
 
 const SECOND_FORMAT_AND_OVERLAY = { entregaveis: { formatos: ['9:16', '16:9'], overlays: true } };
 
-test('the other Formatos and the overlay are rendered as today beside the copy', standInFfmpeg, () => {
+test('the other Formatos and the overlay are rendered as today beside the copy', needsShebangScripts, () => {
   const { dir } = gravadoComVersao();
   assert.equal(run('editar-kit', dir, PROJETO, JSON.stringify(SECOND_FORMAT_AND_OVERLAY)).out.edited, true);
   assert.equal(run('atualizar-kit-video', dir, PROJETO, VIDEO).out.updated, true);
@@ -170,7 +170,7 @@ test('the other Formatos and the overlay are rendered as today beside the copy',
   assert.equal(answer.sobreposicao.comando.includes(' render src/index.ts '), true);
 });
 
-test('a Kit change her Vídeo does not follow leaves the copy; the Vídeo following the new Kit renders again', standInFfmpeg, () => {
+test('a Kit change her Vídeo does not follow leaves the copy; the Vídeo following the new Kit renders again', needsShebangScripts, () => {
   const { dir } = gravadoComVersao();
   assert.equal(run('editar-kit', dir, PROJETO, JSON.stringify({ cores: { destaque: '#FF0000' } })).out.edited, true);
   assert.equal(isCopy(kitFormatEntry(dir)), true);
@@ -180,7 +180,7 @@ test('a Kit change her Vídeo does not follow leaves the copy; the Vídeo follow
   assert.deepEqual([entry.motivo, entry.mudou], ['edit-changed', ['kit']]);
 });
 
-test('a changed font file renders again', standInFfmpeg, () => {
+test('a changed font file renders again', needsShebangScripts, () => {
   const { dir, projeto } = gravadoComVersao();
   fs.writeFileSync(path.join(projeto, 'kit', 'fontes', 'titulo.ttf'), bytesOf('another title font'));
   const entry = kitFormatEntry(dir);
@@ -196,7 +196,7 @@ for (const [label, change] of [
   ['a new Print', ({ video }) => writeFile(video, 'prints/novo.png', bytesOf('new print'))],
   ['a removed Print', ({ video }) => fs.rmSync(path.join(video, 'prints', 'ref.png'))],
 ]) {
-  test(`${label} renders again`, standInFfmpeg, () => {
+  test(`${label} renders again`, needsShebangScripts, () => {
     const built = gravadoComVersao();
     change(built);
     const entry = kitFormatEntry(built.dir);
@@ -205,7 +205,7 @@ for (const [label, change] of [
   });
 }
 
-test('a changed composition renders again, and so does a changed template file it is built on', standInFfmpeg, () => {
+test('a changed composition renders again, and so does a changed template file it is built on', needsShebangScripts, () => {
   const { dir } = gravadoComVersao();
   writeFile(dir, `src/videos/${COMPOSICAO}/index.tsx`, 'export const Edicao = () => 1;\n');
   const edited = kitFormatEntry(dir);
@@ -216,14 +216,14 @@ test('a changed composition renders again, and so does a changed template file i
   assert.deepEqual(kitFormatEntry(dir).mudou, ['composicao']);
 });
 
-test('changed props of the composition render again', standInFfmpeg, () => {
+test('changed props of the composition render again', needsShebangScripts, () => {
   const { dir } = gravadoComVersao();
   writeFile(dir, 'src/Root.tsx', rootFile({ ...editProps, legenda: [{ texto: 'Olá!', inicio: 0.2 }] }));
   const entry = kitFormatEntry(dir);
   assert.deepEqual([entry.motivo, entry.mudou], ['edit-changed', ['props']]);
 });
 
-test('another Vídeo of the Estúdio being registered or edited does not stop the copy', standInFfmpeg, () => {
+test('another Vídeo of the Estúdio being registered or edited does not stop the copy', needsShebangScripts, () => {
   const { dir } = gravadoComVersao();
   writeFile(dir, 'src/Root.tsx', rootFile(editProps, { video: 'Outro vídeo', duracao: 99 }));
   writeFile(dir, `src/videos/${OUTRA_COMPOSICAO}/index.tsx`, 'export const Outro = () => 2;\n');
@@ -231,7 +231,7 @@ test('another Vídeo of the Estúdio being registered or edited does not stop th
   assert.equal(isCopy(kitFormatEntry(dir)), true);
 });
 
-test('a version render that is not the file the fingerprint was taken for is rendered again', standInFfmpeg, () => {
+test('a version render that is not the file the fingerprint was taken for is rendered again', needsShebangScripts, () => {
   const { dir, video } = gravadoComVersao();
   fs.writeFileSync(path.join(video, ...VERSION_RENDER.split('/')), bytesOf('a later render'));
   const entry = kitFormatEntry(dir);
@@ -239,7 +239,7 @@ test('a version render that is not the file the fingerprint was taken for is ren
   assert.equal(entry.motivo, 'render-changed');
 });
 
-test('a version render that is gone, or never recorded, is rendered again', standInFfmpeg, () => {
+test('a version render that is gone, or never recorded, is rendered again', needsShebangScripts, () => {
   const gone = gravadoComVersao();
   fs.rmSync(path.join(gone.video, ...VERSION_RENDER.split('/')));
   assert.equal(kitFormatEntry(gone.dir).motivo, 'no-version-render');
@@ -247,7 +247,7 @@ test('a version render that is gone, or never recorded, is rendered again', stan
   assert.equal(kitFormatEntry(unrecorded.dir).motivo, 'no-fingerprint');
 });
 
-test('the fingerprint is kept in the version folder with the render it was taken for', standInFfmpeg, () => {
+test('the fingerprint is kept in the version folder with the render it was taken for', needsShebangScripts, () => {
   const { dir, video } = gravadoComVersao();
   const again = registrarRender(dir);
   assert.deepEqual([again.registered, again.versao, again.arquivo], [true, 'v01', VERSION_RENDER]);
@@ -257,7 +257,7 @@ test('the fingerprint is kept in the version folder with the render it was taken
   assert.deepEqual(kept.partes, again.fingerprint);
 });
 
-test('the answered version command renders and then records the fingerprint, in one command', standInFfmpeg, () => {
+test('the answered version command renders and then records the fingerprint, in one command', needsShebangScripts, () => {
   const { dir } = gravadoComVersao();
   const { versao } = askRenderCommands(dir, PROJETO, VIDEO, { composicao: COMPOSICAO, versao: 'v01' });
   const [render, record] = versao.comando.split(' && ').slice(1);
@@ -271,7 +271,7 @@ for (const [label, args, reason] of [
   ['a version name that is not one', ['../v01', COMPOSICAO], 'invalid-request'],
   ['a composition that Root.tsx does not register', ['v01', 'nao-registrada'], 'composition-not-registered'],
 ]) {
-  test(`recording the fingerprint of ${label} is refused as ${reason} and writes nothing`, standInFfmpeg, () => {
+  test(`recording the fingerprint of ${label} is refused as ${reason} and writes nothing`, needsShebangScripts, () => {
     const { dir, video } = gravadoComVersao({ record: false });
     const answer = run('registrar-render', dir, PROJETO, VIDEO, ...args).out;
     assert.deepEqual([answer.registered, answer.reason], [false, reason]);
@@ -279,20 +279,20 @@ for (const [label, args, reason] of [
   });
 }
 
-test('recording the fingerprint of a version whose render is missing is refused as no-render', standInFfmpeg, () => {
+test('recording the fingerprint of a version whose render is missing is refused as no-render', needsShebangScripts, () => {
   const { dir, video } = gravadoComVersao({ record: false });
   fs.rmSync(path.join(video, ...VERSION_RENDER.split('/')));
   const answer = registrarRender(dir);
   assert.deepEqual([answer.registered, answer.reason], [false, 'no-render']);
 });
 
-test('a Vídeo the Projeto does not have has no fingerprint to record', standInFfmpeg, () => {
+test('a Vídeo the Projeto does not have has no fingerprint to record', needsShebangScripts, () => {
   const { dir } = gravadoComVersao({ record: false });
   const unknown = run('registrar-render', dir, PROJETO, 'Outro vídeo', 'v01', COMPOSICAO).out;
   assert.deepEqual([unknown.registered, unknown.reason], [false, 'unknown-video']);
 });
 
-test('a Narrado Vídeo is rendered in parts and has no composition whose fingerprint could be recorded', standInFfmpeg, () => {
+test('a Narrado Vídeo is rendered in parts and has no composition whose fingerprint could be recorded', needsShebangScripts, () => {
   const dir = canalAprovado();
   addVideo(dir, CANAL, 'Tragédia', 'Construção');
   const answer = run('registrar-render', dir, CANAL, 'Tragédia', 'v01', 'NarradoLongo').out;

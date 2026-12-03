@@ -13,6 +13,7 @@ export function loggingFfmpeg(parent) {
   const wholeReads = (file) => callsOn(file).filter((call) => !call.includes(' -ss '));
   return {
     program,
+    calls,
     callsOn,
     forget: () => fs.rmSync(log, { force: true }),
     decodesOf: (file) => ({

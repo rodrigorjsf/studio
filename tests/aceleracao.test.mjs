@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { remotionAcceleration } from '../plugin/estudio/scripts/lib/codificador.mjs';
 import { pluginRoot, repoRoot } from './support/narrado.mjs';
-import { installRemotionStandIn, standInFfmpeg } from './support/remotion-stand-in.mjs';
+import { installRemotionStandIn, needsShebangScripts } from './support/remotion-stand-in.mjs';
 
 const cli = path.join(pluginRoot, 'scripts', 'estudio.mjs');
 const tempRoots = [];
@@ -27,7 +27,7 @@ function aceleracao(folder) {
   return JSON.parse(r.stdout);
 }
 
-test('an Estúdio whose Remotion ffmpeg opens an NVIDIA device renders with hardware acceleration through NVENC', standInFfmpeg, () => {
+test('an Estúdio whose Remotion ffmpeg opens an NVIDIA device renders with hardware acceleration through NVENC', needsShebangScripts, () => {
   const estudio = estudioWithRemotion({ behaviour: 'opens' });
   assert.deepEqual(aceleracao(estudio.root), {
     aceleracao: 'if-possible',
@@ -41,7 +41,7 @@ test('an Estúdio whose Remotion ffmpeg opens an NVIDIA device renders with hard
   assert.ok(probe.libraries.split(':').includes(estudio.bin), 'ffmpeg runs with the libraries Remotion ships beside it');
 });
 
-test('an Estúdio whose Remotion ffmpeg finds no NVIDIA device renders without hardware acceleration and says what ffmpeg said', standInFfmpeg, () => {
+test('an Estúdio whose Remotion ffmpeg finds no NVIDIA device renders without hardware acceleration and says what ffmpeg said', needsShebangScripts, () => {
   const estudio = estudioWithRemotion({ behaviour: 'fails' });
   assert.deepEqual(aceleracao(estudio.root), {
     aceleracao: 'disable',
@@ -52,14 +52,14 @@ test('an Estúdio whose Remotion ffmpeg finds no NVIDIA device renders without h
   });
 });
 
-test('an ffmpeg that crashes while opening NVENC is never read as success', standInFfmpeg, () => {
+test('an ffmpeg that crashes while opening NVENC is never read as success', needsShebangScripts, () => {
   const estudio = estudioWithRemotion({ behaviour: 'crashes' });
   const answer = remotionAcceleration(estudio.root, { platform: 'linux' });
   assert.equal(answer.aceleracao, 'disable', JSON.stringify(answer));
   assert.equal(answer.motivo, 'nvenc-did-not-open');
 });
 
-test('an ffmpeg stuck opening the card is killed at the timeout and the answer is no hardware acceleration', standInFfmpeg, () => {
+test('an ffmpeg stuck opening the card is killed at the timeout and the answer is no hardware acceleration', needsShebangScripts, () => {
   const estudio = estudioWithRemotion({ behaviour: 'hangs' });
   const started = Date.now();
   const answer = remotionAcceleration(estudio.root, { platform: 'linux', timeoutMs: 1000 });

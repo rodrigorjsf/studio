@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const standInFfmpeg = process.platform === 'win32' ? { skip: 'the stand-in ffmpeg is a script with a shebang' } : {};
+export const needsShebangScripts = process.platform === 'win32' ? { skip: 'the stand-in ffmpeg is a script with a shebang' } : {};
 
 export function installRemotionCliStandIn(root) {
   const cli = path.join(root, 'node_modules', '@remotion', 'cli');
