@@ -305,3 +305,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-03] update | an approved Gravado version without changes is copied to the Entrega (spec #79, ticket #84)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/fingerprint.mjs, plugin/estudio/scripts/lib/render-comandos.mjs, plugin/estudio/agents/finalizador.md, tests/entrega-gravado.test.mjs, tests/edicao.test.mjs.
+
+## [2026-12-03] update | the Prova pulls its frames in parallel (spec #79, ticket #86)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/prova-quadros.mjs, plugin/estudio/scripts/lib/prova.mjs, plugin/estudio/scripts/estudio.mjs, tests/prova.test.mjs.

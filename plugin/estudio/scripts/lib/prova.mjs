@@ -37,7 +37,7 @@ function audioChecks({
   return { entries: audioEntries(audio, measuredReference(tools, dir, record, tipo), media.duracao, (WORDING[tipo] ?? WORDING.gravado).source), audio };
 }
 
-function runChecks({
+async function runChecks({
   tools, modelos, tipo, dir, record, renderFile, media, measures, pacoteFolder,
 }) {
   const { entries, audio } = audioChecks({
@@ -45,7 +45,7 @@ function runChecks({
   });
   const measuring = tools.ffmpeg && tools.ffprobe;
   const frames = measuring
-    ? frameEntry({
+    ? await frameEntry({
       ffmpeg: tools.ffmpeg, renderFile, media, dir, pacoteFolder, tipo,
     })
     : inconclusive('frames', MEASURING_TOOLS_MISSING);
@@ -54,7 +54,7 @@ function runChecks({
   return { checks: [...entries, frames, speech, ...sync], audio, folhaDeContato: frames.folhaDeContato ?? null };
 }
 
-export function prova(folder, projetoNome, videoNome, renderPath, ffmpeg, ffprobe, python, modelos) {
+export async function prova(folder, projetoNome, videoNome, renderPath, ffmpeg, ffprobe, python, modelos) {
   const { projeto, tipo, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
   if (refusal) return { passed: false, ...refusal };
   const refuse = (reason, extra = {}) => ({ passed: false, reason, projeto, video, ...extra });
@@ -73,7 +73,7 @@ export function prova(folder, projetoNome, videoNome, renderPath, ffmpeg, ffprob
   if (tools.ffprobe && !media) return refuse('probe-failed', { render: located.file });
 
   const pacoteFolder = pacoteFolderOf(located.relative);
-  const ran = runChecks({
+  const ran = await runChecks({
     tools, modelos, tipo, dir, record, renderFile: located.file, media, measures, pacoteFolder,
   });
   const pacote = writePacote({ dir, tipo, renderFile: located.file, renderRelative: located.relative, media, ran });
