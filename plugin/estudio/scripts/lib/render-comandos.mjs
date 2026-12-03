@@ -2,11 +2,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { remotionAcceleration } from './codificador.mjs';
-import {
-  approvalOutcome, COMPOSITION_ID, matches, renderFileOf, VERSION_NAME,
-} from './impressao.mjs';
+import { approvalOutcome } from './fingerprint.mjs';
 import { FORMATOS, kitOfVideo } from './kit.mjs';
-import { ENTREGA, REVISAO } from './layout.mjs';
+import {
+  COMPOSITION_ID, ENTREGA, matches, renderFileOf, REVISAO, VERSION_NAME,
+} from './layout.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
 import { compositionOf, currentPartsPlan } from './render-narrado.mjs';

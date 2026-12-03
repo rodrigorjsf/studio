@@ -1,11 +1,11 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { sha256Of } from '../plugin/estudio/mcp/file-hash.mjs';
 import { runAnswered } from './support/comandos.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -37,8 +37,6 @@ function run(...args) {
   assert.equal(r.stderr, '', `stderr: ${r.stderr}`);
   return JSON.parse(r.stdout);
 }
-
-const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 function probe(file) {
   const r = spawnSync(tools.ffprobe, ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name,duration,width,height,pix_fmt', '-of', 'json', file], { encoding: 'utf8' });
@@ -153,7 +151,7 @@ test('the Entrega of a version she approved as it was is the version\'s render c
   assert.deepEqual(mainFormat.copia, { de: 'revisao/v01/Dica rápida 9x16.mp4', versao: 'v01' });
   assert.equal(mainFormat.comando.includes('remotion-cli'), false, mainFormat.comando);
   assert.equal(answeredEntrega.sobreposicao.comando.includes(' render src/index.ts '), true);
-  assert.equal(sha256(arquivo), sha256(versionRender));
+  assert.equal(sha256Of(arquivo), sha256Of(versionRender));
   assert.deepEqual(entregue.pacotesHerdados, [{
     arquivo: 'Dica rápida 9x16.mp4',
     de: 'revisao/v01/Dica rápida 9x16.mp4',

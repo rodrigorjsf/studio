@@ -27,7 +27,7 @@ import { concluirDissecacao, dissecar } from './lib/dissecar.mjs';
 import { aprovarRoteiro, dossie } from './lib/dossie.mjs';
 import { entregar } from './lib/entrega.mjs';
 import { folhaDePublicacao } from './lib/folha-de-publicacao.mjs';
-import { registrarRender } from './lib/impressao.mjs';
+import { registrarRender } from './lib/fingerprint.mjs';
 import { folhaDoFlow, ingerirFlow } from './lib/flow.mjs';
 import { miniatura } from './lib/miniatura.mjs';
 import { estado } from './lib/estado.mjs';

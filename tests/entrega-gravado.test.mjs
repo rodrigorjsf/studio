@@ -1,13 +1,14 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
   addVideo, canalAprovado, cleanup, estudio, gravadoAprovado, keepForCleanup, projetoDir, run,
 } from './support/narrado.mjs';
+import { sha256Of } from '../plugin/estudio/mcp/file-hash.mjs';
 import { askRenderCommands, runAnswered } from './support/comandos.mjs';
+import { writeFile } from './support/folha.mjs';
 import { installRemotionStandIn, standInFfmpeg } from './support/remotion-stand-in.mjs';
 import { ffmpeg, needsFfmpeg, tools } from './support/tools.mjs';
 
@@ -22,20 +23,12 @@ const VERSION_RENDER = `revisao/v01/${VIDEO} 9x16.mp4`;
 const ENTREGA_RENDER = `entrega/${VIDEO} 9x16.mp4`;
 const withMedia = { ...standInFfmpeg, ...needsFfmpeg };
 
-const sha256 = (file) => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const bytesOf = (name) => Buffer.from(`bytes of ${name}`);
 
 const registration = (id, props) => `    <Composition id="${id}" component={Edicao} durationInFrames={60} defaultProps={${JSON.stringify(props)}} calculateMetadata={calculate} />\n`;
 const editProps = { projeto: PROJETO, video: VIDEO, master: 'original/gravação.mp4', duracao: 2, formato: null, legenda: [{ texto: 'a />b', inicio: 0.2 }] };
 const otherProps = { video: 'Outro vídeo', duracao: 5 };
 const rootFile = (props = editProps, other = otherProps) => `import {Composition} from 'remotion';\nexport const RemotionRoot = () => (\n  <>\n${registration(OUTRA_COMPOSICAO, other)}${registration(COMPOSICAO, props)}  </>\n);\n`;
-
-function writeFile(root, relative, content) {
-  const file = path.join(root, ...relative.split('/'));
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, content);
-  return file;
-}
 
 function writeEstudioSources(dir) {
   writeFile(dir, 'package.json', '{"name": "meu-estudio"}\n');
@@ -117,7 +110,7 @@ test('a version she approved as it was is answered as a copy: the Entrega holds 
   assert.equal(entry.arquivo, ENTREGA_RENDER);
   assert.equal(entry.comando.includes('remotion-cli'), false, entry.comando);
   await runAnswered(entry);
-  assert.equal(sha256(path.join(video, ...ENTREGA_RENDER.split('/'))), sha256(path.join(video, ...VERSION_RENDER.split('/'))));
+  assert.equal(sha256Of(path.join(video, ...ENTREGA_RENDER.split('/'))), sha256Of(path.join(video, ...VERSION_RENDER.split('/'))));
   const delivered = run('entregar', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe).out;
   assert.equal(delivered.delivered, true, JSON.stringify(delivered));
   assert.deepEqual(delivered.arquivos, [`${VIDEO} 9x16.mp4`]);
@@ -258,10 +251,10 @@ test('the fingerprint is kept in the version folder with the render it was taken
   const { dir, video } = gravadoComVersao();
   const again = registrarRender(dir);
   assert.deepEqual([again.registered, again.versao, again.arquivo], [true, 'v01', VERSION_RENDER]);
-  assert.deepEqual(Object.keys(again.impressao), ['composicao', 'props', 'kit', 'fontes', 'ativos']);
+  assert.deepEqual(Object.keys(again.fingerprint), ['composicao', 'props', 'kit', 'fontes', 'ativos']);
   const kept = JSON.parse(fs.readFileSync(path.join(video, 'revisao', 'v01', 'impressao-da-edicao.json'), 'utf8'));
-  assert.deepEqual(kept.render, { arquivo: VERSION_RENDER, sha256: sha256(path.join(video, ...VERSION_RENDER.split('/'))) });
-  assert.deepEqual(kept.partes, again.impressao);
+  assert.deepEqual(kept.render, { arquivo: VERSION_RENDER, sha256: sha256Of(path.join(video, ...VERSION_RENDER.split('/'))) });
+  assert.deepEqual(kept.partes, again.fingerprint);
 });
 
 test('the answered version command renders and then records the fingerprint, in one command', standInFfmpeg, () => {

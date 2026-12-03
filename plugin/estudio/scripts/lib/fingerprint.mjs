@@ -4,15 +4,11 @@ import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { decisionFile, versions } from './estado.mjs';
 import { kitFileOfVideo, kitOfVideo } from './kit.mjs';
-import { IMPRESSAO_DA_EDICAO, KIT_ASSETS, REVISAO } from './layout.mjs';
+import {
+  COMPOSITION_ID, EDIT_FINGERPRINT, KIT_ASSETS, matches, renderFileOf, REVISAO, VERSION_NAME,
+} from './layout.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 import { isObject, nowOf, readJson } from './valores.mjs';
-
-export const COMPOSITION_ID = /^[\p{L}\p{N}-]+$/u;
-export const VERSION_NAME = /^v\d{2,}$/;
-export const matches = (pattern, value) => typeof value === 'string' && pattern.test(value);
-export const formatName = (formato) => formato.replace(':', 'x');
-export const renderFileOf = (folderName, video, formato) => `${folderName}/${video} ${formatName(formato)}.mp4`;
 
 const SCHEMA_VERSION = 1;
 const PARTS = ['composicao', 'props', 'kit', 'fontes', 'ativos'];
@@ -122,17 +118,17 @@ export function registrarRender(folder, projetoNome, videoNome, versao, composic
   const arquivo = renderFileOf(`${REVISAO}/${versao}`, video, kit.formato);
   const render = absolute(dir, arquivo);
   if (!isFile(render)) return refuse('no-render', { arquivo });
-  const impressao = fingerprintOf({ estudio: folder, dir, composition: composicao, record, kit });
-  if (impressao.props === null) return refuse('composition-not-registered', { composicao });
+  const fingerprint = fingerprintOf({ estudio: folder, dir, composition: composicao, record, kit });
+  if (fingerprint.props === null) return refuse('composition-not-registered', { composicao });
   const kept = {
     schemaVersion: SCHEMA_VERSION,
     composicao,
     render: { arquivo, sha256: sha256Of(render) },
-    partes: impressao,
+    partes: fingerprint,
     registradoEm: nowOf().toISOString(),
   };
-  fs.writeFileSync(path.join(dir, REVISAO, versao, IMPRESSAO_DA_EDICAO), `${JSON.stringify(kept, null, 2)}\n`);
-  return { registered: true, projeto, video, versao, arquivo, impressao };
+  fs.writeFileSync(path.join(dir, REVISAO, versao, EDIT_FINGERPRINT), `${JSON.stringify(kept, null, 2)}\n`);
+  return { registered: true, projeto, video, versao, arquivo, fingerprint };
 }
 
 export function approvalOutcome({ folder, dir, video, record, kit, composition }) {
@@ -144,7 +140,7 @@ export function approvalOutcome({ folder, dir, video, record, kit, composition }
   const arquivo = renderFileOf(`${REVISAO}/${versao}`, video, kit.formato);
   const render = absolute(dir, arquivo);
   if (!isFile(render)) return { motivo: 'no-version-render' };
-  const kept = readJson(path.join(dir, REVISAO, versao, IMPRESSAO_DA_EDICAO));
+  const kept = readJson(path.join(dir, REVISAO, versao, EDIT_FINGERPRINT));
   const recorded = kept?.schemaVersion === SCHEMA_VERSION && kept.render?.arquivo === arquivo && isObject(kept.partes) ? kept : null;
   if (!recorded) return { motivo: 'no-fingerprint' };
   if (recorded.render.sha256 !== sha256Of(render)) return { motivo: 'render-changed' };
