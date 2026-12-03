@@ -1,13 +1,13 @@
 ---
 title: Narration TTS
 type: concept
-updated: 2026-11-30
-sources: [../sources/canal-dark-research.md, ../../raw/research/canal-dark/notes/tts-providers-pt-br.md, ../../raw/research/canal-dark/notes/google-ai-pro-plan.md]
+updated: 2026-12-02
+sources: [../sources/canal-dark-research.md, ../sources/tts-local-pt-br-survey.md, ../sources/tts-local-pt-br-bakeoff.md, ../sources/concat-research.md, ../../raw/research/canal-dark/notes/tts-providers-pt-br.md, ../../raw/research/canal-dark/notes/google-ai-pro-plan.md]
 ---
 
 # Narration TTS
 
-AI text-to-speech narration in Brazilian Portuguese for [canal dark](canal-dark-production.md) Vídeos, offered in three tiers plus an offline fallback that needs no key. Costs are per 20k–25k-character video, a ceiling for the measured 18k–22k template. Nobody listened to PT-BR samples yet [unverified naturalness].
+AI text-to-speech narration in Brazilian Portuguese for [canal dark](canal-dark-production.md) Vídeos, offered in three tiers plus an offline fallback that needs no key. Costs are per 20k–25k-character video, a ceiling for the measured 18k–22k template. On 2026-12-02 the maintainer heard the two Gemini voices ("ótimos") and, blind, eight local voices ([bake-off](../sources/tts-local-pt-br-bakeoff.md)); Chirp 3 HD, Azure and ElevenLabs are still unheard in pt-BR [unverified naturalness].
 
 | Tier | Primary | Cost per video | Timing |
 |---|---|---|---|
@@ -15,7 +15,10 @@ AI text-to-speech narration in Brazilian Portuguese for [canal dark](canal-dark-
 | Moderate | Gemini 3.8 Flash TTS via API key [verified] | $0.27–0.34, $0.55–0.68 from 2027-01-01 | aligner |
 | Premium | ElevenLabs `eleven_multilingual_v2` [verified plans] | ~$1.60–2.00; Creator $22 ≈ 5–6 videos/month | character timestamps |
 
-- **Offline fallback, no key** (ticket #71, [note](../../raw/research/canal-dark/notes/offline-voice.md)): Piper with the CC0 voice `pt_BR-cadu-medium`, provider `piper` in the Kit and in the `narrate` tool. The engine is GPL-3 and runs as a separate process fetched by the Preparação; the voice is mirrored on a GitHub Release. $0, no network after one download of about 100 MB, no word timings (aligner), flatter than the keyed voices, and it reads "km" letter by letter, so its script spells units out. Mean word error 13.6% on the bake-off excerpt through faster-whisper `small` [verified: measured, not a listening test].
+- **Free local voice (decided 2026-12-02, spec #93, not built):** Kokoro-82M `pm_alex` replaces Piper as the offline voice. It was the only local voice rated usable in the blind bake-off: 3 of 5 with digits, and **4 of 5, publishable** with numbers spelled out (WER 0.050 against 0.057 for Gemini). It runs on onnxruntime without PyTorch (152 MiB runtime, 325.5 MB model, CPU RTF about 0.26, so about 6.5 min per 25-minute Narração), and espeak-ng gives the phonemes as a separate GPL process. A pt-BR number-to-words step runs before Kokoro only; the paid voices keep reading digits, which they read well. Qwen3-TTS, Chatterbox pt-BR, Magpie and Kokoro `pf_dora` were rated 1 of 5 [verified: listening and measurement]. Concat's own Kokoro build adds nothing to this ([Concat research](../sources/concat-research.md)).
+- **Offline fallback, no key (being replaced)** (ticket #71, [note](../../raw/research/canal-dark/notes/offline-voice.md)): Piper with the CC0 voice `pt_BR-cadu-medium`, provider `piper` in the Kit and in the `narrate` tool. The engine is GPL-3 and runs as a separate process fetched by the Preparação; the voice is mirrored on a GitHub Release. $0, no network after one download of about 100 MB, no word timings (aligner), flatter than the keyed voices, and it reads "km" letter by letter, so its script spells units out. Mean word error 13.6% on the bake-off excerpt through faster-whisper `small` [verified: measured, not a listening test].
+
+  > **Contradiction:** "intelligible, flat", shipped as the one offline voice ([offline-voice note](../../raw/research/canal-dark/notes/offline-voice.md), measured by WER only) vs rated 1 of 5, not publishable, in the blind listening of 2026-12-02 ([bake-off](../sources/tts-local-pt-br-bakeoff.md)). The listening is the newer and direct evidence, and spec #93 removes Piper.
 - A Google AI Pro subscription includes a $10/month Google Cloud credit that covers the Gemini API, so the moderate tier is roughly free for 15–35 videos a month ([google-ai-pro-plan](../../raw/research/canal-dark/notes/google-ai-pro-plan.md)) [verified credit; arithmetic sourced].
 - Excluded: non-commercial free tiers (ElevenLabs Free, Fish, Hume), XTTS-v2 and F5 pt-BR licences, unofficial edge-tts, and OpenAI TTS (shutdown January 2027) [verified].
 - ElevenLabs' local MCP server was archived on 2026-08-20; a hosted OAuth MCP replaces it, untested for this use [sourced].
