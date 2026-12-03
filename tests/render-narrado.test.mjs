@@ -2,13 +2,14 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { cleanup, run } from './support/narrado.mjs';
+import { cleanup, keepForCleanup, run } from './support/narrado.mjs';
 import { askRenderCommands, runAnswered } from './support/comandos.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
 import { toneSamples } from './support/narracao.mjs';
 import {
-  ffmpeg, needsFfmpeg, needsRender, streamsOf, tools,
+  failingFfmpegScript, ffmpeg, loggingFfmpegScript, needsFfmpeg, needsRender, streamsOf, tools,
 } from './support/tools.mjs';
 
 after(cleanup);
@@ -40,8 +41,25 @@ function fixture(options = {}) {
 
 const mix = (dir) => run('mixar-audio', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe).out;
 const plan = (dir, quadrosPorParte = PART_FRAMES) => run('partes-do-render', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe, JSON.stringify({ quadrosPorParte })).out;
-const join = (dir, destino = DESTINO) => run('juntar-render', dir, PROJETO, VIDEO, destino, tools.ffmpeg, tools.ffprobe).out;
+const joinWith = (ffmpegProgram, dir, destino = DESTINO) => run('juntar-render', dir, PROJETO, VIDEO, destino, ffmpegProgram, tools.ffprobe).out;
+const join = (dir, destino = DESTINO) => joinWith(tools.ffmpeg, dir, destino);
 const inVideo = (video, relative) => path.join(video, ...relative.split('/'));
+
+function ffmpegStandIn(scriptFor) {
+  const folder = keepForCleanup(fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio ffmpeg ')));
+  const log = path.join(folder, 'chamadas.log');
+  const program = path.join(folder, 'ffmpeg');
+  fs.writeFileSync(program, scriptFor(log), { mode: 0o755 });
+  const joinCalls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : []).filter((call) => !call.includes('-version'));
+  return { program, joinCalls };
+}
+
+const loggingFfmpeg = () => ffmpegStandIn(loggingFfmpegScript);
+
+const filesUnder = (folder) => fs.readdirSync(folder, { recursive: true })
+  .filter((entry) => fs.statSync(path.join(folder, entry)).isFile())
+  .map((entry) => entry.split(path.sep).join('/'))
+  .sort();
 
 function readyToRender(options) {
   const prepared = fixture(options);
@@ -125,6 +143,50 @@ test('the joined file carries one AAC track and ends with the picture, within on
   assert.deepEqual(audio.map((stream) => [stream.codec_name, Number(stream.sample_rate)]), [['aac', 48000]]);
   assert.ok(Math.abs(Number(audio[0].duration) - Number(picture.duration)) <= 1 / FRAME_RATE, `audio ${audio[0].duration} s, picture ${picture.duration} s`);
   assert.deepEqual(rendered.joined.deriva.juncoes, [{ quadro: BOUNDARY_FRAME, esperado: BOUNDARY_SECONDS, medido: BOUNDARY_SECONDS }]);
+  const { maximaDoQuadroSeg, inicioDoAudioSeg, fimDoAudioSeg } = rendered.joined.deriva;
+  assert.ok(maximaDoQuadroSeg <= 0.001, `a frame sits ${maximaDoQuadroSeg} s off the 30 fps clock`);
+  assert.ok(Math.abs(inicioDoAudioSeg) <= 1 / FRAME_RATE && Math.abs(fimDoAudioSeg) <= 1 / FRAME_RATE, `the audio is ${inicioDoAudioSeg} s from the picture at the start and ${fimDoAudioSeg} s at the end`);
+});
+
+test('the chunks and the mixed audio are joined by one ffmpeg command that writes the joined file and no picture-only file', needsFfmpeg, () => {
+  const prepared = readyToRender();
+  fakeParts(prepared);
+  const filesBefore = filesUnder(prepared.video);
+  const stand = loggingFfmpeg();
+  const out = joinWith(stand.program, prepared.dir);
+  assert.equal(out.joined, true, JSON.stringify(out));
+  const file = inVideo(prepared.video, DESTINO);
+  const calls = stand.joinCalls();
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].endsWith(` ${file}`), calls[0]);
+  assert.deepEqual(filesUnder(prepared.video), [...filesBefore, DESTINO].sort());
+  assert.deepEqual(streamsOf(file, 'codec_type,codec_name').map((stream) => stream.codec_type).sort(), ['audio', 'video']);
+});
+
+test('a chunk with sound or in another format is refused before ffmpeg is asked to join anything', needsFfmpeg, () => {
+  const loud = readyToRender();
+  fakeParts(loud, { withSound: true });
+  const loudStand = loggingFfmpeg();
+  assert.equal(joinWith(loudStand.program, loud.dir).reason, 'part-has-audio');
+  assert.deepEqual(loudStand.joinCalls(), []);
+
+  const slow = readyToRender();
+  fakeParts(slow);
+  fakePart(inVideo(slow.video, slow.planned.partes[1].arquivo), { rate: 24 });
+  const slowStand = loggingFfmpeg();
+  assert.equal(joinWith(slowStand.program, slow.dir).reason, 'part-format-differs');
+  assert.deepEqual(slowStand.joinCalls(), []);
+  assert.equal(fs.existsSync(inVideo(slow.video, DESTINO)), false);
+});
+
+test('an ffmpeg that fails while joining leaves no joined file and no scratch file, and says what ffmpeg said', needsFfmpeg, () => {
+  const prepared = readyToRender();
+  fakeParts(prepared);
+  const filesBefore = filesUnder(prepared.video);
+  const failing = ffmpegStandIn(() => failingFfmpegScript('no space left'));
+  const out = joinWith(failing.program, prepared.dir);
+  assert.deepEqual([out.joined, out.reason, out.message], [false, 'join-failed', 'no space left']);
+  assert.deepEqual(filesUnder(prepared.video), filesBefore);
 });
 
 test('a chunk missing, short, with sound or in another format stops the join and says which', needsFfmpeg, () => {
