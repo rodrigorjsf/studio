@@ -31,8 +31,10 @@ export const pictureMedia = (media) => (media?.hasPicture ? media : null);
 
 export const probe = (ffprobe, file) => pictureMedia(mediaOf(ffprobe, file));
 
-export function measure(ffmpeg, ffprobe, file) {
-  const measures = measuresOf({ ffmpeg, ffprobe, file });
+export function measure(ffmpeg, ffprobe, file, videoDir = null) {
+  const measures = measuresOf({
+    ffmpeg, ffprobe, file, videoDir,
+  });
   const media = pictureMedia(measures?.media);
   if (!media) return null;
   const { semAudio, loudnessIntegrado, truePeak } = measures.audio;
@@ -86,7 +88,7 @@ export const masterFileOf = (dir, record) => (typeof record.master === 'string' 
 export function referenceOf(ffmpeg, ffprobe, dir, record, tipo) {
   if (tipo === 'narrado') return narradoQcReference(dir);
   const masterFile = masterFileOf(dir, record);
-  const master = masterFile && measure(ffmpeg, ffprobe, masterFile);
+  const master = masterFile && measure(ffmpeg, ffprobe, masterFile, dir);
   return master ? { reference: master, name: record.master } : { refusal: { reason: 'probe-failed', master: record.master ?? null } };
 }
 
@@ -137,7 +139,7 @@ export function qc(folder, projetoNome, videoNome, renderPath, ffmpeg, ffprobe) 
   if (!fs.existsSync(renderFile)) return refuse('no-render', { render: renderFile });
   const { reference, name: referenceName, refusal: noReference } = referenceOf(ffmpeg, ffprobe, dir, record, tipo);
   if (noReference) return refuse(noReference.reason, noReference);
-  const medido = measure(ffmpeg, ffprobe, renderFile);
+  const medido = measure(ffmpeg, ffprobe, renderFile, dir);
   if (!medido) return refuse('probe-failed', { render: renderFile });
   const problemas = renderProblems(medido, reference, tipo);
   return {

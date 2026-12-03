@@ -9,8 +9,9 @@ import {
 } from './support/narrado.mjs';
 import { VIDEO as NARRADO_VIDEO, videoPlanejando } from './support/construcao.mjs';
 import { toneSamples } from './support/narracao.mjs';
+import { loggingFfmpeg as loggingFfmpegIn } from './support/ffmpeg-log.mjs';
 import {
-  ffmpeg, loggingFfmpegScript, needsFfmpeg, streamsOf, tools,
+  ffmpeg, needsFfmpeg, streamsOf, tools,
 } from './support/tools.mjs';
 
 const PROJETO = 'Minha Empresa';
@@ -36,23 +37,7 @@ after(() => {
   if (root) fs.rmSync(root, { recursive: true, force: true });
 });
 
-function loggingFfmpeg() {
-  const folder = fs.mkdtempSync(path.join(root, 'ffmpeg '));
-  const log = path.join(folder, 'chamadas.log');
-  const program = path.join(folder, 'ffmpeg');
-  fs.writeFileSync(program, loggingFfmpegScript(log));
-  fs.chmodSync(program, 0o755);
-  const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').split('\n').filter(Boolean) : []);
-  const wholeReads = (file) => calls().filter((call) => call.includes(`-i ${file}`) && !call.includes(' -ss '));
-  return {
-    program,
-    forget: () => fs.rmSync(log, { force: true }),
-    decodesOf: (file) => ({
-      picture: wholeReads(file).filter((call) => !call.includes(' -vn')).length,
-      audio: wholeReads(file).filter((call) => !call.includes(' -an')).length,
-    }),
-  };
-}
+const loggingFfmpeg = () => loggingFfmpegIn(root);
 
 function videoAprovado() {
   const dir = estudio();
@@ -165,4 +150,56 @@ test('the mixed audio is measured once: mixing the same Narração again reads i
   assert.equal(mix().mixed, true);
   assert.deepEqual(stand.decodesOf(mixed).audio, 0);
   assert.equal(fs.existsSync(path.join(video, 'construcao', 'medidas', 'audio.wav', 'medidas.json')), true);
+});
+
+const APPROVED_RELATIVE = 'revisao/v01/Dica rápida 9x16.mp4';
+const COPY_RELATIVE = 'entrega/Dica rápida 9x16.mp4';
+
+const qcOf = (dir, relative, program) => run('qc', dir, PROJETO, VIDEO, relative, program, tools.ffprobe).out;
+
+function approvedRender() {
+  const prepared = videoAprovado();
+  const approved = path.join(prepared.video, ...APPROVED_RELATIVE.split('/'));
+  fs.mkdirSync(path.dirname(approved), { recursive: true });
+  render(approved);
+  return { ...prepared, approved, copy: path.join(prepared.video, ...COPY_RELATIVE.split('/')) };
+}
+
+test('a byte-for-byte copy of a measured render in another folder of the Vídeo is not decoded again by qc, and its answer is the original\'s', needsFfmpeg, () => {
+  const { dir, approved, copy } = approvedRender();
+  const stand = loggingFfmpeg();
+  const original = qcOf(dir, APPROVED_RELATIVE, stand.program);
+  assert.deepEqual(stand.decodesOf(approved), { picture: 1, audio: 1 });
+  fs.copyFileSync(approved, copy);
+  const copied = qcOf(dir, COPY_RELATIVE, stand.program);
+  assert.deepEqual(stand.callsOn(copy), []);
+  assert.equal(copied.passed, true, JSON.stringify(copied.problemas));
+  assert.deepEqual([copied.passed, copied.problemas, copied.medidas], [original.passed, original.problemas, original.medidas]);
+});
+
+test('a copy that differs from the measured render by one byte is measured again, in one picture pass and one audio pass', needsFfmpeg, () => {
+  const { dir, approved, copy } = approvedRender();
+  const stand = loggingFfmpeg();
+  qcOf(dir, APPROVED_RELATIVE, stand.program);
+  fs.copyFileSync(approved, copy);
+  fs.appendFileSync(copy, Buffer.from([0]));
+  const changed = qcOf(dir, COPY_RELATIVE, stand.program);
+  assert.equal(changed.passed, true, JSON.stringify(changed.problemas));
+  assert.deepEqual(stand.decodesOf(copy), { picture: 1, audio: 1 });
+});
+
+test('two byte-identical files with different names in one folder each keep their own 16 kHz copy, and the second is not decoded', needsFfmpeg, () => {
+  const { dir, video, approved } = approvedRender();
+  const twin = path.join(path.dirname(approved), 'Gêmea 9x16.mp4');
+  fs.copyFileSync(approved, twin);
+  const stand = loggingFfmpeg();
+  qcOf(dir, APPROVED_RELATIVE, stand.program);
+  qcOf(dir, 'revisao/v01/Gêmea 9x16.mp4', stand.program);
+  assert.deepEqual(stand.decodesOf(twin), { picture: 0, audio: 0 });
+  for (const name of ['Dica rápida 9x16', 'Gêmea 9x16']) {
+    const copy = path.join(video, 'revisao', 'v01', 'medidas', `${name}.mp4`, `${name}.wav`);
+    const [audio] = streamsOf(copy, 'codec_name,sample_rate,channels,duration');
+    assert.deepEqual([audio.codec_name, audio.sample_rate, audio.channels], ['pcm_s16le', '16000', 1]);
+    assert.ok(Math.abs(Number(audio.duration) - SECONDS) < 0.1, audio.duration);
+  }
 });

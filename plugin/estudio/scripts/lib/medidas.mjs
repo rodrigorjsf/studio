@@ -7,6 +7,7 @@ import { isObject, nowOf, readJson } from './valores.mjs';
 const SCHEMA_VERSION = 1;
 const STORE = 'medidas';
 const ENTRY = 'medidas.json';
+const STORE_SEARCH_DEPTH = 2;
 const BLACK_MIN_SECONDS = 0.5;
 const FROZEN_MIN_SECONDS = 2;
 const SILENCE_FLOOR_DB = -50;
@@ -142,6 +143,8 @@ function keep(folder, measures) {
   }
 }
 
+const speechCopyNameOf = (file) => `${path.basename(file, path.extname(file))}.wav`;
+
 function speechCopyOf(folder, file, media) {
   if (!media.hasPicture || media.faixasDeAudio === 0) return null;
   try {
@@ -149,14 +152,65 @@ function speechCopyOf(folder, file, media) {
   } catch {
     return null;
   }
-  return path.join(folder, `${path.basename(file, path.extname(file))}.wav`);
+  return path.join(folder, speechCopyNameOf(file));
 }
 
-export function measuresOf({ ffmpeg, ffprobe, file }) {
+const directoriesIn = (folder) => {
+  try {
+    return fs.readdirSync(folder, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => path.join(folder, entry.name));
+  } catch {
+    return [];
+  }
+};
+
+function storeFoldersIn(videoDir) {
+  const visit = (folder, depth) => [
+    ...directoriesIn(path.join(folder, STORE)),
+    ...(depth === 0 ? [] : directoriesIn(folder)
+      .filter((child) => path.basename(child) !== STORE)
+      .flatMap((child) => visit(child, depth - 1))),
+  ];
+  return visit(videoDir, STORE_SEARCH_DEPTH).sort();
+}
+
+function measuresCopiedInto(folder, file, measures) {
+  const speechCopy = measures.speechCopy && path.join(folder, speechCopyNameOf(file));
+  if (speechCopy) {
+    try {
+      fs.mkdirSync(folder, { recursive: true });
+      fs.copyFileSync(measures.speechCopy, speechCopy, fs.constants.COPYFILE_FICLONE);
+    } catch {
+      fs.rmSync(speechCopy, { force: true });
+      return null;
+    }
+  }
+  const own = { ...measures, speechCopy };
+  keep(folder, own);
+  return own;
+}
+
+function measuresKeptElsewhere({
+  videoDir, sha256, folder, file,
+}) {
+  for (const other of storeFoldersIn(videoDir).filter((candidate) => candidate !== folder)) {
+    const kept = keptMeasures(other, sha256);
+    const own = kept && measuresCopiedInto(folder, file, kept);
+    if (own) return own;
+  }
+  return null;
+}
+
+export function measuresOf({
+  ffmpeg, ffprobe, file, videoDir = null,
+}) {
   if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return null;
   const sha256 = sha256Of(file);
   const folder = path.join(path.dirname(file), STORE, path.basename(file));
-  const kept = keptMeasures(folder, sha256);
+  const kept = keptMeasures(folder, sha256) ?? (videoDir && measuresKeptElsewhere({
+    videoDir, sha256, folder, file,
+  }));
   if (kept) return kept;
   const media = mediaOf(ffprobe, file);
   if (!media) return null;

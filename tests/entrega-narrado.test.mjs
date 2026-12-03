@@ -7,6 +7,7 @@ import { cleanup, projetoDir, run } from './support/narrado.mjs';
 import {
   MINIATURAS, PROJETO, VIDEO, folha, videoParaEmbalar, writeDossie,
 } from './support/folha.mjs';
+import { loggingFfmpeg } from './support/ffmpeg-log.mjs';
 import {
   ffmpeg, loudnessOf, needsFfmpeg, tools,
 } from './support/tools.mjs';
@@ -112,6 +113,22 @@ test('a Narrado Entrega copied byte for byte from a proved render is delivered w
     arquivo: 'Pompeia 16x9.mp4', de: APPROVED_RENDER, pacote: 'revisao/v01/prova/Pompeia 16x9.mp4/pacote.json',
   }]);
   assert.equal(fs.existsSync(path.join(video, 'entrega', 'prova')), false);
+});
+
+test('a Narrado Entrega copied byte for byte from a proved render is not decoded again by entregar', needsFfmpeg, () => {
+  const prepared = renderOfApprovedVersion();
+  const { dir } = prepared;
+  const copy = copyToEntrega(prepared);
+  assert.equal(folha(dir).out.generated, true);
+  const stand = loggingFfmpeg(root);
+  const out = run('entregar', dir, PROJETO, VIDEO, stand.program, tools.ffprobe).out;
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.deepEqual(out.pacotesHerdados, [{
+    arquivo: 'Pompeia 16x9.mp4', de: APPROVED_RENDER, pacote: 'revisao/v01/prova/Pompeia 16x9.mp4/pacote.json',
+  }]);
+  assert.equal(out.problemas, undefined);
+  assert.deepEqual(stand.callsOn(copy), []);
 });
 
 test('a copy that differs by one byte from the proved render is proved again before it is delivered', needsFfmpeg, () => {

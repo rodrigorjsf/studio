@@ -25,7 +25,9 @@ function referenceFile(dir, record, tipo) {
 function measuredReference(tools, dir, record, tipo) {
   const file = referenceFile(dir, record, tipo);
   if (!file || !fs.existsSync(file)) return null;
-  return measuresOf({ ffmpeg: tools.ffmpeg, ffprobe: tools.ffprobe, file })?.audio ?? null;
+  return measuresOf({
+    ffmpeg: tools.ffmpeg, ffprobe: tools.ffprobe, file, videoDir: dir,
+  })?.audio ?? null;
 }
 
 function audioChecks({
@@ -68,7 +70,9 @@ export async function prova(folder, projetoNome, videoNome, renderPath, ffmpeg, 
     ffprobe: works(ffprobe, '-version') ? ffprobe : null,
     python: works(python, '--version') ? python : null,
   };
-  const measures = tools.ffmpeg && tools.ffprobe ? measuresOf({ ffmpeg: tools.ffmpeg, ffprobe: tools.ffprobe, file: located.file }) : null;
+  const measures = tools.ffmpeg && tools.ffprobe ? measuresOf({
+    ffmpeg: tools.ffmpeg, ffprobe: tools.ffprobe, file: located.file, videoDir: dir,
+  }) : null;
   const media = measures ? pictureMedia(measures.media) : (tools.ffprobe ? probe(tools.ffprobe, located.file) : null);
   if (tools.ffprobe && !media) return refuse('probe-failed', { render: located.file });
 
