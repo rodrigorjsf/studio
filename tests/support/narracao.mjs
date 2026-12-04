@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { CONTEXT_SECONDS } from '../../plugin/estudio/scripts/lib/narracao-alinhar.mjs';
+import { fileURLToPath } from 'node:url';
 import { wavBytes } from './fake-voices.mjs';
 import {
-  canalAprovado, projetoDir, run, runWithEnv,
+  canalAprovado, cli, projetoDir, run, runWithEnv,
 } from './narrado.mjs';
 
 export const PROJETO = 'Minutos Finais';
@@ -107,17 +108,7 @@ function narrationHeard(dir, heard) {
   return heard.flatMap((words, index) => words.map(({ w, s, e }) => ({ w, s: roundMs(s + map.trechos[index].inicio), e: roundMs(e + map.trechos[index].inicio) })));
 }
 
-function stretchesHeard(dir, heard) {
-  if (!fs.existsSync(narracaoFile(dir, 'trechos.json'))) return [];
-  const map = JSON.parse(fs.readFileSync(narracaoFile(dir, 'trechos.json'), 'utf8'));
-  const narration = narrationHeard(dir, heard);
-  return map.trechos.map(({ inicio, fim }) => {
-    const from = Math.max(inicio - CONTEXT_SECONDS, 0);
-    return narration
-      .filter(({ s }) => s >= from && s < fim + CONTEXT_SECONDS)
-      .map(({ w, s, e }) => ({ w, s: roundMs(s - from), e: roundMs(e - from) }));
-  });
-}
+const heardInClip = fileURLToPath(new URL('./heard-in-clip.mjs', import.meta.url));
 
 export const hasShell = fs.existsSync('/bin/sh');
 
@@ -133,8 +124,10 @@ export function speechStandIn() {
   const python = script('python', `
 hear() {
   mkdir -p "$2"
-  if [ -d "$ESTUDIO_HEARD" ]; then
+  if [ -f "$ESTUDIO_HEARD/$(basename "$1").json" ]; then
     cp "$ESTUDIO_HEARD/$(basename "$1").json" "$2/palavras.json"
+  elif [ -d "$ESTUDIO_HEARD" ]; then
+    "${process.execPath}" "${heardInClip}" "$1" "$ESTUDIO_NARRACAO" "$ESTUDIO_HEARD/narracao.wav.json" > "$2/palavras.json"
   else
     cp "$ESTUDIO_HEARD" "$2/palavras.json"
   fi
@@ -158,6 +151,9 @@ case "$1" in
     echo '{"palavras": 0}' ;;
   *) exit 1 ;;
 esac`);
+  const pythonCutShort = script('python-cut-short', `
+"${python}" "$@"
+kill -9 $PPID`);
   const pythonWithoutModel = script('python-without-model', `
 case "$1" in
   *transcrever.py) echo "model not prepared" >&2; exit 3 ;;
@@ -172,16 +168,19 @@ esac`);
   const hearingStretches = (dir, heard) => {
     const folder = path.join(root, `heard-${heardFiles += 1}`);
     fs.mkdirSync(folder);
-    stretchesHeard(dir, heard).forEach((words, index) => {
-      fs.writeFileSync(path.join(folder, `${trechoName(index + 1)}.json`), JSON.stringify(words));
-    });
     if (fs.existsSync(narracaoFile(dir, 'trechos.json'))) fs.writeFileSync(path.join(folder, 'narracao.wav.json'), JSON.stringify(narrationHeard(dir, heard)));
-    return { ESTUDIO_HEARD: folder };
+    return { ESTUDIO_HEARD: folder, ESTUDIO_NARRACAO: narracaoFile(dir, 'narracao.wav') };
   };
   const speechCalls = () => (fs.existsSync(callsFile) ? fs.readFileSync(callsFile, 'utf8').split('\n').filter(Boolean) : []);
   return {
     align(dir, heard, { withPython = python } = {}) {
       return runWithEnv(hearingStretches(dir, heard), 'alinhar-narracao', dir, PROJETO, VIDEO, withPython, path.join(root, 'modelos')).out;
+    },
+    alignCutShort(dir, heard) {
+      const scratch = fs.mkdtempSync(path.join(root, 'tmp '));
+      return spawnSync(process.execPath, [cli, 'alinhar-narracao', dir, PROJETO, VIDEO, pythonCutShort, path.join(root, 'modelos')], {
+        encoding: 'utf8', env: { ...process.env, ...hearingStretches(dir, heard), TMPDIR: scratch, TEMP: scratch, TMP: scratch },
+      });
     },
     speechCalls,
     forgetCalls: () => fs.rmSync(callsFile, { force: true }),

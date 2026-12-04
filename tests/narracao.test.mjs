@@ -318,6 +318,25 @@ test('after one stretch is narrated again, aligning has the speech model hear th
   assert.deepEqual(palavras.slice(28, 30), [{ w: 'Ninguém', s: 6.6, e: 6.75 }, { w: 'soube', s: 6.8, e: 6.95 }]);
 });
 
+test('an alignment cut short after the speech model heard a stretch narrated again leaves no words for it, so the next alignment hears it again', needsShell, () => {
+  const dir = narracaoMontada();
+  const [first, , third] = heardByStretch();
+  alinhar(dir, heardWords());
+  narrar(dir, 2, 3, 900);
+  montar(dir);
+  const heard = [first, heardWords(NARRATED_WORDS.slice(18, 28), 0.3), third];
+
+  const cutShort = speech.alignCutShort(dir, heard);
+  assert.equal(cutShort.signal ?? cutShort.status, 'SIGKILL');
+  speech.forgetCalls();
+  const out = speech.align(dir, heard);
+
+  assert.deepEqual(speech.speechCalls(), ['trecho-002.wav']);
+  assert.equal(out.pronto, true);
+  const { palavras } = JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8'));
+  assert.deepEqual(palavras.slice(18, 20), [{ w: 'Plínio', s: 3.6, e: 3.75 }, { w: 'o', s: 3.9, e: 4.05 }]);
+});
+
 test('two stretches narrated again are heard in the same run of the speech model, and the stretch between them is not heard', needsShell, () => {
   const dir = narracaoMontada();
   const [, second] = heardByStretch();

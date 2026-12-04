@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { decodeAudio, encodeWav } from '../../mcp/wav.mjs';
@@ -123,58 +124,62 @@ function keepWords(folder, words) {
   fs.writeFileSync(path.join(folder, WORDS_FILE), JSON.stringify(words));
 }
 
-function hearWholeNarration({ dir, stretches, folders, python, modelos, idioma }) {
-  const audio = videoPath(dir, NARRACAO_AUDIO);
+const wordsShiftedBy = (words, seconds) => words.map(({ w, s, e }) => ({ w, s: roundMs(s + seconds), e: roundMs(e + seconds) }));
+
+function withScratchFolder(hear) {
+  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-fala-'));
+  try {
+    return hear(scratch);
+  } finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+const hearWholeNarration = ({ dir, stretches, folders, python, modelos, idioma }) => withScratchFolder((scratch) => {
   const hearing = transcribe({
-    python, video: audio, folder: heardFolderOf(dir, sha256Of(audio), idioma), modelos, idioma,
+    python, video: videoPath(dir, NARRACAO_AUDIO), folder: scratch, modelos, idioma,
   });
   if (hearing.reason) return hearing;
   wordsOfEachStretch(hearing.words, stretches).forEach((words, index) => {
-    keepWords(folders[index], words.map(({ w, s, e }) => ({ w, s: roundMs(s - stretches[index].inicio), e: roundMs(e - stretches[index].inicio) })));
+    keepWords(folders[index], wordsShiftedBy(words, -stretches[index].inicio));
   });
   return { dispositivo: hearing.dispositivo };
-}
+});
 
-export const CONTEXT_SECONDS = 10;
+const CONTEXT_SECONDS = 10;
 
 const withinStretch = (stretches, index) => ({ s }) => (index === 0 || s >= stretches[index].inicio)
   && (index + 1 === stretches.length || s < stretches[index + 1].inicio);
 
-function contextClipsOf({ dir, stretches, folders, changed }) {
+function contextClipsOf({ dir, stretches, changed, scratch }) {
   const { samples, sampleRate } = decodeAudio(fs.readFileSync(videoPath(dir, NARRACAO_AUDIO)));
   return changed.map((index) => {
     const from = Math.max(stretches[index].inicio - CONTEXT_SECONDS, 0);
     const until = stretches[index].fim + CONTEXT_SECONDS;
-    const video = path.join(folders[index], path.basename(stretches[index].arquivo));
-    fs.mkdirSync(folders[index], { recursive: true });
+    const folder = path.join(scratch, String(index));
+    const video = path.join(folder, path.basename(stretches[index].arquivo));
+    fs.mkdirSync(folder, { recursive: true });
     fs.writeFileSync(video, encodeWav(samples.subarray(Math.round(from * sampleRate), Math.round(until * sampleRate)), sampleRate));
     return {
-      index, video, folder: folders[index], from,
+      index, video, folder, from,
     };
   });
 }
 
-function hearInContext({ dir, stretches, folders, changed, python, modelos, idioma }) {
+const hearInContext = ({ dir, stretches, folders, changed, python, modelos, idioma }) => withScratchFolder((scratch) => {
   const clips = contextClipsOf({
-    dir, stretches, folders, changed,
+    dir, stretches, changed, scratch,
   });
   const hearing = transcribeEach({
     python, files: clips.map(({ video, folder }) => ({ video, folder })), modelos, idioma,
   });
-  clips.forEach(({ video }) => fs.rmSync(video, { force: true }));
-  if (hearing.reason) {
-    clips.forEach(({ folder }) => fs.rmSync(path.join(folder, WORDS_FILE), { force: true }));
-    return hearing;
-  }
-  clips.forEach(({ index, folder, from }, clip) => {
-    const { inicio } = stretches[index];
-    keepWords(folder, hearing.heard[clip]
-      .map(({ w, s, e }) => ({ w, s: roundMs(s + from), e: roundMs(e + from) }))
-      .filter(withinStretch(stretches, index))
-      .map(({ w, s, e }) => ({ w, s: roundMs(s - inicio), e: roundMs(e - inicio) })));
+  if (hearing.reason) return hearing;
+  clips.forEach(({ index, from }, clip) => {
+    const inStretch = wordsShiftedBy(hearing.heard[clip], from).filter(withinStretch(stretches, index));
+    keepWords(folders[index], wordsShiftedBy(inStretch, -stretches[index].inicio));
   });
   return { dispositivo: hearing.dispositivo };
-}
+});
 
 function hearChangedStretches({ dir, stretches, folders, python, modelos, idioma }) {
   const changed = stretches.map((_, index) => index).filter((index) => checkedWordsIn(folders[index]) === null);
@@ -197,8 +202,7 @@ function hearNarration({ dir, stretches, python, modelos }) {
   });
   if (hearing.reason) return { reason: hearing.reason, message: hearing.message };
   return {
-    words: stretches.flatMap((stretch, index) => checkedWordsIn(folders[index])
-      .map(({ w, s, e }) => ({ w, s: roundMs(s + stretch.inicio), e: roundMs(e + stretch.inicio) }))),
+    words: stretches.flatMap((stretch, index) => wordsShiftedBy(checkedWordsIn(folders[index]), stretch.inicio)),
     device: hearing.dispositivo ?? null,
   };
 }
