@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  addVideo, cleanup, errorMessages, estudio, gravadoAprovado, readKit, run, writeKit,
+  PIPER_KIT_VOICE, PIPER_VOICE_REPORTED, addVideo, cleanup, errorMessages, estudio, gravadoAprovado, readKit, run, writeKit,
 } from './support/narrado.mjs';
 import { readWavFile, wavBytes } from './support/fake-voices.mjs';
 import {
@@ -507,10 +507,9 @@ test('after the lock the Narração cannot be assembled, aligned, approved again
 });
 
 test('a Narração locked with the retired Piper voice stays locked, intact and byte for byte, and estado reports no error', needsShell, () => {
-  const piper = { provedor: 'piper', voz: 'pt_BR-cadu-medium', estilo: '' };
   const dir = videoNarrando({ voz: null });
   const kit = readKit(dir, PROJETO);
-  kit.canal.voz = piper;
+  kit.canal.voz = PIPER_KIT_VOICE;
   writeKit(dir, PROJETO, kit);
   narrarTudo(dir);
   montar(dir);
@@ -523,13 +522,13 @@ test('a Narração locked with the retired Piper voice stays locked, intact and 
   const state = run('estado', dir).out;
 
   assert.equal(approved.approved, true);
-  assert.deepEqual(JSON.parse(fs.readFileSync(narracaoFile(dir, 'narracao.json'), 'utf8')).voz, piper);
-  assert.deepEqual(stage.voz, piper);
+  assert.deepEqual(JSON.parse(fs.readFileSync(narracaoFile(dir, 'narracao.json'), 'utf8')).voz, PIPER_KIT_VOICE);
+  assert.deepEqual(stage.voz, PIPER_KIT_VOICE);
   assert.deepEqual(stage.travada, { aprovadoEm: approved.aprovadoEm, intacta: true });
   assert.equal(refusal.reason, 'narracao-locked');
   assert.deepEqual(bytesOf(dir, 'narracao.wav'), audio);
   assert.deepEqual(state.errors, []);
-  assert.deepEqual(state.projetos[0].vozAposentada, { provedor: 'piper', voz: 'pt_BR-cadu-medium' });
+  assert.deepEqual(state.projetos[0].vozAposentada, PIPER_VOICE_REPORTED);
   assert.equal(state.projetos[0].videos[0].status, 'Planejamento');
 });
 

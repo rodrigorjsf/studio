@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  addVideo, canalAprovado, canalNarrado, cleanup, errorMessages, estudio, grillingStep, kitFile, pluginRoot, readKit, run, writeKit,
+  PIPER_KIT_VOICE, addVideo, canalAprovado, canalNarrado, cleanup, errorMessages, estudio, grillingStep, kitFile, pluginRoot, readKit, run, writeKit,
 } from './support/narrado.mjs';
 
 after(cleanup);
@@ -149,7 +149,7 @@ test('a Kit written by hand with a provider nobody offers, or half a voice, is r
 test('a Kit written by hand with the retired provider piper stays valid and approvable, and no choice can bring piper back', () => {
   const dir = canalNarrado();
   const kit = readKit(dir, PROJETO);
-  kit.canal.voz = { provedor: 'piper', voz: 'pt_BR-cadu-medium', estilo: '' };
+  kit.canal.voz = PIPER_KIT_VOICE;
   writeKit(dir, PROJETO, kit);
 
   assert.deepEqual(errorMessages(dir), []);

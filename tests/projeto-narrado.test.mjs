@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   addVideo, answerBriefing, answerChannel, briefingOf, canalAprovado, canalNarrado, cleanup, cli, errorMessages, estudio,
-  kitFile, projetoDir, readKit, repoRoot, run, writeKit,
+  KOKORO_KIT_VOICE, PIPER_KIT_VOICE, PIPER_VOICE_REPORTED, kitFile, projetoDir, readKit, repoRoot, run, writeKit,
 } from './support/narrado.mjs';
 
 after(cleanup);
@@ -349,9 +349,6 @@ const leafKeys = (value) => Object.entries(value).flatMap(([key, child]) => (
   child !== null && typeof child === 'object' && !Array.isArray(child) ? [key, ...leafKeys(child)] : [key]
 ));
 
-const PIPER_VOICE = { provedor: 'piper', voz: 'pt_BR-cadu-medium', estilo: '' };
-const KOKORO_VOICE = { provedor: 'kokoro', voz: 'pm_alex', estilo: '' };
-
 function nameVoice(dir, voz) {
   const kit = readKit(dir, 'Minutos Finais');
   kit.canal.voz = voz;
@@ -360,19 +357,19 @@ function nameVoice(dir, voz) {
 
 test('estado reports a Kit that still names Piper as retired, and the Kit stays valid and approved', () => {
   const dir = canalAprovado();
-  nameVoice(dir, PIPER_VOICE);
+  nameVoice(dir, PIPER_KIT_VOICE);
 
   const state = run('estado', dir).out;
 
   assert.deepEqual(state.errors, []);
   assert.equal(state.projetos[0].kit, 'ok');
-  assert.deepEqual(state.projetos[0].vozAposentada, { provedor: 'piper', voz: 'pt_BR-cadu-medium' });
+  assert.deepEqual(state.projetos[0].vozAposentada, PIPER_VOICE_REPORTED);
   assert.deepEqual(state.nextStep, { action: 'novo-video' });
 });
 
 test('estado reports nothing about the voice of a Kit with kokoro, with a paid voice, with no voice, or of a Gravado Projeto', () => {
   const dir = canalAprovado();
-  for (const voz of [KOKORO_VOICE, { provedor: 'gemini', voz: 'Kore', estilo: '' }, { provedor: null, voz: null, estilo: '' }]) {
+  for (const voz of [KOKORO_KIT_VOICE, { provedor: 'gemini', voz: 'Kore', estilo: '' }, { provedor: null, voz: null, estilo: '' }]) {
     nameVoice(dir, voz);
     const [projeto] = run('estado', dir).out.projetos;
     assert.equal('vozAposentada' in projeto, false, JSON.stringify(voz));
@@ -383,8 +380,8 @@ test('estado reports nothing about the voice of a Kit with kokoro, with a paid v
 
 test('estado reports the retired voice of a Kit that waits for approval too, and stops reporting it once the voice is chosen again', () => {
   const dir = canalNarrado();
-  nameVoice(dir, PIPER_VOICE);
-  assert.deepEqual(run('estado', dir).out.projetos[0].vozAposentada, { provedor: 'piper', voz: 'pt_BR-cadu-medium' });
+  nameVoice(dir, PIPER_KIT_VOICE);
+  assert.deepEqual(run('estado', dir).out.projetos[0].vozAposentada, PIPER_VOICE_REPORTED);
 
   assert.equal(run('escolher-voz', dir, 'Minutos Finais', JSON.stringify({ provedor: 'kokoro', voz: 'pm_alex' })).out.chosen, true);
 

@@ -23,11 +23,11 @@ const obsoleteTimingsFile = (folder, fileName) => path.join(folder, `${fileName.
 const lockRecords = (folder) => [path.join(folder, path.basename(NARRACAO_REGISTRO)), path.join(folder, ...NARRACAO_REGISTRO.split('/'))];
 const holdsLockedNarration = (folder) => lockRecords(folder).some((record) => typeof readJson(record)?.aprovadoEm === 'string');
 
-const retiredProvider = (provider) => new Refusal('retired', `The provider ${provider} was retired. The free voice is now kokoro, with the voice pm_alex: go through the voice step of the Grilling (/estudio:editar-projeto repeats it) to hear pm_alex and choose it, then narrate again.`);
+const retiredProviderRefusal = (provider) => new Refusal('retired', `The provider ${provider} was retired. The free voice is now kokoro, with the voice pm_alex: go through the voice step of the Grilling (/estudio:editar-projeto repeats it) to hear pm_alex and choose it, then narrate again.`);
 
 function requestOf(args) {
   const { provider, voice, text, folder, style } = args;
-  if (RETIRED_SPEECH_PROVIDERS.includes(provider)) throw retiredProvider(provider);
+  if (RETIRED_SPEECH_PROVIDERS.includes(provider)) throw retiredProviderRefusal(provider);
   if (!Object.hasOwn(VOICES, provider ?? '')) throw refuseInput(`Unknown provider. Choose one of: ${Object.keys(VOICES).join(', ')}.`);
   if (typeof voice !== 'string' || voice.trim() === '') throw refuseInput('Name the voice to narrate with.');
   if (typeof text !== 'string' || text.trim() === '') throw refuseInput('There is no text to narrate.');

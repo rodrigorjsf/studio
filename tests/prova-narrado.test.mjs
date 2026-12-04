@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  cleanup, readKit, run, writeKit,
+  PIPER_KIT_VOICE, PIPER_VOICE_REPORTED, cleanup, readKit, run, writeKit,
 } from './support/narrado.mjs';
 import {
   PROJETO, VIDEO, planoNarrado, videoPlanejando, wordsOf, writePlano,
@@ -121,21 +121,20 @@ test('a render that follows the script, the shot list and the Narração passes 
 });
 
 test('a Narração locked with the retired Piper voice leaves estado free of errors and its render is proved exactly as before', needsFfmpeg, () => {
-  const piper = { provedor: 'piper', voz: 'pt_BR-cadu-medium', estilo: '' };
   const relative = render('feita-com-piper');
   const before = prova(relative);
   const lockFile = path.join(video, 'narracao', 'narracao.json');
   const audioFile = path.join(video, 'narracao', 'narracao.wav');
   const audioBefore = fs.readFileSync(audioFile);
-  fs.writeFileSync(lockFile, `${JSON.stringify({ ...JSON.parse(fs.readFileSync(lockFile, 'utf8')), voz: piper }, null, 2)}\n`);
+  fs.writeFileSync(lockFile, `${JSON.stringify({ ...JSON.parse(fs.readFileSync(lockFile, 'utf8')), voz: PIPER_KIT_VOICE }, null, 2)}\n`);
   const kit = readKit(dir, PROJETO);
-  kit.canal.voz = piper;
+  kit.canal.voz = PIPER_KIT_VOICE;
   writeKit(dir, PROJETO, kit);
 
   const state = run('estado', dir).out;
 
   assert.deepEqual(state.errors, []);
-  assert.deepEqual(state.projetos[0].vozAposentada, { provedor: 'piper', voz: 'pt_BR-cadu-medium' });
+  assert.deepEqual(state.projetos[0].vozAposentada, PIPER_VOICE_REPORTED);
   assert.deepEqual(state.projetos[0].videos.map((entry) => entry.status), ['Construção']);
   assert.deepEqual(fs.readFileSync(audioFile), audioBefore);
   assert.deepEqual(prova(relative), before);

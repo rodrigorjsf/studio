@@ -4,16 +4,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { callTool, openSession } from './support/mcp-session.mjs';
 import { KOKORO_VOICE, installKokoroVoice } from './support/kokoro-voice.mjs';
+import { PIPER_KIT_VOICE } from './support/narrado.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 
-const PIPER_VOICE = 'pt_BR-cadu-medium';
-const LOCKED_RECORD = { schemaVersion: 1, aprovadoEm: '2026-11-30T12:00:00.000Z', voz: { provedor: 'piper', voz: PIPER_VOICE, estilo: '' } };
+const PIPER_VOICE_NAME = 'pt_BR-cadu-medium';
+const LOCKED_RECORD = { schemaVersion: 1, aprovadoEm: '2026-11-30T12:00:00.000Z', voz: PIPER_KIT_VOICE };
 
 async function narrateWithPiper(args = {}, environment = {}) {
   const { server } = await openSession(environment);
   const folder = newTemporaryFolder('estudio-video-');
   const result = await callTool(server, 'narrate', {
-    provider: 'piper', voice: PIPER_VOICE, text: 'Olá, mundo.', folder, ...args,
+    provider: 'piper', voice: PIPER_VOICE_NAME, text: 'Olá, mundo.', folder, ...args,
   });
   return { result, folder };
 }
@@ -36,7 +37,7 @@ test('the refusal holds with the free voice installed, with a key set and in a f
   const { server } = await openSession({ ...installation.environment, GEMINI_API_KEY: 'sk-retired-0123456789' });
 
   const result = await callTool(server, 'narrate', {
-    provider: 'piper', voice: PIPER_VOICE, text: 'Olá, mundo.', folder,
+    provider: 'piper', voice: PIPER_VOICE_NAME, text: 'Olá, mundo.', folder,
   });
 
   assert.equal(result.structuredContent.reason, 'retired');

@@ -79,6 +79,10 @@ export function addVideo(dir, projeto, video, status) {
   fs.writeFileSync(path.join(folder, 'video.md'), `---\nstatus: ${status}\nrodada: 0\nnivel: 1\n---\n# ${video}\n`);
 }
 
+export const PIPER_KIT_VOICE = { provedor: 'piper', voz: 'pt_BR-cadu-medium', estilo: '' };
+export const PIPER_VOICE_REPORTED = { provedor: 'piper', voz: 'pt_BR-cadu-medium' };
+export const KOKORO_KIT_VOICE = { provedor: 'kokoro', voz: 'pm_alex', estilo: '' };
+
 export const errorMessages = (dir) => run('estado', dir).out.errors.map((e) => e.message);
 
 export const grillingStep = (heading) => fs.readFileSync(path.join(pluginRoot, 'skills', 'novo-projeto', 'SKILL.md'), 'utf8')
