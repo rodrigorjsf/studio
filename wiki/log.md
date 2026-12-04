@@ -338,3 +338,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/co
 
 ## [2026-12-04] update | the Kokoro model and the pm_alex voice are mirrored and pinned (spec #93, ticket #95)
 Updated concepts/plugin-architecture.md; evidence: scripts/espelhar-kokoro.sh, scripts/lib/espelhar.sh, plugin/estudio/vendor.json, tests/espelhar-kokoro.test.mjs, tests/terceiros.test.mjs, docs/developer-guide.md.
+
+## [2026-12-04] update | narrate speaks with the free kokoro voice pm_alex (spec #93, ticket #97)
+Updated concepts/plugin-architecture.md, concepts/narration-tts.md; evidence: plugin/estudio/mcp/kokoro-voice.mjs, plugin/estudio/scripts/sintetizar-kokoro.py, plugin/estudio/mcp/voices.mjs, plugin/estudio/mcp/narration.mjs, tests/mcp-narrate-kokoro.test.mjs.

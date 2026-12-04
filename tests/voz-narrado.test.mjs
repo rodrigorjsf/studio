@@ -10,7 +10,8 @@ after(cleanup);
 
 const PROJETO = 'Minutos Finais';
 const PROVIDERS = ['google-tts', 'azure-speech', 'elevenlabs', 'gemini', 'piper'];
-const PROVIDER_MESSAGE = 'must be one of: google-tts, azure-speech, elevenlabs, gemini, piper';
+const OFFERED_PROVIDERS = [...PROVIDERS, 'kokoro'];
+const PROVIDER_MESSAGE = 'must be one of: google-tts, azure-speech, elevenlabs, gemini, piper, kokoro';
 
 const escolher = (dir, request, nome = PROJETO) => run('escolher-voz', dir, nome, typeof request === 'string' ? request : JSON.stringify(request));
 const kitText = (dir) => fs.readFileSync(kitFile(dir, PROJETO), 'utf8');
@@ -67,10 +68,21 @@ test('a later choice replaces the whole voice: the style of the old voice does n
 test('every provider the narration offers can be chosen', () => {
   const dir = canalNarrado();
 
-  const chosen = PROVIDERS.map((provedor) => escolher(dir, { provedor, voz: 'uma-voz' }).out.chosen);
+  const chosen = OFFERED_PROVIDERS.map((provedor) => escolher(dir, { provedor, voz: 'uma-voz' }).out.chosen);
 
-  assert.deepEqual(chosen, PROVIDERS.map(() => true));
-  assert.equal(readKit(dir, PROJETO).canal.voz.provedor, PROVIDERS.at(-1));
+  assert.deepEqual(chosen, OFFERED_PROVIDERS.map(() => true));
+  assert.equal(readKit(dir, PROJETO).canal.voz.provedor, OFFERED_PROVIDERS.at(-1));
+});
+
+test('a Kit with the free voice, kokoro and pm_alex, validates and is approved', () => {
+  const dir = canalNarrado();
+
+  const { out } = escolher(dir, { provedor: 'kokoro', voz: 'pm_alex' });
+
+  assert.deepEqual(out.voz, { provedor: 'kokoro', voz: 'pm_alex', estilo: '' });
+  assert.deepEqual(readKit(dir, PROJETO).canal.voz, { provedor: 'kokoro', voz: 'pm_alex', estilo: '' });
+  assert.deepEqual(errorMessages(dir), []);
+  assert.equal(run('aprovar-kit', dir, PROJETO).out.approved, true);
 });
 
 for (const [state, make] of [['waits for approval', canalNarrado], ['is approved', canalAprovado]]) {
@@ -119,7 +131,7 @@ test('a Kit written by hand with a provider nobody offers, or half a voice, is r
 
   kit.canal.voz = { provedor: 'openai', voz: 'alloy', estilo: '' };
   writeKit(dir, PROJETO, kit);
-  assert.deepEqual(errorMessages(dir), ['canal.voz.provedor must be one of: google-tts, azure-speech, elevenlabs, gemini, piper, or null']);
+  assert.deepEqual(errorMessages(dir), ['canal.voz.provedor must be one of: google-tts, azure-speech, elevenlabs, gemini, piper, kokoro, or null']);
 
   kit.canal.voz = { provedor: 'gemini', voz: null, estilo: '' };
   writeKit(dir, PROJETO, kit);

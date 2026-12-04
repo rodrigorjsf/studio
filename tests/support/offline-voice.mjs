@@ -1,22 +1,13 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { after } from 'node:test';
+import { newTemporaryFolder } from './temporary-folder.mjs';
+import { frequencyOf } from './tone.mjs';
+
+export { frequencyOf, newTemporaryFolder };
 
 export const OFFLINE_VOICE = 'pt_BR-cadu-medium';
 export const OFFLINE_SAMPLE_RATE = 22050;
 export const OFFLINE_TONE_HERTZ = 450;
-
-const temporaryFolders = [];
-after(() => {
-  temporaryFolders.forEach((folder) => fs.rmSync(folder, { recursive: true, force: true }));
-});
-
-export function newTemporaryFolder(prefix) {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  temporaryFolders.push(folder);
-  return folder;
-}
 
 const standInEngine = `#!${process.execPath}
 const fs = require('node:fs');
@@ -51,12 +42,4 @@ export function installOfflineVoice({ engine = true, voice = OFFLINE_VOICE, samp
   const log = path.join(data, 'engine.log');
   const runs = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
   return { data, log, runs, environment: { CLAUDE_PLUGIN_DATA: data, STAND_IN_LOG: log } };
-}
-
-export function frequencyOf(samples, sampleRate) {
-  let crossings = 0;
-  for (let index = 1; index < samples.length; index += 1) {
-    if (samples[index - 1] < 0 !== samples[index] < 0) crossings += 1;
-  }
-  return crossings / 2 / (samples.length / sampleRate);
 }

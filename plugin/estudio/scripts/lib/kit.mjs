@@ -131,7 +131,7 @@ export function plataformasValidas(kit) {
 }
 
 const VISUAL_RECIPES = ['A', 'B', 'C'];
-export const SPEECH_PROVIDERS = ['google-tts', 'azure-speech', 'elevenlabs', 'gemini', 'piper'];
+export const SPEECH_PROVIDERS = ['google-tts', 'azure-speech', 'elevenlabs', 'gemini', 'piper', 'kokoro'];
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 
 const musicFolder = (v, ctx) => {

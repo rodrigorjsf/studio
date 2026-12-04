@@ -1,5 +1,6 @@
 // Small value helpers every command shares.
 import fs from 'node:fs';
+import os from 'node:os';
 
 // A plain JSON object: not null, not a list.
 export const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -15,6 +16,11 @@ export const wholeCount = (v) => Number.isInteger(v) && v >= 0;
 export const isText = (value) => typeof value === 'string' && value.trim() !== '';
 
 export const nowOf = (environment = process.env) => new Date(environment.ESTUDIO_NOW ?? Date.now());
+
+export function processorsOf(environment = process.env) {
+  const stated = Number(environment.ESTUDIO_PROCESSADORES);
+  return Number.isInteger(stated) && stated > 0 ? stated : os.availableParallelism();
+}
 
 export const isPercentage = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
 

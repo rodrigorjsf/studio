@@ -1,5 +1,6 @@
 import { post as callProvider } from './provider-call.mjs';
 import { INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
+import { KOKORO_CHUNK_LIMIT, KOKORO_LABEL, KOKORO_PAUSE_SECONDS, synthesizeKokoro } from './kokoro-voice.mjs';
 import { OFFLINE_LABEL, synthesizeOffline } from './offline-voice.mjs';
 import { Refusal } from './refusal.mjs';
 import { SERVICES } from './services.mjs';
@@ -111,6 +112,13 @@ export const VOICES = {
     label: OFFLINE_LABEL,
     limit: { unit: 'characters', max: 2500 },
     synthesize: synthesizeOffline,
+  },
+  kokoro: {
+    keyless: true,
+    label: KOKORO_LABEL,
+    limit: KOKORO_CHUNK_LIMIT,
+    pauseSeconds: KOKORO_PAUSE_SECONDS,
+    synthesize: synthesizeKokoro,
   },
 };
 

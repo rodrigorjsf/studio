@@ -45,15 +45,21 @@ const costOf = ({ provider, voice }, spoken, today) => speechCost({
   provider, voice, characters: spoken.characters, audioSeconds: spoken.frames / spoken.sampleRate, today,
 });
 
-function take(spoken, chunk, part) {
+function take(spoken, chunk, part, pauseSeconds) {
+  if (spoken.clips.length > 0 && pauseSeconds > 0) {
+    const pause = new Int16Array(Math.round(pauseSeconds * part.sampleRate));
+    spoken.clips.push(pause);
+    spoken.frames += pause.length;
+  }
   spoken.sampleRate = part.sampleRate;
   spoken.clips.push(part.samples);
   spoken.frames += part.samples.length;
+  spoken.completed += 1;
   spoken.characters += [...chunk].length;
 }
 
 async function synthesizeChunks(chunks, request, access, today) {
-  const spoken = { clips: [], sampleRate: null, frames: 0, characters: 0 };
+  const spoken = { clips: [], completed: 0, sampleRate: null, frames: 0, characters: 0 };
   for (const chunk of chunks) {
     try {
       const part = await VOICES[request.provider].synthesize({
@@ -62,10 +68,10 @@ async function synthesizeChunks(chunks, request, access, today) {
       if (spoken.sampleRate !== null && part.sampleRate !== spoken.sampleRate) {
         throw new Refusal('unexpected', `${labelOf(request.provider)} changed the sample rate between parts of the narration.`);
       }
-      take(spoken, chunk, part);
+      take(spoken, chunk, part, VOICES[request.provider].pauseSeconds ?? 0);
     } catch (error) {
-      if (error instanceof Refusal && spoken.clips.length > 0) {
-        error.details = { ...error.details, completedChunks: spoken.clips.length, totalChunks: chunks.length, cost: costOf(request, spoken, today) };
+      if (error instanceof Refusal && spoken.completed > 0) {
+        error.details = { ...error.details, completedChunks: spoken.completed, totalChunks: chunks.length, cost: costOf(request, spoken, today) };
       }
       throw error;
     }

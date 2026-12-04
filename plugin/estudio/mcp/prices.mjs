@@ -23,6 +23,7 @@ const perCharacter = (characters, ratePerMillion, description) => ({
 
 const pricing = {
   piper: () => ({ usd: 0, basis: 'The offline voice runs on this computer: no charge.' }),
+  kokoro: () => ({ usd: 0, basis: 'The free voice runs on this computer: no charge.' }),
   'google-tts': ({ characters }) => perCharacter(characters, 30, 'Chirp 3 HD list price, the monthly free allowance is not deducted'),
   'azure-speech': ({ characters, voice }) => {
     const highDefinition = AZURE_HIGH_DEFINITION_VOICE.test(voice);
