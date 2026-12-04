@@ -52,8 +52,8 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 
 | What | Command |
 |---|---|
-| **Done-gate** (everything below that CI runs on every PR) | `node scripts/check.mjs` (`npm run check`): tests, typecheck, split layouts, plugin structure, wiki and raw integrity. Its tests run through the [test environment](#test-environment): one file at a time when it is prepared (the real-tool tests run), in parallel when it is not (they skip, and the gate says so); `--print-steps` shows the plan. A change confined to `raw/` and `wiki/` needs only `node scripts/check-wiki.mjs .` locally |
-| Full test suite | `node scripts/test-env.mjs run -- node --test --test-concurrency=1 "tests/**/*.test.mjs"` (see [Test environment](#test-environment); `npm test` runs it in parallel, where the render tests can time out on a small machine) |
+| **Done-gate** (everything below that CI runs on every PR) | `node scripts/check.mjs` (`npm run check`): tests, typecheck, split layouts, plugin structure, wiki and raw integrity. Its tests run through the [test environment](#test-environment): one file per process with `scripts/test-each.mjs` when it is prepared (the real-tool tests run), in parallel when it is not (they skip, and the gate says so); `--print-steps` shows the plan. A change confined to `raw/` and `wiki/` needs only `node scripts/check-wiki.mjs .` locally |
+| Full test suite | `node scripts/test-each.mjs`: each `tests/**/*.test.mjs` file in a `node --test` process of its own, through the [test environment](#test-environment), with a line per file and a total of tests, pass, fail and skipped; it exits non-zero when any file fails or its process dies before reporting. `node scripts/test-each.mjs tests/a.test.mjs tests/b.test.mjs` runs only those files. One process for the whole suite (`node scripts/test-env.mjs run -- node --test --test-concurrency=1 "tests/**/*.test.mjs"`) holds every file's memory until the end and can be killed by a low-memory reaper; `npm test` runs it in parallel, where the render tests can time out on a small machine |
 | Typecheck (TypeScript + split-layout guard) | `tsc --noEmit -p tsconfig.json && node scripts/check-split-layouts.mjs` (`npm run typecheck`); the split rule lives in the template's own guard, `plugin/estudio/template/scripts/guard.mjs`, which every Estúdio's `npm run typecheck` also runs (plus the brand-value check on `src/videos/`) |
 | Plugin structure check | `node scripts/check-plugin.mjs .` |
 | Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs tests/mcp-narrate-offline.test.mjs tests/mcp-generate-image.test.mjs tests/mcp-generate-thumbnails.test.mjs` |
@@ -88,7 +88,7 @@ stand-in installer.
 
 The Check commands of the `/run-spec` kit (`typecheck:`, `lint:`, `test:` and `max-parallel:`) are
 declared in [docs/agents/run-spec.md](agents/run-spec.md); its `test:` command runs the suite serially
-through this script.
+through this script, and `node scripts/test-each.mjs` is the per-file form of it.
 
 ## Test as a user
 
