@@ -63,7 +63,7 @@ test('a failing file shows its output, is named, and makes the run exit non-zero
 
 test('a file whose test process is killed before it reports fails the run and says no summary came', () => {
   const files = testFiles({
-    'killed.test.mjs': 'test(\'is killed\', () => { process.kill(process.ppid, \'SIGKILL\'); return new Promise(() => {}); });',
+    'killed.test.mjs': 'test(\'is killed\', () => { process.kill(process.ppid, \'SIGKILL\'); process.exit(1); });',
     'after.test.mjs': 'test(\'passes\', () => {});',
   });
 
