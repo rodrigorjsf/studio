@@ -329,3 +329,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-03] update | fixing one stretch of a Narração aligns only that stretch (spec #79, ticket #91)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/narracao-alinhar.mjs, plugin/estudio/scripts/lib/referencia.mjs, plugin/estudio/scripts/transcrever.py, plugin/estudio/skills/novo-video/SKILL.md, docs/adr/0012-every-render-is-watched-and-heard-before-ready.md, tests/narracao.test.mjs, tests/transcrever.test.mjs, tests/mcp-narrate-stretch.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | a first alignment of a Narração still hears the joined file; only a stretch narrated again is heard alone (spec #79, ticket #91)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/narracao-alinhar.mjs, docs/adr/0012-every-render-is-watched-and-heard-before-ready.md, tests/narracao.test.mjs, tests/transcrever.test.mjs, docs/developer-guide.md, plugin/estudio/skills/novo-video/SKILL.md.

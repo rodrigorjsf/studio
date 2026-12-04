@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { CONTEXT_SECONDS } from '../../plugin/estudio/scripts/lib/narracao-alinhar.mjs';
 import { wavBytes } from './fake-voices.mjs';
 import {
   canalAprovado, projetoDir, run, runWithEnv,
@@ -100,13 +101,22 @@ export function heardByStretch(counts = STRETCH_WORD_COUNTS, words = NARRATED_WO
   });
 }
 
+function narrationHeard(dir, heard) {
+  if (heard.length === 0 || !Array.isArray(heard[0])) return heard;
+  const map = JSON.parse(fs.readFileSync(narracaoFile(dir, 'trechos.json'), 'utf8'));
+  return heard.flatMap((words, index) => words.map(({ w, s, e }) => ({ w, s: roundMs(s + map.trechos[index].inicio), e: roundMs(e + map.trechos[index].inicio) })));
+}
+
 function stretchesHeard(dir, heard) {
-  if (heard.length > 0 && Array.isArray(heard[0])) return heard;
   if (!fs.existsSync(narracaoFile(dir, 'trechos.json'))) return [];
   const map = JSON.parse(fs.readFileSync(narracaoFile(dir, 'trechos.json'), 'utf8'));
-  return map.trechos.map(({ inicio, fim }) => heard
-    .filter(({ s }) => s >= inicio && s < fim)
-    .map(({ w, s, e }) => ({ w, s: roundMs(s - inicio), e: roundMs(e - inicio) })));
+  const narration = narrationHeard(dir, heard);
+  return map.trechos.map(({ inicio, fim }) => {
+    const from = Math.max(inicio - CONTEXT_SECONDS, 0);
+    return narration
+      .filter(({ s }) => s >= from && s < fim + CONTEXT_SECONDS)
+      .map(({ w, s, e }) => ({ w, s: roundMs(s - from), e: roundMs(e - from) }));
+  });
 }
 
 export const hasShell = fs.existsSync('/bin/sh');
@@ -165,6 +175,7 @@ esac`);
     stretchesHeard(dir, heard).forEach((words, index) => {
       fs.writeFileSync(path.join(folder, `${trechoName(index + 1)}.json`), JSON.stringify(words));
     });
+    if (fs.existsSync(narracaoFile(dir, 'trechos.json'))) fs.writeFileSync(path.join(folder, 'narracao.wav.json'), JSON.stringify(narrationHeard(dir, heard)));
     return { ESTUDIO_HEARD: folder };
   };
   const speechCalls = () => (fs.existsSync(callsFile) ? fs.readFileSync(callsFile, 'utf8').split('\n').filter(Boolean) : []);

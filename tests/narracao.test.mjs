@@ -275,10 +275,25 @@ test('numbers and units the script spells out match the digits and abbreviations
   ]);
 });
 
-test('a first alignment has the speech model hear every stretch in one run, not one run for each', needsShell, () => {
+test('a first alignment has the speech model hear the joined narration once, as the whole-track alignment always did', needsShell, () => {
   const dir = narracaoMontada();
   assert.equal(alinhar(dir, heardWords()).pronto, true);
-  assert.deepEqual(speech.speechCalls(), ['trecho-001.wav trecho-002.wav trecho-003.wav']);
+  assert.deepEqual(speech.speechCalls(), ['narracao.wav']);
+});
+
+test('a first alignment keeps the whole track\'s timings: a word heard just past the end of its stretch is still its word, and stays so when nothing changed', needsShell, () => {
+  const dir = narracaoMontada();
+  const heard = heardWords().map((word, index) => (index === 17 ? { w: 'baía', s: 3.65, e: 3.8 } : word));
+
+  const out = alinhar(dir, heard);
+
+  assert.equal(out.pronto, true);
+  assert.equal(out.palavrasEstimadas, 0);
+  const timings = () => JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8')).palavras;
+  assert.deepEqual(timings()[17], { w: 'baía', s: 3.65, e: 3.8 });
+  assert.deepEqual(alinhar(dir, heard), out);
+  assert.deepEqual(speech.speechCalls(), []);
+  assert.deepEqual(timings()[17], { w: 'baía', s: 3.65, e: 3.8 });
 });
 
 test('after one stretch is narrated again, aligning has the speech model hear that stretch alone, and the others keep their words and move after it', needsShell, () => {
@@ -328,7 +343,7 @@ test('aligning a narration that has not changed since it was aligned has the spe
   assert.deepEqual(JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8')).palavras, JSON.parse(timings).palavras);
 });
 
-test('the language of the Kit is part of what a stretch was heard in: a Kit that changes it has every stretch heard again', needsShell, () => {
+test('the language of the Kit is part of what a stretch was heard in: a Kit that changes it has the joined narration heard again', needsShell, () => {
   const dir = narracaoMontada();
   alinhar(dir, heardWords());
   const kit = readKit(dir, PROJETO);
@@ -336,7 +351,7 @@ test('the language of the Kit is part of what a stretch was heard in: a Kit that
 
   alinhar(dir, heardWords());
 
-  assert.deepEqual(speech.speechCalls(), ['trecho-001.wav trecho-002.wav trecho-003.wav']);
+  assert.deepEqual(speech.speechCalls(), ['narracao.wav']);
 });
 
 test('a passage the narration skips across two stretches is one problem, and it names the stretch where the skipping starts', needsShell, () => {
