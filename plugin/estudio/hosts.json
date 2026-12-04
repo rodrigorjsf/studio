@@ -21,6 +21,14 @@
         "pypi.org": 1,
         "files.pythonhosted.org": 1
       },
+      "run: instalar.sh voz on an empty plugin data folder on Linux (2026-12-04), through a logging CONNECT proxy: uv, the private Python, uv pip install onnxruntime==1.32.0 numpy phonemizer==3.6.0 espeakng-loader==0.2.4 and piper-tts==1.8.0, then kokoro-v1.0.onnx, pm_alex.npy and LICENSE of the Kokoro voice and the three files of the Piper voice from this repository's Releases (hosts opened, count)": {
+        "github.com": 7,
+        "release-assets.githubusercontent.com": 7,
+        "releases.astral.sh": 1,
+        "pypi.org": 5,
+        "files.pythonhosted.org": 3
+      },
+      "run: instalar.sh voz again on the same plugin data folder, through the same proxy (hosts opened, count)": {},
       "run: instalar.sh vosk on an empty plugin data folder, through a logging CONNECT proxy: uv, the private Python with faster-whisper, then uv pip install vosk==0.3.44; the model files came from local file:// copies because the Release is not published (hosts opened, count)": {
         "github.com": 1,
         "release-assets.githubusercontent.com": 1,
@@ -76,20 +84,20 @@
       "redirect: GitHub Release download (rodrigorjsf/studio speech model config.json, 2026-11-30)": "302 Location: https://release-assets.githubusercontent.com/github-production-release-asset/...",
       "request: the PyPI JSON of nvidia-cublas-cu12 12.9.2.10, nvidia-cudnn-cu12 9.28.1.4 and nvidia-cuda-nvrtc-cu12 12.9.86, the graphics-card libraries the python step installs only where nvidia-smi answers (2026-12-01): every wheel's download URL": "https://files.pythonhosted.org/packages/..."
     },
-    "notYetMeasured": "The second listener's model download itself: this repository's Release ouvinte-vosk-small-pt-0.3-6e1ce90 is not published yet; it is expected on the same download path as the speech model's Release. After the maintainer runs scripts/espelhar-vosk.sh, run one Preparação step vosk (instalar.sh vosk) through the proxy to confirm. The offline voice download itself: this repository's Release voz-pt-br-cadu-03b8afc is not published yet (its URL answers 404). A GitHub Release download redirects to release-assets.githubusercontent.com, measured on the speech model's Release (302) and on the ffmpeg and uv downloads, so the voice's bytes are expected there. After the maintainer runs scripts/espelhar-voz.sh, run one Preparação step voz (instalar.sh voz) through the proxy to confirm. instalar.ps1 was not run for the engine; its literal hosts are the same as instalar.sh's."
+    "notYetMeasured": "The second listener's model download itself: this repository's Release ouvinte-vosk-small-pt-0.3-6e1ce90 is not published yet; it is expected on the same download path as the speech model's Release. After the maintainer runs scripts/espelhar-vosk.sh, run one Preparação step vosk (instalar.sh vosk) through the proxy to confirm. instalar.ps1 was not run through the proxy, because Windows PowerShell 5.1 reads the system proxy and not HTTPS_PROXY; its literal hosts are the same as instalar.sh's."
   },
   "hosts": [
     {
       "host": "github.com",
-      "usedFor": "The speech model, the offline voice and the second listener's model (this repository's GitHub Releases), ffmpeg on Linux and Windows (BtbN builds) and uv.",
+      "usedFor": "The speech model, the offline voices (Kokoro and Piper) and the second listener's model (this repository's GitHub Releases), ffmpeg on Linux and Windows (BtbN builds) and uv.",
       "evidence": "verified",
-      "observedIn": "run: ffmpeg (BtbN) and uv downloads"
+      "observedIn": "run: ffmpeg (BtbN) and uv downloads; run: instalar.sh voz (the Kokoro and Piper files from this repository's Releases)"
     },
     {
       "host": "release-assets.githubusercontent.com",
-      "usedFor": "Where GitHub Release downloads redirect to: the bytes of ffmpeg, uv and the speech model come from here (measured). The offline voice's Release uses the same download path form, so its bytes are expected here too; that Release is not published yet (see measured.notYetMeasured).",
+      "usedFor": "Where GitHub Release downloads redirect to: the bytes of ffmpeg, uv, the speech model and the offline voices (Kokoro and Piper) come from here (measured).",
       "evidence": "verified",
-      "observedIn": "run: redirect target of the ffmpeg and uv downloads, and of the speech model's Release download"
+      "observedIn": "run: redirect target of the ffmpeg and uv downloads, and of the speech model's Release download; run: instalar.sh voz (redirect target of the Kokoro model, the pm_alex vector and the Piper voice files)"
     },
     {
       "host": "nodejs.org",
@@ -111,15 +119,15 @@
     },
     {
       "host": "pypi.org",
-      "usedFor": "The package index uv reads to install faster-whisper, yt-dlp, the offline voice's engine (piper-tts), the second listener (vosk) and, only on a computer with an NVIDIA card, the speech model's graphics-card libraries (nvidia-cublas-cu12, nvidia-cudnn-cu12, nvidia-cuda-nvrtc-cu12).",
+      "usedFor": "The package index uv reads to install faster-whisper, yt-dlp, the free offline voice's runtime (onnxruntime, numpy, phonemizer, espeakng-loader), the offline voice's engine (piper-tts), the second listener (vosk) and, only on a computer with an NVIDIA card, the speech model's graphics-card libraries (nvidia-cublas-cu12, nvidia-cudnn-cu12, nvidia-cuda-nvrtc-cu12).",
       "evidence": "verified",
-      "observedIn": "run: python (uv installing faster-whisper); run: uv installing piper-tts; run: instalar.sh vosk (uv installing vosk)"
+      "observedIn": "run: python (uv installing faster-whisper); run: uv installing piper-tts; run: instalar.sh vosk (uv installing vosk); run: instalar.sh voz (uv installing onnxruntime, numpy, phonemizer and espeakng-loader, then piper-tts)"
     },
     {
       "host": "files.pythonhosted.org",
-      "usedFor": "Where the faster-whisper, yt-dlp, piper-tts and vosk packages are downloaded from, and, only on a computer with an NVIDIA card, nvidia-cublas-cu12, nvidia-cudnn-cu12 and nvidia-cuda-nvrtc-cu12 (about 1.3 GB).",
+      "usedFor": "Where the faster-whisper, yt-dlp, onnxruntime, numpy, phonemizer, espeakng-loader, piper-tts and vosk packages are downloaded from, and, only on a computer with an NVIDIA card, nvidia-cublas-cu12, nvidia-cudnn-cu12 and nvidia-cuda-nvrtc-cu12 (about 1.3 GB).",
       "evidence": "verified",
-      "observedIn": "run: python (uv installing faster-whisper); run: uv installing piper-tts; run: instalar.sh vosk (uv installing vosk)"
+      "observedIn": "run: python (uv installing faster-whisper); run: uv installing piper-tts; run: instalar.sh vosk (uv installing vosk); run: instalar.sh voz (uv installing onnxruntime, numpy, phonemizer and espeakng-loader, then piper-tts)"
     },
     {
       "host": "registry.npmjs.org",

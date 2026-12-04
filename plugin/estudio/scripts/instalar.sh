@@ -51,11 +51,21 @@ UV_VERSION=0.12.21
 PYTHON_VERSION=3.12
 YTDLP_VERSION=2026.11.23
 PIPER_VERSION=1.8.0
+ONNXRUNTIME_VERSION=1.32.0
+PHONEMIZER_VERSION=3.6.0
+ESPEAKNG_LOADER_VERSION=0.2.4
+KOKORO_RUNTIME_MB=60
+KOKORO_FILES_MB=326
+PIPER_ENGINE_MB=50
+PIPER_VOICE_MB=65
 VOSK_VERSION=0.3.44
 CUBLAS_VERSION=12.9.2.10
 CUDNN_VERSION=9.28.1.4
 NVRTC_VERSION=12.9.86
 FFMPEG_BRANCH=9.1
+
+if [ "$SYSTEM" = Darwin ]; then ONNXRUNTIME_REQUIREMENT=onnxruntime; else ONNXRUNTIME_REQUIREMENT="onnxruntime==$ONNXRUNTIME_VERSION"; fi
+KOKORO_REQUIREMENTS="$ONNXRUNTIME_REQUIREMENT numpy phonemizer==$PHONEMIZER_VERSION espeakng-loader==$ESPEAKNG_LOADER_VERSION"
 
 case "$(uname -m)" in
   arm64 | aarch64) ARM=1 ;;
@@ -78,7 +88,7 @@ fail() {
 
 download() { # download <url> <file>
   command -v curl >/dev/null 2>&1 || return 1
-  curl -fL --retry 3 --silent --show-error -o "$2" "$1"
+  curl -fL --retry 3 --retry-all-errors --silent --show-error -o "$2" "$1"
 }
 
 new_tmp() {
@@ -197,7 +207,7 @@ install_ytdlp() {
 fetch_release_file() {
   command -v curl >/dev/null 2>&1 || return 1
   shown=${2##*/}
-  curl -fL --retry 3 --silent --show-error -C - -w '%{http_code}' -o "$2" "$1" > "$2.code" &
+  curl -fL --retry 3 --retry-all-errors --silent --show-error -C - -w '%{http_code}' -o "$2" "$1" > "$2.code" &
   CURL_PID=$!
   ticks=0 # fifths of a second (GNU, macOS and busybox sleep all take fractions)
   while kill -0 "$CURL_PID" 2>/dev/null; do
@@ -228,20 +238,28 @@ megabytes_of() {
   echo $(($5 / 1048576))
 }
 
+forget_partial() {
+  rm -rf "$1"
+  [ -n "$(ls -A "${1%/*}" 2>/dev/null)" ] || rm -rf "${1%/*}"
+}
+
+pending_files() {
+  while read -r name sha url; do
+    [ -n "$name" ] || continue
+    if [ -f "$2/$name" ] && [ "$(sha256_of "$2/$name")" = "$sha" ]; then continue; fi
+    echo "$name $sha $url"
+  done <<END
+$1
+END
+}
+
 install_files() {
   list=$1 dir=$2 partial_dir=$3 label=$4 intro=$5 of_what=$6
   [ -n "$list" ] || fail "ler a lista de arquivos $of_what"
-  pending=
-  while read -r name sha url; do
-    if [ -f "$dir/$name" ] && [ "$(sha256_of "$dir/$name")" = "$sha" ]; then continue; fi
-    pending="$pending$name $sha $url
-"
-  done <<END
-$list
-END
+  pending=$(pending_files "$list" "$dir")
   if [ -z "$pending" ]; then echo "$label: já estava pronto."; return; fi
   echo "$intro"
-  total=$(printf '%s' "$pending" | sed -n '$=')
+  total=$(printf '%s\n' "$pending" | sed -n '$=')
   mkdir -p "$dir" "$partial_dir" || fail "preparar $of_what"
   n=0
   while read -r name sha url; do
@@ -254,12 +272,12 @@ END
     rm -f "$dir/$name"
     if [ ! -s "$partial" ] || [ "$(sha256_of "$partial")" != "$sha" ]; then
       if ! fetch_release_file "$url" "$partial"; then
-        [ -s "$partial" ] || rm -rf "${partial_dir%/*}"
+        [ -s "$partial" ] || forget_partial "$partial_dir"
         fail "baixar o arquivo $name $of_what"
       fi
     fi
     if [ "$(sha256_of "$partial")" != "$sha" ]; then
-      rm -rf "${partial_dir%/*}"
+      forget_partial "$partial_dir"
       echo "O arquivo $name $of_what chegou corrompido e foi apagado. Tente de novo: o que já estava pronto continua pronto."
       exit 1
     fi
@@ -267,7 +285,7 @@ END
   done <<END
 $pending
 END
-  rm -rf "${partial_dir%/*}"
+  forget_partial "$partial_dir"
   echo "$label: pronto."
 }
 
@@ -289,16 +307,45 @@ install_vosk() {
     "Modelo do segundo ouvinte (em português, baixado uma só vez): baixando cerca de 32 MB…" "do modelo do segundo ouvinte"
 }
 
-install_voice() {
+announce_voice_download() {
+  megabytes=0
+  [ -n "$(find_kokoro_runtime $KOKORO_REQUIREMENTS)" ] || megabytes=$((megabytes + KOKORO_RUNTIME_MB))
+  [ -z "$(pending_files "$(kokoro_files "$MODEL_MANIFEST")" "$KOKORO_DIR")" ] || megabytes=$((megabytes + KOKORO_FILES_MB))
+  [ -n "$(find_piper)" ] || megabytes=$((megabytes + PIPER_ENGINE_MB))
+  [ -z "$(pending_files "$(voice_files "$MODEL_MANIFEST")" "$VOICE_DIR")" ] || megabytes=$((megabytes + PIPER_VOICE_MB))
+  if [ "$megabytes" -gt 0 ]; then echo "Voz offline: baixando cerca de $megabytes MB ao todo, uma única vez, pode levar alguns minutos…"; fi
+}
+
+install_kokoro_runtime() {
+  if [ -n "$(find_kokoro_runtime $KOKORO_REQUIREMENTS)" ]; then echo "Voz offline gratuita (Kokoro), o programa: já estava pronto."; return; fi
+  echo "Voz offline gratuita (Kokoro), o programa: baixando cerca de $KOKORO_RUNTIME_MB MB…"
+  install_into_private_python $KOKORO_REQUIREMENTS || fail "baixar o programa da voz offline gratuita"
+  [ -n "$(find_kokoro_runtime $KOKORO_REQUIREMENTS)" ] || fail "fazer o programa da voz offline gratuita funcionar"
+  echo "Voz offline gratuita (Kokoro), o programa: pronto."
+}
+
+install_kokoro_files() {
+  install_files "$(kokoro_files "$MODEL_MANIFEST")" "$KOKORO_DIR" "$KOKORO_PARTIAL_DIR" "Voz offline gratuita (Kokoro)" \
+    "Voz offline gratuita (Kokoro, a voz $KOKORO_VOICE_NAME, baixada uma só vez): baixando cerca de $KOKORO_FILES_MB MB…" "da voz offline gratuita"
+}
+
+install_piper() {
   if [ -n "$(find_piper)" ]; then echo "Voz offline, o programa: já estava pronto."
   else
-    echo "Voz offline (narra sem chave e sem internet), o programa: baixando cerca de 50 MB…"
+    echo "Voz offline (narra sem chave e sem internet), o programa: baixando cerca de $PIPER_ENGINE_MB MB…"
     install_into_private_python "piper-tts==$PIPER_VERSION" || fail "baixar o programa da voz offline"
     [ -n "$(find_piper)" ] || fail "fazer o programa da voz offline funcionar"
     echo "Voz offline, o programa: pronto."
   fi
   install_files "$(voice_files "$MODEL_MANIFEST")" "$VOICE_DIR" "$VOICE_PARTIAL_DIR" "Voz offline" \
-    "Voz offline (a voz $VOICE_NAME, baixada uma só vez): baixando cerca de 65 MB…" "da voz offline"
+    "Voz offline (a voz $VOICE_NAME, baixada uma só vez): baixando cerca de $PIPER_VOICE_MB MB…" "da voz offline"
+}
+
+install_voice() {
+  announce_voice_download
+  install_kokoro_runtime
+  install_kokoro_files
+  install_piper
 }
 
 install_remotion() {

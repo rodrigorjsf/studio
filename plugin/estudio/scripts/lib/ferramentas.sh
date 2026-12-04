@@ -22,6 +22,7 @@ PORTABLE_FFPROBE="$RUNTIME/ffmpeg/ffprobe"
 PORTABLE_PYTHON="$RUNTIME/python/bin/python"
 PORTABLE_YTDLP="$RUNTIME/python/bin/yt-dlp"
 PORTABLE_PIPER="$RUNTIME/python/bin/piper"
+PORTABLE_PHONEMIZE="$RUNTIME/python/bin/phonemize"
 
 # The speech model: transcrever.py loads it from modelos/<model name> by path. The list of its
 # files (name, sha256, download URL) is the `speech-model` source of vendor.json; the
@@ -34,6 +35,10 @@ MODEL_MANIFEST=${ESTUDIO_MODEL_MANIFEST:-$SCRIPT_DIR/../vendor.json}
 VOICE_NAME=pt_BR-cadu-medium
 VOICE_DIR="$DATA_DIR/modelos/voz/$VOICE_NAME"
 VOICE_PARTIAL_DIR="$DATA_DIR/partial/local-voice"
+
+KOKORO_VOICE_NAME=pm_alex
+KOKORO_DIR="$DATA_DIR/modelos/voz/kokoro"
+KOKORO_PARTIAL_DIR="$DATA_DIR/partial/kokoro-voice"
 
 VOSK_MODEL_NAME=vosk-model-small-pt-0.3
 VOSK_MODEL_DIR="$DATA_DIR/modelos/$VOSK_MODEL_NAME"
@@ -65,6 +70,17 @@ find_ffmpeg() { find_working -version "$PORTABLE_FFMPEG" "$(on_path ffmpeg)"; }
 find_ffprobe() { find_working -version "$PORTABLE_FFPROBE" "$(on_path ffprobe)"; }
 find_ytdlp() { find_working --version "$PORTABLE_YTDLP" "$(on_path yt-dlp)"; }
 find_piper() { find_working --help "$PORTABLE_PIPER"; }
+
+KOKORO_RUNTIME_CHECK='import importlib.metadata as metadata, sys
+installed = {d.metadata["Name"].lower().replace("_", "-"): d.version for d in metadata.distributions()}
+for requirement in sys.argv[1:]:
+    name, _, version = requirement.partition("==")
+    if name not in installed or (version and installed[name] != version):
+        sys.exit(1)'
+
+find_kokoro_runtime() {
+  if works "$PORTABLE_PYTHON" -c "$KOKORO_RUNTIME_CHECK" "$@" && works "$PORTABLE_PHONEMIZE" --version; then echo "$PORTABLE_PYTHON"; fi
+}
 
 # Python counts only with faster-whisper installed. On macOS /usr/bin/python3 is a stub
 # that opens a system window offering the developer tools, so it is never touched.
@@ -123,6 +139,7 @@ source_files() {
 
 model_files() { source_files "$1" speech-model; }
 voice_files() { source_files "$1" local-voice; }
+kokoro_files() { source_files "$1" kokoro-voice; }
 vosk_files() { source_files "$1" local-listener; }
 
 # model_state: ok | missing. Missing when the manifest lists no file or any listed file is

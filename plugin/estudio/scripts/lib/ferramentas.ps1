@@ -19,6 +19,7 @@ $PortableFfprobe = Join-Path $Runtime 'ffmpeg\ffprobe.exe'
 $PortablePython = Join-Path $Runtime 'python\Scripts\python.exe'
 $PortableYtdlp = Join-Path $Runtime 'python\Scripts\yt-dlp.exe'
 $PortablePiper = Join-Path $Runtime 'python\Scripts\piper.exe'
+$PortablePhonemize = Join-Path $Runtime 'python\Scripts\phonemize.exe'
 
 # The speech model: transcrever.py loads it from modelos\<model name> by path. The list of its
 # files (name, sha256, download URL) is the `speech-model` source of vendor.json; the
@@ -31,6 +32,10 @@ $ModelManifest = if ($env:ESTUDIO_MODEL_MANIFEST) { $env:ESTUDIO_MODEL_MANIFEST 
 $VoiceName = 'pt_BR-cadu-medium'
 $VoiceDir = Join-Path $DataDir "modelos\voz\$VoiceName"
 $VoicePartialDir = Join-Path $DataDir 'partial\local-voice'
+
+$KokoroVoiceName = 'pm_alex'
+$KokoroDir = Join-Path $DataDir 'modelos\voz\kokoro'
+$KokoroPartialDir = Join-Path $DataDir 'partial\kokoro-voice'
 
 $VoskModelName = 'vosk-model-small-pt-0.3'
 $VoskModelDir = Join-Path $DataDir "modelos\$VoskModelName"
@@ -65,6 +70,12 @@ function FindPython {
 
 function FindYtdlp { FindWorking @($PortableYtdlp, (OnPath 'yt-dlp')) @('--version') }
 function FindPiper { FindWorking @($PortablePiper) @('--help') }
+
+$KokoroRuntimeCheck = 'import importlib.metadata as metadata, sys; installed = {d.metadata[''Name''].lower().replace(''_'', ''-''): d.version for d in metadata.distributions()}; wanted = [r.partition(''=='') for r in sys.argv[1:]]; sys.exit(any(name not in installed or (version and installed[name] != version) for name, _, version in wanted))'
+
+function FindKokoroRuntime([string[]]$Requirements) {
+  (Works $PortablePython (@('-c', $KokoroRuntimeCheck) + $Requirements)) -and (Works $PortablePhonemize @('--version'))
+}
 
 function HasNvidiaGpu { Works (OnPath 'nvidia-smi') @('-L') }
 
@@ -114,6 +125,7 @@ function SourceFiles([string]$Id) {
 
 function ModelFiles { SourceFiles 'speech-model' }
 function VoiceFiles { SourceFiles 'local-voice' }
+function KokoroFiles { SourceFiles 'kokoro-voice' }
 function VoskFiles { SourceFiles 'local-listener' }
 
 # ok | missing. Missing when the manifest lists no file or any listed file is absent from the

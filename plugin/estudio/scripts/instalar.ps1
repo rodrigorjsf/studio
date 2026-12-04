@@ -46,6 +46,14 @@ $UvVersion = '0.12.21'
 $PythonVersion = '3.12'
 $YtdlpVersion = '2026.11.23'
 $PiperVersion = '1.8.0'
+$OnnxruntimeVersion = '1.32.0'
+$PhonemizerVersion = '3.6.0'
+$EspeakngLoaderVersion = '0.2.4'
+$KokoroRuntimeMegabytes = 60
+$KokoroFilesMegabytes = 326
+$PiperEngineMegabytes = 50
+$PiperVoiceMegabytes = 65
+$KokoroRequirements = @("onnxruntime==$OnnxruntimeVersion", 'numpy', "phonemizer==$PhonemizerVersion", "espeakng-loader==$EspeakngLoaderVersion")
 $VoskVersion = '0.3.44'
 $CublasVersion = '12.9.2.10'
 $CudnnVersion = '9.28.1.4'
@@ -69,14 +77,7 @@ function NewTmp([string]$Name) {
   $folder
 }
 
-function Download([string]$Url, [string]$File) {
-  try {
-    # file:// is how the tests serve local fixtures; Invoke-WebRequest cannot read it.
-    if ($Url -like 'file:*') { Copy-Item -LiteralPath ([Uri]$Url).LocalPath -Destination $File -Force -ErrorAction Stop }
-    else { Invoke-WebRequest -Uri $Url -OutFile $File -UseBasicParsing }
-    $true
-  } catch { $false }
-}
+function Download([string]$Url, [string]$File) { FetchWithRetries $Url $File }
 
 function Unzip([string]$Zip, [string]$Destination) {
   try { Expand-Archive -LiteralPath $Zip -DestinationPath $Destination -Force; $true } catch { $false }
@@ -230,14 +231,16 @@ function FetchReleaseFile([string]$Url, [string]$Partial, [bool]$Again = $false)
     $out = [IO.File]::Open($Partial, $mode, [IO.FileAccess]::Write)
     $buffer = New-Object byte[] 1048576
     $clock = [Diagnostics.Stopwatch]::StartNew()
+    $received = 0L
     while (($read = $in.Read($buffer, 0, $buffer.Length)) -gt 0) {
       $out.Write($buffer, 0, $read)
+      $received += $read
       if ($clock.Elapsed.TotalSeconds -ge $ProgressSeconds) {
         [Console]::Out.WriteLine("    ${name}: $([math]::Floor($out.Length / 1MB)) MB baixados até agora…")
         $clock.Restart()
       }
     }
-    $true
+    -not ($response -and $response.ContentLength -ge 0 -and $received -lt $response.ContentLength)
   } catch { $false }
   finally {
     if ($out) { $out.Dispose() }
@@ -246,20 +249,40 @@ function FetchReleaseFile([string]$Url, [string]$Partial, [bool]$Again = $false)
   }
 }
 
-function InstallFiles($Files, [string]$Dir, [string]$PartialDir, [string]$Label, [string]$Intro, [string]$OfWhat) {
-  $Files = @($Files | Where-Object { $_ })
-  if ($Files.Count -eq 0) { Fail "ler a lista de arquivos $OfWhat" }
-  $pending = @($Files | Where-Object {
+function ForgetPartial([string]$PartialDir) {
+  Remove-Item -LiteralPath $PartialDir -Recurse -Force -ErrorAction SilentlyContinue
+  $partialRoot = Split-Path -Parent $PartialDir
+  if (-not (Get-ChildItem -LiteralPath $partialRoot -Force -ErrorAction SilentlyContinue)) {
+    Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue
+  }
+}
+
+function FetchWithRetries([string]$Url, [string]$Partial) {
+  $retries = if ($Url -like 'file:*') { 0 } else { 3 }
+  for ($attempt = 0; $attempt -le $retries; $attempt++) {
+    if ($attempt -gt 0) { Start-Sleep -Seconds ([math]::Pow(2, $attempt - 1)) }
+    if (FetchReleaseFile $Url $Partial) { return $true }
+  }
+  $false
+}
+
+function PendingFiles($Files, [string]$Dir) {
+  @($Files | Where-Object { $_ } | Where-Object {
     $destination = Join-Path $Dir $_.name
     -not ((Test-Path -LiteralPath $destination -PathType Leaf) -and ((Sha256Of $destination) -eq $_.sha256))
   })
+}
+
+function InstallFiles($Files, [string]$Dir, [string]$PartialDir, [string]$Label, [string]$Intro, [string]$OfWhat) {
+  $Files = @($Files | Where-Object { $_ })
+  if ($Files.Count -eq 0) { Fail "ler a lista de arquivos $OfWhat" }
+  $pending = PendingFiles $Files $Dir
   if ($pending.Count -eq 0) { "${Label}: já estava pronto."; return }
   $Intro
   try {
     New-Item -ItemType Directory -Path $Dir -Force | Out-Null
     New-Item -ItemType Directory -Path $PartialDir -Force | Out-Null
   } catch { Fail "preparar $OfWhat" }
-  $partialRoot = Split-Path -Parent $PartialDir
   $n = 0
   foreach ($file in $pending) {
     $n++
@@ -270,14 +293,14 @@ function InstallFiles($Files, [string]$Dir, [string]$PartialDir, [string]$Label,
     $destination = Join-Path $Dir $file.name
     Remove-Item -LiteralPath $destination -Force -ErrorAction SilentlyContinue
     if (-not $started -or (Sha256Of $partial) -ne $file.sha256) {
-      if (-not (FetchReleaseFile $file.url $partial)) {
+      if (-not (FetchWithRetries $file.url $partial)) {
         $arrived = (Test-Path -LiteralPath $partial -PathType Leaf) -and (Get-Item -LiteralPath $partial).Length -gt 0
-        if (-not $arrived) { Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue }
+        if (-not $arrived) { ForgetPartial $PartialDir }
         Fail "baixar o arquivo $($file.name) $OfWhat"
       }
     }
     if ((Sha256Of $partial) -ne $file.sha256) {
-      Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue
+      ForgetPartial $PartialDir
       "O arquivo $($file.name) $OfWhat chegou corrompido e foi apagado. Tente de novo: o que já estava pronto continua pronto."
       Remove-Item -LiteralPath $Tmp -Recurse -Force -ErrorAction SilentlyContinue
       exit 1
@@ -287,7 +310,7 @@ function InstallFiles($Files, [string]$Dir, [string]$PartialDir, [string]$Label,
       Move-Item -LiteralPath $partial -Destination $destination
     } catch { Fail "guardar o arquivo $($file.name) $OfWhat" }
   }
-  Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue
+  ForgetPartial $PartialDir
   "${Label}: pronto."
 }
 
@@ -308,16 +331,45 @@ function InstallVosk {
   InstallFiles (VoskFiles) $VoskModelDir $VoskPartialDir 'Modelo do segundo ouvinte' 'Modelo do segundo ouvinte (em português, baixado uma só vez): baixando cerca de 32 MB…' 'do modelo do segundo ouvinte'
 }
 
-function InstallVoice {
+function AnnounceVoiceDownload {
+  $megabytes = 0
+  if (-not (FindKokoroRuntime $KokoroRequirements)) { $megabytes += $KokoroRuntimeMegabytes }
+  if (@(PendingFiles (KokoroFiles) $KokoroDir).Count -gt 0) { $megabytes += $KokoroFilesMegabytes }
+  if (-not (FindPiper)) { $megabytes += $PiperEngineMegabytes }
+  if (@(PendingFiles (VoiceFiles) $VoiceDir).Count -gt 0) { $megabytes += $PiperVoiceMegabytes }
+  if ($megabytes -gt 0) { "Voz offline: baixando cerca de $megabytes MB ao todo, uma única vez, pode levar alguns minutos…" }
+}
+
+function InstallKokoroRuntime {
+  if (FindKokoroRuntime $KokoroRequirements) { 'Voz offline gratuita (Kokoro), o programa: já estava pronto.'; return }
+  "Voz offline gratuita (Kokoro), o programa: baixando cerca de $KokoroRuntimeMegabytes MB…"
+  InstallIntoPrivatePython $KokoroRequirements
+  if ($LASTEXITCODE -ne 0) { Fail 'baixar o programa da voz offline gratuita' }
+  if (-not (FindKokoroRuntime $KokoroRequirements)) { Fail 'fazer o programa da voz offline gratuita funcionar' }
+  'Voz offline gratuita (Kokoro), o programa: pronto.'
+}
+
+function InstallKokoroFiles {
+  InstallFiles (KokoroFiles) $KokoroDir $KokoroPartialDir 'Voz offline gratuita (Kokoro)' "Voz offline gratuita (Kokoro, a voz $KokoroVoiceName, baixada uma só vez): baixando cerca de $KokoroFilesMegabytes MB…" 'da voz offline gratuita'
+}
+
+function InstallPiper {
   if (FindPiper) { 'Voz offline, o programa: já estava pronto.' }
   else {
-    'Voz offline (narra sem chave e sem internet), o programa: baixando cerca de 50 MB…'
+    "Voz offline (narra sem chave e sem internet), o programa: baixando cerca de $PiperEngineMegabytes MB…"
     InstallIntoPrivatePython "piper-tts==$PiperVersion"
     if ($LASTEXITCODE -ne 0) { Fail 'baixar o programa da voz offline' }
     if (-not (FindPiper)) { Fail 'fazer o programa da voz offline funcionar' }
     'Voz offline, o programa: pronto.'
   }
-  InstallFiles (VoiceFiles) $VoiceDir $VoicePartialDir 'Voz offline' "Voz offline (a voz $VoiceName, baixada uma só vez): baixando cerca de 65 MB…" 'da voz offline'
+  InstallFiles (VoiceFiles) $VoiceDir $VoicePartialDir 'Voz offline' "Voz offline (a voz $VoiceName, baixada uma só vez): baixando cerca de $PiperVoiceMegabytes MB…" 'da voz offline'
+}
+
+function InstallVoice {
+  AnnounceVoiceDownload
+  InstallKokoroRuntime
+  InstallKokoroFiles
+  InstallPiper
 }
 
 function InstallRemotion {

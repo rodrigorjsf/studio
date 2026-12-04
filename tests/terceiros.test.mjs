@@ -156,6 +156,63 @@ test('the kokoro-voice source keeps the shape the POSIX installer parses, before
   for (const object of objects) assert.match(object, /"name": "[\w.-]+",\s*"sha256": "[0-9a-f]{64}",\s*"url": "[^"\s]+"/);
 });
 
+const RUNTIME_PINS = [
+  ['onnxruntime', 'ONNXRUNTIME_VERSION', 'OnnxruntimeVersion'],
+  ['phonemizer', 'PHONEMIZER_VERSION', 'PhonemizerVersion'],
+  ['espeakng-loader', 'ESPEAKNG_LOADER_VERSION', 'EspeakngLoaderVersion'],
+];
+
+const kokoroNotice = () => {
+  const notice = fs.readFileSync(path.join(pluginRoot, 'THIRD_PARTY.md'), 'utf8').replaceAll('\r\n', '\n');
+  return notice.slice(notice.indexOf('## 8. Free offline voice'));
+};
+
+test('both installers pin the Kokoro runtime packages to the same versions, and the third-party notice names those versions', () => {
+  const sh = fs.readFileSync(path.join(pluginRoot, 'scripts', 'instalar.sh'), 'utf8');
+  const ps = fs.readFileSync(path.join(pluginRoot, 'scripts', 'instalar.ps1'), 'utf8');
+  const section = kokoroNotice();
+  for (const [name, shVariable, psVariable] of RUNTIME_PINS) {
+    const shVersion = new RegExp(`^${shVariable}=(\\d+\\.\\d+\\.\\d+)\\s*$`, 'm').exec(sh)?.[1];
+    const psVersion = new RegExp(`^\\$${psVariable} = '(\\d+\\.\\d+\\.\\d+)'`, 'm').exec(ps)?.[1];
+    assert.ok(shVersion, `instalar.sh pins ${name}`);
+    assert.equal(psVersion, shVersion, `${name}: instalar.ps1 pins the version instalar.sh pins`);
+    assert.ok(section.includes(`\`${name}\` ${shVersion}`), `the notice names ${name} ${shVersion}`);
+  }
+});
+
+test('the voz step leaves onnxruntime unpinned only on a Mac, where the version Linux and Windows pin has no wheel', () => {
+  const sh = fs.readFileSync(path.join(pluginRoot, 'scripts', 'instalar.sh'), 'utf8');
+  const ps = fs.readFileSync(path.join(pluginRoot, 'scripts', 'instalar.ps1'), 'utf8');
+  assert.match(sh, /if \[ "\$SYSTEM" = Darwin \]; then ONNXRUNTIME_REQUIREMENT=onnxruntime; else ONNXRUNTIME_REQUIREMENT="onnxruntime==\$ONNXRUNTIME_VERSION"; fi/);
+  assert.match(ps, /\$KokoroRequirements = @\("onnxruntime==\$OnnxruntimeVersion"/);
+});
+
+test('the third-party notice carries Kokoro as Apache-2.0 and onnxruntime as MIT, one mirrored and one fetched, nothing bundled', () => {
+  const section = kokoroNotice();
+  assert.match(section, /Kokoro-82M/);
+  assert.ok(section.includes(kokoro.sha), 'names the pinned upstream commit');
+  assert.ok(section.includes(kokoro.mirror.releaseTag), 'names the Release');
+  assert.match(section, /Apache-2\.0/);
+  assert.match(section, /not part of this package/);
+  assert.match(section, /nothing is bundled/i);
+  assert.match(section, /`onnxruntime` [\d.]+ from PyPI[^\n]*license \*\*MIT\*\*[^\n]*Copyright \(c\) Microsoft Corporation/);
+  assert.match(section, /Permission is hereby granted, free of charge/);
+});
+
+test('the third-party notice carries phonemizer and espeak-ng as GPL-3.0-or-later, run as a separate process, with the verbatim GPL text', () => {
+  const section = kokoroNotice();
+  assert.match(section, /`phonemizer` [\d.]+ from PyPI[^\n]*\*\*GPL-3\.0-or-later\*\*/);
+  assert.match(section, /\*\*espeak-ng\*\* library and its data, license \*\*GPL-3\.0-or-later\*\*/);
+  assert.match(section, /run only as a separate process/);
+  assert.match(section, /never imports `phonemizer` or loads the espeak-ng library in its own process/);
+  assert.match(section, /wheel ships no licence file, so the GPL text is given below/);
+  const block = /```text\n( {20}GNU GENERAL PUBLIC LICENSE\n[\s\S]*?)\n```/.exec(section)?.[1];
+  assert.ok(block, 'the GPL-3.0 text is in the notice');
+  assert.match(block, /END OF TERMS AND CONDITIONS/);
+  const published = '3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986';
+  assert.equal(createHash('sha256').update(`${block}\n`).digest('hex'), published, 'the text is the one published at https://www.gnu.org/licenses/gpl-3.0.txt');
+});
+
 const LISTENER_FILES = [
   'Gr.fst', 'HCLr.fst', 'README', 'disambig_tid.int', 'final.mdl',
   'ivector/final.dubm', 'ivector/final.ie', 'ivector/final.mat', 'ivector/global_cmvn.stats', 'ivector/online_cmvn.conf', 'ivector/splice.conf',
