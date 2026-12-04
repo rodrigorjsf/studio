@@ -203,6 +203,7 @@ test('the Diretor and the Narração step send a Projeto or a Vídeo with the re
   assert.ok(diretor.includes('A Vídeo with a locked Narração made with Piper stays as it is'));
   assert.ok(narracao.includes('`retired`, which means `voz.provedor` is `piper`'));
   assert.ok(narracao.includes('`atualizar-kit-video`'));
+  assert.ok(narracao.includes('When that `voz` is `piper`, `narrate` refuses it as `retired`'));
   assert.ok(schema.includes('which `estado` reports as `vozAposentada`'));
 });
 
