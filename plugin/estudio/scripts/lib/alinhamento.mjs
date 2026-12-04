@@ -5,7 +5,9 @@ export const ERROR_RATE_LIMIT = 0.1;
 const MAX_ALIGNMENT_CELLS = 60e6;
 
 export function tokensOf(words) {
-  return words.flatMap(({ w, s, e }, source) => spokenWords(w).map((token) => ({
+  return words.flatMap(({
+    w, s, e, spoken = w,
+  }, source) => spokenWords(spoken).map((token) => ({
     token, inicio: s, fim: e, source, shown: w.trim(),
   })));
 }

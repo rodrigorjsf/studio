@@ -91,7 +91,8 @@ export async function narrate(args, environment) {
   const timeoutMs = requestTimeoutMs(environment, NARRATION_TIMEOUT_MS);
   const access = accessOf(request.provider, environment, timeoutMs);
 
-  const chunks = chunkText(request.text, VOICES[request.provider].limit);
+  const prepared = VOICES[request.provider].prepareText?.(request.text);
+  const chunks = chunkText(prepared?.text ?? request.text, VOICES[request.provider].limit);
   const today = todayOf(environment);
   const spoken = await synthesizeChunks(chunks, request, access, today);
   const audioFile = writeNarration(request, spoken);
@@ -106,5 +107,6 @@ export async function narrate(args, environment) {
     chunks: chunks.length,
     characters: spoken.characters,
     cost: costOf(request, spoken, today),
+    ...(prepared ? { numbersLeftAsDigits: prepared.numbersLeftAsDigits } : {}),
   };
 }

@@ -49,7 +49,7 @@ export const tools = [
   },
   {
     name: 'narrate',
-    description: 'Narrates a text with one provider and voice and writes one audio file into the Vídeo folder, replacing a file of the same name. A long text is split at sentence boundaries within the provider\'s limits and joined with no gap or click. The providers kokoro (voice pm_alex) and piper are the offline voices: they need no key and no network, only the voice the voz step of the installer installs, and they cost nothing. Kokoro joins the chunks it cuts at sentence ends with 0.35 s of silence. Returns the file path, its duration and the cost. The answer never contains a key.',
+    description: 'Narrates a text with one provider and voice and writes one audio file into the Vídeo folder, replacing a file of the same name. A long text is split at sentence boundaries within the provider\'s limits and joined with no gap or click. The providers kokoro (voice pm_alex) and piper are the offline voices: they need no key and no network, only the voice the voz step of the installer installs, and they cost nothing. Kokoro joins the chunks it cuts at sentence ends with 0.35 s of silence, and first writes every number of the text in pt-BR words (years, thousands, decimals, money, percentages, dates, times, ordinals, and Roman numerals after século), so pass the text word for word; a number it cannot read with confidence stays in digits and is listed in numbersLeftAsDigits in the answer. The other providers receive the text unchanged. Returns the file path, its duration and the cost. The answer never contains a key.',
     inputSchema: {
       type: 'object',
       properties: {

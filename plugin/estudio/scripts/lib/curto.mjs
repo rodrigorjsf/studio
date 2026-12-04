@@ -19,8 +19,9 @@ import { lockOf, openedOnFirstWord, videoPath } from './narracao-estagio.mjs';
 import { isInsideVideo, narradoShotReference } from './plano-narrado.mjs';
 import { nameProblem } from './projeto.mjs';
 import { roundMs } from './medidas.mjs';
+import { wordsWithSpokenForms } from './numeros-por-extenso.mjs';
 import { speechLanguageOf, transcribe } from './referencia.mjs';
-import { scriptSentences, scriptWordsIn } from './roteiro.mjs';
+import { scriptSentences } from './roteiro.mjs';
 import {
   isLine, isObject, nowOf, parseJsonObject, readJson,
 } from './valores.mjs';
@@ -279,7 +280,7 @@ function hookWords(dir, reference, hookSeconds, { python, modelos }) {
     python, video: videoPath(dir, GANCHO_AUDIO), folder: videoPath(dir, GANCHO_FALA), modelos, idioma: speechLanguageOf(dir),
   });
   if (heard.reason) return { reason: heard.reason, details: { message: heard.message } };
-  const alignment = alignScript(scriptWordsIn(reference.gancho).map((w) => ({ w, trecho: 1 })), heard.words, hookSeconds);
+  const alignment = alignScript(wordsWithSpokenForms(reference.gancho).map((word) => ({ ...word, trecho: 1 })), heard.words, hookSeconds);
   if (!alignment) return { reason: 'too-long', details: {} };
   if (!alignment.pronto) return { reason: 'not-ready', details: { problemas: alignment.problemas } };
   return { words: alignment.palavras };

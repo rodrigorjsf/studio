@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,12 +6,14 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { transcribe } from '../plugin/estudio/scripts/lib/referencia.mjs';
-import { BAKE_OFF_SCRIPT, BAKE_OFF_SCRIPT_SPELLED, wordErrorRate } from './support/bake-off-script.mjs';
+import { BAKE_OFF_SCRIPT, wordErrorRate } from './support/bake-off-script.mjs';
 import { callTool, openSession, serverFile } from './support/mcp-session.mjs';
 import { readWavFile, scriptOf } from './support/fake-voices.mjs';
 import {
   KOKORO_SAMPLE_RATE, KOKORO_TONE_HERTZ, KOKORO_VOICE, STAND_IN_ESPEAK_DATA, STAND_IN_ESPEAK_LIBRARY, installKokoroVoice,
 } from './support/kokoro-voice.mjs';
+import { PROJETO, VIDEO, pastaDoVideo, videoNarrando } from './support/narracao.mjs';
+import { cleanup, run } from './support/narrado.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 import { frequencyOf } from './support/tone.mjs';
 
@@ -343,14 +345,15 @@ const needsRealVoice = dataFolder === '' || modelsFolder === ''
   ? { skip: 'ESTUDIO_DADOS and ESTUDIO_MODELOS are not set (run through "node scripts/test-env.mjs run -- …" on a prepared test environment)' }
   : absentFile && { skip: `${absentFile} is absent: run the installer's voz step into the test environment` };
 
-test('the installed free voice narrates the bake-off script with its numbers spelled out, and the speech model hears it with a word error rate of at most 0.07', needsRealVoice ?? {}, async (t) => {
+test('the installed free voice narrates the bake-off script with its digits, and the speech model hears it with a word error rate of at most 0.07', needsRealVoice ?? {}, async (t) => {
   const { server } = await openSession({ CLAUDE_PLUGIN_DATA: dataFolder, HOME: process.env.HOME ?? '' });
   const folder = newTemporaryFolder('estudio-video-');
 
-  const result = await callTool(server, 'narrate', { provider: 'kokoro', voice: KOKORO_VOICE, text: BAKE_OFF_SCRIPT_SPELLED, folder });
+  const result = await callTool(server, 'narrate', { provider: 'kokoro', voice: KOKORO_VOICE, text: BAKE_OFF_SCRIPT, folder });
 
   assert.notEqual(result.isError, true, JSON.stringify(result));
   const narration = narrationOf(result);
+  assert.deepEqual(narration.numbersLeftAsDigits, []);
   const audio = readWavFile(fs.readFileSync(narration.path));
   assert.deepEqual({ channels: audio.channels, sampleRate: audio.sampleRate, bitsPerSample: audio.bitsPerSample }, { channels: 1, sampleRate: KOKORO_SAMPLE_RATE, bitsPerSample: 16 });
   assert.ok(narration.durationSeconds > 50 && narration.durationSeconds < 62, `${narration.durationSeconds} seconds`);
@@ -364,6 +367,34 @@ test('the installed free voice narrates the bake-off script with its numbers spe
   const rate = wordErrorRate(BAKE_OFF_SCRIPT, heard.words.map(({ w }) => w));
   t.diagnostic(`${narration.durationSeconds} s of speech in ${narration.chunks} chunks, word error rate ${rate.toFixed(3)}`);
   assert.ok(rate <= 0.07, `a word error rate of ${rate.toFixed(3)}`);
+});
+
+after(cleanup);
+
+const WORDS_IN_BAKE_OFF_SCRIPT = BAKE_OFF_SCRIPT.match(/[\p{L}\p{N}]+/gu).length;
+const FREE_VOICE = { provedor: 'kokoro', voz: KOKORO_VOICE, estilo: '' };
+
+test('the bake-off script narrated stretch by stretch by the free voice is matched to the script and locked, every word timed', needsRealVoice ?? {}, async () => {
+  const dir = videoNarrando({ roteiro: `# Titanic\n\n${BAKE_OFF_SCRIPT}\n`, voz: FREE_VOICE });
+  const { server } = await openSession({ CLAUDE_PLUGIN_DATA: dataFolder, HOME: process.env.HOME ?? '' });
+  const { trechos } = run('narracao', dir, PROJETO, VIDEO).out;
+
+  for (const { arquivo, texto } of trechos) {
+    const result = await callTool(server, 'narrate', {
+      provider: 'kokoro', voice: KOKORO_VOICE, text: texto, folder: path.join(pastaDoVideo(dir), path.dirname(arquivo)), fileName: path.basename(arquivo),
+    });
+    assert.notEqual(result.isError, true, JSON.stringify(result));
+  }
+  assert.equal(run('montar-narracao', dir, PROJETO, VIDEO).out.assembled, true);
+  const aligned = run('alinhar-narracao', dir, PROJETO, VIDEO, realFiles[0], modelsFolder).out;
+  const locked = run('aprovar-narracao', dir, PROJETO, VIDEO).out;
+
+  assert.deepEqual({ aligned: aligned.aligned, pronto: aligned.pronto, problemas: aligned.problemas }, { aligned: true, pronto: true, problemas: [] });
+  assert.equal(aligned.palavras, WORDS_IN_BAKE_OFF_SCRIPT);
+  assert.equal(aligned.palavrasEstimadas, 0);
+  assert.equal(locked.approved, true, JSON.stringify(locked));
+  assert.equal(locked.palavras, WORDS_IN_BAKE_OFF_SCRIPT);
+  assert.equal(locked.palavrasEstimadas, 0);
 });
 
 const synthesizer = fileURLToPath(new URL('../plugin/estudio/scripts/sintetizar-kokoro.py', import.meta.url));

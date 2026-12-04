@@ -341,3 +341,6 @@ Updated concepts/plugin-architecture.md; evidence: scripts/espelhar-kokoro.sh, s
 
 ## [2026-12-04] update | narrate speaks with the free kokoro voice pm_alex (spec #93, ticket #97)
 Updated concepts/plugin-architecture.md, concepts/narration-tts.md; evidence: plugin/estudio/mcp/kokoro-voice.mjs, plugin/estudio/scripts/sintetizar-kokoro.py, plugin/estudio/mcp/voices.mjs, plugin/estudio/mcp/narration.mjs, tests/mcp-narrate-kokoro.test.mjs.
+
+## [2026-12-04] update | the free voice reads numbers as a Brazilian narrator says them (spec #93, ticket #98)
+Updated concepts/plugin-architecture.md, concepts/narration-tts.md; evidence: plugin/estudio/scripts/lib/numeros-por-extenso.mjs, plugin/estudio/mcp/voices.mjs, plugin/estudio/mcp/narration.mjs, plugin/estudio/scripts/lib/fala-escrita.mjs, plugin/estudio/scripts/lib/narracao-alinhar.mjs, tests/mcp-narrate-kokoro-numbers.test.mjs, tests/narracao-numeros.test.mjs, tests/mcp-narrate-kokoro.test.mjs.

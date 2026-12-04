@@ -6,7 +6,8 @@ import { nfc } from './estado.mjs';
 import {
   NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_REGISTRO, ROTEIRO,
 } from './layout.mjs';
-import { narratedLines, scriptWordsIn, sentencesOf } from './roteiro.mjs';
+import { wordsWithSpokenForms } from './numeros-por-extenso.mjs';
+import { narratedLines, sentencesOf } from './roteiro.mjs';
 import { isObject, readJson } from './valores.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 
@@ -42,7 +43,7 @@ export function planOf(roteiroText) {
 
 export const openedOnFirstWord = (words) => words.map((word, index) => (index === 0 ? { ...word, s: 0 } : word));
 
-export const scriptWordsOf = (trechos) => trechos.flatMap(({ id, texto }) => scriptWordsIn(texto).map((w) => ({ w, trecho: id })));
+export const scriptWordsOf = (trechos) => trechos.flatMap(({ id, texto }) => wordsWithSpokenForms(texto).map((word) => ({ ...word, trecho: id })));
 
 export const lockOf = (dir) => {
   const record = readJson(videoPath(dir, NARRACAO_REGISTRO));

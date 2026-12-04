@@ -13,7 +13,7 @@ export const sentencesOf = (line) => line.split(SENTENCE_BREAK)
 export const scriptSentences = (text) => narratedLines(text).flatMap(sentencesOf);
 
 const HEADING = /^\s*#+\s*(.*?)\s*#*\s*$/;
-const SCRIPT_WORD = /[\p{L}\p{N}]+/gu;
+export const SCRIPT_WORD = /[\p{L}\p{N}]+/gu;
 
 export const scriptWordsIn = (text) => text.normalize('NFC').match(SCRIPT_WORD) ?? [];
 
