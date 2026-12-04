@@ -335,3 +335,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-04] update | aceleracao reads only the Estúdio's own Remotion, never a parent folder's (spec #79, owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/codificador.mjs, tests/aceleracao.test.mjs.
+
+## [2026-12-04] update | the Kokoro model and the pm_alex voice are mirrored and pinned (spec #93, ticket #95)
+Updated concepts/plugin-architecture.md; evidence: scripts/espelhar-kokoro.sh, scripts/lib/espelhar.sh, plugin/estudio/vendor.json, tests/espelhar-kokoro.test.mjs, tests/terceiros.test.mjs, docs/developer-guide.md.

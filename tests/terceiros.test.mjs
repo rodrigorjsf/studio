@@ -122,6 +122,40 @@ test('the third-party notice records the engine as fetched GPL code run apart, a
   assert.ok(section.includes(manifest.sources.find((s) => s.id === 'local-voice').sha), 'names the pinned commit');
 });
 
+const KOKORO_FILES = ['kokoro-v1.0.onnx', 'pm_alex.npy', 'LICENSE'];
+const kokoro = manifest.sources.find((s) => s.id === 'kokoro-voice');
+
+test('the kokoro-voice source is a pinned mirror: upstream commit, Apache-2.0 licence, the model, the pm_alex vector and the licence text checksummed on a Release', () => {
+  assert.ok(kokoro, 'vendor.json has a kokoro-voice source');
+  assert.equal(kokoro.mode, 'mirrored');
+  assert.equal(kokoro.owner, 'thewh1teagle');
+  assert.equal(kokoro.repo, 'kokoro-onnx');
+  assert.equal(kokoro.voice, 'pm_alex');
+  assert.equal(kokoro.license, 'Apache-2.0');
+  assert.match(kokoro.sha, /^[0-9a-f]{40}$/);
+  assert.deepEqual(kokoro.files.map((f) => f.name), KOKORO_FILES);
+  for (const file of kokoro.files) {
+    assert.match(file.sha256, /^[0-9a-f]{64}$/, `${file.name}: sha256`);
+    assert.equal(file.url, `https://github.com/rodrigorjsf/studio/releases/download/${kokoro.mirror.releaseTag}/${file.name}`, `${file.name}: Release URL`);
+  }
+});
+
+test('the kokoro-voice model has the sha256 the bake-off\'s ONNX research note records', () => {
+  const note = fs.readFileSync(path.join(repoRoot, 'raw', 'research', 'tts-local-pt-br', 'bakeoff', 'onnx.md'), 'utf8');
+  const recorded = note.match(/`kokoro-v1\.0\.onnx` \(fp32\) \| [\d,]+ \| `([0-9a-f]{64})`/)[1];
+  assert.equal(kokoro.files.find((f) => f.name === 'kokoro-v1.0.onnx').sha256, recorded);
+});
+
+test('the kokoro-voice source keeps the shape the POSIX installer parses, before the Piper voice', () => {
+  const ids = manifest.sources.map((s) => s.id);
+  assert.ok(ids.indexOf('kokoro-voice') < ids.indexOf('local-voice'));
+  const text = fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8').replace(/\r\n/g, '\n');
+  const section = text.slice(text.indexOf('"id": "kokoro-voice"'), text.indexOf('"id": "local-voice"'));
+  const objects = section.match(/\{[^{}]*"name"[^{}]*\}/g) ?? [];
+  assert.equal(objects.length, KOKORO_FILES.length);
+  for (const object of objects) assert.match(object, /"name": "[\w.-]+",\s*"sha256": "[0-9a-f]{64}",\s*"url": "[^"\s]+"/);
+});
+
 const LISTENER_FILES = [
   'Gr.fst', 'HCLr.fst', 'README', 'disambig_tid.int', 'final.mdl',
   'ivector/final.dubm', 'ivector/final.ie', 'ivector/final.mat', 'ivector/global_cmvn.stats', 'ivector/online_cmvn.conf', 'ivector/splice.conf',

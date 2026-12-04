@@ -60,6 +60,7 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 | Validate with Claude Code | `claude plugin validate --strict --json .` and `… plugin/estudio` |
 | Mirror the speech model on the GitHub Release (maintainer; publishing is outward, see the script header) | `sh scripts/espelhar-modelo.sh [--dry-run]` |
 | Mirror the offline voice on its GitHub Release (maintainer, once before the first release that offers it; publishing is outward, so `--dry-run` first) | `sh scripts/espelhar-voz.sh [--dry-run] [--force]` |
+| Mirror the free offline voice (Kokoro `pm_alex`: model, vector and Apache-2.0 licence) on its GitHub Release (maintainer; publishing is outward, so `--dry-run` first; it refuses an upstream file whose sha256 is not the pinned one and a licence text that no longer reads Apache-2.0) | `sh scripts/espelhar-kokoro.sh [--dry-run] [--force]` |
 | Mirror the second listener's model (Vosk) on its GitHub Release (maintainer, once before the first release that ships the `vosk` step; publishing is outward, so `--dry-run` first) | `sh scripts/espelhar-vosk.sh [--dry-run] [--force]` |
 | Wiki and raw integrity | `node scripts/check-wiki.mjs .`: every `raw/research/<topic>/` file listed in its README, every wiki page in `wiki/index.md`, no broken relative link |
 | Try the plugin as a user | see [Test as a user](#test-as-a-user) |
