@@ -82,6 +82,11 @@ plugin data folder. `scripts/test-env.mjs` (plain `node`) gives every checkout o
   step succeeded. It downloads about 2 GB; run it once per machine.
 - `node scripts/test-env.mjs folder` prints the shared folder and exits 0 only when it is prepared.
 
+A test that reaches a live service on the network (the real downloads of the Preparação and the mirrors,
+the real `agy`, the Edge voices that read the alignment spike's script) runs only with
+`ESTUDIO_TESTE_REDE=1` and otherwise skips with that reason, so the declared suite gives the same
+verdict offline, with a service slow or out of quota, and with `agy` signed in.
+
 The shared folder is `$XDG_CACHE_HOME/estudio/test-dados` (default `~/.cache/estudio/test-dados`);
 `ESTUDIO_TEST_DADOS` overrides it. `tests/test-env.test.mjs` covers the script with temporary repos and a
 stand-in installer.
@@ -115,7 +120,7 @@ A usage test only means something when the plugin is really loaded and the sessi
    server and in its fake together. `tests/mcp-voice-bake-off.test.mjs` narrates one excerpt with several voices of several providers, as the Grilling's voice step does.
    The offline voice (provider `piper`) is tested with a stand-in `piper` program in a temporary plugin data folder (`tests/support/offline-voice.mjs`, `tests/mcp-narrate-offline.test.mjs`); one test runs the real engine and skips with its reason unless `ESTUDIO_DADOS` holds a plugin data folder where `instalar.sh voz` ran.
    `tests/mcp-generate-image.test.mjs` does the same for the image tool, with a fake Gemini endpoint (`tests/support/fake-images.mjs`), and `tests/mcp-generate-thumbnails.test.mjs` for the thumbnail tool against the same fake.
-   `tests/mcp-review-video.test.mjs` tests the second opinion against a fake Gemini Files and Interactions endpoint (`tests/support/fake-review.mjs`) and a stand-in `agy` program put first on the server's `PATH` (`standInAgy`, `withoutAgy`): every session of that file and of `tests/segunda-opiniao.test.mjs` sets its own `PATH`, so a signed-in Antigravity CLI on the maintainer's machine never runs inside them. One test runs the real `agy` on the pilot render of a verify-estudio run and skips with its reason when `agy` is not signed in or the render is absent; it takes about five minutes.
+   `tests/mcp-review-video.test.mjs` tests the second opinion against a fake Gemini Files and Interactions endpoint (`tests/support/fake-review.mjs`) and a stand-in `agy` program put first on the server's `PATH` (`standInAgy`, `withoutAgy`): every session of that file and of `tests/segunda-opiniao.test.mjs` sets its own `PATH`, so a signed-in Antigravity CLI on the maintainer's machine never runs inside them. One test runs the real `agy` on the pilot render of a verify-estudio run; it runs only with `ESTUDIO_TESTE_REDE=1` and skips with its reason without it, when `agy` is not signed in or the render is absent; it takes about five minutes.
    `tests/mcp-narrate-stretch.test.mjs` narrates a Vídeo's stretches through the server and the CLI together and re-narrates one against a fake provider.
 
 A Narrado Vídeo's script and sources are two files of its folder: `roteiro.md` and `dossie.json` (the Dossiê de fontes; its fields are in the

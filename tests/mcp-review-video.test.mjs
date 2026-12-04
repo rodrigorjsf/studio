@@ -1021,6 +1021,7 @@ test('the tool says the upload is a reduced copy that the Pacote does not name',
 const PILOT = path.join(repoRoot, '.git', 'verify-estudio', 'runs', '20261201-134834', 'estudio', 'tree', 'projetos', 'Órbita Perdida', 'videos', 'Piloto', 'entrega', 'Piloto 16x9.mp4');
 
 function signedInAgy() {
+  if (process.env.ESTUDIO_TESTE_REDE !== '1') return 'set ESTUDIO_TESTE_REDE=1 to have the real agy service watch the pilot render';
   const run = spawnSync('agy', ['models'], { encoding: 'utf8', timeout: 30000 });
   if (run.error) return 'agy is not installed on this computer';
   if (run.status !== 0 || /sign in/i.test(`${run.stdout}${run.stderr}`)) return 'agy is not signed in on this computer';

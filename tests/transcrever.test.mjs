@@ -290,7 +290,8 @@ const spikeVoices = [
 const TAKE_TO_TAKE_SECONDS = 0.01;
 const WHISPER_TIMESTAMP_STEP_SECONDS = 0.02;
 const uv = process.env.ESTUDIO_DADOS ? path.join(process.env.ESTUDIO_DADOS, 'runtime', 'uv', 'uv') : null;
-const needsSpikeSynthesizer = ready && uv && fs.existsSync(uv) ? {} : { skip: 'set ESTUDIO_DADOS and ESTUDIO_MODELOS to a prepared test environment (its uv fetches the spike\'s synthesizer)' };
+const needsSpikeSynthesizer = !(ready && uv && fs.existsSync(uv)) ? { skip: 'set ESTUDIO_DADOS and ESTUDIO_MODELOS to a prepared test environment (its uv fetches the spike\'s synthesizer)' }
+  : process.env.ESTUDIO_TESTE_REDE !== '1' ? { skip: 'set ESTUDIO_TESTE_REDE=1 to have the live Edge voices read the spike\'s script' } : {};
 
 const spikeTakes = new Map();
 
