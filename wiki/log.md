@@ -332,3 +332,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-03] update | a first alignment of a Narração still hears the joined file; only a stretch narrated again is heard alone (spec #79, ticket #91)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/narracao-alinhar.mjs, docs/adr/0012-every-render-is-watched-and-heard-before-ready.md, tests/narracao.test.mjs, tests/transcrever.test.mjs, docs/developer-guide.md, plugin/estudio/skills/novo-video/SKILL.md.
+
+## [2026-12-04] update | aceleracao reads only the Estúdio's own Remotion, never a parent folder's (spec #79, owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/codificador.mjs, tests/aceleracao.test.mjs.

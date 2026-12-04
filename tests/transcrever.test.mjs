@@ -11,6 +11,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -290,20 +291,36 @@ const spikeVoices = [
 const TAKE_TO_TAKE_SECONDS = 0.01;
 const WHISPER_TIMESTAMP_STEP_SECONDS = 0.02;
 const uv = process.env.ESTUDIO_DADOS ? path.join(process.env.ESTUDIO_DADOS, 'runtime', 'uv', 'uv') : null;
-const needsSpikeSynthesizer = !(ready && uv && fs.existsSync(uv)) ? { skip: 'set ESTUDIO_DADOS and ESTUDIO_MODELOS to a prepared test environment (its uv fetches the spike\'s synthesizer)' }
-  : process.env.ESTUDIO_TESTE_REDE !== '1' ? { skip: 'set ESTUDIO_TESTE_REDE=1 to have the live Edge voices read the spike\'s script' } : {};
+const spikeSource = createHash('sha256')
+  .update(fs.readFileSync(path.join(spikeFolder, 'roteiro.txt'))).update(fs.readFileSync(path.join(spikeFolder, 'edge_gen.py')))
+  .digest('hex').slice(0, 16);
+const spikeTakeCache = process.env.ESTUDIO_DADOS ? path.join(process.env.ESTUDIO_DADOS, 'cache', 'spike-takes', spikeSource) : null;
+const needsSpikeSynthesizer = ready && spikeTakeCache ? {} : { skip: 'set ESTUDIO_DADOS and ESTUDIO_MODELOS to a prepared test environment (it keeps the spike\'s takes)' };
 
 const spikeTakes = new Map();
 
+function synthesizeSpikeTake(voice, take, boundaries) {
+  if (process.env.ESTUDIO_TESTE_REDE !== '1') return `no take by ${voice} is kept in ${spikeTakeCache}; set ESTUDIO_TESTE_REDE=1 once to have the live Edge voice read the spike's script`;
+  if (!fs.existsSync(uv)) return `the test environment has no uv at ${uv} to fetch the spike's synthesizer`;
+  const fresh = fs.mkdtempSync(path.join(root, 'take '));
+  const synthesized = spawnSync(uv, [
+    'run', '--quiet', '--no-project', '--python', tools.python, '--with', 'edge-tts',
+    'python', path.join(spikeFolder, 'edge_gen.py'), voice, path.join(spikeFolder, 'roteiro.txt'), path.join(fresh, 'take.mp3'), path.join(fresh, 'boundaries.json'),
+  ], { encoding: 'utf8', timeout: 300000 });
+  if (synthesized.status !== 0) return `the spike's synthesizer is out of reach: ${synthesized.stderr.trim().split('\n').at(-1)}`;
+  fs.mkdirSync(spikeTakeCache, { recursive: true });
+  fs.renameSync(path.join(fresh, 'boundaries.json'), boundaries);
+  fs.copyFileSync(path.join(fresh, 'take.mp3'), `${take}.partial`);
+  fs.renameSync(`${take}.partial`, take);
+  return null;
+}
+
 function spikeTake(voice) {
   if (!spikeTakes.has(voice)) {
-    const take = path.join(root, `${voice}.mp3`);
-    const boundaries = path.join(root, `${voice}.boundaries.json`);
-    const synthesized = spawnSync(uv, [
-      'run', '--quiet', '--no-project', '--python', tools.python, '--with', 'edge-tts',
-      'python', path.join(spikeFolder, 'edge_gen.py'), voice, path.join(spikeFolder, 'roteiro.txt'), take, boundaries,
-    ], { encoding: 'utf8', timeout: 300000 });
-    spikeTakes.set(voice, synthesized.status === 0 ? { take, boundaries } : { unreachable: synthesized.stderr.trim().split('\n').at(-1) });
+    const take = path.join(spikeTakeCache, `${voice}.mp3`);
+    const boundaries = path.join(spikeTakeCache, `${voice}.boundaries.json`);
+    const missing = fs.existsSync(take) && fs.existsSync(boundaries) ? null : synthesizeSpikeTake(voice, take, boundaries);
+    spikeTakes.set(voice, missing ? { unreachable: missing } : { take, boundaries });
   }
   return spikeTakes.get(voice);
 }
@@ -319,7 +336,7 @@ function startErrors(wordsFile, boundaries) {
 for (const { voice, median, p90 } of spikeVoices) {
   test(`on the processor, spike #58's reading by ${voice} keeps its word start errors within the spike's bounds`, needsSpikeSynthesizer, (t) => {
     const reading = spikeTake(voice);
-    if (reading.unreachable) return t.skip(`the spike's synthesizer is out of reach: ${reading.unreachable}`);
+    if (reading.unreachable) return t.skip(reading.unreachable);
     const out = path.join(root, `${voice} na CPU`);
     const heard = spawnSync(tools.python, [transcrever, reading.take, out, '--modelos', process.env.ESTUDIO_MODELOS], {
       encoding: 'utf8', timeout: 600000, env: { ...process.env, CUDA_VISIBLE_DEVICES: '-1' },
@@ -385,7 +402,7 @@ function startErrorsOf(palavras, voice, reading, moment) {
 for (const { voice, median, p90 } of spikeVoices) {
   test(`spike #58's reading by ${voice}, cut into the stretches the studio plans, is first aligned with the whole track's timings, and after one stretch is narrated again keeps the spike's bounds or the whole track's`, needsSpikeSynthesizer, (t) => {
     const reading = spikeTake(voice);
-    if (reading.unreachable) return t.skip(`the spike's synthesizer is out of reach: ${reading.unreachable}`);
+    if (reading.unreachable) return t.skip(reading.unreachable);
     const dir = videoNarrando({ roteiro: `# Pompeia\n\n${fs.readFileSync(path.join(spikeFolder, 'roteiro.txt'), 'utf8').trim()}\n` });
     const { trechos: stretches } = run('narracao', dir, PROJETO, VIDEO).out;
     assert.ok(stretches.length >= 2, 'the script is long enough to be planned as several stretches');

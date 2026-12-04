@@ -68,15 +68,17 @@ test('an ffmpeg stuck opening the card is killed at the timeout and the answer i
   assert.ok(Date.now() - started < 10_000, `the probe returned after ${Date.now() - started} ms`);
 });
 
-test('a folder without the Remotion dependencies answers no hardware acceleration and says why', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio sem remotion '));
-  tempRoots.push(root);
+test('a folder without the Remotion dependencies answers no hardware acceleration and says why, even inside a folder that has them', needsShebangScripts, () => {
+  const outer = estudioWithRemotion({ behaviour: 'opens' });
+  const root = path.join(outer.root, 'estúdio sem remotion');
+  fs.mkdirSync(root);
   assert.deepEqual(remotionAcceleration(root, { platform: 'linux' }), {
     aceleracao: 'disable',
     flag: '--hardware-acceleration=disable',
     codificador: 'libx264',
     motivo: 'no-remotion',
   });
+  assert.deepEqual(outer.calls(), []);
 });
 
 test('on a Mac, Remotion encodes through VideoToolbox, which every Mac has, so nothing is probed', () => {

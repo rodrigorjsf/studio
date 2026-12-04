@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
@@ -75,6 +76,7 @@ const firstLine = (text) => text.trim().split('\n')[0]?.slice(0, 300) ?? '';
 // Remotion's own ffmpeg and the folder of the libraries it loads, resolved the way Remotion's
 // command line resolves them, from the Estúdio's @remotion/renderer; null without it.
 function remotionFfmpeg(estudio) {
+  if (!fs.existsSync(path.join(estudio, 'node_modules', '@remotion', 'renderer'))) return null;
   let renderer;
   try {
     renderer = createRequire(path.join(estudio, 'package.json'))('@remotion/renderer');
