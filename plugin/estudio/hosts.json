@@ -16,16 +16,11 @@
         "pypi.org": 1,
         "files.pythonhosted.org": 1
       },
-      "run: uv venv (Python 3.12) and uv pip install piper-tts==1.8.0 into it, through a logging CONNECT proxy (hosts opened, count)": {
+      "run: instalar.sh voz on an empty plugin data folder on Linux (2026-12-04), through a logging CONNECT proxy: uv, the private Python, uv pip install onnxruntime==1.32.0 numpy phonemizer==3.6.0 espeakng-loader==0.2.4, then kokoro-v1.0.onnx, pm_alex.npy and LICENSE of the Kokoro voice from this repository's Releases (hosts opened, count)": {
+        "github.com": 4,
+        "release-assets.githubusercontent.com": 4,
         "releases.astral.sh": 1,
-        "pypi.org": 1,
-        "files.pythonhosted.org": 1
-      },
-      "run: instalar.sh voz on an empty plugin data folder on Linux (2026-12-04), through a logging CONNECT proxy: uv, the private Python, uv pip install onnxruntime==1.32.0 numpy phonemizer==3.6.0 espeakng-loader==0.2.4 and piper-tts==1.8.0, then kokoro-v1.0.onnx, pm_alex.npy and LICENSE of the Kokoro voice and the three files of the Piper voice from this repository's Releases (hosts opened, count)": {
-        "github.com": 7,
-        "release-assets.githubusercontent.com": 7,
-        "releases.astral.sh": 1,
-        "pypi.org": 5,
+        "pypi.org": 4,
         "files.pythonhosted.org": 3
       },
       "run: instalar.sh voz again on the same plugin data folder, through the same proxy (hosts opened, count)": {},
@@ -89,15 +84,15 @@
   "hosts": [
     {
       "host": "github.com",
-      "usedFor": "The speech model, the offline voices (Kokoro and Piper) and the second listener's model (this repository's GitHub Releases), ffmpeg on Linux and Windows (BtbN builds) and uv.",
+      "usedFor": "The speech model, the free offline voice (Kokoro) and the second listener's model (this repository's GitHub Releases), ffmpeg on Linux and Windows (BtbN builds) and uv.",
       "evidence": "verified",
-      "observedIn": "run: ffmpeg (BtbN) and uv downloads; run: instalar.sh voz (the Kokoro and Piper files from this repository's Releases)"
+      "observedIn": "run: ffmpeg (BtbN) and uv downloads; run: instalar.sh voz (the Kokoro files from this repository's Releases)"
     },
     {
       "host": "release-assets.githubusercontent.com",
-      "usedFor": "Where GitHub Release downloads redirect to: the bytes of ffmpeg, uv, the speech model and the offline voices (Kokoro and Piper) come from here (measured).",
+      "usedFor": "Where GitHub Release downloads redirect to: the bytes of ffmpeg, uv, the speech model and the free offline voice (Kokoro) come from here (measured).",
       "evidence": "verified",
-      "observedIn": "run: redirect target of the ffmpeg and uv downloads, and of the speech model's Release download; run: instalar.sh voz (redirect target of the Kokoro model, the pm_alex vector and the Piper voice files)"
+      "observedIn": "run: redirect target of the ffmpeg and uv downloads, and of the speech model's Release download; run: instalar.sh voz (redirect target of the Kokoro model, the pm_alex vector and the licence text)"
     },
     {
       "host": "nodejs.org",
@@ -119,15 +114,15 @@
     },
     {
       "host": "pypi.org",
-      "usedFor": "The package index uv reads to install faster-whisper, yt-dlp, the free offline voice's runtime (onnxruntime, numpy, phonemizer, espeakng-loader), the offline voice's engine (piper-tts), the second listener (vosk) and, only on a computer with an NVIDIA card, the speech model's graphics-card libraries (nvidia-cublas-cu12, nvidia-cudnn-cu12, nvidia-cuda-nvrtc-cu12).",
+      "usedFor": "The package index uv reads to install faster-whisper, yt-dlp, the free offline voice's runtime (onnxruntime, numpy, phonemizer, espeakng-loader), the second listener (vosk) and, only on a computer with an NVIDIA card, the speech model's graphics-card libraries (nvidia-cublas-cu12, nvidia-cudnn-cu12, nvidia-cuda-nvrtc-cu12).",
       "evidence": "verified",
-      "observedIn": "run: python (uv installing faster-whisper); run: uv installing piper-tts; run: instalar.sh vosk (uv installing vosk); run: instalar.sh voz (uv installing onnxruntime, numpy, phonemizer and espeakng-loader, then piper-tts)"
+      "observedIn": "run: python (uv installing faster-whisper); run: instalar.sh vosk (uv installing vosk); run: instalar.sh voz (uv installing onnxruntime, numpy, phonemizer and espeakng-loader)"
     },
     {
       "host": "files.pythonhosted.org",
-      "usedFor": "Where the faster-whisper, yt-dlp, onnxruntime, numpy, phonemizer, espeakng-loader, piper-tts and vosk packages are downloaded from, and, only on a computer with an NVIDIA card, nvidia-cublas-cu12, nvidia-cudnn-cu12 and nvidia-cuda-nvrtc-cu12 (about 1.3 GB).",
+      "usedFor": "Where the faster-whisper, yt-dlp, onnxruntime, numpy, phonemizer, espeakng-loader and vosk packages are downloaded from, and, only on a computer with an NVIDIA card, nvidia-cublas-cu12, nvidia-cudnn-cu12 and nvidia-cuda-nvrtc-cu12 (about 1.3 GB).",
       "evidence": "verified",
-      "observedIn": "run: python (uv installing faster-whisper); run: uv installing piper-tts; run: instalar.sh vosk (uv installing vosk); run: instalar.sh voz (uv installing onnxruntime, numpy, phonemizer and espeakng-loader, then piper-tts)"
+      "observedIn": "run: python (uv installing faster-whisper); run: instalar.sh vosk (uv installing vosk); run: instalar.sh voz (uv installing onnxruntime, numpy, phonemizer and espeakng-loader)"
     },
     {
       "host": "registry.npmjs.org",

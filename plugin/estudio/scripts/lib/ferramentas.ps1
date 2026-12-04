@@ -18,7 +18,8 @@ $PortableFfmpeg = Join-Path $Runtime 'ffmpeg\ffmpeg.exe'
 $PortableFfprobe = Join-Path $Runtime 'ffmpeg\ffprobe.exe'
 $PortablePython = Join-Path $Runtime 'python\Scripts\python.exe'
 $PortableYtdlp = Join-Path $Runtime 'python\Scripts\yt-dlp.exe'
-$PortablePiper = Join-Path $Runtime 'python\Scripts\piper.exe'
+$RetiredPiperProgram = Join-Path $Runtime 'python\Scripts\piper.exe'
+$RetiredPiperPackage = 'piper-tts'
 $PortablePhonemize = Join-Path $Runtime 'python\Scripts\phonemize.exe'
 
 # The speech model: transcrever.py loads it from modelos\<model name> by path. The list of its
@@ -29,9 +30,8 @@ $ModelDir = Join-Path $DataDir "modelos\$ModelName"
 $ModelPartialDir = Join-Path $DataDir 'partial\speech-model' # a model file cut halfway, continued by the next run
 $ModelManifest = if ($env:ESTUDIO_MODEL_MANIFEST) { $env:ESTUDIO_MODEL_MANIFEST } else { Join-Path $PSScriptRoot '..\..\vendor.json' }
 
-$VoiceName = 'pt_BR-cadu-medium'
-$VoiceDir = Join-Path $DataDir "modelos\voz\$VoiceName"
-$VoicePartialDir = Join-Path $DataDir 'partial\local-voice'
+$RetiredPiperVoiceDir = Join-Path $DataDir 'modelos\voz\pt_BR-cadu-medium'
+$RetiredPiperPartialDir = Join-Path $DataDir 'partial\local-voice'
 
 $KokoroVoiceName = 'pm_alex'
 $KokoroDir = Join-Path $DataDir 'modelos\voz\kokoro'
@@ -69,7 +69,6 @@ function FindPython {
 }
 
 function FindYtdlp { FindWorking @($PortableYtdlp, (OnPath 'yt-dlp')) @('--version') }
-function FindPiper { FindWorking @($PortablePiper) @('--help') }
 
 $KokoroRuntimeCheck = 'import importlib.metadata as metadata, sys; installed = {d.metadata[''Name''].lower().replace(''_'', ''-''): d.version for d in metadata.distributions()}; wanted = [r.partition(''=='') for r in sys.argv[1:]]; sys.exit(any(name not in installed or (version and installed[name] != version) for name, _, version in wanted))'
 
@@ -124,7 +123,6 @@ function SourceFiles([string]$Id) {
 }
 
 function ModelFiles { SourceFiles 'speech-model' }
-function VoiceFiles { SourceFiles 'local-voice' }
 function KokoroFiles { SourceFiles 'kokoro-voice' }
 function VoskFiles { SourceFiles 'local-listener' }
 

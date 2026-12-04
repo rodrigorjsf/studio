@@ -21,7 +21,8 @@ PORTABLE_FFMPEG="$RUNTIME/ffmpeg/ffmpeg"
 PORTABLE_FFPROBE="$RUNTIME/ffmpeg/ffprobe"
 PORTABLE_PYTHON="$RUNTIME/python/bin/python"
 PORTABLE_YTDLP="$RUNTIME/python/bin/yt-dlp"
-PORTABLE_PIPER="$RUNTIME/python/bin/piper"
+RETIRED_PIPER_PROGRAM="$RUNTIME/python/bin/piper"
+RETIRED_PIPER_PACKAGE=piper-tts
 PORTABLE_PHONEMIZE="$RUNTIME/python/bin/phonemize"
 
 # The speech model: transcrever.py loads it from modelos/<model name> by path. The list of its
@@ -32,9 +33,8 @@ MODEL_DIR="$DATA_DIR/modelos/$MODEL_NAME"
 MODEL_PARTIAL_DIR="$DATA_DIR/partial/speech-model"
 MODEL_MANIFEST=${ESTUDIO_MODEL_MANIFEST:-$SCRIPT_DIR/../vendor.json}
 
-VOICE_NAME=pt_BR-cadu-medium
-VOICE_DIR="$DATA_DIR/modelos/voz/$VOICE_NAME"
-VOICE_PARTIAL_DIR="$DATA_DIR/partial/local-voice"
+RETIRED_PIPER_VOICE_DIR="$DATA_DIR/modelos/voz/pt_BR-cadu-medium"
+RETIRED_PIPER_PARTIAL_DIR="$DATA_DIR/partial/local-voice"
 
 KOKORO_VOICE_NAME=pm_alex
 KOKORO_DIR="$DATA_DIR/modelos/voz/kokoro"
@@ -69,7 +69,6 @@ find_node() { find_working --version "$PORTABLE_NODE" "$(on_path node)"; }
 find_ffmpeg() { find_working -version "$PORTABLE_FFMPEG" "$(on_path ffmpeg)"; }
 find_ffprobe() { find_working -version "$PORTABLE_FFPROBE" "$(on_path ffprobe)"; }
 find_ytdlp() { find_working --version "$PORTABLE_YTDLP" "$(on_path yt-dlp)"; }
-find_piper() { find_working --help "$PORTABLE_PIPER"; }
 
 KOKORO_RUNTIME_CHECK='import importlib.metadata as metadata, sys
 installed = {d.metadata["Name"].lower().replace("_", "-"): d.version for d in metadata.distributions()}
@@ -138,7 +137,6 @@ source_files() {
 }
 
 model_files() { source_files "$1" speech-model; }
-voice_files() { source_files "$1" local-voice; }
 kokoro_files() { source_files "$1" kokoro-voice; }
 vosk_files() { source_files "$1" local-listener; }
 

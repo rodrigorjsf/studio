@@ -344,3 +344,6 @@ Updated concepts/plugin-architecture.md, concepts/narration-tts.md; evidence: pl
 
 ## [2026-12-04] update | the free voice reads numbers as a Brazilian narrator says them (spec #93, ticket #98)
 Updated concepts/plugin-architecture.md, concepts/narration-tts.md; evidence: plugin/estudio/scripts/lib/numeros-por-extenso.mjs, plugin/estudio/mcp/voices.mjs, plugin/estudio/mcp/narration.mjs, plugin/estudio/scripts/lib/fala-escrita.mjs, plugin/estudio/scripts/lib/narracao-alinhar.mjs, tests/mcp-narrate-kokoro-numbers.test.mjs, tests/narracao-numeros.test.mjs, tests/mcp-narrate-kokoro.test.mjs.
+
+## [2026-12-04] update | Piper leaves the plugin and ADR 0013 records the free voice (spec #93, ticket #100)
+Updated concepts/plugin-architecture.md, concepts/narration-tts.md, index.md; evidence: docs/adr/0013-free-offline-voice-is-kokoro-on-onnxruntime.md, plugin/estudio/scripts/instalar.sh, plugin/estudio/scripts/instalar.ps1, plugin/estudio/vendor.json, plugin/estudio/hosts.json, plugin/estudio/THIRD_PARTY.md, tests/preparar.test.mjs, tests/terceiros.test.mjs, tests/plugin-structure.test.mjs.

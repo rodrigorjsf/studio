@@ -696,9 +696,9 @@ test('when the CUDA libraries cannot be installed the python step still succeeds
 });
 
 const vendorSources = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8')).sources;
-const VOICE_FILES = vendorSources.find((source) => source.id === 'local-voice').files.map((file) => file.name);
-const VOICE_FOLDER = ['modelos', 'voz', 'pt_BR-cadu-medium'];
-const VOICE_PARTIAL_FOLDER = ['partial', 'local-voice'];
+const RETIRED_PIPER_VOICE_FILES = ['pt_BR-cadu-medium.onnx', 'pt_BR-cadu-medium.onnx.json', 'MODEL_CARD'];
+const RETIRED_PIPER_VOICE_FOLDER = ['modelos', 'voz', 'pt_BR-cadu-medium'];
+const RETIRED_PIPER_PARTIAL_FOLDER = ['partial', 'local-voice'];
 const KOKORO_FILES = vendorSources.find((source) => source.id === 'kokoro-voice').files.map((file) => file.name);
 const KOKORO_MODEL = 'kokoro-v1.0.onnx';
 const KOKORO_VECTOR = 'pm_alex.npy';
@@ -714,17 +714,15 @@ function voiceFixture(root, { wrongSha = [] } = {}) {
     fs.writeFileSync(path.join(upstream, name), content);
     return { name, sha256: wrongSha.includes(name) ? sha256('something else') : sha256(content), url: pathToFileURL(path.join(upstream, name)).href };
   });
-  const files = mirrored(VOICE_FILES);
   const kokoroFiles = mirrored(KOKORO_FILES);
   const manifest = path.join(root, 'manifesto-voz.json');
   fs.writeFileSync(manifest, JSON.stringify({
     sources: [
       { id: 'kokoro-voice', mode: 'mirrored', files: kokoroFiles },
-      { id: 'local-voice', mode: 'mirrored', files },
       { id: 'speech-model', mode: 'mirrored', files: model.files },
     ],
   }, null, 2));
-  return { manifest, upstream, files, kokoroFiles, model };
+  return { manifest, upstream, kokoroFiles, model };
 }
 
 const PYTHON_THAT_TRACKS_VOICE_PACKAGES = `here=$(dirname "$0")
@@ -768,6 +766,16 @@ case "$1" in
       case "$argument" in */python) bin=$(dirname "$argument") ;; esac
     done
     mkdir -p "$bin/installed"
+    if [ "$2" = uninstall ]; then
+      for argument; do
+        case "$argument" in
+          pip|uninstall|--quiet|--python|*/python) ;;
+          piper-tts) rm -f "$bin/installed/piper-tts" "$bin/piper" ;;
+          *) rm -f "$bin/installed/$argument" ;;
+        esac
+      done
+      exit 0
+    fi
     for argument; do
       case "$argument" in
         pip|install|--quiet|--python|*/python) ;;
@@ -775,7 +783,6 @@ case "$1" in
         *) printf resolved > "$bin/installed/$argument" ;;
       esac
     done
-    case "$*" in *piper-tts*) printf '#!/bin/sh\\nexit 0\\n' > "$bin/piper"; chmod +x "$bin/piper" ;; esac
     case "$*" in *phonemizer*) printf '#!/bin/sh\\nexit 0\\n' > "$bin/phonemize"; chmod +x "$bin/phonemize" ;; esac ;;
 esac`);
   return () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []);
@@ -795,10 +802,10 @@ function voiceMachine({ wrongSha = [], withPython = true, uvOptions } = {}) {
 }
 
 const kokoroInstallOf = (calls) => calls.find((call) => call.startsWith('pip ') && call.includes('phonemizer'));
-const piperInstallOf = (calls) => calls.find((call) => call.startsWith('pip ') && call.includes('piper-tts'));
+const callsOnPiper = (calls) => calls.filter((call) => call.includes('piper-tts'));
 const megabytesIn = (text) => [...text.matchAll(/cerca de (\d+) MB/g)].map((match) => Number(match[1]));
 
-test('the voz step installs the pinned Kokoro runtime into the private Python, then the model and the pm_alex vector checked against their sha256, with Piper alongside, and a re-run is a no-op', () => {
+test('the voz step installs the pinned Kokoro runtime into the private Python, then the model and the pm_alex vector checked against their sha256, and nothing of Piper, and a re-run is a no-op', () => {
   const m = voiceMachine();
 
   const first = m.install();
@@ -806,17 +813,15 @@ test('the voz step installs the pinned Kokoro runtime into the private Python, t
   assert.equal(first.code, 0, first.out + first.err);
   assert.match(first.out, /Voz offline gratuita \(Kokoro\), o programa: pronto\./);
   assert.match(first.out, /Voz offline gratuita \(Kokoro\): pronto\./);
-  assert.match(first.out, /Voz offline, o programa: pronto\./);
-  assert.match(first.out, /Voz offline: pronto\./);
   assert.doesNotMatch(first.out, JARGON);
   const kokoroInstall = kokoroInstallOf(m.uvCalls());
   assert.match(kokoroInstall, /onnxruntime==\d+\.\d+\.\d+ numpy phonemizer==3\.6\.0 espeakng-loader==\d+\.\d+\.\d+$/);
   assert.ok(kokoroInstall.includes(`UV_CACHE_DIR=${path.join(m.data, 'cache', 'uv')}`));
-  assert.match(piperInstallOf(m.uvCalls()), /piper-tts==\d+\.\d+\.\d+/);
+  assert.deepEqual(callsOnPiper(m.uvCalls()), []);
   assert.ok(fs.existsSync(path.join(m.data, 'runtime', 'python', 'bin', 'phonemize')));
-  assert.ok(fs.existsSync(path.join(m.data, 'runtime', 'python', 'bin', 'piper')));
+  assert.equal(fs.existsSync(path.join(m.data, 'runtime', 'python', 'bin', 'piper')), false);
   assert.deepEqual(listFiles(path.join(m.data, ...KOKORO_FOLDER)), [...KOKORO_FILES].sort());
-  assert.deepEqual(listFiles(path.join(m.data, ...VOICE_FOLDER)), [...VOICE_FILES].sort());
+  assert.deepEqual(listFiles(path.join(m.data, 'modelos', 'voz')), ['kokoro', ...KOKORO_FILES.map((name) => path.join('kokoro', name))].sort());
   for (const name of KOKORO_FILES) {
     assert.equal(fs.readFileSync(path.join(m.data, ...KOKORO_FOLDER, name), 'utf8'), fs.readFileSync(path.join(m.fixture.upstream, name), 'utf8'));
   }
@@ -830,9 +835,7 @@ test('the voz step installs the pinned Kokoro runtime into the private Python, t
   assert.equal(again.code, 0, again.out + again.err);
   assert.match(again.out, /Voz offline gratuita \(Kokoro\), o programa: já estava pronto\./);
   assert.match(again.out, /Voz offline gratuita \(Kokoro\): já estava pronto\./);
-  assert.match(again.out, /Voz offline, o programa: já estava pronto\./);
-  assert.match(again.out, /Voz offline: já estava pronto\./);
-  assert.doesNotMatch(again.out, /baixando/);
+  assert.doesNotMatch(again.out, /baixando|removida/);
   assert.equal(m.uvCalls().length, callsBefore);
   assert.deepEqual(listFiles(m.data), filesBefore);
 });
@@ -886,7 +889,6 @@ test('an onnxruntime that an older Piper install left at another version is repl
   assert.match(kokoroInstallOf(m.uvCalls().slice(callsBefore)), new RegExp(`onnxruntime==${pinned.replaceAll('.', '\\.')}`));
   assert.equal(fs.readFileSync(onnxruntime, 'utf8'), pinned);
   assert.match(r.out, /Voz offline gratuita \(Kokoro\): já estava pronto\./);
-  assert.match(r.out, /Voz offline: já estava pronto\./);
 });
 
 test('the modelo step downloads only the speech model and the voz step only the voices, though one manifest lists all of them', () => {
@@ -899,14 +901,13 @@ test('the modelo step downloads only the speech model and the voz step only the 
   const voice = m.install();
   assert.equal(voice.code, 0, voice.out + voice.err);
   assert.deepEqual(listFiles(path.join(m.data, 'modelos', 'large-v3-turbo')), [...MODEL_FILES].sort());
-  assert.deepEqual(listFiles(path.join(m.data, ...VOICE_FOLDER)), [...VOICE_FILES].sort());
   assert.deepEqual(listFiles(path.join(m.data, ...KOKORO_FOLDER)), [...KOKORO_FILES].sort());
+  assert.equal(fs.existsSync(path.join(m.data, ...RETIRED_PIPER_VOICE_FOLDER)), false);
 });
 
-for (const [what, wrongName, folder] of [
-  ['a Kokoro model', KOKORO_MODEL, KOKORO_FOLDER],
-  ['a pm_alex vector', KOKORO_VECTOR, KOKORO_FOLDER],
-  ['a Piper voice', VOICE_FILES[0], VOICE_FOLDER],
+for (const [what, wrongName] of [
+  ['a Kokoro model', KOKORO_MODEL],
+  ['a pm_alex vector', KOKORO_VECTOR],
 ]) {
   test(`${what} with the wrong sha256 is deleted and reported, and the voz step fails`, () => {
     const m = voiceMachine({ wrongSha: [wrongName] });
@@ -916,37 +917,112 @@ for (const [what, wrongName, folder] of [
     assert.equal(r.code, 1, r.out + r.err);
     assert.match(r.out + r.err, new RegExp(`${wrongName.replaceAll('.', '\\.')}.*corrompido.*apagado`));
     assert.doesNotMatch(r.out + r.err, JARGON);
-    assert.equal(fs.existsSync(path.join(m.data, ...folder, wrongName)), false);
+    assert.equal(fs.existsSync(path.join(m.data, ...KOKORO_FOLDER, wrongName)), false);
     assert.equal(fs.existsSync(path.join(m.data, 'tmp')), false);
-    assert.equal(fs.existsSync(path.join(m.data, ...(folder === KOKORO_FOLDER ? KOKORO_PARTIAL_FOLDER : VOICE_PARTIAL_FOLDER), wrongName)), false, 'the corrupt download is not kept for the next run');
+    assert.equal(fs.existsSync(path.join(m.data, ...KOKORO_PARTIAL_FOLDER, wrongName)), false, 'the corrupt download is not kept for the next run');
   });
 }
 
-for (const [what, name, partialFolder, folder] of [
-  ['the Kokoro model', KOKORO_MODEL, KOKORO_PARTIAL_FOLDER, KOKORO_FOLDER],
-  ['a Piper voice file', VOICE_FILES[0], VOICE_PARTIAL_FOLDER, VOICE_FOLDER],
-]) {
-  test(`a download of ${what} cut halfway is continued by the next run`, () => {
-    const m = voiceMachine();
-    const whole = fs.readFileSync(path.join(m.fixture.upstream, name));
-    fs.mkdirSync(path.join(m.data, ...partialFolder), { recursive: true });
-    fs.writeFileSync(path.join(m.data, ...partialFolder, name), whole.subarray(0, 5));
+test('a download of the Kokoro model cut halfway is continued by the next run', () => {
+  const m = voiceMachine();
+  const whole = fs.readFileSync(path.join(m.fixture.upstream, KOKORO_MODEL));
+  fs.mkdirSync(path.join(m.data, ...KOKORO_PARTIAL_FOLDER), { recursive: true });
+  fs.writeFileSync(path.join(m.data, ...KOKORO_PARTIAL_FOLDER, KOKORO_MODEL), whole.subarray(0, 5));
 
-    const r = m.install();
+  const r = m.install();
 
-    assert.equal(r.code, 0, r.out + r.err);
-    assert.match(r.out, new RegExp(`continuando ${name.replaceAll('.', '\\.')} de onde parou`));
-    assert.deepEqual(fs.readFileSync(path.join(m.data, ...folder, name)), whole);
-    assert.equal(fs.existsSync(path.join(m.data, 'partial')), false);
-  });
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, /continuando kokoro-v1\.0\.onnx de onde parou/);
+  assert.deepEqual(fs.readFileSync(path.join(m.data, ...KOKORO_FOLDER, KOKORO_MODEL)), whole);
+  assert.equal(fs.existsSync(path.join(m.data, 'partial')), false);
+});
+
+function piperLeftByAnEarlierPreparacao(data) {
+  const bin = path.join(data, 'runtime', 'python', 'bin');
+  stub(path.join(bin, 'piper'), 'exit 0');
+  fs.mkdirSync(path.join(bin, 'installed'), { recursive: true });
+  fs.writeFileSync(path.join(bin, 'installed', 'piper-tts'), '1.8.0');
+  const voice = path.join(data, ...RETIRED_PIPER_VOICE_FOLDER);
+  fs.mkdirSync(voice, { recursive: true });
+  for (const name of RETIRED_PIPER_VOICE_FILES) fs.writeFileSync(path.join(voice, name), `piper bytes of ${name}\n`);
+  const partial = path.join(data, ...RETIRED_PIPER_PARTIAL_FOLDER);
+  fs.mkdirSync(partial, { recursive: true });
+  fs.writeFileSync(path.join(partial, RETIRED_PIPER_VOICE_FILES[0]), 'cut halfway');
+  return { program: path.join(bin, 'piper'), package: path.join(bin, 'installed', 'piper-tts'), voice, partial };
 }
+
+test('a re-run of the voz step on a data folder holding Piper removes its program, its voice and its download cut halfway, keeps the Kokoro voice, and the run after that changes nothing', () => {
+  const m = voiceMachine();
+  assert.equal(m.install().code, 0);
+  const piper = piperLeftByAnEarlierPreparacao(m.data);
+  const kokoroBefore = listFiles(path.join(m.data, ...KOKORO_FOLDER));
+  const callsBefore = m.uvCalls().length;
+
+  const removing = m.install();
+
+  assert.equal(removing.code, 0, removing.out + removing.err);
+  assert.match(removing.out, /Voz offline antiga \(Piper\): removida\./);
+  assert.doesNotMatch(removing.out + removing.err, JARGON);
+  assert.doesNotMatch(removing.out, /baixando/);
+  const uninstalls = m.uvCalls().slice(callsBefore).filter((call) => call.startsWith('pip '));
+  assert.equal(uninstalls.length, 1);
+  assert.match(uninstalls[0], /^pip .* pip uninstall .* piper-tts$/);
+  for (const gone of [piper.program, piper.package, piper.voice, piper.partial, path.join(m.data, 'partial')]) assert.equal(fs.existsSync(gone), false, gone);
+  assert.deepEqual(listFiles(path.join(m.data, ...KOKORO_FOLDER)), kokoroBefore);
+  assert.deepEqual(listFiles(path.join(m.data, 'modelos', 'voz')), ['kokoro', ...KOKORO_FILES.map((name) => path.join('kokoro', name))].sort());
+  assert.ok(fs.existsSync(path.join(m.data, 'runtime', 'python', 'bin', 'phonemize')));
+
+  const callsAfter = m.uvCalls().length;
+  const filesAfter = listFiles(m.data);
+  const again = m.install();
+  assert.equal(again.code, 0, again.out + again.err);
+  assert.doesNotMatch(again.out, /removida|baixando/);
+  assert.equal(m.uvCalls().length, callsAfter);
+  assert.deepEqual(listFiles(m.data), filesAfter);
+});
+
+test('the voz step on a data folder that holds only Piper installs the Kokoro voice first and removes Piper last', () => {
+  const m = voiceMachine();
+  const piper = piperLeftByAnEarlierPreparacao(m.data);
+
+  const r = m.install();
+
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.ok(r.out.indexOf('Voz offline gratuita (Kokoro): pronto.') < r.out.indexOf('Voz offline antiga (Piper): removida.'));
+  assert.equal(fs.existsSync(piper.program), false);
+  assert.equal(fs.existsSync(piper.voice), false);
+  assert.deepEqual(listFiles(path.join(m.data, ...KOKORO_FOLDER)), [...KOKORO_FILES].sort());
+});
+
+test('Piper stays where it is while the Kokoro runtime cannot be installed, so a failed voz step takes nothing away', () => {
+  const m = voiceMachine({ uvOptions: { failOn: 'phonemizer' } });
+  const piper = piperLeftByAnEarlierPreparacao(m.data);
+
+  const r = m.install();
+
+  assert.equal(r.code, 1);
+  assert.match(r.out, /Não consegui baixar o programa da voz offline gratuita/);
+  for (const kept of [piper.program, piper.package, piper.voice, piper.partial]) assert.equal(fs.existsSync(kept), true, kept);
+});
+
+test('the voz step says plainly when Piper cannot be removed, and leaves its voice files where they are', () => {
+  const m = voiceMachine({ uvOptions: { failOn: 'uninstall' } });
+  const piper = piperLeftByAnEarlierPreparacao(m.data);
+
+  const r = m.install();
+
+  assert.equal(r.code, 1);
+  assert.match(r.out, /Não consegui remover a voz offline antiga/);
+  assert.doesNotMatch(r.out, JARGON);
+  assert.equal(fs.existsSync(piper.voice), true);
+  assert.equal(fs.existsSync(path.join(m.data, 'tmp')), false);
+});
 
 test('the voz step creates the private Python when the computer has none, and says plainly when the runtime cannot be installed', () => {
   const fresh = voiceMachine({ withPython: false });
   const ready = fresh.install();
   assert.equal(ready.code, 0, ready.out + ready.err);
   assert.ok(fresh.uvCalls().some((call) => call.startsWith('venv ')));
-  assert.ok(fs.existsSync(path.join(fresh.data, 'runtime', 'python', 'bin', 'piper')));
   assert.ok(fs.existsSync(path.join(fresh.data, 'runtime', 'python', 'bin', 'phonemize')));
 
   const broken = voiceMachine({ uvOptions: { failOn: 'phonemizer' } });
@@ -955,13 +1031,6 @@ test('the voz step creates the private Python when the computer has none, and sa
   assert.match(failed.out, /Não consegui baixar o programa da voz offline gratuita/);
   assert.doesNotMatch(failed.out, JARGON);
   assert.equal(fs.existsSync(path.join(broken.data, ...KOKORO_FOLDER)), false, 'no voice file is fetched without a runtime to use it');
-  assert.equal(fs.existsSync(path.join(broken.data, ...VOICE_FOLDER)), false);
-
-  const noPiper = voiceMachine({ uvOptions: { failOn: 'piper-tts' } });
-  const piperFailed = noPiper.install();
-  assert.equal(piperFailed.code, 1);
-  assert.match(piperFailed.out, /Não consegui baixar o programa da voz offline\b/);
-  assert.equal(fs.existsSync(path.join(noPiper.data, 'runtime', 'python', 'bin', 'piper')), false);
 });
 
 const retryNetwork = opensslAvailable() ? {} : { skip: 'openssl is not available to give the stand-in server a certificate' };
@@ -1578,7 +1647,7 @@ test('on Windows the modelo step fills the models folder from local fixtures, th
   assert.equal(fs.existsSync(path.join(data, 'partial')), false);
 });
 
-test('on Windows the voz step fills the Kokoro and Piper folders from local fixtures, tells the download size first, deletes a file with a wrong sha256, and a re-run downloads nothing', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {
+test('on Windows the voz step fills the Kokoro folder from local fixtures, tells the download size first, deletes a file with a wrong sha256, removes the Piper an earlier run left, and a re-run downloads nothing', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {
   const ps = (command) => spawnSync('powershell.exe', ['-NoProfile', '-Command', command], { encoding: 'utf8', timeout: 300_000 });
   const winTemp = ps('[IO.Path]::GetTempPath()').stdout.trim();
   const root = `${winTemp}estúdio voz ${process.pid}`;
@@ -1596,21 +1665,26 @@ test('on Windows the voz step fills the Kokoro and Piper folders from local fixt
     fs.writeFileSync(path.join(upstream, name), content);
     return { name, sha256: wrong.includes(name) ? sha256('something else') : sha256(content), url: winUrl(path.join(upstream, name)) };
   });
-  const jsonFile = VOICE_FILES.find((name) => name.endsWith('.json'));
   const kokoroFiles = mirrored(KOKORO_FILES, [KOKORO_VECTOR]);
-  const files = mirrored(VOICE_FILES, [jsonFile]);
   const manifestPath = path.join(rootWsl, 'manifesto.json');
-  const writeManifest = () => fs.writeFileSync(manifestPath, JSON.stringify({ sources: [{ id: 'kokoro-voice', files: kokoroFiles }, { id: 'local-voice', files }, { id: 'speech-model', files: [] }] }));
+  const writeManifest = () => fs.writeFileSync(manifestPath, JSON.stringify({ sources: [{ id: 'kokoro-voice', files: kokoroFiles }, { id: 'speech-model', files: [] }] }));
   writeManifest();
   const data = path.join(rootWsl, 'dados do plugin');
   const scripts = path.join(data, 'runtime', 'python', 'Scripts');
   fs.mkdirSync(scripts, { recursive: true });
+  fs.mkdirSync(path.join(data, 'runtime', 'uv'), { recursive: true });
   const attribExe = ps('"$env:SystemRoot\\System32\\attrib.exe"').stdout.trim();
   for (const program of ['python.exe', 'piper.exe', 'phonemize.exe']) fs.copyFileSync(toWsl(attribExe), path.join(scripts, program));
+  fs.copyFileSync(toWsl(attribExe), path.join(data, 'runtime', 'uv', 'uv.exe'));
+  const piperVoiceFolder = path.join(data, ...RETIRED_PIPER_VOICE_FOLDER);
+  const piperPartialFolder = path.join(data, ...RETIRED_PIPER_PARTIAL_FOLDER);
+  fs.mkdirSync(piperVoiceFolder, { recursive: true });
+  for (const name of RETIRED_PIPER_VOICE_FILES) fs.writeFileSync(path.join(piperVoiceFolder, name), `piper bytes of ${name}\n`);
+  fs.mkdirSync(piperPartialFolder, { recursive: true });
+  fs.writeFileSync(path.join(piperPartialFolder, RETIRED_PIPER_VOICE_FILES[0]), 'cut halfway');
   const script = (name) => toWin(path.join(pluginRoot, 'scripts', name));
   const install = () => ps(`$env:ESTUDIO_MODEL_MANIFEST = '${toWin(manifestPath)}'; powershell -NoProfile -ExecutionPolicy Bypass -File '${script('instalar.ps1')}' -Step voz -DataDir '${toWin(data)}'; exit $LASTEXITCODE`);
   const kokoroFolder = path.join(data, ...KOKORO_FOLDER);
-  const folder = path.join(data, ...VOICE_FOLDER);
 
   const badVector = install();
   assert.equal(badVector.status, 1, badVector.stdout + badVector.stderr);
@@ -1618,30 +1692,25 @@ test('on Windows the voz step fills the Kokoro and Piper folders from local fixt
   assert.ok(badVector.stdout.indexOf('ao todo') < badVector.stdout.indexOf('baixando kokoro-v1.0.onnx'), 'the size comes before the first download');
   assert.match(badVector.stdout, /pm_alex\.npy.*corrompido.*apagado/);
   assert.equal(fs.existsSync(path.join(kokoroFolder, KOKORO_VECTOR)), false, 'the bad file is not kept');
+  assert.equal(fs.existsSync(piperVoiceFolder), true, 'Piper stays while the Kokoro voice is not whole');
 
   kokoroFiles.forEach((file) => { file.sha256 = sha256(fs.readFileSync(path.join(upstream, file.name))); });
   writeManifest();
-  const badJson = install();
-  assert.equal(badJson.status, 1, badJson.stdout + badJson.stderr);
-  assert.match(badJson.stdout, /onnx\.json.*corrompido.*apagado/);
-  assert.equal(fs.existsSync(path.join(folder, jsonFile)), false, 'the bad file is not kept');
-  assert.deepEqual(listFiles(kokoroFolder), [...KOKORO_FILES].sort(), 'the Kokoro files, already verified, stay');
-
-  files.forEach((file) => { file.sha256 = sha256(fs.readFileSync(path.join(upstream, file.name))); });
-  writeManifest();
   const good = install();
   assert.equal(good.status, 0, good.stdout + good.stderr);
-  assert.match(good.stdout, /Voz offline gratuita \(Kokoro\): já estava pronto\./);
-  assert.match(good.stdout, /Voz offline: pronto\./);
-  assert.deepEqual(listFiles(folder), [...VOICE_FILES].sort());
+  assert.match(good.stdout, /Voz offline gratuita \(Kokoro\): pronto\./);
+  assert.match(good.stdout, /Voz offline antiga \(Piper\): removida\./);
+  assert.deepEqual(listFiles(kokoroFolder), [...KOKORO_FILES].sort());
+  assert.equal(fs.existsSync(piperVoiceFolder), false);
+  assert.equal(fs.existsSync(path.join(data, 'partial')), false);
   assert.equal(fs.existsSync(path.join(data, 'modelos', 'large-v3-turbo')), false);
 
+  fs.rmSync(path.join(scripts, 'piper.exe'));
   const again = install();
   assert.equal(again.status, 0, again.stdout + again.stderr);
   assert.match(again.stdout, /Voz offline gratuita \(Kokoro\), o programa: já estava pronto\./);
   assert.match(again.stdout, /Voz offline gratuita \(Kokoro\): já estava pronto\./);
-  assert.match(again.stdout, /Voz offline: já estava pronto/);
-  assert.doesNotMatch(again.stdout, /baixando/);
+  assert.doesNotMatch(again.stdout, /baixando|removida/);
 });
 
 test('on Windows the vosk step fills the model folder, nested files included, from local fixtures, the check agrees, a wrong sha256 is deleted, a re-run downloads nothing and a file cut halfway is continued', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {

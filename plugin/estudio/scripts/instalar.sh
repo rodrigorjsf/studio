@@ -50,15 +50,12 @@ NODE_VERSION=v22.23.3
 UV_VERSION=0.12.21
 PYTHON_VERSION=3.12
 YTDLP_VERSION=2026.11.23
-PIPER_VERSION=1.8.0
 ONNXRUNTIME_VERSION=1.32.0
 ONNXRUNTIME_MAC_VERSION=1.23.2
 PHONEMIZER_VERSION=3.6.0
 ESPEAKNG_LOADER_VERSION=0.2.4
 KOKORO_RUNTIME_MB=60
 KOKORO_FILES_MB=326
-PIPER_ENGINE_MB=50
-PIPER_VOICE_MB=65
 VOSK_VERSION=0.3.44
 CUBLAS_VERSION=12.9.2.10
 CUDNN_VERSION=9.28.1.4
@@ -312,8 +309,6 @@ announce_voice_download() {
   megabytes=0
   [ -n "$(find_kokoro_runtime $KOKORO_REQUIREMENTS)" ] || megabytes=$((megabytes + KOKORO_RUNTIME_MB))
   [ -z "$(pending_files "$(kokoro_files "$MODEL_MANIFEST")" "$KOKORO_DIR")" ] || megabytes=$((megabytes + KOKORO_FILES_MB))
-  [ -n "$(find_piper)" ] || megabytes=$((megabytes + PIPER_ENGINE_MB))
-  [ -z "$(pending_files "$(voice_files "$MODEL_MANIFEST")" "$VOICE_DIR")" ] || megabytes=$((megabytes + PIPER_VOICE_MB))
   if [ "$megabytes" -gt 0 ]; then echo "Voz offline: baixando cerca de $megabytes MB ao todo, uma única vez, pode levar alguns minutos…"; fi
 }
 
@@ -330,23 +325,23 @@ install_kokoro_files() {
     "Voz offline gratuita (Kokoro, a voz $KOKORO_VOICE_NAME, baixada uma só vez): baixando cerca de $KOKORO_FILES_MB MB…" "da voz offline gratuita"
 }
 
-install_piper() {
-  if [ -n "$(find_piper)" ]; then echo "Voz offline, o programa: já estava pronto."
-  else
-    echo "Voz offline (narra sem chave e sem internet), o programa: baixando cerca de $PIPER_ENGINE_MB MB…"
-    install_into_private_python "piper-tts==$PIPER_VERSION" || fail "baixar o programa da voz offline"
-    [ -n "$(find_piper)" ] || fail "fazer o programa da voz offline funcionar"
-    echo "Voz offline, o programa: pronto."
+remove_retired_piper() {
+  [ -e "$RETIRED_PIPER_PROGRAM" ] || [ -e "$RETIRED_PIPER_VOICE_DIR" ] || [ -e "$RETIRED_PIPER_PARTIAL_DIR" ] || return 0
+  if [ -e "$RETIRED_PIPER_PROGRAM" ]; then
+    install_uv
+    keep_uv_in_data_folder
+    "$UV" pip uninstall --quiet --python "$PORTABLE_PYTHON" "$RETIRED_PIPER_PACKAGE" || fail "remover a voz offline antiga"
   fi
-  install_files "$(voice_files "$MODEL_MANIFEST")" "$VOICE_DIR" "$VOICE_PARTIAL_DIR" "Voz offline" \
-    "Voz offline (a voz $VOICE_NAME, baixada uma só vez): baixando cerca de $PIPER_VOICE_MB MB…" "da voz offline"
+  rm -rf "$RETIRED_PIPER_VOICE_DIR"
+  forget_partial "$RETIRED_PIPER_PARTIAL_DIR"
+  echo "Voz offline antiga (Piper): removida."
 }
 
 install_voice() {
   announce_voice_download
   install_kokoro_runtime
   install_kokoro_files
-  install_piper
+  remove_retired_piper
 }
 
 install_remotion() {

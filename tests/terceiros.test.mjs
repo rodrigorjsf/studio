@@ -75,51 +75,13 @@ test('the third-party notice carries the model\'s MIT attribution', () => {
   assert.match(section, /Permission is hereby granted, free of charge/, 'carries the MIT license text');
 });
 
-const VOICE_FILES = ['pt_BR-cadu-medium.onnx', 'pt_BR-cadu-medium.onnx.json', 'MODEL_CARD'];
-
-test('the local-voice source is a pinned mirror: upstream, commit, CC0 licence, the voice and its checksummed Release files with the MODEL_CARD', () => {
-  const voice = manifest.sources.find((s) => s.id === 'local-voice');
-  assert.ok(voice, 'vendor.json has a local-voice source');
-  assert.equal(voice.mode, 'mirrored');
-  assert.equal(voice.owner, 'rhasspy');
-  assert.equal(voice.repo, 'piper-voices');
-  assert.equal(voice.voice, 'pt_BR-cadu-medium');
-  assert.equal(voice.license, 'CC0-1.0');
-  assert.match(voice.sha, /^[0-9a-f]{40}$/);
-  assert.deepEqual(voice.files.map((f) => f.name).sort(), [...VOICE_FILES].sort());
-  for (const file of voice.files) {
-    assert.match(file.sha256, /^[0-9a-f]{64}$/, `${file.name}: sha256`);
-    assert.ok(file.url.startsWith(`https://github.com/rodrigorjsf/studio/releases/download/${voice.mirror.releaseTag}/`), `${file.name}: Release URL`);
-    assert.ok(file.url.endsWith(`/${file.name}`), `${file.name}: the URL names the file`);
-  }
-});
-
-test('the local-voice source keeps the shape the POSIX installer parses, before the speech-model source', () => {
-  const ids = manifest.sources.map((s) => s.id);
-  assert.ok(ids.indexOf('local-voice') < ids.indexOf('speech-model'));
-  const text = fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8').replace(/\r\n/g, '\n');
-  const section = text.slice(text.indexOf('"id": "local-voice"'), text.indexOf('"id": "local-listener"'));
-  const objects = section.match(/\{[^{}]*"name"[^{}]*\}/g) ?? [];
-  assert.equal(objects.length, VOICE_FILES.length);
-  for (const object of objects) assert.match(object, /"name": "[\w.-]+",\s*"sha256": "[0-9a-f]{64}",\s*"url": "[^"]+"/);
-});
-
-test('both installers install the voice the manifest names', () => {
-  const { voice } = manifest.sources.find((s) => s.id === 'local-voice');
-  assert.match(fs.readFileSync(path.join(pluginRoot, 'scripts', 'lib', 'ferramentas.sh'), 'utf8'), new RegExp(`^VOICE_NAME=${voice}\\s*$`, 'm'));
-  assert.match(fs.readFileSync(path.join(pluginRoot, 'scripts', 'lib', 'ferramentas.ps1'), 'utf8'), new RegExp(`^\\$VoiceName = '${voice}'`, 'm'));
-});
-
-test('the third-party notice records the engine as fetched GPL code run apart, and the voice as CC0 with its MODEL_CARD', () => {
+test('the package ships and lists nothing of Piper: no vendor source, no installer file list, and a notice without its section, whose sections count on from 1', () => {
+  assert.equal(manifest.sources.some((source) => source.id === 'local-voice'), false);
+  assert.doesNotMatch(fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8'), /piper|rhasspy|cadu/i);
   const notice = fs.readFileSync(path.join(pluginRoot, 'THIRD_PARTY.md'), 'utf8');
-  const section = notice.slice(notice.indexOf('## 5. Offline voice'));
-  assert.match(section, /piper-tts/);
-  assert.match(section, /GPL-3\.0-or-later/);
-  assert.match(section, /separate process/);
-  assert.match(section, /not bundled|nothing is bundled/i);
-  assert.match(section, /CC0/);
-  assert.match(section, /MODEL_CARD/);
-  assert.ok(section.includes(manifest.sources.find((s) => s.id === 'local-voice').sha), 'names the pinned commit');
+  assert.doesNotMatch(notice, /piper|rhasspy|cadu|espelhar-voz/i);
+  const sections = [...notice.matchAll(/^## (\d+)\. /gm)].map((match) => Number(match[1]));
+  assert.deepEqual(sections, sections.map((_, index) => index + 1));
 });
 
 const KOKORO_FILES = ['kokoro-v1.0.onnx', 'pm_alex.npy', 'LICENSE'];
@@ -146,11 +108,11 @@ test('the kokoro-voice model has the sha256 the bake-off\'s ONNX research note r
   assert.equal(kokoro.files.find((f) => f.name === 'kokoro-v1.0.onnx').sha256, recorded);
 });
 
-test('the kokoro-voice source keeps the shape the POSIX installer parses, before the Piper voice', () => {
+test('the kokoro-voice source keeps the shape the POSIX installer parses, before the second listener', () => {
   const ids = manifest.sources.map((s) => s.id);
-  assert.ok(ids.indexOf('kokoro-voice') < ids.indexOf('local-voice'));
+  assert.ok(ids.indexOf('kokoro-voice') < ids.indexOf('local-listener'));
   const text = fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8').replace(/\r\n/g, '\n');
-  const section = text.slice(text.indexOf('"id": "kokoro-voice"'), text.indexOf('"id": "local-voice"'));
+  const section = text.slice(text.indexOf('"id": "kokoro-voice"'), text.indexOf('"id": "local-listener"'));
   const objects = section.match(/\{[^{}]*"name"[^{}]*\}/g) ?? [];
   assert.equal(objects.length, KOKORO_FILES.length);
   for (const object of objects) assert.match(object, /"name": "[\w.-]+",\s*"sha256": "[0-9a-f]{64}",\s*"url": "[^"\s]+"/);
@@ -164,7 +126,7 @@ const RUNTIME_PINS = [
 
 const kokoroNotice = () => {
   const notice = fs.readFileSync(path.join(pluginRoot, 'THIRD_PARTY.md'), 'utf8').replaceAll('\r\n', '\n');
-  return notice.slice(notice.indexOf('## 8. Free offline voice'));
+  return notice.slice(notice.indexOf('## 7. Free offline voice'));
 };
 
 test('both installers pin the Kokoro runtime packages to the same versions, and the third-party notice names those versions', () => {
@@ -239,9 +201,9 @@ test('the local-listener source is a pinned mirror: the package version, the arc
   }
 });
 
-test('the local-listener source keeps the shape the POSIX installer parses, between the local-voice and speech-model sources', () => {
+test('the local-listener source keeps the shape the POSIX installer parses, between the kokoro-voice and speech-model sources', () => {
   const ids = manifest.sources.map((s) => s.id);
-  assert.ok(ids.indexOf('local-voice') < ids.indexOf('local-listener') && ids.indexOf('local-listener') < ids.indexOf('speech-model'));
+  assert.ok(ids.indexOf('kokoro-voice') < ids.indexOf('local-listener') && ids.indexOf('local-listener') < ids.indexOf('speech-model'));
   const text = fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8').replace(/\r\n/g, '\n');
   const section = text.slice(text.indexOf('"id": "local-listener"'), text.indexOf('"id": "speech-model"'));
   const objects = section.match(/\{[^{}]*"name"[^{}]*\}/g) ?? [];
@@ -265,7 +227,7 @@ test('the second listener looks for its model where the installer puts it', () =
 
 test('the third-party notice records the package as fetched and the model as mirrored, both Apache-2.0, with the licence text', () => {
   const notice = fs.readFileSync(path.join(pluginRoot, 'THIRD_PARTY.md'), 'utf8');
-  const section = notice.slice(notice.indexOf('## 6. Second listener'));
+  const section = notice.slice(notice.indexOf('## 5. Second listener'));
   assert.match(section, new RegExp(`vosk\\\` ${listener.packageVersion.replaceAll('.', '\\.')}`));
   assert.match(section, /Apache-2\.0/);
   assert.ok(section.includes(listener.archiveSha256), 'names the archive checksum');

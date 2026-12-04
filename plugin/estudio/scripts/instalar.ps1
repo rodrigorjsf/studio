@@ -45,14 +45,11 @@ $NodeVersion = 'v22.23.3'
 $UvVersion = '0.12.21'
 $PythonVersion = '3.12'
 $YtdlpVersion = '2026.11.23'
-$PiperVersion = '1.8.0'
 $OnnxruntimeVersion = '1.32.0'
 $PhonemizerVersion = '3.6.0'
 $EspeakngLoaderVersion = '0.2.4'
 $KokoroRuntimeMegabytes = 60
 $KokoroFilesMegabytes = 326
-$PiperEngineMegabytes = 50
-$PiperVoiceMegabytes = 65
 $KokoroRequirements = @("onnxruntime==$OnnxruntimeVersion", 'numpy', "phonemizer==$PhonemizerVersion", "espeakng-loader==$EspeakngLoaderVersion")
 $VoskVersion = '0.3.44'
 $CublasVersion = '12.9.2.10'
@@ -335,8 +332,6 @@ function AnnounceVoiceDownload {
   $megabytes = 0
   if (-not (FindKokoroRuntime $KokoroRequirements)) { $megabytes += $KokoroRuntimeMegabytes }
   if (@(PendingFiles (KokoroFiles) $KokoroDir).Count -gt 0) { $megabytes += $KokoroFilesMegabytes }
-  if (-not (FindPiper)) { $megabytes += $PiperEngineMegabytes }
-  if (@(PendingFiles (VoiceFiles) $VoiceDir).Count -gt 0) { $megabytes += $PiperVoiceMegabytes }
   if ($megabytes -gt 0) { "Voz offline: baixando cerca de $megabytes MB ao todo, uma única vez, pode levar alguns minutos…" }
 }
 
@@ -353,23 +348,25 @@ function InstallKokoroFiles {
   InstallFiles (KokoroFiles) $KokoroDir $KokoroPartialDir 'Voz offline gratuita (Kokoro)' "Voz offline gratuita (Kokoro, a voz $KokoroVoiceName, baixada uma só vez): baixando cerca de $KokoroFilesMegabytes MB…" 'da voz offline gratuita'
 }
 
-function InstallPiper {
-  if (FindPiper) { 'Voz offline, o programa: já estava pronto.' }
-  else {
-    "Voz offline (narra sem chave e sem internet), o programa: baixando cerca de $PiperEngineMegabytes MB…"
-    InstallIntoPrivatePython "piper-tts==$PiperVersion"
-    if ($LASTEXITCODE -ne 0) { Fail 'baixar o programa da voz offline' }
-    if (-not (FindPiper)) { Fail 'fazer o programa da voz offline funcionar' }
-    'Voz offline, o programa: pronto.'
+function RemoveRetiredPiper {
+  $program = Test-Path -LiteralPath $RetiredPiperProgram
+  if (-not ($program -or (Test-Path -LiteralPath $RetiredPiperVoiceDir) -or (Test-Path -LiteralPath $RetiredPiperPartialDir))) { return }
+  if ($program) {
+    InstallUv
+    KeepUvInDataFolder
+    & $Uv pip uninstall --quiet --python $PortablePython $RetiredPiperPackage 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Fail 'remover a voz offline antiga' }
   }
-  InstallFiles (VoiceFiles) $VoiceDir $VoicePartialDir 'Voz offline' "Voz offline (a voz $VoiceName, baixada uma só vez): baixando cerca de $PiperVoiceMegabytes MB…" 'da voz offline'
+  Remove-Item -LiteralPath $RetiredPiperVoiceDir -Recurse -Force -ErrorAction SilentlyContinue
+  ForgetPartial $RetiredPiperPartialDir
+  'Voz offline antiga (Piper): removida.'
 }
 
 function InstallVoice {
   AnnounceVoiceDownload
   InstallKokoroRuntime
   InstallKokoroFiles
-  InstallPiper
+  RemoveRetiredPiper
 }
 
 function InstallRemotion {
