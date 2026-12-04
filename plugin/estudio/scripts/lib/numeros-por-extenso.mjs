@@ -1,4 +1,4 @@
-import { SCRIPT_WORD } from './roteiro.mjs';
+import { scriptWordsAt, scriptWordsIn } from './roteiro.mjs';
 
 const UNITS = [
   'zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove',
@@ -62,11 +62,11 @@ const withFeminineEnd = (words) => [...words.slice(0, -1), FEMININE_OF.get(words
 
 const FEMININE_PLURAL_ENDING = /(?:as|ãs|ções|sões|dades|gens)$/;
 const FEMININE_PLURALS = new Set(['vezes', 'mulheres', 'noites', 'tardes', 'partes', 'mãos', 'pontes', 'flores', 'dores', 'naves']);
-const NOT_FEMININE_NOUNS_IN_AS = new Set(['mas', 'das', 'nas', 'pelas', 'dias', 'mapas', 'problemas', 'temas', 'sistemas', 'programas', 'planetas', 'poemas', 'cometas', 'idiomas', 'climas', 'dramas', 'esquemas', 'lemas', 'enigmas', 'aromas', 'diagramas', 'telegramas', 'cinemas', 'pijamas']);
+const NOT_FEMININE_PLURALS_IN_AS = new Set(['mas', 'das', 'nas', 'pelas', 'dias', 'mapas', 'problemas', 'temas', 'sistemas', 'programas', 'planetas', 'poemas', 'cometas', 'idiomas', 'climas', 'dramas', 'esquemas', 'lemas', 'enigmas', 'aromas', 'diagramas', 'telegramas', 'cinemas', 'pijamas']);
 
 function isFemininePlural(noun) {
   const word = noun.toLowerCase();
-  return FEMININE_PLURALS.has(word) || (FEMININE_PLURAL_ENDING.test(word) && !NOT_FEMININE_NOUNS_IN_AS.has(word));
+  return FEMININE_PLURALS.has(word) || (FEMININE_PLURAL_ENDING.test(word) && !NOT_FEMININE_PLURALS_IN_AS.has(word));
 }
 
 function agreeingWith(noun, words) {
@@ -148,7 +148,7 @@ function ordinalPieces(digits, mark, dot) {
 
 function percentPieces(number, percent) {
   if (percent === undefined || decimalParts(number) === null) return null;
-  const words = number.match(SCRIPT_WORD);
+  const words = scriptWordsIn(number);
   return words.map((word, index) => (index === words.length - 1 ? `${word} por cento` : undefined));
 }
 
@@ -214,7 +214,7 @@ export function writeNumbersInWords(text) {
 
 export function wordsWithSpokenForms(text) {
   const written = text.normalize('NFC');
-  const words = [...written.matchAll(SCRIPT_WORD)].map((match) => ({ w: match[0], at: match.index }));
+  const words = scriptWordsAt(written);
   for (const match of written.matchAll(PATTERN)) {
     const pieces = readerOf(match.groups).pieces?.(match.groups);
     const inside = words.filter(({ at }) => at >= match.index && at < match.index + match[0].length);
