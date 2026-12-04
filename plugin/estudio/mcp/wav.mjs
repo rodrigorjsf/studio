@@ -90,6 +90,8 @@ export function fadedEdges(samples, sampleRate) {
   return faded;
 }
 
+export const silence = (seconds, sampleRate) => new Int16Array(Math.round(seconds * sampleRate));
+
 export function joinWithoutClicks(clips, sampleRate) {
   const joined = new Int16Array(clips.reduce((total, clip) => total + clip.length, 0));
   let start = 0;

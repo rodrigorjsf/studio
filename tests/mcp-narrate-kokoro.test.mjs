@@ -15,6 +15,7 @@ import { newTemporaryFolder } from './support/temporary-folder.mjs';
 import { frequencyOf } from './support/tone.mjs';
 
 const CHUNK_CHARACTERS = 400;
+const MODEL_TOKENS = 510;
 const PAUSE_SAMPLES = Math.round(0.35 * KOKORO_SAMPLE_RATE);
 const SHORT_SCRIPT = 'Olá, mundo.';
 const KEY = 'sk-kokoro-NEVER-LEAK-0123456789';
@@ -149,6 +150,26 @@ test('the phonemes reach the model with the 11 pairs mapped, and the brackets th
 
   const [run] = installation.speechRuns();
   assert.equal(run.heard, 'I W ʣ ʤ A O Q S ʦ ʧ Y xy zz (oi)');
+});
+
+test('a chunk whose phonemes pass the 510 the model takes is split at sentence ends and spoken in pieces, with no word dropped', async () => {
+  const installation = installKokoroVoice();
+  const script = scriptOf(6);
+
+  const { result } = await narrateFree(installation, { text: script }, { STAND_IN_PHONEMES_PER_CHARACTER: '2' });
+
+  const { path: audioFile, chunks } = narrationOf(result);
+  const [whole, ...pieces] = installation.phonemizeRuns().map((run) => run.text);
+  const heard = installation.speechRuns().map((run) => [...run.heard].filter((_, index) => index % 2 === 0).join(''));
+  assert.notEqual(result.isError, true);
+  assert.equal(chunks, 1);
+  assert.equal(whole, script);
+  assert.equal(pieces.length, 2);
+  assert.equal(pieces.join(' '), script);
+  assert.deepEqual(heard, pieces);
+  installation.speechRuns().forEach((run) => assert.ok([...run.heard].length <= MODEL_TOKENS, `${[...run.heard].length} phonemes`));
+  const audio = readWavFile(fs.readFileSync(audioFile));
+  assert.ok(Math.abs(audio.samples.length - (2 * KOKORO_SAMPLE_RATE + PAUSE_SAMPLES)) <= 4, `${audio.samples.length} samples`);
 });
 
 test('parentheses are given to the phonemizer as brackets, and a paragraph break as a space', async () => {
@@ -320,7 +341,7 @@ const needsRealVoice = dataFolder === '' || modelsFolder === ''
   ? { skip: 'ESTUDIO_DADOS and ESTUDIO_MODELOS are not set (run through "node scripts/test-env.mjs run -- …" on a prepared test environment)' }
   : absentFile && { skip: `${absentFile} is absent: run the installer's voz step into the test environment` };
 
-test('the installed free voice narrates the bake-off script with its numbers spelled out, and the speech model hears it with a word error rate of at most 0.07', needsRealVoice ?? {}, async () => {
+test('the installed free voice narrates the bake-off script with its numbers spelled out, and the speech model hears it with a word error rate of at most 0.07', needsRealVoice ?? {}, async (t) => {
   const { server } = await openSession({ CLAUDE_PLUGIN_DATA: dataFolder, HOME: process.env.HOME ?? '' });
   const folder = newTemporaryFolder('estudio-video-');
 
@@ -339,5 +360,6 @@ test('the installed free voice narrates the bake-off script with its numbers spe
   });
   assert.ok(heard.words, JSON.stringify(heard));
   const rate = wordErrorRate(BAKE_OFF_SCRIPT, heard.words.map(({ w }) => w));
+  t.diagnostic(`${narration.durationSeconds} s of speech in ${narration.chunks} chunks, word error rate ${rate.toFixed(3)}`);
   assert.ok(rate <= 0.07, `a word error rate of ${rate.toFixed(3)}`);
 });

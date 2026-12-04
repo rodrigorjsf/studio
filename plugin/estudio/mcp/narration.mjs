@@ -8,7 +8,7 @@ import { speechCost, todayOf } from './prices.mjs';
 import { Refusal } from './refusal.mjs';
 import { credentialsOf, requestTimeoutMs } from './services.mjs';
 import { VOICES, labelOf } from './voices.mjs';
-import { encodeWav, joinWithoutClicks } from './wav.mjs';
+import { encodeWav, joinWithoutClicks, silence } from './wav.mjs';
 
 const DEFAULT_FILE_NAME = 'narracao.wav';
 const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.wav$/;
@@ -47,7 +47,7 @@ const costOf = ({ provider, voice }, spoken, today) => speechCost({
 
 function take(spoken, chunk, part, pauseSeconds) {
   if (spoken.clips.length > 0 && pauseSeconds > 0) {
-    const pause = new Int16Array(Math.round(pauseSeconds * part.sampleRate));
+    const pause = silence(pauseSeconds, part.sampleRate);
     spoken.clips.push(pause);
     spoken.frames += pause.length;
   }

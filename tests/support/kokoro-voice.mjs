@@ -47,7 +47,9 @@ if (process.env.STAND_IN_PHONEMIZE_FAILS) {
   process.stderr.write(process.env.STAND_IN_PHONEMIZE_FAILS);
   process.exit(1);
 }
-process.stdout.write((process.env.STAND_IN_PHONEMES ?? text.trim()) + ' \\n');
+const repeats = Number(process.env.STAND_IN_PHONEMES_PER_CHARACTER ?? 1);
+const phonemes = process.env.STAND_IN_PHONEMES ?? [...text.trim()].map((character) => character.repeat(repeats)).join('');
+process.stdout.write(phonemes + ' \\n');
 `);
 
 export function installKokoroVoice({

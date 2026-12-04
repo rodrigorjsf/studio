@@ -3,10 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { processorsOf } from '../scripts/lib/valores.mjs';
+import { chunkText } from './chunking.mjs';
 import { isWindows, pluginDataFolder } from './programs.mjs';
 import { Refusal } from './refusal.mjs';
 import { withoutKeys } from './services.mjs';
-import { decodeAudio } from './wav.mjs';
+import { decodeAudio, joinWithoutClicks, silence } from './wav.mjs';
 
 export const KOKORO_LABEL = 'The free voice';
 export const KOKORO_CHUNK_LIMIT = { unit: 'characters', max: 400 };
@@ -15,6 +16,7 @@ export const KOKORO_PAUSE_SECONDS = 0.35;
 const VOICE = 'pm_alex';
 const MODEL_FILE = 'kokoro-v1.0.onnx';
 const SAMPLE_RATE = 24000;
+const MODEL_TOKENS = 510;
 const SYNTHESIZER = fileURLToPath(new URL('../scripts/sintetizar-kokoro.py', import.meta.url));
 const PHONEMIZER_ARGUMENTS = ['-l', 'pt-br', '--tie', '^', '--with-stress', '--preserve-punctuation', '--language-switch', 'remove-flags'];
 const PHONEME_PAIRS = [
@@ -69,13 +71,14 @@ function run(program, args, input, { environment, extraEnvironment = {}, timeout
 
 async function espeakFilesOf(files, options) {
   const answer = await run(files.python, [SYNTHESIZER, 'caminhos-do-espeak'], '', options);
+  let paths;
   try {
-    const { library, data } = JSON.parse(answer.toString('utf8'));
-    if (typeof library === 'string' && typeof data === 'string') return { library, data };
+    paths = JSON.parse(answer.toString('utf8'));
   } catch {
     throw failed();
   }
-  throw failed();
+  if (typeof paths?.library !== 'string' || typeof paths?.data !== 'string') throw failed();
+  return paths;
 }
 
 const spokenLine = (text) => text.replace(/\s+/g, ' ').trim().replaceAll('(', '«').replaceAll(')', '»');
@@ -95,15 +98,34 @@ async function phonemesOf(files, text, espeak, options) {
   return phonemes;
 }
 
-export async function synthesizeKokoro({ text, voice, environment, timeoutMs }) {
-  const files = installation(environment, voice);
-  const options = { environment, timeoutMs };
-  const phonemes = await phonemesOf(files, text, await espeakFilesOf(files, options), options);
+async function phonemeLinesOf(files, text, espeak, options) {
+  const phonemes = await phonemesOf(files, text, espeak, options);
+  if ([...phonemes].length <= MODEL_TOKENS) return [phonemes];
+  const halves = chunkText(text, { unit: 'characters', max: Math.ceil([...text].length / 2) });
+  if (halves.length < 2) return [phonemes];
+  const lines = [];
+  for (const half of halves) lines.push(...await phonemeLinesOf(files, half, espeak, options));
+  return lines;
+}
+
+async function speak(files, phonemes, options) {
   const audio = await run(
     files.python,
-    [SYNTHESIZER, 'falar', '--modelo', files.model, '--vetor', files.vector, '--threads', String(processorsOf(environment))],
+    [SYNTHESIZER, 'falar', '--modelo', files.model, '--vetor', files.vector, '--threads', String(processorsOf(options.environment))],
     phonemes,
     options,
   );
-  return decodeAudio(audio, SAMPLE_RATE);
+  return decodeAudio(audio, SAMPLE_RATE).samples;
+}
+
+export async function synthesizeKokoro({ text, voice, environment, timeoutMs }) {
+  const files = installation(environment, voice);
+  const options = { environment, timeoutMs };
+  const lines = await phonemeLinesOf(files, text, await espeakFilesOf(files, options), options);
+  const clips = [];
+  for (const line of lines) {
+    if (clips.length > 0) clips.push(silence(KOKORO_PAUSE_SECONDS, SAMPLE_RATE));
+    clips.push(await speak(files, line, options));
+  }
+  return { samples: joinWithoutClicks(clips, SAMPLE_RATE), sampleRate: SAMPLE_RATE };
 }
