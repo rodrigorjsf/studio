@@ -347,6 +347,7 @@ for (const { voice, median, p90 } of spikeVoices) {
     assert.ok(Number.isInteger(summary.threads) && summary.threads >= 4, `threads (got ${summary.threads})`);
 
     const errors = startErrors(path.join(out, 'palavras.json'), reading.boundaries);
+    t.diagnostic(`median ${errors.median_s} s, p90 ${errors.p90_s} s`);
     assert.ok(errors.median_s <= median + TAKE_TO_TAKE_SECONDS, `median start error ${errors.median_s} s against the spike's ${median} s`);
     assert.ok(errors.p90_s <= p90 + TAKE_TO_TAKE_SECONDS, `p90 start error ${errors.p90_s} s against the spike's ${p90} s`);
   });

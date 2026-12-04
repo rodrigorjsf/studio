@@ -85,7 +85,11 @@ plugin data folder. `scripts/test-env.mjs` (plain `node`) gives every checkout o
 A test that reaches a live service on the network (the real downloads of the Preparação and the mirrors,
 the real `agy`, the Edge voices that read the alignment spike's script) runs only with
 `ESTUDIO_TESTE_REDE=1` and otherwise skips with that reason, so the declared suite gives the same
-verdict offline, with a service slow or out of quota, and with `agy` signed in.
+verdict offline, with a service slow or out of quota, and with `agy` signed in. The Edge voices read the
+spike's script once: `tests/transcrever.test.mjs` keeps each take and its word boundaries in
+`cache/spike-takes/<hash of the script and its generator>/` of the shared folder and hears the kept take
+on every later run, so the voices Microsoft updates never change a verdict between runs; with no kept
+take and no `ESTUDIO_TESTE_REDE=1` those tests skip and say so.
 
 The shared folder is `$XDG_CACHE_HOME/estudio/test-dados` (default `~/.cache/estudio/test-dados`);
 `ESTUDIO_TEST_DADOS` overrides it. `tests/test-env.test.mjs` covers the script with temporary repos and a
