@@ -6,7 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { standInGh } from './support/stand-in-gh.mjs';
+import { refusingGh, standInGh } from './support/stand-in-gh.mjs';
 import { storedZip } from './support/zip.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -182,7 +182,7 @@ test('the Release tag, the files and the URLs the script prints are the ones ven
 test('against the real upstream, the pinned files give exactly the checksums vendor.json lists, and nothing is published', network, () => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'espelho kokoro real '));
   tempRoots.push(bin);
-  fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\necho "gh must not run: $*" >&2\nexit 9\n', { mode: 0o755 });
+  refusingGh(bin);
 
   const r = spawnSync('/bin/sh', [script, '--dry-run'], { encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}`, HOME: bin }, timeout: 600_000 });
 

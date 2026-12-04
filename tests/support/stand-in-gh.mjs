@@ -30,3 +30,7 @@ echo "unexpected gh call: $*" >&2; exit 9
     uploaded: () => Object.fromEntries(fs.readdirSync(uploads).map((name) => [name, fs.readFileSync(path.join(uploads, name))])),
   };
 }
+
+export function refusingGh(bin) {
+  fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\necho "gh must not run: $*" >&2\nexit 9\n', { mode: 0o755 });
+}

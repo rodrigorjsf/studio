@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { assetOf } from './support/release-assets.mjs';
+import { refusingGh, standInGh } from './support/stand-in-gh.mjs';
 import { storedZip } from './support/zip.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -32,35 +33,15 @@ function sandbox({ releaseExists = false, existingAssets = [], extraFile = null,
   if (extraFile) inArchive[`${listener.model}/${extraFile}`] = 'a file nobody listed\n';
   const archive = storedZip(inArchive);
   fs.writeFileSync(path.join(upstream, ARCHIVE), archive);
-  const bin = path.join(root, 'bin');
-  fs.mkdirSync(bin);
-  const calls = path.join(root, 'gh-calls.log');
-  const assets = path.join(root, 'assets.txt');
-  fs.writeFileSync(assets, existingAssets.map((line) => `${line}\n`).join(''));
-  fs.writeFileSync(path.join(root, 'release-exists'), releaseExists ? 'yes' : 'no');
-  fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
-echo "$*" >> "${calls}"
-case "$1 $2" in
-  "release view")
-    if [ "$(cat "${root}/release-exists")" = yes ]; then
-      case "$*" in *--jq*) cat "${assets}" ;; esac
-      exit 0
-    fi
-    echo "release not found" >&2; exit 1 ;;
-  "release create") echo yes > "${root}/release-exists"; exit 0 ;;
-  "release upload") exit 0 ;;
-esac
-echo "unexpected gh call: $*" >&2; exit 9
-`, { mode: 0o755 });
+  const gh = standInGh(root, { releaseExists, existingAssets });
   const env = {
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${gh.bin}:${process.env.PATH}`,
     HOME: root,
     MIRROR_UPSTREAM_BASE: pathToFileURL(upstream).href,
     MIRROR_REPO: 'example/studio',
     MIRROR_ARCHIVE_SHA256: sha256(archive),
   };
-  const ghCalls = () => (fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean) : []);
-  return { root, env, content, ghCalls };
+  return { root, env, content, ghCalls: gh.ghCalls };
 }
 
 const run = (env, args = []) => spawnSync('/bin/sh', [script, ...args], { encoding: 'utf8', env, timeout: 60_000 });
@@ -168,7 +149,7 @@ test('an unknown option is a usage error', () => {
 test('against the real upstream, the pinned archive unpacks to exactly the files and checksums vendor.json lists, and nothing is published', network, () => {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'espelho vosk real '));
   tempRoots.push(bin);
-  fs.writeFileSync(path.join(bin, 'gh'), '#!/bin/sh\necho "gh must not run: $*" >&2\nexit 9\n', { mode: 0o755 });
+  refusingGh(bin);
 
   const r = spawnSync('/bin/sh', [script, '--dry-run'], { encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}`, HOME: bin }, timeout: 300_000 });
 

@@ -11,6 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { standInGh } from './support/stand-in-gh.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const script = path.join(repoRoot, 'scripts', 'espelhar-modelo.sh');
@@ -32,34 +33,14 @@ function sandbox({ releaseExists = false, existingAssets = [] } = {}) {
     content[name] = `fixture bytes of ${name}\n`;
     fs.writeFileSync(path.join(upstream, name), content[name]);
   }
-  const bin = path.join(root, 'bin');
-  fs.mkdirSync(bin);
-  const calls = path.join(root, 'gh-calls.log');
-  const assets = path.join(root, 'assets.txt');
-  fs.writeFileSync(assets, existingAssets.map((l) => `${l}\n`).join(''));
-  fs.writeFileSync(path.join(root, 'release-exists'), releaseExists ? 'yes' : 'no');
-  fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh
-echo "$*" >> "${calls}"
-case "$1 $2" in
-  "release view")
-    if [ "$(cat "${root}/release-exists")" = yes ]; then
-      case "$*" in *--jq*) cat "${assets}" ;; esac
-      exit 0
-    fi
-    echo "release not found" >&2; exit 1 ;;
-  "release create") echo yes > "${root}/release-exists"; exit 0 ;;
-  "release upload") exit 0 ;;
-esac
-echo "unexpected gh call: $*" >&2; exit 9
-`, { mode: 0o755 });
+  const gh = standInGh(root, { releaseExists, existingAssets });
   const env = {
-    PATH: `${bin}:${process.env.PATH}`,
+    PATH: `${gh.bin}:${process.env.PATH}`,
     HOME: root,
     MIRROR_UPSTREAM_BASE: pathToFileURL(upstream).href,
     MIRROR_REPO: 'example/studio',
   };
-  const ghCalls = () => (fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8').trim().split('\n').filter(Boolean) : []);
-  return { root, env, content, ghCalls };
+  return { root, env, content, ghCalls: gh.ghCalls };
 }
 
 const run = (env, args = []) => spawnSync('/bin/sh', [script, ...args], { encoding: 'utf8', env, timeout: 60_000 });
