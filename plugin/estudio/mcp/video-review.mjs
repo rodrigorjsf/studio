@@ -11,10 +11,11 @@ import { mp4DurationSeconds } from './mp4-duration.mjs';
 import { refuseInput, requireVideoFolder } from './outputs.mjs';
 import {
   SECOND_OPINION, findingsText, loadCurrentPacote, locateRender, recordSecondOpinion,
-} from './pacote.mjs';
+} from '../scripts/lib/pacote.mjs';
 import { reviewCost, todayOf } from './prices.mjs';
 import { send } from './provider-call.mjs';
 import { Refusal } from './refusal.mjs';
+import { reviewCopyOf } from './review-copy.mjs';
 import { SERVICES, credentialsOf, requestTimeoutMs } from './services.mjs';
 
 export const REVIEW_MODEL = 'gemini-3.8-flash';
@@ -227,6 +228,15 @@ async function watchVideo(gemini, { renderFile, brief }) {
   }
 }
 
+async function watchReducedCopy(gemini, { renderFile, brief }, { durationSeconds, environment }) {
+  const copy = await reviewCopyOf({ renderFile, durationSeconds, environment });
+  try {
+    return { opinion: await watchVideo(gemini, { renderFile: copy.file, brief }), upload: copy.upload };
+  } finally {
+    copy.discard();
+  }
+}
+
 function durationOf(request) {
   const durationSeconds = mp4DurationSeconds(request.renderFile);
   if (!durationSeconds) throw refuseInput('The studio could not read the length of that render, so it cannot be priced or reviewed. Check that it is a finished MP4.');
@@ -293,8 +303,10 @@ async function reviewThroughApi(request, environment, { agyFallback, agyMessage,
       ok: true, estimateOnly: true, provider: 'gemini', ...details, agyMessage, durationSeconds,
     };
   }
-  const opinion = await watchVideo(geminiSession({ baseUrl, key, environment }), request);
-  return { ...recordOpinion(request, { sha256, opinion, details }), agyMessage, durationSeconds };
+  const { opinion, upload } = await watchReducedCopy(geminiSession({ baseUrl, key, environment }), request, { durationSeconds, environment });
+  return {
+    ...recordOpinion(request, { sha256, opinion, details }), agyMessage, durationSeconds, upload,
+  };
 }
 
 export async function reviewVideo(args, environment) {

@@ -1,20 +1,19 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cleanup, run } from './support/narrado.mjs';
+import { askRenderCommands, runAnswered } from './support/comandos.mjs';
 import { PROJETO } from './support/construcao.mjs';
 import { SHORT, curtoEmConstrucao } from './support/curto.mjs';
 import {
-  needsFfmpeg, needsRender, remotionCli, streamsOf, tools,
+  needsFfmpeg, needsRender, streamsOf, tools,
 } from './support/tools.mjs';
 
 after(cleanup);
 
 const mix = (dir) => run('mixar-audio', dir, PROJETO, SHORT, tools.ffmpeg, tools.ffprobe).out;
-const plan = (dir, request) => run('partes-do-render', dir, PROJETO, SHORT, ...(request ? [JSON.stringify(request)] : [])).out;
+const plan = (dir, request) => run('partes-do-render', dir, PROJETO, SHORT, tools.ffmpeg, tools.ffprobe, ...(request ? [JSON.stringify(request)] : [])).out;
 
 test('a Short is planned for the vertical composition over its own Narração, its reused assets already recorded for it', needsFfmpeg, () => {
   const { dir, duracao } = curtoEmConstrucao();
@@ -51,11 +50,9 @@ test('a chunk of a Short renders from its own folder in 9:16, muted, as many fra
   assert.equal(planned.planned, true, JSON.stringify(planned));
   const [first] = planned.partes;
   const out = path.join(video, ...first.arquivo.split('/'));
-  await promisify(execFile)(process.execPath, [
-    remotionCli, 'render', 'src/index.ts', planned.composicao, out, '--log=error',
-    `--props=${JSON.stringify({ projeto: PROJETO, video: SHORT, formato: null })}`,
-    '--muted', '--codec=h264', '--video-bitrate=8M', '--frames=0-29',
-  ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  const [firstCommand] = askRenderCommands(dir, PROJETO, SHORT, { partes: true }).partes;
+  assert.equal(firstCommand.arquivo, first.arquivo);
+  await runAnswered(firstCommand);
   const [picture, ...others] = streamsOf(out);
   assert.deepEqual([picture.codec_type, picture.width, picture.height, Number(picture.nb_frames), others.length], ['video', 1080, 1920, 30, 0]);
 });

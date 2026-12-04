@@ -67,18 +67,37 @@ export function download({ ytdlp, ffmpeg, link, folder }) {
 
 export const speechLanguageOf = (videoDir) => String(kitOfVideo(videoDir)?.canal?.idioma ?? DEFAULT_LANGUAGE).split('-')[0].toLowerCase();
 
-function transcribeWith(transcriber, { python, video, folder, modelos, idioma }) {
-  const r = spawnSync(python, [transcriber, video, folder, '--modelos', modelos, '--idioma', idioma],
-    { encoding: 'utf8', timeout: TRANSCRIPTION_TIMEOUT_MS, maxBuffer: BUFFER_BYTES });
+export function heardWordsIn(folder) {
+  const words = readJson(path.join(folder, WORDS_FILE));
+  return { words, problem: transcriptProblem(words) };
+}
+
+function transcribeFilesWith(transcriber, { python, files, modelos, idioma }) {
+  const [first, ...others] = files;
+  const args = [
+    transcriber, first.video, first.folder, '--modelos', modelos, '--idioma', idioma,
+    ...others.flatMap(({ video, folder }) => ['--outro-video', video, folder]),
+  ];
+  const r = spawnSync(python, args, { encoding: 'utf8', timeout: TRANSCRIPTION_TIMEOUT_MS, maxBuffer: BUFFER_BYTES });
   if (r.status === EXIT_MODEL_NOT_PREPARED) return { reason: 'speech-model-missing', message: tail(r.stderr) };
   if (r.error || r.status !== 0) return { reason: 'transcription-failed', message: tail(r.error?.message ?? r.stderr) };
-  const words = readJson(path.join(folder, WORDS_FILE));
-  const problem = transcriptProblem(words);
-  if (problem) return { reason: 'transcription-failed', message: `${WORDS_FILE} ${problem}` };
-  return { words, ...deviceOf(r.stdout) };
+  const heard = [];
+  for (const { video, folder } of files) {
+    const { words, problem } = heardWordsIn(folder);
+    if (problem) return { reason: 'transcription-failed', message: `${WORDS_FILE} of ${path.basename(video)} ${problem}` };
+    heard.push(words);
+  }
+  return { heard, ...deviceOf(r.stdout) };
+}
+
+function transcribeWith(transcriber, { video, folder, ...options }) {
+  const { heard, ...rest } = transcribeFilesWith(transcriber, { ...options, files: [{ video, folder }] });
+  return heard ? { words: heard[0], ...rest } : rest;
 }
 
 export const transcribe = (options) => transcribeWith(TRANSCRIBER, options);
+
+export const transcribeEach = (options) => transcribeFilesWith(TRANSCRIBER, options);
 
 export const transcribeIndependently = (options) => transcribeWith(INDEPENDENT_TRANSCRIBER, options);
 

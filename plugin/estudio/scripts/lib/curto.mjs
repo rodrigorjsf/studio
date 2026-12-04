@@ -18,7 +18,7 @@ import { alignScript } from './narracao-alinhar.mjs';
 import { lockOf, openedOnFirstWord, videoPath } from './narracao-estagio.mjs';
 import { isInsideVideo, narradoShotReference } from './plano-narrado.mjs';
 import { nameProblem } from './projeto.mjs';
-import { roundMs } from './qc.mjs';
+import { roundMs } from './medidas.mjs';
 import { speechLanguageOf, transcribe } from './referencia.mjs';
 import { scriptSentences, scriptWordsIn } from './roteiro.mjs';
 import {

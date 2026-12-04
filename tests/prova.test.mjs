@@ -123,6 +123,21 @@ test('a render with a silent track fails on loudness and on silence, and nothing
   assert.equal(byCheck(out).clipping.status, 'passed');
 });
 
+test('the same bytes in another folder under another name get the same verdict and the same checks', needs, () => {
+  const original = render('estourada-e-silenciosa.mp4', '-af', "volume=20dB,aformat=sample_fmts=s16,volume=enable='between(t,1,5)':volume=0");
+  const moved = 'entrega/outro nome.mp4';
+  fs.mkdirSync(path.join(videoDir, 'entrega'), { recursive: true });
+  fs.copyFileSync(path.join(videoDir, ...original.split('/')), path.join(videoDir, ...moved.split('/')));
+
+  const first = prova(original);
+  const second = prova(moved);
+
+  const outcomeOf = (out) => [out.veredito, out.checks.map(({ check, status, message }) => [check, status, message ?? null])];
+  assert.deepEqual(outcomeOf(second), outcomeOf(first));
+  assert.equal(first.veredito, 'reprovado');
+  assert.notEqual(second.pacote, first.pacote);
+});
+
 test('a long silence the Master does not have fails, and a short one is not a fault', needs, () => {
   const longa = prova(render('silencio-longo.mp4', '-af', "volume=enable='between(t,1,5)':volume=0"));
   assert.deepEqual(failed(longa), ['silence']);
@@ -165,6 +180,100 @@ test('one frame per Plano scene is extracted at viewing size and gathered in a c
   assert.match(frames.folhaDeContato, /^revisao\/v01\/prova\/com-quadros\.mp4\/folha-de-contato\.png$/);
   const [sheetWidth, sheetHeight] = pngSize(path.join(videoDir, frames.folhaDeContato));
   assert.ok(sheetWidth > 3 * 100 && sheetHeight > 200, `${sheetWidth}x${sheetHeight}`);
+});
+
+const FRAME_POOL = 5;
+const TEN_SCENES = Array.from({ length: 10 }, (_, index) => ({
+  tipo: 'broll', inicio: index * 0.6, fim: (index + 1) * 0.6, visual: `Cena ${index + 1}`,
+}));
+let seekingCount = 0;
+
+function seekingFfmpeg({ delayMs = 0, failingSeeks = [] } = {}) {
+  seekingCount += 1;
+  const program = path.join(root, `ffmpeg-seeking-${seekingCount}`);
+  const log = `${program}.log`;
+  fs.writeFileSync(program, `#!${process.execPath}
+const fs = require('node:fs');
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(2);
+const seek = args.includes('-ss') ? args[args.indexOf('-ss') + 1] : null;
+const real = () => spawnSync(${JSON.stringify(tools.ffmpeg)}, args, { stdio: ['ignore', 'inherit', 'inherit'] }).status ?? 1;
+if (seek === null) process.exit(real());
+fs.appendFileSync(${JSON.stringify(log)}, process.pid + ' start ' + Date.now() + '\\n');
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ${delayMs});
+const status = ${JSON.stringify(failingSeeks)}.includes(seek) ? 1 : real();
+fs.appendFileSync(${JSON.stringify(log)}, process.pid + ' end ' + Date.now() + '\\n');
+process.exit(status);
+`);
+  fs.chmodSync(program, 0o755);
+  const seeks = () => {
+    if (!fs.existsSync(log)) return [];
+    const byProcess = new Map();
+    for (const line of fs.readFileSync(log, 'utf8').trim().split('\n')) {
+      const [pid, moment, time] = line.split(' ');
+      byProcess.set(pid, { ...byProcess.get(pid), [moment]: Number(time) });
+    }
+    return [...byProcess.values()];
+  };
+  return { program, seeks };
+}
+
+const peakOverlap = (intervals) => Math.max(...intervals.map(({ start }) => intervals.filter((other) => other.start <= start && start < other.end).length));
+
+test('the frames of many scenes are pulled by a small pool of ffmpeg processes at once, so the step takes about the time of its longest batch, not the sum', needs, () => {
+  const { dir, video } = estudioCom(mestre, spoken(SPEECH, SECONDS));
+  fs.writeFileSync(path.join(video, 'plano.json'), JSON.stringify({ schemaVersion: 1, cenas: TEN_SCENES }));
+  const sleeping = seekingFfmpeg({ delayMs: 600 });
+  const out = prova(renderIn(video, 'dez-cenas.mp4'), { dir, ffmpegPath: sleeping.program, pythonPath: '' });
+  assert.equal(byCheck(out).frames.status, 'passed', JSON.stringify(byCheck(out).frames));
+  assert.equal(byCheck(out).frames.quadros.length, 10);
+  const seeks = sleeping.seeks();
+  assert.equal(seeks.length, 10);
+  const summed = seeks.reduce((total, { start, end }) => total + (end - start), 0);
+  const step = Math.max(...seeks.map(({ end }) => end)) - Math.min(...seeks.map(({ start }) => start));
+  assert.ok(step < summed / 2, `the frame step took ${step} ms, the extractions took ${summed} ms in all`);
+  assert.ok(peakOverlap(seeks) > 1, 'no two extractions ran at the same time');
+  assert.ok(peakOverlap(seeks) <= FRAME_POOL, `${peakOverlap(seeks)} extractions ran at the same time`);
+});
+
+test('each frame is what a plain ffmpeg seek gives at its scene’s middle at viewing size, byte for byte, and the contact sheet keeps the scenes in order', needs, () => {
+  const { dir, video } = estudioCom(mestre, spoken(SPEECH, SECONDS));
+  fs.writeFileSync(path.join(video, 'plano.json'), JSON.stringify({ schemaVersion: 1, cenas: TEN_SCENES }));
+  const relativo = renderIn(video, 'ordem.mp4');
+  const { frames } = byCheck(prova(relativo, { dir, pythonPath: '' }));
+  assert.equal(frames.status, 'passed', JSON.stringify(frames));
+  assert.deepEqual(frames.quadros.map((quadro) => quadro.tempo), TEN_SCENES.map((scene) => Math.round(((scene.inicio + scene.fim) / 2) * 1000) / 1000));
+  for (const quadro of frames.quadros) {
+    const reference = path.join(root, `referencia-${quadro.cena}.png`);
+    ffmpeg('-ss', String(quadro.tempo), '-i', path.join(video, relativo), '-an', '-frames:v', '1', '-vf', 'scale=540:960', reference);
+    assert.ok(fs.readFileSync(path.join(video, quadro.arquivo)).equals(fs.readFileSync(reference)), `scene ${quadro.cena} differs from a plain seek`);
+  }
+  assert.deepEqual(frames.quadros.map((quadro) => quadro.arquivo), TEN_SCENES.map((_, index) => `revisao/v01/prova/ordem.mp4/quadros/cena-${String(index + 1).padStart(2, '0')}.png`));
+  const [sheetWidth, sheetHeight] = pngSize(path.join(video, frames.folhaDeContato));
+  assert.deepEqual([sheetWidth, sheetHeight], [6 * 202 + 7 * 6, 2 * 360 + 3 * 6]);
+});
+
+test('a frame ffmpeg cannot extract is never passed: the check fails naming its scene, and the other scenes keep their frames and the contact sheet', needs, () => {
+  const { dir, video } = estudioCom(mestre, spoken(SPEECH, SECONDS));
+  const failing = seekingFfmpeg({ failingSeeks: ['3'] });
+  const out = prova(renderIn(video, 'uma-falha.mp4'), { dir, ffmpegPath: failing.program, pythonPath: '' });
+  const { frames } = byCheck(out);
+  assert.equal(frames.status, 'failed');
+  assert.equal(frames.message, 'scene 2 (A vitrine da loja, at 3 s) could not be extracted');
+  assert.deepEqual(frames.quadros.map((quadro) => quadro.arquivo !== null), [true, false, true]);
+  assert.match(frames.folhaDeContato, /folha-de-contato\.png$/);
+  assert.deepEqual([out.veredito, out.passed], ['reprovado', false]);
+});
+
+test('when ffmpeg extracts no frame at all, the frames check fails on every scene and no contact sheet is made', needs, () => {
+  const { dir, video } = estudioCom(mestre, spoken(SPEECH, SECONDS));
+  const failing = seekingFfmpeg({ failingSeeks: ['1', '3', '5'] });
+  const out = prova(renderIn(video, 'nenhuma.mp4'), { dir, ffmpegPath: failing.program, pythonPath: '' });
+  const { frames } = byCheck(out);
+  assert.equal(frames.status, 'failed');
+  assert.equal(frames.message, 'scene 1 (Ela fala para a câmera, at 1 s) could not be extracted; scene 2 (A vitrine da loja, at 3 s) could not be extracted; scene 3 (O cartão com a oferta, at 5 s) could not be extracted');
+  assert.equal(frames.folhaDeContato, null);
+  assert.notEqual(out.veredito, 'aprovado');
 });
 
 test('a render that lost a scene (its stretch is black) fails on frames, naming the scene', needs, () => {

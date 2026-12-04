@@ -1,18 +1,12 @@
-// Seam 2 — the Remotion template, for the edit and its Entrega (ticket #11). Scaffolds a real
-// Estúdio with `criar`, puts a 2 s recording with her voice (a tone) in as a Vídeo's Master,
-// renders the `EdicaoComLegendas` composition — the base every Vídeo's edit is built on — into
-// the Vídeo's `entrega/` folder through the Remotion CLI, as the Finalizador does, then runs
-// `entregar` on it. Asserts only on the delivered MP4 (duration, audio tracks, loudness, size)
-// and on the CLI's JSON: the edit lasts as long as the Master and her voice plays once.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync, execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { remotionAcceleration } from '../plugin/estudio/scripts/lib/codificador.mjs';
+import { sha256Of } from '../plugin/estudio/mcp/file-hash.mjs';
+import { runAnswered } from './support/comandos.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -26,22 +20,17 @@ if (!fs.existsSync(remotionCli)) skip = 'run `npm ci` first: the Remotion depend
 else if (!tools.ffmpeg || !tools.ffprobe) skip = 'no provisioned ffmpeg (set ESTUDIO_DADOS to an installed plugin data folder)';
 const needs = skip ? { skip } : {};
 
-// The Finalizador's own delivery flags, as its table writes them, with this computer's answer to
-// `aceleracao` where the table says <aceleracao>: the test renders what the persona is told to.
-function finalizadorDeliveryFlags() {
-  const persona = fs.readFileSync(path.join(pluginRoot, 'agents', 'finalizador.md'), 'utf8').replaceAll('\r\n', '\n');
-  const row = persona.split('\n').find((line) => line.startsWith("| The MP4 in the Kit's Formato"));
-  const flags = row?.match(/mp4" (--codec=h264 <aceleracao> --video-bitrate=8M)`/)?.[1];
-  assert.ok(flags, `finalizador.md's delivery row no longer reads --codec=h264 <aceleracao> --video-bitrate=8M: ${row}`);
-  return flags;
-}
 const PROJETO = 'Minha Empresa';
 const VIDEO = 'Dica rápida';
+const SLUG = 'minha-empresa-dica-rapida';
 let root;
 let estudio;
 let entregue;
 let arquivo;
 let sobreposicao;
+let versionRender;
+let answeredEntrega;
+let videoFolder;
 
 function run(...args) {
   const r = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
@@ -62,6 +51,17 @@ function meanVolume(file) {
 }
 
 let gravacao;
+
+function registerComposition(defaultProps) {
+  const rootFile = path.join(estudio, 'src', 'Root.tsx');
+  const registration = `    <Composition id="${SLUG}" component={EdicaoWithCaptions} {...DIMENSIONS['9:16']} fps={EDICAO_FPS} durationInFrames={EDICAO_FPS}
+      defaultProps={${JSON.stringify({ ...defaultProps, formato: null })} satisfies EdicaoWithCaptionsProps} calculateMetadata={calculateEdicaoMetadata} />\n`;
+  const text = fs.readFileSync(rootFile, 'utf8').replaceAll('\r\n', '\n');
+  const anchor = '    {/* Seus vídeos entram aqui';
+  assert.ok(text.includes(anchor), 'the template Root no longer has the place where a Vídeo composition is registered');
+  fs.writeFileSync(rootFile, text.replace(anchor, `${registration}${anchor}`));
+}
+
 before(async () => {
   if (skip) return;
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio edição '));
@@ -82,31 +82,40 @@ before(async () => {
   assert.equal(made.status, 0, made.stderr);
   const novo = run('novo-video', estudio, PROJETO, VIDEO, gravacao);
   assert.equal(novo.created, true);
-  // The review is approved: the edit goes to the Entrega.
-  assert.equal(run('registrar-video', estudio, PROJETO, VIDEO, '{"nivel": 1, "status": "Aprovado"}').recorded, true);
+  assert.equal(run('registrar-video', estudio, PROJETO, VIDEO, '{"nivel": 1, "status": "Construção"}').recorded, true);
 
-  arquivo = path.join(estudio, 'projetos', PROJETO, 'videos', VIDEO, 'entrega', 'Dica rápida 9x16.mp4');
-  const props = { projeto: PROJETO, video: VIDEO, master: novo.original, duracao: 2, legenda: [{ texto: 'Olá!', inicio: 0.2 }] };
+  videoFolder = path.join(estudio, 'projetos', PROJETO, 'videos', VIDEO);
+  arquivo = path.join(videoFolder, 'entrega', 'Dica rápida 9x16.mp4');
+  registerComposition({ projeto: PROJETO, video: VIDEO, master: novo.original, duracao: 2, legenda: [{ texto: 'Olá!', inicio: 0.2 }] });
+  fs.mkdirSync(path.join(videoFolder, 'prints'), { recursive: true });
+  fs.writeFileSync(path.join(videoFolder, 'prints', 'referência.png'), 'a Print she added');
+
+  assert.equal(run('nova-versao', estudio, PROJETO, VIDEO).versao, 'v01');
+  const answeredVersion = run('comandos-de-render', estudio, PROJETO, VIDEO, JSON.stringify({ composicao: SLUG, versao: 'v01' }));
+  assert.equal(answeredVersion.answered, true, JSON.stringify(answeredVersion));
+  await runAnswered(answeredVersion.versao);
+  versionRender = path.join(videoFolder, 'revisao', 'v01', 'Dica rápida 9x16.mp4');
+  const still = spawnSync(tools.ffmpeg, ['-v', 'error', '-i', versionRender, '-frames:v', '1', path.join(videoFolder, 'revisao', 'v01', '01-abertura.png')], { encoding: 'utf8' });
+  assert.equal(still.status, 0, still.stderr);
+  const proved = run('prova', estudio, PROJETO, VIDEO, 'revisao/v01/Dica rápida 9x16.mp4', tools.ffmpeg, tools.ffprobe, '', '');
+  assert.notEqual(proved.veredito, 'reprovado', JSON.stringify(proved));
+  const approved = { veredito: 'aprovado', motivos: [] };
+  const verdicts = { vereditos: { 'qc-tecnico': approved, 'guardiao-da-marca': approved, 'revisor-de-plataforma': approved }, custo: { tokens: 0, segundos: 0 } };
+  assert.equal(run('qc-interno', estudio, PROJETO, VIDEO, JSON.stringify(verdicts)).recorded, true);
+  assert.equal(run('abrir-revisao', estudio, PROJETO, VIDEO).opened, true);
+  assert.equal(run('decidir-revisao', estudio, PROJETO, VIDEO, '{"decisao": "aprovar"}').decided, true);
+
   // She also asked for the overlay, to finish in another editor: transparent, as the Finalizador renders it.
   sobreposicao = path.join(path.dirname(arquivo), 'Dica rápida sobreposição.mov');
-  const renderizar = (saida, extra) => promisify(execFile)(process.execPath, [
-    remotionCli, 'render', 'src/index.ts', 'EdicaoComLegendas', saida, '--log=error', ...extra,
-  ], { cwd: estudio, maxBuffer: 64 * 1024 * 1024 });
-  await Promise.all([
-    renderizar(arquivo, [`--props=${JSON.stringify(props)}`, ...finalizadorDeliveryFlags().replace('<aceleracao>', remotionAcceleration(repoRoot).flag).split(' ')]),
-    renderizar(sobreposicao, [`--props=${JSON.stringify({ ...props, sobreposicao: true })}`,
-      '--codec=prores', '--prores-profile=4444', '--pixel-format=yuva444p10le', '--image-format=png', '--muted']),
-  ]);
-  run('prova', estudio, PROJETO, VIDEO, 'entrega/Dica rápida 9x16.mp4', tools.ffmpeg, tools.ffprobe, '', '');
+  answeredEntrega = run('comandos-de-render', estudio, PROJETO, VIDEO, JSON.stringify({ composicao: SLUG, entrega: { sobreposicao: true } }));
+  assert.equal(answeredEntrega.answered, true, JSON.stringify(answeredEntrega));
+  assert.deepEqual([...answeredEntrega.entrega.map(({ arquivo: file }) => file), answeredEntrega.sobreposicao.arquivo], ['entrega/Dica rápida 9x16.mp4', 'entrega/Dica rápida sobreposição.mov']);
+  await Promise.all([...answeredEntrega.entrega, answeredEntrega.sobreposicao].map(runAnswered));
   entregue = run('entregar', estudio, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe);
 });
 
 after(() => {
   if (root) fs.rmSync(root, { recursive: true, force: true });
-});
-
-test('the Finalizador renders the Entrega with the encoder this computer answered, never a fixed hardware flag', () => {
-  assert.equal(finalizadorDeliveryFlags(), '--codec=h264 <aceleracao> --video-bitrate=8M');
 });
 
 test('the edit lasts exactly as long as her Master, in the vertical Formato of her Kit', needs, () => {
@@ -135,4 +144,41 @@ test('the rendered edit passes the Entrega: the Vídeo is Entregue and the deliv
   assert.equal(entregue.status, 'Entregue');
   assert.deepEqual(entregue.arquivos, ['Dica rápida 9x16.mp4', 'Dica rápida sobreposição.mov']);
   assert.equal(entregue.pasta, path.dirname(arquivo));
+});
+
+test('the Entrega of a version she approved as it was is the version\'s render copied byte for byte, with its Pacote and no second Prova', needs, () => {
+  const [mainFormat] = answeredEntrega.entrega;
+  assert.deepEqual(mainFormat.copia, { de: 'revisao/v01/Dica rápida 9x16.mp4', versao: 'v01' });
+  assert.equal(mainFormat.comando.includes('remotion-cli'), false, mainFormat.comando);
+  assert.equal(answeredEntrega.sobreposicao.comando.includes(' render src/index.ts '), true);
+  assert.equal(sha256Of(arquivo), sha256Of(versionRender));
+  assert.deepEqual(entregue.pacotesHerdados, [{
+    arquivo: 'Dica rápida 9x16.mp4',
+    de: 'revisao/v01/Dica rápida 9x16.mp4',
+    pacote: 'revisao/v01/prova/Dica rápida 9x16.mp4/pacote.json',
+  }]);
+  assert.equal(fs.existsSync(path.join(videoFolder, 'entrega', 'prova')), false);
+});
+
+test('the Entrega copied from the version passes the technical QC against her Master', needs, () => {
+  const verdict = run('qc', estudio, PROJETO, VIDEO, 'entrega/Dica rápida 9x16.mp4', tools.ffmpeg, tools.ffprobe);
+  assert.equal(verdict.passed, true, JSON.stringify(verdict.problemas));
+});
+
+test('a replaced asset makes the answer render the Entrega again, and that render passes the technical QC', needs, async () => {
+  fs.writeFileSync(path.join(videoFolder, 'prints', 'referência.png'), 'another Print, replacing hers');
+  const [mainFormat] = run('comandos-de-render', estudio, PROJETO, VIDEO, JSON.stringify({ composicao: SLUG, entrega: true })).entrega;
+  assert.equal('copia' in mainFormat, false);
+  assert.deepEqual([mainFormat.motivo, mainFormat.mudou], ['edit-changed', ['ativos']]);
+  assert.match(mainFormat.comando, / render src\/index\.ts minha-empresa-dica-rapida /);
+  await runAnswered(mainFormat);
+  const verdict = run('qc', estudio, PROJETO, VIDEO, 'entrega/Dica rápida 9x16.mp4', tools.ffmpeg, tools.ffprobe);
+  assert.equal(verdict.passed, true, JSON.stringify(verdict.problemas));
+});
+
+test('the Finalizador\'s prose names when to copy the approved version and when to render the Entrega', () => {
+  const prose = fs.readFileSync(path.join(pluginRoot, 'agents', 'finalizador.md'), 'utf8').replaceAll('\r\n', '\n');
+  for (const named of ['`copia`', '`aprovar`', '`aprovar-com-ajustes`', 'edit fingerprint', '`approved-with-adjustments`', '`edit-changed`', '`no-version-render`', '`no-fingerprint`', '`render-changed`', '`composicao`', '`props`', '`kit`', '`fontes`', '`ativos`']) {
+    assert.ok(prose.includes(named), `the Finalizador's prose does not name ${named}`);
+  }
 });

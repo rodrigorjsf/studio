@@ -125,6 +125,17 @@ function checkRenderWithoutCrf(file, rel, pluginName, errors) {
   }
 }
 
+const RENDER_FLAG = /(?<![\w-])(--(?:hardware-acceleration|concurrency|video-bitrate|rspack))\b/;
+const RENDER_FLAG_FOLDERS = ['agents/', 'skills/'];
+
+function checkRenderFlagsOnlyInAnswers(file, rel, pluginName, errors) {
+  if (!RENDER_FLAG_FOLDERS.some((folder) => rel.startsWith(folder))) return;
+  const found = RENDER_FLAG.exec(fs.readFileSync(file, 'utf8'));
+  if (found) {
+    errors.push(`${pluginName}: ${rel} spells "${found[1]}"; a render flag belongs to the command that estudio.mjs comandos-de-render answers, so run what it answers and name the option in words`);
+  }
+}
+
 const REMOTION_LICENSING_PAGE = 'https://www.remotion.dev/docs/license/pricing';
 
 function checkRemotionAttribution(dir, pluginName, errors) {
@@ -374,6 +385,7 @@ function checkPackageContents(dir, pluginName, errors, serviceKeyNames) {
           checkNotionTools(full, relPath, pluginName, errors);
           checkHiggsfieldKeyPath(full, relPath, pluginName, errors);
           checkRenderWithoutCrf(full, relPath, pluginName, errors);
+          checkRenderFlagsOnlyInAnswers(full, relPath, pluginName, errors);
           checkUpstreamLeftovers(full, relPath, pluginName, errors);
           if (relPath !== MANIFEST_FILE && !relPath.startsWith(`${SERVER_DIR}/`)) {
             checkServiceKeyNames(full, relPath, serviceKeyNames, pluginName, errors);

@@ -27,6 +27,7 @@ import { concluirDissecacao, dissecar } from './lib/dissecar.mjs';
 import { aprovarRoteiro, dossie } from './lib/dossie.mjs';
 import { entregar } from './lib/entrega.mjs';
 import { folhaDePublicacao } from './lib/folha-de-publicacao.mjs';
+import { registrarRender } from './lib/fingerprint.mjs';
 import { folhaDoFlow, ingerirFlow } from './lib/flow.mjs';
 import { miniatura } from './lib/miniatura.mjs';
 import { estado } from './lib/estado.mjs';
@@ -42,6 +43,7 @@ import { pausas, precorte } from './lib/precorte.mjs';
 import { historico, publicar, registrarDesempenho } from './lib/publicado.mjs';
 import { lerOutliers } from './lib/outliers.mjs';
 import { prova } from './lib/prova.mjs';
+import { comandosDeRender } from './lib/render-comandos.mjs';
 import { juntarRender, partesDoRender } from './lib/render-narrado.mjs';
 import { segundaOpiniao } from './lib/segunda-opiniao.mjs';
 import { remotionAcceleration } from './lib/codificador.mjs';
@@ -112,7 +114,9 @@ const COMMANDS = {
   'escolher-musica': { run: escolherMusica, args: ['"<projeto>"', '"<humor>"'] },
   'mixar-audio': { run: mixarAudio, args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'], optional: ["'<json>'"] },
   aceleracao: { run: (folder) => remotionAcceleration(folder), args: [] },
-  'partes-do-render': { run: partesDoRender, args: ['"<projeto>"', '"<vídeo>"'], optional: ["'<json>'"] },
+  'comandos-de-render': { run: comandosDeRender, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'registrar-render': { run: registrarRender, args: ['"<projeto>"', '"<vídeo>"', '"<versão>"', '"<composição>"'] },
+  'partes-do-render': { run: partesDoRender, args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'], optional: ["'<json>'"] },
   'juntar-render': { run: juntarRender, args: ['"<projeto>"', '"<vídeo>"', '"<destino>"', '"<ffmpeg>"', '"<ffprobe>"'] },
   'aprovar-creditos': { run: aprovarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'gastar-creditos': { run: gastarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
@@ -140,4 +144,4 @@ const usageText = `usage: estudio.mjs ${usage}`;
 if (!entry || !folder || args.length < entry.args.length || args.length > maxArgs) usageError(usageText);
 const target = path.resolve(folder);
 if (!fs.statSync(target, { throwIfNoEntry: false })?.isDirectory()) usageError(`not a folder: ${target}`);
-process.stdout.write(`${JSON.stringify(entry.run(target, ...args), null, 2)}\n`);
+process.stdout.write(`${JSON.stringify(await entry.run(target, ...args), null, 2)}\n`);

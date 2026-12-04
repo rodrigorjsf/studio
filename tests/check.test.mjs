@@ -28,11 +28,9 @@ function plan({ prepared }) {
 
 const testArgs = (steps) => steps.find(([name]) => name === 'tests')[1].slice(1).map((a) => path.basename(a));
 
-test('with a prepared test environment, the tests run through it one file at a time', () => {
+test('with a prepared test environment, the tests run one file per process through the per-file runner', () => {
   const { steps, stderr } = plan({ prepared: true });
-  const args = testArgs(steps);
-  assert.deepEqual(args.slice(0, 3), ['test-env.mjs', 'run', '--']);
-  assert.ok(args.includes('--test-concurrency=1'), args.join(' '));
+  assert.deepEqual(testArgs(steps), ['test-each.mjs']);
   assert.equal(stderr, '');
 });
 

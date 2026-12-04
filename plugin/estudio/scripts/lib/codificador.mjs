@@ -1,10 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
 const NVENC = { codificador: 'h264_nvenc', args: ['-c:v', 'h264_nvenc', '-preset', 'p5', '-tune', 'hq', '-rc', 'vbr', '-cq', '19', '-b:v', '0'] };
 const X264 = { codificador: 'libx264', args: ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18'] };
+const NVENC_CAPPED = ['-c:v', 'h264_nvenc', '-preset', 'p4', '-rc', 'vbr', '-cq', '32', '-b:v', '0'];
+const X264_CAPPED = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30'];
 const PROBE_TIMEOUT_MS = 30_000;
 const chosenByFfmpeg = new Map();
 
@@ -27,6 +30,11 @@ export function h264Encoder(ffmpeg) {
   }
   return chosenByFfmpeg.get(ffmpeg);
 }
+
+export const h264CappedArgs = (ffmpeg, { ceiling, buffer }) => [
+  ...(h264Encoder(ffmpeg).codificador === NVENC.codificador ? NVENC_CAPPED : X264_CAPPED),
+  '-maxrate', ceiling, '-bufsize', buffer,
+];
 
 // A black 256×256 PNG: Remotion's own ffmpeg decodes only the pictures Remotion feeds it (no
 // test sources, no raw video), so the probe hands it one.
@@ -68,6 +76,7 @@ const firstLine = (text) => text.trim().split('\n')[0]?.slice(0, 300) ?? '';
 // Remotion's own ffmpeg and the folder of the libraries it loads, resolved the way Remotion's
 // command line resolves them, from the Estúdio's @remotion/renderer; null without it.
 function remotionFfmpeg(estudio) {
+  if (!fs.existsSync(path.join(estudio, 'node_modules', '@remotion', 'renderer'))) return null;
   let renderer;
   try {
     renderer = createRequire(path.join(estudio, 'package.json'))('@remotion/renderer');

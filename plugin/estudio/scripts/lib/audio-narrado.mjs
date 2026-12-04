@@ -9,10 +9,10 @@ import {
   AUDIO_MIXADO, AUDIO_MIXADO_REGISTRO, CONSTRUCAO, NARRACAO_AUDIO,
 } from './layout.mjs';
 import { addPlacement, openProjeto } from './licencas.mjs';
+import { measuresOf, roundMs } from './medidas.mjs';
 import { intactLock, videoPath } from './narracao-estagio.mjs';
 import { ONE_FRAME } from './plano-narrado.mjs';
 import { works } from './programa.mjs';
-import { roundMs, summaryLevel } from './qc.mjs';
 import { nowOf, parseSingleInput, readJson } from './valores.mjs';
 
 export const MIX_SAMPLE_RATE = 48000;
@@ -65,19 +65,6 @@ function normalise({ ffmpeg, raw, target, measured, output }) {
   return ffmpegRun(ffmpeg, ['-i', raw, '-af', filter, '-ar', String(MIX_SAMPLE_RATE), '-c:a', 'pcm_s16le', output]);
 }
 
-function measureMix(ffmpeg, file) {
-  const run = ffmpegRun(ffmpeg, ['-i', file, '-af', 'ebur128=peak=true', '-f', 'null', '-']);
-  if (run.status !== 0) return null;
-  const summary = run.stderr.slice(run.stderr.lastIndexOf('Summary:'));
-  return { integrado: summaryLevel(summary, 'I'), truePeak: summaryLevel(summary, 'Peak') };
-}
-
-function durationOf(ffprobe, file) {
-  const run = spawnSync(ffprobe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' });
-  const seconds = Number(run.stdout.trim());
-  return run.status === 0 && seconds > 0 ? seconds : null;
-}
-
 function musicOf(context, request) {
   if (request.musica === undefined) return { music: null };
   const entry = context.entradas.find((candidate) => candidate.tipo === 'musica' && nfc(candidate.arquivo) === nfc(request.musica));
@@ -125,23 +112,26 @@ function produceMix({
   }).status !== 0) return failed('mix-failed');
   fs.rmSync(raw, { force: true });
 
-  const duracaoSeg = durationOf(ffprobe, output);
+  const outputMeasures = measuresOf({ ffmpeg, ffprobe, file: output });
+  const duracaoSeg = outputMeasures?.media.duracao ?? null;
   if (duracaoSeg === null || Math.abs(duracaoSeg - lock.duracaoSeg) > ONE_FRAME) return failed('duration-off', { duracaoSeg, narracao: lock.duracaoSeg });
-  const level = measureMix(ffmpeg, output);
-  if (!level || level.integrado === null || Math.abs(level.integrado - target) > LOUDNESS_TOLERANCE_LU) {
-    return failed('loudness-off-target', { alvo: target, medido: level?.integrado ?? null });
+  const integrated = outputMeasures.audio.loudnessIntegrado ?? null;
+  if (integrated === null || Math.abs(integrated - target) > LOUDNESS_TOLERANCE_LU) {
+    return failed('loudness-off-target', { alvo: target, medido: integrated });
   }
-  return { duracaoSeg, level, output };
+  return {
+    duracaoSeg, level: { integrado: integrated, truePeak: outputMeasures.audio.truePeak }, sha256: outputMeasures.sha256,
+  };
 }
 
 function recordMix({
-  dir, lock, music, target, duracaoSeg, output,
+  dir, lock, music, target, duracaoSeg, sha256,
 }) {
   fs.writeFileSync(videoPath(dir, AUDIO_MIXADO_REGISTRO), `${JSON.stringify({
     schemaVersion: 1,
     geradoEm: nowOf().toISOString(),
     narracaoSha256: lock.sha256,
-    arquivoSha256: sha256Of(output),
+    arquivoSha256: sha256,
     duracaoSeg: roundMs(duracaoSeg),
     alvoLufs: target,
     musica: music ? { id: music.entry.id, sha256: music.entry.hash } : null,
@@ -172,7 +162,7 @@ export function mixarAudio(folder, projetoNome, videoNome, ffmpeg, ffprobe, requ
   });
   if (made.failure) return refuse(made.failure.reason, made.failure.extra);
   recordMix({
-    dir, lock, music, target, duracaoSeg: made.duracaoSeg, output: made.output,
+    dir, lock, music, target, duracaoSeg: made.duracaoSeg, sha256: made.sha256,
   });
   if (music) addPlacement(context, music.entry.id, video, MUSIC_PLACEMENT);
   return {

@@ -21,7 +21,7 @@ if (!prepared) {
 }
 
 const steps = [
-  ['tests', [node, testEnv, 'run', '--', node, '--test', ...(prepared ? ['--test-concurrency=1'] : []), 'tests/**/*.test.mjs']],
+  ['tests', prepared ? [node, path.join(root, 'scripts', 'test-each.mjs')] : [node, testEnv, 'run', '--', node, '--test', 'tests/**/*.test.mjs']],
   ['typecheck', [node, tsc, '--noEmit']],
   ['split layouts', [node, 'scripts/check-split-layouts.mjs']],
   ['plugin structure', [node, 'scripts/check-plugin.mjs', '.']],

@@ -9,7 +9,7 @@ import {
   CLIP_FRAMES, SAMPLE_RATE, VOICE_PROVIDERS, providerVoicing, readWavFile, toneClip,
 } from './support/fake-voices.mjs';
 import {
-  PROJETO, VIDEO, hasShell, heardWords, narracaoFile, pastaDoVideo, speechStandIn, toneSamples, videoNarrando,
+  LONG_TEXTS, PROJETO, VIDEO, hasShell, heardByStretch, narracaoFile, narrarTudo, pastaDoVideo, plannedStretches, speechStandIn, toneSamples, videoNarrando,
 } from './support/narracao.mjs';
 
 after(cleanup);
@@ -18,14 +18,14 @@ const GOOGLE = VOICE_PROVIDERS.find((spec) => spec.id === 'google-tts');
 const KEY = 'sk-stretch-NEVER-LEAK-0123456789';
 const NEW_TAKE_SECONDS = 2;
 
-async function narrateStretches(dir, stretches, clip) {
-  const provider = await providerVoicing(GOOGLE, KEY, { clip });
-  const { server } = await openSession(environmentOf(GOOGLE, KEY, provider.url));
+async function narrateStretches(dir, stretches, clip, spec = GOOGLE) {
+  const provider = await providerVoicing(spec, KEY, { clip });
+  const { server } = await openSession(environmentOf(spec, KEY, provider.url));
   const results = [];
   for (const { arquivo, texto } of stretches) {
     results.push(await callTool(server, 'narrate', {
-      provider: GOOGLE.id,
-      voice: GOOGLE.voice,
+      provider: spec.id,
+      voice: spec.voice,
       text: texto,
       folder: path.join(pastaDoVideo(dir), path.dirname(arquivo)),
       fileName: path.basename(arquivo),
@@ -66,6 +66,20 @@ test('re-narrating one stretch calls the provider for that stretch alone and rep
   assert.equal(stageOf(dir).montada, true);
 });
 
+for (const spec of VOICE_PROVIDERS) {
+  for (const [name, text] of LONG_TEXTS) {
+    test(`${spec.id}: ${name} is planned as several stretches, each narrated in one provider request`, async () => {
+      const { dir, trechos } = plannedStretches(text);
+
+      const { provider, results } = await narrateStretches(dir, trechos, toneClip(), spec);
+
+      assert.ok(trechos.length > 1);
+      assert.deepEqual(provider.heardTexts, trechos.map(({ texto }) => texto));
+      for (const result of results) assert.equal(JSON.parse(result.content[0].text).chunks, 1);
+    });
+  }
+}
+
 test('no key reaches a result or a file the stretches wrote', async () => {
   const dir = videoNarrando({ voz: { provedor: GOOGLE.id, voz: GOOGLE.voice, estilo: '' } });
   const { results } = await narrateStretches(dir, stageOf(dir).trechos, toneClip());
@@ -79,10 +93,9 @@ test('once the Narração is locked the server refuses to narrate into its folde
   const speech = speechStandIn();
   after(speech.remove);
   const dir = videoNarrando({ voz: { provedor: GOOGLE.id, voz: GOOGLE.voice, estilo: '' } });
-  const stage = stageOf(dir);
-  await narrateStretches(dir, stage.trechos, toneClip());
+  narrarTudo(dir);
   assemble(dir);
-  assert.equal(speech.align(dir, heardWords()).pronto, true);
+  assert.equal(speech.align(dir, heardByStretch()).pronto, true);
   assert.equal(run('aprovar-narracao', dir, PROJETO, VIDEO).out.approved, true);
   const locked = fs.readFileSync(narracaoFile(dir, 'narracao.wav'));
   const stretch = fs.readFileSync(narracaoFile(dir, 'trecho-002.wav'));

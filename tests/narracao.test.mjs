@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  addVideo, cleanup, errorMessages, estudio, gravadoAprovado, run,
+  addVideo, cleanup, errorMessages, estudio, gravadoAprovado, readKit, run, writeKit,
 } from './support/narrado.mjs';
 import { readWavFile, wavBytes } from './support/fake-voices.mjs';
 import {
-  NARRATED_WORDS, PROJETO, ROTEIRO, VIDEO, VOZ, bytesOf, hasShell, heardWords, narracaoFile, narrar, narrarTudo, pastaDoVideo, speechStandIn, toneSamples, trechoName, videoNarrando,
+  NARRATED_WORDS, PROJETO, ROTEIRO, VIDEO, VOZ, bytesOf, hasShell, heardByStretch, heardWords, longSentence, narracaoFile, narrar, narrarTudo, pastaDoVideo, plannedStretches, roundMs, speechStandIn, toneSamples, trechoName, unpunctuatedParagraph, videoNarrando,
 } from './support/narracao.mjs';
 
 const needsShell = hasShell ? {} : { skip: 'needs /bin/sh to stand in for the computer\'s Python' };
@@ -18,7 +18,10 @@ after(() => {
   speech.remove();
 });
 
-const alinhar = speech.align;
+const alinhar = (dir, ...rest) => {
+  speech.forgetCalls();
+  return speech.align(dir, ...rest);
+};
 const narracao = (dir) => run('narracao', dir, PROJETO, VIDEO);
 const montar = (dir) => run('montar-narracao', dir, PROJETO, VIDEO);
 const audioOf = (dir) => readWavFile(bytesOf(dir, 'narracao.wav'));
@@ -61,6 +64,27 @@ test('a paragraph longer than 700 characters is split at sentence boundaries, an
   for (const trecho of trechos) assert.ok(trecho.caracteres <= 700, `trecho ${trecho.id} has ${trecho.caracteres} characters`);
   assert.equal(trechos.map((trecho) => trecho.texto).join(' '), sentences.join(' '));
   assert.deepEqual(trechos.map((trecho) => trecho.arquivo), ['narracao/trecho-001.wav', 'narracao/trecho-002.wav', 'narracao/trecho-003.wav']);
+});
+
+const STRETCH_LIMIT = 700;
+
+test('a sentence of 4000 characters is cut at its clauses into stretches within the limit, and no word is lost or moved', () => {
+  const sentence = longSentence(4000);
+  const { trechos } = plannedStretches(sentence);
+  assert.ok(sentence.length >= 4000);
+  assert.ok(trechos.length >= Math.ceil(sentence.length / STRETCH_LIMIT));
+  for (const trecho of trechos) assert.ok(trecho.caracteres <= STRETCH_LIMIT, `trecho ${trecho.id} has ${trecho.caracteres} characters`);
+  for (const trecho of trechos.slice(0, -1)) assert.match(trecho.texto, /,$/, `trecho ${trecho.id} does not end at a clause`);
+  assert.equal(trechos.map((trecho) => trecho.texto).join(' '), sentence);
+});
+
+test('a paragraph of 5000 characters without punctuation is cut at word boundaries into stretches within the limit, and no word is lost or moved', () => {
+  const paragraph = unpunctuatedParagraph(5000);
+  const { trechos } = plannedStretches(paragraph);
+  assert.ok(paragraph.length >= 5000);
+  assert.ok(trechos.length >= Math.ceil(paragraph.length / STRETCH_LIMIT));
+  for (const trecho of trechos) assert.ok(trecho.caracteres <= STRETCH_LIMIT, `trecho ${trecho.id} has ${trecho.caracteres} characters`);
+  assert.equal(trechos.map((trecho) => trecho.texto).join(' '), paragraph);
 });
 
 test('a stretch is narrated once its audio file is in the narracao folder, and its text is no longer repeated', () => {
@@ -185,7 +209,7 @@ test('the script text is the only thing narrated: the chapter titles stay out of
 
 function narracaoMontada() {
   const dir = videoNarrando();
-  narrarTudo(dir, [2, 3, 1]);
+  narrarTudo(dir);
   montar(dir);
   return dir;
 }
@@ -233,9 +257,9 @@ test('numbers and units the script spells out match the digits and abbreviations
     .replace('24 de outubro de 79', 'vinte e quatro de outubro de mil novecentos e noventa e nove')
     .replace('viu a nuvem subir sobre o Vesúvio', 'viu a nuvem subir cento e setenta quilômetros, duzentas e uma vezes');
   const dir = videoNarrando({ roteiro });
-  narrarTudo(dir, [2, 3, 1]);
+  narrarTudo(dir);
   montar(dir);
-  const heard = heardWords([
+  const heard = heardByStretch([18, 11, 6], [
     'A', 'manhã', 'de', '24', 'de', 'outubro', 'de', '1.999', 'começou', 'como', 'qualquer', 'outra',
     'O', 'silêncio', 'caiu', 'sobre', 'a', 'baía',
     'Plínio,', 'o', 'Jovem,', 'viu', 'a', 'nuvem', 'subir', '170', 'km,', '201', 'vezes.',
@@ -249,6 +273,115 @@ test('numbers and units the script spells out match the digits and abbreviations
   assert.deepEqual(palavras.slice(9, 15).map(({ w, s }) => ({ w, s })), [
     { w: 'mil', s: 1.4 }, { w: 'novecentos', s: 1.4 }, { w: 'e', s: 1.4 }, { w: 'noventa', s: 1.4 }, { w: 'e', s: 1.4 }, { w: 'nove', s: 1.4 },
   ]);
+});
+
+test('a first alignment has the speech model hear the joined narration once, as the whole-track alignment always did', needsShell, () => {
+  const dir = narracaoMontada();
+  assert.equal(alinhar(dir, heardWords()).pronto, true);
+  assert.deepEqual(speech.speechCalls(), ['narracao.wav']);
+});
+
+test('a first alignment keeps the whole track\'s timings: a word heard just past the end of its stretch is still its word, and stays so when nothing changed', needsShell, () => {
+  const dir = narracaoMontada();
+  const heard = heardWords().map((word, index) => (index === 17 ? { w: 'baía', s: 3.65, e: 3.8 } : word));
+
+  const out = alinhar(dir, heard);
+
+  assert.equal(out.pronto, true);
+  assert.equal(out.palavrasEstimadas, 0);
+  const timings = () => JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8')).palavras;
+  assert.deepEqual(timings()[17], { w: 'baía', s: 3.65, e: 3.8 });
+  assert.deepEqual(alinhar(dir, heard), out);
+  assert.deepEqual(speech.speechCalls(), []);
+  assert.deepEqual(timings()[17], { w: 'baía', s: 3.65, e: 3.8 });
+});
+
+test('after one stretch is narrated again, aligning has the speech model hear that stretch alone, and the others keep their words and move after it', needsShell, () => {
+  const dir = narracaoMontada();
+  const [first, , third] = heardByStretch();
+  assert.equal(alinhar(dir, heardWords()).pronto, true);
+
+  narrar(dir, 2, 3, 900);
+  montar(dir);
+  const out = alinhar(dir, [first, heardWords(NARRATED_WORDS.slice(18, 28), 0.3), third]);
+
+  assert.deepEqual(speech.speechCalls(), ['trecho-002.wav']);
+  assert.equal(out.pronto, true);
+  assert.equal(out.palavras, 34);
+  const { palavras } = JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8'));
+  assert.deepEqual(palavras.slice(17, 21), [
+    { w: 'baía', s: 3.4, e: 3.55 },
+    { w: 'Plínio', s: 3.6, e: 3.75 },
+    { w: 'o', s: 3.9, e: 4.05 },
+    { w: 'Jovem', s: 4.2, e: 4.35 },
+  ]);
+  assert.deepEqual(palavras.slice(28, 30), [{ w: 'Ninguém', s: 6.6, e: 6.75 }, { w: 'soube', s: 6.8, e: 6.95 }]);
+});
+
+test('an alignment cut short after the speech model heard a stretch narrated again leaves no words for it, so the next alignment hears it again', needsShell, () => {
+  const dir = narracaoMontada();
+  const [first, , third] = heardByStretch();
+  alinhar(dir, heardWords());
+  narrar(dir, 2, 3, 900);
+  montar(dir);
+  const heard = [first, heardWords(NARRATED_WORDS.slice(18, 28), 0.3), third];
+
+  const cutShort = speech.alignCutShort(dir, heard);
+  assert.equal(cutShort.signal ?? cutShort.status, 'SIGKILL');
+  speech.forgetCalls();
+  const out = speech.align(dir, heard);
+
+  assert.deepEqual(speech.speechCalls(), ['trecho-002.wav']);
+  assert.equal(out.pronto, true);
+  const { palavras } = JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8'));
+  assert.deepEqual(palavras.slice(18, 20), [{ w: 'Plínio', s: 3.6, e: 3.75 }, { w: 'o', s: 3.9, e: 4.05 }]);
+});
+
+test('two stretches narrated again are heard in the same run of the speech model, and the stretch between them is not heard', needsShell, () => {
+  const dir = narracaoMontada();
+  const [, second] = heardByStretch();
+  alinhar(dir, heardWords());
+
+  narrar(dir, 1, 4, 700);
+  narrar(dir, 3, 2, 800);
+  montar(dir);
+  const out = alinhar(dir, [heardWords(NARRATED_WORDS.slice(0, 18)), second, heardWords(NARRATED_WORDS.slice(28), 0.25)]);
+
+  assert.deepEqual(speech.speechCalls(), ['trecho-001.wav trecho-003.wav']);
+  assert.equal(out.pronto, true);
+});
+
+test('aligning a narration that has not changed since it was aligned has the speech model hear nothing', needsShell, () => {
+  const dir = narracaoMontada();
+  const first = alinhar(dir, heardWords());
+  const timings = fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8');
+
+  assert.deepEqual(alinhar(dir, heardWords()), first);
+
+  assert.deepEqual(speech.speechCalls(), []);
+  assert.deepEqual(JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8')).palavras, JSON.parse(timings).palavras);
+});
+
+test('the language of the Kit is part of what a stretch was heard in: a Kit that changes it has the joined narration heard again', needsShell, () => {
+  const dir = narracaoMontada();
+  alinhar(dir, heardWords());
+  const kit = readKit(dir, PROJETO);
+  writeKit(dir, PROJETO, { ...kit, canal: { ...kit.canal, idioma: 'en-US' } });
+
+  alinhar(dir, heardWords());
+
+  assert.deepEqual(speech.speechCalls(), ['narracao.wav']);
+});
+
+test('a passage the narration skips across two stretches is one problem, and it names the stretch where the skipping starts', needsShell, () => {
+  const dir = narracaoMontada();
+  const out = alinhar(dir, heardWords().filter((_, index) => index < 16 || index > 19));
+  assert.equal(out.pronto, false);
+  assert.deepEqual(out.problemas, [{
+    codigo: 'skipped-words',
+    trecho: 1,
+    mensagem: 'the narration skips "a baía Plínio o" (4 words, from 3.15 s)',
+  }]);
 });
 
 test('a narration that skips a stretch of the script is not ready, and the problem names the stretch to narrate again', needsShell, () => {
@@ -304,7 +437,7 @@ test('the lock needs an alignment of the narration as it stands now, and one wit
 function narracaoTravada(options) {
   const dir = options ? videoNarrando(options) : narracaoMontada();
   if (options) {
-    narrarTudo(dir, [2, 3, 1]);
+    narrarTudo(dir);
     montar(dir);
   }
   alinhar(dir, heardWords().filter((_, index) => index !== 3));
@@ -318,7 +451,7 @@ test('the lock records the word timings as the Palavras-gatilho and moves the V�
   assert.equal(out.approved, true);
   assert.equal(out.status, 'Planejamento');
   assert.equal(out.gates, 1);
-  assert.equal(out.duracaoSeg, 6);
+  assert.equal(out.duracaoSeg, 6.8);
   assert.equal(out.palavras, 34);
   assert.equal(out.palavrasEstimadas, 1);
   assert.equal(out.palavrasArquivo, 'transcricao/palavras.json');
@@ -327,7 +460,7 @@ test('the lock records the word timings as the Palavras-gatilho and moves the V�
   assert.deepEqual(timings.slice(2, 5), [{ w: 'de', s: 0.4, e: 0.55 }, { w: '24', s: 0.55, e: 0.8, estimada: true }, { w: 'de', s: 0.8, e: 0.95 }]);
   const record = JSON.parse(fs.readFileSync(narracaoFile(dir, 'narracao.json'), 'utf8'));
   assert.equal(record.aprovadoEm, out.aprovadoEm);
-  assert.equal(record.duracaoSeg, 6);
+  assert.equal(record.duracaoSeg, 6.8);
   assert.deepEqual(record.voz, VOZ);
   assert.match(record.sha256, /^[0-9a-f]{64}$/);
   const video = run('estado', dir).out.projetos[0].videos[0];
@@ -339,7 +472,9 @@ test('the lock records the word timings as the Palavras-gatilho and moves the V�
 test('a Narração whose voice starts after a short lead-in is locked with its first word at 0, so the first shot can start on it', needsShell, () => {
   const dir = narracaoMontada();
   const leadIn = 0.3;
-  alinhar(dir, heardWords().map((word) => ({ ...word, s: Math.round((word.s + leadIn) * 1000) / 1000, e: Math.round((word.e + leadIn) * 1000) / 1000 })));
+  const [first, ...others] = heardByStretch();
+  const afterLeadIn = first.map((word) => ({ ...word, s: roundMs(word.s + leadIn), e: roundMs(word.e + leadIn) }));
+  alinhar(dir, [afterLeadIn, ...others]);
   assert.equal(run('aprovar-narracao', dir, PROJETO, VIDEO).out.approved, true);
   const timings = JSON.parse(fs.readFileSync(path.join(pastaDoVideo(dir), 'transcricao', 'palavras.json'), 'utf8'));
   assert.deepEqual(timings.slice(0, 2), [{ w: 'A', s: 0, e: 0.45 }, { w: 'manhã', s: 0.5, e: 0.65 }]);
@@ -384,7 +519,7 @@ test('with Autonomia alta the Narração Gate is a recorded automatic approval; 
   assert.equal(narracao(media).out.travada, null);
 
   const dir = videoNarrando({ autonomia: 'alta' });
-  narrarTudo(dir, [2, 3, 1]);
+  narrarTudo(dir);
   montar(dir);
   alinhar(dir, heardWords());
   const { out } = run('aprovar-automatico', dir, PROJETO, VIDEO, 'narracao');

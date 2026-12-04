@@ -118,6 +118,21 @@ test('a render that follows the script, the shot list and the Narração passes 
   assert.deepEqual(sync.insercoes.map(({ cena, status }) => [cena, status]), [[1, 'no-tempo'], [2, 'no-tempo'], [3, 'no-tempo'], [4, 'no-tempo']]);
 });
 
+test('a byte-identical file under another name in the same folder is proved on its own 16 kHz copy, so its sync verdict is its own', needsFfmpeg, () => {
+  const original = render('gemea');
+  const twin = 'revisao/v01/gemea-atrasada.mp4';
+  fs.copyFileSync(path.join(video, ...original.split('/')), path.join(video, ...twin.split('/')));
+  standIn('gemea-atrasada', { whisper: SCRIPT, vosk: shifted(SCRIPT, 1.2) });
+  const first = prova(original);
+  const second = prova(twin);
+  assert.deepEqual(failed(first), []);
+  assert.deepEqual(failed(second), ['sync']);
+  assert.ok(byCheck(second).sync.insercoes.every(({ status, relogio }) => status === 'relogio-desviado' && relogio === 1.2), JSON.stringify(byCheck(second).sync.insercoes));
+  for (const name of ['gemea', 'gemea-atrasada']) {
+    assert.equal(fs.existsSync(path.join(video, 'revisao', 'v01', 'medidas', `${name}.mp4`, `${name}.wav`)), true);
+  }
+});
+
 test('a render that skips a sentence of the approved script fails on speech, naming the words and where the Narração says them', needsFfmpeg, () => {
   const out = prova(render('pulada', {
     audio: ['-af', "volume=enable='between(t,3,5.4)':volume=0"],

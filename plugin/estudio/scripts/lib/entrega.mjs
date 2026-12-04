@@ -25,9 +25,11 @@ import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
 const extension = (name) => path.extname(name).toLowerCase();
 const DELIVERABLE = new Set(['.mp4', '.mov']);
 
-function fileProblems(name, file, reference, { ffmpeg, ffprobe, tipo }) {
+function fileProblems(name, file, reference, {
+  ffmpeg, ffprobe, tipo, dir,
+}) {
   if (extension(name) === '.mp4') {
-    const media = measure(ffmpeg, ffprobe, file);
+    const media = measure(ffmpeg, ffprobe, file, dir);
     if (!media) return [`${name}: cannot be read as a video`];
     return renderProblems(media, reference, tipo).map(({ message }) => `${name}: ${message}`);
   }
@@ -70,7 +72,9 @@ export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
   if (!arquivos.some((name) => extension(name) === '.mp4')) return refuse('no-main-video', { pasta, arquivos });
   const { reference, refusal: noReference } = referenceOf(ffmpeg, ffprobe, dir, record, tipo);
   if (noReference) return refuse(noReference.reason, noReference);
-  const problemas = arquivos.flatMap((name) => fileProblems(name, path.join(pasta, name), reference, { ffmpeg, ffprobe, tipo }));
+  const problemas = arquivos.flatMap((name) => fileProblems(name, path.join(pasta, name), reference, {
+    ffmpeg, ffprobe, tipo, dir,
+  }));
   if (problemas.length > 0) return refuse('not-ready', { problemas });
   const proof = provaProblem(dir, ENTREGA, arquivos.filter((name) => extension(name) === '.mp4'));
   if (proof.reason) return refuse(proof.reason, proof);
@@ -86,5 +90,5 @@ export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
     current.entregueEm = entregueEm;
   });
   if (!data) return refuse('invalid-document', { message });
-  return { delivered: true, projeto, video, status: data.status, entregueEm, pasta, arquivos, abrir: opener(pasta), verificacaoManual: [PHOTOSENSITIVITY], provasInconclusivas: proof.inconclusivos, ...packaging };
+  return { delivered: true, projeto, video, status: data.status, entregueEm, pasta, arquivos, abrir: opener(pasta), verificacaoManual: [PHOTOSENSITIVITY], provasInconclusivas: proof.inconclusivos, pacotesHerdados: proof.herdados, ...packaging };
 }

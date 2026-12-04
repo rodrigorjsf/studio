@@ -769,8 +769,6 @@ test('a service key name inside the local server\'s folder, or a longer word tha
   assert.equal(code, 0);
 });
 
-const HARDWARE_FRIENDLY_RENDER = '"<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "out.mp4" --codec=h264 --hardware-acceleration=if-possible --video-bitrate=8M\n';
-
 for (const [label, rel, text] of [
   ['a reference', 'plugin/estudio/skills/estudio/references/delivery.md', `# Delivery\n\n\`\`\`bash\n"<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "out.mp4" --codec=h264 --crf=17\n\`\`\`\n`],
   ['a table row of a persona', 'plugin/estudio/agents/finalizador.md', `${persona({ name: 'finalizador', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read, Write', color: 'green' })}| The MP4 | \`"out.mp4" --codec=h264 --crf=17\` |\n`],
@@ -781,9 +779,31 @@ for (const [label, rel, text] of [
   });
 }
 
-test('a delivery render that sets a video bitrate and allows hardware encoding passes', () => {
+const RENDER_FLAGS = ['--hardware-acceleration=disable', '--concurrency=3', '--video-bitrate=8M', '--rspack'];
+
+for (const flag of RENDER_FLAGS) {
+  for (const [label, rel, text] of [
+    ['a reference', 'plugin/estudio/skills/estudio/references/delivery.md', `# Delivery\n\n\`\`\`bash\n"<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "out.mp4" --codec=h264 ${flag}\n\`\`\`\n`],
+    ['a skill', 'plugin/estudio/skills/plano/SKILL.md', skill('plano', 'user-invocable: false\n').replace('Body', `Render with ${flag} on a small computer.`)],
+    ['a table row of a persona', 'plugin/estudio/agents/finalizador.md', `${persona({ name: 'finalizador', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read', color: 'green' })}| The MP4 | \`"out.mp4" --codec=h264 ${flag}\` |\n`],
+  ]) {
+    test(`${label} that spells ${flag} is rejected: the flags come from the answered render commands`, () => {
+      assertRejected(fixture({ [rel]: text }), `spells "${flag.split('=')[0]}"`);
+    });
+  }
+}
+
+test('a persona that names a render option in words, or a bare flag without the dashes, passes', () => {
   const { code, verdict } = check(fixture({
-    'plugin/estudio/skills/estudio/references/delivery.md': `# Delivery\n\n\`\`\`bash\n${HARDWARE_FRIENDLY_RENDER}\`\`\`\n`,
+    'plugin/estudio/agents/finalizador.md': `${persona({ name: 'finalizador', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read', color: 'green' })}Run each command that comandos-de-render answers; the video bitrate and the concurrency are its own.\n`,
+  }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
+test('a script of the package may spell the render flags: it is where the answered commands are built', () => {
+  const { code, verdict } = check(fixture({
+    'plugin/estudio/scripts/lib/render-comandos.mjs': `export const flags = ${JSON.stringify(RENDER_FLAGS)};\n`,
   }));
   assert.deepEqual(verdict.errors, []);
   assert.equal(code, 0);

@@ -290,3 +290,48 @@ Touched: created [sources/concat-research](sources/concat-research.md), [sources
 
 ## [2026-12-03] update | done-gate runs tests through the test environment; repo llm-wiki skill folded into SCHEMA
 Updated concepts/plugin-architecture.md, index.md; evidence: scripts/check.mjs, tests/check.test.mjs, wiki/SCHEMA.md, CLAUDE.md, docs/developer-guide.md.
+
+## [2026-12-03] update | a rendered file is measured once and every Crítico reads the same measures (spec #79, ticket #82)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/medidas.mjs, tests/medidas.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | one command answers every Remotion render command of a Vídeo (spec #79, ticket #80)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/render-comandos.mjs, tests/render-comandos.test.mjs, tests/plugin-structure.test.mjs, tests/edicao.test.mjs.
+
+## [2026-12-03] update | a Pacote de provas belongs to the bytes it observed (spec #79, ticket #83)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/pacote.mjs, tests/entrega-narrado.test.mjs, tests/prova.test.mjs, tests/segunda-opiniao.test.mjs, docs/adr/0012-every-render-is-watched-and-heard-before-ready.md.
+
+## [2026-12-03] update | renders and stills bundle with rspack wherever it draws the same pixels (spec #79, ticket #81)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/render-comandos.mjs, tests/rspack.test.mjs, tests/render-comandos.test.mjs, tests/plugin-structure.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | an approved Gravado version without changes is copied to the Entrega (spec #79, ticket #84)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/fingerprint.mjs, plugin/estudio/scripts/lib/render-comandos.mjs, plugin/estudio/agents/finalizador.md, tests/entrega-gravado.test.mjs, tests/edicao.test.mjs.
+
+## [2026-12-03] update | Narrado photos are drawn from a render copy sized for the frame (spec #79, ticket #85)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/fotos-de-render.mjs, plugin/estudio/scripts/lib/render-narrado.mjs, plugin/estudio/scripts/lib/render-comandos.mjs, tests/fotos-de-render.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | the Prova pulls its frames in parallel (spec #79, ticket #86)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/prova-quadros.mjs, plugin/estudio/scripts/lib/prova.mjs, plugin/estudio/scripts/estudio.mjs, tests/prova.test.mjs.
+
+## [2026-12-03] update | the speech model uses the processor's threads (spec #79, ticket #87)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/transcrever.py, plugin/estudio/skills/estudio/references/getting-started.md, tests/transcrever.test.mjs.
+
+## [2026-12-03] update | the second opinion watches a reduced copy of the render (spec #79, ticket #88)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/mcp/review-copy.mjs, plugin/estudio/mcp/video-review.mjs, plugin/estudio/mcp/programs.mjs, plugin/estudio/mcp/tools.mjs, tests/mcp-review-video.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | the Narrado parts are joined with their audio in one pass (spec #79, ticket #89)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/render-narrado.mjs, plugin/estudio/skills/estudio/references/level-1-remotion.md, tests/render-narrado.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | the Narração keeps only what the studio reads (spec #79, ticket #90)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/mcp/narration.mjs, plugin/estudio/mcp/voices.mjs, plugin/estudio/mcp/tools.mjs, plugin/estudio/scripts/lib/narracao-estagio.mjs, plugin/estudio/skills/novo-video/SKILL.md, plugin/estudio/skills/novo-projeto/SKILL.md, tests/narracao.test.mjs, tests/mcp-narrate.test.mjs, tests/mcp-narrate-stretch.test.mjs, tests/mcp-narrate-offline.test.mjs, tests/mcp-voice-bake-off.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | a byte-identical copy of a measured file is not measured again (spec #79, ticket #102)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/medidas.mjs, plugin/estudio/scripts/lib/pastas.mjs, plugin/estudio/scripts/lib/pacote.mjs, plugin/estudio/scripts/lib/qc.mjs, plugin/estudio/scripts/lib/entrega.mjs, plugin/estudio/scripts/lib/prova.mjs, tests/medidas.test.mjs, tests/entrega-narrado.test.mjs, tests/prova-narrado.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | fixing one stretch of a Narração aligns only that stretch (spec #79, ticket #91)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/narracao-alinhar.mjs, plugin/estudio/scripts/lib/referencia.mjs, plugin/estudio/scripts/transcrever.py, plugin/estudio/skills/novo-video/SKILL.md, docs/adr/0012-every-render-is-watched-and-heard-before-ready.md, tests/narracao.test.mjs, tests/transcrever.test.mjs, tests/mcp-narrate-stretch.test.mjs, docs/developer-guide.md.
+
+## [2026-12-03] update | a first alignment of a Narração still hears the joined file; only a stretch narrated again is heard alone (spec #79, ticket #91)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/narracao-alinhar.mjs, docs/adr/0012-every-render-is-watched-and-heard-before-ready.md, tests/narracao.test.mjs, tests/transcrever.test.mjs, docs/developer-guide.md, plugin/estudio/skills/novo-video/SKILL.md.
+
+## [2026-12-04] update | aceleracao reads only the Estúdio's own Remotion, never a parent folder's (spec #79, owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/codificador.mjs, tests/aceleracao.test.mjs.
