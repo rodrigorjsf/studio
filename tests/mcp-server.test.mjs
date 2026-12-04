@@ -182,7 +182,7 @@ test('a client asking for a protocol version the server does not know is answere
   assert.equal(answer.result.protocolVersion, '2025-11-25');
 });
 
-test('the tool list holds the key test, the narration, the image, the thumbnails and the video review, the key test taking the four services and the narration those four and the two offline voices', async () => {
+test('the tool list holds the key test, the narration, the image, the thumbnails and the video review, the key test taking the four services and the narration those four and the free voice', async () => {
   const { server } = await openSession({});
 
   const { result } = await server.request('tools/list', {});
@@ -190,7 +190,7 @@ test('the tool list holds the key test, the narration, the image, the thumbnails
   const [keyTest, narration] = result.tools;
   assert.deepEqual(result.tools.map((tool) => tool.name), ['test_key', 'narrate', 'generate_image', 'generate_thumbnails', 'review_video']);
   assert.deepEqual(keyTest.inputSchema.properties.service.enum, SERVICES.map((service) => service.id));
-  assert.deepEqual([...narration.inputSchema.properties.provider.enum].sort(), [...SERVICES.map((service) => service.id), 'piper', 'kokoro'].sort());
+  assert.deepEqual([...narration.inputSchema.properties.provider.enum].sort(), [...SERVICES.map((service) => service.id), 'kokoro'].sort());
 });
 
 test('a key test for a service nobody offers is a tool error that calls nobody', async () => {

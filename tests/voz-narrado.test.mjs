@@ -9,9 +9,8 @@ import {
 after(cleanup);
 
 const PROJETO = 'Minutos Finais';
-const PROVIDERS = ['google-tts', 'azure-speech', 'elevenlabs', 'gemini', 'piper'];
-const OFFERED_PROVIDERS = [...PROVIDERS, 'kokoro'];
-const PROVIDER_MESSAGE = 'must be one of: google-tts, azure-speech, elevenlabs, gemini, piper, kokoro';
+const PROVIDERS = ['google-tts', 'azure-speech', 'elevenlabs', 'gemini', 'kokoro'];
+const PROVIDER_MESSAGE = 'must be one of: google-tts, azure-speech, elevenlabs, gemini, kokoro';
 
 const escolher = (dir, request, nome = PROJETO) => run('escolher-voz', dir, nome, typeof request === 'string' ? request : JSON.stringify(request));
 const kitText = (dir) => fs.readFileSync(kitFile(dir, PROJETO), 'utf8');
@@ -68,10 +67,10 @@ test('a later choice replaces the whole voice: the style of the old voice does n
 test('every provider the narration offers can be chosen', () => {
   const dir = canalNarrado();
 
-  const chosen = OFFERED_PROVIDERS.map((provedor) => escolher(dir, { provedor, voz: 'uma-voz' }).out.chosen);
+  const chosen = PROVIDERS.map((provedor) => escolher(dir, { provedor, voz: 'uma-voz' }).out.chosen);
 
-  assert.deepEqual(chosen, OFFERED_PROVIDERS.map(() => true));
-  assert.equal(readKit(dir, PROJETO).canal.voz.provedor, OFFERED_PROVIDERS.at(-1));
+  assert.deepEqual(chosen, PROVIDERS.map(() => true));
+  assert.equal(readKit(dir, PROJETO).canal.voz.provedor, PROVIDERS.at(-1));
 });
 
 test('a Kit with the free voice, kokoro and pm_alex, validates and is approved', () => {
@@ -92,6 +91,7 @@ for (const [state, make] of [['waits for approval', canalNarrado], ['is approved
 
     const refusal = { chosen: false, reason: 'invalid-provedor', message: PROVIDER_MESSAGE };
     assert.deepEqual(escolher(dir, { provedor: 'openai', voz: 'alloy' }).out, refusal);
+    assert.deepEqual(escolher(dir, { provedor: 'piper', voz: 'pt_BR-cadu-medium' }).out, refusal);
     assert.deepEqual(escolher(dir, { provedor: 'Azure-Speech', voz: 'pt-BR-FranciscaNeural' }).out, refusal);
     assert.deepEqual(escolher(dir, { provedor: null, voz: 'alloy' }).out, refusal);
     assert.deepEqual(escolher(dir, { voz: 'alloy' }).out, refusal);
@@ -131,7 +131,7 @@ test('a Kit written by hand with a provider nobody offers, or half a voice, is r
 
   kit.canal.voz = { provedor: 'openai', voz: 'alloy', estilo: '' };
   writeKit(dir, PROJETO, kit);
-  assert.deepEqual(errorMessages(dir), ['canal.voz.provedor must be one of: google-tts, azure-speech, elevenlabs, gemini, piper, kokoro, or null']);
+  assert.deepEqual(errorMessages(dir), ['canal.voz.provedor must be one of: google-tts, azure-speech, elevenlabs, gemini, kokoro, or null']);
 
   kit.canal.voz = { provedor: 'gemini', voz: null, estilo: '' };
   writeKit(dir, PROJETO, kit);
@@ -146,6 +146,20 @@ test('a Kit written by hand with a provider nobody offers, or half a voice, is r
   assert.deepEqual(errorMessages(dir), []);
 });
 
+test('a Kit written by hand with the retired provider piper stays valid and approvable, and no choice can bring piper back', () => {
+  const dir = canalNarrado();
+  const kit = readKit(dir, PROJETO);
+  kit.canal.voz = { provedor: 'piper', voz: 'pt_BR-cadu-medium', estilo: '' };
+  writeKit(dir, PROJETO, kit);
+
+  assert.deepEqual(errorMessages(dir), []);
+  assert.equal(run('aprovar-kit', dir, PROJETO).out.approved, true);
+  assert.equal(escolher(dir, { provedor: 'piper', voz: 'pt_BR-cadu-medium' }).out.chosen, false);
+  assert.equal(readKit(dir, PROJETO).canal.voz.provedor, 'piper');
+  assert.equal(escolher(dir, { provedor: 'kokoro', voz: 'pm_alex' }).out.chosen, true);
+  assert.deepEqual(readKit(dir, PROJETO).canal.voz, { provedor: 'kokoro', voz: 'pm_alex', estilo: '' });
+});
+
 test('the Grilling and the Kit edit skills name the key test, the narration, the voice command and every provider', () => {
   const grilling = skillText('novo-projeto', 'SKILL.md');
   const edit = skillText('editar-projeto', 'SKILL.md');
@@ -154,6 +168,42 @@ test('the Grilling and the Kit edit skills name the key test, the narration, the
     assert.ok(grilling.includes(name), `the Grilling skill never names ${name}`);
   }
   assert.ok(edit.includes('escolher-voz'), 'the Kit edit skill never names escolher-voz');
+});
+
+test('the voice step offers the free voice at its measured quality, and no longer offers Piper as a candidate', () => {
+  const step = grillingStep("The channel's voice (Narrado only)");
+
+  assert.match(step, /\| Free, offline \| `kokoro` \| `pm_alex`/);
+  assert.match(step, /rated it 4 of 5, publishable/);
+  assert.ok(!/\| `piper` \|/.test(step));
+  assert.ok(!step.includes('pt_BR-cadu-medium'));
+  assert.ok(!step.includes('voz offline'));
+});
+
+test('a Kit that still names Piper goes through the voice step again: the Diretor plays pm_alex, she approves it and the choice is recorded', () => {
+  const step = grillingStep("The channel's voice (Narrado only)");
+  const retired = step.split('**A Kit that still names Piper.**')[1]?.split('\n\nThe voice is independent')[0] ?? '';
+
+  assert.ok(retired.includes('`vozAposentada`'));
+  assert.ok(retired.includes('Before that Projeto\'s next Narração'));
+  assert.ok(retired.includes('`kokoro` and `pm_alex`'));
+  assert.ok(retired.includes('"aprovar a voz pm_alex"'));
+  assert.ok(retired.includes('"Decide você" never approves it'));
+  assert.ok(retired.includes('`escolher-voz`'));
+  assert.ok(retired.includes('A locked Narração made with Piper stays as it is'));
+});
+
+test('the Diretor and the Narração step send a Projeto or a Vídeo with the retired voice to that step, and the Kit schema says the field is reported', () => {
+  const diretor = skillText('estudio', 'SKILL.md');
+  const narracao = skillText('novo-video', 'SKILL.md');
+  const schema = skillText('novo-projeto', 'references', 'kit-schema.md');
+
+  assert.ok(diretor.includes('`vozAposentada` (`{provedor, voz}`'));
+  assert.ok(diretor.includes('when a Projeto has `vozAposentada`'));
+  assert.ok(diretor.includes('A Vídeo with a locked Narração made with Piper stays as it is'));
+  assert.ok(narracao.includes('`retired`, which means `voz.provedor` is `piper`'));
+  assert.ok(narracao.includes('`atualizar-kit-video`'));
+  assert.ok(schema.includes('which `estado` reports as `vozAposentada`'));
 });
 
 test('the voice command the Grilling shows runs as written and records the voice', () => {

@@ -506,6 +506,33 @@ test('after the lock the Narração cannot be assembled, aligned, approved again
   assert.equal(narracao(dir).out.travada.intacta, false);
 });
 
+test('a Narração locked with the retired Piper voice stays locked, intact and byte for byte, and estado reports no error', needsShell, () => {
+  const piper = { provedor: 'piper', voz: 'pt_BR-cadu-medium', estilo: '' };
+  const dir = videoNarrando({ voz: null });
+  const kit = readKit(dir, PROJETO);
+  kit.canal.voz = piper;
+  writeKit(dir, PROJETO, kit);
+  narrarTudo(dir);
+  montar(dir);
+  alinhar(dir, heardWords().filter((_, index) => index !== 3));
+  const approved = run('aprovar-narracao', dir, PROJETO, VIDEO).out;
+  const audio = bytesOf(dir, 'narracao.wav');
+
+  const stage = narracao(dir).out;
+  const refusal = montar(dir).out;
+  const state = run('estado', dir).out;
+
+  assert.equal(approved.approved, true);
+  assert.deepEqual(JSON.parse(fs.readFileSync(narracaoFile(dir, 'narracao.json'), 'utf8')).voz, piper);
+  assert.deepEqual(stage.voz, piper);
+  assert.deepEqual(stage.travada, { aprovadoEm: approved.aprovadoEm, intacta: true });
+  assert.equal(refusal.reason, 'narracao-locked');
+  assert.deepEqual(bytesOf(dir, 'narracao.wav'), audio);
+  assert.deepEqual(state.errors, []);
+  assert.deepEqual(state.projetos[0].vozAposentada, { provedor: 'piper', voz: 'pt_BR-cadu-medium' });
+  assert.equal(state.projetos[0].videos[0].status, 'Planejamento');
+});
+
 test('the Narração Gate cannot be approved before its stage, nor from another Status', needsShell, () => {
   const dir = videoNarrando({ status: 'Roteiro' });
   assert.deepEqual(run('aprovar-narracao', dir, PROJETO, VIDEO).out, {

@@ -228,7 +228,7 @@ test('estado refuses each invalid channel field with the field and what it must 
     'canal.template.mixDeAtivos must add up to 1',
     'canal.template.loudnessLufs must be a loudness in LUFS from -40 to 0, or null',
     'canal.template.formulaDoTitulo must be text',
-    'canal.voz.provedor must be one of: google-tts, azure-speech, elevenlabs, gemini, piper, kokoro, or null',
+    'canal.voz.provedor must be one of: google-tts, azure-speech, elevenlabs, gemini, kokoro, or null',
     'canal.voz.voz must be the name of a voice, or null',
     'canal.visual.receita must be one of: A, B, C',
     'canal.visual.ancoras[0] file not found: kit/falta.png',
@@ -348,6 +348,48 @@ const skillText = (...parts) => fs.readFileSync(path.join(repoRoot, 'plugin', 'e
 const leafKeys = (value) => Object.entries(value).flatMap(([key, child]) => (
   child !== null && typeof child === 'object' && !Array.isArray(child) ? [key, ...leafKeys(child)] : [key]
 ));
+
+const PIPER_VOICE = { provedor: 'piper', voz: 'pt_BR-cadu-medium', estilo: '' };
+const KOKORO_VOICE = { provedor: 'kokoro', voz: 'pm_alex', estilo: '' };
+
+function nameVoice(dir, voz) {
+  const kit = readKit(dir, 'Minutos Finais');
+  kit.canal.voz = voz;
+  writeKit(dir, 'Minutos Finais', kit);
+}
+
+test('estado reports a Kit that still names Piper as retired, and the Kit stays valid and approved', () => {
+  const dir = canalAprovado();
+  nameVoice(dir, PIPER_VOICE);
+
+  const state = run('estado', dir).out;
+
+  assert.deepEqual(state.errors, []);
+  assert.equal(state.projetos[0].kit, 'ok');
+  assert.deepEqual(state.projetos[0].vozAposentada, { provedor: 'piper', voz: 'pt_BR-cadu-medium' });
+  assert.deepEqual(state.nextStep, { action: 'novo-video' });
+});
+
+test('estado reports nothing about the voice of a Kit with kokoro, with a paid voice, with no voice, or of a Gravado Projeto', () => {
+  const dir = canalAprovado();
+  for (const voz of [KOKORO_VOICE, { provedor: 'gemini', voz: 'Kore', estilo: '' }, { provedor: null, voz: null, estilo: '' }]) {
+    nameVoice(dir, voz);
+    const [projeto] = run('estado', dir).out.projetos;
+    assert.equal('vozAposentada' in projeto, false, JSON.stringify(voz));
+  }
+  run('novo-projeto', dir, 'Minha Empresa', 'gravado');
+  assert.equal('vozAposentada' in run('estado', dir).out.projetos.find((projeto) => projeto.id === 'Minha Empresa'), false);
+});
+
+test('estado reports the retired voice of a Kit that waits for approval too, and stops reporting it once the voice is chosen again', () => {
+  const dir = canalNarrado();
+  nameVoice(dir, PIPER_VOICE);
+  assert.deepEqual(run('estado', dir).out.projetos[0].vozAposentada, { provedor: 'piper', voz: 'pt_BR-cadu-medium' });
+
+  assert.equal(run('escolher-voz', dir, 'Minutos Finais', JSON.stringify({ provedor: 'kokoro', voz: 'pm_alex' })).out.chosen, true);
+
+  assert.equal('vozAposentada' in run('estado', dir).out.projetos[0], false);
+});
 
 test('the Grilling skill lists one topic per section of the Narrado briefing, in the same order', () => {
   const dir = estudio();

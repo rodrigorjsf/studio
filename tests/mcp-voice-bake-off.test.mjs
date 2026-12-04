@@ -9,7 +9,7 @@ import { SPEECH_PROVIDERS } from '../plugin/estudio/scripts/lib/kit.mjs';
 import { grillingStep } from './support/narrado.mjs';
 import { callTool, openSession, startProvider } from './support/mcp-session.mjs';
 import { environmentOf } from './support/service-access.mjs';
-import { OFFLINE_VOICE, installOfflineVoice } from './support/offline-voice.mjs';
+import { KOKORO_VOICE, installKokoroVoice } from './support/kokoro-voice.mjs';
 import {
   CLIP_FRAMES, SAMPLE_RATE, VOICE_PROVIDERS, providerVoicing, readWavFile, toneClip,
 } from './support/fake-voices.mjs';
@@ -169,40 +169,43 @@ test('the narration call the Grilling shows for the audition uses the arguments 
   assert.ok(properties.provider.enum.includes(example.provider));
 });
 
-const OFFLINE_CANDIDATE = { provider: 'piper', voice: OFFLINE_VOICE, fileName: `7-piper-${OFFLINE_VOICE.replaceAll('_', '-')}.wav`, usd: 0 };
+const FREE_CANDIDATE = { provider: 'kokoro', voice: KOKORO_VOICE, fileName: `7-kokoro-${KOKORO_VOICE.replaceAll('_', '-')}.wav`, usd: 0 };
 
-test('the offline voice joins the audition beside the keyed voices, reads the same excerpt and costs nothing', async () => {
-  const installation = installOfflineVoice();
+test('the free voice joins the audition beside the keyed voices, reads the same excerpt with its numbers in words and costs nothing', async () => {
+  const installation = installKokoroVoice();
   const session = await openBakeOff({ extraEnvironment: installation.environment });
 
-  const results = await narrateEveryCandidate(session, [...CANDIDATES, OFFLINE_CANDIDATE]);
+  const results = await narrateEveryCandidate(session, [...CANDIDATES, FREE_CANDIDATE]);
 
   results.forEach((result) => assert.notEqual(result.isError, true));
   assert.equal(outcomeOf(results.at(-1)).cost.usd, 0);
-  assert.equal(outcomeOf(results.at(-1)).path, path.join(session.folder, OFFLINE_CANDIDATE.fileName));
-  assert.deepEqual(installation.runs().map((run) => run.heard), [[EXCERPT]]);
-  assert.ok(fs.readdirSync(session.folder).includes(OFFLINE_CANDIDATE.fileName));
+  assert.equal(outcomeOf(results.at(-1)).path, path.join(session.folder, FREE_CANDIDATE.fileName));
+  const heard = installation.phonemizeRuns().map((run) => run.text).join(' ');
+  assert.match(heard, /Sr\. Almeida chegou ao porto/);
+  assert.doesNotMatch(heard, /1912|2\.350|1\.200/);
+  assert.ok(fs.readdirSync(session.folder).includes(FREE_CANDIDATE.fileName));
 });
 
-test('an audition without the offline voice installed refuses only that candidate, plainly, and the keyed ones still narrate', async () => {
-  const installation = installOfflineVoice({ voice: null });
+test('an audition without the free voice installed refuses only that candidate, plainly, and the keyed ones still narrate', async () => {
+  const installation = installKokoroVoice({ model: false });
   const session = await openBakeOff({ extraEnvironment: installation.environment });
 
-  const results = await narrateEveryCandidate(session, [OFFLINE_CANDIDATE, ...CANDIDATES.slice(0, 2)]);
+  const results = await narrateEveryCandidate(session, [FREE_CANDIDATE, ...CANDIDATES.slice(0, 2)]);
 
   assert.deepEqual(results.map((result) => result.isError === true), [true, false, false]);
   assert.equal(results[0].structuredContent.reason, 'missing');
   assert.deepEqual(fs.readdirSync(session.folder).sort(), CANDIDATES.slice(0, 2).map(({ fileName }) => fileName).sort());
 });
 
-test('the Grilling offers the offline voice the Preparação installs, and the installer step it names exists', () => {
+test('the Grilling offers the free voice the Preparação installs, and the installer step it names exists', () => {
   const step = grillingStep("The channel's voice (Narrado only)");
   const manifest = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugin', 'estudio', 'vendor.json'), 'utf8'));
-  const { voice } = manifest.sources.find((source) => source.id === 'local-voice');
+  const { voice } = manifest.sources.find((source) => source.id === 'kokoro-voice');
   const named = /instalar\.sh" (\w+) "/.exec(step)[1];
 
-  assert.ok(step.includes('`piper`'));
+  assert.ok(step.includes('`kokoro`'));
   assert.ok(step.includes(voice));
+  assert.ok(!step.includes('pt_BR-cadu-medium'));
   const usage = spawnSync('/bin/sh', [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugin', 'estudio', 'scripts', 'instalar.sh'), 'sem-esse-passo', os.tmpdir()], { encoding: 'utf8' });
   assert.equal(usage.status, 2);
   assert.ok(usage.stderr.split('<')[1].split('>')[0].split('|').includes(named), `the installer's usage lists ${named}`);

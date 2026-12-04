@@ -131,7 +131,8 @@ export function plataformasValidas(kit) {
 }
 
 const VISUAL_RECIPES = ['A', 'B', 'C'];
-export const SPEECH_PROVIDERS = ['google-tts', 'azure-speech', 'elevenlabs', 'gemini', 'piper', 'kokoro'];
+export const SPEECH_PROVIDERS = ['google-tts', 'azure-speech', 'elevenlabs', 'gemini', 'kokoro'];
+export const RETIRED_SPEECH_PROVIDERS = ['piper'];
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 
 const musicFolder = (v, ctx) => {
@@ -141,7 +142,7 @@ const musicFolder = (v, ctx) => {
   return fs.statSync(path.join(ctx.projetoDir, ...parts), { throwIfNoEntry: false })?.isDirectory() ? null : `folder not found: ${v}`;
 };
 
-const speechProvider = (v) => (v === null || SPEECH_PROVIDERS.includes(v) ? null : `must be one of: ${SPEECH_PROVIDERS.join(', ')}, or null`);
+const speechProvider = (v) => (v === null || SPEECH_PROVIDERS.includes(v) || RETIRED_SPEECH_PROVIDERS.includes(v) ? null : `must be one of: ${SPEECH_PROVIDERS.join(', ')}, or null`);
 const voice = (v, ctx, where) => {
   const message = shape({ provedor: speechProvider, voz: nameOrNull('voice'), estilo: text })(v, ctx, where);
   if (message) return message;
@@ -284,6 +285,11 @@ export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
   const contrast = isObject(kit) ? titleContrastProblem(kit.cores) : null;
   if (contrast) problems.push(contrast);
   return problems;
+}
+
+export function retiredVoiceOf(kit) {
+  const voice = kit?.canal?.voz;
+  return RETIRED_SPEECH_PROVIDERS.includes(voice?.provedor) ? { provedor: voice.provedor, voz: voice.voz } : null;
 }
 
 export const DEFAULT_LOUDNESS_LUFS = -14;
