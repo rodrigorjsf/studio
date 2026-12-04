@@ -50,7 +50,7 @@ async function encodedCopy({ ffmpeg, renderFile, durationSeconds, environment })
   const encoded = await run(ffmpeg, encodeArgs(ffmpeg, renderFile, file), { environment, timeoutMs });
   if (encoded.code !== 0 || !fs.existsSync(file)) {
     discard();
-    throw new Refusal('unexpected', 'The studio could not make the reduced copy of the video that Gemini watches, so it was not reviewed. Check that the render plays, then try again.');
+    throw new Refusal('unexpected', `The studio could not encode the reduced copy of the video that Gemini watches: ffmpeg failed or ran past its time limit of ${Math.ceil(timeoutMs / 60000)} minutes, so nothing was uploaded. Nothing was charged and the Pacote is as it was. Run the Preparação again to repair ffmpeg and ask again, or have a Claude Crítico judge the render instead.`);
   }
   return { file, discard };
 }

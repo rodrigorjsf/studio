@@ -984,7 +984,10 @@ test('a copy that cannot be encoded is a refusal, nothing is uploaded and the Pa
 
   assert.equal(result.isError, true);
   assert.equal(refusalOf(result).reason, 'unexpected');
-  assert.match(refusalOf(result).message, /reduced copy/);
+  assert.match(refusalOf(result).message, /could not encode the reduced copy/);
+  assert.match(refusalOf(result).message, /time limit of \d+ minutes/);
+  assert.match(refusalOf(result).message, /Nothing was charged and the Pacote is as it was/);
+  assert.match(refusalOf(result).message, /Preparação/);
   assert.equal(provider.requests.length, 0);
   assert.deepEqual(pacoteOf(video), video.pacote);
   assert.deepEqual(reviewCopyFolders().filter((name) => !before.has(name)), []);
