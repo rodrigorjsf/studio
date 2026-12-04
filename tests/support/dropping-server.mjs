@@ -36,11 +36,11 @@ export async function serverThatDropsTheFirstDownload({ files, protocol = 'http'
   const sockets = new Set();
   const sessions = new Set();
 
-  function serve(name, rangeHeader, respond, dropAfterFirstHalf) {
+  function serve(name, rangeHeader, respond) {
     const body = files[name] ?? files['*'];
     const first = requests.length === 1;
     if (!body) return respond.notFound();
-    if (first) return respond.dropAfter(body, dropAfterFirstHalf);
+    if (first) return respond.dropAfter(body);
     const { status, headers, content } = answerFor(body, rangeHeader);
     return respond.send(status, { ...headers, 'content-length': content.length }, content);
   }

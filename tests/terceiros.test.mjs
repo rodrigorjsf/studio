@@ -180,10 +180,13 @@ test('both installers pin the Kokoro runtime packages to the same versions, and 
   }
 });
 
-test('the voz step leaves onnxruntime unpinned only on a Mac, where the version Linux and Windows pin has no wheel', () => {
+test('the voz step pins onnxruntime to the Mac version only on a Mac, where the version Linux and Windows pin has no wheel, and the notice names both', () => {
   const sh = fs.readFileSync(path.join(pluginRoot, 'scripts', 'instalar.sh'), 'utf8');
   const ps = fs.readFileSync(path.join(pluginRoot, 'scripts', 'instalar.ps1'), 'utf8');
-  assert.match(sh, /if \[ "\$SYSTEM" = Darwin \]; then ONNXRUNTIME_REQUIREMENT=onnxruntime; else ONNXRUNTIME_REQUIREMENT="onnxruntime==\$ONNXRUNTIME_VERSION"; fi/);
+  assert.match(sh, /if \[ "\$SYSTEM" = Darwin \]; then ONNXRUNTIME_REQUIREMENT="onnxruntime==\$ONNXRUNTIME_MAC_VERSION"; else ONNXRUNTIME_REQUIREMENT="onnxruntime==\$ONNXRUNTIME_VERSION"; fi/);
+  const macVersion = /^ONNXRUNTIME_MAC_VERSION=(\d+\.\d+\.\d+)\s*$/m.exec(sh)?.[1];
+  assert.ok(macVersion, 'instalar.sh pins onnxruntime for the Mac');
+  assert.ok(kokoroNotice().includes(`\`onnxruntime\` ${macVersion} on a Mac`), 'the notice names the Mac version');
   assert.match(ps, /\$KokoroRequirements = @\("onnxruntime==\$OnnxruntimeVersion"/);
 });
 

@@ -859,7 +859,7 @@ test('the voz step tells the Criadora the whole download size before the first d
   assert.ok(modelOnly.out.indexOf('ao todo') < modelOnly.out.indexOf('baixando kokoro-v1.0.onnx'));
 });
 
-test('on a Mac the voz step leaves onnxruntime unpinned, because the newest version with a wheel there is not the one Linux and Windows pin', () => {
+test('on a Mac the voz step pins onnxruntime to 1.23.2, the newest version with a Mac wheel, and not to the version Linux and Windows pin', () => {
   const m = voiceMachine();
   const realUname = fs.realpathSync(path.join(m.bin, 'uname'));
   fs.rmSync(path.join(m.bin, 'uname'));
@@ -868,8 +868,7 @@ test('on a Mac the voz step leaves onnxruntime unpinned, because the newest vers
   const r = m.install();
 
   assert.equal(r.code, 0, r.out + r.err);
-  assert.match(kokoroInstallOf(m.uvCalls()), / onnxruntime numpy phonemizer==3\.6\.0 espeakng-loader==\d+\.\d+\.\d+$/);
-  assert.doesNotMatch(kokoroInstallOf(m.uvCalls()), /onnxruntime==/);
+  assert.match(kokoroInstallOf(m.uvCalls()), / onnxruntime==1\.23\.2 numpy phonemizer==3\.6\.0 espeakng-loader==\d+\.\d+\.\d+$/);
 });
 
 test('an onnxruntime that an older Piper install left at another version is replaced by the pinned one, and nothing else is fetched again', () => {
@@ -967,15 +966,18 @@ test('the voz step creates the private Python when the computer has none, and sa
 
 const retryNetwork = opensslAvailable() ? {} : { skip: 'openssl is not available to give the stand-in server a certificate' };
 
-function runAsync(script, args, env) {
-  return new Promise((resolve) => {
-    const child = spawn(SH, [script, ...args], { env });
-    let out = '';
-    let err = '';
-    child.stdout.setEncoding('utf8').on('data', (part) => { out += part; });
-    child.stderr.setEncoding('utf8').on('data', (part) => { err += part; });
-    child.on('close', (code) => resolve({ code, out, err }));
-  });
+const spawnCollected = (command, args, options) => new Promise((resolve) => {
+  const child = spawn(command, args, options);
+  let stdout = '';
+  let stderr = '';
+  child.stdout.setEncoding('utf8').on('data', (part) => { stdout += part; });
+  child.stderr.setEncoding('utf8').on('data', (part) => { stderr += part; });
+  child.on('close', (status) => resolve({ status, stdout, stderr }));
+});
+
+async function runAsync(script, args, env) {
+  const { status, stdout, stderr } = await spawnCollected(SH, [script, ...args], { env });
+  return { code: status, out: stdout, err: stderr };
 }
 
 function nodeTarball(root) {
@@ -1776,14 +1778,7 @@ test('on Windows the remotion step sets every Remotion dependency to the templat
   assert.equal(windowsRemotionChecks(data, [estudio])[0].remotion, 'ok');
 });
 
-const windowsPowerShellAsync = (command, timeout = 300_000) => new Promise((resolve) => {
-  const child = spawn('powershell.exe', ['-NoProfile', '-Command', command], { timeout });
-  let stdout = '';
-  let stderr = '';
-  child.stdout.setEncoding('utf8').on('data', (part) => { stdout += part; });
-  child.stderr.setEncoding('utf8').on('data', (part) => { stderr += part; });
-  child.on('close', (status) => resolve({ status, stdout, stderr }));
-});
+const windowsPowerShellAsync = (command, timeout = 300_000) => spawnCollected('powershell.exe', ['-NoProfile', '-Command', command], { timeout });
 
 test('on Windows every download retries a dropped connection, so a Release file the server cuts halfway still arrives whole', onlyWithWindows, async () => {
   const root = windowsScratch('retry');
