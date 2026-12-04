@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { readLogLines } from './log-lines.mjs';
 import { newTemporaryFolder } from './temporary-folder.mjs';
 import { frequencyOf } from './tone.mjs';
 
@@ -40,6 +41,6 @@ export function installOfflineVoice({ engine = true, voice = OFFLINE_VOICE, samp
     fs.writeFileSync(path.join(folder, `${voice}.onnx.json`), JSON.stringify({ audio: { sample_rate: sampleRate } }));
   }
   const log = path.join(data, 'engine.log');
-  const runs = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+  const runs = () => readLogLines(log);
   return { data, log, runs, environment: { CLAUDE_PLUGIN_DATA: data, STAND_IN_LOG: log } };
 }

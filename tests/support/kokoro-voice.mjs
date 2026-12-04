@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { readLogLines } from './log-lines.mjs';
 import { newTemporaryFolder } from './temporary-folder.mjs';
 
 export const KOKORO_VOICE = 'pm_alex';
@@ -66,7 +67,7 @@ export function installKokoroVoice({
   if (model) fs.writeFileSync(path.join(folder, 'kokoro-v1.0.onnx'), 'onnx');
   if (vector) fs.writeFileSync(path.join(folder, `${KOKORO_VOICE}.npy`), 'npy');
   const log = path.join(data, 'programs.log');
-  const records = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+  const records = () => readLogLines(log);
   const runsOf = (program, command) => records().filter((record) => record.program === program && (command === undefined || record.command === command));
   return {
     data,

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { transcribe } from '../plugin/estudio/scripts/lib/referencia.mjs';
 import { BAKE_OFF_SCRIPT, BAKE_OFF_SCRIPT_SPELLED, wordErrorRate } from './support/bake-off-script.mjs';
@@ -16,6 +17,7 @@ import { frequencyOf } from './support/tone.mjs';
 
 const CHUNK_CHARACTERS = 400;
 const MODEL_TOKENS = 510;
+const SPEECH_BUFFER_BYTES = 64 * 1024 * 1024;
 const PAUSE_SAMPLES = Math.round(0.35 * KOKORO_SAMPLE_RATE);
 const SHORT_SCRIPT = 'Olá, mundo.';
 const KEY = 'sk-kokoro-NEVER-LEAK-0123456789';
@@ -362,4 +364,24 @@ test('the installed free voice narrates the bake-off script with its numbers spe
   const rate = wordErrorRate(BAKE_OFF_SCRIPT, heard.words.map(({ w }) => w));
   t.diagnostic(`${narration.durationSeconds} s of speech in ${narration.chunks} chunks, word error rate ${rate.toFixed(3)}`);
   assert.ok(rate <= 0.07, `a word error rate of ${rate.toFixed(3)}`);
+});
+
+const synthesizer = fileURLToPath(new URL('../plugin/estudio/scripts/sintetizar-kokoro.py', import.meta.url));
+
+function speakPhonemes(count) {
+  return spawnSync(realFiles[0], [
+    synthesizer, 'falar', '--modelo', realFiles[2], '--vetor', realFiles[3], '--threads', String(os.availableParallelism()),
+  ], {
+    input: 'a'.repeat(count), env: { ...process.env, PYTHONUTF8: '1' }, maxBuffer: SPEECH_BUFFER_BYTES,
+  });
+}
+
+test('the installed model runner speaks 510 phonemes and refuses 511 instead of cutting the last one', needsRealVoice ?? {}, () => {
+  const atTheLimit = speakPhonemes(MODEL_TOKENS);
+  const overTheLimit = speakPhonemes(MODEL_TOKENS + 1);
+
+  assert.equal(atTheLimit.status, 0, atTheLimit.stderr.toString());
+  assert.ok(atTheLimit.stdout.length > KOKORO_SAMPLE_RATE);
+  assert.notEqual(overTheLimit.status, 0);
+  assert.equal(overTheLimit.stdout.length, 0);
 });

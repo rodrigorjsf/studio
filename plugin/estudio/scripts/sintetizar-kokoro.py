@@ -9,11 +9,11 @@ import argparse
 import json
 from pathlib import Path
 
-MAX_TOKENS = 510
 BOUNDARY_TOKEN = 0
 SPEED = 1.0
 PCM_PEAK = 32767
 EXIT_NOTHING_TO_SAY = 3
+EXIT_TOO_MANY_TOKENS = 4
 
 
 def print_espeak_paths() -> None:
@@ -31,13 +31,17 @@ def speak(model: Path, vector: Path, threads: int) -> None:
     options.intra_op_num_threads = threads
     session = onnxruntime.InferenceSession(str(model), options, providers=["CPUExecutionProvider"])
     vocabulary = json.loads(session.get_modelmeta().custom_metadata_map["kokoro_config"])["vocab"]
-    tokens = [vocabulary[symbol] for symbol in phonemes if symbol in vocabulary][:MAX_TOKENS]
+    tokens = [vocabulary[symbol] for symbol in phonemes if symbol in vocabulary]
     if not tokens:
         print("nenhum fonema que o modelo conheça: nada a falar", file=sys.stderr)
         sys.exit(EXIT_NOTHING_TO_SAY)
+    styles = numpy.load(vector)
+    if len(tokens) > len(styles):
+        print(f"{len(tokens)} fonemas passam dos {len(styles)} que o modelo aceita: o texto precisa ser dividido antes", file=sys.stderr)
+        sys.exit(EXIT_TOO_MANY_TOKENS)
     waveform = session.run(None, {
         "input_ids": numpy.array([[BOUNDARY_TOKEN, *tokens, BOUNDARY_TOKEN]], dtype=numpy.int64),
-        "style": numpy.load(vector)[len(tokens) - 1],
+        "style": styles[len(tokens) - 1],
         "speed": numpy.array([SPEED], dtype=numpy.float32),
     })[0]
     samples = numpy.rint(numpy.clip(waveform, -1.0, 1.0) * PCM_PEAK).astype("<i2")

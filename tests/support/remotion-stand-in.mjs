@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { readLogLines } from './log-lines.mjs';
 
 export const needsShebangScripts = process.platform === 'win32' ? { skip: 'the stand-in ffmpeg is a script with a shebang' } : {};
 
@@ -37,6 +38,6 @@ exports.RenderInternals = {
   makeFileExecutableIfItIsNot: () => {},
 };
 `);
-  const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+  const calls = () => readLogLines(log);
   return { root, bin, calls };
 }
