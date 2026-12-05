@@ -101,7 +101,6 @@ function InstallNode {
   $t = NewTmp 'node'
   if (-not (Download "https://nodejs.org/dist/$NodeVersion/node-$NodeVersion-win-$arch.zip" "$t\node.zip")) { Fail 'baixar o Node' }
   if (-not (Unzip "$t\node.zip" "$t\x")) { Fail 'abrir o Node' }
-  # The zip's files go into node\bin\, so node.exe sits where plugin.json looks on every system.
   $layout = Join-Path $t 'layout'
   try {
     New-Item -ItemType Directory -Path $layout -Force | Out-Null

@@ -233,7 +233,6 @@ function computerWithoutNode() {
   return { utilities, dataFolder };
 }
 
-// The command and arguments plugin.json declares, with the variables Claude Code substitutes.
 function declaredLaunch(dataFolder) {
   const { command, args } = JSON.parse(fs.readFileSync(manifestFile, 'utf8')).mcpServers.services;
   const substitute = (text) => text.replaceAll('${CLAUDE_PLUGIN_DATA}', dataFolder).replaceAll('${CLAUDE_PLUGIN_ROOT}', pluginRoot);

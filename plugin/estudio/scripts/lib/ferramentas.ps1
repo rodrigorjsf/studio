@@ -2,9 +2,6 @@
 # portable runtimes live inside the plugin data folder and how to tell whether each tool
 # works. Dot-source it after setting $DataDir (the plugin data folder). The macOS/Linux twin
 # is ferramentas.sh; the layout is the same, with Windows file names:
-#   runtime\node\bin\node.exe          portable Node (official zip, unpacked into bin\ so the
-#                                      path matches macOS/Linux: the local services server
-#                                      always runs on it, and plugin.json names that path)
 #   runtime\ffmpeg\ffmpeg.exe|ffprobe.exe  static ffmpeg build
 #   runtime\uv\uv.exe                  uv, which provides Python
 #   runtime\uv-python\                 the Python interpreter uv downloads
@@ -63,7 +60,6 @@ function FindWorking([string[]]$Candidates, [string[]]$Arguments) {
 }
 
 function FindNode { FindWorking @($PortableNode, (OnPath 'node')) @('--version') }
-# The local services server starts on the portable Node only: a Node of the computer's own does not count for it.
 function PortableNodeWorks { Works $PortableNode @('--version') }
 function FindFfmpeg { FindWorking @($PortableFfmpeg, (OnPath 'ffmpeg')) @('-version') }
 function FindFfprobe { FindWorking @($PortableFfprobe, (OnPath 'ffprobe')) @('-version') }
