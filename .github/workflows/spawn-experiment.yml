@@ -49,6 +49,12 @@ jobs:
           add t7-envpath "{\"command\":\"node\",\"args\":[\"$S/echo.mjs\"],\"env\":{\"PATH\":\"$S/fakebin\"}}"
           add t8-comspec-or-sh "{\"command\":\"\${ComSpec:-sh}\",\"args\":[\"$S/launch.cmd\"]}"
           cat ~/.claude.json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.stringify(JSON.parse(s).mcpServers,null,1)))'
+          CWD=$(pwd -W 2>/dev/null || pwd)
+          node -e '
+            const fs=require("fs"),os=require("os"),p=os.homedir()+"/.claude.json";
+            const j=JSON.parse(fs.readFileSync(p,"utf8")); j.projects=j.projects||{};
+            for (const k of process.argv.slice(1)) j.projects[k]={...(j.projects[k]||{}),hasTrustDialogAccepted:true};
+            fs.writeFileSync(p,JSON.stringify(j,null,1));' "$CWD" "$(pwd)" "${CWD//\//\\}" "$(cygpath -w "$CWD" 2>/dev/null || echo "$CWD")"
           echo "=== full PATH"; claude mcp list || true
       - name: List without Git and node on PATH (Windows)
         if: runner.os == 'Windows'
@@ -58,5 +64,6 @@ jobs:
           $claude = (Get-Command claude -ErrorAction SilentlyContinue)
           Write-Host "claude resolved: $claude"
           Get-Command node, sh -ErrorAction SilentlyContinue | Format-Table
-          $npmPrefix = "$env:APPDATA\npm"
-          & "$npmPrefix\claude.cmd" mcp list
+          $exe = Get-ChildItem -Recurse -Filter claude.exe "$env:APPDATA\npm" -ErrorAction SilentlyContinue | Select-Object -First 1
+          Write-Host "native: $($exe.FullName)"
+          & $exe.FullName mcp list
