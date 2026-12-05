@@ -46,8 +46,6 @@ fetch_each_file() {
 
 if command -v fetch_files >/dev/null 2>&1; then fetch_files; else fetch_each_file; fi
 
-if command -v check_downloads >/dev/null 2>&1; then check_downloads; fi
-
 MANIFEST=
 SEP=
 for name in $FILES; do
