@@ -97,13 +97,19 @@ function Store([string]$Finished, [string]$Name) {
 function OnlyChild([string]$Folder) { (Get-ChildItem -LiteralPath $Folder -Directory | Select-Object -First 1).FullName }
 
 function InstallNode {
-  if (FindNode) { 'Node: já estava pronto.'; return }
+  if (PortableNodeWorks) { 'Node: já estava pronto.'; return }
   'Node (o programa que monta as animações): baixando cerca de 30 MB…'
   $arch = if ($Arm) { 'arm64' } else { 'x64' }
   $t = NewTmp 'node'
   if (-not (Download "https://nodejs.org/dist/$NodeVersion/node-$NodeVersion-win-$arch.zip" "$t\node.zip")) { Fail 'baixar o Node' }
   if (-not (Unzip "$t\node.zip" "$t\x")) { Fail 'abrir o Node' }
-  if (-not (Store (OnlyChild "$t\x") 'node')) { Fail 'guardar o Node' }
+  # The zip's files go into node\bin\, so node.exe sits where plugin.json looks on every system.
+  $layout = Join-Path $t 'layout'
+  try {
+    New-Item -ItemType Directory -Path $layout -Force | Out-Null
+    Move-Item -LiteralPath (OnlyChild "$t\x") -Destination (Join-Path $layout 'bin')
+  } catch { Fail 'guardar o Node' }
+  if (-not (Store $layout 'node')) { Fail 'guardar o Node' }
   if (-not (Works $PortableNode @('--version'))) { Fail 'fazer o Node funcionar' }
   'Node: pronto.'
 }

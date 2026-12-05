@@ -1,6 +1,6 @@
 {
   "name": "estudio",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Estúdio de edição de vídeo: o Diretor conduz cada vídeo do briefing à entrega, com Remotion (grátis) e Higgsfield (opcional).",
   "author": {
     "name": "Rodrigo França"
@@ -40,8 +40,8 @@
   },
   "mcpServers": {
     "services": {
-      "command": "sh",
-      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/launch.sh"],
+      "command": "${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/mcp/server.mjs"],
       "env": {
         "GEMINI_API_KEY": "${user_config.gemini_api_key}",
         "GOOGLE_TTS_API_KEY": "${user_config.google_tts_api_key}",

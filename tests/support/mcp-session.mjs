@@ -7,7 +7,8 @@ import path from 'node:path';
 
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const serverFile = path.join(repoRoot, 'plugin', 'estudio', 'mcp', 'server.mjs');
-export const launcherFile = path.join(repoRoot, 'plugin', 'estudio', 'mcp', 'launch.sh');
+export const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
+export const manifestFile = path.join(pluginRoot, '.claude-plugin', 'plugin.json');
 
 const openServers = [];
 const openProviders = [];

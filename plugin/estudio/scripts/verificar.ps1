@@ -29,7 +29,10 @@ $vosk = if ((FindVosk) -and (VoskModelState) -eq 'ok') { 'ok' } else { 'missing'
 $remotion = RemotionState $Estudio
 $speechGpu = SpeechGpuState
 $missing = New-Object System.Collections.Generic.List[string]
-foreach ($name in $tools.Keys) { if (-not $tools[$name]) { $missing.Add($(if ($name -eq 'ytdlp') { 'yt-dlp' } else { $name })) } }
+foreach ($name in $tools.Keys) {
+  $absent = if ($name -eq 'node') { -not (PortableNodeWorks) } else { -not $tools[$name] }
+  if ($absent) { $missing.Add($(if ($name -eq 'ytdlp') { 'yt-dlp' } else { $name })) }
+}
 if ($model -eq 'missing') { $missing.Add('speech-model') }
 if ($tools.python -and $speechGpu -eq 'missing') { $missing.Add('speech-gpu') }
 if ($vosk -eq 'missing') { $missing.Add('vosk') }

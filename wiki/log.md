@@ -338,3 +338,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/co
 
 ## [2026-12-05] update | the Gemini review is priced from its real usage and asks again when Gemini is busy (issue #75)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/prices.mjs, plugin/estudio/mcp/video-review.mjs, plugin/estudio/mcp/provider-call.mjs, tests/mcp-review-video.test.mjs, tests/support/fake-review.mjs, issue #75.
+
+## [2026-12-05] update | the local services server starts on the portable Node by path, not through sh (issue #74)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/.claude-plugin/plugin.json, plugin/estudio/scripts/verificar.sh, plugin/estudio/scripts/instalar.ps1, tests/mcp-server.test.mjs, tests/preparar.test.mjs, docs/adr/0009-api-keys-through-plugin-config-and-a-local-mcp-server.md.
