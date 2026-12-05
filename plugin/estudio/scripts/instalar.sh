@@ -91,7 +91,7 @@ store() {
 }
 
 install_node() {
-  if [ -n "$(find_node)" ]; then echo "Node: já estava pronto."; return; fi
+  if portable_node_works; then echo "Node: já estava pronto."; return; fi
   echo "Node (o programa que monta as animações): baixando cerca de 50 MB…"
   if [ "$SYSTEM" = Darwin ]; then os_id=darwin; else os_id=linux; fi
   if [ -n "$ARM" ]; then arch=arm64; else arch=x64; fi

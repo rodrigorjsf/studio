@@ -5,7 +5,8 @@
 #
 # Layout inside the plugin data folder — Claude Code deletes this folder when the plugin
 # is uninstalled, so everything downloaded goes here and nowhere else:
-#   runtime/node/bin/node          portable Node (official tarball)
+#   runtime/node/bin/node          portable Node (official tarball); the local services server
+#                                  always runs on it (plugin.json names this path)
 #   runtime/ffmpeg/ffmpeg|ffprobe  static ffmpeg build
 #   runtime/uv/uv                  uv, which provides Python
 #   runtime/uv-python/             the Python interpreter uv downloads
@@ -61,6 +62,9 @@ find_working() {
 # Each find_* prints the path of a working program (portable first, then the computer's
 # own) or nothing.
 find_node() { find_working --version "$PORTABLE_NODE" "$(on_path node)"; }
+# The local services server starts on the portable Node only (plugin.json names its path, so
+# no shell and no PATH lookup is involved): a Node of the computer's own does not count for it.
+portable_node_works() { works "$PORTABLE_NODE" --version; }
 find_ffmpeg() { find_working -version "$PORTABLE_FFMPEG" "$(on_path ffmpeg)"; }
 find_ffprobe() { find_working -version "$PORTABLE_FFPROBE" "$(on_path ffprobe)"; }
 find_ytdlp() { find_working --version "$PORTABLE_YTDLP" "$(on_path yt-dlp)"; }

@@ -240,6 +240,10 @@ function checkMediaSources(dir, pluginName, errors) {
 
 const SERVER_DIR = 'mcp';
 const SERVER_ROOT_REFERENCE = `\${CLAUDE_PLUGIN_ROOT}/${SERVER_DIR}/`;
+// The local server runs on the Preparação's portable Node, named by path: Claude Code spawns an MCP
+// server without a shell, so `sh` or a bare `node` would hang on the computer's PATH, which native
+// Windows lacks `sh` on and a Criadora with only the portable Node lacks `node` on (#74).
+const SERVER_COMMAND = '${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node';
 const SECRET_OPTION_ID = /(?:^|_)(?:key|token|secret|password)$/i;
 const USER_CONFIG_REFERENCE = /\$\{user_config\.([A-Za-z0-9_]+)\}/g;
 const MANIFEST_FILE = '.claude-plugin/plugin.json';
@@ -292,6 +296,7 @@ function checkLocalServer(dir, manifest, pluginName, errors) {
   if (servers.length === 0) errors.push(`${where} declares no local MCP server`);
   for (const [name, server] of servers) {
     const entry = `${where}: mcpServers "${name}"`;
+    if (server.command !== SERVER_COMMAND) errors.push(`${entry} must start with the command "${SERVER_COMMAND}", the Preparação's portable Node`);
     if (!runsFileOfServerFolder(dir, server)) errors.push(`${entry} must run a file of the package's ${SERVER_DIR}/ folder`);
     for (const [, id] of [server.command, ...(server.args ?? [])].join(' ').matchAll(USER_CONFIG_REFERENCE)) {
       if (sensitiveIds.includes(id)) errors.push(`${entry} passes the key "${id}" on its command line; keys reach the server through env only`);

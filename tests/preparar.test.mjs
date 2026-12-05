@@ -212,9 +212,17 @@ test('tools already on the computer are used, and a Python without faster-whispe
   stub(path.join(m.bin, 'ffprobe'), 'echo ffprobe');
   stub(path.join(m.bin, 'python3'), 'exit 1'); // import faster_whisper fails
   const out = json(run(verificar, ['--json', m.data, m.estudio], m.env));
-  assert.deepEqual(out.missing, ['python', 'yt-dlp', 'speech-model', 'vosk', 'remotion']);
+  assert.deepEqual(out.missing, ['node', 'python', 'yt-dlp', 'speech-model', 'vosk', 'remotion'], 'the local services server needs the portable Node');
   assert.equal(out.tools.node, path.join(m.bin, 'node'));
   assert.equal(out.tools.python, null);
+});
+
+test('a Node of the computer\'s own does not stop the node step from fetching the portable Node the local services server runs on', () => {
+  const m = freshMachine(); // no curl on PATH: the download is attempted and fails
+  stub(path.join(m.bin, 'node'), 'echo v22.0.0');
+  const r = run(instalar, ['node', m.data, m.estudio], m.env);
+  assert.doesNotMatch(r.out, /Node: já estava pronto/);
+  assert.match(r.out, /baixando/);
 });
 
 test('a yt-dlp already on the computer is used', () => {

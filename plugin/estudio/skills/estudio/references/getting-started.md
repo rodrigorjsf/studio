@@ -32,7 +32,7 @@ She installs the plugin from the `studio` marketplace; she never clones a reposi
 
 | What | Where it goes | Size (download) |
 |---|---|---|
-| Portable Node (official build, pinned version) | plugin data folder, `runtime/node/` | ~30–50 MB |
+| Portable Node (official build, pinned version), installed even when the computer has its own Node, because the local services server always runs on it | plugin data folder, `runtime/node/bin/` | ~30–50 MB |
 | Static ffmpeg + ffprobe | plugin data folder, `runtime/ffmpeg/` | ~30–200 MB, by system |
 | Python through `uv`, with faster-whisper in its own environment | plugin data folder, `runtime/uv/`, `runtime/uv-python/`, `runtime/python/` | ~150 MB |
 | yt-dlp (pinned version), in the same environment: it downloads, for a moment, only the reference videos she pastes when a Narrado Projeto's template is measured | plugin data folder, `runtime/python/` | ~20 MB |
