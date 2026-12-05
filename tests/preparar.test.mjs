@@ -1879,10 +1879,10 @@ test('on Windows the remotion step sets every Remotion dependency to the templat
   if (!nodeExe) return t.skip('no Node on the Windows PATH to stand in for the portable Node');
   const root = windowsScratch('remotion instalar');
   const data = path.join(root, 'dados do plugin');
-  const nodeHome = path.join(data, 'runtime', 'node');
-  const npmCli = path.join(nodeHome, 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  const nodeBin = path.join(data, 'runtime', 'node', 'bin');
+  const npmCli = path.join(nodeBin, 'node_modules', 'npm', 'bin', 'npm-cli.js');
   fs.mkdirSync(path.dirname(npmCli), { recursive: true });
-  fs.copyFileSync(wslPath(nodeExe), path.join(nodeHome, 'node.exe'));
+  fs.copyFileSync(wslPath(nodeExe), path.join(nodeBin, 'node.exe'));
   fs.writeFileSync(npmCli, NPM_STUB);
   const estudio = estudioWithManifest(root, OLD_ESTUDIO_MANIFEST, { remotion: { remotion: OLD_REMOTION, '@remotion/cli': OLD_REMOTION } });
   const before = filesOutsideNodeModules(estudio);
