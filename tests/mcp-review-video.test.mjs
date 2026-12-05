@@ -69,9 +69,11 @@ function videoWithPacote({
 const pacoteOf = (video) => JSON.parse(fs.readFileSync(video.pacoteFile, 'utf8'));
 
 async function reviewWith(args = {}, {
-  key = GOOD_KEY, providerKey = GOOD_KEY, answer, processingPolls, finalState, extraEnvironment = {}, video = videoWithPacote(),
+  key = GOOD_KEY, providerKey = GOOD_KEY, answer, processingPolls, finalState, busyInteractions, retryAfter, extraEnvironment = {}, video = videoWithPacote(),
 } = {}) {
-  const provider = await providerReviewing(providerKey, { answer, processingPolls, finalState });
+  const provider = await providerReviewing(providerKey, {
+    answer, processingPolls, finalState, busyInteractions, retryAfter,
+  });
   const { server } = await openSession({ ...environmentOf(GEMINI, key, provider.url), ESTUDIO_POLL_INTERVAL_MS: '10', ...extraEnvironment });
   const result = await callTool(server, 'review_video', { folder: video.folder, render: RENDER, ...args });
   return {
@@ -275,7 +277,7 @@ test('the rest of the Pacote is left as the Prova wrote it', async () => {
   assert.deepEqual(fs.readdirSync(path.dirname(video.pacoteFile)), ['pacote.json']);
 });
 
-const COST_OF_TEN_MINUTES = { before: 0.1455, after: 0.291 };
+const COST_OF_TEN_MINUTES = { before: 0.04845, after: 0.0969 };
 
 test('the review reports its cost in dollars, priced from the length of the file at the Gemini list price', async () => {
   const { result, video } = await reviewWith();
@@ -285,7 +287,7 @@ test('the review reports its cost in dollars, priced from the length of the file
   assert.equal(review.cost.usd, COST_OF_TEN_MINUTES.before);
   assert.equal(review.cost.currency, 'USD');
   assert.match(review.cost.priceDate, /^\d{4}-\d{2}-\d{2}$/);
-  assert.ok(review.cost.basis.includes('174000'));
+  assert.ok(review.cost.basis.includes('54600'));
   assert.deepEqual(pacoteOf(video).checks.at(-1).cost, review.cost);
 });
 
@@ -301,7 +303,7 @@ test('the length comes from the file, wherever its movie header sits', async () 
   const { result } = await reviewWith({}, { video });
 
   assert.equal(resultOf(result).durationSeconds, 90);
-  assert.equal(resultOf(result).cost.usd, 0.034575);
+  assert.equal(resultOf(result).cost.usd, 0.013643);
 });
 
 test('the estimate quotes the same price as the review and calls nobody', async () => {
@@ -321,8 +323,8 @@ test('the tool list quotes the review price with its date, so a Plano estimate n
   const { result } = await server.request('tools/list', {});
 
   const tool = result.tools.find((candidate) => candidate.name === 'review_video');
-  assert.match(tool.description, /list price of \d{4}-\d{2}-\d{2}: 0\.01305 USD per minute of video plus 0\.015 USD per review/);
-  assert.match(tool.description, /0\.0261 USD plus 0\.03 USD from 2027-01-01/);
+  assert.match(tool.description, /list price of \d{4}-\d{2}-\d{2}: 0\.004095 USD per minute of video plus 0\.0075 USD per review/);
+  assert.match(tool.description, /0\.00819 USD plus 0\.015 USD from 2027-01-01/);
   assert.deepEqual(tool.inputSchema.required, ['folder', 'render']);
 });
 
@@ -357,6 +359,34 @@ for (const [status, reason] of [[400, 'rejected'], [401, 'rejected'], [403, 'rej
     assertPlainRefusal(await reviewAgainst(answeringWith(status)), reason);
   });
 }
+
+test('a busy Gemini (HTTP 503) on the review is asked again with the same upload, and its verdict enters the Pacote', async () => {
+  const { result, provider, video } = await reviewWith({}, { busyInteractions: 2, extraEnvironment: { ESTUDIO_BUSY_WAIT_MS: '10' } });
+
+  assert.equal(resultOf(result).ok, true);
+  assert.equal(provider.heard.starts.length, 1);
+  assert.equal(provider.heard.uploads.length, 1);
+  assert.equal(provider.heard.interactions.length, 3);
+  assert.equal(provider.heard.deletions.length, 1);
+  assert.equal(pacoteOf(video).checks.at(-1).status, 'passed');
+});
+
+test('a Gemini still busy after three tries is a refusal, the upload is deleted once and the Pacote is left as it was', async () => {
+  const { result, provider, server, video } = await reviewWith({}, { busyInteractions: 3, extraEnvironment: { ESTUDIO_BUSY_WAIT_MS: '10' } });
+
+  assertPlainRefusal({ result, server, video }, 'unexpected');
+  assert.equal(provider.heard.uploads.length, 1);
+  assert.equal(provider.heard.interactions.length, 3);
+  assert.equal(provider.heard.deletions.length, 1);
+});
+
+test('a busy Gemini is asked again only after the wait its Retry-After header names', async () => {
+  const { result, provider } = await reviewWith({}, { busyInteractions: 1, retryAfter: '1' });
+
+  assert.equal(resultOf(result).ok, true);
+  const [first, second] = provider.heard.interactions;
+  assert.ok(second.at - first.at >= 950, `asked again after ${second.at - first.at} ms`);
+});
 
 test('a provider nobody listens at is a refusal that names the host', async () => {
   const closed = await startProvider(() => {});

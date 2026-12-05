@@ -1,10 +1,9 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { callTool, launcherFile, openSession, startProvider, startServer } from './support/mcp-session.mjs';
+import { callTool, manifestFile, openSession, pluginRoot, serverFile, startProvider, startServer } from './support/mcp-session.mjs';
 import { SERVICE_ACCESS, environmentOf } from './support/service-access.mjs';
 
 const KEY_TEST_PATHS = { gemini: '/v1beta/models', 'google-tts': '/v1/voices', 'azure-speech': '/cognitiveservices/voices/list', elevenlabs: '/v1/models' };
@@ -229,36 +228,31 @@ function computerWithoutNode() {
   temporaryFolders.push(folder);
   const utilities = path.join(folder, 'utilities');
   fs.mkdirSync(utilities);
-  fs.symlinkSync(spawnSync('which', ['uname'], { encoding: 'utf8' }).stdout.trim(), path.join(utilities, 'uname'));
   const dataFolder = path.join(folder, 'plugin-data');
   fs.mkdirSync(dataFolder);
   return { utilities, dataFolder };
 }
 
-test('the launcher starts the server on the portable Node of the plugin data folder when the computer has no Node', async () => {
+// The command and arguments plugin.json declares, with the variables Claude Code substitutes.
+function declaredLaunch(dataFolder) {
+  const { command, args } = JSON.parse(fs.readFileSync(manifestFile, 'utf8')).mcpServers.services;
+  const substitute = (text) => text.replaceAll('${CLAUDE_PLUGIN_DATA}', dataFolder).replaceAll('${CLAUDE_PLUGIN_ROOT}', pluginRoot);
+  return [substitute(command), args.map(substitute)];
+}
+
+test('the declared command starts the server on the portable Node of the plugin data folder, with no shell and no Node on the PATH', async () => {
   const { utilities, dataFolder } = computerWithoutNode();
   fs.mkdirSync(path.join(dataFolder, 'runtime', 'node', 'bin'), { recursive: true });
   fs.symlinkSync(process.execPath, path.join(dataFolder, 'runtime', 'node', 'bin', 'node'));
 
-  const { handshake } = await openSession({ PATH: utilities, CLAUDE_PLUGIN_DATA: dataFolder }, '/bin/sh', [launcherFile]);
+  const { handshake } = await openSession({ PATH: utilities, CLAUDE_PLUGIN_DATA: dataFolder }, ...declaredLaunch(dataFolder));
 
   assert.equal(handshake.result.serverInfo.name, 'estudio-services');
 });
 
-test('the launcher uses the computer\'s own Node when the plugin data folder has none', async () => {
-  const { dataFolder } = computerWithoutNode();
+test('the declared command names the portable Node and no shell, so it does not depend on sh or node being on the PATH', () => {
+  const [command, args] = declaredLaunch('/data');
 
-  const { handshake } = await openSession({ CLAUDE_PLUGIN_DATA: dataFolder, PATH: `${path.dirname(process.execPath)}:${process.env.PATH}` }, '/bin/sh', [launcherFile]);
-
-  assert.equal(handshake.result.serverInfo.name, 'estudio-services');
-});
-
-test('the launcher without any Node says so on the error stream, leaves the protocol stream empty and exits with an error', () => {
-  const { utilities, dataFolder } = computerWithoutNode();
-
-  const run = spawnSync('/bin/sh', [launcherFile], { env: { PATH: utilities, CLAUDE_PLUGIN_DATA: dataFolder }, encoding: 'utf8' });
-
-  assert.equal(run.status, 1);
-  assert.equal(run.stdout, '');
-  assert.match(run.stderr, /Node/);
+  assert.equal(command, '/data/runtime/node/bin/node');
+  assert.deepEqual(args, [serverFile]);
 });

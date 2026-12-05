@@ -38,8 +38,8 @@ function manifestWithServer(changes = {}) {
     },
     mcpServers: {
       services: {
-        command: 'sh',
-        args: ['${CLAUDE_PLUGIN_ROOT}/mcp/launch.sh'],
+        command: '${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node',
+        args: ['${CLAUDE_PLUGIN_ROOT}/mcp/server.mjs'],
         env: { DEMO_API_KEY: '${user_config.demo_api_key}', DEMO_REGION: '${user_config.demo_region}' },
       },
     },
@@ -59,7 +59,6 @@ function fixture(files = {}) {
       plugins: [{ name: 'estudio', source: './plugin/estudio' }],
     }),
     'plugin/estudio/.claude-plugin/plugin.json': JSON.stringify(manifestWithServer()),
-    'plugin/estudio/mcp/launch.sh': 'exec true\n',
     'plugin/estudio/mcp/server.mjs': 'export {};\n',
     'plugin/estudio/skills/estudio/SKILL.md': '---\nname: estudio\ndescription: Entry.\nmodel: claude-opus-5-5\neffort: medium\n---\nBody\n',
     'plugin/estudio/agents/social-media.md':
@@ -725,7 +724,7 @@ for (const host of ['huggingface.co', 'cdn-lfs.huggingface.co', 'cas-bridge.xeth
   });
 }
 
-const serverDeclaration = (changes) => ({ command: 'sh', args: ['${CLAUDE_PLUGIN_ROOT}/mcp/launch.sh'], env: { DEMO_API_KEY: '${user_config.demo_api_key}' }, ...changes });
+const serverDeclaration = (changes) => ({ command: '${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node', args: ['${CLAUDE_PLUGIN_ROOT}/mcp/server.mjs'], env: { DEMO_API_KEY: '${user_config.demo_api_key}' }, ...changes });
 
 test('a package without the local MCP server declared is rejected', () => {
   assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ mcpServers: undefined })) }), 'declares no local MCP server');
@@ -748,9 +747,16 @@ test('a sensitive key that never reaches the local server\'s environment is reje
 });
 
 test('a sensitive key on the local server\'s command line is rejected', () => {
-  const mcpServers = { services: serverDeclaration({ args: ['${CLAUDE_PLUGIN_ROOT}/mcp/launch.sh', '--key=${user_config.demo_api_key}'] }) };
+  const mcpServers = { services: serverDeclaration({ args: ['${CLAUDE_PLUGIN_ROOT}/mcp/server.mjs', '--key=${user_config.demo_api_key}'] }) };
   assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ mcpServers })) }), 'passes the key "demo_api_key" on its command line');
 });
+
+for (const command of ['sh', 'node', 'powershell']) {
+  test(`a local server started through "${command}" instead of the portable Node is rejected`, () => {
+    const mcpServers = { services: serverDeclaration({ command }) };
+    assertRejected(fixture({ [manifestFile]: JSON.stringify(manifestWithServer({ mcpServers })) }), 'must start with the command "${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node"');
+  });
+}
 
 for (const [label, args] of [
   ['a file that does not exist', ['${CLAUDE_PLUGIN_ROOT}/mcp/missing.sh']],
@@ -879,7 +885,8 @@ test('the shipped manifest declares every service key as sensitive and hands it 
   }
   assert.notEqual(shippedManifest.userConfig.azure_speech_region.sensitive, true);
   assert.equal(server.env.AZURE_SPEECH_REGION, '${user_config.azure_speech_region}');
-  assert.deepEqual(server.args, ['${CLAUDE_PLUGIN_ROOT}/mcp/launch.sh']);
+  assert.equal(server.command, '${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node');
+  assert.deepEqual(server.args, ['${CLAUDE_PLUGIN_ROOT}/mcp/server.mjs']);
   assert.ok(!JSON.stringify([server.command, server.args]).includes('user_config'));
 });
 

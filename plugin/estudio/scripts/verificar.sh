@@ -43,7 +43,7 @@ REMOTION=$(remotion_state "$ESTUDIO")
 SPEECH_GPU=$(speech_gpu_state)
 
 MISSING=
-[ -z "$NODE" ] && MISSING="$MISSING node"
+portable_node_works || MISSING="$MISSING node"
 [ -z "$FFMPEG" ] && MISSING="$MISSING ffmpeg"
 [ -z "$FFPROBE" ] && MISSING="$MISSING ffprobe"
 [ -z "$PYTHON" ] && MISSING="$MISSING python"

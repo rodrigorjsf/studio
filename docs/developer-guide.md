@@ -190,7 +190,7 @@ files, exit codes), never on prompt wording.
   (a top-level bullet) carries a source label (`[official]`, `[study]` or `[marketing]`), a
   `sourced: YYYY-MM-DD` date and an https URL, and the file links nothing outside the package.
 - **Local services server** (`plugin/estudio/mcp/`, ADR 0009): the manifest declares sensitive `userConfig` keys and
-  the server that runs a file of `mcp/`; each key reaches the server through its `env` only, never its command line; a
+  the server that runs a file of `mcp/` on the Preparação's portable Node, `${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node` (no shell, issue #74); each key reaches the server through its `env` only, never its command line; a
   `userConfig` option named like a key (`*_key`, `*_token`, `*_secret`, `*_password`) must be `sensitive`; no key id or
   environment variable name appears in any text file outside `mcp/` and the manifest; every literal host in `mcp/`
   (a templated one such as Azure's regional host as `*.host`) is in `hosts.json`.
