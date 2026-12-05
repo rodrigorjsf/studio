@@ -108,6 +108,21 @@ export function joinWithoutClicks(clips, sampleRate) {
   return joined;
 }
 
+// Below this amplitude (about -40 dBFS) a sample counts as silence at a clip's edges.
+const SILENCE_AMPLITUDE = 330;
+
+const isSilent = (sample) => Math.abs(sample) <= SILENCE_AMPLITUDE;
+
+// How many frames of silence a clip already has before its first sound and after its last.
+export function edgeSilence(samples) {
+  let lead = 0;
+  while (lead < samples.length && isSilent(samples[lead])) lead += 1;
+  if (lead === samples.length) return { lead, trail: 0 };
+  let trail = 0;
+  while (isSilent(samples[samples.length - 1 - trail])) trail += 1;
+  return { lead, trail };
+}
+
 export function encodeWav(samples, sampleRate) {
   const dataBytes = samples.length * BYTES_PER_SAMPLE;
   const header = Buffer.alloc(WAV_HEADER_BYTES);

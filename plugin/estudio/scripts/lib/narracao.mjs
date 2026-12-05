@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { writeAtomically } from '../../mcp/outputs.mjs';
-import { decodeAudio, encodeWav, joinWithoutClicks } from '../../mcp/wav.mjs';
+import {
+  decodeAudio, edgeSilence, encodeWav, joinWithoutClicks,
+} from '../../mcp/wav.mjs';
 import { kitOfVideo } from './kit.mjs';
 import {
   NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_REGISTRO, PALAVRAS,
@@ -29,9 +31,28 @@ function readClips(dir, trechos) {
   return taxas.length > 1 ? { reason: 'mixed-sample-rates', details: { taxas } } : { clips, sampleRate: taxas[0] };
 }
 
-function stretchMap(dir, trechos, clips, sampleRate) {
+// The pause a listener hears before each stretch: a voice returns each stretch with little or no
+// silence at its edges, so joined as they are the sentences run into each other. Silence is added
+// at the join only up to these lengths, counting the silence both clips already have there.
+const PAUSE_SECONDS = { frase: 0.5, paragrafo: 0.9, capitulo: 1.3 };
+
+function pausesOf(trechos, clips, sampleRate) {
+  return trechos.map(({ pausaAntes }, index) => {
+    if (index === 0 || !pausaAntes) return 0;
+    const already = edgeSilence(clips[index - 1].samples).trail + edgeSilence(clips[index].samples).lead;
+    return Math.max(0, Math.round(PAUSE_SECONDS[pausaAntes] * sampleRate) - already);
+  });
+}
+
+function joinedWithPauses(clips, pauses) {
+  const pieces = clips.flatMap(({ samples }, index) => (pauses[index] > 0 ? [new Int16Array(pauses[index]), samples] : [samples]));
+  return joinWithoutClicks(pieces, clips[0].sampleRate);
+}
+
+function stretchMap(dir, trechos, clips, sampleRate, pauses) {
   let frames = 0;
   return trechos.map(({ id, arquivo, texto }, index) => {
+    frames += pauses[index];
     const inicio = secondsOf(frames, sampleRate);
     frames += clips[index].samples.length;
     return {
@@ -85,13 +106,14 @@ export function montarNarracao(folder, projetoNome, videoNome) {
   } = readClips(dir, trechos);
   if (reason) return refuse(reason, details);
 
-  const joined = joinWithoutClicks(clips.map(({ samples }) => samples), sampleRate);
+  const pauses = pausesOf(trechos, clips, sampleRate);
+  const joined = joinedWithPauses(clips, pauses);
   try {
     writeAtomically(videoPath(dir, NARRACAO_AUDIO), encodeWav(joined, sampleRate), 'the narration');
   } catch (error) {
     return refuse('unwritable', { message: error.message });
   }
-  const mapa = stretchMap(dir, trechos, clips, sampleRate);
+  const mapa = stretchMap(dir, trechos, clips, sampleRate, pauses);
   const duracaoSeg = secondsOf(joined.length, sampleRate);
   fs.writeFileSync(videoPath(dir, NARRACAO_MAPA), `${JSON.stringify({
     schemaVersion: 1, sampleRate, duracaoSeg, audioSha256: sha256Of(videoPath(dir, NARRACAO_AUDIO)), trechos: mapa,

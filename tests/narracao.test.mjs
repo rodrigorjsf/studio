@@ -25,6 +25,7 @@ const alinhar = (dir, ...rest) => {
 const narracao = (dir) => run('narracao', dir, PROJETO, VIDEO);
 const montar = (dir) => run('montar-narracao', dir, PROJETO, VIDEO);
 const audioOf = (dir) => readWavFile(bytesOf(dir, 'narracao.wav'));
+const frames = (seconds) => Math.round(seconds * 24000);
 
 test('the Narração stage lists the stretches of the approved script with the Kit voice, none narrated yet', () => {
   const dir = videoNarrando();
@@ -119,7 +120,7 @@ test('the stage refuses outside Narração, without a voice, without a script an
   });
 });
 
-test('stretches are joined in order into one narration, with the second each one starts and ends at', () => {
+test('stretches are joined in order into one narration, with a pause before each as a reader makes it, and the second each one starts and ends at', () => {
   const dir = videoNarrando();
   narrarTudo(dir, [2, 3, 1]);
   const { code, out } = montar(dir);
@@ -130,15 +131,40 @@ test('stretches are joined in order into one narration, with the second each one
     video: VIDEO,
     arquivo: 'narracao/narracao.wav',
     mapa: 'narracao/trechos.json',
-    duracaoSeg: 6,
-    trechos: [{ id: 1, inicio: 0, fim: 2 }, { id: 2, inicio: 2, fim: 5 }, { id: 3, inicio: 5, fim: 6 }],
+    duracaoSeg: 8.2,
+    // 0.9 s before the second paragraph, 1.3 s before the chapter after a heading.
+    trechos: [{ id: 1, inicio: 0, fim: 2 }, { id: 2, inicio: 2.9, fim: 5.9 }, { id: 3, inicio: 7.2, fim: 8.2 }],
   });
   const audio = audioOf(dir);
   assert.deepEqual({ channels: audio.channels, sampleRate: audio.sampleRate, bitsPerSample: audio.bitsPerSample }, { channels: 1, sampleRate: 24000, bitsPerSample: 16 });
-  assert.equal(audio.samples.length, 6 * 24000);
+  // The pause tops up the silence the clips already have at their edges: a tone starts and ends on near-zero samples.
+  assert.ok(Math.abs(audio.samples.length - frames(8.2)) <= 24, `${audio.samples.length} frames`);
+  assert.ok(audio.samples.slice(frames(2.01), frames(2.89)).every((sample) => sample === 0), 'the pause is silent');
   const map = JSON.parse(fs.readFileSync(narracaoFile(dir, 'trechos.json'), 'utf8'));
   assert.equal(map.trechos[1].texto, 'Plínio, o Jovem, viu a nuvem subir sobre o Vesúvio.');
   assert.equal(narracao(dir).out.montada, true);
+});
+
+test('stretches cut from one paragraph are joined with the shorter pause between two sentences', () => {
+  const sentences = Array.from({ length: 40 }, (_, index) => `Esta é a frase número ${index + 1} do capítulo.`);
+  const dir = videoNarrando({ roteiro: `# Capítulo\n\n${sentences.join(' ')}\n` });
+  narrarTudo(dir, [2, 2, 2]);
+  assert.deepEqual(montar(dir).out.trechos, [{ id: 1, inicio: 0, fim: 2 }, { id: 2, inicio: 2.5, fim: 4.5 }, { id: 3, inicio: 5, fim: 7 }]);
+});
+
+test('a pause only tops up the silence the voice already left at the join, so a stretch that ends in silence gets no more than the pause', () => {
+  const dir = videoNarrando();
+  narrarTudo(dir, [2, 3, 1]);
+  const tone = toneSamples(2, 300);
+  const withTail = new Int16Array(tone.length + 0.6 * 24000);
+  withTail.set(tone);
+  fs.writeFileSync(narracaoFile(dir, trechoName(1)), wavBytes(withTail, 24000));
+
+  const { trechos } = montar(dir).out;
+
+  // 0.6 s of the 0.9 s paragraph pause is already at the end of the first stretch.
+  assert.equal(trechos[1].inicio, 2.9);
+  assert.equal(trechos[0].fim, 2.6);
 });
 
 test('assembling refuses while a stretch is not narrated, naming it, and writes nothing', () => {
@@ -174,12 +200,12 @@ test('replacing one stretch before the lock changes only its part of the narrati
   narrar(dir, 2, 4, 700);
   const { out } = montar(dir);
 
-  assert.deepEqual(out.trechos, [{ id: 1, inicio: 0, fim: 2 }, { id: 2, inicio: 2, fim: 6 }, { id: 3, inicio: 6, fim: 7 }]);
+  assert.deepEqual(out.trechos, [{ id: 1, inicio: 0, fim: 2 }, { id: 2, inicio: 2.9, fim: 6.9 }, { id: 3, inicio: 8.2, fim: 9.2 }]);
   const after = audioOf(dir).samples;
-  assert.equal(after.length, 7 * 24000);
-  assert.deepEqual(after.slice(0, 2 * 24000), before.slice(0, 2 * 24000));
-  assert.deepEqual(after.slice(6 * 24000), before.slice(5 * 24000));
-  assert.notDeepEqual(after.slice(2 * 24000, 3 * 24000), before.slice(2 * 24000, 3 * 24000));
+  assert.equal(after.length - before.length, frames(1));
+  assert.deepEqual(after.slice(0, frames(2.85)), before.slice(0, frames(2.85)));
+  assert.deepEqual(after.slice(frames(6.95)), before.slice(frames(5.95)));
+  assert.notDeepEqual(after.slice(frames(3), frames(3.9)), before.slice(frames(3), frames(3.9)));
 });
 
 test('a narration is not current once a stretch is narrated again, until it is assembled again', () => {
@@ -299,7 +325,7 @@ test('a first alignment keeps the whole track\'s timings: a word heard just past
 test('after one stretch is narrated again, aligning has the speech model hear that stretch alone, and the others keep their words and move after it', needsShell, () => {
   const dir = narracaoMontada();
   const [first, , third] = heardByStretch();
-  assert.equal(alinhar(dir, heardWords()).pronto, true);
+  assert.equal(alinhar(dir, heardByStretch()).pronto, true);
 
   narrar(dir, 2, 3, 900);
   montar(dir);
@@ -311,17 +337,17 @@ test('after one stretch is narrated again, aligning has the speech model hear th
   const { palavras } = JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8'));
   assert.deepEqual(palavras.slice(17, 21), [
     { w: 'baía', s: 3.4, e: 3.55 },
-    { w: 'Plínio', s: 3.6, e: 3.75 },
-    { w: 'o', s: 3.9, e: 4.05 },
-    { w: 'Jovem', s: 4.2, e: 4.35 },
+    { w: 'Plínio', s: 4.5, e: 4.65 },
+    { w: 'o', s: 4.8, e: 4.95 },
+    { w: 'Jovem', s: 5.1, e: 5.25 },
   ]);
-  assert.deepEqual(palavras.slice(28, 30), [{ w: 'Ninguém', s: 6.6, e: 6.75 }, { w: 'soube', s: 6.8, e: 6.95 }]);
+  assert.deepEqual(palavras.slice(28, 30), [{ w: 'Ninguém', s: 8.8, e: 8.95 }, { w: 'soube', s: 9, e: 9.15 }]);
 });
 
 test('an alignment cut short after the speech model heard a stretch narrated again leaves no words for it, so the next alignment hears it again', needsShell, () => {
   const dir = narracaoMontada();
   const [first, , third] = heardByStretch();
-  alinhar(dir, heardWords());
+  alinhar(dir, heardByStretch());
   narrar(dir, 2, 3, 900);
   montar(dir);
   const heard = [first, heardWords(NARRATED_WORDS.slice(18, 28), 0.3), third];
@@ -334,13 +360,13 @@ test('an alignment cut short after the speech model heard a stretch narrated aga
   assert.deepEqual(speech.speechCalls(), ['trecho-002.wav']);
   assert.equal(out.pronto, true);
   const { palavras } = JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8'));
-  assert.deepEqual(palavras.slice(18, 20), [{ w: 'Plínio', s: 3.6, e: 3.75 }, { w: 'o', s: 3.9, e: 4.05 }]);
+  assert.deepEqual(palavras.slice(18, 20), [{ w: 'Plínio', s: 4.5, e: 4.65 }, { w: 'o', s: 4.8, e: 4.95 }]);
 });
 
 test('two stretches narrated again are heard in the same run of the speech model, and the stretch between them is not heard', needsShell, () => {
   const dir = narracaoMontada();
   const [, second] = heardByStretch();
-  alinhar(dir, heardWords());
+  alinhar(dir, heardByStretch());
 
   narrar(dir, 1, 4, 700);
   narrar(dir, 3, 2, 800);
@@ -451,7 +477,7 @@ test('the lock records the word timings as the Palavras-gatilho and moves the V�
   assert.equal(out.approved, true);
   assert.equal(out.status, 'Planejamento');
   assert.equal(out.gates, 1);
-  assert.equal(out.duracaoSeg, 6.8);
+  assert.equal(out.duracaoSeg, 9);
   assert.equal(out.palavras, 34);
   assert.equal(out.palavrasEstimadas, 1);
   assert.equal(out.palavrasArquivo, 'transcricao/palavras.json');
@@ -460,7 +486,7 @@ test('the lock records the word timings as the Palavras-gatilho and moves the V�
   assert.deepEqual(timings.slice(2, 5), [{ w: 'de', s: 0.4, e: 0.55 }, { w: '24', s: 0.55, e: 0.8, estimada: true }, { w: 'de', s: 0.8, e: 0.95 }]);
   const record = JSON.parse(fs.readFileSync(narracaoFile(dir, 'narracao.json'), 'utf8'));
   assert.equal(record.aprovadoEm, out.aprovadoEm);
-  assert.equal(record.duracaoSeg, 6.8);
+  assert.equal(record.duracaoSeg, 9);
   assert.deepEqual(record.voz, VOZ);
   assert.match(record.sha256, /^[0-9a-f]{64}$/);
   const video = run('estado', dir).out.projetos[0].videos[0];
