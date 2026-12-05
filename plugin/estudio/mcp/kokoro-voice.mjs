@@ -1,12 +1,11 @@
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { processorsOf } from '../scripts/lib/valores.mjs';
 import { chunkText } from './chunking.mjs';
+import { couldNotNarrate, notInstalled, runKeylessProgram } from './keyless-program.mjs';
 import { isWindows, pluginDataFolder } from './programs.mjs';
 import { Refusal } from './refusal.mjs';
-import { withoutKeys } from './services.mjs';
 import { decodeAudio, joinWithoutClicks, silence } from './wav.mjs';
 
 export const KOKORO_LABEL = 'The free voice';
@@ -23,8 +22,7 @@ const PHONEME_PAIRS = [
   ['ə^ʊ', 'Q'], ['s^s', 'S'], ['t^s', 'ʦ'], ['t^ʃ', 'ʧ'], ['ɔ^ɪ', 'Y'],
 ];
 
-const notInstalled = (what) => new Refusal('missing', `${what} is not installed yet. The Estúdio preparation installs it: run the installer's voz step (instalar.sh voz, or instalar.ps1 -Step voz) with the plugin data folder, then narrate again.`);
-const failed = () => new Refusal('unexpected', `${KOKORO_LABEL} could not make this narration. Run the installer's voz step again, and try once more.`);
+const failed = () => couldNotNarrate(KOKORO_LABEL);
 const nothingToSay = () => new Refusal('unexpected', `${KOKORO_LABEL} found nothing to say in this text.`);
 const tooManyPhonemes = () => new Refusal('invalid', `${KOKORO_LABEL} cannot say this text in one breath, even split as far as it goes. Narrate a shorter text, or split this line again.`);
 
@@ -54,33 +52,9 @@ function installation(environment, voice) {
   return files;
 }
 
-function run(program, args, input, {
-  environment, extraEnvironment = {}, timeoutMs, refusalOfExit = failed,
-}) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(program, args, {
-      env: { ...withoutKeys(environment), PYTHONUTF8: '1', ...extraEnvironment },
-      stdio: ['pipe', 'pipe', 'ignore'],
-    });
-    const parts = [];
-    const timer = setTimeout(() => {
-      child.kill('SIGKILL');
-      reject(new Refusal('unexpected', `${KOKORO_LABEL} took too long and was stopped. Try again, with a shorter text.`));
-    }, timeoutMs);
-    child.stdout.on('data', (part) => parts.push(part));
-    child.stdin.on('error', () => {});
-    child.once('error', () => {
-      clearTimeout(timer);
-      reject(failed());
-    });
-    child.once('close', (code) => {
-      clearTimeout(timer);
-      if (code === 0) resolve(Buffer.concat(parts));
-      else reject(refusalOfExit(code));
-    });
-    child.stdin.end(input);
-  });
-}
+const run = (program, args, input, { extraEnvironment = {}, ...options }) => runKeylessProgram(program, args, input, {
+  label: KOKORO_LABEL, ...options, extraEnvironment: { PYTHONUTF8: '1', ...extraEnvironment },
+});
 
 async function espeakFilesOf(files, options) {
   const answer = await run(files.python, [SYNTHESIZER, 'caminhos-do-espeak'], '', options);

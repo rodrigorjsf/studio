@@ -6,9 +6,9 @@ import { frequencyOf } from './tone.mjs';
 
 export { frequencyOf, newTemporaryFolder };
 
-export const OFFLINE_VOICE = 'pt_BR-cadu-medium';
-export const OFFLINE_SAMPLE_RATE = 22050;
-export const OFFLINE_TONE_HERTZ = 450;
+export const PIPER_VOICE = 'pt_BR-cadu-medium';
+export const PIPER_SAMPLE_RATE = 22050;
+export const PIPER_TONE_HERTZ = 450;
 
 const standInEngine = `#!${process.execPath}
 const fs = require('node:fs');
@@ -23,11 +23,11 @@ if (process.env.STAND_IN_FAILS) {
 const model = args[args.indexOf('-m') + 1];
 const rate = JSON.parse(fs.readFileSync(model + '.json', 'utf8')).audio.sample_rate;
 const samples = new Int16Array(rate * heard.length);
-for (let index = 0; index < samples.length; index += 1) samples[index] = Math.round(12000 * Math.sin((2 * Math.PI * ${OFFLINE_TONE_HERTZ} * index) / rate));
+for (let index = 0; index < samples.length; index += 1) samples[index] = Math.round(12000 * Math.sin((2 * Math.PI * ${PIPER_TONE_HERTZ} * index) / rate));
 process.stdout.write(Buffer.from(samples.buffer));
 `;
 
-export function installOfflineVoice({ engine = true, voice = OFFLINE_VOICE, sampleRate = OFFLINE_SAMPLE_RATE } = {}) {
+export function installPiperVoice({ engine = true, voice = PIPER_VOICE, sampleRate = PIPER_SAMPLE_RATE } = {}) {
   const data = newTemporaryFolder('estudio-dados-');
   if (engine) {
     const bin = path.join(data, 'runtime', 'python', 'bin');
