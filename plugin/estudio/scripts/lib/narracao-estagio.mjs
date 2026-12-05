@@ -31,12 +31,31 @@ function trechosOfLine(line) {
   return trechos;
 }
 
+// What ends before a stretch, so the narration pauses there as a reader would: another sentence
+// of the same paragraph, a new paragraph, or a new chapter (a heading line, which is not narrated).
+function stretchesWithBreaks(roteiroText) {
+  const stretches = [];
+  let afterHeading = false;
+  for (const line of roteiroText.split(/\r?\n/)) {
+    if (/^\s*#/.test(line)) afterHeading = true;
+    if (narratedLines(line).length === 0) continue;
+    trechosOfLine(line.trim()).forEach((texto, index) => {
+      let pausaAntes = 'frase';
+      if (index === 0) pausaAntes = afterHeading ? 'capitulo' : 'paragrafo';
+      stretches.push({ texto, pausaAntes: stretches.length === 0 ? null : pausaAntes });
+    });
+    afterHeading = false;
+  }
+  return stretches;
+}
+
 export function planOf(roteiroText) {
-  const texts = narratedLines(roteiroText).flatMap(trechosOfLine);
-  const digits = Math.max(MIN_ID_DIGITS, String(texts.length).length);
-  return texts.map((texto, index) => ({
+  const stretches = stretchesWithBreaks(roteiroText);
+  const digits = Math.max(MIN_ID_DIGITS, String(stretches.length).length);
+  return stretches.map(({ texto, pausaAntes }, index) => ({
     id: index + 1,
     texto,
+    pausaAntes,
     arquivo: `${NARRACAO}/trecho-${String(index + 1).padStart(digits, '0')}.wav`,
   }));
 }

@@ -357,3 +357,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/prices.mjs
 
 ## [2026-12-05] update | the local services server starts on the portable Node by path, not through sh (issue #74)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/.claude-plugin/plugin.json, plugin/estudio/scripts/verificar.sh, plugin/estudio/scripts/instalar.ps1, tests/mcp-server.test.mjs, tests/preparar.test.mjs, docs/adr/0009-api-keys-through-plugin-config-and-a-local-mcp-server.md.
+
+## [2026-12-05] update | the Narração breathes between stretches: a pause by sentence, paragraph or chapter at each join (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/narracao-estagio.mjs, plugin/estudio/scripts/lib/narracao.mjs, plugin/estudio/mcp/wav.mjs, plugin/estudio/skills/novo-video/SKILL.md, tests/narracao.test.mjs, tests/mcp-narrate-stretch.test.mjs, docs/developer-guide.md.
