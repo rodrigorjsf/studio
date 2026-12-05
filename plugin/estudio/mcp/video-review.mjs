@@ -30,6 +30,9 @@ const UPLOAD_TIMEOUT_MS = 900000;
 const REVIEW_TIMEOUT_MS = 300000;
 const PROCESSING_TIMEOUT_MS = 600000;
 const DEFAULT_POLL_INTERVAL_MS = 5000;
+const REVIEW_ATTEMPTS = 3;
+const DEFAULT_BUSY_WAIT_SECONDS = 30;
+const MAX_BUSY_WAIT_SECONDS = 120;
 const UPLOADED_FILE_NAME = /^files\/[A-Za-z0-9_-]+$/;
 const GEMINI_LABEL = SERVICES.gemini.label;
 const VIDEO_FILE_CHECK = 'that the video file is a valid MP4';
@@ -122,8 +125,12 @@ function currentPacote(request) {
 
 function geminiSession({ baseUrl, key, environment }) {
   const configuredPoll = Number(environment.ESTUDIO_POLL_INTERVAL_MS);
+  const configuredBusyWait = Number(environment.ESTUDIO_BUSY_WAIT_MS);
   return {
     pollMs: configuredPoll > 0 ? configuredPoll : DEFAULT_POLL_INTERVAL_MS,
+    busyWaitMs: (retryAfterSeconds) => (configuredBusyWait > 0
+      ? configuredBusyWait
+      : Math.min(retryAfterSeconds ?? DEFAULT_BUSY_WAIT_SECONDS, MAX_BUSY_WAIT_SECONDS) * 1000),
     url: (endpoint) => `${baseUrl}${endpoint}`,
     timeout: (fallbackMs) => requestTimeoutMs(environment, fallbackMs),
     call: ({
@@ -205,7 +212,7 @@ function opinionOf(payload) {
 }
 
 async function askForOpinion(gemini, { uri, brief }) {
-  const { payload } = await gemini.call({
+  const ask = () => gemini.call({
     url: gemini.url(INTERACTIONS_PATH),
     headers: { 'content-type': 'application/json', 'api-revision': API_REVISION },
     body: JSON.stringify({
@@ -215,7 +222,14 @@ async function askForOpinion(gemini, { uri, brief }) {
     }),
     timeoutMs: gemini.timeout(REVIEW_TIMEOUT_MS),
   });
-  return opinionOf(payload);
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return opinionOf((await ask()).payload);
+    } catch (error) {
+      if (!error.busy || attempt === REVIEW_ATTEMPTS) throw error;
+      await sleep(gemini.busyWaitMs(error.busy.retryAfterSeconds));
+    }
+  }
 }
 
 async function watchVideo(gemini, { renderFile, brief }) {

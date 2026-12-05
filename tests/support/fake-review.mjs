@@ -80,12 +80,24 @@ export function mp4Of(seconds, { timescale = 1000, movieAt = 'end' } = {}) {
   return movieAt === 'start' ? Buffer.concat([brand, movie, media]) : Buffer.concat([brand, media, movie]);
 }
 
+// The envelope the real Interactions API answered on 2026-12-05 (issue #75): a thought step first, then the model output.
 export const reviewAnswer = ({ verdict = 'approved', summary = 'The pacing holds and the music stays under the voice.', findings = [] } = {}) => ({
-  steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify({ verdict, summary, findings }) }] }],
+  id: 'fake-interaction-1',
+  object: 'interaction',
+  status: 'completed',
+  model: REVIEW_MODEL,
+  service_tier: 'standard',
+  usage: { total_input_tokens: 2921, total_output_tokens: 53, total_thought_tokens: 444 },
+  steps: [
+    { type: 'thought', signature: 'opaque-thought-signature' },
+    { type: 'model_output', content: [{ type: 'text', text: JSON.stringify({ verdict, summary, findings }) }] },
+  ],
 });
 
+const BUSY_ANSWER = { error: { message: `${REVIEW_MODEL} is currently experiencing high demand. Please try again later.`, code: 'service_unavailable' } };
+
 export function providerReviewing(goodKey, {
-  answer = reviewAnswer(), processingPolls = 0, finalState = 'ACTIVE', onInteraction = () => {},
+  answer = reviewAnswer(), processingPolls = 0, finalState = 'ACTIVE', onInteraction = () => {}, busyInteractions = 0, retryAfter = '30',
 } = {}) {
   const heard = {
     starts: [], uploads: [], polls: [], interactions: [], deletions: [],
@@ -114,8 +126,9 @@ export function providerReviewing(goodKey, {
       return send(200, { name: UPLOADED_FILE, state });
     }
     if (request.method === 'POST' && pathname === '/v1beta/interactions') {
-      heard.interactions.push({ headers: request.headers, body: JSON.parse(recorded.body) });
+      heard.interactions.push({ headers: request.headers, body: JSON.parse(recorded.body), at: Date.now() });
       onInteraction();
+      if (heard.interactions.length <= busyInteractions) return send(503, BUSY_ANSWER, retryAfter ? { 'retry-after': retryAfter } : {});
       return send(200, answer);
     }
     if (request.method === 'DELETE' && pathname === `/v1beta/${UPLOADED_FILE}`) {

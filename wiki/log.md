@@ -335,3 +335,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-04] update | aceleracao reads only the Estúdio's own Remotion, never a parent folder's (spec #79, owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/codificador.mjs, tests/aceleracao.test.mjs.
+
+## [2026-12-05] update | the Gemini review is priced from its real usage and asks again when Gemini is busy (issue #75)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/prices.mjs, plugin/estudio/mcp/video-review.mjs, plugin/estudio/mcp/provider-call.mjs, tests/mcp-review-video.test.mjs, tests/support/fake-review.mjs, issue #75.

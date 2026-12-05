@@ -2,6 +2,12 @@ import { Refusal } from './refusal.mjs';
 import { SERVICES } from './services.mjs';
 
 const REJECTED_STATUSES = new Set([400, 401, 403, 404, 422]);
+const BUSY_STATUS = 503;
+
+const retryAfterSecondsOf = (headers) => {
+  const seconds = Number(headers.get('retry-after'));
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+};
 
 const hostOf = (url) => {
   try {
@@ -33,7 +39,9 @@ export async function send({
   if (status === 429) {
     throw new Refusal('limited', `${label} is limiting requests or the quota is used up (HTTP ${status}). Wait a few minutes, or check the plan's quota.`);
   }
-  throw new Refusal('unexpected', `${label} answered with HTTP ${status}, so ${purpose} could not be made. Try again in a few minutes.`);
+  const refusal = new Refusal('unexpected', `${label} answered with HTTP ${status}, so ${purpose} could not be made. Try again in a few minutes.`);
+  if (status === BUSY_STATUS) refusal.busy = { retryAfterSeconds: retryAfterSecondsOf(response.headers) };
+  throw refusal;
 }
 
 export const post = async (request) => (await send({ ...request, method: 'POST' })).payload;
