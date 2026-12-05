@@ -16,7 +16,6 @@ export const KOKORO_PAUSE_SECONDS = 0.35;
 const VOICE = 'pm_alex';
 const MODEL_FILE = 'kokoro-v1.0.onnx';
 const SAMPLE_RATE = 24000;
-const MODEL_TOKENS = 510;
 const SYNTHESIZER = fileURLToPath(new URL('../scripts/sintetizar-kokoro.py', import.meta.url));
 const PHONEMIZER_ARGUMENTS = ['-l', 'pt-br', '--tie', '^', '--with-stress', '--preserve-punctuation', '--language-switch', 'remove-flags'];
 const PHONEME_PAIRS = [
@@ -27,6 +26,18 @@ const PHONEME_PAIRS = [
 const notInstalled = (what) => new Refusal('missing', `${what} is not installed yet. The Estúdio preparation installs it: run the installer's voz step (instalar.sh voz, or instalar.ps1 -Step voz) with the plugin data folder, then narrate again.`);
 const failed = () => new Refusal('unexpected', `${KOKORO_LABEL} could not make this narration. Run the installer's voz step again, and try once more.`);
 const nothingToSay = () => new Refusal('unexpected', `${KOKORO_LABEL} found nothing to say in this text.`);
+const tooManyPhonemes = () => new Refusal('invalid', `${KOKORO_LABEL} cannot say this text in one breath, even split as far as it goes. Narrate a shorter text, or split this line again.`);
+
+const EXIT_NOTHING_TO_SAY = 3;
+const EXIT_TOO_MANY_PHONEMES = 4;
+
+class TooManyPhonemes extends Error {}
+
+const runnerRefusalOfExit = (code) => {
+  if (code === EXIT_NOTHING_TO_SAY) return nothingToSay();
+  if (code === EXIT_TOO_MANY_PHONEMES) return new TooManyPhonemes();
+  return failed();
+};
 
 function installation(environment, voice) {
   if (voice !== VOICE) throw new Refusal('invalid', `${KOKORO_LABEL} has one voice: ${VOICE}.`);
@@ -43,7 +54,9 @@ function installation(environment, voice) {
   return files;
 }
 
-function run(program, args, input, { environment, extraEnvironment = {}, timeoutMs }) {
+function run(program, args, input, {
+  environment, extraEnvironment = {}, timeoutMs, refusalOfExit = failed,
+}) {
   return new Promise((resolve, reject) => {
     const child = spawn(program, args, {
       env: { ...withoutKeys(environment), PYTHONUTF8: '1', ...extraEnvironment },
@@ -63,7 +76,7 @@ function run(program, args, input, { environment, extraEnvironment = {}, timeout
     child.once('close', (code) => {
       clearTimeout(timer);
       if (code === 0) resolve(Buffer.concat(parts));
-      else reject(failed());
+      else reject(refusalOfExit(code));
     });
     child.stdin.end(input);
   });
@@ -98,34 +111,35 @@ async function phonemesOf(files, text, espeak, options) {
   return phonemes;
 }
 
-async function phonemeLinesOf(files, text, espeak, options) {
-  const phonemes = await phonemesOf(files, text, espeak, options);
-  if ([...phonemes].length <= MODEL_TOKENS) return [phonemes];
-  const halves = chunkText(text, { unit: 'characters', max: Math.ceil([...text].length / 2) });
-  if (halves.length < 2) return [phonemes];
-  const lines = [];
-  for (const half of halves) lines.push(...await phonemeLinesOf(files, half, espeak, options));
-  return lines;
-}
-
 async function speak(files, phonemes, options) {
   const audio = await run(
     files.python,
     [SYNTHESIZER, 'falar', '--modelo', files.model, '--vetor', files.vector, '--threads', String(processorsOf(options.environment))],
     phonemes,
-    options,
+    { ...options, refusalOfExit: runnerRefusalOfExit },
   );
   return decodeAudio(audio, SAMPLE_RATE).samples;
+}
+
+async function clipsOf(files, text, espeak, options) {
+  try {
+    return [await speak(files, await phonemesOf(files, text, espeak, options), options)];
+  } catch (error) {
+    if (!(error instanceof TooManyPhonemes)) throw error;
+  }
+  const halves = chunkText(text, { unit: 'characters', max: Math.ceil([...text].length / 2) });
+  if (halves.length < 2) throw tooManyPhonemes();
+  const clips = [];
+  for (const half of halves) {
+    if (clips.length > 0) clips.push(silence(KOKORO_PAUSE_SECONDS, SAMPLE_RATE));
+    clips.push(...await clipsOf(files, half, espeak, options));
+  }
+  return clips;
 }
 
 export async function synthesizeKokoro({ text, voice, environment, timeoutMs }) {
   const files = installation(environment, voice);
   const options = { environment, timeoutMs };
-  const lines = await phonemeLinesOf(files, text, await espeakFilesOf(files, options), options);
-  const clips = [];
-  for (const line of lines) {
-    if (clips.length > 0) clips.push(silence(KOKORO_PAUSE_SECONDS, SAMPLE_RATE));
-    clips.push(await speak(files, line, options));
-  }
+  const clips = await clipsOf(files, text, await espeakFilesOf(files, options), options);
   return { samples: joinWithoutClicks(clips, SAMPLE_RATE), sampleRate: SAMPLE_RATE };
 }

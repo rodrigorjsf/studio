@@ -10,7 +10,7 @@ import { BAKE_OFF_SCRIPT, wordErrorRate } from './support/bake-off-script.mjs';
 import { callTool, openSession, serverFile } from './support/mcp-session.mjs';
 import { readWavFile, scriptOf } from './support/fake-voices.mjs';
 import {
-  KOKORO_SAMPLE_RATE, KOKORO_TONE_HERTZ, KOKORO_VOICE, STAND_IN_ESPEAK_DATA, STAND_IN_ESPEAK_LIBRARY, installKokoroVoice,
+  KOKORO_MODEL_TOKENS, KOKORO_SAMPLE_RATE, KOKORO_TONE_HERTZ, KOKORO_VOICE, STAND_IN_ESPEAK_DATA, STAND_IN_ESPEAK_LIBRARY, installKokoroVoice,
 } from './support/kokoro-voice.mjs';
 import { PROJETO, VIDEO, pastaDoVideo, videoNarrando } from './support/narracao.mjs';
 import { cleanup, run } from './support/narrado.mjs';
@@ -18,7 +18,6 @@ import { newTemporaryFolder } from './support/temporary-folder.mjs';
 import { frequencyOf } from './support/tone.mjs';
 
 const CHUNK_CHARACTERS = 400;
-const MODEL_TOKENS = 510;
 const SPEECH_BUFFER_BYTES = 64 * 1024 * 1024;
 const PAUSE_SAMPLES = Math.round(0.35 * KOKORO_SAMPLE_RATE);
 const SHORT_SCRIPT = 'Olá, mundo.';
@@ -156,7 +155,7 @@ test('the phonemes reach the model with the 11 pairs mapped, and the brackets th
   assert.equal(run.heard, 'I W ʣ ʤ A O Q S ʦ ʧ Y xy zz (oi)');
 });
 
-test('a chunk whose phonemes pass the 510 the model takes is split at sentence ends and spoken in pieces, with no word dropped', async () => {
+test('a chunk whose phonemes the model runner refuses as too many is split at sentence ends and spoken in pieces, with no word dropped', async () => {
   const installation = installKokoroVoice();
   const script = scriptOf(6);
 
@@ -164,14 +163,14 @@ test('a chunk whose phonemes pass the 510 the model takes is split at sentence e
 
   const { path: audioFile, chunks } = narrationOf(result);
   const [whole, ...pieces] = installation.phonemizeRuns().map((run) => run.text);
-  const heard = installation.speechRuns().map((run) => [...run.heard].filter((_, index) => index % 2 === 0).join(''));
+  const heard = installation.spokenRuns().map((run) => [...run.heard].filter((_, index) => index % 2 === 0).join(''));
   assert.notEqual(result.isError, true);
   assert.equal(chunks, 1);
   assert.equal(whole, script);
+  assert.deepEqual(installation.speechRuns().map((run) => run.exitCode), [4, 0, 0]);
   assert.equal(pieces.length, 2);
   assert.equal(pieces.join(' '), script);
   assert.deepEqual(heard, pieces);
-  installation.speechRuns().forEach((run) => assert.ok([...run.heard].length <= MODEL_TOKENS, `${[...run.heard].length} phonemes`));
   const audio = readWavFile(fs.readFileSync(audioFile));
   assert.ok(Math.abs(audio.samples.length - (2 * KOKORO_SAMPLE_RATE + PAUSE_SAMPLES)) <= 4, `${audio.samples.length} samples`);
 });
@@ -272,6 +271,30 @@ test('a text the phonemizer finds nothing to say in is refused and nothing is wr
   assert.equal(result.isError, true);
   assert.equal(result.structuredContent.reason, 'unexpected');
   assert.equal(installation.speechRuns().length, 0);
+  assert.deepEqual(fs.readdirSync(folder), []);
+});
+
+test('a text the model runner finds no phoneme it knows in is refused as nothing to say, without sending her to the voz step', async () => {
+  const installation = installKokoroVoice();
+
+  const { result, folder } = await narrateFree(installation, {}, { STAND_IN_PYTHON_EXIT: '3' });
+
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /nothing to say/);
+  assert.doesNotMatch(result.content[0].text, /\bvoz\b/);
+  assert.deepEqual(fs.readdirSync(folder), []);
+});
+
+test('a text the model runner refuses as too many phonemes even one character at a time is refused, asking for a shorter text, without sending her to the voz step', async () => {
+  const installation = installKokoroVoice();
+
+  const { result, folder } = await narrateFree(installation, {}, { STAND_IN_PHONEMES: 'a'.repeat(KOKORO_MODEL_TOKENS + 1) });
+
+  assert.equal(result.isError, true);
+  assert.equal(result.structuredContent.reason, 'invalid');
+  assert.match(result.content[0].text, /shorter/);
+  assert.doesNotMatch(result.content[0].text, /\bvoz\b/);
+  assert.equal(installation.spokenRuns().length, 0);
   assert.deepEqual(fs.readdirSync(folder), []);
 });
 
@@ -408,8 +431,8 @@ function speakPhonemes(count) {
 }
 
 test('the installed model runner speaks 510 phonemes and refuses 511 instead of cutting the last one', needsRealVoice ?? {}, () => {
-  const atTheLimit = speakPhonemes(MODEL_TOKENS);
-  const overTheLimit = speakPhonemes(MODEL_TOKENS + 1);
+  const atTheLimit = speakPhonemes(KOKORO_MODEL_TOKENS);
+  const overTheLimit = speakPhonemes(KOKORO_MODEL_TOKENS + 1);
 
   assert.equal(atTheLimit.status, 0, atTheLimit.stderr.toString());
   assert.ok(atTheLimit.stdout.length > KOKORO_SAMPLE_RATE);

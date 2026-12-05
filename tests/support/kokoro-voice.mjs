@@ -5,6 +5,7 @@ import { newTemporaryFolder } from './temporary-folder.mjs';
 
 export const KOKORO_VOICE = 'pm_alex';
 export const KOKORO_SAMPLE_RATE = 24000;
+export const KOKORO_MODEL_TOKENS = 510;
 export const KOKORO_TONE_HERTZ = 450;
 export const KOKORO_TONE_AMPLITUDE = 12000;
 export const STAND_IN_ESPEAK_LIBRARY = 'library-found-by-the-python';
@@ -30,10 +31,12 @@ if (command === 'caminhos-do-espeak') {
   process.exit(0);
 }
 const heard = fs.readFileSync(0, 'utf8');
-record({ program: 'python', command, script, args, heard });
-if (process.env.STAND_IN_PYTHON_FAILS) {
-  process.stderr.write(process.env.STAND_IN_PYTHON_FAILS);
-  process.exit(1);
+const modelTokens = Number(process.env.STAND_IN_MODEL_TOKENS ?? ${KOKORO_MODEL_TOKENS});
+const exitCode = process.env.STAND_IN_PYTHON_FAILS ? 1 : Number(process.env.STAND_IN_PYTHON_EXIT ?? ([...heard].length > modelTokens ? 4 : 0));
+record({ program: 'python', command, script, args, heard, exitCode });
+if (exitCode !== 0) {
+  process.stderr.write(process.env.STAND_IN_PYTHON_FAILS ?? 'refused');
+  process.exit(exitCode);
 }
 const rate = ${KOKORO_SAMPLE_RATE};
 const samples = new Int16Array(rate);
@@ -79,6 +82,7 @@ export function installKokoroVoice({
     records,
     phonemizeRuns: () => runsOf('phonemize'),
     speechRuns: () => runsOf('python', 'falar'),
+    spokenRuns: () => runsOf('python', 'falar').filter((run) => run.exitCode === 0),
     pathRuns: () => runsOf('python', 'caminhos-do-espeak'),
     environment: { CLAUDE_PLUGIN_DATA: data, STAND_IN_LOG: log },
   };
