@@ -349,9 +349,9 @@ function InstallKokoroFiles {
 }
 
 function RemoveRetiredPiper {
-  $program = Test-Path -LiteralPath $RetiredPiperProgram
-  if (-not ($program -or (Test-Path -LiteralPath $RetiredPiperVoiceDir) -or (Test-Path -LiteralPath $RetiredPiperPartialDir))) { return }
-  if ($program) {
+  $hasRetiredProgram = Test-Path -LiteralPath $RetiredPiperProgram
+  if (-not ($hasRetiredProgram -or (Test-Path -LiteralPath $RetiredPiperVoiceDir) -or (Test-Path -LiteralPath $RetiredPiperPartialDir))) { return }
+  if ($hasRetiredProgram) {
     InstallUv
     KeepUvInDataFolder
     & $Uv pip uninstall --quiet --python $PortablePython $RetiredPiperPackage 2>&1 | Out-Null
