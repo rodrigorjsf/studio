@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { processorsOf } from '../scripts/lib/valores.mjs';
 import { chunkText } from './chunking.mjs';
 import { couldNotNarrate, notInstalled, runKeylessProgram } from './keyless-program.mjs';
-import { isWindows, pluginDataFolder } from './programs.mjs';
+import { pluginDataFolder, privatePythonProgram } from './programs.mjs';
 import { Refusal } from './refusal.mjs';
 import { decodeAudio, joinWithoutClicks, silence } from './wav.mjs';
 
@@ -41,8 +41,7 @@ function installation(environment, voice) {
   if (voice !== VOICE) throw new Refusal('invalid', `${KOKORO_LABEL} has one voice: ${VOICE}.`);
   const dataFolder = pluginDataFolder(environment);
   if (!dataFolder) throw notInstalled(KOKORO_LABEL);
-  const programs = path.join(dataFolder, 'runtime', 'python', isWindows() ? 'Scripts' : 'bin');
-  const program = (name) => path.join(programs, isWindows() ? `${name}.exe` : name);
+  const program = (name) => privatePythonProgram(dataFolder, name);
   const voiceFolder = path.join(dataFolder, 'modelos', 'voz', 'kokoro');
   const files = {
     python: program('python'), phonemizer: program('phonemize'), model: path.join(voiceFolder, MODEL_FILE), vector: path.join(voiceFolder, `${VOICE}.npy`),

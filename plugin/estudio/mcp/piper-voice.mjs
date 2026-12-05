@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { couldNotNarrate, notInstalled, runKeylessProgram } from './keyless-program.mjs';
-import { pluginDataFolder } from './programs.mjs';
+import { pluginDataFolder, privatePythonProgram } from './programs.mjs';
 import { Refusal } from './refusal.mjs';
 import { decodeAudio, resampled } from './wav.mjs';
 
@@ -17,8 +17,7 @@ function installation(environment, voice) {
   }
   const dataFolder = pluginDataFolder(environment);
   if (!dataFolder) throw notInstalled(PIPER_LABEL);
-  const windows = process.platform === 'win32';
-  const engine = path.join(dataFolder, 'runtime', 'python', windows ? 'Scripts' : 'bin', windows ? 'piper.exe' : 'piper');
+  const engine = privatePythonProgram(dataFolder, 'piper');
   const model = path.join(dataFolder, 'modelos', 'voz', voice, `${voice}.onnx`);
   if (!fs.existsSync(engine)) throw notInstalled(`${PIPER_LABEL} engine`);
   if (!fs.existsSync(model) || !fs.existsSync(`${model}.json`)) throw notInstalled(`${PIPER_LABEL} ${voice}`);
