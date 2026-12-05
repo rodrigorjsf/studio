@@ -347,3 +347,7 @@ Updated concepts/plugin-architecture.md, concepts/narration-tts.md; evidence: pl
 
 ## [2026-12-04] update | Piper leaves the plugin and ADR 0013 records the free voice (spec #93, ticket #100)
 Updated concepts/plugin-architecture.md, concepts/narration-tts.md, index.md; evidence: docs/adr/0013-free-offline-voice-is-kokoro-on-onnxruntime.md, plugin/estudio/scripts/instalar.sh, plugin/estudio/scripts/instalar.ps1, plugin/estudio/vendor.json, plugin/estudio/hosts.json, plugin/estudio/THIRD_PARTY.md, tests/preparar.test.mjs, tests/terceiros.test.mjs, tests/plugin-structure.test.mjs.
+
+## [2026-12-05] update | a Mac keeps Piper as its offline voice until Kokoro is run on one (spec #93, review round 1)
+
+No Mac run of the Kokoro voice was recorded, so as spec #93 asks, the Mac keeps Piper: the shell `voz` step installs and keeps it on Darwin, `narrate` speaks with `piper` there and `estado` does not flag it; Linux and Windows drop it. Pages: [narration-tts](concepts/narration-tts.md), [plugin-architecture](concepts/plugin-architecture.md); ADR 0013 amended.

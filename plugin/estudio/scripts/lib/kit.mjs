@@ -131,8 +131,9 @@ export function plataformasValidas(kit) {
 }
 
 const VISUAL_RECIPES = ['A', 'B', 'C'];
-export const SPEECH_PROVIDERS = ['google-tts', 'azure-speech', 'elevenlabs', 'gemini', 'kokoro'];
-export const RETIRED_SPEECH_PROVIDERS = ['piper'];
+export const MAC_KEEPS_PIPER = process.platform === 'darwin';
+export const SPEECH_PROVIDERS = ['google-tts', 'azure-speech', 'elevenlabs', 'gemini', 'kokoro', ...(MAC_KEEPS_PIPER ? ['piper'] : [])];
+export const RETIRED_SPEECH_PROVIDERS = MAC_KEEPS_PIPER ? [] : ['piper'];
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 
 const musicFolder = (v, ctx) => {

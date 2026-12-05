@@ -3,6 +3,7 @@ import { Refusal } from './refusal.mjs';
 const WAV_HEADER_BYTES = 44;
 const FADE_MILLISECONDS = 10;
 const BYTES_PER_SAMPLE = 2;
+const RESAMPLE_TAPS_PER_SIDE = 12;
 
 const unreadableAudio = () => new Refusal('unexpected', 'The provider answered with audio the studio cannot read.');
 
@@ -41,6 +42,39 @@ export function decodeAudio(buffer, rawSampleRate = null) {
   if (buffer.length >= 12 && buffer.toString('latin1', 0, 4) === 'RIFF') return decodeWav(buffer);
   if (rawSampleRate === null || buffer.length < BYTES_PER_SAMPLE) throw unreadableAudio();
   return { sampleRate: rawSampleRate, samples: samplesOf(buffer.subarray(0, buffer.length - (buffer.length % BYTES_PER_SAMPLE))) };
+}
+
+const greatestCommonDivisor = (a, b) => (b === 0 ? a : greatestCommonDivisor(b, a % b));
+const sinc = (x) => (x === 0 ? 1 : Math.sin(Math.PI * x) / (Math.PI * x));
+const lanczos = (x, taps) => (Math.abs(x) < taps ? sinc(x) * sinc(x / taps) : 0);
+
+function interpolationPhases(phaseCount) {
+  return Array.from({ length: phaseCount }, (_, phase) => {
+    const weights = Array.from({ length: 2 * RESAMPLE_TAPS_PER_SIDE }, (__, tap) => lanczos(tap - RESAMPLE_TAPS_PER_SIDE + 1 - phase / phaseCount, RESAMPLE_TAPS_PER_SIDE));
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    return Float64Array.from(weights, (weight) => weight / total);
+  });
+}
+
+export function resampled(samples, fromRate, toRate) {
+  if (toRate <= fromRate) return { samples, sampleRate: fromRate };
+  const divisor = greatestCommonDivisor(fromRate, toRate);
+  const step = fromRate / divisor;
+  const phaseCount = toRate / divisor;
+  const phases = interpolationPhases(phaseCount);
+  const converted = new Int16Array(Math.floor((samples.length * phaseCount) / step));
+  for (let index = 0; index < converted.length; index += 1) {
+    const position = index * step;
+    const first = Math.floor(position / phaseCount) - RESAMPLE_TAPS_PER_SIDE + 1;
+    const weights = phases[position % phaseCount];
+    let sum = 0;
+    for (let tap = 0; tap < weights.length; tap += 1) {
+      const source = first + tap;
+      if (source >= 0 && source < samples.length) sum += samples[source] * weights[tap];
+    }
+    converted[index] = Math.max(-32768, Math.min(32767, Math.round(sum)));
+  }
+  return { samples: converted, sampleRate: toRate };
 }
 
 const fadeLengthOf = (sampleRate, clipLength) => Math.min(Math.round((sampleRate * FADE_MILLISECONDS) / 1000), Math.floor(clipLength / 2));

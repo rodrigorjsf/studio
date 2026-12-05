@@ -56,6 +56,9 @@ PHONEMIZER_VERSION=3.6.0
 ESPEAKNG_LOADER_VERSION=0.2.4
 KOKORO_RUNTIME_MB=60
 KOKORO_FILES_MB=326
+PIPER_VERSION=1.8.0
+PIPER_ENGINE_MB=50
+PIPER_VOICE_MB=65
 VOSK_VERSION=0.3.44
 CUBLAS_VERSION=12.9.2.10
 CUDNN_VERSION=9.28.1.4
@@ -309,6 +312,10 @@ announce_voice_download() {
   megabytes=0
   [ -n "$(find_kokoro_runtime $KOKORO_REQUIREMENTS)" ] || megabytes=$((megabytes + KOKORO_RUNTIME_MB))
   [ -z "$(pending_files "$(kokoro_files "$MODEL_MANIFEST")" "$KOKORO_DIR")" ] || megabytes=$((megabytes + KOKORO_FILES_MB))
+  if [ "$SYSTEM" = Darwin ]; then
+    [ -n "$(find_piper)" ] || megabytes=$((megabytes + PIPER_ENGINE_MB))
+    [ -z "$(pending_files "$(piper_voice_files "$MODEL_MANIFEST")" "$PIPER_VOICE_DIR")" ] || megabytes=$((megabytes + PIPER_VOICE_MB))
+  fi
   if [ "$megabytes" -gt 0 ]; then echo "Voz offline: baixando cerca de $megabytes MB ao todo, uma única vez, pode levar alguns minutos…"; fi
 }
 
@@ -325,15 +332,27 @@ install_kokoro_files() {
     "Voz offline gratuita (Kokoro, a voz $KOKORO_VOICE_NAME, baixada uma só vez): baixando cerca de $KOKORO_FILES_MB MB…" "da voz offline gratuita"
 }
 
+install_piper() {
+  if [ -n "$(find_piper)" ]; then echo "Voz offline do Mac (Piper), o programa: já estava pronto."
+  else
+    echo "Voz offline do Mac (Piper), o programa: baixando cerca de $PIPER_ENGINE_MB MB…"
+    install_into_private_python "$PIPER_PACKAGE==$PIPER_VERSION" || fail "baixar o programa da voz offline do Mac"
+    [ -n "$(find_piper)" ] || fail "fazer o programa da voz offline do Mac funcionar"
+    echo "Voz offline do Mac (Piper), o programa: pronto."
+  fi
+  install_files "$(piper_voice_files "$MODEL_MANIFEST")" "$PIPER_VOICE_DIR" "$PIPER_PARTIAL_DIR" "Voz offline do Mac (Piper)" \
+    "Voz offline do Mac (Piper, a voz $PIPER_VOICE_NAME, baixada uma só vez): baixando cerca de $PIPER_VOICE_MB MB…" "da voz offline do Mac"
+}
+
 remove_retired_piper() {
-  [ -e "$RETIRED_PIPER_PROGRAM" ] || [ -e "$RETIRED_PIPER_VOICE_DIR" ] || [ -e "$RETIRED_PIPER_PARTIAL_DIR" ] || return 0
-  if [ -e "$RETIRED_PIPER_PROGRAM" ]; then
+  [ -e "$PIPER_PROGRAM" ] || [ -e "$PIPER_VOICE_DIR" ] || [ -e "$PIPER_PARTIAL_DIR" ] || return 0
+  if [ -e "$PIPER_PROGRAM" ]; then
     install_uv
     keep_uv_in_data_folder
-    "$UV" pip uninstall --quiet --python "$PORTABLE_PYTHON" "$RETIRED_PIPER_PACKAGE" || fail "remover a voz offline antiga"
+    "$UV" pip uninstall --quiet --python "$PORTABLE_PYTHON" "$PIPER_PACKAGE" || fail "remover a voz offline antiga"
   fi
-  rm -rf "$RETIRED_PIPER_VOICE_DIR"
-  forget_partial "$RETIRED_PIPER_PARTIAL_DIR"
+  rm -rf "$PIPER_VOICE_DIR"
+  forget_partial "$PIPER_PARTIAL_DIR"
   echo "Voz offline antiga (Piper): removida."
 }
 
@@ -341,7 +360,7 @@ install_voice() {
   announce_voice_download
   install_kokoro_runtime
   install_kokoro_files
-  remove_retired_piper
+  if [ "$SYSTEM" = Darwin ]; then install_piper; else remove_retired_piper; fi
 }
 
 install_remotion() {

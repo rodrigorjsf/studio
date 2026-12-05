@@ -170,8 +170,14 @@ test('the Grilling and the Kit edit skills name the key test, the narration, the
   assert.ok(edit.includes('escolher-voz'), 'the Kit edit skill never names escolher-voz');
 });
 
-test('the voice step offers the free voice at its measured quality, and no longer offers Piper as a candidate', () => {
-  const step = grillingStep("The channel's voice (Narrado only)");
+const MAC_FALLBACK = /On a Mac it downloads about 115 MB more[^\n]*?plainer offline voice\./;
+
+test('the voice step offers the free voice at its measured quality, and offers Piper only as the fallback of a Mac, which keeps it', () => {
+  const whole = grillingStep("The channel's voice (Narrado only)");
+  const [macFallback] = MAC_FALLBACK.exec(whole) ?? [''];
+  const step = whole.replace(macFallback, '');
+  assert.match(macFallback, /`piper`/);
+  assert.match(macFallback, /`pt_BR-cadu-medium`/);
 
   assert.match(step, /\| Free, offline \| `kokoro` \| `pm_alex`/);
   assert.match(step, /rated it 4 of 5, publishable/);

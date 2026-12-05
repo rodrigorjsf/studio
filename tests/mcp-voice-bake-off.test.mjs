@@ -205,7 +205,7 @@ test('the Grilling offers the free voice the Preparação installs, and the inst
 
   assert.ok(step.includes('`kokoro`'));
   assert.ok(step.includes(voice));
-  assert.ok(!step.includes('pt_BR-cadu-medium'));
+  assert.ok(!step.replace(/On a Mac it downloads about 115 MB more[^\n]*?plainer offline voice\./, '').includes('pt_BR-cadu-medium'));
   const usage = spawnSync('/bin/sh', [path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugin', 'estudio', 'scripts', 'instalar.sh'), 'sem-esse-passo', os.tmpdir()], { encoding: 'utf8' });
   assert.equal(usage.status, 2);
   assert.ok(usage.stderr.split('<')[1].split('>')[0].split('|').includes(named), `the installer's usage lists ${named}`);

@@ -1,7 +1,7 @@
 # Third-party material in the estudio plugin
 
 The plugin depends on no other plugin, marketplace or skill. It carries four pieces derived from
-third-party work, and it fetches the free offline voice with its runtime, a second listener and, only where an NVIDIA card is present, graphics-card libraries, none of which it carries, listed here with their upstream, the exact commit used, and the license terms.
+third-party work, and it fetches the free offline voice with its runtime, on a Mac the Piper voice with its engine, a second listener and, only where an NVIDIA card is present, graphics-card libraries, none of which it carries, listed here with their upstream, the exact commit used, and the license terms.
 The machine-readable list, with the sha256 of every verbatim file, is [vendor.json](vendor.json);
 the repository's tests fail if a verbatim file changes without a matching update there.
 
@@ -1111,3 +1111,17 @@ the library.  If this is what you want to do, use the GNU Lesser General
 Public License instead of this License.  But first, please read
 <https://www.gnu.org/licenses/why-not-lgpl.html>.
 ```
+
+## 8. Offline voice on a Mac: the Piper engine, fetched, and a CC0 voice, mirrored
+
+| | |
+|---|---|
+| Engine | `piper-tts` 1.8.0 from PyPI, https://github.com/OHF-Voice/piper1-gpl, license **GPL-3.0-or-later** (it embeds the eSpeak NG phonemizer, GPL-3.0) |
+| Voice | `pt_BR-cadu-medium` of https://huggingface.co/rhasspy/piper-voices (`pt/pt_BR/cadu/medium`), pinned at commit `03b8afc6a42ab34599a268d00c874e0024f4345c` |
+| Voice license | CC0 for its own recordings, https://github.com/OHF-Voice/voice-datasets; fine-tuned from the `rdh` base voice (Flemish speaker, CC0, trained from scratch). The Piper project lists the voice for commercial use and takes no position on whether weights are derivative works of their recordings |
+| Mirror | Release `voz-pt-br-cadu-03b8afc` of https://github.com/rodrigorjsf/studio |
+| In this plugin | nothing is bundled. On a Mac only, until the free voice of section 7 is proven there, the Preparação step `voz` installs the engine into the plugin data folder's private Python and downloads the three voice files from the Release, checking each sha256 recorded in `vendor.json` (source `local-voice`, mode `mirrored`). Linux and Windows no longer fetch it. |
+
+**The engine is not part of this package.** Its GPL code is fetched from PyPI onto the Criadora's own computer and run only as a separate process: the plugin starts the `piper` program, hands it the text on its standard input and reads raw audio from its standard output. No Piper code is imported, linked, copied or redistributed by the plugin, so the plugin keeps its own license. The audio the engine produces is the Criadora's.
+
+**The voice files are redistributed unmodified.** `pt_BR-cadu-medium.onnx`, `pt_BR-cadu-medium.onnx.json` and the voice's `MODEL_CARD` sit on the Release byte for byte, with the `MODEL_CARD` because the voices' own licensing page asks anyone who mirrors a voice to carry it: the `.onnx.json` holds no license or provenance. The `MODEL_CARD` names the dataset license (CC0) and the training base (`rdh`, CC0, trained from scratch). The mirror is no longer refreshed: the Release stays as it was published. CC0 asks for no attribution.

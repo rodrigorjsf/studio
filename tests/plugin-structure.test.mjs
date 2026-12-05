@@ -645,8 +645,19 @@ test('the host list holds every host the Preparação reaches, each backed by a 
   }
 });
 
-test('the host list names no Piper host or package, because the free voice no longer fetches them', () => {
-  assert.doesNotMatch(JSON.stringify(hostList), /piper|rhasspy|cadu/i);
+test('the host list holds every host the Piper voice a Mac keeps and its engine are fetched from, each backed by a measurement', () => {
+  const vendor = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'vendor.json'), 'utf8'));
+  const voice = vendor.sources.find((source) => source.id === 'local-voice');
+  const listed = new Map(hostList.hosts.map((entry) => [entry.host, entry]));
+  const engineHosts = ['pypi.org', 'files.pythonhosted.org'];
+  const releaseRedirectHost = 'release-assets.githubusercontent.com';
+
+  for (const host of new Set([...voice.files.map((file) => new URL(file.url).host), releaseRedirectHost, ...engineHosts])) {
+    assert.ok(listed.has(host), `the list lacks ${host}`);
+    assert.equal(listed.get(host).evidence, 'verified', host);
+  }
+  for (const host of engineHosts) assert.match(listed.get(host).observedIn, /piper-tts/, `${host} was observed while installing the engine`);
+  assert.ok(Object.keys(hostList.measured.captured).some((run) => run.includes('piper-tts')), 'a captured run installs the engine');
 });
 
 test('the host list holds every host the second listener and its package are fetched from, each backed by a measurement', () => {

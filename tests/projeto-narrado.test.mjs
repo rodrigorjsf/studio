@@ -5,8 +5,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   addVideo, answerBriefing, answerChannel, briefingOf, canalAprovado, canalNarrado, cleanup, cli, errorMessages, estudio,
-  KOKORO_KIT_VOICE, PIPER_KIT_VOICE, PIPER_VOICE_REPORTED, kitFile, projetoDir, readKit, repoRoot, run, writeKit,
+  KOKORO_KIT_VOICE, PIPER_KIT_VOICE, PIPER_VOICE_REPORTED, kitFile, projetoDir, readKit, repoRoot, run, runWithEnv, writeKit,
 } from './support/narrado.mjs';
+
+const onAMac = { NODE_OPTIONS: `--import ${JSON.stringify(path.join(repoRoot, 'tests', 'support', 'pretend-mac.mjs'))}` };
 
 after(cleanup);
 
@@ -386,6 +388,18 @@ test('estado reports the retired voice of a Kit that waits for approval too, and
   assert.equal(run('escolher-voz', dir, 'Minutos Finais', JSON.stringify({ provedor: 'kokoro', voz: 'pm_alex' })).out.chosen, true);
 
   assert.equal('vozAposentada' in run('estado', dir).out.projetos[0], false);
+});
+
+test('on a Mac, which keeps Piper until the free voice is proven there, estado reports no retired voice for a Kit with piper, and escolher-voz accepts piper', () => {
+  const dir = canalNarrado();
+  nameVoice(dir, PIPER_KIT_VOICE);
+
+  const state = runWithEnv(onAMac, 'estado', dir).out;
+
+  assert.deepEqual(state.errors, []);
+  assert.equal('vozAposentada' in state.projetos[0], false);
+  assert.equal(runWithEnv(onAMac, 'escolher-voz', dir, 'Minutos Finais', JSON.stringify({ provedor: 'piper', voz: 'pt_BR-cadu-medium' })).out.chosen, true);
+  assert.notEqual(run('escolher-voz', dir, 'Minutos Finais', JSON.stringify({ provedor: 'piper', voz: 'pt_BR-cadu-medium' })).out.chosen, true);
 });
 
 test('the Grilling skill lists one topic per section of the Narrado briefing, in the same order', () => {

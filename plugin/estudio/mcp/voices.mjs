@@ -1,10 +1,12 @@
 import { post as callProvider } from './provider-call.mjs';
 import { INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
 import { KOKORO_CHUNK_LIMIT, KOKORO_LABEL, KOKORO_PAUSE_SECONDS, synthesizeKokoro } from './kokoro-voice.mjs';
+import { OFFLINE_LABEL, synthesizeOffline } from './offline-voice.mjs';
 import { writeNumbersInWords } from '../scripts/lib/numeros-por-extenso.mjs';
 import { Refusal } from './refusal.mjs';
 import { SERVICES } from './services.mjs';
 import { decodeAudio } from './wav.mjs';
+import { MAC_KEEPS_PIPER } from '../scripts/lib/kit.mjs';
 
 const SAMPLE_RATE = 24000;
 const LOCALE = /^[a-z]{2,3}-[A-Z]{2}/;
@@ -115,6 +117,14 @@ export const VOICES = {
     prepareText: writeNumbersInWords,
     synthesize: synthesizeKokoro,
   },
+  ...(MAC_KEEPS_PIPER ? {
+    piper: {
+      keyless: true,
+      label: OFFLINE_LABEL,
+      limit: { unit: 'characters', max: 2500 },
+      synthesize: synthesizeOffline,
+    },
+  } : {}),
 };
 
 export const labelOf = (provider) => VOICES[provider].label ?? SERVICES[provider].label;

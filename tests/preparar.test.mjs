@@ -726,14 +726,16 @@ function voiceFixture(root, { wrongSha = [] } = {}) {
     return { name, sha256: wrongSha.includes(name) ? sha256('something else') : sha256(content), url: pathToFileURL(path.join(upstream, name)).href };
   });
   const kokoroFiles = mirrored(KOKORO_FILES);
+  const piperFiles = mirrored(RETIRED_PIPER_VOICE_FILES);
   const manifest = path.join(root, 'manifesto-voz.json');
   fs.writeFileSync(manifest, JSON.stringify({
     sources: [
       { id: 'kokoro-voice', mode: 'mirrored', files: kokoroFiles },
+      { id: 'local-voice', mode: 'mirrored', files: piperFiles },
       { id: 'speech-model', mode: 'mirrored', files: model.files },
     ],
   }, null, 2));
-  return { manifest, upstream, kokoroFiles, model };
+  return { manifest, upstream, kokoroFiles, piperFiles, model };
 }
 
 const PYTHON_THAT_TRACKS_VOICE_PACKAGES = `here=$(dirname "$0")
@@ -794,7 +796,8 @@ case "$1" in
         *) printf resolved > "$bin/installed/$argument" ;;
       esac
     done
-    case "$*" in *phonemizer*) printf '#!/bin/sh\\nexit 0\\n' > "$bin/phonemize"; chmod +x "$bin/phonemize" ;; esac ;;
+    case "$*" in *phonemizer*) printf '#!/bin/sh\\nexit 0\\n' > "$bin/phonemize"; chmod +x "$bin/phonemize" ;; esac
+    case "$*" in *piper-tts==*) printf '#!/bin/sh\\nexit 0\\n' > "$bin/piper"; chmod +x "$bin/piper" ;; esac ;;
 esac`);
   return () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []);
 }
@@ -883,6 +886,49 @@ test('on a Mac the voz step pins onnxruntime to 1.23.2, the newest version with 
 
   assert.equal(r.code, 0, r.out + r.err);
   assert.match(kokoroInstallOf(m.uvCalls()), / onnxruntime==1\.23\.2 numpy phonemizer==3\.6\.0 espeakng-loader==\d+\.\d+\.\d+$/);
+});
+
+function onAMac(m) {
+  const realUname = fs.realpathSync(path.join(m.bin, 'uname'));
+  fs.rmSync(path.join(m.bin, 'uname'));
+  stub(path.join(m.bin, 'uname'), `case "$1" in -s) echo Darwin ;; *) exec "${realUname}" "$@" ;; esac`);
+  return m;
+}
+
+test('on a Mac, which keeps Piper until the free voice is proven there, the voz step installs Piper beside Kokoro, and a re-run keeps both and downloads nothing', () => {
+  const m = onAMac(voiceMachine());
+
+  const first = m.install();
+
+  assert.equal(first.code, 0, first.out + first.err);
+  assert.deepEqual(callsOnPiper(m.uvCalls()).map((call) => call.split(' ').at(-1)), ['piper-tts==1.8.0']);
+  assert.ok(fs.existsSync(path.join(m.data, 'runtime', 'python', 'bin', 'piper')));
+  assert.deepEqual(listFiles(path.join(m.data, ...RETIRED_PIPER_VOICE_FOLDER)), [...RETIRED_PIPER_VOICE_FILES].sort());
+  assert.deepEqual(listFiles(path.join(m.data, ...KOKORO_FOLDER)), [...KOKORO_FILES].sort());
+  assert.doesNotMatch(first.out, /removida/);
+  const [announced] = megabytesIn(first.out.split('\n').find((line) => line.includes('ao todo')));
+  assert.equal(announced, megabytesIn(first.out.slice(first.out.indexOf('ao todo'))).reduce((sum, megabytes) => sum + megabytes, 0));
+
+  const callsBefore = m.uvCalls().length;
+  const filesBefore = listFiles(m.data);
+  const again = m.install();
+  assert.equal(again.code, 0, again.out + again.err);
+  assert.doesNotMatch(again.out, /baixando|removida/);
+  assert.equal(m.uvCalls().length, callsBefore);
+  assert.deepEqual(listFiles(m.data), filesBefore);
+});
+
+test('on a Mac a Piper an earlier Preparação left stays where it is', () => {
+  const m = onAMac(voiceMachine());
+  assert.equal(m.install().code, 0);
+  const voice = listFiles(path.join(m.data, ...RETIRED_PIPER_VOICE_FOLDER));
+
+  const r = m.install();
+
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.doesNotMatch(r.out, /removida/);
+  assert.ok(fs.existsSync(path.join(m.data, 'runtime', 'python', 'bin', 'piper')));
+  assert.deepEqual(listFiles(path.join(m.data, ...RETIRED_PIPER_VOICE_FOLDER)), voice);
 });
 
 test('an onnxruntime that an older Piper install left at another version is replaced by the pinned one, and nothing else is fetched again', () => {

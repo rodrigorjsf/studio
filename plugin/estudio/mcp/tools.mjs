@@ -4,6 +4,7 @@ import { MAX_VARIANTS, THUMBNAIL_ASPECT_RATIO, THUMBNAIL_SIZE, generateThumbnail
 import { PRICE_DATE, imageCost, reviewListPrices } from './prices.mjs';
 import { SERVICES, testKey } from './services.mjs';
 import { VOICES } from './voices.mjs';
+import { MAC_KEEPS_PIPER } from '../scripts/lib/kit.mjs';
 import { AGY_MODEL } from './antigravity.mjs';
 import { AGY_FAILURES, REVIEW_MODEL, reviewVideo } from './video-review.mjs';
 
@@ -49,7 +50,7 @@ export const tools = [
   },
   {
     name: 'narrate',
-    description: 'Narrates a text with one provider and voice and writes one audio file into the Vídeo folder, replacing a file of the same name. A long text is split at sentence boundaries within the provider\'s limits and joined with no gap or click. The provider kokoro (voice pm_alex) is the offline voice: it needs no key and no network, only the voice the voz step of the installer installs, and it costs nothing. Kokoro joins the chunks it cuts at sentence ends with 0.35 s of silence, and first writes every number of the text in pt-BR words (years, thousands, decimals, money, percentages, dates, times, ordinals, and Roman numerals after século), so pass the text word for word; a number it cannot read with confidence stays in digits and is listed in numbersLeftAsDigits in the answer. The other providers receive the text unchanged. Returns the file path, its duration and the cost. The answer never contains a key.',
+    description: `Narrates a text with one provider and voice and writes one audio file into the Vídeo folder, replacing a file of the same name. A long text is split at sentence boundaries within the provider\'s limits and joined with no gap or click. The provider kokoro (voice pm_alex) is the offline voice: it needs no key and no network, only the voice the voz step of the installer installs, and it costs nothing. Kokoro joins the chunks it cuts at sentence ends with 0.35 s of silence, and first writes every number of the text in pt-BR words (years, thousands, decimals, money, percentages, dates, times, ordinals, and Roman numerals after século), so pass the text word for word; a number it cannot read with confidence stays in digits and is listed in numbersLeftAsDigits in the answer. ${MAC_KEEPS_PIPER ? 'On a Mac, where the free voice is not proven yet, the earlier offline provider piper (voice pt_BR-cadu-medium) is kept beside it, keyless and free too. ' : ''}The other providers receive the text unchanged. Returns the file path, its duration and the cost. The answer never contains a key.`,
     inputSchema: {
       type: 'object',
       properties: {

@@ -75,11 +75,53 @@ test('the third-party notice carries the model\'s MIT attribution', () => {
   assert.match(section, /Permission is hereby granted, free of charge/, 'carries the MIT license text');
 });
 
-test('the package ships and lists nothing of Piper: no vendor source, no installer file list, and a notice without its section, whose sections count on from 1', () => {
-  assert.equal(manifest.sources.some((source) => source.id === 'local-voice'), false);
-  assert.doesNotMatch(fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8'), /piper|rhasspy|cadu/i);
+const PIPER_VOICE_FILES = ['pt_BR-cadu-medium.onnx', 'pt_BR-cadu-medium.onnx.json', 'MODEL_CARD'];
+const piperVoice = manifest.sources.find((s) => s.id === 'local-voice');
+
+test('the local-voice source, the Piper voice a Mac keeps until the free voice is proven there, is a pinned mirror: upstream, commit, CC0 licence and its checksummed Release files with the MODEL_CARD', () => {
+  assert.ok(piperVoice, 'vendor.json has a local-voice source');
+  assert.equal(piperVoice.mode, 'mirrored');
+  assert.equal(piperVoice.owner, 'rhasspy');
+  assert.equal(piperVoice.repo, 'piper-voices');
+  assert.equal(piperVoice.voice, 'pt_BR-cadu-medium');
+  assert.equal(piperVoice.license, 'CC0-1.0');
+  assert.match(piperVoice.sha, /^[0-9a-f]{40}$/);
+  assert.deepEqual(piperVoice.files.map((f) => f.name).sort(), [...PIPER_VOICE_FILES].sort());
+  for (const file of piperVoice.files) {
+    assert.match(file.sha256, /^[0-9a-f]{64}$/, `${file.name}: sha256`);
+    assert.ok(file.url.startsWith(`https://github.com/rodrigorjsf/studio/releases/download/${piperVoice.mirror.releaseTag}/`), `${file.name}: Release URL`);
+    assert.ok(file.url.endsWith(`/${file.name}`), `${file.name}: the URL names the file`);
+  }
+});
+
+test('the local-voice source keeps the shape the POSIX installer parses, between the kokoro-voice and local-listener sources', () => {
+  const ids = manifest.sources.map((s) => s.id);
+  assert.ok(ids.indexOf('kokoro-voice') < ids.indexOf('local-voice') && ids.indexOf('local-voice') < ids.indexOf('local-listener'));
+  const text = fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8').replace(/\r\n/g, '\n');
+  const section = text.slice(text.indexOf('"id": "local-voice"'), text.indexOf('"id": "local-listener"'));
+  const objects = section.match(/\{[^{}]*"name"[^{}]*\}/g) ?? [];
+  assert.equal(objects.length, PIPER_VOICE_FILES.length);
+  for (const object of objects) assert.match(object, /"name": "[\w.-]+",\s*"sha256": "[0-9a-f]{64}",\s*"url": "[^"]+"/);
+});
+
+test('only the shell installer, the one a Mac runs, installs the Piper voice the manifest names; the Windows installer lists none of it', () => {
+  assert.match(fs.readFileSync(path.join(pluginRoot, 'scripts', 'lib', 'ferramentas.sh'), 'utf8'), new RegExp(`^PIPER_VOICE_NAME=${piperVoice.voice}\\s*$`, 'm'));
+  const windows = fs.readFileSync(path.join(pluginRoot, 'scripts', 'lib', 'ferramentas.ps1'), 'utf8') + fs.readFileSync(path.join(pluginRoot, 'scripts', 'instalar.ps1'), 'utf8');
+  assert.doesNotMatch(windows, /SourceFiles 'local-voice'|piper-tts==/);
+});
+
+test('the third-party notice records Piper as kept on a Mac only: the engine as fetched GPL code run apart, the voice as CC0 with its MODEL_CARD, and its sections count on from 1', () => {
   const notice = fs.readFileSync(path.join(pluginRoot, 'THIRD_PARTY.md'), 'utf8');
-  assert.doesNotMatch(notice, /piper|rhasspy|cadu|espelhar-voz/i);
+  const section = notice.slice(notice.indexOf('## 8. Offline voice on a Mac'));
+  assert.match(section, /piper-tts/);
+  assert.match(section, /GPL-3\.0-or-later/);
+  assert.match(section, /separate process/);
+  assert.match(section, /nothing is bundled/i);
+  assert.match(section, /CC0/);
+  assert.match(section, /MODEL_CARD/);
+  assert.match(section, /Mac/);
+  assert.ok(section.includes(piperVoice.sha), 'names the pinned commit');
+  assert.doesNotMatch(notice, /espelhar-voz/);
   const sections = [...notice.matchAll(/^## (\d+)\. /gm)].map((match) => Number(match[1]));
   assert.deepEqual(sections, sections.map((_, index) => index + 1));
 });
@@ -108,11 +150,11 @@ test('the kokoro-voice model has the sha256 the bake-off\'s ONNX research note r
   assert.equal(kokoro.files.find((f) => f.name === 'kokoro-v1.0.onnx').sha256, recorded);
 });
 
-test('the kokoro-voice source keeps the shape the POSIX installer parses, before the second listener', () => {
+test('the kokoro-voice source keeps the shape the POSIX installer parses, before the Piper voice a Mac keeps', () => {
   const ids = manifest.sources.map((s) => s.id);
-  assert.ok(ids.indexOf('kokoro-voice') < ids.indexOf('local-listener'));
+  assert.ok(ids.indexOf('kokoro-voice') < ids.indexOf('local-voice'));
   const text = fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8').replace(/\r\n/g, '\n');
-  const section = text.slice(text.indexOf('"id": "kokoro-voice"'), text.indexOf('"id": "local-listener"'));
+  const section = text.slice(text.indexOf('"id": "kokoro-voice"'), text.indexOf('"id": "local-voice"'));
   const objects = section.match(/\{[^{}]*"name"[^{}]*\}/g) ?? [];
   assert.equal(objects.length, KOKORO_FILES.length);
   for (const object of objects) assert.match(object, /"name": "[\w.-]+",\s*"sha256": "[0-9a-f]{64}",\s*"url": "[^"\s]+"/);
