@@ -696,17 +696,17 @@ test('when the CUDA libraries cannot be installed the python step still succeeds
 });
 
 const vendorSources = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8')).sources;
-const RETIRED_PIPER_VOICE_FILES = ['pt_BR-cadu-medium.onnx', 'pt_BR-cadu-medium.onnx.json', 'MODEL_CARD'];
-const RETIRED_PIPER_VOICE_FOLDER = ['modelos', 'voz', 'pt_BR-cadu-medium'];
+const PIPER_VOICE_FILES = ['pt_BR-cadu-medium.onnx', 'pt_BR-cadu-medium.onnx.json', 'MODEL_CARD'];
+const PIPER_VOICE_FOLDER = ['modelos', 'voz', 'pt_BR-cadu-medium'];
 const RETIRED_PIPER_PARTIAL_FOLDER = ['partial', 'local-voice'];
 
 function writeRetiredPiperVoice(data) {
-  const voice = path.join(data, ...RETIRED_PIPER_VOICE_FOLDER);
+  const voice = path.join(data, ...PIPER_VOICE_FOLDER);
   fs.mkdirSync(voice, { recursive: true });
-  for (const name of RETIRED_PIPER_VOICE_FILES) fs.writeFileSync(path.join(voice, name), `piper bytes of ${name}\n`);
+  for (const name of PIPER_VOICE_FILES) fs.writeFileSync(path.join(voice, name), `piper bytes of ${name}\n`);
   const partial = path.join(data, ...RETIRED_PIPER_PARTIAL_FOLDER);
   fs.mkdirSync(partial, { recursive: true });
-  fs.writeFileSync(path.join(partial, RETIRED_PIPER_VOICE_FILES[0]), 'cut halfway');
+  fs.writeFileSync(path.join(partial, PIPER_VOICE_FILES[0]), 'cut halfway');
   return { voice, partial };
 }
 
@@ -726,7 +726,7 @@ function voiceFixture(root, { wrongSha = [] } = {}) {
     return { name, sha256: wrongSha.includes(name) ? sha256('something else') : sha256(content), url: pathToFileURL(path.join(upstream, name)).href };
   });
   const kokoroFiles = mirrored(KOKORO_FILES);
-  const piperFiles = mirrored(RETIRED_PIPER_VOICE_FILES);
+  const piperFiles = mirrored(PIPER_VOICE_FILES);
   const manifest = path.join(root, 'manifesto-voz.json');
   fs.writeFileSync(manifest, JSON.stringify({
     sources: [
@@ -903,7 +903,7 @@ test('on a Mac, which keeps Piper until the free voice is proven there, the voz 
   assert.equal(first.code, 0, first.out + first.err);
   assert.deepEqual(callsOnPiper(m.uvCalls()).map((call) => call.split(' ').at(-1)), ['piper-tts==1.8.0']);
   assert.ok(fs.existsSync(path.join(m.data, 'runtime', 'python', 'bin', 'piper')));
-  assert.deepEqual(listFiles(path.join(m.data, ...RETIRED_PIPER_VOICE_FOLDER)), [...RETIRED_PIPER_VOICE_FILES].sort());
+  assert.deepEqual(listFiles(path.join(m.data, ...PIPER_VOICE_FOLDER)), [...PIPER_VOICE_FILES].sort());
   assert.deepEqual(listFiles(path.join(m.data, ...KOKORO_FOLDER)), [...KOKORO_FILES].sort());
   assert.doesNotMatch(first.out, /removida/);
   const [announced] = megabytesIn(first.out.split('\n').find((line) => line.includes('ao todo')));
@@ -921,14 +921,14 @@ test('on a Mac, which keeps Piper until the free voice is proven there, the voz 
 test('on a Mac a Piper an earlier Preparação left stays where it is', () => {
   const m = onAMac(voiceMachine());
   assert.equal(m.install().code, 0);
-  const voice = listFiles(path.join(m.data, ...RETIRED_PIPER_VOICE_FOLDER));
+  const voice = listFiles(path.join(m.data, ...PIPER_VOICE_FOLDER));
 
   const r = m.install();
 
   assert.equal(r.code, 0, r.out + r.err);
   assert.doesNotMatch(r.out, /removida/);
   assert.ok(fs.existsSync(path.join(m.data, 'runtime', 'python', 'bin', 'piper')));
-  assert.deepEqual(listFiles(path.join(m.data, ...RETIRED_PIPER_VOICE_FOLDER)), voice);
+  assert.deepEqual(listFiles(path.join(m.data, ...PIPER_VOICE_FOLDER)), voice);
 });
 
 test('an onnxruntime that an older Piper install left at another version is replaced by the pinned one, and nothing else is fetched again', () => {
@@ -959,7 +959,7 @@ test('the modelo step downloads only the speech model and the voz step only the 
   assert.equal(voice.code, 0, voice.out + voice.err);
   assert.deepEqual(listFiles(path.join(m.data, 'modelos', 'large-v3-turbo')), [...MODEL_FILES].sort());
   assert.deepEqual(listFiles(path.join(m.data, ...KOKORO_FOLDER)), [...KOKORO_FILES].sort());
-  assert.equal(fs.existsSync(path.join(m.data, ...RETIRED_PIPER_VOICE_FOLDER)), false);
+  assert.equal(fs.existsSync(path.join(m.data, ...PIPER_VOICE_FOLDER)), false);
 });
 
 for (const [what, wrongName] of [
