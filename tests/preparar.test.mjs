@@ -699,6 +699,17 @@ const vendorSources = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'vendor.j
 const RETIRED_PIPER_VOICE_FILES = ['pt_BR-cadu-medium.onnx', 'pt_BR-cadu-medium.onnx.json', 'MODEL_CARD'];
 const RETIRED_PIPER_VOICE_FOLDER = ['modelos', 'voz', 'pt_BR-cadu-medium'];
 const RETIRED_PIPER_PARTIAL_FOLDER = ['partial', 'local-voice'];
+
+function writeRetiredPiperVoice(data) {
+  const voice = path.join(data, ...RETIRED_PIPER_VOICE_FOLDER);
+  fs.mkdirSync(voice, { recursive: true });
+  for (const name of RETIRED_PIPER_VOICE_FILES) fs.writeFileSync(path.join(voice, name), `piper bytes of ${name}\n`);
+  const partial = path.join(data, ...RETIRED_PIPER_PARTIAL_FOLDER);
+  fs.mkdirSync(partial, { recursive: true });
+  fs.writeFileSync(path.join(partial, RETIRED_PIPER_VOICE_FILES[0]), 'cut halfway');
+  return { voice, partial };
+}
+
 const KOKORO_FILES = vendorSources.find((source) => source.id === 'kokoro-voice').files.map((file) => file.name);
 const KOKORO_MODEL = 'kokoro-v1.0.onnx';
 const KOKORO_VECTOR = 'pm_alex.npy';
@@ -942,13 +953,7 @@ function piperLeftByAnEarlierPreparacao(data) {
   stub(path.join(bin, 'piper'), 'exit 0');
   fs.mkdirSync(path.join(bin, 'installed'), { recursive: true });
   fs.writeFileSync(path.join(bin, 'installed', 'piper-tts'), '1.8.0');
-  const voice = path.join(data, ...RETIRED_PIPER_VOICE_FOLDER);
-  fs.mkdirSync(voice, { recursive: true });
-  for (const name of RETIRED_PIPER_VOICE_FILES) fs.writeFileSync(path.join(voice, name), `piper bytes of ${name}\n`);
-  const partial = path.join(data, ...RETIRED_PIPER_PARTIAL_FOLDER);
-  fs.mkdirSync(partial, { recursive: true });
-  fs.writeFileSync(path.join(partial, RETIRED_PIPER_VOICE_FILES[0]), 'cut halfway');
-  return { program: path.join(bin, 'piper'), package: path.join(bin, 'installed', 'piper-tts'), voice, partial };
+  return { program: path.join(bin, 'piper'), package: path.join(bin, 'installed', 'piper-tts'), ...writeRetiredPiperVoice(data) };
 }
 
 test('a re-run of the voz step on a data folder holding Piper removes its program, its voice and its download cut halfway, keeps the Kokoro voice, and the run after that changes nothing', () => {
@@ -1676,12 +1681,7 @@ test('on Windows the voz step fills the Kokoro folder from local fixtures, tells
   const attribExe = ps('"$env:SystemRoot\\System32\\attrib.exe"').stdout.trim();
   for (const program of ['python.exe', 'piper.exe', 'phonemize.exe']) fs.copyFileSync(toWsl(attribExe), path.join(scripts, program));
   fs.copyFileSync(toWsl(attribExe), path.join(data, 'runtime', 'uv', 'uv.exe'));
-  const piperVoiceFolder = path.join(data, ...RETIRED_PIPER_VOICE_FOLDER);
-  const piperPartialFolder = path.join(data, ...RETIRED_PIPER_PARTIAL_FOLDER);
-  fs.mkdirSync(piperVoiceFolder, { recursive: true });
-  for (const name of RETIRED_PIPER_VOICE_FILES) fs.writeFileSync(path.join(piperVoiceFolder, name), `piper bytes of ${name}\n`);
-  fs.mkdirSync(piperPartialFolder, { recursive: true });
-  fs.writeFileSync(path.join(piperPartialFolder, RETIRED_PIPER_VOICE_FILES[0]), 'cut halfway');
+  const piperVoiceFolder = writeRetiredPiperVoice(data).voice;
   const script = (name) => toWin(path.join(pluginRoot, 'scripts', name));
   const install = () => ps(`$env:ESTUDIO_MODEL_MANIFEST = '${toWin(manifestPath)}'; powershell -NoProfile -ExecutionPolicy Bypass -File '${script('instalar.ps1')}' -Step voz -DataDir '${toWin(data)}'; exit $LASTEXITCODE`);
   const kokoroFolder = path.join(data, ...KOKORO_FOLDER);
