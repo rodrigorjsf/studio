@@ -644,7 +644,7 @@ test('the host list holds every host the Preparação reaches, each backed by a 
   }
 });
 
-test('the host list holds every host the offline voice and its engine are fetched from, each backed by a measurement', () => {
+test('the host list holds every host the Piper voice a Mac keeps and its engine are fetched from, each backed by a measurement', () => {
   const vendor = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'vendor.json'), 'utf8'));
   const voice = vendor.sources.find((source) => source.id === 'local-voice');
   const listed = new Map(hostList.hosts.map((entry) => [entry.host, entry]));
@@ -672,6 +672,26 @@ test('the host list holds every host the second listener and its package are fet
   }
   for (const host of packageHosts) assert.match(listed.get(host).observedIn, /vosk/, `${host} was observed while installing the package`);
   assert.ok(Object.keys(hostList.measured.captured).some((run) => run.includes(`vosk==${listener.packageVersion}`)), 'a captured run installs the package at the pinned version');
+});
+
+test('the host list holds every host the free Kokoro voice and its runtime are fetched from, each backed by a measurement', () => {
+  const vendor = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'vendor.json'), 'utf8'));
+  const kokoro = vendor.sources.find((source) => source.id === 'kokoro-voice');
+  const installer = fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'scripts', 'instalar.sh'), 'utf8');
+  const onnxruntimeVersion = /^ONNXRUNTIME_VERSION=(\S+)$/m.exec(installer)[1];
+  const listed = new Map(hostList.hosts.map((entry) => [entry.host, entry]));
+  const runtimeHosts = ['pypi.org', 'files.pythonhosted.org'];
+  const releaseRedirectHost = 'release-assets.githubusercontent.com';
+
+  for (const host of new Set([...kokoro.files.map((file) => new URL(file.url).host), releaseRedirectHost, ...runtimeHosts])) {
+    assert.ok(listed.has(host), `the list lacks ${host}`);
+    assert.equal(listed.get(host).evidence, 'verified', host);
+  }
+  for (const host of runtimeHosts) assert.match(listed.get(host).observedIn, /onnxruntime/, `${host} was observed while installing the runtime`);
+  assert.match(listed.get(releaseRedirectHost).observedIn, /Kokoro/, `${releaseRedirectHost} was observed while downloading the voice`);
+  const capturedRuns = Object.keys(hostList.measured.captured);
+  assert.ok(capturedRuns.some((run) => run.includes('instalar.sh voz') && run.includes(`onnxruntime==${onnxruntimeVersion}`)), 'a captured run installs the runtime at the pinned version');
+  assert.ok(capturedRuns.some((run) => run.includes('instalar.sh voz') && run.includes('kokoro-v1.0.onnx')), 'a captured run downloads the model from the Release');
 });
 
 const hostsFixture = ({ hosts, installer, vendorFiles } = {}) => fixture({

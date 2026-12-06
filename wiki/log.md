@@ -336,6 +336,22 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 ## [2026-12-04] update | aceleracao reads only the Estúdio's own Remotion, never a parent folder's (spec #79, owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/codificador.mjs, tests/aceleracao.test.mjs.
 
+## [2026-12-04] update | the Kokoro model and the pm_alex voice are mirrored and pinned (spec #93, ticket #95)
+Updated concepts/plugin-architecture.md; evidence: scripts/espelhar-kokoro.sh, scripts/lib/espelhar.sh, plugin/estudio/vendor.json, tests/espelhar-kokoro.test.mjs, tests/terceiros.test.mjs, docs/developer-guide.md.
+
+## [2026-12-04] update | narrate speaks with the free kokoro voice pm_alex (spec #93, ticket #97)
+Updated concepts/plugin-architecture.md, concepts/narration-tts.md; evidence: plugin/estudio/mcp/kokoro-voice.mjs, plugin/estudio/scripts/sintetizar-kokoro.py, plugin/estudio/mcp/voices.mjs, plugin/estudio/mcp/narration.mjs, tests/mcp-narrate-kokoro.test.mjs.
+
+## [2026-12-04] update | the free voice reads numbers as a Brazilian narrator says them (spec #93, ticket #98)
+Updated concepts/plugin-architecture.md, concepts/narration-tts.md; evidence: plugin/estudio/scripts/lib/numeros-por-extenso.mjs, plugin/estudio/mcp/voices.mjs, plugin/estudio/mcp/narration.mjs, plugin/estudio/scripts/lib/fala-escrita.mjs, plugin/estudio/scripts/lib/narracao-alinhar.mjs, tests/mcp-narrate-kokoro-numbers.test.mjs, tests/narracao-numeros.test.mjs, tests/mcp-narrate-kokoro.test.mjs.
+
+## [2026-12-04] update | Piper leaves the plugin and ADR 0013 records the free voice (spec #93, ticket #100)
+Updated concepts/plugin-architecture.md, concepts/narration-tts.md, index.md; evidence: docs/adr/0013-free-offline-voice-is-kokoro-on-onnxruntime.md, plugin/estudio/scripts/instalar.sh, plugin/estudio/scripts/instalar.ps1, plugin/estudio/vendor.json, plugin/estudio/hosts.json, plugin/estudio/THIRD_PARTY.md, tests/preparar.test.mjs, tests/terceiros.test.mjs, tests/plugin-structure.test.mjs.
+
+## [2026-12-05] update | a Mac keeps Piper as its offline voice until Kokoro is run on one (spec #93, review round 1)
+
+No Mac run of the Kokoro voice was recorded, so as spec #93 asks, the Mac keeps Piper: the shell `voz` step installs and keeps it on Darwin, `narrate` speaks with `piper` there and `estado` does not flag it; Linux and Windows drop it. Pages: [narration-tts](concepts/narration-tts.md), [plugin-architecture](concepts/plugin-architecture.md); ADR 0013 amended.
+
 ## [2026-12-05] update | the Gemini review is priced from its real usage and asks again when Gemini is busy (issue #75)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/prices.mjs, plugin/estudio/mcp/video-review.mjs, plugin/estudio/mcp/provider-call.mjs, tests/mcp-review-video.test.mjs, tests/support/fake-review.mjs, issue #75.
 

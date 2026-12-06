@@ -5,8 +5,6 @@
 #
 # Layout inside the plugin data folder — Claude Code deletes this folder when the plugin
 # is uninstalled, so everything downloaded goes here and nowhere else:
-#   runtime/node/bin/node          portable Node (official tarball); the local services server
-#                                  always runs on it (plugin.json names this path)
 #   runtime/ffmpeg/ffmpeg|ffprobe  static ffmpeg build
 #   runtime/uv/uv                  uv, which provides Python
 #   runtime/uv-python/             the Python interpreter uv downloads
@@ -22,7 +20,9 @@ PORTABLE_FFMPEG="$RUNTIME/ffmpeg/ffmpeg"
 PORTABLE_FFPROBE="$RUNTIME/ffmpeg/ffprobe"
 PORTABLE_PYTHON="$RUNTIME/python/bin/python"
 PORTABLE_YTDLP="$RUNTIME/python/bin/yt-dlp"
-PORTABLE_PIPER="$RUNTIME/python/bin/piper"
+PIPER_PROGRAM="$RUNTIME/python/bin/piper"
+PIPER_PACKAGE=piper-tts
+PORTABLE_PHONEMIZE="$RUNTIME/python/bin/phonemize"
 
 # The speech model: transcrever.py loads it from modelos/<model name> by path. The list of its
 # files (name, sha256, download URL) is the `speech-model` source of vendor.json; the
@@ -32,9 +32,13 @@ MODEL_DIR="$DATA_DIR/modelos/$MODEL_NAME"
 MODEL_PARTIAL_DIR="$DATA_DIR/partial/speech-model"
 MODEL_MANIFEST=${ESTUDIO_MODEL_MANIFEST:-$SCRIPT_DIR/../vendor.json}
 
-VOICE_NAME=pt_BR-cadu-medium
-VOICE_DIR="$DATA_DIR/modelos/voz/$VOICE_NAME"
-VOICE_PARTIAL_DIR="$DATA_DIR/partial/local-voice"
+PIPER_VOICE_NAME=pt_BR-cadu-medium
+PIPER_VOICE_DIR="$DATA_DIR/modelos/voz/$PIPER_VOICE_NAME"
+PIPER_PARTIAL_DIR="$DATA_DIR/partial/local-voice"
+
+KOKORO_VOICE_NAME=pm_alex
+KOKORO_DIR="$DATA_DIR/modelos/voz/kokoro"
+KOKORO_PARTIAL_DIR="$DATA_DIR/partial/kokoro-voice"
 
 VOSK_MODEL_NAME=vosk-model-small-pt-0.3
 VOSK_MODEL_DIR="$DATA_DIR/modelos/$VOSK_MODEL_NAME"
@@ -62,13 +66,22 @@ find_working() {
 # Each find_* prints the path of a working program (portable first, then the computer's
 # own) or nothing.
 find_node() { find_working --version "$PORTABLE_NODE" "$(on_path node)"; }
-# The local services server starts on the portable Node only (plugin.json names its path, so
-# no shell and no PATH lookup is involved): a Node of the computer's own does not count for it.
 portable_node_works() { works "$PORTABLE_NODE" --version; }
 find_ffmpeg() { find_working -version "$PORTABLE_FFMPEG" "$(on_path ffmpeg)"; }
 find_ffprobe() { find_working -version "$PORTABLE_FFPROBE" "$(on_path ffprobe)"; }
 find_ytdlp() { find_working --version "$PORTABLE_YTDLP" "$(on_path yt-dlp)"; }
-find_piper() { find_working --help "$PORTABLE_PIPER"; }
+find_piper() { find_working --help "$PIPER_PROGRAM"; }
+
+KOKORO_RUNTIME_CHECK='import importlib.metadata as metadata, sys
+installed = {d.metadata["Name"].lower().replace("_", "-"): d.version for d in metadata.distributions()}
+for requirement in sys.argv[1:]:
+    name, _, version = requirement.partition("==")
+    if name not in installed or (version and installed[name] != version):
+        sys.exit(1)'
+
+find_kokoro_runtime() {
+  if works "$PORTABLE_PYTHON" -c "$KOKORO_RUNTIME_CHECK" "$@" && works "$PORTABLE_PHONEMIZE" --version; then echo "$PORTABLE_PYTHON"; fi
+}
 
 # Python counts only with faster-whisper installed. On macOS /usr/bin/python3 is a stub
 # that opens a system window offering the developer tools, so it is never touched.
@@ -126,7 +139,8 @@ source_files() {
 }
 
 model_files() { source_files "$1" speech-model; }
-voice_files() { source_files "$1" local-voice; }
+kokoro_files() { source_files "$1" kokoro-voice; }
+piper_voice_files() { source_files "$1" local-voice; }
 vosk_files() { source_files "$1" local-listener; }
 
 # model_state: ok | missing. Missing when the manifest lists no file or any listed file is

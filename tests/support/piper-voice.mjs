@@ -1,22 +1,14 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { after } from 'node:test';
+import { readLogLines } from './log-lines.mjs';
+import { newTemporaryFolder } from './temporary-folder.mjs';
+import { frequencyOf } from './tone.mjs';
 
-export const OFFLINE_VOICE = 'pt_BR-cadu-medium';
-export const OFFLINE_SAMPLE_RATE = 22050;
-export const OFFLINE_TONE_HERTZ = 450;
+export { frequencyOf, newTemporaryFolder };
 
-const temporaryFolders = [];
-after(() => {
-  temporaryFolders.forEach((folder) => fs.rmSync(folder, { recursive: true, force: true }));
-});
-
-export function newTemporaryFolder(prefix) {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-  temporaryFolders.push(folder);
-  return folder;
-}
+export const PIPER_VOICE = 'pt_BR-cadu-medium';
+export const PIPER_SAMPLE_RATE = 22050;
+export const PIPER_TONE_HERTZ = 450;
 
 const standInEngine = `#!${process.execPath}
 const fs = require('node:fs');
@@ -31,11 +23,11 @@ if (process.env.STAND_IN_FAILS) {
 const model = args[args.indexOf('-m') + 1];
 const rate = JSON.parse(fs.readFileSync(model + '.json', 'utf8')).audio.sample_rate;
 const samples = new Int16Array(rate * heard.length);
-for (let index = 0; index < samples.length; index += 1) samples[index] = Math.round(12000 * Math.sin((2 * Math.PI * ${OFFLINE_TONE_HERTZ} * index) / rate));
+for (let index = 0; index < samples.length; index += 1) samples[index] = Math.round(12000 * Math.sin((2 * Math.PI * ${PIPER_TONE_HERTZ} * index) / rate));
 process.stdout.write(Buffer.from(samples.buffer));
 `;
 
-export function installOfflineVoice({ engine = true, voice = OFFLINE_VOICE, sampleRate = OFFLINE_SAMPLE_RATE } = {}) {
+export function installPiperVoice({ engine = true, voice = PIPER_VOICE, sampleRate = PIPER_SAMPLE_RATE } = {}) {
   const data = newTemporaryFolder('estudio-dados-');
   if (engine) {
     const bin = path.join(data, 'runtime', 'python', 'bin');
@@ -49,14 +41,6 @@ export function installOfflineVoice({ engine = true, voice = OFFLINE_VOICE, samp
     fs.writeFileSync(path.join(folder, `${voice}.onnx.json`), JSON.stringify({ audio: { sample_rate: sampleRate } }));
   }
   const log = path.join(data, 'engine.log');
-  const runs = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+  const runs = () => readLogLines(log);
   return { data, log, runs, environment: { CLAUDE_PLUGIN_DATA: data, STAND_IN_LOG: log } };
-}
-
-export function frequencyOf(samples, sampleRate) {
-  let crossings = 0;
-  for (let index = 1; index < samples.length; index += 1) {
-    if (samples[index - 1] < 0 !== samples[index] < 0) crossings += 1;
-  }
-  return crossings / 2 / (samples.length / sampleRate);
 }

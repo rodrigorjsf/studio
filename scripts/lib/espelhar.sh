@@ -18,19 +18,33 @@ hash_of() {
 size_of() { wc -c < "$1" | tr -d ' '; }
 asset_of() { printf '%s' "$1" | sed 's|/|__|g'; }
 
+download() {
+  echo "downloading $1 ..." >&2
+  if ! curl -fL --retry 3 --silent --show-error -o "$3" "$2/$1" || [ ! -s "$3" ]; then
+    echo "download failed: $1 (from $2)" >&2
+    exit 1
+  fi
+}
+
+require_sha256() {
+  if [ "$(hash_of "$1")" != "$2" ]; then
+    echo "$(basename "$1") no longer has the pinned sha256 $2: nothing was published" >&2
+    exit 1
+  fi
+}
+
+unpack() {
+  if command -v unzip >/dev/null 2>&1; then unzip -q "$1" -d "$2"
+  elif command -v bsdtar >/dev/null 2>&1; then bsdtar -xf "$1" -C "$2"
+  else python3 -I -m zipfile -e "$1" "$2"
+  fi
+}
+
 fetch_each_file() {
-  for name in $FILES; do
-    echo "downloading $name ..." >&2
-    if ! curl -fL --retry 3 --silent --show-error -o "$DIR/$(asset_of "$name")" "$UPSTREAM/$name" || [ ! -s "$DIR/$(asset_of "$name")" ]; then
-      echo "download failed: $name (from $UPSTREAM)" >&2
-      exit 1
-    fi
-  done
+  for name in $FILES; do download "$name" "$UPSTREAM" "$DIR/$(asset_of "$name")"; done
 }
 
 if command -v fetch_files >/dev/null 2>&1; then fetch_files; else fetch_each_file; fi
-
-if command -v check_downloads >/dev/null 2>&1; then check_downloads; fi
 
 MANIFEST=
 SEP=

@@ -7,6 +7,8 @@ export const pluginDataFolder = (environment) => (environment.CLAUDE_PLUGIN_DATA
 
 const executableName = (name) => (isWindows() ? `${name}.exe` : name);
 
+export const privatePythonProgram = (dataFolder, name) => path.join(dataFolder, 'runtime', 'python', isWindows() ? 'Scripts' : 'bin', executableName(name));
+
 export function programOnPath(name, environment) {
   const folders = (environment.PATH ?? environment.Path ?? '').split(path.delimiter).filter(Boolean);
   for (const folder of folders) {

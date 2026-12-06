@@ -43,6 +43,38 @@
       "files": []
     },
     {
+      "id": "kokoro-voice",
+      "host": "github.com",
+      "owner": "thewh1teagle",
+      "repo": "kokoro-onnx",
+      "servedAs": "releases/download/model-files-v1.1",
+      "sha": "b85309f90fd2660ea3309cf0f2581360e4327555",
+      "voice": "pm_alex",
+      "license": "Apache-2.0",
+      "mode": "mirrored",
+      "mirror": {
+        "repo": "rodrigorjsf/studio",
+        "releaseTag": "voz-kokoro-pm-alex-b85309f"
+      },
+      "files": [
+        {
+          "name": "kokoro-v1.0.onnx",
+          "sha256": "beb0d1848dee9a49da392cc3df26958d46cfa35d321edf434f52949153f0df3a",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/voz-kokoro-pm-alex-b85309f/kokoro-v1.0.onnx"
+        },
+        {
+          "name": "pm_alex.npy",
+          "sha256": "dce15a78711c4b47d6959ea3c6bef9d334fc4a2a084b624ed51d97d45fc0464f",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/voz-kokoro-pm-alex-b85309f/pm_alex.npy"
+        },
+        {
+          "name": "LICENSE",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+          "url": "https://github.com/rodrigorjsf/studio/releases/download/voz-kokoro-pm-alex-b85309f/LICENSE"
+        }
+      ]
+    },
+    {
       "id": "local-voice",
       "host": "huggingface.co",
       "owner": "rhasspy",

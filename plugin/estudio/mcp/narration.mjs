@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { RETIRED_SPEECH_PROVIDERS } from '../scripts/lib/kit.mjs';
 import { NARRACAO_REGISTRO } from '../scripts/lib/layout.mjs';
 import { readJson } from '../scripts/lib/valores.mjs';
 import { chunkText } from './chunking.mjs';
@@ -8,7 +9,7 @@ import { speechCost, todayOf } from './prices.mjs';
 import { Refusal } from './refusal.mjs';
 import { credentialsOf, requestTimeoutMs } from './services.mjs';
 import { VOICES, labelOf } from './voices.mjs';
-import { encodeWav, joinWithoutClicks } from './wav.mjs';
+import { encodeWav, joinWithoutClicks, silence } from './wav.mjs';
 
 const DEFAULT_FILE_NAME = 'narracao.wav';
 const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.wav$/;
@@ -22,8 +23,11 @@ const obsoleteTimingsFile = (folder, fileName) => path.join(folder, `${fileName.
 const lockRecords = (folder) => [path.join(folder, path.basename(NARRACAO_REGISTRO)), path.join(folder, ...NARRACAO_REGISTRO.split('/'))];
 const holdsLockedNarration = (folder) => lockRecords(folder).some((record) => typeof readJson(record)?.aprovadoEm === 'string');
 
+const retiredProviderRefusal = (provider) => new Refusal('retired', `The provider ${provider} was retired. The free voice is now kokoro, with the voice pm_alex: go through the voice step of the Grilling (/estudio:editar-projeto repeats it) to hear pm_alex and choose it, then narrate again.`);
+
 function requestOf(args) {
   const { provider, voice, text, folder, style } = args;
+  if (RETIRED_SPEECH_PROVIDERS.includes(provider)) throw retiredProviderRefusal(provider);
   if (!Object.hasOwn(VOICES, provider ?? '')) throw refuseInput(`Unknown provider. Choose one of: ${Object.keys(VOICES).join(', ')}.`);
   if (typeof voice !== 'string' || voice.trim() === '') throw refuseInput('Name the voice to narrate with.');
   if (typeof text !== 'string' || text.trim() === '') throw refuseInput('There is no text to narrate.');
@@ -45,15 +49,21 @@ const costOf = ({ provider, voice }, spoken, today) => speechCost({
   provider, voice, characters: spoken.characters, audioSeconds: spoken.frames / spoken.sampleRate, today,
 });
 
-function take(spoken, chunk, part) {
+function take(spoken, chunk, part, pauseSeconds) {
+  if (spoken.clips.length > 0 && pauseSeconds > 0) {
+    const pause = silence(pauseSeconds, part.sampleRate);
+    spoken.clips.push(pause);
+    spoken.frames += pause.length;
+  }
   spoken.sampleRate = part.sampleRate;
   spoken.clips.push(part.samples);
   spoken.frames += part.samples.length;
+  spoken.completed += 1;
   spoken.characters += [...chunk].length;
 }
 
 async function synthesizeChunks(chunks, request, access, today) {
-  const spoken = { clips: [], sampleRate: null, frames: 0, characters: 0 };
+  const spoken = { clips: [], completed: 0, sampleRate: null, frames: 0, characters: 0 };
   for (const chunk of chunks) {
     try {
       const part = await VOICES[request.provider].synthesize({
@@ -62,10 +72,10 @@ async function synthesizeChunks(chunks, request, access, today) {
       if (spoken.sampleRate !== null && part.sampleRate !== spoken.sampleRate) {
         throw new Refusal('unexpected', `${labelOf(request.provider)} changed the sample rate between parts of the narration.`);
       }
-      take(spoken, chunk, part);
+      take(spoken, chunk, part, VOICES[request.provider].pauseSeconds ?? 0);
     } catch (error) {
-      if (error instanceof Refusal && spoken.clips.length > 0) {
-        error.details = { ...error.details, completedChunks: spoken.clips.length, totalChunks: chunks.length, cost: costOf(request, spoken, today) };
+      if (error instanceof Refusal && spoken.completed > 0) {
+        error.details = { ...error.details, completedChunks: spoken.completed, totalChunks: chunks.length, cost: costOf(request, spoken, today) };
       }
       throw error;
     }
@@ -85,7 +95,8 @@ export async function narrate(args, environment) {
   const timeoutMs = requestTimeoutMs(environment, NARRATION_TIMEOUT_MS);
   const access = accessOf(request.provider, environment, timeoutMs);
 
-  const chunks = chunkText(request.text, VOICES[request.provider].limit);
+  const prepared = VOICES[request.provider].prepareText?.(request.text);
+  const chunks = chunkText(prepared?.text ?? request.text, VOICES[request.provider].limit);
   const today = todayOf(environment);
   const spoken = await synthesizeChunks(chunks, request, access, today);
   const audioFile = writeNarration(request, spoken);
@@ -100,5 +111,6 @@ export async function narrate(args, environment) {
     chunks: chunks.length,
     characters: spoken.characters,
     cost: costOf(request, spoken, today),
+    ...(prepared ? { numbersLeftAsDigits: prepared.numbersLeftAsDigits } : {}),
   };
 }

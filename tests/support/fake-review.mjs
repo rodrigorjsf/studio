@@ -2,6 +2,7 @@ import { after } from 'node:test';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { readLogLines } from './log-lines.mjs';
 import { startProvider } from './mcp-session.mjs';
 
 const agyFolders = [];
@@ -54,7 +55,7 @@ else if (behaviour.review === 'fails') {
 }
 `);
   fs.chmodSync(program, 0o755);
-  const calls = () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+  const calls = () => readLogLines(log);
   return { environment: { PATH: folder }, calls };
 }
 
@@ -80,7 +81,6 @@ export function mp4Of(seconds, { timescale = 1000, movieAt = 'end' } = {}) {
   return movieAt === 'start' ? Buffer.concat([brand, movie, media]) : Buffer.concat([brand, media, movie]);
 }
 
-// The envelope the real Interactions API answered on 2026-12-05 (issue #75): a thought step first, then the model output.
 export const reviewAnswer = ({ verdict = 'approved', summary = 'The pacing holds and the music stays under the voice.', findings = [] } = {}) => ({
   id: 'fake-interaction-1',
   object: 'interaction',

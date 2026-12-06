@@ -22,7 +22,9 @@ const MOST_DIFFERENCES_SHOWN = 40;
 function anchorsOf(ops) {
   const anchors = new Map();
   for (const { op, reference, heard } of ops) {
-    if (op === 'match' || op === 'substituted') anchors.set(reference.source, { s: heard.inicio, e: heard.fim });
+    if (op !== 'match' && op !== 'substituted') continue;
+    const known = anchors.get(reference.source);
+    anchors.set(reference.source, { s: Math.min(known?.s ?? heard.inicio, heard.inicio), e: Math.max(known?.e ?? heard.fim, heard.fim) });
   }
   return anchors;
 }
@@ -95,7 +97,9 @@ function alignmentOver(scriptWords, ops, errors, duration) {
   };
 }
 
-const referenceOf = (scriptWords) => tokensOf(scriptWords.map(({ w }) => ({ w, s: 0, e: 0 })));
+const referenceOf = (scriptWords) => tokensOf(scriptWords.map(({ w, spoken }) => ({
+  w, spoken, s: 0, e: 0,
+})));
 
 export function alignScript(scriptWords, heardWords, duration) {
   const ops = alignmentOps(referenceOf(scriptWords), tokensOf(heardWords));

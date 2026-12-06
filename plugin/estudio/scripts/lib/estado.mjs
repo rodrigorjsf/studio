@@ -5,7 +5,7 @@ import path from 'node:path';
 import { unansweredSections } from './briefing.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
 import { transcriptProblem, zonaProblem } from './ingest.mjs';
-import { validateKit } from './kit.mjs';
+import { retiredVoiceOf, validateKit } from './kit.mjs';
 import { readNotion } from './notion.mjs';
 import { readPerfil } from './perfil.mjs';
 import { declaredTipo, tipoProblem } from './tipo.mjs';
@@ -229,8 +229,10 @@ export function estado(folder) {
     // (valid, its approval Gate still open) or `ok` (approved: the Projeto is usable).
     const kitFile = path.join(dir, KIT);
     let kit = 'pendente';
+    let vozAposentada = null;
     if (fs.existsSync(kitFile)) {
       const data = readJson(kitFile);
+      vozAposentada = retiredVoiceOf(data);
       const problems = data === null ? null : validateKit(data, dir, tipo);
       problems?.forEach((message) => fail(kitFile, message));
       if (problems === null || problems.length > 0) kit = 'invalido';
@@ -315,7 +317,7 @@ export function estado(folder) {
       return video;
     });
     return {
-      id: nfc(name), tipo, briefing: briefingState, kit, caderno: cadernoOf(dir), notion: notion(dir), videos, metricas: metrics(measured),
+      id: nfc(name), tipo, briefing: briefingState, kit, ...(vozAposentada ? { vozAposentada } : {}), caderno: cadernoOf(dir), notion: notion(dir), videos, metricas: metrics(measured),
     };
   });
 

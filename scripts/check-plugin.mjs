@@ -240,9 +240,6 @@ function checkMediaSources(dir, pluginName, errors) {
 
 const SERVER_DIR = 'mcp';
 const SERVER_ROOT_REFERENCE = `\${CLAUDE_PLUGIN_ROOT}/${SERVER_DIR}/`;
-// The local server runs on the Preparação's portable Node, named by path: Claude Code spawns an MCP
-// server without a shell, so `sh` or a bare `node` would hang on the computer's PATH, which native
-// Windows lacks `sh` on and a Criadora with only the portable Node lacks `node` on (#74).
 const SERVER_COMMAND = '${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node';
 const SECRET_OPTION_ID = /(?:^|_)(?:key|token|secret|password)$/i;
 const USER_CONFIG_REFERENCE = /\$\{user_config\.([A-Za-z0-9_]+)\}/g;

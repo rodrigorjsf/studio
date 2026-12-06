@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { remotionAcceleration } from './codificador.mjs';
@@ -14,7 +13,7 @@ import {
   compositionOf, currentPartsPlan, narradoProps, renderPropsFileOf,
 } from './render-narrado.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
-import { isObject, parseJsonObject } from './valores.mjs';
+import { isObject, parseJsonObject, processorsOf } from './valores.mjs';
 
 const REMOTION_CLI_FILE = 'node_modules/@remotion/cli/remotion-cli.js';
 const REMOTION_CLI = `"${REMOTION_CLI_FILE}"`;
@@ -37,11 +36,6 @@ const REFUSAL_MESSAGES = {
 const OVERLAY_FLAGS = ['--codec=prores', '--prores-profile=4444', '--pixel-format=yuva444p10le', '--image-format=png', '--muted'];
 
 export const concurrencyFor = (processors) => Math.min(MAX_CONCURRENCY, Math.max(MIN_CONCURRENCY, Math.floor(processors / PROCESSORS_PER_CONCURRENCY)));
-
-function processorsOf(environment) {
-  const stated = Number(environment.ESTUDIO_PROCESSADORES);
-  return Number.isInteger(stated) && stated > 0 ? stated : os.availableParallelism();
-}
 
 const doubleQuoted = (text) => `"${text.replace(/[\\"$`]/g, '\\$&')}"`;
 const singleQuoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;

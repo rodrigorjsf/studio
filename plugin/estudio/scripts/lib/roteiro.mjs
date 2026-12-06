@@ -15,7 +15,9 @@ export const scriptSentences = (text) => narratedLines(text).flatMap(sentencesOf
 const HEADING = /^\s*#+\s*(.*?)\s*#*\s*$/;
 const SCRIPT_WORD = /[\p{L}\p{N}]+/gu;
 
-export const scriptWordsIn = (text) => text.normalize('NFC').match(SCRIPT_WORD) ?? [];
+export const scriptWordsAt = (text) => [...text.normalize('NFC').matchAll(SCRIPT_WORD)].map((match) => ({ w: match[0], at: match.index }));
+
+export const scriptWordsIn = (text) => scriptWordsAt(text).map(({ w }) => w);
 
 export function beatsOf(text) {
   const beats = [];
