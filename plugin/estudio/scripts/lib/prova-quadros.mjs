@@ -94,22 +94,96 @@ function framingGraph({ width, height }, framing, background) {
   return `scale=${width}:${height}:force_original_aspect_ratio=increase:flags=area,crop=${width}:${height}:(iw-ow)*${kept(x, toX)}:(ih-oh)*${kept(y, toY)}`;
 }
 
+// The Narrado template grades every picture it shows (template/src/_shared/narrado.tsx):
+// CSS brightness and saturate on the picture, the Kit's accent multiplied over it at the
+// tom's `azul` opacity, a vignette and a bottom scrim in the Kit's background colour, and
+// `escurecer` fading the shot to that colour. A dark grade makes many pictures look alike,
+// so the reference is graded the same way before it is held against the frame.
+const VIGNETTE_ALPHA = 0x99 / 255;
+const SCRIM_ALPHA = 0xb3 / 255;
+const VIGNETTE_CENTER = [0.5, 0.45];
+const VIGNETTE_CLEAR_UNTIL = 0.55;
+const SCRIM_CLEAR_UNTIL = 0.45;
+const isTom = (value) => value && typeof value === 'object'
+  && ['brilho', 'saturacao', 'azul'].every((key) => typeof value[key] === 'number' && Number.isFinite(value[key]) && value[key] >= 0);
+const rgbOf = (color) => [1, 3, 5].map((start) => Number.parseInt(color.slice(start, start + 2), 16));
+
+// The CSS filter `brightness(b) saturate(s)` as one colour matrix, rows R, G, B.
+function pictureMatrix({ brilho, saturacao }) {
+  const s = saturacao;
+  return [
+    [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s],
+  ].map((row) => row.map((value) => value * brilho));
+}
+
+const mixerOf = (matrix) => `colorchannelmixer=${['r', 'g', 'b'].flatMap((out, row) => ['r', 'g', 'b'].map((from, column) => `${out}${from}=${matrix[row][column].toFixed(5)}`)).join(':')}`;
+
+const clamp01 = (value) => Math.min(1, Math.max(0, value));
+
+function vignetteAlpha(x, y, { width, height }) {
+  const [centerX, centerY] = VIGNETTE_CENTER;
+  const radiusX = Math.min(centerX, 1 - centerX) * width;
+  const radiusY = Math.min(centerY, 1 - centerY) * height;
+  const farthest = Math.hypot(Math.max(centerX, 1 - centerX) * width / radiusX, Math.max(centerY, 1 - centerY) * height / radiusY);
+  const reach = Math.hypot((x - centerX * width) / radiusX, (y - centerY * height) / radiusY) / farthest;
+  return VIGNETTE_ALPHA * clamp01((reach - VIGNETTE_CLEAR_UNTIL) / (1 - VIGNETTE_CLEAR_UNTIL));
+}
+
+function graded(look, size, { tom, escurecer, background, accent }) {
+  if (!tom && !(escurecer > 0)) return look;
+  const out = Buffer.from(look);
+  const { width, height } = size;
+  const fundo = rgbOf(background);
+  const destaque = rgbOf(accent);
+  const fade = escurecer > 0 ? escurecer * MIDDLE_OF_SHOT : 0;
+  for (let row = 0; row < height; row += 1) {
+    const y = row + 0.5;
+    const scrim = tom ? SCRIM_ALPHA * clamp01((y / height - SCRIM_CLEAR_UNTIL) / (1 - SCRIM_CLEAR_UNTIL)) : 0;
+    for (let column = 0; column < width; column += 1) {
+      const vignette = tom ? vignetteAlpha(column + 0.5, y, size) : 0;
+      const at = (row * width + column) * 3;
+      for (let channel = 0; channel < 3; channel += 1) {
+        let value = out[at + channel];
+        if (tom) value *= 1 - tom.azul + (tom.azul * destaque[channel]) / 255;
+        for (const alpha of [vignette, scrim, fade]) value += (fundo[channel] - value) * alpha;
+        out[at + channel] = Math.round(Math.min(255, Math.max(0, value)));
+      }
+    }
+  }
+  return out;
+}
+
 function framingOf(dir) {
   const kit = kitOfVideo(dir);
   const background = isColor(kit?.cores?.fundo) ? kit.cores.fundo : '#000000';
-  const cenas = readJson(path.join(dir, ENQUADRAMENTO))?.cenas;
+  const accent = isColor(kit?.cores?.destaque) ? kit.cores.destaque : background;
+  const enquadramento = readJson(path.join(dir, ENQUADRAMENTO));
+  const cenas = enquadramento?.cenas;
   const shots = cenas && typeof cenas === 'object' && !Array.isArray(cenas) ? cenas : {};
+  const tom = isTom(enquadramento?.tom) ? enquadramento.tom : null;
   return (scene) => {
-    const framing = shots[String(scene.cena)];
-    return { framing: framing && typeof framing === 'object' ? framing : {}, background };
+    const shot = shots[String(scene.cena)];
+    const framing = shot && typeof shot === 'object' ? shot : {};
+    const escurecer = typeof framing.escurecer === 'number' && Number.isFinite(framing.escurecer) ? clamp01(framing.escurecer) : 0;
+    return {
+      framing, background, accent, tom: framing.tom === false ? null : tom, escurecer,
+    };
   };
 }
 
-function lookOf(ffmpeg, file, size, { framing, background } = { framing: {}, background: '#000000' }) {
-  const graph = `${framingGraph(size, framing, background)},format=rgb24`;
+function lookOf(ffmpeg, file, size, {
+  framing = {}, background = '#000000', accent = '#000000', tom = null, escurecer = 0,
+} = {}) {
+  const picture = tom ? `${mixerOf(pictureMatrix(tom))},` : '';
+  const graph = `format=rgb24,${picture}${framingGraph(size, framing, background)},format=rgb24`;
   const { width, height } = size;
   const run = spawnSync(ffmpeg, ['-v', 'error', '-i', file, '-vf', graph, '-frames:v', '1', '-f', 'rawvideo', '-'], { maxBuffer: BUFFER_BYTES });
-  return run.status === 0 && run.stdout.length === width * height * 3 ? run.stdout : null;
+  if (run.status !== 0 || run.stdout.length !== width * height * 3) return null;
+  return graded(run.stdout, size, {
+    tom, escurecer, background, accent,
+  });
 }
 
 function distance(left, right) {

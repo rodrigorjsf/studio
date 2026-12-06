@@ -366,3 +366,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/provider-c
 
 ## [2026-12-06] update | generate_image asks Gemini for JPEG, the only format the image model draws (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/imagery.mjs, plugin/estudio/mcp/tools.mjs, plugin/estudio/agents/artista-generativo.md, plugin/estudio/skills/edicao/SKILL.md, tests/mcp-generate-image.test.mjs, tests/support/fake-images.mjs.
+
+## [2026-12-06] update | the Prova's frames check grades each reference like the template before comparing (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/prova-quadros.mjs, plugin/estudio/template/src/_shared/narrado.tsx, tests/prova-narrado.test.mjs.
