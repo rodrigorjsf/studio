@@ -43,7 +43,7 @@ test('re-narrating one stretch calls the provider for that stretch alone and rep
   assert.deepEqual(stage.voz, { provedor: GOOGLE.id, voz: GOOGLE.voice, estilo: '' });
   const first = await narrateStretches(dir, stage.trechos, toneClip());
   assert.equal(first.provider.heardTexts.length, 3);
-  assert.deepEqual(assemble(dir).trechos, [{ id: 1, inicio: 0, fim: 1 }, { id: 2, inicio: 1, fim: 2 }, { id: 3, inicio: 2, fim: 3 }]);
+  assert.deepEqual(assemble(dir).trechos, [{ id: 1, inicio: 0, fim: 1 }, { id: 2, inicio: 1.9, fim: 2.9 }, { id: 3, inicio: 4.2, fim: 5.2 }]);
   const filesBefore = [1, 2, 3].map((id) => fs.readFileSync(narracaoFile(dir, `trecho-00${id}.wav`)));
   const narrationBefore = readWavFile(fs.readFileSync(narracaoFile(dir, 'narracao.wav'))).samples;
 
@@ -58,11 +58,13 @@ test('re-narrating one stretch calls the provider for that stretch alone and rep
   assert.notDeepEqual(fs.readFileSync(narracaoFile(dir, 'trecho-002.wav')), filesBefore[1]);
   assert.equal(stageOf(dir).montada, false);
 
-  assert.deepEqual(assemble(dir).trechos, [{ id: 1, inicio: 0, fim: 1 }, { id: 2, inicio: 1, fim: 3 }, { id: 3, inicio: 3, fim: 4 }]);
+  assert.deepEqual(assemble(dir).trechos, [{ id: 1, inicio: 0, fim: 1 }, { id: 2, inicio: 1.9, fim: 3.9 }, { id: 3, inicio: 5.2, fim: 6.2 }]);
   const narrationAfter = readWavFile(fs.readFileSync(narracaoFile(dir, 'narracao.wav'))).samples;
-  assert.equal(narrationAfter.length, 4 * SAMPLE_RATE);
+  const frames = (seconds) => Math.round(seconds * SAMPLE_RATE);
+  // A tone's zero-crossing edge samples count as silence, so the pause top-up may differ by a frame or two.
+  assert.ok(Math.abs(narrationAfter.length - frames(6.2)) <= 2);
   assert.deepEqual(narrationAfter.slice(0, CLIP_FRAMES), narrationBefore.slice(0, CLIP_FRAMES));
-  assert.deepEqual(narrationAfter.slice(3 * SAMPLE_RATE), narrationBefore.slice(2 * SAMPLE_RATE));
+  assert.deepEqual(narrationAfter.slice(-CLIP_FRAMES), narrationBefore.slice(-CLIP_FRAMES));
   assert.equal(stageOf(dir).montada, true);
 });
 
