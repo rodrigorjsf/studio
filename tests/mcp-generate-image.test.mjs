@@ -279,6 +279,28 @@ for (const [status, reason] of [[400, 'rejected'], [401, 'rejected'], [403, 'rej
   });
 }
 
+test('a refused request carries the provider\'s own reason, with the key masked', async () => {
+  const reason = 'Image generation is not enabled for this project. Enable billing for model gemini-nano-banana-2.1.';
+  const attempt = await generateAgainst((request, response) => {
+    response.writeHead(400, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ error: { code: 400, status: 'FAILED_PRECONDITION', message: `${reason} Key ${request.headers['x-goog-api-key']} was used.` } }));
+  });
+
+  assertPlainRefusal(attempt, 'rejected');
+  const { message } = refusalOf(attempt.result);
+  assert.ok(message.includes(`The provider said: "${reason} Key [hidden] was used."`), message);
+});
+
+test('a refusal whose body is not JSON keeps the studio\'s own message alone', async () => {
+  const attempt = await generateAgainst((request, response) => {
+    response.writeHead(400, { 'content-type': 'text/html' });
+    response.end('<html>Bad Request</html>');
+  });
+
+  assertPlainRefusal(attempt, 'rejected');
+  assert.ok(!refusalOf(attempt.result).message.includes('The provider said'));
+});
+
 test('a provider nobody listens at is a refusal that names the host', async () => {
   const closed = await startProvider(() => {});
   const closedUrl = closed.url;

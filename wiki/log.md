@@ -360,3 +360,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/.claude-plugin
 
 ## [2026-12-05] update | the Narração breathes between stretches: a pause by sentence, paragraph or chapter at each join (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/narracao-estagio.mjs, plugin/estudio/scripts/lib/narracao.mjs, plugin/estudio/mcp/wav.mjs, plugin/estudio/skills/novo-video/SKILL.md, tests/narracao.test.mjs, tests/mcp-narrate-stretch.test.mjs, docs/developer-guide.md.
+
+## [2026-12-06] update | a provider's refusal carries its own reason, key masked (owner request: Gemini image HTTP 400 with no clue)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/provider-call.mjs, tests/mcp-generate-image.test.mjs.

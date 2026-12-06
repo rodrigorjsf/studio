@@ -17,6 +17,34 @@ const hostOf = (url) => {
   }
 };
 
+const MAX_PROVIDER_MESSAGE = 300;
+const PLAIN_HEADERS = new Set(['content-type', 'accept', 'api-revision', 'content-length', 'x-goog-upload-protocol', 'x-goog-upload-command', 'x-goog-upload-offset', 'x-goog-upload-header-content-length', 'x-goog-upload-header-content-type']);
+
+// The provider's own words on why it refused, so the person can act on them (a disabled
+// model, a billing setting, a bad field). Every header value is masked first, because a
+// provider may echo the key back.
+function providerSaid(payload, headers) {
+  let text;
+  try {
+    const parsed = JSON.parse(payload.toString('utf8'));
+    const error = parsed?.error;
+    text = typeof error === 'string' ? error : error?.message ?? parsed?.message;
+  } catch {
+    return '';
+  }
+  if (typeof text !== 'string' || text.trim() === '') return '';
+  let masked = text;
+  for (const [name, value] of Object.entries(headers ?? {})) {
+    if (PLAIN_HEADERS.has(name.toLowerCase()) || typeof value !== 'string') continue;
+    for (const secret of [value, value.split(' ').at(-1)]) {
+      if (secret.length >= 8) masked = masked.split(secret).join('[hidden]');
+    }
+  }
+  masked = masked.replace(/\s+/g, ' ').trim();
+  if (masked.length > MAX_PROVIDER_MESSAGE) masked = `${masked.slice(0, MAX_PROVIDER_MESSAGE)}…`;
+  return ` The provider said: "${masked}"`;
+}
+
 export async function send({
   serviceId, method, url, headers, body, duplex, timeoutMs, purpose, alsoCheck,
 }) {
@@ -34,10 +62,10 @@ export async function send({
   const { status } = response;
   if (response.ok) return { payload, headers: response.headers };
   if (REJECTED_STATUSES.has(status)) {
-    throw new Refusal('rejected', `${label} did not accept the request (HTTP ${status}). Check that the key is the one for ${label} and was copied whole, and ${alsoCheck}.`);
+    throw new Refusal('rejected', `${label} did not accept the request (HTTP ${status}). Check that the key is the one for ${label} and was copied whole, and ${alsoCheck}.${providerSaid(payload, headers)}`);
   }
   if (status === 429) {
-    throw new Refusal('limited', `${label} is limiting requests or the quota is used up (HTTP ${status}). Wait a few minutes, or check the plan's quota.`);
+    throw new Refusal('limited', `${label} is limiting requests or the quota is used up (HTTP ${status}). Wait a few minutes, or check the plan's quota.${providerSaid(payload, headers)}`);
   }
   const refusal = new Refusal('unexpected', `${label} answered with HTTP ${status}, so ${purpose} could not be made. Try again in a few minutes.`);
   if (status === BUSY_STATUS) refusal.busy = { retryAfterSeconds: retryAfterSecondsOf(response.headers) };
