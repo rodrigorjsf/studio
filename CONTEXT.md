@@ -30,6 +30,10 @@ _Avoid_: reviewer (when the Criadora's review is meant), checker
 The Crítico that holds a script against its Dossiê de fontes and rejects any factual claim without enough sources, before anything is narrated.
 _Avoid_: fact-checker (in chat), revisor, pesquisador
 
+**Pesquisador de arquivo**:
+The persona that finds, for each `arquivo` shot of an approved Plano, a free-licence photo or clip that shows what the shot needs, and answers with a Lista de arquivo. It never generates images, edits the Plano or records licences; it searches media, not facts.
+_Avoid_: pesquisador (alone), image searcher, arquivista
+
 **Social media**:
 The persona that writes a Vídeo's Texto do post after it is approved, for the platforms the Projeto posts on.
 _Avoid_: copywriter, redator, marketing
@@ -129,6 +133,10 @@ _Avoid_: voiceover, locução, TTS (for the track)
 **Registro de licenças**:
 The Projeto's record of every third-party image, video, music, sound or map a Vídeo uses: where it came from, its licence and the credit line it requires.
 _Avoid_: licence ledger (in chat), créditos (alone), atribuições
+
+**Lista de arquivo**:
+The Pesquisador de arquivo's answer for a range of shots: one entry per shot, either the file found with its source, author, licence and why it fits, or "nenhum" with every source tried. A shot answered "nenhum" becomes a card.
+_Avoid_: shot list, resultados da busca
 
 **Print**:
 A screenshot the Criadora supplies as visual proof of what she mentions; always shown intact, highlighted exactly on the quoted phrase.

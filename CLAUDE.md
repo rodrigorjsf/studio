@@ -36,3 +36,4 @@ When something fails repeatedly, when User has to re-explain, or when a workarou
 - `core.autocrlf=true` here: tests reading repo files must normalize CRLF to LF.
 - `npm` broken on the WSL box: run script bodies with `node` directly.
 - New `.claude/skills/<name>` is gitignored: add `!.claude/skills/<name>/` to `.gitignore`.
+- `agy --mode auto` refused on this account; default mode searches web and writes files.
