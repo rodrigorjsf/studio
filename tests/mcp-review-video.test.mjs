@@ -625,7 +625,8 @@ test('agy gets only a copy of the render in a folder of its own, the review sche
   assert.equal(option('--model'), AGY_MODEL);
   assert.equal(option('--output-format'), 'json');
   assert.equal(option('--mode'), 'plan');
-  assert.deepEqual(JSON.parse(option('--json-schema')).required, ['verdict', 'summary', 'findings']);
+  assert.deepEqual(JSON.parse(option('--json-schema')).required, ['verdict', 'summary', 'findings', 'watched']);
+  assert.match(option('-p'), /set watched to false/);
   assert.match(option('-p'), /did not make this video/);
   assert.match(option('-p'), /Mars Climate Orbiter/);
   assert.match(option('--print-timeout'), /^\d+s$/);
@@ -1080,4 +1081,57 @@ test('the real agy watches the pilot render and its verdict enters the Pacote', 
   assert.equal(opinion.model, AGY_MODEL);
   assert.equal(opinion.cost.usd, 0);
   assert.deepEqual(agyFolders().filter((name) => !before.has(name)), [], 'the run leaves none of its own temporary folders');
+});
+
+const agyCopyFolders = () => fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('estudio-agy-copy-'));
+
+test('a render larger than agy can open reaches agy as a copy under its limit, and the Pacote still names the original', needsFfmpeg, async () => {
+  const original = realRender('1920x1080', { noise: 2 });
+  const limit = Math.floor(original.length / 3);
+  const agy = standInAgy();
+  const before = agyCopyFolders();
+
+  const { result, video } = await reviewThroughAgy(agy, {}, {
+    video: videoWithPacote({ bytes: original, seconds: 2 }),
+    extraEnvironment: { CLAUDE_PLUGIN_DATA: pluginDataWith(realFfmpeg()), ESTUDIO_AGY_MAX_BYTES: String(limit) },
+  });
+
+  assert.equal(resultOf(result).instrument, 'agy');
+  const [asked] = reviewsAsked(agy);
+  const sent = Buffer.from(asked.video, 'base64');
+  assert.ok(sent.length <= limit, `agy got ${sent.length} bytes, above its limit of ${limit}`);
+  assert.equal(sent.equals(original), false);
+  assert.equal(probedUpload(sent).audio.length, 1);
+  assert.equal(pacoteOf(video).checks.at(-1).instrument, 'agy');
+  assert.deepEqual(agyCopyFolders(), before);
+});
+
+test('a render too long to fit agy\'s limit is agy-failed too-large, agy is never asked and the Pacote is as it was', async () => {
+  const agy = standInAgy();
+  const video = videoWithPacote({ seconds: 600 });
+
+  const { result } = await reviewThroughAgy(agy, {}, { video, extraEnvironment: { ESTUDIO_AGY_MAX_BYTES: '1000' } });
+
+  assert.equal(result.isError, true);
+  assert.equal(refusalOf(result).reason, 'agy-failed');
+  assert.equal(result.structuredContent.agyReason, 'too-large');
+  assert.equal(reviewsAsked(agy).length, 0);
+  assert.deepEqual(pacoteOf(video), video.pacote);
+});
+
+test('an agy that says it could not watch the file is agy-failed unwatched, never a rejection in the Pacote', async () => {
+  const agy = standInAgy({
+    opinion: {
+      verdict: 'rejected', summary: 'The file video.mp4 is 1.7 GB, above the 100 MB read_file limit, so it could not be opened.', findings: [], watched: false,
+    },
+  });
+  const video = videoWithPacote();
+
+  const { result } = await reviewThroughAgy(agy, {}, { video });
+
+  assert.equal(result.isError, true);
+  assert.equal(refusalOf(result).reason, 'agy-failed');
+  assert.equal(result.structuredContent.agyReason, 'unwatched');
+  assert.match(refusalOf(result).message, /100 MB read_file limit/);
+  assert.deepEqual(pacoteOf(video), video.pacote);
 });
