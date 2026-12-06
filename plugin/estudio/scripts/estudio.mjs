@@ -36,6 +36,7 @@ import { blocoDeCreditos, registrarLicenca } from './lib/licencas.mjs';
 import { escolherMusica, importarMusica } from './lib/musica.mjs';
 import { aprovarNarracao, montarNarracao, narracao } from './lib/narracao.mjs';
 import { alinharNarracao } from './lib/narracao-alinhar.mjs';
+import { desfazerReabertura, reabrirTrechos } from './lib/narracao-reabertura.mjs';
 import { conferirNotion, resumoNotion, vincularNotion } from './lib/notion.mjs';
 import { aprovarKit, novoProjeto } from './lib/projeto.mjs';
 import { aprovarPlano, plano } from './lib/plano.mjs';
@@ -108,6 +109,8 @@ const COMMANDS = {
   'montar-narracao': { run: montarNarracao, args: ['"<projeto>"', '"<vídeo>"'] },
   'alinhar-narracao': { run: alinharNarracao, args: ['"<projeto>"', '"<vídeo>"', '"<python>"', '"<modelos>"'] },
   'aprovar-narracao': { run: aprovarNarracao, args: ['"<projeto>"', '"<vídeo>"'] },
+  'reabrir-trechos': { run: reabrirTrechos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'desfazer-reabertura': { run: desfazerReabertura, args: ['"<projeto>"', '"<vídeo>"'] },
   'registrar-licenca': { run: registrarLicenca, args: ['"<projeto>"', "'<json>'"] },
   'bloco-de-creditos': { run: blocoDeCreditos, args: ['"<projeto>"', '"<vídeo>"'] },
   'importar-musica': { run: importarMusica, args: ['"<projeto>"', "'<json>'"] },

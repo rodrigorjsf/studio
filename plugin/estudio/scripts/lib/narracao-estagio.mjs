@@ -4,7 +4,7 @@ import { chunkText } from '../../mcp/chunking.mjs';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { nfc } from './estado.mjs';
 import {
-  NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_REGISTRO, ROTEIRO,
+  NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_REABERTURA, NARRACAO_REGISTRO, ROTEIRO,
 } from './layout.mjs';
 import { wordsWithSpokenForms } from './numeros-por-extenso.mjs';
 import { narratedLines, sentencesOf } from './roteiro.mjs';
@@ -69,6 +69,14 @@ export const lockOf = (dir) => {
   return isObject(record) && typeof record.aprovadoEm === 'string' ? record : null;
 };
 
+// A locked Narração she reopened for some stretches: only those stretches may be narrated again,
+// and only while the lock it reopened is still the lock on record.
+export const reopeningOf = (dir) => {
+  const record = readJson(videoPath(dir, NARRACAO_REABERTURA));
+  const lock = lockOf(dir);
+  return isObject(record) && Array.isArray(record.trechos) && lock && record.travaAnterior?.aprovadoEm === lock.aprovadoEm ? record : null;
+};
+
 export function intactLock(dir) {
   const lock = lockOf(dir);
   if (!lock) return { reason: 'narracao-not-locked' };
@@ -93,11 +101,12 @@ export function narracaoStage(folder, projetoNome, videoNome, { changes = false,
   if (!fs.existsSync(roteiro)) return refuse('no-roteiro');
   const trechos = planOf(fs.readFileSync(roteiro, 'utf8'));
   if (trechos.length === 0) return refuse('empty-roteiro');
-  if (changes && locked) return refuse('narracao-locked', { aprovadoEm: locked.aprovadoEm });
+  const reaberta = locked ? reopeningOf(dir) : null;
+  if (changes && locked && !reaberta) return refuse('narracao-locked', { aprovadoEm: locked.aprovadoEm });
   const assemblyRefusal = assembled ? assemblyProblem(dir, trechos) : null;
   if (assemblyRefusal) return refuse(assemblyRefusal);
   return {
-    projeto, video, dir, status, locked, trechos,
+    projeto, video, dir, status, locked, reaberta, trechos,
   };
 }
 

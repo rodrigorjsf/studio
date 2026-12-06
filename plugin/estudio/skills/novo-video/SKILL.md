@@ -213,7 +213,23 @@ When it refuses with `over-video-ceiling` or `over-monthly-ceiling` (the Kit's c
 | `reason: "not-ready"` | The alignment has problems (`problemas`): narrate the stretch they name again. |
 | `reason: "narracao-locked"` | It is locked already (`aprovadoEm`). |
 
-After the lock nothing changes the Narração: `montar-narracao`, `alinhar-narracao` and `aprovar-narracao` refuse with `narracao-locked`, `narrate` refuses its folder with `locked` (nothing is spent), and `narracao` reports `travada.intacta: false` if the file itself was touched, which you tell her at once. A later voice change in the Kit never reaches a Vídeo already narrated.
+After the lock nothing changes the Narração unless she reopens stretches (below): `montar-narracao`, `alinhar-narracao` and `aprovar-narracao` refuse with `narracao-locked`, `narrate` refuses its folder with `locked` (nothing is spent), and `narracao` reports `travada.intacta: false` if the file itself was touched, which you tell her at once. A later voice change in the Kit never reaches a Vídeo already narrated.
+
+#### Reopening a few stretches after the lock
+
+When a word the voice got wrong is found after the lock (her ear, the QC técnico's `prova`, the second opinion), only she can reopen the Narração, and only for those stretches. Find each one's `id` from the time she heard it (`narracao/trechos.json` gives each stretch's `inicio` and `fim`), tell her which stretches and what each says, and wait for her own written yes; a choice on a card is not enough. Then run, with her sentence copied as she wrote it:
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" reabrir-trechos "." "<projeto>" "<nome do vídeo>" '{"trechos": [<id>, …], "pedido": "<her words>"}'
+```
+
+| Result | What you do |
+|---|---|
+| `reopened: true` | The locked files are kept aside (`narracao/anterior/`) and `narracao` reports `reaberta` with each stretch's `texto` and `narradoDeNovo`. Narrate each one with `narrate` as before, into `<pasta>` with its own `fileName`; `narrate` takes only these stretches and still refuses every other one. Then `montar-narracao`, `alinhar-narracao`, her listening Gate and `aprovar-narracao`, as for the first lock. |
+| `reason: "not-reopenable"` | The edit is past its open steps (`status` is `Aprovado` or later): the narration under an approved version stays. |
+| `reason: "already-reopened"`, `"narracao-not-locked"`, `"narracao-changed"`, `"stale-assembly"`, `"invalid-request"` | One reopening at a time; nothing to reopen; the locked file was touched (tell her at once); the joined narration does not match its stretches; or the request lacks her words or names a stretch that does not exist (`message`). |
+
+While reopened, `montar-narracao` builds on the locked narration and moves no other stretch: each new take loses its edge silence and goes where the old one started to speak, moved earlier only as far as it must to keep 0.25 s before the next stretch, and the duration stays. A take longer than that room is refused with `reason: "trecho-longo"`, the `trecho` and its `excessoSeg`: narrate it again with the same voice and style (takes vary), and if it still runs over, tell her. `aprovar-narracao` then locks it anew in the same Status, counts her Gate, records `correcoes` (the stretches, her words, both dates, the previous fingerprint) in `narracao/narracao.json`, rewrites `transcricao/palavras.json` and answers `corrigidos`. Only the words of the reopened stretches moved: run `plano` and move the `inicio` of each shot it names onto its word, then mix the audio and render again, since both were made on the old narration. To give up before the new lock, `desfazer-reabertura "." "<projeto>" "<nome do vídeo>"` puts the locked files back byte for byte (`undone: true`).
 
 **With Autonomia alta** this Gate is not hers: skip the listening stop and, once the alignment is `pronto`, run `aprovar-automatico "." "<projeto>" "<nome do vídeo>" "narracao"`. It records the approval in `aprovacoes-automaticas.json` and counts it, and you tell her in one line that you approved it for her and where `narracao.wav` is, so she can still listen. With any other Autonomia she listens first.
 

@@ -124,3 +124,34 @@ test('once the Narração is locked the server refuses to narrate into its folde
   assert.deepEqual(fs.readFileSync(narracaoFile(dir, 'trecho-002.wav')), stretch);
   assert.equal(stageOf(dir).travada.intacta, true);
 });
+
+test('a Narração she reopened takes a new take only of the stretches she named, and every other stretch is still refused', { skip: !hasShell && 'needs /bin/sh to stand in for the computer\'s Python' }, async () => {
+  const speech = speechStandIn();
+  after(speech.remove);
+  const dir = videoNarrando({ voz: { provedor: GOOGLE.id, voz: GOOGLE.voice, estilo: '' } });
+  narrarTudo(dir);
+  assemble(dir);
+  assert.equal(speech.align(dir, heardByStretch()).pronto, true);
+  assert.equal(run('aprovar-narracao', dir, PROJETO, VIDEO).out.approved, true);
+  const pedido = JSON.stringify({ trechos: [2], pedido: 'Regrave o trecho 2.' });
+  assert.equal(run('reabrir-trechos', dir, PROJETO, VIDEO, pedido).out.reopened, true);
+  const third = fs.readFileSync(narracaoFile(dir, 'trecho-003.wav'));
+
+  const provider = await providerVoicing(GOOGLE, KEY, { clip: toneSamples(1.5, 700, SAMPLE_RATE) });
+  const { server } = await openSession(environmentOf(GOOGLE, KEY, provider.url));
+  const folder = path.join(pastaDoVideo(dir), 'narracao');
+  const reopened = await callTool(server, 'narrate', {
+    provider: GOOGLE.id, voice: GOOGLE.voice, text: 'Plínio, o Jovem, viu a nuvem subir sobre o Vesúvio.', folder, fileName: 'trecho-002.wav',
+  });
+  const other = await callTool(server, 'narrate', {
+    provider: GOOGLE.id, voice: GOOGLE.voice, text: 'Outra versão.', folder, fileName: 'trecho-003.wav',
+  });
+
+  assert.equal(reopened.isError, undefined);
+  assert.equal(readWavFile(fs.readFileSync(narracaoFile(dir, 'trecho-002.wav'))).samples.length, 1.5 * SAMPLE_RATE);
+  assert.equal(other.isError, true);
+  assert.equal(other.structuredContent.reason, 'locked');
+  assert.equal(provider.requests.length, 1);
+  assert.deepEqual(fs.readFileSync(narracaoFile(dir, 'trecho-003.wav')), third);
+  assert.equal(stageOf(dir).reaberta.trechos[0].narradoDeNovo, true);
+});
