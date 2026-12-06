@@ -136,6 +136,10 @@ export const NARRACAO_MAPA = 'narracao/trechos.json';
 export const NARRACAO_ALINHAMENTO = 'narracao/alinhamento.json';
 export const NARRACAO_FALA = 'narracao/fala';
 export const NARRACAO_REGISTRO = 'narracao/narracao.json';
+// A locked Narração reopened for a few stretches: the record of her request, and the locked audio,
+// map and stretch files kept as they were, so the correction can be undone byte for byte.
+export const NARRACAO_REABERTURA = 'narracao/reabertura.json';
+export const NARRACAO_ANTERIOR = 'narracao/anterior';
 export const CURTO_REFERENCIA = 'narracao/curto.json';
 export const GANCHO_AUDIO = 'narracao/gancho.wav';
 export const GANCHO_FALA = 'narracao/fala-gancho';

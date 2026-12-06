@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { RETIRED_SPEECH_PROVIDERS } from '../scripts/lib/kit.mjs';
-import { NARRACAO_REGISTRO } from '../scripts/lib/layout.mjs';
+import { NARRACAO, NARRACAO_REABERTURA, NARRACAO_REGISTRO } from '../scripts/lib/layout.mjs';
 import { readJson } from '../scripts/lib/valores.mjs';
 import { chunkText } from './chunking.mjs';
 import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
@@ -23,6 +23,15 @@ const obsoleteTimingsFile = (folder, fileName) => path.join(folder, `${fileName.
 const lockRecords = (folder) => [path.join(folder, path.basename(NARRACAO_REGISTRO)), path.join(folder, ...NARRACAO_REGISTRO.split('/'))];
 const holdsLockedNarration = (folder) => lockRecords(folder).some((record) => typeof readJson(record)?.aprovadoEm === 'string');
 
+// A locked Narração she reopened takes new audio only for the stretches she named, written into
+// its own narracao folder, and only while the lock that was reopened is still the one on record.
+function reopenedFor(folder, fileName) {
+  const reopening = readJson(path.join(folder, path.basename(NARRACAO_REABERTURA)));
+  const lock = readJson(path.join(folder, path.basename(NARRACAO_REGISTRO)));
+  return Array.isArray(reopening?.arquivos) && reopening.arquivos.includes(`${NARRACAO}/${fileName}`)
+    && typeof lock?.aprovadoEm === 'string' && reopening.travaAnterior?.aprovadoEm === lock.aprovadoEm;
+}
+
 const retiredProviderRefusal = (provider) => new Refusal('retired', `The provider ${provider} was retired. The free voice is now kokoro, with the voice pm_alex: go through the voice step of the Grilling (/estudio:editar-projeto repeats it) to hear pm_alex and choose it, then narrate again.`);
 
 function requestOf(args) {
@@ -32,8 +41,10 @@ function requestOf(args) {
   if (typeof voice !== 'string' || voice.trim() === '') throw refuseInput('Name the voice to narrate with.');
   if (typeof text !== 'string' || text.trim() === '') throw refuseInput('There is no text to narrate.');
   requireVideoFolder(folder);
-  if (holdsLockedNarration(folder)) throw new Refusal('locked', 'The Narração in this folder is locked: it is never narrated again, and nothing in it changes.');
   const fileName = args.fileName ?? DEFAULT_FILE_NAME;
+  if (holdsLockedNarration(folder) && !reopenedFor(folder, fileName)) {
+    throw new Refusal('locked', 'The Narração in this folder is locked: only the stretches she reopened with reabrir-trechos are narrated again, and nothing else in it changes.');
+  }
   if (typeof fileName !== 'string' || !FILE_NAME.test(fileName)) throw refuseInput('The file name must be a plain name ending in .wav, without folders.');
   return { provider, voice: voice.trim(), text, folder, fileName, style: typeof style === 'string' ? style.trim() : '' };
 }

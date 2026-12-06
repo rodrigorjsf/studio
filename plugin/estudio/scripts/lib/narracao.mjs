@@ -13,6 +13,7 @@ import {
   alignmentOf, assemblyProblem, narracaoStage, openedOnFirstWord, videoPath,
 } from './narracao-estagio.mjs';
 import { roundMs } from './medidas.mjs';
+import { closeReopening, fittedNarration, reopenedStretches } from './narracao-reabertura.mjs';
 import { nowOf, readJson } from './valores.mjs';
 import { registrarVideo } from './video.mjs';
 
@@ -65,7 +66,7 @@ const isIntact = (dir, locked) => fs.existsSync(videoPath(dir, NARRACAO_AUDIO)) 
 
 export function narracao(folder, projetoNome, videoNome) {
   const {
-    refusal, projeto, video, dir, status, locked, trechos,
+    refusal, projeto, video, dir, status, locked, reaberta, trechos,
   } = narracaoStage(folder, projetoNome, videoNome);
   if (refusal) return { checked: false, ...refusal };
   const voz = locked?.voz ?? kitOfVideo(dir)?.canal?.voz;
@@ -88,12 +89,20 @@ export function narracao(folder, projetoNome, videoNome) {
     montada: assembled,
     alinhada: assembled && alignmentOf(dir, trechos).alignment !== undefined,
     travada: locked ? { aprovadoEm: locked.aprovadoEm, intacta: isIntact(dir, locked) } : null,
+    reaberta: reaberta ? { abertaEm: reaberta.abertaEm, pedido: reaberta.pedido, trechos: reopenedStretches(dir, reaberta, trechos) } : null,
   };
+}
+
+function writeAssembly(dir, { samples, sampleRate, mapa, duracaoSeg }) {
+  writeAtomically(videoPath(dir, NARRACAO_AUDIO), encodeWav(samples, sampleRate), 'the narration');
+  fs.writeFileSync(videoPath(dir, NARRACAO_MAPA), `${JSON.stringify({
+    schemaVersion: 1, sampleRate, duracaoSeg, audioSha256: sha256Of(videoPath(dir, NARRACAO_AUDIO)), trechos: mapa,
+  }, null, 2)}\n`);
 }
 
 export function montarNarracao(folder, projetoNome, videoNome) {
   const {
-    refusal, projeto, video, dir, trechos,
+    refusal, projeto, video, dir, trechos, reaberta,
   } = narracaoStage(folder, projetoNome, videoNome, { changes: true });
   if (refusal) return { assembled: false, ...refusal };
   const refuse = (reason, extra = {}) => ({
@@ -101,6 +110,7 @@ export function montarNarracao(folder, projetoNome, videoNome) {
   });
   const ausentes = trechos.filter(({ arquivo }) => !fs.existsSync(videoPath(dir, arquivo))).map(({ id }) => id);
   if (ausentes.length > 0) return refuse('missing-trechos', { ausentes });
+  if (reaberta) return montarReaberta(dir, reaberta, { projeto, video, refuse });
   const {
     reason, details, clips, sampleRate,
   } = readClips(dir, trechos);
@@ -108,16 +118,15 @@ export function montarNarracao(folder, projetoNome, videoNome) {
 
   const pauses = pausesOf(trechos, clips, sampleRate);
   const joined = joinedWithPauses(clips, pauses);
+  const mapa = stretchMap(dir, trechos, clips, sampleRate, pauses);
+  const duracaoSeg = secondsOf(joined.length, sampleRate);
   try {
-    writeAtomically(videoPath(dir, NARRACAO_AUDIO), encodeWav(joined, sampleRate), 'the narration');
+    writeAssembly(dir, {
+      samples: joined, sampleRate, mapa, duracaoSeg,
+    });
   } catch (error) {
     return refuse('unwritable', { message: error.message });
   }
-  const mapa = stretchMap(dir, trechos, clips, sampleRate, pauses);
-  const duracaoSeg = secondsOf(joined.length, sampleRate);
-  fs.writeFileSync(videoPath(dir, NARRACAO_MAPA), `${JSON.stringify({
-    schemaVersion: 1, sampleRate, duracaoSeg, audioSha256: sha256Of(videoPath(dir, NARRACAO_AUDIO)), trechos: mapa,
-  }, null, 2)}\n`);
   return {
     assembled: true,
     projeto,
@@ -129,24 +138,31 @@ export function montarNarracao(folder, projetoNome, videoNome) {
   };
 }
 
-export function aprovarNarracao(folder, projetoNome, videoNome) {
-  const {
-    refusal, projeto, video, dir, trechos,
-  } = narracaoStage(folder, projetoNome, videoNome, { changes: true, assembled: true });
-  if (refusal) return { approved: false, ...refusal };
-  const { alignment, reason } = alignmentOf(dir, trechos);
-  if (reason) return { approved: false, reason, projeto, video };
-  if (!alignment.pronto) return { approved: false, reason: 'not-ready', projeto, video, problemas: alignment.problemas };
+// A reopened Narração is assembled on the locked one: only the reopened stretches change.
+function montarReaberta(dir, reaberta, { projeto, video, refuse }) {
+  const fitted = fittedNarration(dir, reaberta);
+  if (fitted.reason) return refuse(fitted.reason, fitted.details);
+  try {
+    writeAssembly(dir, fitted);
+  } catch (error) {
+    return refuse('unwritable', { message: error.message });
+  }
+  return {
+    assembled: true,
+    projeto,
+    video,
+    arquivo: NARRACAO_AUDIO,
+    mapa: NARRACAO_MAPA,
+    duracaoSeg: fitted.duracaoSeg,
+    trechos: fitted.mapa.map(({ id, inicio, fim }) => ({ id, inicio, fim })),
+    corrigidos: reaberta.trechos,
+  };
+}
 
-  const moved = registrarVideo(folder, projetoNome, videoNome, JSON.stringify({ status: 'Planejamento', gate: null, somar: { gates: 1 } }));
-  if (!moved.recorded) return { approved: false, ...moved };
-  const aprovadoEm = nowOf().toISOString();
-  const { duracaoSeg } = readJson(videoPath(dir, NARRACAO_MAPA));
-  fs.mkdirSync(path.dirname(videoPath(dir, PALAVRAS)), { recursive: true });
-  fs.writeFileSync(videoPath(dir, PALAVRAS), `${JSON.stringify(openedOnFirstWord(alignment.palavras), null, 1)}\n`);
-  fs.writeFileSync(videoPath(dir, NARRACAO_REGISTRO), `${JSON.stringify({
+function lockRecord(alignment, duracaoSeg, rest) {
+  return `${JSON.stringify({
     schemaVersion: 1,
-    aprovadoEm,
+    aprovadoEm: rest.aprovadoEm,
     arquivo: NARRACAO_AUDIO,
     sha256: alignment.audioSha256,
     duracaoSeg,
@@ -154,8 +170,61 @@ export function aprovarNarracao(folder, projetoNome, videoNome) {
     palavrasEstimadas: alignment.palavrasEstimadas,
     instrumento: alignment.instrumento,
     alinhamento: NARRACAO_ALINHAMENTO,
-    voz: kitOfVideo(dir)?.canal?.voz ?? null,
-  }, null, 2)}\n`);
+    voz: rest.voz,
+    ...(rest.correcoes ? { correcoes: rest.correcoes } : {}),
+  }, null, 2)}\n`;
+}
+
+// Her approval of the stretches narrated again locks the Narração anew, in the same Status: the
+// Gate is counted, and the lock keeps the history of what was reopened and why.
+function relock(folder, names, { dir, locked, reaberta, alignment }) {
+  const counted = registrarVideo(folder, names.projetoNome, names.videoNome, JSON.stringify({ somar: { gates: 1 } }));
+  if (!counted.recorded) return { approved: false, ...counted };
+  const aprovadoEm = nowOf().toISOString();
+  const { duracaoSeg } = readJson(videoPath(dir, NARRACAO_MAPA));
+  const correcoes = [...(Array.isArray(locked.correcoes) ? locked.correcoes : []), {
+    trechos: reaberta.trechos, pedido: reaberta.pedido, abertaEm: reaberta.abertaEm, aprovadoEm, sha256Anterior: locked.sha256,
+  }];
+  fs.writeFileSync(videoPath(dir, PALAVRAS), `${JSON.stringify(openedOnFirstWord(alignment.palavras), null, 1)}\n`);
+  fs.writeFileSync(videoPath(dir, NARRACAO_REGISTRO), lockRecord(alignment, duracaoSeg, { aprovadoEm, voz: locked.voz ?? null, correcoes }));
+  closeReopening(dir);
+  return {
+    approved: true,
+    projeto: counted.projeto,
+    video: counted.video,
+    status: counted.status,
+    gates: counted.gates,
+    aprovadoEm,
+    duracaoSeg,
+    palavras: alignment.palavras.length,
+    palavrasEstimadas: alignment.palavrasEstimadas,
+    arquivo: NARRACAO_AUDIO,
+    palavrasArquivo: PALAVRAS,
+    corrigidos: reaberta.trechos,
+  };
+}
+
+export function aprovarNarracao(folder, projetoNome, videoNome) {
+  const {
+    refusal, projeto, video, dir, trechos, locked, reaberta,
+  } = narracaoStage(folder, projetoNome, videoNome, { changes: true, assembled: true });
+  if (refusal) return { approved: false, ...refusal };
+  const { alignment, reason } = alignmentOf(dir, trechos);
+  if (reason) return { approved: false, reason, projeto, video };
+  if (!alignment.pronto) return { approved: false, reason: 'not-ready', projeto, video, problemas: alignment.problemas };
+  if (reaberta) {
+    return relock(folder, { projetoNome, videoNome }, {
+      dir, locked, reaberta, alignment,
+    });
+  }
+
+  const moved = registrarVideo(folder, projetoNome, videoNome, JSON.stringify({ status: 'Planejamento', gate: null, somar: { gates: 1 } }));
+  if (!moved.recorded) return { approved: false, ...moved };
+  const aprovadoEm = nowOf().toISOString();
+  const { duracaoSeg } = readJson(videoPath(dir, NARRACAO_MAPA));
+  fs.mkdirSync(path.dirname(videoPath(dir, PALAVRAS)), { recursive: true });
+  fs.writeFileSync(videoPath(dir, PALAVRAS), `${JSON.stringify(openedOnFirstWord(alignment.palavras), null, 1)}\n`);
+  fs.writeFileSync(videoPath(dir, NARRACAO_REGISTRO), lockRecord(alignment, duracaoSeg, { aprovadoEm, voz: kitOfVideo(dir)?.canal?.voz ?? null }));
   return {
     approved: true,
     projeto,

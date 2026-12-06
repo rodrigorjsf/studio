@@ -53,6 +53,7 @@ test('the Narração stage lists the stretches of the approved script with the K
     montada: false,
     alinhada: false,
     travada: null,
+    reaberta: null,
   });
   assert.equal(fs.statSync(narracaoFile(dir, '')).isDirectory(), true);
 });

@@ -372,3 +372,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/pr
 
 ## [2026-12-06] update | agy watches a copy under its 100 MB limit, and a file it could not open is no verdict (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/review-copy.mjs, plugin/estudio/mcp/video-review.mjs, plugin/estudio/skills/edicao/SKILL.md, tests/mcp-review-video.test.mjs.
+
+## [2026-12-06] update | a locked Narração can be reopened for the stretches she names, each new take fitted in its old place (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/narracao-reabertura.mjs, plugin/estudio/scripts/lib/narracao.mjs, plugin/estudio/scripts/lib/narracao-estagio.mjs, plugin/estudio/mcp/narration.mjs, plugin/estudio/skills/novo-video/SKILL.md, tests/narracao-reabertura.test.mjs, tests/mcp-narrate-stretch.test.mjs.
