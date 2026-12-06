@@ -263,6 +263,59 @@ test('a shot the framing file shows whole on a dark Kit background is held again
   assert.equal(frames.status, 'passed', frames.message);
 });
 
+test('a render graded with the framing file\'s dark tom is held against references graded the same way, so no shot is mistaken for another', needsFfmpeg, () => {
+  const fundo = '#0A0C10';
+  const destaque = '#3A5A8C';
+  const tom = { brilho: 0.4, saturacao: 0.6, azul: 0.35 };
+  const graded = videoPlanejando({
+    duracao: SECONDS, palavras: SCRIPT, status: 'Construção', kit: { cores: { fundo, primaria: '#E8EEF6', destaque, texto: '#E8EEF6' } },
+  });
+  const ativos = path.join(graded.video, 'ativos');
+  fs.mkdirSync(ativos, { recursive: true });
+  fs.mkdirSync(path.join(graded.video, 'revisao', 'v01'), { recursive: true });
+  const graphs = {
+    rua: 'gradients=s=1280x720:c0=0xC0C8D0:c1=0x8890A0:x0=0:y0=0:x1=1280:y1=720,drawbox=x=100:y=420:w=1080:h=120:c=0xE0E0E0:t=fill',
+    sala: 'color=c=0x5A4A3A:s=1280x720,drawbox=x=780:y=120:w=360:h=480:c=0x202020:t=fill',
+    capsula: 'color=c=0x30343A:s=1280x720,drawbox=x=520:y=240:w=240:h=240:c=0xA0A8B0:t=fill',
+    noite: 'color=c=0x0C0E14:s=1280x720,drawbox=x=760:y=60:w=360:h=300:c=0x8898B0:t=fill',
+  };
+  for (const [name, graph] of Object.entries(graphs)) ffmpeg('-f', 'lavfi', '-i', graph, '-frames:v', '1', path.join(ativos, `${name}.png`));
+  const names = Object.keys(graphs);
+  writePlano(graded.video, planoNarrado({
+    duracao: SECONDS,
+    palavras: SCRIPT,
+    cenas: names.map((name, index) => ({ ...shotsOf()[index], visual: name, ativo: `ativos/${name}.png` })),
+  }));
+  fs.mkdirSync(path.join(graded.video, 'construcao'), { recursive: true });
+  fs.writeFileSync(path.join(graded.video, 'construcao', 'enquadramento.json'), JSON.stringify({ tom }));
+  const s = tom.saturacao;
+  const b = tom.brilho;
+  const matrix = [
+    [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s],
+    [0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s],
+  ];
+  const mixer = ['r', 'g', 'b'].flatMap((out, row) => ['r', 'g', 'b'].map((from, column) => `${out}${from}=${(matrix[row][column] * b).toFixed(4)}`)).join(':');
+  const relative = 'revisao/v01/sombria.mp4';
+  const inputs = names.flatMap((name) => ['-loop', '1', '-framerate', '30', '-t', String(SHOT_SECONDS), '-i', path.join(ativos, `${name}.png`)]);
+  const shots = names.map((_, index) => `[${index}:v]scale=1280:720,setsar=1,format=rgb24,colorchannelmixer=${mixer}[p${index}]`).join(';');
+  // The template's grade over the picture: the accent multiplied at `azul`, then a vignette
+  // (ellipse at 50% 45%, clear to 55%, 0x99 at the corner) and a bottom scrim (clear to 45%,
+  // 0xB3 at the bottom) in the Kit's background colour.
+  const farthest = Math.hypot(1, 0.55 / 0.45);
+  const vignette = `0.6*clip((hypot((X-0.5*W)/(0.5*W)\\,(Y-0.45*H)/(0.45*H))/${farthest.toFixed(5)}-0.55)/0.45\\,0\\,1)`;
+  const scrim = `0.702*clip((Y/H-0.45)/0.55\\,0\\,1)`;
+  const shade = `color=c=0x${fundo.slice(1)}:s=1280x720:r=30:d=${SECONDS},format=rgba,geq=r='r(X\\,Y)':g='g(X\\,Y)':b='b(X\\,Y)':a='255*(1-(1-${vignette})*(1-${scrim}))'[shade]`;
+  const grade = `color=c=0x${destaque.slice(1)}:s=1280x720:r=30:d=${SECONDS},format=rgb24[tint];[joined][tint]blend=all_mode=multiply:all_opacity=${tom.azul}[tinted];${shade};[tinted][shade]overlay=format=auto,format=yuv420p[v]`;
+  ffmpeg(...inputs, '-i', path.join(graded.video, 'narracao', 'narracao.wav'), '-filter_complex', `${shots};${names.map((_, index) => `[p${index}]`).join('')}concat=n=4:v=1:a=0[joined];${grade}`,
+    '-map', '[v]', '-map', '4:a', '-c:v', 'libx264', '-r', '30', '-c:a', 'aac', '-t', String(SECONDS), path.join(graded.video, relative));
+  standIn('sombria', { whisper: SCRIPT, vosk: shifted(SCRIPT, 0.04) });
+
+  const { frames } = byCheck(prova(relative, { folder: graded.dir }));
+
+  assert.equal(frames.status, 'passed', frames.message);
+});
+
 test('a render whose insert appears late against its word fails on sync, naming the insert, the word and how late', needsFfmpeg, () => {
   const out = prova(render('atrasada', { timeline: [['a', 4], ['b', 2], ['c', 3], ['d', 3]] }));
   assert.deepEqual(failed(out), ['sync']);
