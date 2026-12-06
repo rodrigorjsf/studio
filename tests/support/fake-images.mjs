@@ -23,7 +23,7 @@ export const IMAGE_MODEL = 'gemini-nano-banana-2.1';
 
 export const imageAnswer = (bytes = PNG_BYTES) => ({
   steps: [
-    { type: 'model_output', content: [{ type: 'text', text: 'Here is the picture.' }, { type: 'image', mime_type: 'image/png', data: bytes.toString('base64') }] },
+    { type: 'model_output', content: [{ type: 'text', text: 'Here is the picture.' }, { type: 'image', mime_type: 'image/jpeg', data: bytes.toString('base64') }] },
   ],
 });
 

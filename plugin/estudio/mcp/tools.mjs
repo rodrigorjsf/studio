@@ -77,7 +77,7 @@ export const tools = [
         prompt: { type: 'string', description: 'What the image shows, in English.' },
         shows: { type: 'string', enum: SHOWS, description: 'What the image is of. A document or the face of a real person is never generated.' },
         folder: { type: 'string', description: 'Absolute path of the Vídeo folder.' },
-        fileName: { type: 'string', description: 'Name of the image file, ending in .png or .jpg. It goes into the gerados folder and never replaces a file.' },
+        fileName: { type: 'string', description: 'Name of the image file, ending in .jpg (Gemini draws only JPEG). It goes into the gerados folder and never replaces a file.' },
         style: { type: 'string', description: 'The Kit\'s visual style, added after the prompt so every image of the channel looks alike.' },
         references: { type: 'array', items: { type: 'string' }, maxItems: 14, description: 'Absolute paths of the Kit\'s reference images, used as style anchors. Never a photograph of a real person.' },
         aspectRatio: { type: 'string', enum: ASPECT_RATIOS, description: 'The frame. Defaults to 16:9.' },

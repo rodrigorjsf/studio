@@ -363,3 +363,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/na
 
 ## [2026-12-06] update | a provider's refusal carries its own reason, key masked (owner request: Gemini image HTTP 400 with no clue)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/provider-call.mjs, tests/mcp-generate-image.test.mjs.
+
+## [2026-12-06] update | generate_image asks Gemini for JPEG, the only format the image model draws (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/imagery.mjs, plugin/estudio/mcp/tools.mjs, plugin/estudio/agents/artista-generativo.md, plugin/estudio/skills/edicao/SKILL.md, tests/mcp-generate-image.test.mjs, tests/support/fake-images.mjs.

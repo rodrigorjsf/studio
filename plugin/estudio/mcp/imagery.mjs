@@ -19,7 +19,9 @@ const IMAGE_TIMEOUT_MS = 120000;
 const MAX_REFERENCES = 14;
 const NO_TEXT_CLAUSE = 'Absolutely no text, no letters, no numbers, no logos, no watermark.';
 const IMAGE_MIME_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
-const OUTPUT_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.(png|jpe?g)$/i;
+// The image model answers only JPEG (a request for image/png is refused with HTTP 400).
+const OUTPUT_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.jpe?g$/i;
+const OUTPUT_MIME_TYPE = 'image/jpeg';
 const NOT_A_LETTER_OR_DIGIT = '(?<![\\p{L}\\p{N}])';
 const NOT_FOLLOWED_BY_LETTER_OR_DIGIT = '(?![\\p{L}\\p{N}])';
 const DOCUMENT_WORDS = new RegExp(`${NOT_A_LETTER_OR_DIGIT}(?:newspapers?|headlines?|front pages?|magazine covers?|telegrams?|passports?|certificates?|contracts?|receipts?|diplomas?|documents?|id cards?|(?:handwritten|typed|written|sealed|an?|the) letter|manchetes?|jornal|jornais|revistas?|telegramas?|passaportes?|certid(?:ão|ões)|contratos?|recibos?|documentos?|identidades?|(?:uma|a) carta)${NOT_FOLLOWED_BY_LETTER_OR_DIGIT}`, 'iu');
@@ -84,7 +86,7 @@ export function imageRequestOf(args) {
   const { folder, fileName } = args;
   const text = drawablePrompt(args);
   requireVideoFolder(folder);
-  if (typeof fileName !== 'string' || !OUTPUT_FILE_NAME.test(fileName)) throw refuseInput('The file name must be a plain name ending in .png or .jpg, without folders.');
+  if (typeof fileName !== 'string' || !OUTPUT_FILE_NAME.test(fileName)) throw refuseInput('The file name must be a plain name ending in .jpg, without folders: Gemini draws images only as JPEG.');
   const aspectRatio = args.aspectRatio ?? DEFAULT_ASPECT_RATIO;
   if (!ASPECT_RATIOS.includes(aspectRatio)) throw refuseInput(`The frame must be one of: ${ASPECT_RATIOS.join(', ')}.`);
   const imageSize = args.imageSize ?? DEFAULT_IMAGE_SIZE;
@@ -97,7 +99,7 @@ export function imageRequestOf(args) {
     references,
     aspectRatio,
     imageSize,
-    mimeType: IMAGE_MIME_TYPES[path.extname(fileName).toLowerCase()],
+    mimeType: OUTPUT_MIME_TYPE,
     target,
     fileName,
   };
