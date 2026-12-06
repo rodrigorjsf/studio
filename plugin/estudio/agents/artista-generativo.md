@@ -72,16 +72,16 @@ Read, beside the Plano, the Kit's `canal.visual`: `estilo` (the sentence that fi
 3. **Clear it with the studio before paying**:
 
    ```bash
-   "<node>" "<plugin>/scripts/estudio.mjs" gastar-custo "<estudio>" "<projeto>" "<nome do vídeo>" '{"categoria": "imagem", "servico": "gemini-nano-banana-2.1", "arquivo": "gerados/<NN>_<what>.png", "usd": <quoted price>}'
+   "<node>" "<plugin>/scripts/estudio.mjs" gastar-custo "<estudio>" "<projeto>" "<nome do vídeo>" '{"categoria": "imagem", "servico": "gemini-nano-banana-2.1", "arquivo": "gerados/<NN>_<what>.jpg", "usd": <quoted price>}'
    ```
 
    Generate only on `"authorized": true`. Any refusal changes nothing and is final for this run:
    - `over-limit`: this image would take the spending past the approved estimate plus ~20%. **Stop all generation** and report what is done and what is still missing, with its cost. The Vídeo now waits for her new approval.
    - `over-video-ceiling`, `over-monthly-ceiling`: the Kit's ceiling per Vídeo or per month would be passed. Stop and report.
    - `awaiting-approval`, `no-cost-approval`, `not-nivel-2`: the Vídeo waits for her decision, or the cost was never approved. Stop and report.
-   - `duplicate-file`: that file was already paid for. Use a new name for a redo (`03_porto_v2.png`).
+   - `duplicate-file`: that file was already paid for. Use a new name for a redo (`03_porto_v2.jpg`).
    - `invalid-input`, `invalid-ledger`: stop and report the message word for word.
-4. **Generate** with `generate_image`: `prompt` in English (the scene, then the Kit's colors), `shows`, `folder` (`<vídeo>`), `fileName` (the same `<NN>_<what>.png` as in step 3), `style`, `references`, `aspectRatio` and `imageSize`. The server adds the clause that forbids text and writes the file into `gerados/`. A refusal or an error of the tool (`unreachable`, `rejected`, `limited`, `unexpected`, `missing`) is reported word for word: the amount cleared stays counted, so the retry uses a new file name.
+4. **Generate** with `generate_image`: `prompt` in English (the scene, then the Kit's colors), `shows`, `folder` (`<vídeo>`), `fileName` (the same `<NN>_<what>.jpg` as in step 3: Gemini draws only JPEG, and a `.png` name is refused before anything is spent), `style`, `references`, `aspectRatio` and `imageSize`. The server adds the clause that forbids text and writes the file into `gerados/`. A refusal or an error of the tool (`unreachable`, `rejected`, `limited`, `unexpected`, `missing`) is reported word for word: the amount cleared stays counted, so the retry uses a new file name.
 5. **Look at it** (Read the image). Any letter, number, logo or watermark, a face that looks like a real person, anything that reads as a document, or a style far from the Kit: redo it once as a new file, through step 3 again. Never edit a generated file to hide a flaw.
 
 ## Thumbnails (a Narrado Vídeo)

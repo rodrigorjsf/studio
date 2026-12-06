@@ -23,7 +23,7 @@ async function generateWith(args = {}, { key = GOOD_KEY, providerKey = GOOD_KEY,
   const { server } = await openSession({ ...environmentOf(GEMINI, key, provider.url), ...extraEnvironment });
   const folder = newVideoFolder();
   const result = await callTool(server, 'generate_image', {
-    prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.png', ...args,
+    prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.jpg', ...args,
   });
   return { result, provider, server, folder };
 }
@@ -34,10 +34,10 @@ test('an image is written into the gerados folder of the Vídeo, and its path co
   const image = resultOf(result);
   assert.notEqual(result.isError, true);
   assert.equal(image.ok, true);
-  assert.equal(image.path, path.join(folder, 'gerados', '01_farol.png'));
-  assert.equal(image.relativePath, 'gerados/01_farol.png');
+  assert.equal(image.path, path.join(folder, 'gerados', '01_farol.jpg'));
+  assert.equal(image.relativePath, 'gerados/01_farol.jpg');
   assert.deepEqual(fs.readFileSync(image.path), PNG_BYTES);
-  assert.deepEqual(fs.readdirSync(path.join(folder, 'gerados')), ['01_farol.png']);
+  assert.deepEqual(fs.readdirSync(path.join(folder, 'gerados')), ['01_farol.jpg']);
   assert.equal(image.bytes, PNG_BYTES.length);
 });
 
@@ -48,13 +48,13 @@ test('the Gemini API is asked for one image of the 16:9 frame at 2K, with the ke
   const [{ headers, body }] = provider.heardRequests;
   assert.equal(headers['x-goog-api-key'], GOOD_KEY);
   assert.equal(body.model, IMAGE_MODEL);
-  assert.deepEqual(body.response_format, { type: 'image', mime_type: 'image/png', aspect_ratio: '16:9', image_size: '2K' });
+  assert.deepEqual(body.response_format, { type: 'image', mime_type: 'image/jpeg', aspect_ratio: '16:9', image_size: '2K' });
 });
 
 test('the frame and the size the caller asks for are the ones the API is asked for', async () => {
   const { provider, result } = await generateWith({ aspectRatio: '9:16', imageSize: '1K' });
 
-  assert.deepEqual(provider.heardRequests[0].body.response_format, { type: 'image', mime_type: 'image/png', aspect_ratio: '9:16', image_size: '1K' });
+  assert.deepEqual(provider.heardRequests[0].body.response_format, { type: 'image', mime_type: 'image/jpeg', aspect_ratio: '9:16', image_size: '1K' });
   assert.equal(resultOf(result).aspectRatio, '9:16');
   assert.equal(resultOf(result).imageSize, '1K');
 });
@@ -118,7 +118,7 @@ test('the tool list prices each size with its date, so an estimate needs no call
 test('a second image with the same file name is refused before the provider is called', async () => {
   const { server, provider, folder } = await generateWith();
 
-  const again = await callTool(server, 'generate_image', { prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.png' });
+  const again = await callTool(server, 'generate_image', { prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.jpg' });
 
   assert.equal(again.isError, true);
   assert.equal(refusalOf(again).reason, 'exists');
@@ -219,7 +219,8 @@ for (const [label, args] of [
   ['an empty prompt', { prompt: '  ' }],
   ['a Vídeo folder that is not absolute', { folder: 'relative/folder' }],
   ['a Vídeo folder that does not exist', { folder: path.join(os.tmpdir(), 'estudio-imagem-nao-existe') }],
-  ['a file name with a folder in it', { fileName: '../fora.png' }],
+  ['a file name with a folder in it', { fileName: '../fora.jpg' }],
+  ['a PNG file name, which the image model cannot draw', { fileName: '01_farol.png' }],
   ['a file name that is not an image', { fileName: 'farol.txt' }],
   ['a frame the model does not draw', { aspectRatio: '7:5' }],
   ['a size the model does not draw', { imageSize: '8K' }],
@@ -259,7 +260,7 @@ async function generateAgainst(respond, extraEnvironment = {}) {
   const provider = await startProvider(respond);
   const { server } = await openSession({ ...environmentOf(GEMINI, SECRET, provider.url), ...extraEnvironment });
   const folder = newVideoFolder();
-  const result = await callTool(server, 'generate_image', { prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.png' });
+  const result = await callTool(server, 'generate_image', { prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.jpg' });
   return { result, server, folder };
 }
 
@@ -279,6 +280,28 @@ for (const [status, reason] of [[400, 'rejected'], [401, 'rejected'], [403, 'rej
   });
 }
 
+test('a refused request carries the provider\'s own reason, with the key masked', async () => {
+  const reason = 'Image generation is not enabled for this project. Enable billing for model gemini-nano-banana-2.1.';
+  const attempt = await generateAgainst((request, response) => {
+    response.writeHead(400, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ error: { code: 400, status: 'FAILED_PRECONDITION', message: `${reason} Key ${request.headers['x-goog-api-key']} was used.` } }));
+  });
+
+  assertPlainRefusal(attempt, 'rejected');
+  const { message } = refusalOf(attempt.result);
+  assert.ok(message.includes(`The provider said: "${reason} Key [hidden] was used."`), message);
+});
+
+test('a refusal whose body is not JSON keeps the studio\'s own message alone', async () => {
+  const attempt = await generateAgainst((request, response) => {
+    response.writeHead(400, { 'content-type': 'text/html' });
+    response.end('<html>Bad Request</html>');
+  });
+
+  assertPlainRefusal(attempt, 'rejected');
+  assert.ok(!refusalOf(attempt.result).message.includes('The provider said'));
+});
+
 test('a provider nobody listens at is a refusal that names the host', async () => {
   const closed = await startProvider(() => {});
   const closedUrl = closed.url;
@@ -286,7 +309,7 @@ test('a provider nobody listens at is a refusal that names the host', async () =
   const { server } = await openSession(environmentOf(GEMINI, SECRET, closedUrl));
   const folder = newVideoFolder();
 
-  const result = await callTool(server, 'generate_image', { prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.png' });
+  const result = await callTool(server, 'generate_image', { prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.jpg' });
 
   assertPlainRefusal({ result, server, folder }, 'unreachable');
   assert.ok(refusalOf(result).message.includes(new URL(closedUrl).host));
@@ -320,7 +343,7 @@ test('with no Gemini key set the image says so and calls nobody', async () => {
   const { server } = await openSession(withoutKey);
   const folder = newVideoFolder();
 
-  const result = await callTool(server, 'generate_image', { prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.png' });
+  const result = await callTool(server, 'generate_image', { prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.jpg' });
 
   assert.equal(result.isError, true);
   assert.equal(refusalOf(result).reason, 'missing');
