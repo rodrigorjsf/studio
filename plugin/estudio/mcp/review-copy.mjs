@@ -72,3 +72,53 @@ export async function reviewCopyOf({ renderFile, durationSeconds, environment })
   }
   return { ...copy, upload: 'reduced-copy' };
 }
+
+// agy's read_file loads a video only up to 100 MB (a 1.7 GB, 27-minute render was refused
+// and its "review" came back as a rejection). agy gets the render itself when it fits, or else
+// a copy encoded to fit: the bitrate is spread over the render's length with a margin, the
+// picture is scaled down to match it, and the copy is checked against the limit.
+export const AGY_MAX_BYTES = 95_000_000;
+const AGY_SIZE_MARGIN = 0.9;
+const AGY_AUDIO_BITS_PER_SECOND = 64_000;
+const AGY_MIN_VIDEO_BITS_PER_SECOND = 120_000;
+const AGY_SHORT_SIDES = [[1_200_000, 720], [500_000, 480], [0, 360]];
+const AGY_FOLDER_PREFIX = 'estudio-agy-copy-';
+
+export const agyMaxBytes = (environment) => {
+  const configured = Number(environment.ESTUDIO_AGY_MAX_BYTES);
+  return configured > 0 ? configured : AGY_MAX_BYTES;
+};
+
+const agyEncodeArgs = (ffmpeg, renderFile, copyFile, { videoBitsPerSecond, shortSide }) => [
+  '-hide_banner', '-loglevel', 'error', '-y', '-i', renderFile,
+  '-map', '0:v:0', '-map', '0:a:0?',
+  '-vf', `scale='if(gt(iw,ih),-2,min(iw,${shortSide}))':'if(gt(iw,ih),min(ih,${shortSide}),-2)'`,
+  '-c:v', 'libx264', '-preset', 'veryfast', '-b:v', String(videoBitsPerSecond), '-maxrate', String(videoBitsPerSecond), '-bufsize', String(videoBitsPerSecond * 2),
+  '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', String(AGY_AUDIO_BITS_PER_SECOND), '-movflags', '+faststart', copyFile,
+];
+
+export async function agyCopyOf({ renderFile, durationSeconds, environment }) {
+  const maxBytes = agyMaxBytes(environment);
+  const limitText = `${Math.round(maxBytes / 1_000_000)} MB`;
+  if (fs.statSync(renderFile).size <= maxBytes) return { file: renderFile, discard() {}, upload: 'original-within-limits' };
+  const tooLarge = (why) => ({ tooLarge: `The render is larger than the ${limitText} the Antigravity CLI (agy) can open, and ${why}.` });
+  const ffmpeg = ffmpegProgram('ffmpeg', environment);
+  if (!ffmpeg) return tooLarge('the studio has no ffmpeg to make a smaller copy');
+  const videoBitsPerSecond = Math.floor((maxBytes * 8 * AGY_SIZE_MARGIN) / durationSeconds) - AGY_AUDIO_BITS_PER_SECOND;
+  if (videoBitsPerSecond < AGY_MIN_VIDEO_BITS_PER_SECOND) return tooLarge('it is too long for a copy that small to stay watchable');
+  const [, shortSide] = AGY_SHORT_SIDES.find(([from]) => videoBitsPerSecond >= from);
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), AGY_FOLDER_PREFIX));
+  const discard = () => fs.rmSync(folder, { recursive: true, force: true });
+  const file = path.join(folder, COPY_NAME);
+  const timeoutMs = scaledTimeLimitMs(ENCODE_TIME_LIMIT, durationSeconds);
+  const encoded = await run(ffmpeg, agyEncodeArgs(ffmpeg, renderFile, file, { videoBitsPerSecond, shortSide }), { environment, timeoutMs });
+  if (encoded.code !== 0 || !fs.existsSync(file)) {
+    discard();
+    return tooLarge('ffmpeg could not make the smaller copy');
+  }
+  if (fs.statSync(file).size > maxBytes) {
+    discard();
+    return tooLarge(`its smaller copy still came out above ${limitText}`);
+  }
+  return { file, discard, upload: 'agy-copy' };
+}

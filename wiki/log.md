@@ -369,3 +369,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/imagery.mj
 
 ## [2026-12-06] update | the Prova's frames check grades each reference like the template before comparing (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/prova-quadros.mjs, plugin/estudio/template/src/_shared/narrado.tsx, tests/prova-narrado.test.mjs.
+
+## [2026-12-06] update | agy watches a copy under its 100 MB limit, and a file it could not open is no verdict (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/review-copy.mjs, plugin/estudio/mcp/video-review.mjs, plugin/estudio/skills/edicao/SKILL.md, tests/mcp-review-video.test.mjs.

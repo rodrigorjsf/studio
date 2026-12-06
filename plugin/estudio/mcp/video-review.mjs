@@ -15,14 +15,14 @@ import {
 import { reviewCost, todayOf } from './prices.mjs';
 import { send } from './provider-call.mjs';
 import { Refusal } from './refusal.mjs';
-import { reviewCopyOf } from './review-copy.mjs';
+import { agyCopyOf, reviewCopyOf } from './review-copy.mjs';
 import { SERVICES, credentialsOf, requestTimeoutMs } from './services.mjs';
 
 export const REVIEW_MODEL = 'gemini-3.8-flash';
 export const ASPECTS = ['pacing', 'music-over-voice', 'transitions', 'picture', 'narration', 'audio', 'other'];
 
 const VERDICTS = ['approved', 'rejected'];
-export const AGY_FAILURES = ['timed-out', 'failed', 'unreadable'];
+export const AGY_FAILURES = ['timed-out', 'failed', 'unreadable', 'too-large', 'unwatched'];
 const VIDEO_MIME_TYPE = 'video/mp4';
 const UPLOAD_DISPLAY_NAME = 'estudio-review';
 const MAX_BRIEF_CHARACTERS = 8000;
@@ -57,6 +57,15 @@ export const REVIEW_SCHEMA = {
   },
   required: ['verdict', 'summary', 'findings'],
 };
+
+// agy answers through its own tools, so it says whether it could open the file at all: a video
+// it could not read is no verdict on the video.
+const AGY_REVIEW_SCHEMA = {
+  ...REVIEW_SCHEMA,
+  properties: { ...REVIEW_SCHEMA.properties, watched: { type: 'boolean' } },
+  required: [...REVIEW_SCHEMA.required, 'watched'],
+};
+const AGY_WATCHED_INSTRUCTION = 'Set watched to true only if you opened the file and watched and heard it. If you could not open, load, watch or hear it, set watched to false: then do not judge the video.';
 
 const REVIEW_INSTRUCTIONS = [
   'You are a reviewer who did not make this video. Watch the whole video and listen to its audio from the first second to the last.',
@@ -291,15 +300,27 @@ async function reviewThroughAgy(request, environment, { agy, sha256, durationSec
       ok: true, estimateOnly: true, provider: 'gemini', ...details, durationSeconds, timeLimitSeconds: Math.round(timeLimitMs / 1000),
     };
   }
-  const outcome = await reviewWithAgy({
-    binary: agy.binary,
-    renderFile: request.renderFile,
-    prompt: promptOf(request.brief),
-    schema: REVIEW_SCHEMA,
-    timeoutMs: timeLimitMs,
-    environment,
-    isOpinion,
-  });
+  const copy = await agyCopyOf({ renderFile: request.renderFile, durationSeconds, environment });
+  let outcome;
+  if (copy.tooLarge) outcome = { reason: 'too-large', message: copy.tooLarge };
+  else {
+    try {
+      outcome = await reviewWithAgy({
+        binary: agy.binary,
+        renderFile: copy.file,
+        prompt: `${promptOf(request.brief)}\n\n${AGY_WATCHED_INSTRUCTION}`,
+        schema: AGY_REVIEW_SCHEMA,
+        timeoutMs: timeLimitMs,
+        environment,
+        isOpinion,
+      });
+    } finally {
+      copy.discard();
+    }
+  }
+  if (outcome.opinion?.watched === false) {
+    outcome = { reason: 'unwatched', message: `The Antigravity CLI (agy) could not open or watch the video, so it gave no verdict: ${outcome.opinion.summary.replace(/\s+/g, ' ').trim().slice(0, 300)}` };
+  }
   if (!outcome.opinion) {
     throw new Refusal('agy-failed', `${outcome.message} Nothing was charged and the Pacote is as it was. The Gemini API comes next: quote it with afterAgyFailed set to this agyReason, clear that amount, then call it with the same afterAgyFailed.`, { agyReason: outcome.reason });
   }
