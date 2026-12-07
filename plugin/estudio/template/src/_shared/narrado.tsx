@@ -2,7 +2,10 @@ import React from 'react';
 import {AbsoluteFill, Img, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Video} from '@remotion/media';
 import {DEFAULT_KIT, DIMENSIONS, Formato, Kit, KitProps, calculateKitMetadata, scaleToFrame, titleColorOn} from './kit';
-import {KitCaptions, Word, captionBand, fontStyle, useKitEntrance, useKitFonts} from './marca';
+import {KitCaptions, Word, captionBand, useKitFonts} from './marca';
+import {
+  Camara, CartaoAnimado, Chegada, RotuloDeLugar, TituloAnimado, DesenhoVetorial, Movimento, Pelicula, PlanoDe, Pulso, Saida, Textura, cameraOf, entradaFrames, entradaOf, overlapOf, useShotFrames,
+} from './movimento';
 
 export const NARRADO_FPS = 30;
 
@@ -17,6 +20,7 @@ const LINE_HEIGHT = 1.1;
 const WRAP_LOSS = 1.15;
 const CARD_BAR_SPACE = 42;
 const CLIP_FILE = /\.(mp4|mov|webm)$/i;
+const SVG_FILE = /\.svg$/i;
 const FREE_MARGIN = 0.06;
 const BLUR_PX = 40;
 const BLUR_BRIGHTNESS = 0.45;
@@ -26,7 +30,7 @@ const VIGNETTE_ALPHA = '99';
 
 export const ENQUADRAMENTO_FILE = 'construcao/enquadramento.json';
 
-export type Enquadramento = {
+export type Enquadramento = Movimento & {
   modo?: 'cobrir' | 'inteiro';
   foco?: [number, number];
   ate?: [number, number];
@@ -40,7 +44,7 @@ export type Enquadramento = {
 
 export type Tom = {brilho: number; saturacao: number; azul: number};
 
-export type Enquadramentos = {tom?: Tom; cenas?: Record<string, Enquadramento>};
+export type Enquadramentos = {tom?: Tom; textura?: Textura; cenas?: Record<string, Enquadramento>};
 
 export type NarradoScene = {
   tipo: 'arquivo' | 'ia' | 'cartao';
@@ -98,7 +102,7 @@ const fitFontSize = (characters: number, boxWidth: number, boxHeight: number) =>
 
 const useProgress = () => {
   const frame = useCurrentFrame();
-  const {durationInFrames} = useVideoConfig();
+  const durationInFrames = useShotFrames();
   return interpolate(frame, [0, durationInFrames], [0, 1], {extrapolateRight: 'clamp'});
 };
 
@@ -111,10 +115,10 @@ const KenBurns: React.FC<{index: number; zoom?: number; drift?: boolean; childre
   return <AbsoluteFill style={{overflow: 'hidden'}}><AbsoluteFill style={{transform: `translateX(${shift}%) scale(${scale})`}}>{children}</AbsoluteFill></AbsoluteFill>;
 };
 
-const Card: React.FC<{kit: Kit; texto: string}> = ({kit, texto}) => {
+const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento}> = ({kit, texto, quadro = {}}) => {
   const frame = useCurrentFrame();
-  const {width, height, durationInFrames} = useVideoConfig();
-  const entrance = useKitEntrance(kit, 0);
+  const {width, height} = useVideoConfig();
+  const durationInFrames = useShotFrames();
   const px = (size: number) => scaleToFrame(size, width, height);
   const progress = interpolate(frame, [0, durationInFrames], [0, 1], {extrapolateRight: 'clamp'});
   const drift = 1 + CARD_DRIFT * progress;
@@ -133,17 +137,15 @@ const Card: React.FC<{kit: Kit; texto: string}> = ({kit, texto}) => {
     <AbsoluteFill style={{background: kit.cores.fundo}}>
       <AbsoluteFill style={{background: glow}} />
       <div style={{position: 'absolute', left: 0, right: 0, top, bottom, display: 'flex', justifyContent: 'center', alignItems: 'center'}}>
-        <div
-          style={{
-            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: px(28), maxWidth: '80%',
-            opacity: entrance, transform: `translateY(${(1 - entrance) * px(24)}px) scale(${drift})`,
-          }}
-        >
-          <div style={{...fontStyle(kit.tipografia.titulo), fontSize: titleSize, color: titleColorOn(kit.cores), lineHeight: LINE_HEIGHT, textAlign: 'center'}}>
-            {texto}
+        {quadro.cartao && quadro.cartao !== 'titulo' ? (
+          <div style={{display: 'flex', justifyContent: 'center', width: '100%', transform: `scale(${drift})`}}>
+            <CartaoAnimado kit={kit} texto={texto} estilo={quadro.cartao} titleSize={titleSize} titleColor={titleColorOn(kit.cores)} />
           </div>
-          <div style={{width: px(160), height: px(14), background: kit.cores.destaque}} />
-        </div>
+        ) : (
+          <div style={{display: 'flex', justifyContent: 'center', width: '100%', transform: `scale(${drift})`}}>
+            <TituloAnimado kit={kit} texto={texto} fontSize={titleSize} color={titleColorOn(kit.cores)} destaque={quadro.destaque} lineHeight={LINE_HEIGHT} />
+          </div>
+        )}
       </div>
     </AbsoluteFill>
   );
@@ -196,15 +198,22 @@ const Footage: React.FC<FootageProps> = ({projeto, video, ativo, index, kit, qua
   const [toX, toY] = quadro.ate ?? [x, y];
   const objectPosition = `${x + (toX - x) * progress}% ${y + (toY - y) * progress}%`;
   const fill: React.CSSProperties = {width: '100%', height: '100%', objectFit: 'cover', objectPosition, filter};
+  const camera = cameraOf(quadro);
+  const photo = camera && camera !== 'deriva'
+    ? <Camara camera={camera} index={index} zoom={quadro.zoom}><Img src={src} style={fill} /></Camara>
+    : <KenBurns index={index} zoom={quadro.zoom} drift={!quadro.ate}><Img src={src} style={fill} /></KenBurns>;
+  if (SVG_FILE.test(ativo) && quadro.desenhar) return <DesenhoVetorial src={src} fundo={kit.cores.fundo} />;
   const picture = CLIP_FILE.test(ativo)
     ? <Video src={src} muted objectFit="cover" style={fill} />
     : quadro.modo === 'inteiro'
       ? <Whole kit={kit} src={src} quadro={quadro} filter={filter} />
-      : <KenBurns index={index} zoom={quadro.zoom} drift={!quadro.ate}><Img src={src} style={fill} /></KenBurns>;
+      : photo;
   return (
     <AbsoluteFill style={{background: kit.cores.fundo}}>
       {picture}
       <Grade kit={kit} tom={graded} escurecer={quadro.escurecer} />
+      <Pulso clima={quadro.clima} fundo={kit.cores.fundo} />
+      {quadro.rotulo?.titulo ? <RotuloDeLugar kit={kit} rotulo={quadro.rotulo} /> : null}
     </AbsoluteFill>
   );
 };
@@ -212,38 +221,43 @@ const Footage: React.FC<FootageProps> = ({projeto, video, ativo, index, kit, qua
 type ShotProps = {cena: NarradoScene; index: number; projeto: string; video: string; kit: Kit; enquadramento: Enquadramentos};
 
 const Shot: React.FC<ShotProps> = ({cena, index, projeto, video, kit, enquadramento}) => {
-  if (cena.tipo === 'cartao') return <Card kit={kit} texto={cena.texto ?? ''} />;
-  if (!cena.ativo) throw new Error(`A cena ${index + 1} (${cena.tipo}, ${cena.inicio} s) ainda não tem o ativo que ela mostra`);
   const quadro = enquadramento.cenas?.[String(index + 1)] ?? {};
+  if (cena.tipo === 'cartao') return <Card kit={kit} texto={cena.texto ?? ''} quadro={quadro} />;
+  if (!cena.ativo) throw new Error(`A cena ${index + 1} (${cena.tipo}, ${cena.inicio} s) ainda não tem o ativo que ela mostra`);
   return <Footage projeto={projeto} video={video} ativo={cena.ativo} index={index} kit={kit} quadro={quadro} tom={enquadramento.tom} />;
 };
 
-const FadeIn: React.FC<{frames: number; children: React.ReactNode}> = ({frames, children}) => {
-  const frame = useCurrentFrame();
-  const opacity = frames > 0 ? interpolate(frame, [0, frames], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'}) : 1;
-  return <AbsoluteFill style={{opacity}}>{children}</AbsoluteFill>;
-};
-
-export const isFusao = (transicao: string) => transicao.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().startsWith('fus');
+// A Kit that names a dissolve anywhere in its transition ("fusão lenta", "corte seco e fusão lenta")
+// dissolves the shots that set no arrival of their own.
+export const isFusao = (transicao: string) => /\bfus/.test(transicao.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
 
 export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], legenda = [], kit = DEFAULT_KIT, enquadramento = {}}) => {
   useKitFonts(kit, projeto);
   const {fps, durationInFrames} = useVideoConfig();
-  const fade = isFusao(kit.movimento.transicao) ? Math.round((kit.movimento.entradaMs / 1000) * fps) : 0;
+  const fusaoDoKit = isFusao(kit.movimento.transicao);
+  const fade = Math.round((kit.movimento.entradaMs / 1000) * fps);
+  const entradas = cenas.map((_, index) => entradaOf(enquadramento.cenas?.[String(index + 1)] ?? {}, fusaoDoKit));
   return (
     <AbsoluteFill style={{background: kit.cores.fundo}}>
       {cenas.map((cena, index) => {
         const from = Math.round(cena.inicio * fps);
         const last = index === cenas.length - 1;
-        const end = last ? Math.round(cena.fim * fps) : Math.min(durationInFrames, Math.round(cena.fim * fps) + fade);
+        const proxima = last ? null : entradas[index + 1];
+        const end = last || proxima === null ? Math.round(cena.fim * fps) : Math.min(durationInFrames, Math.round(cena.fim * fps) + overlapOf(proxima, fade));
+        const entrada = index === 0 ? 'corte' : entradas[index];
         return (
           <Sequence key={`${cena.inicio}-${index}`} from={from} durationInFrames={Math.max(1, end - from)}>
-            <FadeIn frames={index === 0 ? 0 : fade}>
-              <Shot cena={cena} index={index} projeto={projeto} video={video} kit={kit} enquadramento={enquadramento} />
-            </FadeIn>
+            <PlanoDe frames={Math.max(1, end - from)}>
+            <Chegada entrada={entrada} frames={entradaFrames(entrada, fade)} index={index} kit={kit}>
+              <Saida proxima={proxima} frames={proxima ? entradaFrames(proxima, fade) : 0}>
+                <Shot cena={cena} index={index} projeto={projeto} video={video} kit={kit} enquadramento={enquadramento} />
+              </Saida>
+            </Chegada>
+            </PlanoDe>
           </Sequence>
         );
       })}
+      <Pelicula textura={enquadramento.textura} />
       <KitCaptions kit={kit} palavras={legenda} />
     </AbsoluteFill>
   );
