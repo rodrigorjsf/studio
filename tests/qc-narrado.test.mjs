@@ -104,6 +104,9 @@ test('a dark card that reads as black is the planned picture, but black outside 
     assert.deepEqual(checks(out), ['black-frames']);
     assert.deepEqual(checks(qc(render('cartao-e-foto-pretos.mp4', { picture: blackBetween(2.5, 4.5) }))), ['black-frames']);
   });
+  withCards(cenas, { cenas: { 3: { entrada: 'fusao' } } }, () => {
+    assert.deepEqual(checks(qc(render('cartao-sob-a-fusao.mp4', { picture: blackBetween(2, 3.55) }))), []);
+  });
   withCards(cenas, { cenas: { 2: { entrada: 'preto' }, 3: { clima: 'tensao' } } }, () => {
     assert.deepEqual(checks(qc(render('cartao-do-preto.mp4', { picture: blackBetween(1.65, 3.85) }))), []);
   });

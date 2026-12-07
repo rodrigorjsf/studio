@@ -80,8 +80,8 @@ export const WORDING = {
 // The stretches of a Narrado Plano's cards, adjacent cards joined: a card is the Kit background
 // with its words on it, and a dark Kit background with a short title reads as black to
 // blackdetect, so black held inside a card is the planned picture, never a fault. A card's
-// stretch takes in the fade to black before it when it comes out of black, and the rise out of
-// black of the shot after it.
+// stretch takes in the fade to black before it when it comes out of black, and the arrival of the
+// shot after it (a dissolve still shows the card under it; a rise out of black is black).
 function cardStretches(dir) {
   const cenas = readJson(path.join(dir, PLANO))?.cenas;
   if (!Array.isArray(cenas)) return [];
@@ -91,7 +91,7 @@ function cardStretches(dir) {
     if (cena?.tipo !== 'cartao' || !isNumber(cena.inicio) || !isNumber(cena.fim) || cena.fim <= cena.inicio) continue;
     const next = arrivals[index + 1];
     const inicio = cena.inicio - arrivals[index].antes / NARRADO_FPS;
-    const fim = cena.fim + (next?.entrada === 'preto' ? next.quadros / NARRADO_FPS : 0);
+    const fim = cena.fim + (next ? next.quadros / NARRADO_FPS : 0);
     const last = joined[joined.length - 1];
     if (last && inicio <= last.fim + 0.001) last.fim = Math.max(last.fim, fim);
     else joined.push({ inicio, fim });

@@ -393,3 +393,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/en
 
 ## [2026-12-07] update | a dark Narrado card is not a black frame for the QC técnico (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/qc.mjs, plugin/estudio/agents/qc-tecnico.md, tests/qc-narrado.test.mjs.
+
+## [2026-12-07] update | a dark card under the next shot's dissolve is still the card for the QC técnico (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/qc.mjs, plugin/estudio/agents/qc-tecnico.md, tests/qc-narrado.test.mjs.
