@@ -396,3 +396,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/qc
 
 ## [2026-12-07] update | a dark card under the next shot's dissolve is still the card for the QC técnico (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/qc.mjs, plugin/estudio/agents/qc-tecnico.md, tests/qc-narrado.test.mjs.
+
+## [2026-12-07] update | the Prova finds a dissolve at its first changed frame, and card titles keep their lines as they tighten (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/prova-sincronia.mjs, plugin/estudio/template/src/_shared/movimento.tsx, tests/prova-sincronia-fusao.test.mjs, tests/narrado-movimento.test.mjs.
