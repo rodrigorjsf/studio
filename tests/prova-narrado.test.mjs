@@ -228,6 +228,46 @@ test('a Kit that dissolves its shots is measured on sync where each dissolve sta
   });
 });
 
+// Shot a fades to black over its last 0.4 s and shot b comes out of black over its first 0.4 s,
+// as the template draws a shot whose framing says it arrives out of black.
+function outOfBlack(name) {
+  const relative = `revisao/v01/${name}.mp4`;
+  const fade = 0.4;
+  const inputs = SHOTS.flatMap((asset) => ['-loop', '1', '-framerate', '30', '-t', String(SHOT_SECONDS), '-i', path.join(video, 'ativos', `${asset}.png`)]);
+  const graded = SHOTS.map((_, index) => {
+    const fades = [index > 0 ? `fade=t=in:st=0:d=${fade}` : null, index < SHOTS.length - 1 ? `fade=t=out:st=${SHOT_SECONDS - fade}:d=${fade}` : null].filter(Boolean);
+    return `[${index}:v]scale=1280:720,setsar=1,format=yuv420p,${fades.join(',')}[v${index}]`;
+  }).join(';');
+  const joined = `${SHOTS.map((_, index) => `[v${index}]`).join('')}concat=n=${SHOTS.length}:v=1:a=0[v]`;
+  ffmpeg(...inputs, '-i', path.join(video, 'narracao', 'narracao.wav'), '-filter_complex', `${graded};${joined}`, '-map', '[v]', '-map', `${SHOTS.length}:a`,
+    '-c:v', 'libx264', '-r', '30', '-c:a', 'aac', '-t', String(SECONDS), path.join(video, relative));
+  standIn(name, { whisper: SCRIPT, vosk: shifted(SCRIPT, 0.04) });
+  return relative;
+}
+
+function withFraming(framing, check) {
+  const file = path.join(video, 'construcao', 'enquadramento.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(framing));
+  try {
+    return check();
+  } finally {
+    fs.rmSync(file, { force: true });
+  }
+}
+
+test('a shot the framing file brings out of black is measured on its own arrival, and its fade to black before the word is on time', needsFfmpeg, () => {
+  const relative = outOfBlack('saindo-do-preto');
+  withKitTransition('corte seco e fusão lenta', () => {
+    const asDissolves = byCheck(prova(relative)).sync;
+    assert.ok(asDissolves.insercoes.some(({ status }) => status === 'adiantada'), `read as one-second dissolves, the fades to black look early: ${JSON.stringify(asDissolves.insercoes)}`);
+    withFraming({ cenas: { 2: { entrada: 'preto' }, 3: { clima: 'tensao' }, 4: { entrada: 'preto' } } }, () => {
+      const { sync } = byCheck(prova(relative));
+      assert.deepEqual(sync.insercoes.map(({ cena, status }) => [cena, status]), [[1, 'no-tempo'], [2, 'no-tempo'], [3, 'no-tempo'], [4, 'no-tempo']], JSON.stringify(sync.insercoes));
+    });
+  });
+});
+
 test('a shot the framing file shows whole on a dark Kit background is held against its own picture, not a mostly dark one', needsFfmpeg, () => {
   const fundo = '#05080F';
   const dark = videoPlanejando({

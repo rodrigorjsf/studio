@@ -45,7 +45,11 @@ export type Enquadramento = Movimento & {
 
 export type Tom = {brilho: number; saturacao: number; azul: number};
 
-export type Enquadramentos = {tom?: Tom; textura?: Textura; cenas?: Record<string, Enquadramento>};
+// `cartoes` sets the look of every card of the Vídeo: `fundo` 'brilho' (a slow accent glow, the
+// default) or 'liso' (the Kit background alone); `fonte` 'sob-titulo' (a small line under the title,
+// the default) or 'rodape' (a line at the card's foot, in the text font at the Kit's body size).
+export type EstiloDosCartoes = {fundo?: 'brilho' | 'liso'; fonte?: 'sob-titulo' | 'rodape'};
+export type Enquadramentos = {tom?: Tom; textura?: Textura; cartoes?: EstiloDosCartoes; cenas?: Record<string, Enquadramento>};
 
 export type NarradoScene = {
   tipo: 'arquivo' | 'ia' | 'cartao';
@@ -118,17 +122,28 @@ const KenBurns: React.FC<{index: number; zoom?: number; drift?: boolean; childre
   return <AbsoluteFill style={{overflow: 'hidden'}}><AbsoluteFill style={{transform: `translateX(${shift}%) scale(${scale})`}}>{children}</AbsoluteFill></AbsoluteFill>;
 };
 
-const CardSource: React.FC<{kit: Kit; fonte: string}> = ({kit, fonte}) => {
+const SOURCE_FOOT_GAP = 24;
+
+const CardSource: React.FC<{kit: Kit; fonte: string; rodape: boolean; bottom: number}> = ({kit, fonte, rodape, bottom}) => {
   const frame = useCurrentFrame();
   const {width, height} = useVideoConfig();
   const px = (size: number) => scaleToFrame(size, width, height);
-  const opacity = interpolate(frame, [8, 20], [0, 0.85], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const opacity = interpolate(frame, [8, 20], [0, rodape ? 1 : 0.85], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  if (rodape) {
+    return (
+      <div style={{position: 'absolute', left: '8%', right: '8%', bottom: bottom + px(SOURCE_FOOT_GAP), textAlign: 'center', opacity,
+        ...fontStyle(kit.tipografia.texto), fontSize: px(kit.tipografia.escala.corpo), lineHeight: 1.25, color: titleColorOn(kit.cores)}}
+      >
+        {fonte}
+      </div>
+    );
+  }
   return (
     <div style={{...fontStyle(kit.tipografia.texto), fontSize: px(26), color: titleColorOn(kit.cores), letterSpacing: '0.04em', textAlign: 'center', marginTop: px(36), maxWidth: '80%', opacity}}>{fonte}</div>
   );
 };
 
-const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento}> = ({kit, texto: completo, quadro = {}}) => {
+const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento; estilo?: EstiloDosCartoes}> = ({kit, texto: completo, quadro = {}, estilo = {}}) => {
   const {titulo: texto, fonte} = cardTextOf(completo);
   const frame = useCurrentFrame();
   const {width, height} = useVideoConfig();
@@ -144,13 +159,16 @@ const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento}> = ({kit,
   const clearTop = vertical ? height * FREE_AREA_TOP : 0;
   const clearBottom = vertical ? height * FREE_AREA_BOTTOM : 0;
   const top = captions && captions.to < height / 2 ? Math.max(clearTop, captions.to) : clearTop;
-  const bottom = captions && captions.from > height / 2 ? Math.max(clearBottom, height - captions.from) : clearBottom;
+  const footBottom = captions && captions.from > height / 2 ? Math.max(clearBottom, height - captions.from) : clearBottom;
+  const rodape = fonte !== null && estilo.fonte === 'rodape';
+  // A source at the foot keeps its own line clear of the title above it.
+  const bottom = rodape ? footBottom + px(SOURCE_FOOT_GAP * 2) + px(kit.tipografia.escala.corpo) * 1.25 * 2 : footBottom;
   const titleSize = vertical
     ? Math.min(px(kit.tipografia.escala.titulo), fitFontSize([...texto].length, width * 0.8, (height - top - bottom) / (1 + CARD_DRIFT) - px(CARD_BAR_SPACE)))
     : px(kit.tipografia.escala.titulo);
   return (
     <AbsoluteFill style={{background: kit.cores.fundo}}>
-      <AbsoluteFill style={{background: glow}} />
+      {estilo.fundo === 'liso' ? null : <AbsoluteFill style={{background: glow}} />}
       <div style={{position: 'absolute', left: 0, right: 0, top, bottom, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center'}}>
         {quadro.cartao && quadro.cartao !== 'titulo' ? (
           <div style={{display: 'flex', justifyContent: 'center', width: '100%', transform: `scale(${drift})`}}>
@@ -161,8 +179,9 @@ const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento}> = ({kit,
             <TituloAnimado kit={kit} texto={texto} fontSize={titleSize} color={titleColorOn(kit.cores)} destaque={quadro.destaque} lineHeight={LINE_HEIGHT} />
           </div>
         )}
-        {fonte ? <CardSource kit={kit} fonte={fonte} /> : null}
+        {fonte && !rodape ? <CardSource kit={kit} fonte={fonte} rodape={false} bottom={0} /> : null}
       </div>
+      {fonte && rodape ? <CardSource kit={kit} fonte={fonte} rodape bottom={footBottom} /> : null}
     </AbsoluteFill>
   );
 };
@@ -238,7 +257,7 @@ type ShotProps = {cena: NarradoScene; index: number; projeto: string; video: str
 
 const Shot: React.FC<ShotProps> = ({cena, index, projeto, video, kit, enquadramento}) => {
   const quadro = enquadramento.cenas?.[String(index + 1)] ?? {};
-  if (cena.tipo === 'cartao') return <Card kit={kit} texto={cena.texto ?? ''} quadro={quadro} />;
+  if (cena.tipo === 'cartao') return <Card kit={kit} texto={cena.texto ?? ''} quadro={quadro} estilo={enquadramento.cartoes} />;
   if (!cena.ativo) throw new Error(`A cena ${index + 1} (${cena.tipo}, ${cena.inicio} s) ainda não tem o ativo que ela mostra`);
   return <Footage projeto={projeto} video={video} ativo={cena.ativo} index={index} kit={kit} quadro={quadro} tom={enquadramento.tom} />;
 };

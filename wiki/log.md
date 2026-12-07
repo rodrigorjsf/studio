@@ -387,3 +387,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_
 
 ## [2026-12-07] update | Narrado cards keep clear of the caption band in 16:9 as in 9:16 (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/narrado.tsx, tests/narrado-movimento.test.mjs.
+
+## [2026-12-07] update | the Prova measures each Narrado insert by its own arrival, and a Vídeo can set plain cards with the source at the foot (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/entradas.mjs, plugin/estudio/scripts/lib/prova-sincronia.mjs, plugin/estudio/template/src/_shared/narrado.tsx, plugin/estudio/agents/qc-tecnico.md, tests/entradas.test.mjs, tests/prova-narrado.test.mjs, tests/narrado-movimento.test.mjs.
