@@ -375,3 +375,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/review-cop
 
 ## [2026-12-06] update | a locked Narração can be reopened for the stretches she names, each new take fitted in its old place (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/narracao-reabertura.mjs, plugin/estudio/scripts/lib/narracao.mjs, plugin/estudio/scripts/lib/narracao-estagio.mjs, plugin/estudio/mcp/narration.mjs, plugin/estudio/skills/novo-video/SKILL.md, tests/narracao-reabertura.test.mjs, tests/mcp-narrate-stretch.test.mjs.
+
+## [2026-12-07] update | a Narrado Vídeo moves like a documentary: shot-timed camera by mood, varied arrivals, film texture, animated text and drawn diagrams (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/movimento.tsx, plugin/estudio/template/src/_shared/narrado.tsx, plugin/estudio/agents/motion-designer.md, tests/narrado-movimento.test.mjs.

@@ -1,0 +1,146 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import fs from 'node:fs';
+import path from 'node:path';
+import { cleanup } from './support/narrado.mjs';
+import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
+import {
+  ffmpeg, needsRender, pixelsNear, remotionCli, solidImage,
+} from './support/tools.mjs';
+
+after(cleanup);
+
+const FRAME_RATE = 30;
+const FUNDO = '#0B1F3A';
+const DESTAQUE = '#E0522D';
+const GREEN = '#20A060';
+const RED = '#C02020';
+const KIT = { cores: { fundo: FUNDO, primaria: '#F5E6C8', destaque: DESTAQUE } };
+const BORDER = 60;
+
+// A shot's own picture: green, with a red band around it that a camera moving in crops away.
+function framedImage(file) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  ffmpeg('-f', 'lavfi', '-i', `color=c=0x${GREEN.slice(1)}:s=1920x1080:d=1`, '-vf', `drawbox=x=0:y=0:w=iw:h=ih:t=${BORDER}:c=0x${RED.slice(1)}`, '-frames:v', '1', file);
+}
+
+let fixture;
+function estudio() {
+  if (!fixture) {
+    const made = videoComRender({ kit: KIT, duracao: 60 });
+    framedImage(path.join(made.video, 'ativos', 'moldura.png'));
+    solidImage(path.join(made.video, 'ativos', 'verde.png'), GREEN);
+    fs.writeFileSync(path.join(made.video, 'ativos', 'desenho.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <rect x="200" y="150" width="1200" height="600" fill="${GREEN}" stroke="#FFFFFF" stroke-width="8"/></svg>`);
+    fixture = made;
+  }
+  return fixture;
+}
+
+const photo = (inicio, fim, ativo = 'ativos/moldura.png') => ({ tipo: 'arquivo', inicio, fim, ativo });
+const card = (inicio, fim, texto) => ({ tipo: 'cartao', inicio, fim, texto });
+
+async function still(label, seconds, { cenas, enquadramento = {}, duracao = 60 }) {
+  const { dir } = estudio();
+  const out = path.join(dir, 'saida', `${label}.png`);
+  await promisify(execFile)(process.execPath, [
+    remotionCli, 'still', 'src/index.ts', 'NarradoLongo', out, '--log=error', `--frame=${Math.round(seconds * FRAME_RATE)}`,
+    `--props=${JSON.stringify({
+      projeto: PROJETO, video: VIDEO, formato: null, duracao, cenas, legenda: [], enquadramento,
+    })}`,
+  ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  return out;
+}
+
+const LEFT_EDGE = { x: 0, y: 300, width: 20, height: 400 };
+const redAtEdge = (file) => pixelsNear(file, RED, { region: LEFT_EDGE, tolerance: 40 });
+
+test('a photo\'s slow move happens over its own shot, not over the whole Vídeo: by the shot\'s end the camera has moved in', needsRender, async () => {
+  const cenas = [photo(0, 3), photo(3, 60, 'ativos/verde.png')];
+  assert.equal(redAtEdge(await still('deriva-inicio', 0, { cenas })), 20 * 400, 'the shot starts on the whole picture, its red band showing');
+  assert.equal(redAtEdge(await still('deriva-fim', 2.95, { cenas })), 0, 'by its end the move has cropped the band away');
+});
+
+test('each camera moves its own way: a push in crops toward the centre, a pull back starts close and opens to the whole picture', needsRender, async () => {
+  const tensao = { cenas: [photo(0, 3), photo(3, 60, 'ativos/verde.png')], enquadramento: { cenas: { 1: { camera: 'aproximar' } } } };
+  assert.equal(redAtEdge(await still('tensao-inicio', 0, tensao)), 20 * 400);
+  assert.equal(redAtEdge(await still('tensao-fim', 2.9, tensao)), 0);
+  const revelacao = { cenas: [photo(0, 3), photo(3, 60, 'ativos/verde.png')], enquadramento: { cenas: { 1: { camera: 'afastar' } } } };
+  assert.equal(redAtEdge(await still('afastar-inicio', 0, revelacao)), 0, 'a pull back starts close in');
+  assert.equal(redAtEdge(await still('afastar-fim', 2.95, revelacao)), 20 * 400, 'and ends on the whole picture');
+});
+
+test('a shot that arrives out of black follows a shot that fades to black, and an impact lands on a white flash', needsRender, async () => {
+  const cenas = [photo(0, 3, 'ativos/verde.png'), photo(3, 6, 'ativos/verde.png'), photo(6, 60, 'ativos/verde.png')];
+  const enquadramento = { cenas: { 2: { clima: 'tensao' }, 3: { clima: 'impacto' } } };
+  const whole = 1920 * 1080;
+  assert.ok(pixelsNear(await still('antes-do-preto', 2.98, { cenas, enquadramento }), '#000000', { tolerance: 30 }) > whole * 0.9, 'the shot before does not end in black');
+  assert.ok(pixelsNear(await still('chegada-do-preto', 3, { cenas, enquadramento }), '#000000', { tolerance: 30 }) > whole * 0.9, 'the shot does not rise out of black');
+  assert.ok(pixelsNear(await still('flash', 6, { cenas, enquadramento }), '#FFFFFF', { tolerance: 30 }) > whole * 0.9, 'the impact has no flash');
+  assert.ok(pixelsNear(await still('depois-do-flash', 6.5, { cenas, enquadramento }), GREEN, { tolerance: 40, region: { x: 760, y: 340, width: 400, height: 400 } }) > 400 * 400 * 0.9, 'the flash does not clear');
+});
+
+test('a Kit transition that names a dissolve anywhere, as "corte seco e fusão lenta", dissolves the shots', needsRender, async () => {
+  const { dir, video } = videoComRender({ kit: { ...KIT, movimento: { transicao: 'corte seco e fusão lenta', entradaMs: 1000 } } });
+  solidImage(path.join(video, 'ativos', 'verde.png'), GREEN);
+  const out = path.join(dir, 'saida', 'fusao-no-meio.png');
+  await promisify(execFile)(process.execPath, [
+    remotionCli, 'still', 'src/index.ts', 'NarradoLongo', out, '--log=error', `--frame=${2.5 * FRAME_RATE}`,
+    `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null, legenda: [] })}`,
+  ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  const corner = { x: 0, y: 0, width: 200, height: 100 };
+  assert.equal(pixelsNear(out, FUNDO, { region: corner }), 0, 'the card is not fading in over the photo');
+});
+
+test('film grain changes the picture from frame to frame, and the Vídeo without texture keeps its flat colours', needsRender, async () => {
+  const cenas = [photo(0, 60, 'ativos/verde.png')];
+  const centre = { x: 760, y: 340, width: 400, height: 400 };
+  const flat = await still('sem-grao', 1, { cenas });
+  assert.equal(pixelsNear(flat, GREEN, { region: centre, tolerance: 4 }), 400 * 400);
+  const grain = { cenas, enquadramento: { textura: { grao: 1 } } };
+  const first = await still('grao-1', 1, grain);
+  const second = await still('grao-2', 1 + 1 / FRAME_RATE, grain);
+  assert.ok(pixelsNear(first, GREEN, { region: centre, tolerance: 4 }) < 400 * 400 * 0.8, 'no grain over the picture');
+  assert.notDeepEqual(fs.readFileSync(first), fs.readFileSync(second), 'the grain is frozen');
+});
+
+test('a stamped date lands in the Kit accent, and a typed line appears letter by letter', needsRender, async () => {
+  const cenas = [card(0, 4, '13 de setembro de 1987'), card(4, 60, 'Ninguém sabia o que havia dentro da cápsula.')];
+  const enquadramento = { cenas: { 1: { cartao: 'carimbo' }, 2: { cartao: 'dossie' } } };
+  assert.ok(pixelsNear(await still('carimbo', 1, { cenas, enquadramento }), DESTAQUE, { tolerance: 40 }) > 3000, 'no stamp in the accent colour');
+  const text = (file) => pixelsNear(file, '#F5E6C8', { tolerance: 60 });
+  const early = text(await still('dossie-inicio', 4.15, { cenas, enquadramento }));
+  const later = text(await still('dossie-depois', 6, { cenas, enquadramento }));
+  assert.ok(later > early * 3 + 100, `the line is not typed out (${early} then ${later} text pixels)`);
+});
+
+test('a vector drawing is drawn line by line and only then filled', needsRender, async () => {
+  const cenas = [photo(0, 4, 'ativos/desenho.svg'), photo(4, 60, 'ativos/verde.png')];
+  const enquadramento = { cenas: { 1: { desenhar: true } } };
+  const centre = { x: 760, y: 340, width: 400, height: 400 };
+  assert.equal(pixelsNear(await still('desenho-inicio', 0.2, { cenas, enquadramento }), GREEN, { region: centre, tolerance: 30 }), 0, 'filled before it is drawn');
+  assert.equal(pixelsNear(await still('desenho-fim', 3.9, { cenas, enquadramento }), GREEN, { region: centre, tolerance: 30 }), 400 * 400, 'never filled');
+});
+
+test('a place label slides in over a photo in the top left corner, clear of the captions, and is gone before the shot ends', needsRender, async () => {
+  const cenas = [photo(0, 4, 'ativos/verde.png'), photo(4, 60, 'ativos/verde.png')];
+  const enquadramento = { cenas: { 1: { rotulo: { titulo: 'GOIÂNIA, GO', linha: '13 de setembro de 1987' } } } };
+  const corner = { x: 100, y: 70, width: 700, height: 160 };
+  const white = (file) => pixelsNear(file, '#FFFFFF', { region: corner, tolerance: 30 });
+  assert.equal(white(await still('rotulo-antes', 0, { cenas, enquadramento })), 0, 'the label is there before it enters');
+  assert.ok(white(await still('rotulo-dentro', 1.5, { cenas, enquadramento })) > 2000, 'no label once it entered');
+  assert.equal(white(await still('rotulo-saiu', 3.95, { cenas, enquadramento })), 0, 'the label is still there at the end of the shot');
+});
+
+test('a title card brings its words in one after the other, and paints a key word in the accent', needsRender, async () => {
+  const cenas = [card(0, 4, 'Ninguém sabia o que havia dentro da cápsula'), photo(4, 60, 'ativos/verde.png')];
+  const enquadramento = { cenas: { 1: { destaque: ['cápsula'] } } };
+  const text = (file) => pixelsNear(file, '#F5E6C8', { tolerance: 60 });
+  assert.equal(text(await still('titulo-0', 0, { cenas, enquadramento })), 0, 'the words are there before they rise');
+  const partway = text(await still('titulo-meio', 0.25, { cenas, enquadramento }));
+  const done = await still('titulo-pronto', 2, { cenas, enquadramento });
+  assert.ok(partway < text(done) * 0.7, `the words did not enter one by one (${partway} then ${text(done)})`);
+  assert.ok(pixelsNear(done, DESTAQUE, { tolerance: 40, region: { x: 0, y: 300, width: 1920, height: 400 } }) > 2000, 'the key word is not in the accent');
+});

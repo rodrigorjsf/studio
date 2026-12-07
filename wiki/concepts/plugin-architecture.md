@@ -1,7 +1,7 @@
 ---
 title: Plugin architecture
 type: concept
-updated: 2026-12-06
+updated: 2026-12-07
 sources: [../../raw/research/canal-dark/notes/offline-voice.md, ../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md, ../sources/canal-dark-research.md]
 ---
 
@@ -145,6 +145,12 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - **The render.** `partes-do-render` (`render-narrado.mjs`) refuses until the Plano is approved, the audio is mixed and current, every `arquivo` shot's file is recorded in the Registro de licenças (hash included) and every `ia` shot has its file; it clears the earlier parts and writes `construcao/partes.json` (parts of 9000 frames, or `quadrosPorParte`). Each part is rendered with Remotion `--muted --frames`. `juntar-render` checks each part (frame count, no audio, one format), then joins them with the concat demuxer and `-c copy` and muxes the audio once as AAC 384 kbps in one ffmpeg command, and measures the file: every frame on the 30 fps clock, each boundary on its frame, the audio start and end within one frame of the picture. A join that fails is deleted (`drift`).
 - **The Críticos.** `qc` and `entregar` use the Narração (its duration, one audio track) and the Kit's target loudness as the reference of a Narrado render (`referenceOf` in `qc.mjs`), with messages that name "the Narração" and "the Kit target"; black and frozen stretches fail with no exception. The Entrega copies the approved version's render.
 - **Proof.** `tests/plano-narrado.test.mjs`, `tests/audio-narrado.test.mjs`, `tests/qc-narrado.test.mjs`, `tests/narrado-composicao.test.mjs` (stills with the Kit's look) and `tests/render-narrado.test.mjs` (a real chunked render joined with the pre-mixed audio: the picture changes on the boundary frame and the voice starts within one frame of it, measured by ffmpeg apart from the join's own check; the picture packets of the join are the packets of the parts).
+
+## Built: the motion language of a Narrado Vídeo (owner request 2026-12-06)
+
+- **Why.** The owner watched the first real Narrado render (Vídeo 01, 27:46) and found it "muito raw", a slideshow. Two defects were the root: every move of a shot was timed on `useVideoConfig().durationInFrames`, which inside a `Sequence` is still the whole composition's length, so the Ken Burns zoom of each photo crawled over 27 minutes and the photos stood still; and `isFusao` read only a transition that starts with "fus", so the Kit's "corte seco e fusão lenta" cut every shot. Each shot's Sequence now states its own length through a context (`PlanoDe`, `useShotFrames` in `plugin/estudio/template/src/_shared/movimento.tsx`), and a transition that names a dissolve anywhere dissolves.
+- **What.** `construcao/enquadramento.json` takes, per shot, a `clima` (`calmo`, `tensao`, `revelacao`, `impacto`) that picks a camera (drift, push in, pull back, pan, still, jolt) and an arrival (cut, dissolve, out of black, white flash, blur, light leak, whip), each also settable on its own; a `textura` of film (grain from `feTurbulence`, dust, flicker) over the whole Vídeo; animated cards (words rising out of masks with key words highlighted by default, or a stamped date, a counter, a typed line); a documentary place-and-date label over a photo; and SVG diagrams drawn stroke by stroke then filled. A shot with none of the new fields moves as before, now over its own length. The Motion designer's prompt (`plugin/estudio/agents/motion-designer.md`) says how to read moods from the script and how sparingly to use impact.
+- **Proof.** `tests/narrado-movimento.test.mjs` (stills: a move over the shot, push in and pull back, out of black and the flash, the dissolve named mid-sentence, grain changing per frame, stamp and typed line, label in and out, words entering one by one with an accent key word, a drawing filled only after it is drawn); `tests/narrado-composicao.test.mjs` unchanged and passing.
 
 ## Built: the Prova of Narrado Vídeos (ticket #67, spec #48)
 

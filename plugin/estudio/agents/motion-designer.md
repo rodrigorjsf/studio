@@ -83,8 +83,27 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 
 - `modo` `cobrir` (default): the file fills the frame; `foco` `[x%, y%]` is the part kept and `ate` slides it there by the shot's end (a pan over a panorama or a portrait photo). `inteiro`: the whole file is shown, on the Kit's `fundo` or on a blurred copy of itself (`fundo` `desfocado`); `clarear` lets a picture on black melt into a dark background; `area` `livre` keeps it above or below the caption band.
 - `zoom`: how much the slow move grows the picture (0 holds it still); `escurecer` (0 to 1): how dark the shot ends; `tom` grades every photo (`brilho`, `saturacao`, and `azul`, the share of the Kit's accent laid over it); a shot with `"tom": false` keeps its own colours.
-- The Kit's `movimento.transicao` sets the cut: `fusão` dissolves each shot into the next over `movimento.entradaMs`; anything else cuts.
+- The Kit's `movimento.transicao` sets the arrival of a shot that sets none: a text that names a dissolve anywhere (`fusão`, `corte seco e fusão lenta`) dissolves over `movimento.entradaMs`; anything else cuts.
 - A change to this file makes rendered parts stale: plan the chunks again.
+
+**Direct the motion: a Narrado Vídeo is a documentary, not a slideshow.** Read the script with the Plano and give each shot the mood of what is said over it, so the picture follows the story's tension. Every move is timed on the shot itself, and every field is optional:
+
+```json
+{"textura": {"grao": 0.6, "poeira": true, "tremulacao": true},
+ "cenas": {"1": {"clima": "tensao", "rotulo": {"titulo": "Goiânia, GO", "linha": "13 de setembro de 1987"}},
+           "2": {"clima": "impacto", "cartao": "carimbo"},
+           "5": {"cartao": "numero", "entrada": "corte"},
+           "8": {"destaque": ["cápsula"]},
+           "9": {"desenhar": true, "entrada": "desfoque"}}}
+```
+
+- `clima` picks the camera and the arrival together: `calmo` (slow drift, dissolve: context, places, the time before), `tensao` (slow push in out of black, edges breathing dark: something is wrong, a danger nobody sees yet), `revelacao` (pull back from close through a burst of light: the fact the passage builds to), `impacto` (white flash and a jolt: a death, a diagnosis, the moment it breaks). Most shots are `calmo` or `tensao`; keep `impacto` for the few turns of the story, at most about one a minute, and never two in a row.
+- `camera` overrides the mood's camera: `deriva`, `aproximar`, `afastar`, `panoramica` (a slow sideways travel), `parado`, `tremor`. `entrada` overrides its arrival: `corte`, `fusao`, `preto`, `flash`, `desfoque`, `luz` (a light leak), `deslize` (a whip). Do not repeat one arrival more than three shots running; a cut on a word said hard is an arrival too.
+- `textura` lays film over the whole Vídeo: `grao` (0 to 1) of grain, `poeira` (specks and a rare scratch), `tremulacao` (a faint flicker of light). For archive stories, about `0.5` of grain with dust and flicker.
+- Cards (`cartao` shots of the Plano): words rise one by one out of a mask by default; `destaque` lists the key words painted in the accent with a highlight under them. `cartao` sets another kind: `carimbo` (a date stamped on the frame), `numero` (the first number of the text counts up to its value, as written: `50,9 TBq`), `dossie` (the line typed out as in a report). Use a stamp for dates, a counter for a figure the narration stresses, the typed line for a quote of a document.
+- `rotulo` on a photo puts a documentary label in the top left corner: `titulo` (a place, a person) and an optional `linha` (a date, a role) typed under it. Give it to the first shot of a new place or time.
+- A diagram or a map the story explains is drawn by you as a clean SVG file in the Vídeo's `construcao/` folder (strokes for its outline, fills for its parts, no text: the narration names the parts), in place of a small scan stretched over the frame; `desenhar: true` on its shot draws it line by line, then fills it. Record it in the Registro de licenças like any asset (a drawing traced from a source keeps that source and `modificado: true`).
+- Render two or three stills inside a moving shot (its start, its middle, its end) when you check a version: one still per shot no longer shows the motion.
 
 1. Plan the chunks. It refuses when a shot has no file or no record in the Registro de licenças, or when the audio is not mixed: report `reason` and `cenas` word for word (`no-ffmpeg` and `render-copy-failed`, with its `ativo` and `message`, the same way). It also makes, once per file, a render copy of each photo that is more than about twice the frame on its long side (`fotos` in its answer lists them, under the Vídeo's `construcao/fotos/`), and the commands you ask for next draw those copies instead of the photos: the photo files and their Registro de licenças entries stay as they are. A photo replaced after the plan makes it `stale-partes`: plan again.
 
