@@ -227,3 +227,38 @@ test('a card title that tightens over its shot keeps the lines it was laid out o
   const late = textLines(await still('titulo-apertado', 7.9, { cenas }));
   assert.equal(late, early, `the title went from ${early} to ${late} lines as it tightened`);
 });
+
+// Where each line of text sits: the left and right edges of the rows that hold the card's text colour.
+function lineEdges(file) {
+  const run = spawnSync(tools.ffmpeg, ['-v', 'error', '-i', file, '-vf', 'format=rgb24', '-f', 'rawvideo', '-'], { maxBuffer: 256 * 1024 * 1024 });
+  const wanted = [0xF5, 0xE6, 0xC8];
+  const edges = [];
+  let current = null;
+  for (let y = 0; y < 1080; y += 1) {
+    const xs = [];
+    for (let x = 0; x < 1920; x += 1) {
+      const offset = (y * 1920 + x) * 3;
+      if (wanted.every((channel, index) => Math.abs(run.stdout[offset + index] - channel) < 60)) xs.push(x);
+    }
+    if (xs.length > 3) {
+      if (!current) {
+        current = [Infinity, -Infinity];
+        edges.push(current);
+      }
+      current[0] = Math.min(current[0], xs[0]);
+      current[1] = Math.max(current[1], xs[xs.length - 1]);
+    } else current = null;
+  }
+  return edges;
+}
+
+test('a counter card keeps its words where they land while its figure counts up to its final value', needsRender, async () => {
+  // A long shot, so the card's slow drift moves nothing by a pixel between the two frames.
+  const cenas = [card(0, 60, 'Ao todo 112.000 pessoas foram examinadas no estádio')];
+  const enquadramento = { cenas: { 1: { cartao: 'numero' } } };
+  const counting = lineEdges(await still('numero-contando', 0.2, { cenas, enquadramento }));
+  const counted = lineEdges(await still('numero-contado', 1.6, { cenas, enquadramento }));
+  assert.equal(counting.length, counted.length, `the card went from ${counting.length} to ${counted.length} lines`);
+  counting.forEach((edges, line) => edges.forEach((x, side) => assert.ok(Math.abs(x - counted[line][side]) <= 2,
+    `the card's lines moved while its figure counted up: ${JSON.stringify(counting)} then ${JSON.stringify(counted)}`)));
+});

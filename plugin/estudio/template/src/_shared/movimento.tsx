@@ -262,8 +262,20 @@ export const CartaoAnimado: React.FC<{kit: Kit; texto: string; estilo: Exclude<E
       <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: px(28), maxWidth: '80%'}}>
         <div style={{...fontStyle(kit.tipografia.titulo), fontSize: titleSize * 1.15, color: titleColor, lineHeight: 1.1, textAlign: 'center', whiteSpace: 'pre-line'}}>
           {(() => {
+            // The figure counts up inside the room its final value takes, so the card keeps its
+            // lines while the number grows.
             const [antes, numero, depois] = countedParts(texto, counting);
-            return <>{antes}<span style={{fontVariantNumeric: 'tabular-nums'}}>{numero}</span>{depois}</>;
+            const [, final] = countedParts(texto, 1);
+            return (
+              <>
+                {antes}
+                <span style={{display: 'inline-grid', fontVariantNumeric: 'tabular-nums'}}>
+                  <span aria-hidden style={{gridArea: '1 / 1', visibility: 'hidden'}}>{final}</span>
+                  <span style={{gridArea: '1 / 1', justifySelf: 'center'}}>{numero}</span>
+                </span>
+                {depois}
+              </>
+            );
           })()}
         </div>
         <div style={{width: px(160) + px(260) * counting, height: px(14), background: kit.cores.destaque}} />
