@@ -342,6 +342,8 @@ const fold = (word: string) => word.normalize('NFD').replace(/[\u0300-\u036f]/g,
 // A title as a film's titles enter: each word rises out of its own mask, sharpening as it lands,
 // one after the other; the letters close in slowly while it holds; a word she marks as the key
 // one is painted in the accent, with a highlight that sweeps under it once the line is in.
+const TITLE_TRACKING_EM = 0.04;
+
 export const TituloAnimado: React.FC<{kit: Kit; texto: string; fontSize: number; color: string; destaque?: string[]; lineHeight: number}> = ({kit, texto, fontSize, color, destaque = [], lineHeight}) => {
   const frame = useCurrentFrame();
   const durationInFrames = useShotFrames();
@@ -352,11 +354,13 @@ export const TituloAnimado: React.FC<{kit: Kit; texto: string; fontSize: number;
   const words = lines.flat();
   const keys = new Set(destaque.map(fold));
   const landed = words.length * WORD_STAGGER_FRAMES + WORD_RISE_FRAMES;
-  const tracking = interpolate(frame, [0, durationInFrames], [0.04, 0.0], {extrapolateRight: 'clamp'});
+  // The words tighten over the shot, but the title is laid out once at its widest tracking: each
+  // word keeps the room it takes at TITLE_TRACKING_EM, so no line breaks anew halfway through.
+  const tracking = interpolate(frame, [0, durationInFrames], [TITLE_TRACKING_EM, 0.0], {extrapolateRight: 'clamp'});
   const bar = ramp(frame - landed + 6, 16, 0, 1, Easing.out(Easing.exp));
   return (
     <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: px(28), maxWidth: '80%'}}>
-      <div style={{...fontStyle(kit.tipografia.titulo), fontSize, color, lineHeight, textAlign: 'center', letterSpacing: `${tracking}em`}}>
+      <div style={{...fontStyle(kit.tipografia.titulo), fontSize, color, lineHeight, textAlign: 'center', letterSpacing: `${TITLE_TRACKING_EM}em`}}>
         {lines.map((line, row) => (
           <div key={row}>
             {line.map((word, column) => {
@@ -368,8 +372,10 @@ export const TituloAnimado: React.FC<{kit: Kit; texto: string; fontSize: number;
           return (
             <React.Fragment key={n}>
             {column > 0 ? ' ' : null}
-            <span style={{display: 'inline-block', overflow: 'hidden', verticalAlign: 'top', padding: `0.04em ${px(6)}px 0.18em`, margin: `-0.04em ${-px(6)}px -0.18em`}}>
+            <span style={{display: 'inline-grid', overflow: 'hidden', verticalAlign: 'top', padding: `0.04em ${px(6)}px 0.18em`, margin: `-0.04em ${-px(6)}px -0.18em`}}>
+              <span aria-hidden style={{gridArea: '1 / 1', visibility: 'hidden'}}>{word}</span>
               <span style={{
+                gridArea: '1 / 1', justifySelf: 'center', letterSpacing: `${tracking}em`,
                 display: 'inline-block', transform: `translateY(${rise * 100}%)`, opacity: 1 - rise, filter: rise > 0.02 ? `blur(${rise * px(10)}px)` : undefined,
                 color: key ? kit.cores.destaque : color,
                 backgroundImage: key ? `linear-gradient(${kit.cores.destaque}33, ${kit.cores.destaque}33)` : undefined,

@@ -1,13 +1,13 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cleanup } from './support/narrado.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
 import {
-  ffmpeg, needsRender, pixelsNear, remotionCli, solidImage,
+  ffmpeg, needsRender, pixelsNear, remotionCli, solidImage, tools,
 } from './support/tools.mjs';
 
 after(cleanup);
@@ -200,4 +200,30 @@ test('a Vídeo can set plain cards with their source at the foot, in the Kit bod
   const foot = { x: 0, y: 620, width: 1920, height: 70 };
   assert.ok(pixelsNear(liso, '#F5E6C8', { region: foot, tolerance: 70 }) > 1500, 'no source line at the card\'s foot');
   assert.equal(pixelsNear(liso, '#F5E6C8', { region: { x: 0, y: 470, width: 1920, height: 120 }, tolerance: 70 }), 0, 'the title runs into the source line');
+});
+
+// How many lines of text a still shows: the runs of rows that hold the card's text colour.
+function textLines(file) {
+  const run = spawnSync(tools.ffmpeg, ['-v', 'error', '-i', file, '-vf', 'format=rgb24', '-f', 'rawvideo', '-'], { maxBuffer: 256 * 1024 * 1024 });
+  const wanted = [0xF5, 0xE6, 0xC8];
+  const width = 1920;
+  let lines = 0;
+  let inText = false;
+  for (let y = 0; y < 1080; y += 1) {
+    let count = 0;
+    for (let x = 0; x < width; x += 1) {
+      const offset = (y * width + x) * 3;
+      if (wanted.every((channel, index) => Math.abs(run.stdout[offset + index] - channel) < 60)) count += 1;
+    }
+    if (count > 3 && !inText) lines += 1;
+    inText = count > 3;
+  }
+  return lines;
+}
+
+test('a card title that tightens over its shot keeps the lines it was laid out on to its last frame', needsRender, async () => {
+  const cenas = [card(0, 8, 'Instituto Goiano de Radioterapia'), photo(8, 60, 'ativos/verde.png')];
+  const early = textLines(await still('titulo-largo', 2.5, { cenas }));
+  const late = textLines(await still('titulo-apertado', 7.9, { cenas }));
+  assert.equal(late, early, `the title went from ${early} to ${late} lines as it tightened`);
 });

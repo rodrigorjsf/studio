@@ -203,11 +203,11 @@ function dissolved(name, { late = 0 } = {}) {
   return relative;
 }
 
-function withKitTransition(transicao, check) {
+function withKitTransition(transicao, check, entradaMs = 1000) {
   const kit = path.join(dir, 'projetos', PROJETO, 'kit.json');
   const original = fs.readFileSync(kit, 'utf8');
   const changed = JSON.parse(original);
-  changed.movimento = { ...changed.movimento, transicao, entradaMs: 1000 };
+  changed.movimento = { ...changed.movimento, transicao, entradaMs };
   fs.writeFileSync(kit, JSON.stringify(changed));
   try {
     return check();
@@ -226,6 +226,33 @@ test('a Kit that dissolves its shots is measured on sync where each dissolve sta
     const { sync } = byCheck(prova(late));
     assert.deepEqual(sync.insercoes.map(({ cena, status }) => [cena, status]), [[1, 'no-tempo'], [2, 'atrasada'], [3, 'no-tempo'], [4, 'no-tempo']]);
   });
+});
+
+// The template's dissolve is eased: the next shot shows little in its first frames and most of it
+// at the end, while the shot under it keeps drifting. Each dissolve starts on its word.
+function easedDissolves(name) {
+  const relative = `revisao/v01/${name}.mp4`;
+  const fade = 0.5;
+  const lengths = SHOTS.map((_, index) => SHOT_SECONDS + (index < SHOTS.length - 1 ? fade : 0));
+  const inputs = SHOTS.flatMap((asset, index) => ['-loop', '1', '-framerate', '30', '-t', String(lengths[index]), '-i', path.join(video, 'ativos', `${asset}.png`)]);
+  const scaled = SHOTS.map((_, index) => `[${index}:v]scale=1280:720,setsar=1,format=yuv420p,scroll=h=0.0006${index > 0 ? ',fade=t=in:st=0:d=0.8:color=white' : ''}[v${index}]`).join(';');
+  const fades = SHOTS.slice(1).map((_, index) => {
+    const from = index === 0 ? '[v0]' : `[x${index}]`;
+    const offset = (index + 1) * SHOT_SECONDS;
+    return `${from}[v${index + 1}]xfade=transition=custom:expr='A*P*P*(3-2*P)+B*(1-P*P*(3-2*P))':duration=${fade}:offset=${offset}[x${index + 1}]`;
+  }).join(';');
+  ffmpeg(...inputs, '-i', path.join(video, 'narracao', 'narracao.wav'), '-filter_complex', `${scaled};${fades}`, '-map', `[x${SHOTS.length - 1}]`, '-map', `${SHOTS.length}:a`,
+    '-c:v', 'libx264', '-r', '30', '-c:a', 'aac', '-t', String(SECONDS), path.join(video, relative));
+  standIn(name, { whisper: SCRIPT, vosk: shifted(SCRIPT, 0.04) });
+  return relative;
+}
+
+test('an eased dissolve over a drifting shot is measured from its first changed frame, so a dissolve that starts on its word is on time', needsFfmpeg, () => {
+  const relative = easedDissolves('fusao-suave');
+  withKitTransition('fusão', () => {
+    const { sync } = byCheck(prova(relative));
+    assert.deepEqual(sync.insercoes.map(({ cena, status }) => [cena, status]), [[1, 'no-tempo'], [2, 'no-tempo'], [3, 'no-tempo'], [4, 'no-tempo']], JSON.stringify(sync.insercoes));
+  }, 500);
 });
 
 // Shot a fades to black over its last 0.4 s and shot b comes out of black over its first 0.4 s,

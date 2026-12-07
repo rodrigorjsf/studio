@@ -62,20 +62,44 @@ function grayFrames(ffmpeg, renderFile) {
   return run.status === 0 ? run.stdout : null;
 }
 
-// Where a gradual arrival of `span` frames starts: the frames whose picture differs most from the
-// one `span` frames later.
-function gradualStarts(frames, span) {
+const STEP_NOISE_FACTOR = 3;
+const STEP_FLOOR = 0.002;
+const STEP_RUN = 3;
+
+const frameChange = (frames, from, to) => {
   const area = DISSOLVE_SIDE * DISSOLVE_SIDE;
-  const count = Math.floor(frames.length / area);
-  const change = Array.from({ length: Math.max(0, count - span) }, (_, frame) => {
-    let total = 0;
-    for (let pixel = 0; pixel < area; pixel += 1) total += Math.abs(frames[frame * area + pixel] - frames[(frame + span) * area + pixel]);
-    return total / (area * 255);
-  });
+  let total = 0;
+  for (let pixel = 0; pixel < area; pixel += 1) total += Math.abs(frames[from * area + pixel] - frames[to * area + pixel]);
+  return total / (area * 255);
+};
+
+// The frame a gradual arrival found around `peak` starts from: the last frame before the first
+// run of STEP_RUN frame-to-frame changes above the drift of the picture before it, looked for
+// within `span` frames either side of the peak. An eased dissolve, or a shot that keeps moving
+// once it has arrived, can put the peak of the change over the arrival's whole length before
+// its start; its first changed frames cannot be.
+function arrivalStart(frames, peak, span, count) {
+  const step = (frame) => frameChange(frames, frame, frame + 1);
+  const quietEnd = Math.max(0, peak - span);
+  const quiet = Array.from({ length: Math.min(span, quietEnd) }, (_, offset) => step(quietEnd - 1 - offset));
+  const threshold = Math.max(STEP_FLOOR, STEP_NOISE_FACTOR * (quiet.length > 0 ? median(quiet) : 0));
+  const last = Math.min(peak + span, count - 1 - STEP_RUN);
+  for (let frame = quietEnd; frame <= last; frame += 1) {
+    if (Array.from({ length: STEP_RUN }, (_, offset) => step(frame + offset)).every((value) => value > threshold)) return frame;
+  }
+  return peak;
+}
+
+// Where a gradual arrival of `span` frames starts: the frames whose picture differs most from the
+// one `span` frames later, each moved to the arrival's first changed frame.
+export function gradualStarts(frames, span) {
+  const count = Math.floor(frames.length / (DISSOLVE_SIDE * DISSOLVE_SIDE));
+  const change = Array.from({ length: Math.max(0, count - span) }, (_, frame) => frameChange(frames, frame, frame + span));
   return change
-    .map((pontuacao, frame) => ({ tempo: frame / NARRADO_FPS, pontuacao }))
-    .filter(({ pontuacao }, frame) => pontuacao > DISSOLVE_SCORE
-      && pontuacao >= (change[frame - 1] ?? 0) && pontuacao > (change[frame + 1] ?? 0));
+    .map((pontuacao, frame) => ({ frame, pontuacao }))
+    .filter(({ pontuacao, frame }) => pontuacao > DISSOLVE_SCORE
+      && pontuacao >= (change[frame - 1] ?? 0) && pontuacao > (change[frame + 1] ?? 0))
+    .map(({ frame, pontuacao }) => ({ tempo: arrivalStart(frames, frame, span, count) / NARRADO_FPS, pontuacao }));
 }
 
 // The changes of picture, measured for each kind of arrival the inserts use: a hard cut by the
