@@ -2,6 +2,7 @@ import React, {useEffect, useState} from 'react';
 import {AbsoluteFill, Easing, Img, cancelRender, continueRender, delayRender, interpolate, random, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Kit, scaleToFrame} from './kit';
 import {fontStyle} from './marca';
+import {countedParts} from './texto-narrado';
 
 // The motion language of a Narrado Vídeo. Each shot carries a mood (`clima`) the Motion designer
 // reads from the script, and the mood picks how the camera moves over the photo and how the shot
@@ -228,18 +229,8 @@ export const Pelicula: React.FC<{textura?: Textura}> = ({textura}) => {
 };
 
 // A number in a card's text, written as the script writes it: "50,9 TBq", "1.300 pessoas", "19 g".
-const NUMBER = /\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?/;
 const COUNT_SECONDS = 1.4;
 
-export const countedText = (texto: string, progress: number) => {
-  const match = NUMBER.exec(texto);
-  if (!match) return texto;
-  const written = match[0];
-  const decimals = written.includes(',') ? written.split(',')[1].length : 0;
-  const value = Number(written.replace(/\./g, '').replace(',', '.'));
-  const shown = (value * progress).toLocaleString('pt-BR', {minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: written.includes('.')});
-  return `${texto.slice(0, match.index)}${shown}${texto.slice(match.index + written.length)}`;
-};
 
 const TYPE_CHARACTERS_PER_SECOND = 30;
 
@@ -255,7 +246,7 @@ export const CartaoAnimado: React.FC<{kit: Kit; texto: string; estilo: Exclude<E
     const jolt = frame >= 7 && frame < 11 ? (random(`stamp-${frame}`) * 2 - 1) * px(4) : 0;
     return (
       <div style={{
-        ...fontStyle(kit.tipografia.titulo), fontSize: titleSize * 0.9, color: kit.cores.destaque, textTransform: 'uppercase', letterSpacing: '0.08em', lineHeight: 1.1,
+        ...fontStyle(kit.tipografia.titulo), fontSize: titleSize * 0.9, color: kit.cores.destaque, textTransform: 'uppercase', letterSpacing: '0.08em', lineHeight: 1.1, whiteSpace: 'pre-line',
         border: `${px(8)}px solid ${kit.cores.destaque}`, padding: `${px(18)}px ${px(36)}px`, textAlign: 'center', maxWidth: '75%',
         opacity: landing, transform: `translate(${jolt}px, ${jolt / 2}px) rotate(-6deg) scale(${2.2 - 1.2 * landing})`,
         mixBlendMode: 'screen',
@@ -269,8 +260,11 @@ export const CartaoAnimado: React.FC<{kit: Kit; texto: string; estilo: Exclude<E
     const counting = ramp(frame, Math.min(COUNT_SECONDS * fps, durationInFrames * 0.5), 0, 1, Easing.out(Easing.cubic));
     return (
       <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: px(28), maxWidth: '80%'}}>
-        <div style={{...fontStyle(kit.tipografia.titulo), fontSize: titleSize * 1.15, color: titleColor, lineHeight: 1.1, textAlign: 'center', fontVariantNumeric: 'tabular-nums'}}>
-          {countedText(texto, counting)}
+        <div style={{...fontStyle(kit.tipografia.titulo), fontSize: titleSize * 1.15, color: titleColor, lineHeight: 1.1, textAlign: 'center', whiteSpace: 'pre-line'}}>
+          {(() => {
+            const [antes, numero, depois] = countedParts(texto, counting);
+            return <>{antes}<span style={{fontVariantNumeric: 'tabular-nums'}}>{numero}</span>{depois}</>;
+          })()}
         </div>
         <div style={{width: px(160) + px(260) * counting, height: px(14), background: kit.cores.destaque}} />
       </div>
@@ -282,7 +276,7 @@ export const CartaoAnimado: React.FC<{kit: Kit; texto: string; estilo: Exclude<E
   return (
     <div style={{display: 'flex', gap: px(32), alignItems: 'stretch', maxWidth: '78%'}}>
       <div style={{width: px(10), background: kit.cores.destaque, transform: `scaleY(${ramp(frame, 10, 0, 1)})`, transformOrigin: 'top'}} />
-      <div style={{...fontStyle(kit.tipografia.texto), fontSize: titleSize * 0.62, color: titleColor, lineHeight: 1.3, textAlign: 'left'}}>
+      <div style={{...fontStyle(kit.tipografia.texto), fontSize: titleSize * 0.62, color: titleColor, lineHeight: 1.3, textAlign: 'left', whiteSpace: 'pre-line'}}>
         {characters.slice(0, typed).join('')}
         <span style={{opacity: caret ? 1 : 0, color: kit.cores.destaque}}>▌</span>
       </div>
@@ -353,7 +347,9 @@ export const TituloAnimado: React.FC<{kit: Kit; texto: string; fontSize: number;
   const durationInFrames = useShotFrames();
   const {width, height} = useVideoConfig();
   const px = (size: number) => scaleToFrame(size, width, height);
-  const words = texto.split(/\s+/).filter(Boolean);
+  // Each line of the card keeps its own line; the words still enter one after the other.
+  const lines = texto.split(/\r?\n/).map((line) => line.split(/\s+/).filter(Boolean)).filter((line) => line.length > 0);
+  const words = lines.flat();
   const keys = new Set(destaque.map(fold));
   const landed = words.length * WORD_STAGGER_FRAMES + WORD_RISE_FRAMES;
   const tracking = interpolate(frame, [0, durationInFrames], [0.04, 0.0], {extrapolateRight: 'clamp'});
@@ -361,13 +357,18 @@ export const TituloAnimado: React.FC<{kit: Kit; texto: string; fontSize: number;
   return (
     <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: px(28), maxWidth: '80%'}}>
       <div style={{...fontStyle(kit.tipografia.titulo), fontSize, color, lineHeight, textAlign: 'center', letterSpacing: `${tracking}em`}}>
-        {words.map((word, n) => {
+        {lines.map((line, row) => (
+          <div key={row}>
+            {line.map((word, column) => {
+          const n = lines.slice(0, row).reduce((sum, previous) => sum + previous.length, 0) + column;
           const local = frame - n * WORD_STAGGER_FRAMES;
           const rise = ramp(local, WORD_RISE_FRAMES, 1, 0, Easing.out(Easing.exp));
           const key = keys.has(fold(word));
           const sweep = key ? ramp(frame - landed, 12, 0, 1, Easing.inOut(Easing.cubic)) : 0;
           return (
-            <span key={n} style={{display: 'inline-block', overflow: 'hidden', verticalAlign: 'top', padding: `0.04em ${px(6)}px 0.18em`, margin: '-0.04em 0 -0.18em'}}>
+            <React.Fragment key={n}>
+            {column > 0 ? ' ' : null}
+            <span style={{display: 'inline-block', overflow: 'hidden', verticalAlign: 'top', padding: `0.04em ${px(6)}px 0.18em`, margin: `-0.04em ${-px(6)}px -0.18em`}}>
               <span style={{
                 display: 'inline-block', transform: `translateY(${rise * 100}%)`, opacity: 1 - rise, filter: rise > 0.02 ? `blur(${rise * px(10)}px)` : undefined,
                 color: key ? kit.cores.destaque : color,
@@ -378,8 +379,11 @@ export const TituloAnimado: React.FC<{kit: Kit; texto: string; fontSize: number;
                 {word}
               </span>
             </span>
+            </React.Fragment>
           );
-        })}
+            })}
+          </div>
+        ))}
       </div>
       <div style={{width: px(160), height: px(14), background: kit.cores.destaque, transform: `scaleX(${bar})`, transformOrigin: 'left'}} />
     </div>
