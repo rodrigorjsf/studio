@@ -188,3 +188,16 @@ test('a long card with its source stays clear of the captions under it', needsRe
   const aboveCaptions = { x: 0, y: 600, width: 1920, height: 120 };
   assert.equal(pixelsNear(file, '#F5E6C8', { region: aboveCaptions, tolerance: 70 }), 0, 'the card runs down into the captions');
 });
+
+test('a Vídeo can set plain cards with their source at the foot, in the Kit body size and clear of the captions', needsRender, async () => {
+  const texto = 'Os catadores venderam\na peça a um\nferro-velho da cidade\nFonte: CNEN, 1988';
+  const legenda = [{ texto: 'Os', inicio: 0 }, { texto: 'catadores', inicio: 0.2 }];
+  const background = { x: 0, y: 0, width: 300, height: 1080 };
+  const glow = await still('cartao-brilho', 1, { cenas: [card(0, 60, texto)], legenda });
+  const liso = await still('cartao-liso', 4, { cenas: [card(0, 60, texto)], legenda, enquadramento: { cartoes: { fundo: 'liso', fonte: 'rodape' } } });
+  assert.equal(pixelsNear(liso, FUNDO, { region: background, tolerance: 4 }), 300 * 1080, 'the plain card still glows');
+  assert.ok(pixelsNear(glow, FUNDO, { region: background, tolerance: 4 }) < 300 * 1080 * 0.5, 'the default card lost its glow');
+  const foot = { x: 0, y: 620, width: 1920, height: 70 };
+  assert.ok(pixelsNear(liso, '#F5E6C8', { region: foot, tolerance: 70 }) > 1500, 'no source line at the card\'s foot');
+  assert.equal(pixelsNear(liso, '#F5E6C8', { region: { x: 0, y: 470, width: 1920, height: 120 }, tolerance: 70 }), 0, 'the title runs into the source line');
+});

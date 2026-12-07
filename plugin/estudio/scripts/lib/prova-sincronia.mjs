@@ -1,10 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { alignmentOps, tokensOf } from './alinhamento.mjs';
+import { NARRADO_FPS, arrivalsOf } from './entradas.mjs';
 import { isNumber } from './gatilho.mjs';
 import { transcriptProblem } from './ingest.mjs';
 import { kitOfVideo } from './kit.mjs';
-import { PALAVRAS, PLANO, SINCRONIA_DA_PROVA } from './layout.mjs';
+import {
+  ENQUADRAMENTO, PALAVRAS, PLANO, SINCRONIA_DA_PROVA,
+} from './layout.mjs';
 import { roundMs } from './medidas.mjs';
 import { inconclusive } from './pacote.mjs';
 import { ONE_FRAME, START_WINDOW_AFTER_WORD } from './plano-narrado.mjs';
@@ -20,18 +23,8 @@ const CUT_SEARCH_SECONDS = 2;
 const CUT_SCORE = 0.1;
 const SHOWN_PROBLEMS = 3;
 const BUFFER_BYTES = 256 * 1024 * 1024;
-const DISSOLVE_FPS = 30;
 const DISSOLVE_SIDE = 32;
 const DISSOLVE_SCORE = 0.05;
-
-const isDissolve = (transicao) => typeof transicao === 'string'
-  && transicao.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().startsWith('fus');
-
-function dissolveFramesOf(dir) {
-  const movimento = kitOfVideo(dir)?.movimento;
-  if (!isDissolve(movimento?.transicao) || !(movimento.entradaMs > 0)) return 0;
-  return Math.max(1, Math.round((movimento.entradaMs / 1000) * DISSOLVE_FPS));
-}
 
 const median = (values) => {
   const sorted = [...values].sort((first, second) => first - second);
@@ -39,11 +32,17 @@ const median = (values) => {
   return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
 };
 
+// Each insert carries how its shot arrives (the Kit's transition and the framing file's entrada
+// or clima): `quadros`, the frames it takes to come in, and `antes`, the frames before its start in
+// which the previous shot already changes (a fade to black, a flash).
 function insertsOf(dir) {
   const plano = readJson(path.join(dir, PLANO));
   if (!Array.isArray(plano?.cenas)) return [];
+  const arrivals = arrivalsOf(plano.cenas, kitOfVideo(dir), readJson(path.join(dir, ENQUADRAMENTO)));
   return plano.cenas
-    .map((cena, index) => ({ cena: index + 1, inicio: cena?.inicio, indice: cena?.gatilho?.indice }))
+    .map((cena, index) => ({
+      cena: index + 1, inicio: cena?.inicio, indice: cena?.gatilho?.indice, ...arrivals[index],
+    }))
     .filter(({ inicio, indice }) => isNumber(inicio) && inicio >= 0 && Number.isInteger(indice));
 }
 
@@ -56,32 +55,56 @@ function pictureCuts(ffmpeg, renderFile) {
     .map(([, time, score]) => ({ tempo: Number(time), pontuacao: Number(score) }));
 }
 
-function dissolveStarts(ffmpeg, renderFile, span) {
+function grayFrames(ffmpeg, renderFile) {
   const run = spawnSync(ffmpeg, [
-    '-v', 'error', '-i', renderFile, '-an', '-vf', `fps=${DISSOLVE_FPS},scale=${DISSOLVE_SIDE}:${DISSOLVE_SIDE}:flags=area,format=gray`, '-f', 'rawvideo', '-',
+    '-v', 'error', '-i', renderFile, '-an', '-vf', `fps=${NARRADO_FPS},scale=${DISSOLVE_SIDE}:${DISSOLVE_SIDE}:flags=area,format=gray`, '-f', 'rawvideo', '-',
   ], { maxBuffer: BUFFER_BYTES });
-  if (run.status !== 0) return null;
+  return run.status === 0 ? run.stdout : null;
+}
+
+// Where a gradual arrival of `span` frames starts: the frames whose picture differs most from the
+// one `span` frames later.
+function gradualStarts(frames, span) {
   const area = DISSOLVE_SIDE * DISSOLVE_SIDE;
-  const frames = Math.floor(run.stdout.length / area);
-  const change = Array.from({ length: Math.max(0, frames - span) }, (_, frame) => {
+  const count = Math.floor(frames.length / area);
+  const change = Array.from({ length: Math.max(0, count - span) }, (_, frame) => {
     let total = 0;
-    for (let pixel = 0; pixel < area; pixel += 1) total += Math.abs(run.stdout[frame * area + pixel] - run.stdout[(frame + span) * area + pixel]);
+    for (let pixel = 0; pixel < area; pixel += 1) total += Math.abs(frames[frame * area + pixel] - frames[(frame + span) * area + pixel]);
     return total / (area * 255);
   });
   return change
-    .map((pontuacao, frame) => ({ tempo: frame / DISSOLVE_FPS, pontuacao }))
+    .map((pontuacao, frame) => ({ tempo: frame / NARRADO_FPS, pontuacao }))
     .filter(({ pontuacao }, frame) => pontuacao > DISSOLVE_SCORE
       && pontuacao >= (change[frame - 1] ?? 0) && pontuacao > (change[frame + 1] ?? 0));
 }
 
-function cutsAssigned(inserts, cuts) {
+// The changes of picture, measured for each kind of arrival the inserts use: a hard cut by the
+// scene score, a gradual arrival by the change over its own length.
+function changesBySpan(ffmpeg, renderFile, inserts) {
+  const spans = [...new Set(inserts.map(({ quadros }) => quadros))];
+  const frames = spans.some((span) => span > 0) ? grayFrames(ffmpeg, renderFile) : null;
+  if (spans.some((span) => span > 0) && !frames) return null;
+  const changes = new Map();
+  for (const span of spans) {
+    const found = span > 0 ? gradualStarts(frames, span) : pictureCuts(ffmpeg, renderFile);
+    if (!found) return null;
+    changes.set(span, found);
+  }
+  return changes;
+}
+
+// Each change goes to the insert whose start is nearest, and counts only when it was measured
+// the way that insert arrives; an insert keeps its strongest change.
+function cutsAssigned(inserts, changes) {
   const assigned = new Map();
   const starts = inserts.map(({ inicio }) => inicio);
-  for (const cut of cuts) {
-    const distances = starts.map((start) => Math.abs(start - cut.tempo));
-    const nearest = distances.indexOf(Math.min(...distances));
-    if (distances[nearest] > CUT_SEARCH_SECONDS) continue;
-    if (!assigned.has(nearest) || cut.pontuacao > assigned.get(nearest).pontuacao) assigned.set(nearest, cut);
+  for (const [span, cuts] of changes) {
+    for (const cut of cuts) {
+      const distances = starts.map((start) => Math.abs(start - cut.tempo));
+      const nearest = distances.indexOf(Math.min(...distances));
+      if (distances[nearest] > CUT_SEARCH_SECONDS || inserts[nearest].quadros !== span) continue;
+      if (!assigned.has(nearest) || cut.pontuacao > assigned.get(nearest).pontuacao) assigned.set(nearest, cut);
+    }
   }
   return new Map([...assigned].map(([index, cut]) => [inserts[index].cena, cut.tempo]));
 }
@@ -104,7 +127,7 @@ function clockAround(palavras, index, offsets) {
   return near.length === 0 ? null : roundMs(median(near));
 }
 
-function judgeInsert({ cena, indice }, { palavras, offsets, appearsAt }) {
+function judgeInsert({ cena, indice, antes = 0 }, { palavras, offsets, appearsAt }) {
   const word = palavras[indice];
   if (!word) return { cena, status: 'sem-medida', message: `scene ${cena}: its gatilho is not a word of the Narração` };
   const name = `scene ${cena} ("${word.w}")`;
@@ -129,7 +152,7 @@ function judgeInsert({ cena, indice }, { palavras, offsets, appearsAt }) {
       message: `${name} appears at ${shown.aparece} s, ${roundMs(appearsAt - word.s)} s after the word starts (${shown.palavraEm} s): an insert starts at most ${START_WINDOW_AFTER_WORD} s after its word ends (${roundMs(word.e)} s)`,
     };
   }
-  if (appearsAt < word.s - ONE_FRAME) {
+  if (appearsAt < word.s - antes / NARRADO_FPS - ONE_FRAME) {
     return {
       ...shown,
       status: 'adiantada',
@@ -185,11 +208,10 @@ export function syncEntry({
   const playedWords = heard.words.map((word) => ({ ...word, s: word.s + audioStart, e: word.e + audioStart }));
   const offsets = clockOffsets(palavras, playedWords);
   if (!offsets) return inconclusive('sync', 'the transcripts are too long to compare word by word');
-  const span = dissolveFramesOf(dir);
-  const cuts = span > 0 ? dissolveStarts(tools.ffmpeg, renderFile, span) : pictureCuts(tools.ffmpeg, renderFile);
-  if (!cuts) return inconclusive('sync', 'ffmpeg could not look for the changes of picture of the render');
   const insertsAfterStart = inserts.filter(({ inicio }) => inicio > 0);
-  const appearances = cutsAssigned(insertsAfterStart, cuts);
+  const changes = changesBySpan(tools.ffmpeg, renderFile, insertsAfterStart);
+  if (!changes) return inconclusive('sync', 'ffmpeg could not look for the changes of picture of the render');
+  const appearances = cutsAssigned(insertsAfterStart, changes);
   const insercoes = inserts.map((insert) => judgeInsert(insert, {
     palavras, offsets, appearsAt: insert.inicio === 0 ? 0 : appearances.get(insert.cena),
   }));
