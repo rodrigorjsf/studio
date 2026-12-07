@@ -72,6 +72,43 @@ test('a black stretch in a Narrado render is a fault: no shot may leave the fram
   assert.match(out.problemas[0].message, /^turns black at 2–3(\.\d+)? s$/);
 });
 
+function withCards(cenas, framing, check) {
+  const plano = path.join(video, 'plano.json');
+  const framingFile = path.join(video, 'construcao', 'enquadramento.json');
+  const original = fs.existsSync(plano) ? fs.readFileSync(plano) : null;
+  fs.writeFileSync(plano, JSON.stringify({ schemaVersion: 1, cenas }));
+  if (framing) {
+    fs.mkdirSync(path.dirname(framingFile), { recursive: true });
+    fs.writeFileSync(framingFile, JSON.stringify(framing));
+  }
+  try {
+    return check();
+  } finally {
+    if (original) fs.writeFileSync(plano, original);
+    else fs.rmSync(plano, { force: true });
+    fs.rmSync(framingFile, { force: true });
+  }
+}
+
+const blackBetween = (from, to) => ['-vf', `drawbox=x=0:y=0:w=iw:h=ih:color=black:t=fill:enable='between(t,${from},${to})'`];
+
+test('a dark card that reads as black is the planned picture, but black outside the cards is still a fault', needsFfmpeg, () => {
+  const cenas = [
+    { tipo: 'arquivo', inicio: 0, fim: 2, ativo: 'ativos/a.png' },
+    { tipo: 'cartao', inicio: 2, fim: 3.5, texto: 'Goiânia, 1987' },
+    { tipo: 'arquivo', inicio: 3.5, fim: 6, ativo: 'ativos/b.png' },
+  ];
+  withCards(cenas, null, () => {
+    assert.deepEqual(checks(qc(render('cartao-escuro.mp4', { picture: blackBetween(2, 3.5) }))), []);
+    const out = qc(render('preto-na-foto.mp4', { picture: blackBetween(4, 5) }));
+    assert.deepEqual(checks(out), ['black-frames']);
+    assert.deepEqual(checks(qc(render('cartao-e-foto-pretos.mp4', { picture: blackBetween(2.5, 4.5) }))), ['black-frames']);
+  });
+  withCards(cenas, { cenas: { 2: { entrada: 'preto' }, 3: { clima: 'tensao' } } }, () => {
+    assert.deepEqual(checks(qc(render('cartao-do-preto.mp4', { picture: blackBetween(1.65, 3.85) }))), []);
+  });
+});
+
 test('the QC técnico refuses a Narrado Vídeo whose Narração is not locked, instead of judging against nothing', needsFfmpeg, () => {
   const planning = videoPlanejando({ duracao: SECONDS, sampleRate: 24000, status: 'Construção' });
   fs.rmSync(path.join(planning.video, 'narracao', 'narracao.json'));
