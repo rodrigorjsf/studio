@@ -39,7 +39,7 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 | `frame-rate` | it does not run at a constant 30 fps |
 | `audio-tracks` | it does not carry exactly one audio track (her original audio, once) |
 | `loudness` | its integrated loudness is more than 1.5 LU away from the Master's (her voice doubled, dropped or re-mixed) |
-| `black-frames` | it holds black for 0.5 s or more where the Master does not; in a Narrado Vídeo, anywhere outside its cards (a dark card with a short title reads as black and is the planned picture, with the fade to black around a card that comes out of black or is followed by one) |
+| `black-frames` | it holds black for 0.5 s or more where the Master does not; in a Narrado Vídeo, anywhere outside its cards (a dark card with a short title reads as black and is the planned picture, with the fade to black before a card that comes out of black, and the arrival of the shot after a card) |
 | `frozen-frames` | its picture stands still for 2 s or more where the Master does not |
 
 Loudness (LUFS) and true peak (dBTP) are measured and reported, never changed: report both numbers, render and Master. A refusal (`reason`: `no-render`, `probe-failed`, `unknown-video`) is a failed check too: report it as it is.
