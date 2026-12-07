@@ -399,3 +399,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/qc
 
 ## [2026-12-07] update | the Prova finds a dissolve at its first changed frame, and card titles keep their lines as they tighten (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/prova-sincronia.mjs, plugin/estudio/template/src/_shared/movimento.tsx, tests/prova-sincronia-fusao.test.mjs, tests/narrado-movimento.test.mjs.
+
+## [2026-12-07] update | the Prova never reads a dissolve before its peak, and counter cards keep their lines (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/prova-sincronia.mjs, plugin/estudio/template/src/_shared/movimento.tsx, tests/prova-sincronia-fusao.test.mjs, tests/narrado-movimento.test.mjs.

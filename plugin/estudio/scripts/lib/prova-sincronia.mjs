@@ -62,9 +62,8 @@ function grayFrames(ffmpeg, renderFile) {
   return run.status === 0 ? run.stdout : null;
 }
 
-const STEP_NOISE_FACTOR = 3;
-const STEP_FLOOR = 0.002;
-const STEP_RUN = 3;
+const ARRIVAL_SHARE = 0.15;
+const GRAIN_FACTOR = 2;
 
 const frameChange = (frames, from, to) => {
   const area = DISSOLVE_SIDE * DISSOLVE_SIDE;
@@ -73,19 +72,17 @@ const frameChange = (frames, from, to) => {
   return total / (area * 255);
 };
 
-// The frame a gradual arrival found around `peak` starts from: the last frame before the first
-// run of STEP_RUN frame-to-frame changes above the drift of the picture before it, looked for
-// within `span` frames either side of the peak. An eased dissolve, or a shot that keeps moving
-// once it has arrived, can put the peak of the change over the arrival's whole length before
-// its start; its first changed frames cannot be.
-function arrivalStart(frames, peak, span, count) {
-  const step = (frame) => frameChange(frames, frame, frame + 1);
-  const quietEnd = Math.max(0, peak - span);
-  const quiet = Array.from({ length: Math.min(span, quietEnd) }, (_, offset) => step(quietEnd - 1 - offset));
-  const threshold = Math.max(STEP_FLOOR, STEP_NOISE_FACTOR * (quiet.length > 0 ? median(quiet) : 0));
-  const last = Math.min(peak + span, count - 1 - STEP_RUN);
-  for (let frame = quietEnd; frame <= last; frame += 1) {
-    if (Array.from({ length: STEP_RUN }, (_, offset) => step(frame + offset)).every((value) => value > threshold)) return frame;
+// The frame a gradual arrival found at `peak` starts from. The peak of the change over the
+// arrival's whole length is its start when the picture holds still around it; when the next
+// shot keeps moving once it has arrived, the peak falls before the start. The start is then the
+// last frame before the picture has moved from the peak's own frame by a share of the arrival's
+// change, above twice the grain of the frames before the peak. It is never before the peak, so
+// grain and drift in the outgoing shot cannot pull it early.
+function arrivalStart(frames, peak, pontuacao, span, count) {
+  const grain = Array.from({ length: Math.min(span, peak) }, (_, offset) => frameChange(frames, peak - 1 - offset, peak - offset));
+  const threshold = Math.max(ARRIVAL_SHARE * pontuacao, GRAIN_FACTOR * (grain.length > 0 ? median(grain) : 0));
+  for (let frame = peak + 1; frame <= Math.min(peak + span, count - 1); frame += 1) {
+    if (frameChange(frames, peak, frame) > threshold) return frame - 1;
   }
   return peak;
 }
@@ -99,7 +96,7 @@ export function gradualStarts(frames, span) {
     .map((pontuacao, frame) => ({ frame, pontuacao }))
     .filter(({ pontuacao, frame }) => pontuacao > DISSOLVE_SCORE
       && pontuacao >= (change[frame - 1] ?? 0) && pontuacao > (change[frame + 1] ?? 0))
-    .map(({ frame, pontuacao }) => ({ tempo: arrivalStart(frames, frame, span, count) / NARRADO_FPS, pontuacao }));
+    .map(({ frame, pontuacao }) => ({ tempo: arrivalStart(frames, frame, pontuacao, span, count) / NARRADO_FPS, pontuacao }));
 }
 
 // The changes of picture, measured for each kind of arrival the inserts use: a hard cut by the
