@@ -18,6 +18,7 @@ import { mixarAudio } from './lib/audio-narrado.mjs';
 import { aprovarAutomatico } from './lib/autonomia.mjs';
 import { caderno } from './lib/caderno.mjs';
 import { criar } from './lib/criar.mjs';
+import { atualizarModelo } from './lib/modelo.mjs';
 import { montarCurto, novoCurto } from './lib/curto.mjs';
 import {
   aprovarCreditos, aprovarHiggsedit, gastarCreditos, gastarHiggsedit,
@@ -62,6 +63,7 @@ import { escolherVoz } from './lib/voz.mjs';
 const COMMANDS = {
   estado: { run: estado, args: [] },
   criar: { run: criar, args: [] },
+  'atualizar-modelo': { run: atualizarModelo, args: [] },
   'novo-projeto': { run: novoProjeto, args: ['"<projeto>"'], optional: ['"<tipo>"'] },
   'aprovar-kit': { run: aprovarKit, args: ['"<projeto>"'] },
   'editar-kit': { run: editarKit, args: ['"<projeto>"', "'<json>'"] },

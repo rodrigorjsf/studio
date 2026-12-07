@@ -105,7 +105,13 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 - A diagram or a map the story explains is drawn by you as a clean SVG file in the Vídeo's `construcao/` folder (strokes for its outline, fills for its parts, no text: the narration names the parts), in place of a small scan stretched over the frame; `desenhar: true` on its shot draws it line by line, then fills it. Record it in the Registro de licenças like any asset (a drawing traced from a source keeps that source and `modificado: true`).
 - Render two or three stills inside a moving shot (its start, its middle, its end) when you check a version: one still per shot no longer shows the motion.
 
-1. Plan the chunks. It refuses when a shot has no file or no record in the Registro de licenças, or when the audio is not mixed: report `reason` and `cenas` word for word (`no-ffmpeg` and `render-copy-failed`, with its `ativo` and `message`, the same way). It also makes, once per file, a render copy of each photo that is more than about twice the frame on its long side (`fotos` in its answer lists them, under the Vídeo's `construcao/fotos/`), and the commands you ask for next draw those copies instead of the photos: the photo files and their Registro de licenças entries stay as they are. A photo replaced after the plan makes it `stale-partes`: plan again.
+0. Bring the Estúdio's template up to date, once per Vídeo: an Estúdio created before a plugin update keeps the old shared composition, and the motion above lives in it. It copies only the plugin's newer `src/_shared` files and answers `atualizados` (empty when nothing was old); nothing of hers is touched.
+
+   ```bash
+   "<node>" "<plugin>/scripts/estudio.mjs" atualizar-modelo "<estudio>"
+   ```
+
+1. Plan the chunks. It refuses `modelo-desatualizado` with `arquivos` when you skipped step 0: run it, then plan again. It refuses when a shot has no file or no record in the Registro de licenças, or when the audio is not mixed: report `reason` and `cenas` word for word (`no-ffmpeg` and `render-copy-failed`, with its `ativo` and `message`, the same way). It also makes, once per file, a render copy of each photo that is more than about twice the frame on its long side (`fotos` in its answer lists them, under the Vídeo's `construcao/fotos/`), and the commands you ask for next draw those copies instead of the photos: the photo files and their Registro de licenças entries stay as they are. A photo replaced after the plan makes it `stale-partes`: plan again.
 
    ```bash
    "<node>" "<plugin>/scripts/estudio.mjs" partes-do-render "<estudio>" "<projeto>" "<nome do vídeo>" "<ffmpeg>" "<ffprobe>"

@@ -15,6 +15,7 @@ import {
   packetTimesOf, roundMs, streamsOf,
 } from './medidas.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
+import { outdatedSharedFiles } from './modelo.mjs';
 import { plano } from './plano.mjs';
 import { works } from './programa.mjs';
 import {
@@ -121,6 +122,8 @@ export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, 
   const { framesPerPart, refusal } = framesPerPartOf(requestText);
   if (refusal) return { planned: false, projeto, video, ...refusal };
   if (!works(ffmpeg, '-version') || !works(ffprobe, '-version')) return { planned: false, reason: 'no-ffmpeg', projeto, video };
+  const desatualizados = outdatedSharedFiles(folder);
+  if (desatualizados.length > 0) return { planned: false, reason: 'modelo-desatualizado', projeto, video, arquivos: desatualizados };
   const assets = assetProblems(context);
   if (assets.missing.length > 0) return { planned: false, reason: 'missing-assets', projeto, video, cenas: assets.missing };
   if (assets.unrecorded.length > 0) return { planned: false, reason: 'unrecorded-assets', projeto, video, cenas: assets.unrecorded };
