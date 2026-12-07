@@ -148,7 +148,7 @@ test('a title card brings its words in one after the other, and paints a key wor
 });
 
 test('a card\'s source sits in a small line at its foot, out of the title, and lands only after the title', needsRender, async () => {
-  const foot = { x: 0, y: 630, width: 1920, height: 70 };
+  const foot = { x: 0, y: 425, width: 1920, height: 45 };
   const text = (file) => pixelsNear(file, '#F5E6C8', { region: foot, tolerance: 70 });
   const semFonte = text(await still('cartao-sem-fonte', 2, { cenas: [card(0, 60, 'Dezenove gramas')] }));
   const comFonte = await still('cartao-com-fonte', 2, { cenas: [card(0, 60, 'Dezenove gramas\nFonte: IAEA, 1988')] });
@@ -163,12 +163,12 @@ test('captions over a photo carry a dark shadow that keeps them readable on a br
 
 test('a card keeps its line breaks, and a counter\'s source sits under its bar, never across it', needsRender, async () => {
   const text = (file, region) => pixelsNear(file, '#F5E6C8', { region, tolerance: 70 });
-  const upperLine = { x: 0, y: 430, width: 1920, height: 40 };
+  const upperLine = { x: 0, y: 245, width: 1920, height: 40 };
   const umaLinha = await still('cartao-uma-linha', 3.5, { cenas: [card(0, 60, 'Dezenove gramas de césio')] });
   const duasLinhas = await still('cartao-duas-linhas', 3.5, { cenas: [card(0, 60, 'Dezenove gramas\nde césio')] });
   assert.ok(text(duasLinhas, upperLine) > text(umaLinha, upperLine) + 1000, 'the line break is lost');
   const numero = await still('numero-com-fonte', 5, { cenas: [card(0, 60, 'Césio-137: 19 gramas\nFonte: IAEA, 1988')], enquadramento: { cenas: { 1: { cartao: 'numero' } } } });
-  const sourceLine = { x: 0, y: 615, width: 1920, height: 50 };
+  const sourceLine = { x: 0, y: 430, width: 1920, height: 45 };
   assert.ok(text(numero, sourceLine) > 500, 'no source line under the counter');
   assert.equal(pixelsNear(numero, DESTAQUE, { region: sourceLine, tolerance: 40 }), 0, 'the bar runs across the source line');
 });
@@ -180,4 +180,11 @@ test('a caption group starts again after a sentence ends, never showing its end 
   const drawn = async (label, seconds) => 80 * 100 - pixelsNear(await still(label, seconds, { cenas: [photo(0, 60, 'ativos/verde.png')], legenda }), GREEN, { region: left, tolerance: 30 });
   assert.ok(await drawn('legenda-frase', 0.7) > 200, 'the first sentence is not shown');
   assert.equal(await drawn('legenda-nova-frase', 1.0), 0, 'the next sentence starts beside the end of the last');
+});
+
+test('a long card with its source stays clear of the captions under it', needsRender, async () => {
+  const legenda = [{ texto: 'Os', inicio: 0 }, { texto: 'catadores', inicio: 0.2 }];
+  const file = await still('cartao-longo', 4, { cenas: [card(0, 60, 'Os catadores venderam\na peça a um\nferro-velho da cidade\nFonte: CNEN, 1988')], legenda });
+  const aboveCaptions = { x: 0, y: 600, width: 1920, height: 120 };
+  assert.equal(pixelsNear(file, '#F5E6C8', { region: aboveCaptions, tolerance: 70 }), 0, 'the card runs down into the captions');
 });

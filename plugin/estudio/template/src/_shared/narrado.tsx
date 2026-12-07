@@ -139,7 +139,8 @@ const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento}> = ({kit,
   const glowAt = 15 + 70 * progress;
   const glow = `radial-gradient(circle at ${glowAt}% 50%, ${kit.cores.destaque}${CARD_GLOW_ALPHA}, ${kit.cores.fundo}00 65%)`;
   const vertical = height > width;
-  const captions = vertical ? captionBand(kit, width, height) : null;
+  // The card keeps clear of the caption band in both shapes, so a long title, its bar and its source never touch the captions.
+  const captions = captionBand(kit, width, height);
   const clearTop = vertical ? height * FREE_AREA_TOP : 0;
   const clearBottom = vertical ? height * FREE_AREA_BOTTOM : 0;
   const top = captions && captions.to < height / 2 ? Math.max(clearTop, captions.to) : clearTop;

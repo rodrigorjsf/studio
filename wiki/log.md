@@ -384,3 +384,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_
 
 ## [2026-12-07] update | Narrado cards keep line breaks, spaces and their source under the counter; counters skip names and years; captions break at sentence ends (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/texto-narrado.ts, plugin/estudio/template/src/_shared/movimento.tsx, plugin/estudio/template/src/_shared/narrado.tsx, plugin/estudio/template/src/_shared/marca.tsx, tests/texto-narrado.test.mjs, tests/narrado-movimento.test.mjs.
+
+## [2026-12-07] update | Narrado cards keep clear of the caption band in 16:9 as in 9:16 (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/narrado.tsx, tests/narrado-movimento.test.mjs.
