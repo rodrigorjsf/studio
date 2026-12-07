@@ -161,3 +161,23 @@ test('captions over a photo carry a dark shadow that keeps them readable on a br
   assert.ok(pixelsNear(file, '#000000', { tolerance: 90 }) > 500, 'no shadow under the caption');
 });
 
+test('a card keeps its line breaks, and a counter\'s source sits under its bar, never across it', needsRender, async () => {
+  const text = (file, region) => pixelsNear(file, '#F5E6C8', { region, tolerance: 70 });
+  const upperLine = { x: 0, y: 430, width: 1920, height: 40 };
+  const umaLinha = await still('cartao-uma-linha', 3.5, { cenas: [card(0, 60, 'Dezenove gramas de césio')] });
+  const duasLinhas = await still('cartao-duas-linhas', 3.5, { cenas: [card(0, 60, 'Dezenove gramas\nde césio')] });
+  assert.ok(text(duasLinhas, upperLine) > text(umaLinha, upperLine) + 1000, 'the line break is lost');
+  const numero = await still('numero-com-fonte', 5, { cenas: [card(0, 60, 'Césio-137: 19 gramas\nFonte: IAEA, 1988')], enquadramento: { cenas: { 1: { cartao: 'numero' } } } });
+  const sourceLine = { x: 0, y: 615, width: 1920, height: 50 };
+  assert.ok(text(numero, sourceLine) > 500, 'no source line under the counter');
+  assert.equal(pixelsNear(numero, DESTAQUE, { region: sourceLine, tolerance: 40 }), 0, 'the bar runs across the source line');
+});
+
+test('a caption group starts again after a sentence ends, never showing its end beside the next one\'s start', needsRender, async () => {
+  const legenda = [['A', 0], ['casa', 0.2], ['ficou', 0.4], ['abandonada', 0.6, true], ['Esse', 0.9], ['lugar', 1.1]]
+    .map(([texto, inicio, fimDeFrase]) => ({ texto, inicio, ...(fimDeFrase ? { fimDeFrase } : {}) }));
+  const left = { x: 800, y: 760, width: 80, height: 100 };
+  const drawn = async (label, seconds) => 80 * 100 - pixelsNear(await still(label, seconds, { cenas: [photo(0, 60, 'ativos/verde.png')], legenda }), GREEN, { region: left, tolerance: 30 });
+  assert.ok(await drawn('legenda-frase', 0.7) > 200, 'the first sentence is not shown');
+  assert.equal(await drawn('legenda-nova-frase', 1.0), 0, 'the next sentence starts beside the end of the last');
+});

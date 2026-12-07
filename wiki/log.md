@@ -381,3 +381,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_
 
 ## [2026-12-07] update | card sources, caption spelling and caption shadow ship in the Narrado template (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/texto-narrado.ts, plugin/estudio/template/src/_shared/narrado.tsx, plugin/estudio/template/src/_shared/marca.tsx, tests/texto-narrado.test.mjs, tests/narrado-movimento.test.mjs.
+
+## [2026-12-07] update | Narrado cards keep line breaks, spaces and their source under the counter; counters skip names and years; captions break at sentence ends (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/texto-narrado.ts, plugin/estudio/template/src/_shared/movimento.tsx, plugin/estudio/template/src/_shared/narrado.tsx, plugin/estudio/template/src/_shared/marca.tsx, tests/texto-narrado.test.mjs, tests/narrado-movimento.test.mjs.

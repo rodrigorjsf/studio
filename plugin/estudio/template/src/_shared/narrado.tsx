@@ -118,15 +118,13 @@ const KenBurns: React.FC<{index: number; zoom?: number; drift?: boolean; childre
   return <AbsoluteFill style={{overflow: 'hidden'}}><AbsoluteFill style={{transform: `translateX(${shift}%) scale(${scale})`}}>{children}</AbsoluteFill></AbsoluteFill>;
 };
 
-const CardSource: React.FC<{kit: Kit; fonte: string; bottom: number}> = ({kit, fonte, bottom}) => {
+const CardSource: React.FC<{kit: Kit; fonte: string}> = ({kit, fonte}) => {
   const frame = useCurrentFrame();
   const {width, height} = useVideoConfig();
   const px = (size: number) => scaleToFrame(size, width, height);
   const opacity = interpolate(frame, [8, 20], [0, 0.85], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   return (
-    <div style={{position: 'absolute', left: '8%', right: '8%', bottom: bottom + px(28), display: 'flex', justifyContent: 'center', opacity}}>
-      <div style={{...fontStyle(kit.tipografia.texto), fontSize: px(26), color: titleColorOn(kit.cores), letterSpacing: '0.04em', textAlign: 'center'}}>{fonte}</div>
-    </div>
+    <div style={{...fontStyle(kit.tipografia.texto), fontSize: px(26), color: titleColorOn(kit.cores), letterSpacing: '0.04em', textAlign: 'center', marginTop: px(36), maxWidth: '80%', opacity}}>{fonte}</div>
   );
 };
 
@@ -146,15 +144,13 @@ const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento}> = ({kit,
   const clearBottom = vertical ? height * FREE_AREA_BOTTOM : 0;
   const top = captions && captions.to < height / 2 ? Math.max(clearTop, captions.to) : clearTop;
   const bottom = captions && captions.from > height / 2 ? Math.max(clearBottom, height - captions.from) : clearBottom;
-  const band = captionBand(kit, width, height);
-  const sourceBottom = Math.max(clearBottom, band && band.from > height / 2 ? height - band.from : 0);
   const titleSize = vertical
     ? Math.min(px(kit.tipografia.escala.titulo), fitFontSize([...texto].length, width * 0.8, (height - top - bottom) / (1 + CARD_DRIFT) - px(CARD_BAR_SPACE)))
     : px(kit.tipografia.escala.titulo);
   return (
     <AbsoluteFill style={{background: kit.cores.fundo}}>
       <AbsoluteFill style={{background: glow}} />
-      <div style={{position: 'absolute', left: 0, right: 0, top, bottom, display: 'flex', justifyContent: 'center', alignItems: 'center'}}>
+      <div style={{position: 'absolute', left: 0, right: 0, top, bottom, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center'}}>
         {quadro.cartao && quadro.cartao !== 'titulo' ? (
           <div style={{display: 'flex', justifyContent: 'center', width: '100%', transform: `scale(${drift})`}}>
             <CartaoAnimado kit={kit} texto={texto} estilo={quadro.cartao} titleSize={titleSize} titleColor={titleColorOn(kit.cores)} />
@@ -164,8 +160,8 @@ const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento}> = ({kit,
             <TituloAnimado kit={kit} texto={texto} fontSize={titleSize} color={titleColorOn(kit.cores)} destaque={quadro.destaque} lineHeight={LINE_HEIGHT} />
           </div>
         )}
+        {fonte ? <CardSource kit={kit} fonte={fonte} /> : null}
       </div>
-      {fonte ? <CardSource kit={kit} fonte={fonte} bottom={sourceBottom} /> : null}
     </AbsoluteFill>
   );
 };

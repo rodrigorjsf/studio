@@ -50,7 +50,8 @@ export const useKitEntrance = (kit: Kit, inicio: number) => {
 };
 
 // A spoken word with its time in seconds, as in the transcription's palavras.json.
-export type Word = {texto: string; inicio: number};
+// `fimDeFrase`: a sentence ends on this word, so the caption group closes on it.
+export type Word = {texto: string; inicio: number; fimDeFrase?: boolean};
 
 // Where each caption position sits, as a fraction of the frame height.
 const CAPTION_EDGE = {superior: 14, inferior: 22};
@@ -85,7 +86,11 @@ export const KitCaptions: React.FC<{kit: Kit; palavras: Word[]; sombra?: boolean
   if (!legendas.ativas || faladas.length === 0) return null;
 
   const atual = faladas.length - 1;
-  const inicioDoGrupo = atual - (atual % legendas.palavrasPorVez);
+  // A group holds `palavrasPorVez` words and never runs past the end of a sentence.
+  let inicioDoGrupo = 0;
+  for (let i = 1; i <= atual; i += 1) {
+    if (i - inicioDoGrupo >= legendas.palavrasPorVez || faladas[i - 1].fimDeFrase) inicioDoGrupo = i;
+  }
   const grupo = faladas.slice(inicioDoGrupo);
   const destacar = legendas.estilo === 'palavra-destacada' && legendas.destaque !== null;
   return (
