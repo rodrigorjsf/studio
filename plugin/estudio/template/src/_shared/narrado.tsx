@@ -2,7 +2,8 @@ import React from 'react';
 import {AbsoluteFill, Img, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
 import {Video} from '@remotion/media';
 import {DEFAULT_KIT, DIMENSIONS, Formato, Kit, KitProps, calculateKitMetadata, scaleToFrame, titleColorOn} from './kit';
-import {KitCaptions, Word, captionBand, useKitFonts} from './marca';
+import {KitCaptions, Word, captionBand, fontStyle, useKitFonts} from './marca';
+import {captionWordsOf, cardTextOf} from './texto-narrado';
 import {
   Camara, CartaoAnimado, Chegada, RotuloDeLugar, TituloAnimado, DesenhoVetorial, Movimento, Pelicula, PlanoDe, Pulso, Saida, Textura, cameraOf, entradaFrames, entradaOf, overlapOf, useShotFrames,
 } from './movimento';
@@ -81,8 +82,10 @@ const narradoMetadataIn = (formato: Formato) => async <P extends NarradoProps>(p
   const base = await calculateKitMetadata<P>(parameters);
   const duracao = props.duracao ?? (await videoJson<{duracaoSeg: number}>(props.projeto, props.video, 'narracao/narracao.json', abortSignal)).duracaoSeg;
   const cenas = props.cenas ?? (await videoJson<{cenas: NarradoScene[]}>(props.projeto, props.video, 'plano.json', abortSignal)).cenas;
-  const legenda = props.legenda
-    ?? (await videoJson<TranscribedWord[]>(props.projeto, props.video, 'transcricao/palavras.json', abortSignal)).map(({w, s}) => ({texto: w, inicio: s}));
+  const legenda = props.legenda ?? captionWordsOf(
+    await videoJson<TranscribedWord[]>(props.projeto, props.video, 'transcricao/palavras.json', abortSignal),
+    (await optionalVideoJson<{trechos?: Array<{texto: string}>}>(props.projeto, props.video, 'narracao/trechos.json', abortSignal))?.trechos ?? null,
+  );
   const enquadramento = props.enquadramento ?? (await optionalVideoJson<Enquadramentos>(props.projeto, props.video, ENQUADRAMENTO_FILE, abortSignal)) ?? {};
   return {
     ...base,
@@ -115,7 +118,20 @@ const KenBurns: React.FC<{index: number; zoom?: number; drift?: boolean; childre
   return <AbsoluteFill style={{overflow: 'hidden'}}><AbsoluteFill style={{transform: `translateX(${shift}%) scale(${scale})`}}>{children}</AbsoluteFill></AbsoluteFill>;
 };
 
-const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento}> = ({kit, texto, quadro = {}}) => {
+const CardSource: React.FC<{kit: Kit; fonte: string; bottom: number}> = ({kit, fonte, bottom}) => {
+  const frame = useCurrentFrame();
+  const {width, height} = useVideoConfig();
+  const px = (size: number) => scaleToFrame(size, width, height);
+  const opacity = interpolate(frame, [8, 20], [0, 0.85], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  return (
+    <div style={{position: 'absolute', left: '8%', right: '8%', bottom: bottom + px(28), display: 'flex', justifyContent: 'center', opacity}}>
+      <div style={{...fontStyle(kit.tipografia.texto), fontSize: px(26), color: titleColorOn(kit.cores), letterSpacing: '0.04em', textAlign: 'center'}}>{fonte}</div>
+    </div>
+  );
+};
+
+const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento}> = ({kit, texto: completo, quadro = {}}) => {
+  const {titulo: texto, fonte} = cardTextOf(completo);
   const frame = useCurrentFrame();
   const {width, height} = useVideoConfig();
   const durationInFrames = useShotFrames();
@@ -130,6 +146,8 @@ const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento}> = ({kit,
   const clearBottom = vertical ? height * FREE_AREA_BOTTOM : 0;
   const top = captions && captions.to < height / 2 ? Math.max(clearTop, captions.to) : clearTop;
   const bottom = captions && captions.from > height / 2 ? Math.max(clearBottom, height - captions.from) : clearBottom;
+  const band = captionBand(kit, width, height);
+  const sourceBottom = Math.max(clearBottom, band && band.from > height / 2 ? height - band.from : 0);
   const titleSize = vertical
     ? Math.min(px(kit.tipografia.escala.titulo), fitFontSize([...texto].length, width * 0.8, (height - top - bottom) / (1 + CARD_DRIFT) - px(CARD_BAR_SPACE)))
     : px(kit.tipografia.escala.titulo);
@@ -147,6 +165,7 @@ const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento}> = ({kit,
           </div>
         )}
       </div>
+      {fonte ? <CardSource kit={kit} fonte={fonte} bottom={sourceBottom} /> : null}
     </AbsoluteFill>
   );
 };
@@ -258,7 +277,7 @@ export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], leg
         );
       })}
       <Pelicula textura={enquadramento.textura} />
-      <KitCaptions kit={kit} palavras={legenda} />
+      <KitCaptions kit={kit} palavras={legenda} sombra />
     </AbsoluteFill>
   );
 };

@@ -42,13 +42,15 @@ function estudio() {
 const photo = (inicio, fim, ativo = 'ativos/moldura.png') => ({ tipo: 'arquivo', inicio, fim, ativo });
 const card = (inicio, fim, texto) => ({ tipo: 'cartao', inicio, fim, texto });
 
-async function still(label, seconds, { cenas, enquadramento = {}, duracao = 60 }) {
+async function still(label, seconds, {
+  cenas, enquadramento = {}, duracao = 60, legenda = [],
+}) {
   const { dir } = estudio();
   const out = path.join(dir, 'saida', `${label}.png`);
   await promisify(execFile)(process.execPath, [
     remotionCli, 'still', 'src/index.ts', 'NarradoLongo', out, '--log=error', `--frame=${Math.round(seconds * FRAME_RATE)}`,
     `--props=${JSON.stringify({
-      projeto: PROJETO, video: VIDEO, formato: null, duracao, cenas, legenda: [], enquadramento,
+      projeto: PROJETO, video: VIDEO, formato: null, duracao, cenas, legenda, enquadramento,
     })}`,
   ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
   return out;
@@ -144,3 +146,18 @@ test('a title card brings its words in one after the other, and paints a key wor
   assert.ok(partway < text(done) * 0.7, `the words did not enter one by one (${partway} then ${text(done)})`);
   assert.ok(pixelsNear(done, DESTAQUE, { tolerance: 40, region: { x: 0, y: 300, width: 1920, height: 400 } }) > 2000, 'the key word is not in the accent');
 });
+
+test('a card\'s source sits in a small line at its foot, out of the title, and lands only after the title', needsRender, async () => {
+  const foot = { x: 0, y: 630, width: 1920, height: 70 };
+  const text = (file) => pixelsNear(file, '#F5E6C8', { region: foot, tolerance: 70 });
+  const semFonte = text(await still('cartao-sem-fonte', 2, { cenas: [card(0, 60, 'Dezenove gramas')] }));
+  const comFonte = await still('cartao-com-fonte', 2, { cenas: [card(0, 60, 'Dezenove gramas\nFonte: IAEA, 1988')] });
+  assert.ok(text(comFonte) > semFonte + 500, `no source line at the card's foot (${semFonte} then ${text(comFonte)} text pixels)`);
+  assert.ok(text(await still('cartao-fonte-cedo', 0.1, { cenas: [card(0, 60, 'Dezenove gramas\nFonte: IAEA, 1988')] })) <= semFonte + 50, 'the source line is there from the first frame');
+});
+
+test('captions over a photo carry a dark shadow that keeps them readable on a bright picture', needsRender, async () => {
+  const file = await still('legenda-sombra', 1, { cenas: [photo(0, 60, 'ativos/verde.png')], legenda: [{ texto: 'Goiânia', inicio: 0 }] });
+  assert.ok(pixelsNear(file, '#000000', { tolerance: 90 }) > 500, 'no shadow under the caption');
+});
+

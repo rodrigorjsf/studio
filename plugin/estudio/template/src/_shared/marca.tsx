@@ -75,7 +75,8 @@ export const captionBand = (kit: Kit, width: number, height: number): {from: num
 // The Projeto's caption style: groups of `palavrasPorVez` words. With the style
 // "palavra-destacada" (the default) the word being spoken takes the highlight color; any
 // other style shows the group in one color. No word appears before it is said.
-export const KitCaptions: React.FC<{kit: Kit; palavras: Word[]}> = ({kit, palavras}) => {
+// `sombra` lays a soft dark shadow under the words, for captions over photographs.
+export const KitCaptions: React.FC<{kit: Kit; palavras: Word[]; sombra?: boolean}> = ({kit, palavras, sombra = false}) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
   const {legendas, tipografia} = kit;
@@ -98,6 +99,7 @@ export const KitCaptions: React.FC<{kit: Kit; palavras: Word[]}> = ({kit, palavr
           color: legendas.cor,
           textTransform: legendas.caixaAlta ? 'uppercase' : 'none',
           lineHeight: CAPTION_LINE_HEIGHT,
+          ...(sombra ? {textShadow: '0 0.06em 0.12em rgba(0,0,0,0.9), 0 0 0.35em rgba(0,0,0,0.6)'} : {}),
         }}
       >
         {grupo.map((palavra, i) => (
