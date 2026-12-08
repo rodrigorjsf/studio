@@ -402,3 +402,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/pr
 
 ## [2026-12-07] update | the Prova never reads a dissolve before its peak, and counter cards keep their lines (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/prova-sincronia.mjs, plugin/estudio/template/src/_shared/movimento.tsx, tests/prova-sincronia-fusao.test.mjs, tests/narrado-movimento.test.mjs.
+
+## [2026-12-07] update | a card's footer source sits under the captions, as the approved Quadros draw it (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/narrado.tsx, plugin/estudio/agents/motion-designer.md, tests/narrado-movimento.test.mjs.
