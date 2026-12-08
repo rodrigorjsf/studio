@@ -405,3 +405,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/pr
 
 ## [2026-12-07] update | a card's footer source sits under the captions, as the approved Quadros draw it (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/narrado.tsx, plugin/estudio/agents/motion-designer.md, tests/narrado-movimento.test.mjs.
+
+## [2026-12-08] update | a Narrado Vídeo closes with a fade to black, and its music bed holds through pauses (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/movimento.tsx, plugin/estudio/scripts/lib/audio-narrado.mjs, plugin/estudio/scripts/lib/qc.mjs, tests/audio-narrado.test.mjs, tests/qc-narrado.test.mjs.

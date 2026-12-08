@@ -292,7 +292,7 @@ export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], leg
           <Sequence key={`${cena.inicio}-${index}`} from={from} durationInFrames={Math.max(1, end - from)}>
             <PlanoDe frames={Math.max(1, end - from)}>
             <Chegada entrada={entrada} frames={entradaFrames(entrada, fade)} index={index} kit={kit}>
-              <Saida proxima={proxima} frames={proxima ? entradaFrames(proxima, fade) : 0}>
+              <Saida proxima={last ? 'fim' : proxima} frames={proxima ? entradaFrames(proxima, fade) : 0}>
                 <Shot cena={cena} index={index} projeto={projeto} video={video} kit={kit} enquadramento={enquadramento} />
               </Saida>
             </Chegada>

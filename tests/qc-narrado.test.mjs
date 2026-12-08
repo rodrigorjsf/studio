@@ -112,6 +112,11 @@ test('a dark card that reads as black is the planned picture, but black outside 
   });
 });
 
+test('the last shot\'s fade to black closes the Vídeo: black in its last second is planned, black before it is still a fault', needsFfmpeg, () => {
+  assert.deepEqual(checks(qc(render('fecho-escuro.mp4', { picture: blackBetween(SECONDS - 0.9, SECONDS) }))), []);
+  assert.deepEqual(checks(qc(render('fecho-cedo.mp4', { picture: blackBetween(SECONDS - 2, SECONDS) }))), ['black-frames']);
+});
+
 test('the QC técnico refuses a Narrado Vídeo whose Narração is not locked, instead of judging against nothing', needsFfmpeg, () => {
   const planning = videoPlanejando({ duracao: SECONDS, sampleRate: 24000, status: 'Construção' });
   fs.rmSync(path.join(planning.video, 'narracao', 'narracao.json'));

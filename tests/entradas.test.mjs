@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  CLIMA_ENTRADA, ENTRADAS, ENTRADA_FRAMES, FLASH_OUT_FRAMES, arrivalsOf, isFusao,
+  CLIMA_ENTRADA, ENTRADAS, ENTRADA_FRAMES, FECHAMENTO_FRAMES, FLASH_OUT_FRAMES, arrivalsOf, isFusao,
 } from '../plugin/estudio/scripts/lib/entradas.mjs';
 
 const shared = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugin', 'estudio', 'template', 'src', '_shared');
@@ -15,6 +15,7 @@ test('the Prova knows the same arrivals, lengths and moods as the template draws
   for (const [entrada, frames] of Object.entries(ENTRADA_FRAMES)) assert.match(movimento, new RegExp(`\\b${entrada}: ${frames}\\b`), entrada);
   for (const [clima, entrada] of Object.entries(CLIMA_ENTRADA)) assert.match(movimento, new RegExp(`${clima}: \\{camera: '\\w+', entrada: '${entrada}'\\}`), clima);
   assert.match(movimento, new RegExp(`const FLASH_OUT_FRAMES = ${FLASH_OUT_FRAMES};`));
+  assert.match(movimento, new RegExp(`const FECHAMENTO_FRAMES = ${FECHAMENTO_FRAMES};`));
 });
 
 test('each scene\'s arrival follows its framing, then its mood, then the Kit, and the first scene never arrives', () => {

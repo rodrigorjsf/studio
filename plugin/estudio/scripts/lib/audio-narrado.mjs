@@ -32,7 +32,7 @@ function mixGraph(seconds, withMusic) {
   return [
     `${voice},asplit=2[voz1][voz2]`,
     `[1:a]aresample=${MIX_SAMPLE_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo,atrim=0:${seconds},asetpts=N/SR/TB,volume=${MUSIC_BED_DB}dB,afade=t=in:d=2,afade=t=out:st=${fadeOutAt}:d=${MUSIC_FADE_SECONDS}[musica]`,
-    '[musica][voz1]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=500[cama]',
+    '[musica][voz1]sidechaincompress=threshold=0.02:ratio=6:attack=20:release=2500[cama]',
     '[voz2][cama]amix=inputs=2:duration=first:normalize=0:dropout_transition=0[mix]',
   ].join(';');
 }

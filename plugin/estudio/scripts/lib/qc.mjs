@@ -21,7 +21,7 @@ import { kitOfVideo, loudnessTargetOf } from './kit.mjs';
 import { ENQUADRAMENTO, NARRACAO_AUDIO, PLANO } from './layout.mjs';
 import { measuresOf, mediaOf, roundMs } from './medidas.mjs';
 import { lockOf } from './narracao-estagio.mjs';
-import { NARRADO_FPS, arrivalsOf } from './entradas.mjs';
+import { FECHAMENTO_FRAMES, NARRADO_FPS, arrivalsOf } from './entradas.mjs';
 import { isNumber } from './gatilho.mjs';
 import { readJson } from './valores.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
@@ -104,7 +104,9 @@ function narradoQcReference(dir) {
   if (!lock) return { refusal: { reason: 'narracao-not-locked' } };
   return {
     reference: {
-      duracao: lock.duracaoSeg, faixasDeAudio: 1, loudnessIntegrado: loudnessTargetOf(kitOfVideo(dir)), pretos: [], congelados: [], cartoes: cardStretches(dir),
+      duracao: lock.duracaoSeg, faixasDeAudio: 1, loudnessIntegrado: loudnessTargetOf(kitOfVideo(dir)), pretos: [], congelados: [],
+      // The last shot's fade to black closes the Vídeo: black there is planned, as on a card.
+      cartoes: [...cardStretches(dir), { inicio: lock.duracaoSeg - FECHAMENTO_FRAMES / NARRADO_FPS, fim: lock.duracaoSeg }],
     },
     name: NARRACAO_AUDIO,
   };

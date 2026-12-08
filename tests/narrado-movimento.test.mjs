@@ -262,3 +262,10 @@ test('a counter card keeps its words where they land while its figure counts up 
   counting.forEach((edges, line) => edges.forEach((x, side) => assert.ok(Math.abs(x - counted[line][side]) <= 2,
     `the card's lines moved while its figure counted up: ${JSON.stringify(counting)} then ${JSON.stringify(counted)}`)));
 });
+
+test('the Vídeo\'s last shot fades to black in its last second instead of stopping on a lit frame', needsRender, async () => {
+  const cenas = [photo(0, 30, 'ativos/verde.png'), photo(30, 60, 'ativos/verde.png')];
+  const green = (file) => pixelsNear(file, GREEN, { region: { x: 600, y: 200, width: 700, height: 300 }, tolerance: 30 });
+  assert.ok(green(await still('fim-aceso', 58, { cenas })) > 700 * 300 * 0.9, 'the last shot is dark before its fade');
+  assert.equal(green(await still('fim-escuro', 59.95, { cenas })), 0, 'the last frame is still lit');
+});
