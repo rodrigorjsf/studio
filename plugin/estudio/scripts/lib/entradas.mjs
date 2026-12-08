@@ -12,6 +12,8 @@ export const CLIMA_ENTRADA = {
 };
 // The previous shot whitens in its last frames before a flash.
 export const FLASH_OUT_FRAMES = 2;
+// The last shot fades to black over its last frames.
+export const FECHAMENTO_FRAMES = 30;
 
 export const isFusao = (transicao) => typeof transicao === 'string'
   && /\bfus/.test(transicao.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase());

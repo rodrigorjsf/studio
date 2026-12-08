@@ -126,17 +126,22 @@ export const Chegada: React.FC<{entrada: Entrada; frames: number; index: number;
 };
 
 // The end of a shot that meets the next one at the cut: it fades to black before a shot that
-// rises out of black, and burns to white in the last frames before a flash.
-export const Saida: React.FC<{proxima: Entrada | null; frames: number; children: React.ReactNode}> = ({proxima, frames, children}) => {
+// rises out of black, and burns to white in the last frames before a flash. The last shot of the
+// Vídeo fades to black.
+// The Vídeo's last shot has no next one: it closes by fading to black over its last
+// FECHAMENTO_FRAMES, as the music fades out under it.
+export const FECHAMENTO_FRAMES = 30;
+
+export const Saida: React.FC<{proxima: Entrada | 'fim' | null; frames: number; children: React.ReactNode}> = ({proxima, frames, children}) => {
   const frame = useCurrentFrame();
   const durationInFrames = useShotFrames();
-  if (proxima !== 'preto' && proxima !== 'flash') return <AbsoluteFill>{children}</AbsoluteFill>;
-  const length = proxima === 'preto' ? frames : FLASH_OUT_FRAMES;
+  if (proxima !== 'preto' && proxima !== 'flash' && proxima !== 'fim') return <AbsoluteFill>{children}</AbsoluteFill>;
+  const length = proxima === 'preto' ? frames : proxima === 'fim' ? FECHAMENTO_FRAMES : FLASH_OUT_FRAMES;
   const amount = interpolate(frame, [durationInFrames - length, durationInFrames], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.in(Easing.quad)});
   return (
     <AbsoluteFill>
       {children}
-      <AbsoluteFill style={{background: proxima === 'preto' ? '#000000' : '#FFFFFF', opacity: amount}} />
+      <AbsoluteFill style={{background: proxima === 'flash' ? '#FFFFFF' : '#000000', opacity: amount}} />
     </AbsoluteFill>
   );
 };

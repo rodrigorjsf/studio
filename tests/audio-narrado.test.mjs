@@ -81,6 +81,28 @@ test('the music is a bed under the voice: heard where the Narração is silent, 
   assert.ok(voiced - bed >= 6, `the voice is only ${voiced - bed} dB above the bed`);
 });
 
+// The music's own level in a stretch of the mix: the voice is a 4 kHz tone and the music a
+// 220 Hz one, so a narrow band around 220 Hz hears the bed alone.
+function bedLevelOf(file, from, to) {
+  const filtered = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cama ')), 'cama.wav');
+  ffmpeg('-i', file, '-af', 'bandpass=f=220:width_type=q:w=8', filtered);
+  return meanVolumeOf(filtered, from, to);
+}
+
+test('the bed stays down through the short pause between two sentences, instead of swelling in it', needsFfmpeg, () => {
+  const samples = new Int16Array(SECONDS * SAMPLE_RATE);
+  for (const [from, seconds] of [[2.5, 2], [5.3, 2.7]]) samples.set(toneSamples(seconds, 4000, SAMPLE_RATE), Math.round(from * SAMPLE_RATE));
+  const { dir } = videoPlanejando({
+    duracao: SECONDS, samples, sampleRate: SAMPLE_RATE, status: 'Construção',
+    kit: { canal: { template: { planosPorMinuto: 9, loudnessLufs: TARGET_LUFS } } },
+  });
+  mix(dir, JSON.stringify({ musica: importTrack(dir).arquivo }));
+  const ducked = bedLevelOf(mixedFile(dir), 3.8, 4.4);
+  const pause = bedLevelOf(mixedFile(dir), 5.05, 5.25);
+
+  assert.ok(pause - ducked < 4, `the bed swells ${(pause - ducked).toFixed(1)} dB in a 0.8 s pause`);
+});
+
 test('without a music track the Narração alone is brought to the target loudness', needsFfmpeg, () => {
   const { dir } = construindo();
   const out = mix(dir);
