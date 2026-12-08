@@ -123,6 +123,7 @@ const KenBurns: React.FC<{index: number; zoom?: number; drift?: boolean; childre
 };
 
 const SOURCE_FOOT_GAP = 24;
+const SOURCE_LINE_HEIGHT = 1.25;
 
 const CardSource: React.FC<{kit: Kit; fonte: string; rodape: boolean; bottom: number}> = ({kit, fonte, rodape, bottom}) => {
   const frame = useCurrentFrame();
@@ -131,8 +132,8 @@ const CardSource: React.FC<{kit: Kit; fonte: string; rodape: boolean; bottom: nu
   const opacity = interpolate(frame, [8, 20], [0, rodape ? 1 : 0.85], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
   if (rodape) {
     return (
-      <div style={{position: 'absolute', left: '8%', right: '8%', bottom: bottom + px(SOURCE_FOOT_GAP), textAlign: 'center', opacity,
-        ...fontStyle(kit.tipografia.texto), fontSize: px(kit.tipografia.escala.corpo), lineHeight: 1.25, color: titleColorOn(kit.cores)}}
+      <div style={{position: 'absolute', left: '8%', right: '8%', bottom, textAlign: 'center', opacity,
+        ...fontStyle(kit.tipografia.texto), fontSize: px(kit.tipografia.escala.corpo), lineHeight: SOURCE_LINE_HEIGHT, color: titleColorOn(kit.cores)}}
       >
         {fonte}
       </div>
@@ -161,8 +162,15 @@ const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento; estilo?: 
   const top = captions && captions.to < height / 2 ? Math.max(clearTop, captions.to) : clearTop;
   const footBottom = captions && captions.from > height / 2 ? Math.max(clearBottom, height - captions.from) : clearBottom;
   const rodape = fonte !== null && estilo.fonte === 'rodape';
-  // A source at the foot keeps its own line clear of the title above it.
-  const bottom = rodape ? footBottom + px(SOURCE_FOOT_GAP * 2) + px(kit.tipografia.escala.corpo) * 1.25 * 2 : footBottom;
+  // A source at the foot sits in the true foot of a horizontal frame, centred in the room under
+  // the caption band, as the Quadros de estilo draw it. Where that room is too small (a vertical
+  // frame, whose foot the apps cover, or captions low in the frame) it sits just above the
+  // captions and keeps its own line clear of the title above it.
+  const sourceHeight = px(kit.tipografia.escala.corpo) * SOURCE_LINE_HEIGHT;
+  const underCaptions = captions && captions.from > height / 2 ? height - captions.to : 0;
+  const sourceUnder = rodape && !vertical && underCaptions >= sourceHeight + px(SOURCE_FOOT_GAP) * 2;
+  const sourceBottom = sourceUnder ? (underCaptions - sourceHeight) / 2 : footBottom + px(SOURCE_FOOT_GAP);
+  const bottom = rodape && !sourceUnder ? footBottom + px(SOURCE_FOOT_GAP * 2) + sourceHeight * 2 : footBottom;
   const titleSize = vertical
     ? Math.min(px(kit.tipografia.escala.titulo), fitFontSize([...texto].length, width * 0.8, (height - top - bottom) / (1 + CARD_DRIFT) - px(CARD_BAR_SPACE)))
     : px(kit.tipografia.escala.titulo);
@@ -181,7 +189,7 @@ const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento; estilo?: 
         )}
         {fonte && !rodape ? <CardSource kit={kit} fonte={fonte} rodape={false} bottom={0} /> : null}
       </div>
-      {fonte && rodape ? <CardSource kit={kit} fonte={fonte} rodape bottom={footBottom} /> : null}
+      {fonte && rodape ? <CardSource kit={kit} fonte={fonte} rodape bottom={sourceBottom} /> : null}
     </AbsoluteFill>
   );
 };
