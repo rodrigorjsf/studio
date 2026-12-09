@@ -9,7 +9,7 @@ import { measuresOf } from './medidas.mjs';
 import { audioEntries } from './prova-audio.mjs';
 import { speechEntry } from './prova-fala.mjs';
 import { frameEntry } from './prova-quadros.mjs';
-import { syncEntry } from './prova-sincronia.mjs';
+import { secondListener, syncEntry } from './prova-sincronia.mjs';
 import {
   WORDING, masterFileOf, pictureMedia, probe,
 } from './qc.mjs';
@@ -51,8 +51,13 @@ async function runChecks({
       ffmpeg: tools.ffmpeg, renderFile, media, dir, pacoteFolder, tipo,
     })
     : inconclusive('frames', MEASURING_TOOLS_MISSING);
-  const speech = speechEntry({ python: tools.python, modelos, tipo, dir, renderFile, pacoteFolder });
-  const sync = tipo === 'narrado' ? [measuring ? syncEntry({ tools, modelos, dir, renderFile, media, measures, pacoteFolder }) : inconclusive('sync', MEASURING_TOOLS_MISSING)] : [];
+  const hearSecond = tipo === 'narrado' && measuring ? secondListener({
+    tools, modelos, dir, media, measures, pacoteFolder,
+  }) : null;
+  const speech = speechEntry({
+    python: tools.python, modelos, tipo, dir, renderFile, pacoteFolder, hearSecond,
+  });
+  const sync = tipo === 'narrado' ? [hearSecond ? syncEntry({ tools, dir, renderFile, hearSecond }) : inconclusive('sync', MEASURING_TOOLS_MISSING)] : [];
   return { checks: [...entries, frames, speech, ...sync], audio, folhaDeContato: frames.folhaDeContato ?? null };
 }
 

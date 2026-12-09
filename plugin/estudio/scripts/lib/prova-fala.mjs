@@ -27,7 +27,30 @@ function skippedRun(run) {
   return { texto: [...shownBySource.values()].join(' '), palavras: run.length, inicio: roundTo(3, run[0].inicio) };
 }
 
-function compare(referenceWords, heardWords, wording) {
+// A run the speech model skipped is still said when the second instrument, aligned on its own
+// against the same reference, hears most of its words where the reference says them: one model
+// that drops a sentence of a long render is a hole in that model, not in the render.
+const SECOND_HEARD_SHARE = 0.75;
+const SECOND_CLOCK_SECONDS = 1;
+
+function heardBySecond(reference, secondWords) {
+  const ops = alignmentOps(reference, tokensOf(secondWords));
+  if (!ops) return null;
+  return new Set(ops
+    .filter(({ op, reference: said, heard }) => op === 'match' && Math.abs(heard.inicio - said.inicio) <= SECOND_CLOCK_SECONDS)
+    .map(({ reference: said }) => said.source));
+}
+
+function splitBySecond(runs, reference, hearSecond) {
+  if (runs.length === 0 || !hearSecond) return { skipped: runs, confirmed: [] };
+  const second = hearSecond();
+  const heard = second.words ? heardBySecond(reference, second.words) : null;
+  if (!heard) return { skipped: runs, confirmed: [] };
+  const saidEnough = (run) => run.filter(({ source }) => heard.has(source)).length >= SECOND_HEARD_SHARE * run.length;
+  return { skipped: runs.filter((run) => !saidEnough(run)), confirmed: runs.filter(saidEnough) };
+}
+
+function compare(referenceWords, heardWords, wording, hearSecond) {
   const reference = tokensOf(referenceWords);
   const heard = tokensOf(heardWords);
   if (reference.length === 0) return inconclusive('speech', `${wording.reference} has no words to compare with`);
@@ -36,7 +59,8 @@ function compare(referenceWords, heardWords, wording) {
   const {
     errors, substituted, added, runs, scatteredRate,
   } = speechErrors(ops, wordCount(reference));
-  const omitidas = runs.map(skippedRun);
+  const { skipped, confirmed } = splitBySecond(runs, reference, hearSecond);
+  const omitidas = skipped.map(skippedRun);
   const problems = [
     ...omitidas.map(({ texto, palavras, inicio }) => `skips "${texto}" (${palavras} words, from ${inicio} s of ${wording.clock})`),
     ...(scatteredRate > ERROR_RATE_LIMIT ? [`the speech differs from ${wording.reference} in ${Math.round(scatteredRate * 100)}% of its words (${ERROR_RATE_LIMIT * 100}% at most)`] : []),
@@ -51,10 +75,13 @@ function compare(referenceWords, heardWords, wording) {
     omitidas,
     trocadas: substituted,
     acrescentadas: added,
+    ...(confirmed.length > 0 ? { ouvidasPeloSegundoInstrumento: confirmed.map(skippedRun) } : {}),
   };
 }
 
-export function speechEntry({ python, modelos, tipo, dir, renderFile, pacoteFolder }) {
+export function speechEntry({
+  python, modelos, tipo, dir, renderFile, pacoteFolder, hearSecond = null,
+}) {
   const wording = WORDING[tipo] ?? WORDING.gravado;
   if (!python) return inconclusive('speech', 'needs the computer\'s Python with the speech model, which the computer check did not find');
   const referenceWords = readJson(path.join(dir, PALAVRAS));
@@ -62,6 +89,6 @@ export function speechEntry({ python, modelos, tipo, dir, renderFile, pacoteFold
   const folder = path.join(dir, ...pacoteFolder.split('/'), TRANSCRICAO_DA_PROVA);
   const heard = transcribe({ python, video: renderFile, folder, modelos, idioma: speechLanguageOf(dir) });
   if (heard.reason) return inconclusive('speech', `the speech model could not transcribe the render (${heard.reason}): ${heard.message}`);
-  const entry = compare(referenceWords, heard.words, { ...wording, clock: (QC_WORDING[tipo] ?? QC_WORDING.gravado).source });
+  const entry = compare(referenceWords, heard.words, { ...wording, clock: (QC_WORDING[tipo] ?? QC_WORDING.gravado).source }, hearSecond);
   return heard.dispositivo ? { ...entry, dispositivo: heard.dispositivo } : entry;
 }
