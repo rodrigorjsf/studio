@@ -15,6 +15,22 @@ const { version } = JSON.parse(readFileSync(new URL('../.claude-plugin/plugin.js
 const rpcError = (code, message) => ({ code, message });
 const write = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`);
 
+// A long call, such as agy watching a whole Vídeo for most of an hour, tells the client it is
+// still working: Claude Code aborts a call whose server sends nothing for its idle window (30
+// minutes for a local server), and a progress notification starts that window again. Sent only
+// when the client asked for progress with a progressToken.
+const PROGRESS_INTERVAL_MS = Number(process.env.ESTUDIO_PROGRESS_INTERVAL_MS) > 0 ? Number(process.env.ESTUDIO_PROGRESS_INTERVAL_MS) : 60000;
+
+function keepAlive(progressToken) {
+  if (typeof progressToken !== 'string' && !Number.isInteger(progressToken)) return () => {};
+  let progress = 0;
+  const timer = setInterval(() => {
+    progress += 1;
+    write({ method: 'notifications/progress', params: { progressToken, progress, message: 'Still working.' } });
+  }, PROGRESS_INTERVAL_MS);
+  return () => clearInterval(timer);
+}
+
 const methods = {
   initialize: (params) => ({
     protocolVersion: SUPPORTED_PROTOCOL_VERSIONS.includes(params?.protocolVersion) ? params.protocolVersion : SUPPORTED_PROTOCOL_VERSIONS[0],
@@ -28,11 +44,14 @@ const methods = {
   'tools/call': async (params) => {
     const tool = tools.find((candidate) => candidate.name === params?.name);
     if (!tool) throw rpcError(INVALID_PARAMS, 'Unknown tool.');
+    const stopProgress = keepAlive(params?._meta?.progressToken);
     try {
       return await tool.run(params.arguments ?? {}, process.env);
     } catch (error) {
       if (error instanceof Refusal) return refusal(error);
       return failure('The tool failed unexpectedly.');
+    } finally {
+      stopProgress();
     }
   },
 };
