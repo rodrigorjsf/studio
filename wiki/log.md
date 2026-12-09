@@ -414,3 +414,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/server.mjs
 
 ## [2026-12-09] update | the speech check asks the second instrument before it calls a run of words skipped (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/prova-fala.mjs, plugin/estudio/scripts/lib/prova-sincronia.mjs, plugin/estudio/scripts/lib/prova.mjs, plugin/estudio/agents/qc-tecnico.md, tests/prova-narrado.test.mjs.
+
+## [2026-12-09] update | stamp and counter cards draw their text at the Kit's title size (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/movimento.tsx, tests/narrado-movimento.test.mjs.
