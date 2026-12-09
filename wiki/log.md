@@ -411,3 +411,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_
 
 ## [2026-12-09] update | the services server keeps a long agy review alive past Claude Code's 30-minute idle limit (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/server.mjs, plugin/estudio/.claude-plugin/plugin.json, tests/mcp-server.test.mjs.
+
+## [2026-12-09] update | the speech check asks the second instrument before it calls a run of words skipped (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/prova-fala.mjs, plugin/estudio/scripts/lib/prova-sincronia.mjs, plugin/estudio/scripts/lib/prova.mjs, plugin/estudio/agents/qc-tecnico.md, tests/prova-narrado.test.mjs.

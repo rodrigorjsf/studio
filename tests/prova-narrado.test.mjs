@@ -169,6 +169,28 @@ test('a render that skips a sentence of the approved script fails on speech, nam
   assert.equal(speech.palavrasDoMaster, 24);
 });
 
+test('a sentence the speech model alone does not hear, which the second instrument hears where the Narração says it, is not a skip', needsFfmpeg, () => {
+  const out = prova(render('surda', {
+    whisper: without(SCRIPT, 6, 10),
+    vosk: shifted(SCRIPT, 0.04),
+  }));
+  assert.equal(out.veredito, 'aprovado', JSON.stringify(out.problemas));
+  const { speech } = byCheck(out);
+  assert.equal(speech.status, 'passed');
+  assert.deepEqual(speech.omitidas, []);
+  assert.deepEqual(speech.ouvidasPeloSegundoInstrumento, [{ texto: 'palavra6 palavra7 palavra8 palavra9 palavra10', palavras: 5, inicio: 3 }]);
+});
+
+test('a skipped sentence the second instrument hears somewhere else in the render is still a skip', needsFfmpeg, () => {
+  const out = prova(render('fora-do-lugar', {
+    audio: ['-af', "volume=enable='between(t,3,5.4)':volume=0"],
+    whisper: without(SCRIPT, 6, 10),
+    vosk: [...without(SCRIPT, 6, 10), ...shifted(SCRIPT.slice(6, 11), 8)].sort((left, right) => left.s - right.s),
+  }));
+  assert.ok(failed(out).includes('speech'), JSON.stringify(out.checks));
+  assert.deepEqual(byCheck(out).speech.omitidas, [{ texto: 'palavra6 palavra7 palavra8 palavra9 palavra10', palavras: 5, inicio: 3 }]);
+});
+
 test('a render that shows the picture of another shot where a shot should be fails on frames, naming the shot and the image it shows', needsFfmpeg, () => {
   const out = prova(render('sem-plano', { timeline: [['a', 3], ['a', 3], ['c', 3], ['d', 3]] }));
   assert.deepEqual(failed(out), ['frames']);

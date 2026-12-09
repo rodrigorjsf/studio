@@ -60,7 +60,7 @@ The Prova watches and hears the render instead of trusting that it rendered; it 
 
 | `check` | Fails when |
 |---|---|
-| `speech` | the render's speech, transcribed by the speech model, skips a stretch of the Master's transcript (4 words in a row) or differs from it in more than a tenth of the words; in a Narrado Vídeo the reference is its approved script |
+| `speech` | the render's speech, transcribed by the speech model, skips a stretch of the Master's transcript (4 words in a row) or differs from it in more than a tenth of the words; in a Narrado Vídeo the reference is its approved script, and a stretch the speech model drops but the second instrument (Vosk) hears where the script says it is listed under `ouvidasPeloSegundoInstrumento` and fails nothing |
 | `loudness` | the render is silent, or its integrated loudness is outside -30 to -9 LUFS |
 | `clipping` | the sound exceeds full scale: a sample peak or true peak above 0, or runs of samples flat at the peak |
 | `silence` | the render is silent for 3 s or more where the Master is not (in a Narrado Vídeo, where the Narração is not) |
