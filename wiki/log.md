@@ -408,3 +408,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_
 
 ## [2026-12-08] update | a Narrado Vídeo closes with a fade to black, and its music bed holds through pauses (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/movimento.tsx, plugin/estudio/scripts/lib/audio-narrado.mjs, plugin/estudio/scripts/lib/qc.mjs, tests/audio-narrado.test.mjs, tests/qc-narrado.test.mjs.
+
+## [2026-12-09] update | the services server keeps a long agy review alive past Claude Code's 30-minute idle limit (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/server.mjs, plugin/estudio/.claude-plugin/plugin.json, tests/mcp-server.test.mjs.

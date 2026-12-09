@@ -255,3 +255,32 @@ test('the declared command names the portable Node and no shell, so it does not 
   assert.equal(command, '/data/runtime/node/bin/node');
   assert.deepEqual(args, [serverFile]);
 });
+
+const progressOf = (server, token) => server.output().stdout.split('\n').filter(Boolean).map((line) => JSON.parse(line))
+  .filter((message) => message.method === 'notifications/progress' && message.params?.progressToken === token);
+
+test('a long tool call tells a client that asked for progress it is still working, so the client does not give up on it', async () => {
+  const service = SERVICES[0];
+  const slow = await startProvider((request, response) => {
+    setTimeout(() => {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ models: [] }));
+    }, 600);
+  });
+  const { server } = await openSession({ ...environmentOf(service, 'good-key-123', slow.url), ESTUDIO_PROGRESS_INTERVAL_MS: '100' });
+
+  const asked = await server.request('tools/call', { name: 'test_key', arguments: { service: service.id }, _meta: { progressToken: 'revisao-longa' } });
+  const settled = progressOf(server, 'revisao-longa').length;
+  await new Promise((resolve) => { setTimeout(resolve, 300); });
+
+  assert.equal(keyTestOf(asked.result).ok, true);
+  assert.ok(settled >= 3, `only ${settled} progress notifications in 600 ms`);
+  assert.deepEqual(progressOf(server, 'revisao-longa').map(({ params }) => params.progress), Array.from({ length: settled }, (_, index) => index + 1), 'progress kept coming after the answer');
+  await server.request('tools/call', { name: 'test_key', arguments: { service: service.id } });
+  assert.equal(server.output().stdout.split('\n').filter((line) => line.includes('notifications/progress')).length, settled, 'a call that asked for no progress got some');
+});
+
+test('the Estúdio\'s local server asks Claude Code to wait two hours for a call, longer than agy\'s longest review', () => {
+  const { mcpServers } = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  assert.equal(mcpServers.services.timeout, 7200000);
+});
