@@ -263,6 +263,30 @@ test('a counter card keeps its words where they land while its figure counts up 
     `the card's lines moved while its figure counted up: ${JSON.stringify(counting)} then ${JSON.stringify(counted)}`)));
 });
 
+// How tall the card's text is: the rows that hold the card's text colour.
+function textHeight(file) {
+  const run = spawnSync(tools.ffmpeg, ['-v', 'error', '-i', file, '-vf', 'format=rgb24', '-f', 'rawvideo', '-'], { maxBuffer: 256 * 1024 * 1024 });
+  const wanted = [0xF5, 0xE6, 0xC8];
+  const rows = [];
+  for (let y = 0; y < 1080; y += 1) {
+    let hits = 0;
+    for (let x = 0; x < 1920; x += 1) {
+      const offset = (y * 1920 + x) * 3;
+      if (wanted.every((channel, index) => Math.abs(run.stdout[offset + index] - channel) < 60)) hits += 1;
+    }
+    if (hits > 3) rows.push(y);
+  }
+  return rows.length === 0 ? 0 : rows.at(-1) - rows[0] + 1;
+}
+
+test('a counter card draws its figure at the Kit\'s title size, as tall as the same words on a title card', needsRender, async () => {
+  const cenas = [card(0, 60, '1987')];
+  const titulo = textHeight(await still('altura-titulo', 3, { cenas }));
+  const numero = textHeight(await still('altura-numero', 3, { cenas, enquadramento: { cenas: { 1: { cartao: 'numero' } } } }));
+  assert.ok(titulo > 40, `no title measured (${titulo} px)`);
+  assert.ok(Math.abs(numero - titulo) <= 2, `the counter's figure is ${numero} px tall and the title's ${titulo} px`);
+});
+
 test('the Vídeo\'s last shot fades to black in its last second instead of stopping on a lit frame', needsRender, async () => {
   const cenas = [photo(0, 30, 'ativos/verde.png'), photo(30, 60, 'ativos/verde.png')];
   const green = (file) => pixelsNear(file, GREEN, { region: { x: 600, y: 200, width: 700, height: 300 }, tolerance: 30 });

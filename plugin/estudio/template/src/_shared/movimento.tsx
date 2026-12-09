@@ -240,7 +240,8 @@ const COUNT_SECONDS = 1.4;
 const TYPE_CHARACTERS_PER_SECOND = 30;
 
 // The cards that are more than a title: a date stamped on the file, a number that counts up to its
-// value, a line typed out as in a report.
+// value, a line typed out as in a report. The stamp and the counter draw their text at the Kit's
+// title size, as a title card does, so the brand check holds them to the same type.
 export const CartaoAnimado: React.FC<{kit: Kit; texto: string; estilo: Exclude<EstiloDoCartao, 'titulo'>; titleSize: number; titleColor: string}> = ({kit, texto, estilo, titleSize, titleColor}) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
@@ -251,7 +252,7 @@ export const CartaoAnimado: React.FC<{kit: Kit; texto: string; estilo: Exclude<E
     const jolt = frame >= 7 && frame < 11 ? (random(`stamp-${frame}`) * 2 - 1) * px(4) : 0;
     return (
       <div style={{
-        ...fontStyle(kit.tipografia.titulo), fontSize: titleSize * 0.9, color: kit.cores.destaque, textTransform: 'uppercase', letterSpacing: '0.08em', lineHeight: 1.1, whiteSpace: 'pre-line',
+        ...fontStyle(kit.tipografia.titulo), fontSize: titleSize, color: kit.cores.destaque, textTransform: 'uppercase', letterSpacing: '0.08em', lineHeight: 1.1, whiteSpace: 'pre-line',
         border: `${px(8)}px solid ${kit.cores.destaque}`, padding: `${px(18)}px ${px(36)}px`, textAlign: 'center', maxWidth: '75%',
         opacity: landing, transform: `translate(${jolt}px, ${jolt / 2}px) rotate(-6deg) scale(${2.2 - 1.2 * landing})`,
         mixBlendMode: 'screen',
@@ -265,7 +266,7 @@ export const CartaoAnimado: React.FC<{kit: Kit; texto: string; estilo: Exclude<E
     const counting = ramp(frame, Math.min(COUNT_SECONDS * fps, durationInFrames * 0.5), 0, 1, Easing.out(Easing.cubic));
     return (
       <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: px(28), maxWidth: '80%'}}>
-        <div style={{...fontStyle(kit.tipografia.titulo), fontSize: titleSize * 1.15, color: titleColor, lineHeight: 1.1, textAlign: 'center', whiteSpace: 'pre-line'}}>
+        <div style={{...fontStyle(kit.tipografia.titulo), fontSize: titleSize, color: titleColor, lineHeight: 1.1, textAlign: 'center', whiteSpace: 'pre-line'}}>
           {(() => {
             // The figure counts up inside the room its final value takes, so the card keeps its
             // lines while the number grows.
