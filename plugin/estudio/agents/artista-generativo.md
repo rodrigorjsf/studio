@@ -72,7 +72,7 @@ Read, beside the Plano, the Kit's `canal.visual`: `estilo` (the sentence that fi
 3. **Clear it with the studio before paying**:
 
    ```bash
-   "<node>" "<plugin>/scripts/estudio.mjs" gastar-custo "<estudio>" "<projeto>" "<nome do vídeo>" '{"categoria": "imagem", "servico": "gemini-nano-banana-2.1", "arquivo": "gerados/<NN>_<what>.jpg", "usd": <quoted price>}'
+   "<node>" "<plugin>/scripts/estudio.mjs" gastar-custo "<estudio>" "<projeto>" "<nome do vídeo>" '{"categoria": "imagem", "servico": "gemini-nano-banana-3", "arquivo": "gerados/<NN>_<what>.jpg", "usd": <quoted price>}'
    ```
 
    Generate only on `"authorized": true`. Any refusal changes nothing and is final for this run:

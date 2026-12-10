@@ -8,7 +8,7 @@ import { post } from './provider-call.mjs';
 import { Refusal } from './refusal.mjs';
 import { SERVICES, credentialsOf, requestTimeoutMs } from './services.mjs';
 
-export const IMAGE_MODEL = 'gemini-nano-banana-2.1';
+export const IMAGE_MODEL = 'gemini-nano-banana-3';
 export const ASPECT_RATIOS = ['1:1', '1:4', '1:8', '2:3', '3:2', '3:4', '4:1', '4:3', '4:5', '5:4', '8:1', '9:16', '16:9', '21:9'];
 export const IMAGE_SIZES = ['1K', '2K', '4K'];
 export const SHOWS = ['place', 'object', 'scene', 'crowd', 'invented-figure', 'abstract'];

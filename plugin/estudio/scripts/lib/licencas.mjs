@@ -202,7 +202,12 @@ export function registrarLicenca(folder, projetoNome, requestText) {
 
 const creditLine = ({ credito, urlDaLicenca, modificado }) => [credito, urlDaLicenca, modificado ? '(modificado)' : null].filter(Boolean).join(' ');
 
-export function blocoDeCreditos(folder, projetoNome, videoNome) {
+const creditsBlock = (lines) => (lines.length === 0 ? null : ['Créditos', ...lines.map((line) => `- ${line}`)].join('\n'));
+
+// The credit lines of the assets a Vídeo uses, music first: every line (`linhas`), and apart the
+// music's lines (`musica`) and the others' (`resto`), for a description that keeps the music's
+// credit and sends the rest to a pinned comment.
+export function creditosDoVideo(folder, projetoNome, videoNome) {
   const found = findVideo(folder, projetoNome, videoNome);
   if (found.refusal) return { generated: false, ...found.refusal };
   const { projeto, video, tipo, dir } = found;
@@ -212,12 +217,21 @@ export function blocoDeCreditos(folder, projetoNome, videoNome) {
   const used = entradas.filter((entry) => entry.colocacoes.some((place) => nfc(place.video) === video));
   const ordered = [...used.filter((entry) => entry.tipo === 'musica'), ...used.filter((entry) => entry.tipo !== 'musica')];
   const linhas = [...new Set(ordered.map(creditLine))];
+  const musica = [...new Set(used.filter((entry) => entry.tipo === 'musica').map(creditLine))];
   return {
-    generated: true,
-    projeto,
-    video,
-    entradas: used.length,
-    linhas,
-    bloco: linhas.length === 0 ? null : ['Créditos', ...linhas.map((line) => `- ${line}`)].join('\n'),
+    generated: true, projeto, video, entradas: used.length, linhas, musica, resto: linhas.filter((line) => !musica.includes(line)),
+  };
+}
+
+export const blocoDosCreditos = creditsBlock;
+
+export function blocoDeCreditos(folder, projetoNome, videoNome) {
+  const credits = creditosDoVideo(folder, projetoNome, videoNome);
+  if (!credits.generated) return credits;
+  const {
+    projeto, video, entradas, linhas,
+  } = credits;
+  return {
+    generated: true, projeto, video, entradas, linhas, bloco: creditsBlock(linhas),
   };
 }

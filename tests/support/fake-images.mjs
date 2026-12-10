@@ -19,7 +19,7 @@ export function videoFolderFactory(prefix) {
 
 export const PNG_BYTES = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
-export const IMAGE_MODEL = 'gemini-nano-banana-2.1';
+export const IMAGE_MODEL = 'gemini-nano-banana-3';
 
 export const imageAnswer = (bytes = PNG_BYTES) => ({
   steps: [
