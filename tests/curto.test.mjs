@@ -9,11 +9,12 @@ import {
   PROJETO, VIDEO, planoNarrado, recordAsset, writePlano,
 } from './support/construcao.mjs';
 import {
-  SAMPLE_RATE, SHORT, folderOf, longVideo, novoCurto, readJsonFile, stretchOf, wavSamples, wordRef,
+  LONG_SECONDS, SAMPLE_RATE, SHORT, folderOf, longVideo, novoCurto, readJsonFile, stretchOf, wavSamples, wordRef,
 } from './support/curto.mjs';
 import { heardWords, hasShell, speechStandIn } from './support/narracao.mjs';
 import { wavBytes } from './support/fake-voices.mjs';
 import { toneSamples } from './support/narracao.mjs';
+import { WORD_SECONDS, wordsOf } from './support/construcao.mjs';
 
 after(cleanup);
 
@@ -60,6 +61,24 @@ test('the Short names the stretch it reuses and the fingerprint of the long Narr
   const longLock = readJsonFile(path.join(folderOf(dir, VIDEO), 'narracao', 'narracao.json'));
   assert.deepEqual([reference.videoLongo, reference.inicio, reference.fim], [VIDEO, wordRef(palavras, FROM), wordRef(palavras, TO)]);
   assert.deepEqual([reference.deSeg, reference.ateSeg, reference.narracaoSha256], [9.95, 65.45, longLock.sha256]);
+});
+
+test('where the first word of the stretch touches the word before it, the cut falls in the quiet between them, not on the aligner\'s border', () => {
+  const palavras = wordsOf(LONG_SECONDS / WORD_SECONDS);
+  palavras[FROM - 1] = { ...palavras[FROM - 1], e: palavras[FROM].s };
+  palavras[TO + 1] = { ...palavras[TO + 1], s: palavras[TO].e };
+  const samples = toneSamples(LONG_SECONDS, 440, SAMPLE_RATE);
+  const silence = (center) => samples.fill(0, Math.round((center - 0.015) * SAMPLE_RATE), Math.round((center + 0.015) * SAMPLE_RATE));
+  // The voice really leaves the word before 80 ms after the border the aligner drew, and the
+  // last word ends 60 ms before its border: each cut must land inside that 30 ms of quiet.
+  silence(palavras[FROM].s + 0.08);
+  silence(palavras[TO].e - 0.06);
+  const { dir } = longVideo({ palavras, samples });
+  const out = novoCurto(dir, SHORT, stretchOf(palavras, FROM, TO));
+  assert.equal(out.created, true, JSON.stringify(out));
+  const reference = readJsonFile(path.join(folderOf(dir, SHORT), 'narracao', 'curto.json'));
+  assert.ok(Math.abs(reference.deSeg - (palavras[FROM].s + 0.08)) <= 0.016, `cut in at ${reference.deSeg}`);
+  assert.ok(Math.abs(reference.ateSeg - (palavras[TO].e - 0.06)) <= 0.016, `cut out at ${reference.ateSeg}`);
 });
 
 test('the Short keeps its link to the long Vídeo in estado and in the history, and follows the long Vídeo\'s Kit', () => {

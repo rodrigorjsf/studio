@@ -426,3 +426,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/fo
 
 ## [2026-12-10] update | the image quote names Nano Banana 3, the model it calls (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/prices.mjs.
+
+## [2026-12-10] update | a Short is cut in the quiet between touching words, not on the aligner's border (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/curto.mjs, tests/curto.test.mjs.
