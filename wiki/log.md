@@ -423,3 +423,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/fo
 
 ## [2026-12-10] update | the Folha de publicação carries tags and the YouTube category; images use Nano Banana 3 (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/folha-de-publicacao.mjs, plugin/estudio/mcp/imagery.mjs, plugin/estudio/agents/artista-generativo.md, tests/folha-de-publicacao.test.mjs, tests/support/fake-images.mjs.
+
+## [2026-12-10] update | the image quote names Nano Banana 3, the model it calls (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/prices.mjs.
