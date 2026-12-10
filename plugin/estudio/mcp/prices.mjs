@@ -72,7 +72,7 @@ export function reviewListPrices() {
 
 export const imageCost = ({ imageSize }) => ({
   usd: dollars(GEMINI_IMAGE_USD[imageSize]),
-  basis: `One ${imageSize} image at ${GEMINI_IMAGE_USD[imageSize]} USD: Gemini Nano Banana 2.1 list price, input tokens are not counted`,
+  basis: `One ${imageSize} image at ${GEMINI_IMAGE_USD[imageSize]} USD: Gemini Nano Banana 3 list price, input tokens are not counted`,
   currency: 'USD',
   priceDate: PRICE_DATE,
 });
