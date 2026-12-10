@@ -7,7 +7,7 @@ import {
   AUDIO_MIXADO_REGISTRO, DOSSIE, ENTREGA, FOLHA_DE_PUBLICACAO, FOLHA_DE_PUBLICACAO_PEDIDO, MINIATURA_MAXIMO_BYTES,
   MINIATURAS_POR_VIDEO, PALAVRAS, PLANO, ROTEIRO, miniaturaDoEntrega,
 } from './layout.mjs';
-import { blocoDeCreditos, openProjeto } from './licencas.mjs';
+import { blocoDosCreditos, creditosDoVideo, openProjeto } from './licencas.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { beatsOf } from './roteiro.mjs';
 import {
@@ -15,10 +15,20 @@ import {
 } from './valores.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 
-const REQUEST_FIELDS = ['titulos', 'resumo'];
+const REQUEST_FIELDS = ['titulos', 'resumo', 'tags', 'categoria'];
+// The categories YouTube Studio lets a creator pick, by their pt-BR names.
+export const YOUTUBE_CATEGORIES = [
+  'Filmes e animação', 'Automóveis e veículos', 'Música', 'Animais de estimação e animais', 'Esportes', 'Viagens e eventos',
+  'Jogos', 'Pessoas e blogs', 'Comédia', 'Entretenimento', 'Notícias e política', 'Guias e estilo', 'Educação',
+  'Ciência e tecnologia', 'Sem fins lucrativos e ativismo',
+];
+const TAGS_MAX_CHARACTERS = 500;
+const TAG_MIN_COUNT = 5;
 const TITLE_COUNT = 3;
 const TITLE_MAX_CHARACTERS = 100;
 const DESCRIPTION_MAX_CHARACTERS = 5000;
+const COMMENT_MAX_CHARACTERS = 10000;
+export const CREDITS_IN_COMMENT = 'Imagens e vídeos: créditos completos no comentário fixado deste vídeo.';
 const CHAPTER_MIN_SECONDS = 10;
 const CHAPTER_MIN_COUNT = 3;
 const SOURCE_FIELDS = ['url', 'titulo', 'editora', 'data'];
@@ -33,6 +43,19 @@ function requestProblem({ titulos, resumo }) {
   if (tooLong !== -1) return `titulos[${tooLong}] has more than ${TITLE_MAX_CHARACTERS} characters, which YouTube does not accept`;
   if (new Set(titulos.map((title) => normalizedWords(title).join(' '))).size !== TITLE_COUNT) return `the ${TITLE_COUNT} titles must differ from each other`;
   return isText(resumo) ? null : 'resumo must be the summary that opens the description';
+}
+
+// YouTube counts the tags field as written: the commas between tags, and the quotes it puts
+// around a tag with a space.
+const tagsLength = (tags) => tags.reduce((sum, tag) => sum + lengthOf(tag) + (/\s/.test(tag) ? 2 : 0), 0) + Math.max(tags.length - 1, 0);
+
+function packagingProblem({ tags, categoria }) {
+  if (!Array.isArray(tags) || tags.length < TAG_MIN_COUNT || !tags.every(isLine)) return `tags must be at least ${TAG_MIN_COUNT} tags, each in one line`;
+  if (tags.some((tag) => /[,<>]/.test(tag))) return 'a tag cannot hold a comma, "<" or ">"';
+  if (new Set(tags.map((tag) => normalizedWords(tag).join(' '))).size !== tags.length) return 'tags must not repeat';
+  const length = tagsLength(tags);
+  if (length > TAGS_MAX_CHARACTERS) return `the tags take ${length} characters, and YouTube accepts ${TAGS_MAX_CHARACTERS}`;
+  return YOUTUBE_CATEGORIES.includes(categoria) ? null : `categoria must be one of YouTube's categories: ${YOUTUBE_CATEGORIES.join(', ')}`;
 }
 
 const completeSource = (source) => isObject(source) && SOURCE_FIELDS.every((field) => isLine(source[field]));
@@ -108,7 +131,9 @@ function thumbnailsOf(dir) {
   return tooLarge.length > 0 ? { reason: 'thumbnail-too-large', extra: { miniaturas: tooLarge } } : { miniaturas: sized.map(({ arquivo }) => arquivo) };
 }
 
-function sheetText({ titulos, descricao, miniaturas, usoDeIa }) {
+function sheetText({
+  titulos, descricao, comentario, tags, categoria, miniaturas, usoDeIa,
+}) {
   const scenes = `${usoDeIa.cenas} ${usoDeIa.cenas === 1 ? 'cena' : 'cenas'}`;
   const aiUse = usoDeIa.cenas > 0
     ? `- Em Atributos, marque "AI use" como Sim: o Plano tem ${scenes} com imagem gerada por IA.`
@@ -130,6 +155,25 @@ function sheetText({ titulos, descricao, miniaturas, usoDeIa }) {
     descricao,
     '```',
     '',
+    ...(tags ? [
+      '## Tags',
+      '',
+      '```text',
+      tags.join(', '),
+      '```',
+      '',
+    ] : []),
+    ...(categoria ? ['## Categoria', '', categoria, ''] : []),
+    ...(comentario ? [
+      '## Comentário fixado',
+      '',
+      'Os créditos não cabem na descrição. Publique este comentário no vídeo assim que ele estiver no ar e fixe-o no topo.',
+      '',
+      '```text',
+      comentario,
+      '```',
+      '',
+    ] : []),
     '## Miniaturas',
     '',
     ...miniaturas.map((miniatura) => `- ${miniatura}`),
@@ -137,6 +181,7 @@ function sheetText({ titulos, descricao, miniaturas, usoDeIa }) {
     '## Antes de publicar',
     '',
     aiUse,
+    ...(comentario ? ['- Depois de publicar, fixe o comentário com os créditos: a descrição aponta para ele.'] : []),
     '',
   ].join('\n');
 }
@@ -187,11 +232,11 @@ function sheetInputs(folder, projetoNome, videoNome) {
 }
 
 const descriptionOf = ({
-  resumo, sources, credits, chapters,
+  resumo, sources, creditos, chapters,
 }) => [
   resumo.trim(),
   ['Fontes', ...sources.fontes.map(sourceLine)].join('\n'),
-  credits.bloco,
+  creditos,
   chapters.capitulos ? ['Capítulos', ...chapters.capitulos.map(({ tempo, titulo }) => `${tempo} ${titulo}`)].join('\n') : null,
 ].filter(Boolean).join('\n\n');
 
@@ -202,21 +247,33 @@ export function buildSheet(folder, projetoNome, videoNome, request) {
     projeto, video, dir, lock, cenas, sources, thumbnails,
   } = inputs;
   const refuse = (reason, extra = {}) => ({ refusal: { reason, projeto, video, ...extra } });
-  const credits = blocoDeCreditos(folder, projetoNome, videoNome);
+  const credits = creditosDoVideo(folder, projetoNome, videoNome);
   if (!credits.generated) return { refusal: credits };
+  const allCredits = blocoDosCreditos(credits.linhas);
   const chapters = chaptersOf(dir, lock.duracaoSeg);
-  const descricao = descriptionOf({
-    resumo: request.resumo, sources, credits, chapters,
+  // The credits go in the description while it fits YouTube's limit; past it, the credits of the
+  // pictures move whole to a comment pinned on the Vídeo, and the description keeps the music's
+  // credit (where a music library asks for it) and says where the rest are.
+  const whole = descriptionOf({
+    resumo: request.resumo, sources, creditos: allCredits, chapters,
   });
+  const moved = credits.resto.length > 0 && lengthOf(whole) > DESCRIPTION_MAX_CHARACTERS;
+  const descricao = moved ? descriptionOf({
+    resumo: request.resumo, sources, creditos: [blocoDosCreditos(credits.musica), CREDITS_IN_COMMENT].filter(Boolean).join('\n'), chapters,
+  }) : whole;
+  const comentario = moved ? blocoDosCreditos(credits.resto) : null;
   const invalid = textProblem(request.titulos, descricao);
   if (invalid) return refuse(invalid.reason, invalid.extra);
+  if (comentario && lengthOf(comentario) > COMMENT_MAX_CHARACTERS) {
+    return refuse('credits-too-long', { caracteres: lengthOf(comentario), limite: COMMENT_MAX_CHARACTERS, message: 'the credits fit neither in the description nor in one comment' });
+  }
 
   const usoDeIa = { cenas: cenas.filter((cena) => cena?.tipo === 'ia').length };
   const { miniaturas } = thumbnails;
   return {
     dir,
     text: sheetText({
-      titulos: request.titulos, descricao, miniaturas, usoDeIa,
+      titulos: request.titulos, descricao, comentario, tags: request.tags ?? null, categoria: request.categoria ?? null, miniaturas, usoDeIa,
     }),
     report: {
       projeto,
@@ -224,6 +281,9 @@ export function buildSheet(folder, projetoNome, videoNome, request) {
       arquivo: `${ENTREGA}/${FOLHA_DE_PUBLICACAO}`,
       titulos: request.titulos,
       descricao,
+      comentarioFixado: comentario,
+      tags: request.tags ?? [],
+      categoria: request.categoria ?? null,
       capitulos: chapters.capitulos ?? [],
       fontes: sources.fontes.length,
       creditos: credits.linhas.length,
@@ -236,7 +296,7 @@ export function buildSheet(folder, projetoNome, videoNome, request) {
 
 export function folhaDePublicacao(folder, projetoNome, videoNome, requestText) {
   const { input, problem } = readInput(requestText, REQUEST_FIELDS, REQUEST_FIELDS);
-  const invalid = problem ?? requestProblem(input);
+  const invalid = problem ?? requestProblem(input) ?? packagingProblem(input);
   if (invalid) return { generated: false, reason: 'invalid-input', message: invalid };
   const built = buildSheet(folder, projetoNome, videoNome, input);
   if (built.refusal) return { generated: false, ...built.refusal };

@@ -417,3 +417,9 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/pr
 
 ## [2026-12-09] update | stamp and counter cards draw their text at the Kit's title size (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/movimento.tsx, tests/narrado-movimento.test.mjs.
+
+## [2026-12-10] update | credits that do not fit the description move to a pinned comment in the Folha de publicação (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/folha-de-publicacao.mjs, plugin/estudio/scripts/lib/licencas.mjs, plugin/estudio/skills/edicao/SKILL.md, tests/folha-de-publicacao.test.mjs.
+
+## [2026-12-10] update | the Folha de publicação carries tags and the YouTube category; images use Nano Banana 3 (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/folha-de-publicacao.mjs, plugin/estudio/mcp/imagery.mjs, plugin/estudio/agents/artista-generativo.md, tests/folha-de-publicacao.test.mjs, tests/support/fake-images.mjs.

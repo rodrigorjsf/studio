@@ -32,6 +32,8 @@ export const CLAIMS = [
 export const REQUEST = {
   titulos: ['Pompeia: as últimas 24 horas', 'O dia em que Pompeia parou', 'Plínio viu tudo: a erupção de 79'],
   resumo: 'Em 79 d.C. o Vesúvio soterrou Pompeia em um dia. Este vídeo reconstrói as últimas horas da cidade a partir das cartas de Plínio.',
+  tags: ['Pompeia', 'Vesúvio', 'erupção do Vesúvio', 'Plínio o Jovem', 'história antiga', 'tragédias históricas'],
+  categoria: 'Educação',
 };
 
 export const MINIATURAS = ['entrega/miniatura-1.jpg', 'entrega/miniatura-2.jpg', 'entrega/miniatura-3.jpg'];

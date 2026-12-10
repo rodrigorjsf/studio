@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cleanup, gravadoAprovado, run } from './support/narrado.mjs';
+import { CREDITS_IN_COMMENT } from '../plugin/estudio/scripts/lib/folha-de-publicacao.mjs';
 import {
   BEATS, CLAIMS, FIRST_SECONDARY, MINIATURAS, PRIMARY_SOURCE, PROJETO, REQUEST,
   folha, roteiroDe, videoParaEmbalar, writeDossie, writeFile,
@@ -218,6 +219,71 @@ test('a description longer than the 5000 characters YouTube accepts is refused',
   assert.equal(out.reason, 'description-too-long');
   assert.equal(out.limite, 5000);
   assert.ok(out.caracteres > 5000);
+});
+
+const MUSIC_CREDIT = 'Trilha: Alone in the Space for Eternity (Biblioteca de Áudio do YouTube)';
+
+function lengthenCredit(dir, credito, { music = false } = {}) {
+  const file = path.join(dir, 'projetos', PROJETO, 'licencas.json');
+  const registro = JSON.parse(fs.readFileSync(file, 'utf8'));
+  registro.entradas = registro.entradas.map((entry) => ({ ...entry, credito }));
+  if (music) {
+    const [first] = registro.entradas;
+    registro.entradas.push({
+      ...first, id: 'musica-1', arquivo: 'musica/trilha.mp3', tipo: 'musica', credito: MUSIC_CREDIT, urlDaLicenca: null, modificado: false, humores: ['tenso'],
+    });
+  }
+  fs.writeFileSync(file, `${JSON.stringify(registro, null, 2)}\n`);
+}
+
+test('the credits of pictures that would take the description past 5000 characters move whole to a pinned comment, and the description keeps the music credit and points to it', () => {
+  const { dir, video } = videoParaEmbalar();
+  const credito = `Imagem 1, ${'Autor Muito Longo '.repeat(300).trim()}, CC BY-SA 4.0`;
+  lengthenCredit(dir, credito, { music: true });
+  const { out } = folha(dir);
+
+  assert.equal(out.generated, true, JSON.stringify(out));
+  assert.ok(out.descricao.includes(['Créditos', `- ${MUSIC_CREDIT}`, CREDITS_IN_COMMENT].join('\n')), out.descricao.slice(-600));
+  assert.equal(out.comentarioFixado.includes(MUSIC_CREDIT), false);
+  assert.ok([...out.descricao].length <= 5000, `${[...out.descricao].length} characters`);
+  assert.equal(out.descricao.includes(credito), false);
+  assert.equal(out.descricao.includes(CREDITS_IN_COMMENT), true);
+  assert.ok(out.descricao.includes('Capítulos'), 'the chapters left the description');
+  assert.equal(out.comentarioFixado, ['Créditos', `- ${credito}`].join('\n'));
+  const sheet = fs.readFileSync(sheetOf(video), 'utf8');
+  assert.ok(sheet.includes('## Comentário fixado'), 'the sheet has no pinned comment block');
+  assert.ok(sheet.includes(`- ${credito}`), 'the sheet lost the credits');
+});
+
+test('credits that fit leave no pinned comment, and credits too long for one comment are refused', () => {
+  const { dir } = videoParaEmbalar();
+  assert.equal(folha(dir).out.comentarioFixado, null);
+  lengthenCredit(dir, `Imagem 1, ${'x'.repeat(10000)}`);
+  const out = folha(dir).out;
+  assert.equal(out.reason, 'credits-too-long');
+  assert.equal(out.limite, 10000);
+});
+
+test('the sheet carries the tags in one line to paste and the YouTube category', () => {
+  const { dir, video } = videoParaEmbalar();
+  const { out } = folha(dir);
+  assert.equal(out.generated, true, JSON.stringify(out));
+  assert.deepEqual(out.tags, REQUEST.tags);
+  assert.equal(out.categoria, 'Educação');
+  const sheet = fs.readFileSync(sheetOf(video), 'utf8');
+  assert.ok(sheet.includes(`## Tags\n\n\`\`\`text\n${REQUEST.tags.join(', ')}\n\`\`\``), sheet);
+  assert.ok(sheet.includes('## Categoria\n\nEducação\n'), sheet);
+});
+
+test('tags past the 500 characters YouTube counts, too few, repeated or with a comma, and an unknown category are refused', () => {
+  const { dir } = videoParaEmbalar();
+  const message = (request) => folha(dir, { ...REQUEST, ...request }).out.message;
+  assert.match(message({ tags: Array.from({ length: 30 }, (_, index) => `tag numero ${index} bem longa`) }), /YouTube accepts 500/);
+  assert.match(message({ tags: ['um', 'dois'] }), /at least 5 tags/);
+  assert.match(message({ tags: ['Pompeia', 'pompeia', 'a', 'b', 'c'] }), /must not repeat/);
+  assert.match(message({ tags: ['a, b', 'c', 'd', 'e', 'f'] }), /comma/);
+  assert.match(message({ categoria: 'Documentários' }), /categoria must be one of/);
+  assert.match(folha(dir, { titulos: REQUEST.titulos, resumo: REQUEST.resumo }).out.message, /tags is missing/);
 });
 
 test('the sheet is refused for a Narração not locked, a Gravado Vídeo and an unknown Vídeo', () => {
