@@ -75,13 +75,55 @@ function longVideoOf(folder, projetoNome, longoNome) {
   };
 }
 
-function cutOf({ palavras, lock }, { inicio, fim }) {
+// Where two words of the Narração touch, the aligner's border between them can fall inside the
+// sound of one: a cut there keeps a scrap of the word outside the stretch. The cut then moves to
+// the quietest moment around that border, when it is clearly quieter than the border itself.
+const GLUED_SECONDS = 2 * CUT_MARGIN_SECONDS;
+const SEARCH_BEFORE_SECONDS = 0.15;
+const SEARCH_INTO_SECONDS = 0.12;
+const FRAME_SECONDS = 0.01;
+const STEP_SECONDS = 0.005;
+const QUIETER_SHARE = 0.5;
+
+function loudnessAt(audio, seconds) {
+  const { samples, sampleRate } = audio;
+  const half = Math.round((FRAME_SECONDS * sampleRate) / 2);
+  const center = Math.round(seconds * sampleRate);
+  let sum = 0;
+  let count = 0;
+  for (let index = Math.max(0, center - half); index < Math.min(samples.length, center + half); index += 1) {
+    sum += samples[index] * samples[index];
+    count += 1;
+  }
+  return count === 0 ? 0 : Math.sqrt(sum / count);
+}
+
+function quietestNear(audio, border, from, to) {
+  if (!audio) return border;
+  let best = { at: border, loudness: loudnessAt(audio, border) };
+  const atBorder = best.loudness;
+  for (let at = from; at <= to; at += STEP_SECONDS) {
+    const loudness = loudnessAt(audio, at);
+    if (loudness < best.loudness) best = { at, loudness };
+  }
+  return best.loudness < QUIETER_SHARE * atBorder ? best.at : border;
+}
+
+function cutOf({ palavras, lock }, { inicio, fim }, audio = null) {
   const [first, last] = [palavras[inicio.indice], palavras[fim.indice]];
   const [before, after] = [palavras[inicio.indice - 1], palavras[fim.indice + 1]];
-  const from = before ? Math.min(first.s, Math.max(first.s - CUT_MARGIN_SECONDS, (before.e + first.s) / 2)) : Math.max(0, first.s - CUT_MARGIN_SECONDS);
-  const until = after ? Math.max(last.e, Math.min(last.e + CUT_MARGIN_SECONDS, (last.e + after.s) / 2)) : Math.min(lock.duracaoSeg, last.e + CUT_MARGIN_SECONDS);
+  let from = before ? Math.min(first.s, Math.max(first.s - CUT_MARGIN_SECONDS, (before.e + first.s) / 2)) : Math.max(0, first.s - CUT_MARGIN_SECONDS);
+  let until = after ? Math.max(last.e, Math.min(last.e + CUT_MARGIN_SECONDS, (last.e + after.s) / 2)) : Math.min(lock.duracaoSeg, last.e + CUT_MARGIN_SECONDS);
+  if (before && first.s - before.e < GLUED_SECONDS) {
+    from = quietestNear(audio, from, Math.max(before.s, first.s - SEARCH_BEFORE_SECONDS), Math.min(first.e, first.s + SEARCH_INTO_SECONDS));
+  }
+  if (after && after.s - last.e < GLUED_SECONDS) {
+    until = quietestNear(audio, until, Math.max(last.s, last.e - SEARCH_INTO_SECONDS), Math.min(after.e, last.e + SEARCH_BEFORE_SECONDS));
+  }
   return { de: roundMs(from), ate: roundMs(until) };
 }
+
+const narrationAudio = (long) => decodeAudio(fs.readFileSync(videoPath(long.dir, NARRACAO_AUDIO)));
 
 function stretchProblem({ palavras }, { inicio, fim }) {
   const outside = [inicio, fim].find(({ indice }) => indice < 0 || indice >= palavras.length);
@@ -103,8 +145,10 @@ function lengthProblem(seconds, hook) {
   return null;
 }
 
-function stretchOf(long, reference, { de, ate } = cutOf(long, reference)) {
-  const { samples, sampleRate } = decodeAudio(fs.readFileSync(videoPath(long.dir, NARRACAO_AUDIO)));
+function stretchOf(long, reference, cut = null) {
+  const audio = narrationAudio(long);
+  const { samples, sampleRate } = audio;
+  const { de, ate } = cut ?? cutOf(long, reference, audio);
   const [from, until] = [Math.round(de * sampleRate), Math.round(ate * sampleRate)];
   const words = long.palavras.slice(reference.inicio.indice, reference.fim.indice + 1).map((word) => ({
     ...word, s: roundMs(Math.max(0, word.s - de)), e: roundMs(Math.max(0, word.e - de)),
@@ -178,7 +222,7 @@ function creationProblem(folder, projetoNome, curtoNome, long, request) {
   if (siblings.length >= SHORTS_PER_TOPIC) return refuse('shorts-limit', { curtos: siblings.map(({ video }) => video) });
   const outside = stretchProblem(long, request);
   if (outside) return refuse('stretch-outside-narracao', { message: outside });
-  const cut = cutOf(long, request);
+  const cut = cutOf(long, request, narrationAudio(long));
   const seconds = roundMs(cut.ate - cut.de);
   const lengthIssue = lengthProblem(seconds, request.gancho);
   if (lengthIssue) return refuse('stretch-length', { message: lengthIssue, duracaoSeg: seconds });
@@ -297,7 +341,9 @@ export function montarCurto(folder, projetoNome, curtoNome, python, modelos) {
   });
   const hook = hookClip(dir, reference);
   if (hook.reason) return refuse(hook.reason, hook.details);
-  const stretch = stretchOf(long, reference);
+  // The stretch the Short was created with, as its reference records it.
+  const recorded = isNumber(reference.deSeg) && isNumber(reference.ateSeg) ? { de: reference.deSeg, ate: reference.ateSeg } : null;
+  const stretch = stretchOf(long, reference, recorded);
   if (hook.clip.sampleRate !== stretch.sampleRate) return refuse('mixed-sample-rates', { taxas: [hook.clip.sampleRate, stretch.sampleRate] });
   const hookSeconds = roundMs(hook.clip.samples.length / hook.clip.sampleRate);
   if (hookSeconds > HOOK_MAX_SECONDS) return refuse('gancho-too-long', { duracaoSeg: hookSeconds, maximoSeg: HOOK_MAX_SECONDS });
