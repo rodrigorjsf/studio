@@ -180,11 +180,11 @@ test('the Plano of a Short is checked against the Short\'s own Narração', () =
   novoCurto(dir, SHORT, stretchOf(palavras, FROM, TO));
   const short = folderOf(dir, SHORT);
   const words = readJsonFile(path.join(short, 'transcricao', 'palavras.json'));
-  writePlano(short, planoNarrado({ duracao: 55.5, palavras: words }));
+  writePlano(short, planoNarrado({ duracao: 55.5, palavras: words, shots: 14 }));
   const ready = run('plano', dir, PROJETO, SHORT).out;
   assert.deepEqual([ready.checked, ready.pronto.plano, ready.problemas.plano], [true, true, []]);
 
-  const past = planoNarrado({ duracao: 55.5, palavras: words });
+  const past = planoNarrado({ duracao: 55.5, palavras: words, shots: 14 });
   past.cenas.at(-1).fim = 70;
   writePlano(short, past);
   assert.match(run('plano', dir, PROJETO, SHORT).out.problemas.plano.join('\n'), /after the Narração \(55\.5 s\)/);
@@ -245,7 +245,7 @@ test('a stretch that does not stand alone gets one narrated hook line before it,
     assert.equal(wavSamples(path.join(short, 'narracao', 'narracao.wav')), 58.5 * SAMPLE_RATE);
     assert.equal(readJsonFile(path.join(short, 'narracao', 'narracao.json')).duracaoSeg, 58.5);
 
-    const planned = planoNarrado({ duracao: 58.5, palavras: words });
+    const planned = planoNarrado({ duracao: 58.5, palavras: words, shots: 14 });
     writePlano(short, planned);
     assert.deepEqual(run('plano', dir, PROJETO, SHORT).out.problemas.plano, []);
     const again = montar(dir, speech.hearing(heardWords(HOOK_WORDS)), speech.python, speech.modelos);
@@ -402,4 +402,23 @@ test('a Short\'s own script is refused when a fact has no claim, a restated clai
   ];
   for (const [request, reason] of cases) assert.equal(refusalOf(dir, request).reason, reason, JSON.stringify(request));
   assert.deepEqual(videosOf(dir), [VIDEO]);
+});
+
+test('a Short keeps a pace of its own, a new image every 3 to 5 seconds, whatever the long Vídeo\'s template', () => {
+  const { dir, palavras } = longVideo();
+  novoCurto(dir, SHORT, stretchOf(palavras, FROM, TO));
+  const short = folderOf(dir, SHORT);
+  const words = readJsonFile(path.join(short, 'transcricao', 'palavras.json'));
+  const paceOf = (shots) => {
+    writePlano(short, planoNarrado({ duracao: 55.5, palavras: words, shots }));
+    const out = run('plano', dir, PROJETO, SHORT).out;
+    return [out.ritmo, out.problemas.plano.filter((problem) => problem.includes('shots a minute'))];
+  };
+  const [steady, none] = paceOf(14);
+  assert.deepEqual([steady.alvo, steady.faixa, none], [null, { minimo: 12, maximo: 20 }, []]);
+  for (const shots of [8, 28]) {
+    const [, slow] = paceOf(shots);
+    assert.equal(slow.length, 1, `${shots} shots`);
+    assert.match(slow[0], /a Short asks for 12 to 20/);
+  }
 });

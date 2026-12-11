@@ -75,7 +75,7 @@ export function shortWithPhoto(size) {
   const created = novoCurto(long.dir, SHORT, stretchOf(long.palavras, 20, 130));
   const video = folderOf(long.dir, SHORT);
   const words = readJsonFile(path.join(video, 'transcricao', 'palavras.json'));
-  const cenas = shotList({ duracao: created.duracaoSeg, palavras: words, shots: 28 }).map((shot) => (shot.tipo === 'arquivo'
+  const cenas = shotList({ duracao: created.duracaoSeg, palavras: words, shots: 14 }).map((shot) => (shot.tipo === 'arquivo'
     ? { ...shot, ativo: 'ativos/grande.jpg' }
     : { tipo: 'cartao', inicio: shot.inicio, fim: shot.fim, visual: 'cartão', texto: 'Dia', gatilho: shot.gatilho }));
   writePlano(video, { ...planoNarrado({ duracao: created.duracaoSeg, palavras: words, cenas }), ...STAMPS });
