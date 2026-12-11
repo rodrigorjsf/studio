@@ -1,0 +1,37 @@
+# Autonomia: who decides each stop
+
+Her Perfil's `autonomia` (in `estado`) decides who closes each stop of a Vídeo. This file is the single source: the skills point here instead of restating it.
+
+| Autonomia | Who decides |
+|---|---|
+| `baixa`, `média` | She decides every stop. `média` only skips the briefing questions the Kit already answers and merges the Plano and Quadros into one Gate when the Kit defines the style. |
+| `alta` | **Result first.** You decide every stop below and she sees the result: the version of the edit (with its Shorts, when they exist) and the list of what you decided. |
+
+## What you decide under `alta`
+
+Each stop runs through one command, which records it, counts it and lists it in the Vídeo's `aprovacoes-automaticas.json`:
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" aprovar-automatico "." "<projeto>" "<nome do vídeo>" "<gate>" '{"decisao": "<one pt-BR line: what you chose and the alternative>"}'
+```
+
+| Stop | `<gate>` | What you do |
+|---|---|---|
+| The topic (Ideia) | `tema` | Pick your recommendation from the shortlist; add `"escolha": {tema, foco, fontes}` as `escolher-tema` takes it. |
+| The Verificador's doubts | `decisao` | Take the answer the sources support best, change the script, record one `decisao` per doubt. |
+| The script and Dossiê | `roteiro` | Once the Verificador says `aprovado`. |
+| The Narração | `narracao` | Once its alignment is `pronto`; tell her where `narracao.wav` is. |
+| The Plano and Quadros | `plano-e-quadros`, or `plano` then `quadros` | The recommended direction and Quadro. |
+| The cost in dollars | `custo` | Within the Kit's ceilings only; add `"custoEstimado"` to replace the Plano's. |
+| The internal review's escalation | `escalada` | Follow the Críticos' recommended direction, once per version. |
+| Any other question a skill would ask her (a Short's script and voice cost, a pace, reopening a locked stretch, a taste call) | `decisao` | Choose the recommended option. |
+
+Never ask her these with a typed approval sentence. A refusal hands the stop back to her, as the skill describes: `over-budget` and `no-ceiling` (the cost passes the Kit's ceiling, or the Kit has none), `already-decided` (the version escalated a second time: open her review and name the open point), `not-eligible` (her Autonomia is not `alta`).
+
+## What stays hers at any Autonomia
+
+Higgsfield credits and Higgsedit (her account), the Pré-corte (it changes her recording), the Kit de marca and its learnings (her identity), the issue drafts, a cost over the Kit's ceilings, and her review of the edit. `aprovar-automatico` refuses these with `never-automatic`.
+
+## Showing what you decided
+
+When her review opens, put **Decisões que tomei** above the stills: each entry of `aprovacoesAutomaticas` in `estado` with its `decisao`, in order, one line each. Her notes on any of them reopen only that decision: redo the work from that stop, keeping the rest.

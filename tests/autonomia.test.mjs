@@ -136,6 +136,45 @@ test('with Autonomia baixa or média every Gate waits for her: nothing is approv
   }
 });
 
+test('a decision the skills would ask her is recorded with its words under alta, and refused without them', () => {
+  const { dir, video } = videoPlanejado('alta');
+  assert.equal(run('aprovar-automatico', dir, PROJETO, VIDEO, 'decisao').out.reason, 'invalid-input');
+  const decisao = 'Clareei o vermelho do destaque nas cenas azuis; a alternativa era manter o vermelho do Kit.';
+  const { out } = run('aprovar-automatico', dir, PROJETO, VIDEO, 'decisao', JSON.stringify({ decisao }));
+  assert.equal(out.approved, true);
+  assert.deepEqual(registro(video).aprovacoes.map((a) => [a.gate, a.decisao]), [['decisao', decisao]]);
+  assert.equal(videoDoEstado(dir).status, 'Planejamento');
+  assert.equal(run('aprovar-automatico', videoPlanejado('média').dir, PROJETO, VIDEO, 'decisao', JSON.stringify({ decisao })).out.reason, 'not-eligible');
+});
+
+test('under alta the Diretor follows the internal review\'s escalation once per version; the second goes to her review', () => {
+  const { dir, video } = videoPlanejado('alta');
+  assert.equal(run('aprovar-automatico', dir, PROJETO, VIDEO, 'plano-e-quadros').out.status, 'Construção');
+  const decisao = JSON.stringify({ decisao: 'Segui o Guardião: legenda 10% maior; a alternativa era mostrar assim.' });
+  assert.equal(run('aprovar-automatico', dir, PROJETO, VIDEO, 'escalada', decisao).out.reason, 'not-escalated');
+  const { out: versao } = run('nova-versao', dir, PROJETO, VIDEO);
+  fs.writeFileSync(path.join(versao.pasta, '01-abertura.png'), 'still');
+  const reprovado = JSON.stringify({
+    vereditos: {
+      'qc-tecnico': { veredito: 'aprovado' },
+      'guardiao-da-marca': { veredito: 'reprovado', motivos: ['legenda: pequena demais'] },
+      'revisor-de-plataforma': { veredito: 'aprovado' },
+    },
+    custo: { tokens: 10, segundos: 1 },
+  });
+  const tresTurnos = () => [1, 2, 3].map(() => run('qc-interno', dir, PROJETO, VIDEO, reprovado).out.proximo).at(-1);
+  assert.equal(tresTurnos(), 'escalar');
+  const { out } = run('aprovar-automatico', dir, PROJETO, VIDEO, 'escalada', decisao);
+  assert.equal(out.approved, true, JSON.stringify(out));
+  assert.equal(out.versao, 'v01');
+  assert.match(fs.readFileSync(path.join(video, 'video.md'), 'utf8'), /^gate:$/m);
+  assert.equal(tresTurnos(), 'escalar');
+  assert.deepEqual(run('aprovar-automatico', dir, PROJETO, VIDEO, 'escalada', decisao).out, {
+    approved: false, reason: 'already-decided', projeto: PROJETO, video: VIDEO, versao: 'v01',
+  });
+  assert.deepEqual(registro(video).aprovacoes.map((a) => [a.gate, a.versao ?? null]), [['plano-e-quadros', null], ['escalada', 'v01']]);
+});
+
 test('credits, Higgsedit, the Pré-corte, the Kit, her review and Kit learnings are never approved automatically', () => {
   const { dir, video } = videoPlanejado('alta');
   for (const gate of ['creditos', 'higgsedit', 'precorte', 'kit', 'revisao', 'aprendizados']) {
