@@ -435,3 +435,6 @@ Updated concepts/plugin-architecture.md; evidence: tests/curto.test.mjs (own-scr
 
 ## [2026-12-11] update | Shorts keep a pace of their own in the Plano check (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/plano-narrado.mjs, tests/curto.test.mjs.
+
+## [2026-12-11] update | the place label clears the top 13% of a vertical Short (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/movimento.tsx, tests/narrado-movimento.test.mjs.

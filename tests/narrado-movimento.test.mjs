@@ -43,12 +43,12 @@ const photo = (inicio, fim, ativo = 'ativos/moldura.png') => ({ tipo: 'arquivo',
 const card = (inicio, fim, texto) => ({ tipo: 'cartao', inicio, fim, texto });
 
 async function still(label, seconds, {
-  cenas, enquadramento = {}, duracao = 60, legenda = [],
+  cenas, enquadramento = {}, duracao = 60, legenda = [], composicao = 'NarradoLongo',
 }) {
   const { dir } = estudio();
   const out = path.join(dir, 'saida', `${label}.png`);
   await promisify(execFile)(process.execPath, [
-    remotionCli, 'still', 'src/index.ts', 'NarradoLongo', out, '--log=error', `--frame=${Math.round(seconds * FRAME_RATE)}`,
+    remotionCli, 'still', 'src/index.ts', composicao, out, '--log=error', `--frame=${Math.round(seconds * FRAME_RATE)}`,
     `--props=${JSON.stringify({
       projeto: PROJETO, video: VIDEO, formato: null, duracao, cenas, legenda, enquadramento,
     })}`,
@@ -134,6 +134,15 @@ test('a place label slides in over a photo in the top left corner, clear of the 
   assert.equal(white(await still('rotulo-antes', 0, { cenas, enquadramento })), 0, 'the label is there before it enters');
   assert.ok(white(await still('rotulo-dentro', 1.5, { cenas, enquadramento })) > 2000, 'no label once it entered');
   assert.equal(white(await still('rotulo-saiu', 3.95, { cenas, enquadramento })), 0, 'the label is still there at the end of the shot');
+});
+
+test('in a vertical frame the place label sits under the apps\' top 13%, its line at the Kit\'s body size', needsRender, async () => {
+  const cenas = [photo(0, 4, 'ativos/verde.png'), photo(4, 60, 'ativos/verde.png')];
+  const enquadramento = { cenas: { 1: { rotulo: { titulo: 'GOIÂNIA, GO', linha: '13 de setembro de 1987' } } } };
+  const file = await still('rotulo-vertical', 1.5, { cenas, enquadramento, composicao: 'NarradoCurto' });
+  const white = (region) => pixelsNear(file, '#FFFFFF', { region, tolerance: 30 });
+  assert.equal(white({ x: 0, y: 0, width: 1080, height: Math.floor(1920 * 0.13) }), 0, 'the label reaches into the top 13%');
+  assert.ok(white({ x: 40, y: Math.floor(1920 * 0.15), width: 900, height: 200 }) > 2000, 'no label under the top 13%');
 });
 
 test('a title card brings its words in one after the other, and paints a key word in the accent', needsRender, async () => {
