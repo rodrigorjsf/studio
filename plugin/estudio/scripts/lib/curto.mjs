@@ -5,13 +5,14 @@ import { writeAtomically } from '../../mcp/outputs.mjs';
 import {
   decodeAudio, encodeWav, fadedEdges, joinWithoutClicks,
 } from '../../mcp/wav.mjs';
-import { claimlessSentences } from './dossie.mjs';
+import { claimlessSentences, claimsInScript } from './dossie.mjs';
 import { shortsOf } from './entrega-narrado.mjs';
 import { nfc } from './estado.mjs';
 import { SAME_TIME, isNumber, plain } from './gatilho.mjs';
 import { kitOfVideo } from './kit.mjs';
 import {
-  CURTO_REFERENCIA, DOSSIE, GANCHO_AUDIO, GANCHO_FALA, NARRACAO, NARRACAO_AUDIO, NARRACAO_REGISTRO, PALAVRAS, PLANO, VIDEO_KIT,
+  CURTO_REFERENCIA, DOSSIE, GANCHO_AUDIO, GANCHO_FALA, NARRACAO, NARRACAO_AUDIO, NARRACAO_REGISTRO, PALAVRAS, PLANO, ROTEIRO,
+  ROTEIRO_CURTO_AUDIO, ROTEIRO_CURTO_FALA, VIDEO_KIT,
 } from './layout.mjs';
 import { addPlacement, openProjeto } from './licencas.mjs';
 import { alignScript } from './narracao-alinhar.mjs';
@@ -34,9 +35,15 @@ export const SHORT_MAX_SECONDS = 60;
 export const SHORTS_PER_TOPIC = 3;
 const HOOK_MAX_SECONDS = 10;
 const HOOK_MAX_CHARACTERS = 200;
+// A Short with a script of its own tells one complete idea, so it may be shorter than a stretch:
+// short educational Shorts hold their viewers best at about 25 to 45 seconds.
+export const OWN_SCRIPT_MIN_SECONDS = 20;
+const OWN_SCRIPT_MAX_CHARACTERS = 1000;
 const CUT_MARGIN_SECONDS = 0.15;
-const REQUEST_SHAPE = 'inicio and fim, each {indice, palavra}, and optionally gancho';
-const REQUEST_KEYS = ['inicio', 'fim', 'gancho'];
+const REQUEST_SHAPE = 'inicio and fim, each {indice, palavra}, and optionally gancho; or roteiro, cenas and optionally afirmacoes';
+const STRETCH_KEYS = ['inicio', 'fim', 'gancho'];
+const SCRIPT_KEYS = ['roteiro', 'cenas', 'afirmacoes'];
+const REQUEST_KEYS = [...STRETCH_KEYS, ...SCRIPT_KEYS];
 
 function wordReferenceProblem(reference, name) {
   if (!isObject(reference) || !Number.isInteger(reference.indice) || typeof reference.palavra !== 'string' || reference.palavra.trim() === '') {
@@ -45,18 +52,57 @@ function wordReferenceProblem(reference, name) {
   return null;
 }
 
+const isText = (value) => typeof value === 'string' && value.trim() !== '';
+
+function restatedClaimsProblem(claims) {
+  if (claims === undefined) return null;
+  const shape = 'afirmacoes must be a list of {id, frase, de}: a fact of the Short said in its own words, and the ids of the long Vídeo\'s Dossiê claims it restates';
+  if (!Array.isArray(claims)) return shape;
+  const bad = claims.find((claim) => !isObject(claim) || !isText(claim.id) || !isLine(claim.frase)
+    || !Array.isArray(claim.de) || claim.de.length === 0 || !claim.de.every(isText));
+  if (bad) return shape;
+  const ids = claims.map(({ id }) => id);
+  return new Set(ids).size === ids.length ? null : 'afirmacoes repeats an id';
+}
+
+function parseScriptRequest(value) {
+  const mixed = STRETCH_KEYS.find((key) => Object.hasOwn(value, key));
+  if (mixed) return { problem: `a Short with its own roteiro takes no ${mixed}: it is narrated whole, not cut from the long Narração` };
+  if (!isText(value.roteiro) || [...value.roteiro].length > OWN_SCRIPT_MAX_CHARACTERS) {
+    return { problem: `roteiro must be the Short's whole script, at most ${OWN_SCRIPT_MAX_CHARACTERS} characters` };
+  }
+  const { cenas } = value;
+  if (!Array.isArray(cenas) || cenas.length === 0 || !cenas.every((cena) => Number.isInteger(cena) && cena >= 1) || new Set(cenas).size !== cenas.length) {
+    return { problem: 'cenas must list, once each, the numbers (from 1) of the long Plano\'s scenes whose images the Short shows' };
+  }
+  const claimsIssue = restatedClaimsProblem(value.afirmacoes);
+  if (claimsIssue) return { problem: claimsIssue };
+  return {
+    request: {
+      roteiro: value.roteiro.trim(), cenas, afirmacoes: value.afirmacoes ?? [], inicio: null, fim: null, gancho: null,
+    },
+  };
+}
+
 function parseRequest(requestText) {
   const { value, problem } = parseJsonObject(requestText, REQUEST_SHAPE);
   if (problem) return { problem };
   const unknown = Object.keys(value).find((key) => !REQUEST_KEYS.includes(key));
   if (unknown) return { problem: `${unknown} is not an input of a Short (${REQUEST_KEYS.join(', ')})` };
+  if (Object.hasOwn(value, 'roteiro')) return parseScriptRequest(value);
+  const stray = SCRIPT_KEYS.find((key) => Object.hasOwn(value, key));
+  if (stray) return { problem: `${stray} goes with a roteiro of the Short's own` };
   const problemOfWords = wordReferenceProblem(value.inicio, 'inicio') ?? wordReferenceProblem(value.fim, 'fim');
   if (problemOfWords) return { problem: problemOfWords };
   const hook = value.gancho ?? null;
   if (hook !== null && (!isLine(hook) || [...hook].length > HOOK_MAX_CHARACTERS)) {
     return { problem: `gancho must be one line of at most ${HOOK_MAX_CHARACTERS} characters, the extra line the Short narrates before its stretch` };
   }
-  return { request: { inicio: value.inicio, fim: value.fim, gancho: hook } };
+  return {
+    request: {
+      inicio: value.inicio, fim: value.fim, gancho: hook, roteiro: null,
+    },
+  };
 }
 
 function longVideoOf(folder, projetoNome, longoNome) {
@@ -158,21 +204,53 @@ function stretchOf(long, reference, cut = null) {
   };
 }
 
-function hookProblem(hook, long) {
-  if (hook === null) return null;
+const longClaims = (long) => {
   const claims = readJson(path.join(long.dir, DOSSIE))?.afirmacoes;
-  const claimless = claimlessSentences(scriptSentences(hook), Array.isArray(claims) ? claims.filter((claim) => typeof claim?.frase === 'string') : []);
+  return Array.isArray(claims) ? claims.filter((claim) => isObject(claim) && typeof claim.frase === 'string') : [];
+};
+
+function claimlessOf(text, claims) {
+  const claimless = claimlessSentences(scriptSentences(text), claims);
   return claimless.length === 0 ? null : claimless;
 }
 
-function reusedAssets(folder, projetoNome, long, short, { de, ate }) {
+const hookProblem = (hook, long) => (hook === null ? null : claimlessOf(hook, longClaims(long)));
+
+const longScenes = (long) => {
   const cenas = readJson(path.join(long.dir, PLANO))?.cenas;
+  return Array.isArray(cenas) ? cenas : [];
+};
+
+// The facts a Short says in its own words, each with the sources of the long claims it restates,
+// so the Short has a Dossiê of its own that the Verificador de fatos can hold its script against.
+function restatedClaims(long, afirmacoes) {
+  const byId = new Map(longClaims(long).filter((claim) => typeof claim.id === 'string').map((claim) => [claim.id, claim]));
+  const unknown = afirmacoes.flatMap(({ de }) => de).filter((id) => !byId.has(id));
+  if (unknown.length > 0) return { unknown: [...new Set(unknown)] };
+  const clash = afirmacoes.find(({ id }) => byId.has(id));
+  if (clash) return { clash: clash.id };
+  return {
+    claims: afirmacoes.map(({ id, frase, de }) => {
+      const sources = new Map();
+      de.flatMap((claimId) => byId.get(claimId).fontes ?? []).forEach((fonte) => sources.set(JSON.stringify(fonte), fonte));
+      const divergencias = de.map((claimId) => byId.get(claimId).divergencia).filter(isText);
+      return {
+        id, frase, fontes: [...sources.values()], divergencia: divergencias.length > 0 ? divergencias.join(' ') : null, reafirma: de,
+      };
+    }),
+  };
+}
+
+const overStretch = ({ de, ate }) => (cena) => isNumber(cena?.inicio) && isNumber(cena?.fim) && cena.inicio < ate && cena.fim > de;
+const ofScenes = (numbers) => (cena, index) => numbers.includes(index + 1);
+
+function reusedAssets(folder, projetoNome, long, short, picks) {
+  const cenas = longScenes(long);
   const registro = openProjeto(folder, projetoNome);
   const copied = new Map();
-  (Array.isArray(cenas) ? cenas : []).forEach((cena, index) => {
+  cenas.forEach((cena, index) => {
     const source = isInsideVideo(cena?.ativo) ? videoPath(long.dir, cena.ativo) : null;
-    const overlaps = isNumber(cena?.inicio) && isNumber(cena?.fim) && cena.inicio < ate && cena.fim > de;
-    if (!overlaps || !source || !fs.statSync(source, { throwIfNoEntry: false })?.isFile() || copied.has(cena.ativo)) return;
+    if (!picks(cena, index) || !source || !fs.statSync(source, { throwIfNoEntry: false })?.isFile() || copied.has(cena.ativo)) return;
     copied.set(cena.ativo, {
       arquivo: cena.ativo, tipo: cena.tipo, daCena: index + 1, source,
     });
@@ -209,6 +287,21 @@ function lockNarracao(dir, { long, reference, samples, sampleRate, words }) {
   return duracaoSeg;
 }
 
+function scriptProblem(long, request, refuse) {
+  const count = longScenes(long).length;
+  const outside = request.cenas.filter((cena) => cena > count);
+  if (outside.length > 0) return refuse('cenas-outside-plano', { cenas: outside, cenasDoLongo: count });
+  const restated = restatedClaims(long, request.afirmacoes);
+  if (restated.unknown) return refuse('afirmacao-unknown', { afirmacoes: restated.unknown });
+  if (restated.clash) return refuse('invalid-request', { message: `the id ${restated.clash} is already a claim of the long Vídeo's Dossiê` });
+  const sentences = scriptSentences(request.roteiro);
+  const unsaid = restated.claims.filter((claim) => claimsInScript(sentences, [claim]).length === 0).map(({ id }) => id);
+  if (unsaid.length > 0) return refuse('afirmacao-not-in-roteiro', { afirmacoes: unsaid });
+  const claimless = claimlessOf(request.roteiro, [...longClaims(long), ...restated.claims]);
+  if (claimless) return refuse('roteiro-claimless', { frases: claimless });
+  return { restated: restated.claims };
+}
+
 function creationProblem(folder, projetoNome, curtoNome, long, request) {
   const refuse = (reason, extra = {}) => ({
     refusal: {
@@ -220,6 +313,7 @@ function creationProblem(folder, projetoNome, curtoNome, long, request) {
   if (!findVideo(folder, projetoNome, curtoNome).refusal) return refuse('already-exists');
   const siblings = shortsOf(folder, projetoNome, long.video);
   if (siblings.length >= SHORTS_PER_TOPIC) return refuse('shorts-limit', { curtos: siblings.map(({ video }) => video) });
+  if (request.roteiro !== null) return scriptProblem(long, request, refuse);
   const outside = stretchProblem(long, request);
   if (outside) return refuse('stretch-outside-narracao', { message: outside });
   const cut = cutOf(long, request, narrationAudio(long));
@@ -236,12 +330,31 @@ const referenceOf = (long, request, cut, kit) => ({
   videoLongo: long.video,
   inicio: request.inicio,
   fim: request.fim,
-  deSeg: cut.de,
-  ateSeg: cut.ate,
+  deSeg: cut?.de ?? null,
+  ateSeg: cut?.ate ?? null,
   narracaoSha256: long.lock.sha256,
   voz: long.lock.voz ?? kit?.canal?.voz ?? null,
   gancho: request.gancho,
+  ...(request.roteiro === null ? {} : { roteiro: request.roteiro, cenas: request.cenas }),
 });
+
+function ownScriptShort(long, request, { dir, reference, restated, base }) {
+  const said = claimsInScript(scriptSentences(request.roteiro), longClaims(long).filter((claim) => !restated.some(({ id }) => id === claim.id)));
+  fs.writeFileSync(path.join(dir, ROTEIRO), `${request.roteiro}\n`);
+  fs.writeFileSync(path.join(dir, DOSSIE), `${JSON.stringify({ schemaVersion: 1, afirmacoes: [...said, ...restated] }, null, 2)}\n`);
+  return {
+    ...base,
+    narracao: 'aguardando-roteiro',
+    roteiro: {
+      texto: request.roteiro,
+      pasta: NARRACAO,
+      arquivo: ROTEIRO_CURTO_AUDIO,
+      nomeDoArquivo: path.posix.basename(ROTEIRO_CURTO_AUDIO),
+      voz: reference.voz,
+      afirmacoesProprias: restated.length,
+    },
+  };
+}
 
 export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText) {
   const { request, problem } = parseRequest(requestText);
@@ -250,7 +363,7 @@ export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText
   if (long.refusal) return { created: false, ...long.refusal };
   const checked = creationProblem(folder, projetoNome, curtoNome, long, request);
   if (checked.refusal) return { created: false, ...checked.refusal };
-  const { cut } = checked;
+  const { cut = null, restated = [] } = checked;
 
   const kit = kitOfVideo(long.dir);
   const video = nfc(curtoNome);
@@ -267,9 +380,12 @@ export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText
     tipo: 'narrado',
     status: 'Planejamento',
     path: `projetos/${long.projeto}/videos/${video}`,
-    trecho: { inicio: request.inicio, fim: request.fim, deSeg: cut.de, ateSeg: cut.ate },
-    ativos: reusedAssets(folder, projetoNome, long, { video, dir }, cut),
+    trecho: cut === null ? null : {
+      inicio: request.inicio, fim: request.fim, deSeg: cut.de, ateSeg: cut.ate,
+    },
+    ativos: reusedAssets(folder, projetoNome, long, { video, dir }, cut === null ? ofScenes(request.cenas) : overStretch(cut)),
   };
+  if (request.roteiro !== null) return ownScriptShort(long, request, { dir, reference, restated, base });
   if (request.gancho !== null) {
     return {
       ...base,
@@ -300,7 +416,7 @@ function shortStage(folder, projetoNome, curtoNome) {
   const locked = lockOf(dir);
   if (locked) return refuse('narracao-locked', { aprovadoEm: locked.aprovadoEm });
   const reference = readJson(videoPath(dir, CURTO_REFERENCIA));
-  if (!isObject(reference) || typeof reference.gancho !== 'string') return refuse('no-gancho');
+  if (!isObject(reference) || (typeof reference.gancho !== 'string' && typeof reference.roteiro !== 'string')) return refuse('no-gancho');
   const long = longVideoOf(folder, projetoNome, reference.videoLongo);
   if (long.refusal) return { refusal: long.refusal };
   if (long.lock.sha256 !== reference.narracaoSha256) return refuse('narracao-changed', { videoLongo: long.video });
@@ -319,15 +435,59 @@ function hookClip(dir, reference) {
   }
 }
 
-function hookWords(dir, reference, hookSeconds, { python, modelos }) {
+const hookWords = (dir, reference, hookSeconds, tools) => heardScript(dir, reference.gancho, hookSeconds, tools, { audio: GANCHO_AUDIO, fala: GANCHO_FALA });
+
+function ownScriptClip(dir, reference) {
+  const file = videoPath(dir, ROTEIRO_CURTO_AUDIO);
+  if (!fs.existsSync(file)) return { reason: 'roteiro-not-narrated', details: { texto: reference.roteiro, arquivo: ROTEIRO_CURTO_AUDIO, voz: reference.voz } };
+  try {
+    return { clip: decodeAudio(fs.readFileSync(file)) };
+  } catch {
+    return { reason: 'unreadable-audio', details: { arquivo: ROTEIRO_CURTO_AUDIO } };
+  }
+}
+
+function heardScript(dir, text, seconds, { python, modelos }, { audio, fala }) {
   const heard = transcribe({
-    python, video: videoPath(dir, GANCHO_AUDIO), folder: videoPath(dir, GANCHO_FALA), modelos, idioma: speechLanguageOf(dir),
+    python, video: videoPath(dir, audio), folder: videoPath(dir, fala), modelos, idioma: speechLanguageOf(dir),
   });
   if (heard.reason) return { reason: heard.reason, details: { message: heard.message } };
-  const alignment = alignScript(wordsWithSpokenForms(reference.gancho).map((word) => ({ ...word, trecho: 1 })), heard.words, hookSeconds);
+  const alignment = alignScript(wordsWithSpokenForms(text).map((word) => ({ ...word, trecho: 1 })), heard.words, seconds);
   if (!alignment) return { reason: 'too-long', details: {} };
   if (!alignment.pronto) return { reason: 'not-ready', details: { problemas: alignment.problemas } };
   return { words: alignment.palavras };
+}
+
+// A Short with a script of its own: its narration is the take of that script alone, checked
+// word by word against the script, and locked once it lasts as long as a Short may.
+function montarRoteiroProprio(stage, tools, refuse) {
+  const {
+    projeto, video, dir, reference, long,
+  } = stage;
+  const take = ownScriptClip(dir, reference);
+  if (take.reason) return refuse(take.reason, take.details);
+  const { samples, sampleRate } = take.clip;
+  const duracaoSeg = roundMs(samples.length / sampleRate);
+  if (!isShortLength(duracaoSeg, OWN_SCRIPT_MIN_SECONDS)) {
+    return refuse('short-length', { duracaoSeg, message: `the Short's own narration lasts ${duracaoSeg} s; it lasts ${OWN_SCRIPT_MIN_SECONDS} to ${SHORT_MAX_SECONDS} s` });
+  }
+  const heard = heardScript(dir, reference.roteiro, duracaoSeg, tools, { audio: ROTEIRO_CURTO_AUDIO, fala: ROTEIRO_CURTO_FALA });
+  if (heard.reason) return refuse(heard.reason, heard.details);
+  lockNarracao(dir, {
+    long, reference, samples, sampleRate, words: heard.words,
+  });
+  return {
+    assembled: true,
+    projeto,
+    video,
+    videoLongo: long.video,
+    narracao: 'travada',
+    duracaoSeg,
+    ganchoSeg: null,
+    palavras: heard.words.length,
+    arquivo: NARRACAO_AUDIO,
+    palavrasArquivo: PALAVRAS,
+  };
 }
 
 export function montarCurto(folder, projetoNome, curtoNome, python, modelos) {
@@ -339,6 +499,7 @@ export function montarCurto(folder, projetoNome, curtoNome, python, modelos) {
   const refuse = (reason, extra = {}) => ({
     assembled: false, reason, projeto, video, ...extra,
   });
+  if (typeof reference.roteiro === 'string') return montarRoteiroProprio(stage, { python, modelos }, refuse);
   const hook = hookClip(dir, reference);
   if (hook.reason) return refuse(hook.reason, hook.details);
   // The stretch the Short was created with, as its reference records it.

@@ -429,3 +429,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/prices.mjs
 
 ## [2026-12-10] update | a Short is cut in the quiet between touching words, not on the aligner's border (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/curto.mjs, tests/curto.test.mjs.
+
+## [2026-12-11] update | Shorts with a script and narration of their own (owner request)
+Updated concepts/plugin-architecture.md; evidence: tests/curto.test.mjs (own-script Short created, narrated, locked; refusals).

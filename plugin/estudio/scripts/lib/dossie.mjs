@@ -119,6 +119,12 @@ function factualSign(sentence, names) {
   return null;
 }
 
+// The claims whose sentence the script says, word for word.
+export function claimsInScript(sentences, claims) {
+  const scriptWords = paddedWords(sentences.join(' '));
+  return claims.filter((claim) => scriptWords.includes(paddedWords(claim.frase)));
+}
+
 export function claimlessSentences(sentences, claims) {
   const claimTexts = claims.map((claim) => paddedWords(claim.frase));
   const names = properNames(sentences);

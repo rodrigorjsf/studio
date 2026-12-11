@@ -296,3 +296,110 @@ test('montar-curto leaves a long Vídeo and a Short with no hook line alone', ()
   const locked = run('montar-curto', dir, PROJETO, SHORT, 'python', 'modelos').out;
   assert.deepEqual([locked.assembled, locked.reason], [false, 'narracao-locked']);
 });
+
+const OWN_SCRIPT = 'Em 79, Pompeia sumiu em horas. Ninguém teve tempo de fugir.';
+const OWN_WORDS = ['Em', 'setenta', 'e', 'nove', 'Pompeia', 'sumiu', 'em', 'horas', 'Ninguém', 'teve', 'tempo', 'de', 'fugir'];
+const LONG_CLAIM = {
+  id: 'a1', frase: 'Em 79 a cidade de Pompeia sumiu sob as cinzas em poucas horas.', fontes: [{ url: 'https://example.org/plinio', tipo: 'primaria' }],
+};
+const RESTATED = { id: 'c1', frase: 'Em 79, Pompeia sumiu em horas.', de: ['a1'] };
+const ownScript = (extra = {}) => ({
+  roteiro: OWN_SCRIPT, cenas: [2], afirmacoes: [RESTATED], ...extra,
+});
+
+function longWithDossie() {
+  const long = longVideo();
+  const files = { 'ativos/a.png': 'a', 'ativos/b.png': 'b' };
+  for (const [name, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(long.video, name)), { recursive: true });
+    fs.writeFileSync(path.join(long.video, name), content);
+  }
+  const shot = (inicio, fim, ativo) => ({
+    tipo: 'arquivo', inicio, fim, visual: 'cena', ativo,
+  });
+  writePlano(long.video, { cenas: [shot(0, 60, 'ativos/a.png'), shot(60, 120, 'ativos/b.png')] });
+  fs.writeFileSync(path.join(long.video, 'dossie.json'), JSON.stringify({ schemaVersion: 1, afirmacoes: [LONG_CLAIM] }));
+  return long;
+}
+
+const narrateOwnScript = (dir, seconds) => fs.writeFileSync(
+  path.join(folderOf(dir, SHORT), 'narracao', 'roteiro-curto.wav'),
+  wavBytes(toneSamples(seconds, 300, SAMPLE_RATE), SAMPLE_RATE),
+);
+
+test('a Short with a script of its own is narrated whole, shows the long Plano\'s scenes it names and has its own Dossiê', { skip: !hasShell && 'needs /bin/sh' }, () => {
+  const speech = speechStandIn();
+  try {
+    const { dir } = longWithDossie();
+    const created = novoCurto(dir, SHORT, ownScript());
+    assert.deepEqual([created.created, created.narracao, created.trecho], [true, 'aguardando-roteiro', null], JSON.stringify(created));
+    assert.deepEqual(created.roteiro, {
+      texto: OWN_SCRIPT, pasta: 'narracao', arquivo: 'narracao/roteiro-curto.wav', nomeDoArquivo: 'roteiro-curto.wav', voz: { provedor: 'gemini', voz: 'Charon', estilo: '' }, afirmacoesProprias: 1,
+    });
+    assert.deepEqual(created.ativos.map(({ arquivo, daCena }) => [arquivo, daCena]), [['ativos/b.png', 2]]);
+
+    const short = folderOf(dir, SHORT);
+    assert.equal(fs.readFileSync(path.join(short, 'roteiro.md'), 'utf8'), `${OWN_SCRIPT}\n`);
+    const dossie = readJsonFile(path.join(short, 'dossie.json'));
+    assert.deepEqual(dossie.afirmacoes, [{
+      id: 'c1', frase: RESTATED.frase, fontes: LONG_CLAIM.fontes, divergencia: null, reafirma: ['a1'],
+    }]);
+    const checked = run('dossie', dir, PROJETO, SHORT).out;
+    assert.deepEqual(checked.frasesSemAfirmacao, []);
+    assert.equal(checked.problemas.some(({ codigo }) => codigo === 'claim-not-in-script'), false);
+
+    const early = montar(dir, speech.hearing(heardWords(OWN_WORDS)), speech.python, speech.modelos);
+    assert.deepEqual([early.assembled, early.reason, early.texto], [false, 'roteiro-not-narrated', OWN_SCRIPT]);
+
+    narrateOwnScript(dir, 32);
+    const out = montar(dir, speech.hearing(heardWords(OWN_WORDS)), speech.python, speech.modelos);
+    assert.equal(out.assembled, true, JSON.stringify(out));
+    assert.deepEqual([out.duracaoSeg, out.ganchoSeg, out.palavras], [32, null, 11]);
+    assert.equal(wavSamples(path.join(short, 'narracao', 'narracao.wav')), 32 * SAMPLE_RATE);
+    const words = readJsonFile(path.join(short, 'transcricao', 'palavras.json'));
+    assert.deepEqual(words.map(({ w }) => w).slice(0, 3), ['Em', '79', 'Pompeia']);
+    assert.equal(words.length, 11);
+
+    writePlano(short, planoNarrado({ duracao: 32, palavras: words }));
+    const plano = run('plano', dir, PROJETO, SHORT).out;
+    assert.equal(plano.checked, true, JSON.stringify(plano));
+  } finally {
+    speech.remove();
+  }
+});
+
+test('a Short\'s own narration lasts 20 to 60 seconds', { skip: !hasShell && 'needs /bin/sh' }, () => {
+  const speech = speechStandIn();
+  try {
+    const { dir } = longWithDossie();
+    novoCurto(dir, SHORT, ownScript());
+    for (const [seconds, reason] of [[15, 'short-length'], [61, 'short-length']]) {
+      narrateOwnScript(dir, seconds);
+      const out = montar(dir, speech.hearing(heardWords(OWN_WORDS)), speech.python, speech.modelos);
+      assert.deepEqual([out.assembled, out.reason, out.duracaoSeg], [false, reason, seconds]);
+    }
+    narrateOwnScript(dir, 20);
+    const misheard = montar(dir, speech.hearing(heardWords(['Outra', 'frase', 'qualquer'])), speech.python, speech.modelos);
+    assert.equal(misheard.reason, 'not-ready');
+    assert.ok(misheard.problemas.some(({ codigo }) => codigo === 'speech-differs'));
+    assert.equal(fs.existsSync(path.join(folderOf(dir, SHORT), 'narracao', 'narracao.json')), false);
+  } finally {
+    speech.remove();
+  }
+});
+
+test('a Short\'s own script is refused when a fact has no claim, a restated claim is unknown or unsaid, or a scene is not in the long Plano', () => {
+  const { dir } = longWithDossie();
+  const cases = [
+    [ownScript({ afirmacoes: [] }), 'roteiro-claimless'],
+    [ownScript({ afirmacoes: [{ ...RESTATED, de: ['zz'] }] }), 'afirmacao-unknown'],
+    [ownScript({ afirmacoes: [RESTATED, { id: 'c2', frase: 'Pompeia virou cinza.', de: ['a1'] }] }), 'afirmacao-not-in-roteiro'],
+    [ownScript({ cenas: [3] }), 'cenas-outside-plano'],
+    [ownScript({ afirmacoes: [{ ...RESTATED, id: 'a1' }] }), 'invalid-request'],
+    [{ ...ownScript(), inicio: { indice: 1, palavra: 'x' } }, 'invalid-request'],
+    [{ roteiro: OWN_SCRIPT }, 'invalid-request'],
+    [{ ...stretchOf(readJsonFile(path.join(folderOf(dir, VIDEO), 'transcricao', 'palavras.json')), FROM, TO), cenas: [1] }, 'invalid-request'],
+  ];
+  for (const [request, reason] of cases) assert.equal(refusalOf(dir, request).reason, reason, JSON.stringify(request));
+  assert.deepEqual(videosOf(dir), [VIDEO]);
+});
