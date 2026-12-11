@@ -75,7 +75,7 @@ const COMMANDS = {
   'zona-do-rosto': { run: zonaDoRosto, args: ['"<projeto>"', '"<vídeo>"'] },
   plano: { run: plano, args: ['"<projeto>"', '"<vídeo>"'] },
   'aprovar-plano': { run: aprovarPlano, args: ['"<projeto>"', '"<vídeo>"', '"<etapa>"'] },
-  'aprovar-automatico': { run: aprovarAutomatico, args: ['"<projeto>"', '"<vídeo>"', '"<gate>"'] },
+  'aprovar-automatico': { run: aprovarAutomatico, args: ['"<projeto>"', '"<vídeo>"', '"<gate>"'], optional: ["'<json>'"] },
   'vincular-notion': { run: vincularNotion, args: ['"<projeto>"', "'<json>'"] },
   'resumo-notion': { run: resumoNotion, args: ['"<projeto>"', "'<json>'"] },
   'conferir-notion': { run: conferirNotion, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },

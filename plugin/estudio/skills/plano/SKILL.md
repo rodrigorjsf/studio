@@ -70,7 +70,7 @@ With `gate: "unico"`, first have the Quadros rendered and reviewed (step 5, up t
 
 ## 4. The Gate
 
-**Her Autonomia first.** When her Perfil's `autonomia` (in `estado`) is `alta`, the Diretor approves the Plano's and the Quadros' Gates for her, and never silently. Before opening the Gate, try it, with the Gate due (`plano-e-quadros` at the single Gate, `plano` then `quadros` at two Gates):
+**Her Autonomia first** ([autonomia](../estudio/references/autonomia.md)). When her Perfil's `autonomia` (in `estado`) is `alta`, the Diretor approves the Plano's and the Quadros' Gates for her, and never silently. Before opening the Gate, try it, with the Gate due (`plano-e-quadros` at the single Gate, `plano` then `quadros` at two Gates):
 
 ```bash
 "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" aprovar-automatico "." "<projeto>" "<nome do vídeo>" "<plano-e-quadros | plano | quadros>"
@@ -78,7 +78,7 @@ With `gate: "unico"`, first have the Quadros rendered and reviewed (step 5, up t
 
 - `"approved": true` (`"automatica": true`): it approved the Gate as `aprovar-plano` does, counted it, added one to `aprovacoesAutomaticas` and listed it with her Autonomia and the time in the Vídeo's `aprovacoes-automaticas.json`. **Tell her in one line** what you approved on her behalf and why ("aprovei o plano sozinho, como você pediu com a autonomia alta; a direção recomendada foi …"), that she can still ask for changes, and go on (step 5 or 6). At a second Gate, the Quadro you chose is the recommended one: write it into **O que muda do Kit** as below.
 - `not-eligible` (her Autonomia is `baixa` or `média`), `no-autonomia` (no valid Perfil): hold the Gate with her, below. Any other refusal is the same as `aprovar-plano`'s (listed after this step).
-- In Nível 2 the credit Gate is still hers: ask it on its own, showing the Plano in short, as item 4 below says. **Autonomia never approves credits, Higgsedit, the Pré-corte, the Kit de marca, her review of the edit or the Kit learnings** (`never-automatic`).
+- In a Narrado Nível 2 Vídeo, approve its cost in dollars the same way, with the gate `custo` and a `decisao` naming the total and the Kit's ceiling; on `over-budget` or `no-ceiling` ask her the cost alone, as item 4 below says. Higgsfield credits stay hers: ask them on their own, showing the Plano in short (`never-automatic`).
 
 1. **Open it**, so `estado` shows the Vídeo waiting for her even if she leaves:
 
@@ -115,7 +115,7 @@ With `gate: "unico"`, first have the Quadros rendered and reviewed (step 5, up t
      "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" aprovar-custo "." "<projeto>" "<nome do vídeo>"
      ```
 
-     It takes the Plano's `custoEstimado` (or `'{"custoEstimado": {"voz": …, "imagens": …, "clipes": …, "revisao": …}}'` to replace it), records the estimate and the limit 20% over it, and counts the Gate. It refuses, changing nothing: `over-budget` (over the Kit's ceiling per Vídeo, or per month counting what the Projeto's other Vídeos spent or approved this month: the Roteirista cuts images, or she raises the ceiling with `/estudio:editar-projeto`), `no-estimate`, `not-nivel-2` (images or clips in a Vídeo that is not Nível 2), `below-spent`, `plano-not-approved`, `finished`. **Autonomia never approves a cost for her.** The answer carries `precos`, with the date of the price table. Details: [level-2-higgsfield.md](../estudio/references/level-2-higgsfield.md#gemini-images-and-the-cost-in-dollars-narrado-vídeos).
+     It takes the Plano's `custoEstimado` (or `'{"custoEstimado": {"voz": …, "imagens": …, "clipes": …, "revisao": …}}'` to replace it), records the estimate and the limit 20% over it, and counts the Gate. It refuses, changing nothing: `over-budget` (over the Kit's ceiling per Vídeo, or per month counting what the Projeto's other Vídeos spent or approved this month: the Roteirista cuts images, or she raises the ceiling with `/estudio:editar-projeto`), `no-estimate`, `not-nivel-2` (images or clips in a Vídeo that is not Nível 2), `below-spent`, `plano-not-approved`, `finished`. Only Autonomia `alta` approves it for her, and only within the Kit's ceilings (above). The answer carries `precos`, with the date of the price table. Details: [level-2-higgsfield.md](../estudio/references/level-2-higgsfield.md#gemini-images-and-the-cost-in-dollars-narrado-vídeos).
    - *another direction* or *changes*: hand her notes, consolidated into one list, back to the Roteirista (step 2), then check again (step 3) and hold the Gate again. When a change is a new idea rather than a fix (a new concept, new footage, another version), tell her so in one sentence: it costs more time.
    - Record what she asked for in her own words: the Roteirista adds it to `pedidosDela`. Her request wins over the editorial repertoire, always.
 

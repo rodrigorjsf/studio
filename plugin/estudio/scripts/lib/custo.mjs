@@ -35,7 +35,7 @@ export function estimateProblem(estimate) {
 
 export const estimateTotal = (estimate) => sum(COST_PARTS.map((part) => estimate[part]));
 
-const ceilingsOf = (kit) => {
+export const ceilingsOf = (kit) => {
   const ceiling = (value) => (isNonNegativeNumber(value) ? value : null);
   return { porVideo: ceiling(kit?.canal?.custo?.porVideo), porMes: ceiling(kit?.canal?.custo?.porMes) };
 };

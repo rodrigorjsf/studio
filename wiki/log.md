@@ -438,3 +438,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/pl
 
 ## [2026-12-11] update | the place label clears the top 13% of a vertical Short (owner request)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/movimento.tsx, tests/narrado-movimento.test.mjs.
+
+## [2026-12-11] update | Autonomia alta becomes result first: the Diretor decides up to her review (owner request)
+Updated concepts/approval-gate.md; evidence: docs/adr/0015-autonomia-alta-is-result-first.md, plugin/estudio/scripts/lib/autonomia.mjs, tests/autonomia.test.mjs.

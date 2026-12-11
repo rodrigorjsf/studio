@@ -53,7 +53,7 @@ Who the Criadora is: what she does, her routine and time to approve, technical l
 _Avoid_: account, user profile, persona
 
 **Autonomia**:
-How much the Criadora delegates to the Diretor (baixa, média, alta); it decides which Gates become automatic, recorded approvals.
+How much the Criadora delegates to the Diretor (baixa, média, alta); it decides which Gates become automatic, recorded approvals. Alta is **result first**: the Diretor decides every stop up to her review of the edit, within the Kit's cost ceilings, and shows each decision beside the version.
 _Avoid_: trust level, automation level
 
 **Projeto**:

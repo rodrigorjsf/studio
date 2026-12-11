@@ -334,11 +334,21 @@ test('the script Gate refuses a Dossiê that is not ready, and a Vídeo that is 
   assert.equal(done.approved, true);
 });
 
-test('the script Gate is not one her Autonomia approves for her', () => {
-  const dir = videoComDossie();
-  fs.writeFileSync(path.join(dir, 'perfil.md'), fs.readFileSync(path.join(dir, 'perfil.md'), 'utf8').replace(/^autonomia: .*$/m, 'autonomia: alta'));
-  const out = run('aprovar-automatico', dir, PROJETO, VIDEO, 'roteiro').out;
-  assert.equal(out.approved, false);
-  assert.equal(out.reason, 'invalid-gate');
-  assert.match(documento(dir), /^status: Roteiro$/m);
+test('with Autonomia alta the Diretor approves the script once the Dossiê is ready, and records it', () => {
+  const comAutonomia = (autonomia, options) => {
+    const dir = videoComDossie(options);
+    fs.writeFileSync(path.join(dir, 'perfil.md'), fs.readFileSync(path.join(dir, 'perfil.md'), 'utf8').replace(/^autonomia: .*$/m, `autonomia: ${autonomia}`));
+    return dir;
+  };
+  const media = comAutonomia('média');
+  assert.equal(run('aprovar-automatico', media, PROJETO, VIDEO, 'roteiro').out.reason, 'not-eligible');
+  assert.match(documento(media), /^status: Roteiro$/m);
+
+  const alta = comAutonomia('alta');
+  const out = run('aprovar-automatico', alta, PROJETO, VIDEO, 'roteiro').out;
+  assert.equal(out.approved, true, JSON.stringify(out));
+  assert.equal(out.automatica, true);
+  assert.match(documento(alta), /^status: Narração$/m);
+  const { aprovacoes } = JSON.parse(fs.readFileSync(path.join(folderOf(alta), 'aprovacoes-automaticas.json'), 'utf8'));
+  assert.deepEqual(aprovacoes.map((a) => a.gate), ['roteiro']);
 });

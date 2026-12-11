@@ -193,6 +193,20 @@ test('the topic Gate records the topic, its angle and its sources, closes the Ga
   assert.deepEqual([entry.video, entry.status, entry.tema, entry.foco, entry.fontes], ['Pompeia', 'Pesquisa', ESCOLHA.tema, ESCOLHA.foco, FONTES]);
 });
 
+test('with Autonomia alta the Diretor picks the recommended topic, and the record says what he chose and the alternative', () => {
+  const dir = videoEmIdeia();
+  const perfil = path.join(dir, 'perfil.md');
+  fs.writeFileSync(perfil, fs.readFileSync(perfil, 'utf8').replace(/^autonomia: .*$/m, 'autonomia: alta'));
+  const decisao = 'Escolhi Pompeia (outlier 16,5x); a alternativa era o naufrágio do Andrea Doria.';
+  assert.equal(run('aprovar-automatico', dir, PROJETO, 'Pompeia', 'tema', json({ escolha: ESCOLHA })).out.reason, 'invalid-input');
+  const { out } = run('aprovar-automatico', dir, PROJETO, 'Pompeia', 'tema', json({ escolha: ESCOLHA, decisao }));
+  assert.equal(out.approved, true, json(out));
+  assert.equal(out.status, 'Pesquisa');
+  assert.equal(out.automatica, true);
+  const [aprovacao] = run('estado', dir).out.projetos[0].videos[0].aprovacoesAutomaticas;
+  assert.deepEqual([aprovacao.gate, aprovacao.decisao], ['tema', decisao]);
+});
+
 test('the topic Gate refuses a choice that is badly formed or has too few sources, and changes nothing', () => {
   const dir = videoEmIdeia();
   const before = documento(dir, 'Pompeia');
@@ -274,12 +288,12 @@ test('a Vídeo sent back to Ideia can choose its own earlier topic again', () =>
   assert.equal(out.status, 'Pesquisa');
 });
 
-test('the topic Gate is not one her Autonomia approves for her', () => {
+test('with Autonomia média the topic Gate stays hers', () => {
   const dir = videoEmIdeia();
-  fs.writeFileSync(path.join(dir, 'perfil.md'), fs.readFileSync(path.join(dir, 'perfil.md'), 'utf8').replace(/^autonomia: .*$/m, 'autonomia: alta'));
-  const out = run('aprovar-automatico', dir, PROJETO, 'Pompeia', 'tema').out;
+  const decisao = 'Escolhi Pompeia; a alternativa era o Andrea Doria.';
+  const out = run('aprovar-automatico', dir, PROJETO, 'Pompeia', 'tema', json({ escolha: ESCOLHA, decisao })).out;
   assert.equal(out.approved, false);
-  assert.equal(out.reason, 'invalid-gate');
+  assert.equal(out.reason, 'not-eligible');
   assert.match(documento(dir, 'Pompeia'), /^status: Ideia$/m);
 });
 

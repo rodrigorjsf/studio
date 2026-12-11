@@ -94,6 +94,31 @@ test('a new Narrado Vídeo starts with no estimate and no cost spent', () => {
   assert.equal(record.custoGasto, 0);
 });
 
+test('with Autonomia alta the Diretor approves the cost within the Kit\'s ceilings, and the cost over them stays hers', () => {
+  const comAlta = (dir) => {
+    const perfil = path.join(dir, 'perfil.md');
+    fs.writeFileSync(perfil, fs.readFileSync(perfil, 'utf8').replace(/^autonomia: .*$/m, 'autonomia: alta'));
+    return dir;
+  };
+  const decisao = JSON.stringify({ decisao: 'Aprovei US$ 5,50 de imagens e voz, dentro do teto de US$ 10.' });
+  const dentro = comAlta(canalComTeto({ porVideo: 10, porMes: 40 }));
+  novoVideo(dentro, 'Pompeia', { plano: planoAprovado() });
+  const ok = run('aprovar-automatico', dentro, PROJETO, 'Pompeia', 'custo', decisao).out;
+  assert.equal(ok.approved, true, JSON.stringify(ok));
+  assert.equal(ok.automatica, true);
+  assert.ok(registro(dentro, 'Pompeia').custoAprovadoEm);
+
+  const acima = comAlta(canalComTeto({ porVideo: 4, porMes: 40 }));
+  novoVideo(acima, 'Pompeia', { plano: planoAprovado() });
+  assert.equal(run('aprovar-automatico', acima, PROJETO, 'Pompeia', 'custo', decisao).out.reason, 'over-budget');
+  assert.equal(registro(acima, 'Pompeia').custoAprovadoEm, undefined);
+
+  const semTeto = comAlta(canalComTeto(null));
+  novoVideo(semTeto, 'Pompeia', { plano: planoAprovado() });
+  assert.equal(run('aprovar-automatico', semTeto, PROJETO, 'Pompeia', 'custo', decisao).out.reason, 'no-ceiling');
+  assert.equal(fs.existsSync(path.join(videoDir(semTeto, 'Pompeia'), 'aprovacoes-automaticas.json')), false);
+});
+
 test('an estimate she gives replaces the Plano\'s, as after a stop', () => {
   const dir = canalComTeto();
   novoVideo(dir, 'Pompeia', { plano: planoAprovado() });
