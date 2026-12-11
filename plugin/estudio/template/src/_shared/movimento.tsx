@@ -418,6 +418,11 @@ const LABEL_IN_FRAMES = 16;
 const LABEL_OUT_FRAMES = 12;
 const LABEL_TYPE_PER_SECOND = 24;
 
+// In a vertical frame the apps draw their own buttons over the top 13%: the label sits under them,
+// and its line is drawn at the Kit's body size, since a phone shows the frame small.
+const LABEL_TOP_SHARE = {horizontal: 0.08, vertical: 0.15};
+const LABEL_LINE_SIZE = 32;
+
 // A documentary label over a photo: a place and a date, in the top left corner, clear of the
 // captions. A bar wipes in, the title slides out from behind it, the line under it is typed, and
 // all of it leaves before the shot ends.
@@ -431,15 +436,18 @@ export const RotuloDeLugar: React.FC<{kit: Kit; rotulo: Rotulo}> = ({kit, rotulo
   const linha = rotulo.linha ?? '';
   const typed = Math.max(0, Math.floor(((frame - 8 - LABEL_IN_FRAMES) / fps) * LABEL_TYPE_PER_SECOND));
   const leaving = interpolate(frame, [durationInFrames - LABEL_OUT_FRAMES - 6, durationInFrames - 6], [1, 0], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'});
+  const vertical = height > width;
+  const top = height * (vertical ? LABEL_TOP_SHARE.vertical : LABEL_TOP_SHARE.horizontal);
+  const lineSize = vertical ? Math.max(LABEL_LINE_SIZE, kit.tipografia.escala.corpo) : LABEL_LINE_SIZE;
   return (
-    <div style={{position: 'absolute', left: width * 0.06, top: height * 0.08, display: 'flex', gap: px(18), opacity: leaving}}>
+    <div style={{position: 'absolute', left: width * 0.06, top, display: 'flex', gap: px(18), opacity: leaving}}>
       <div style={{width: px(8), background: kit.cores.destaque, transform: `scaleY(${bar})`, transformOrigin: 'top'}} />
       <div style={{display: 'flex', flexDirection: 'column', gap: px(6), overflow: 'hidden'}}>
         <div style={{...fontStyle(kit.tipografia.titulo), fontSize: px(54), color: '#FFFFFF', textTransform: 'uppercase', letterSpacing: '0.06em', transform: `translateX(${-slide * 110}%)`, textShadow: `0 ${px(2)}px ${px(12)}px #000000AA`}}>
           {rotulo.titulo}
         </div>
         {linha ? (
-          <div style={{...fontStyle(kit.tipografia.texto), fontSize: px(32), color: '#E8E4DA', letterSpacing: '0.04em', textShadow: `0 ${px(2)}px ${px(10)}px #000000AA`, minHeight: px(40)}}>
+          <div style={{...fontStyle(kit.tipografia.texto), fontSize: px(lineSize), color: '#E8E4DA', letterSpacing: '0.04em', textShadow: `0 ${px(2)}px ${px(10)}px #000000AA`, minHeight: px(40)}}>
             {[...linha].slice(0, typed).join('')}
           </div>
         ) : null}
