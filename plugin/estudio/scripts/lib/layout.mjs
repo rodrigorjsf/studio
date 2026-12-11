@@ -143,6 +143,9 @@ export const NARRACAO_ANTERIOR = 'narracao/anterior';
 export const CURTO_REFERENCIA = 'narracao/curto.json';
 export const GANCHO_AUDIO = 'narracao/gancho.wav';
 export const GANCHO_FALA = 'narracao/fala-gancho';
+// A Short with a script of its own: its whole narration, narrated anew, and what the speech model heard.
+export const ROTEIRO_CURTO_AUDIO = 'narracao/roteiro-curto.wav';
+export const ROTEIRO_CURTO_FALA = 'narracao/fala-roteiro-curto';
 export const CONSTRUCAO = 'construcao';
 export const AUDIO_MIXADO = 'construcao/audio.wav';
 export const AUDIO_MIXADO_REGISTRO = 'construcao/audio.json';

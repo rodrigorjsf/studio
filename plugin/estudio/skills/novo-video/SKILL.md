@@ -235,7 +235,7 @@ While reopened, `montar-narracao` builds on the locked narration and moves no ot
 
 ### Shorts: three linked Vídeos from one long Vídeo
 
-Each topic yields the long Vídeo and three **Shorts**. A Short is a Vídeo of its own (its own Status, Pacote de provas and history row) that names the long one (`videoLongo`), reuses a stretch of the long Narração and is built vertical, 9:16, never cropped from the 16:9 render. It exists once the long Narração is locked, and it starts at `Planejamento`. You choose the stretch: from the long Vídeo's `transcricao/palavras.json`, pick the word it starts on and the word it ends on (each as its index and the word, like a Palavra-gatilho), so that the stretch lasts 45 to 60 seconds, begins on a hook of its own and stands on its own.
+Each topic yields the long Vídeo and three **Shorts**. A Short is a Vídeo of its own (its own Status, Pacote de provas and history row) that names the long one (`videoLongo`), tells one complete idea of the topic and is built vertical, 9:16, never cropped from the 16:9 render. It exists once the long Narração is locked, and it starts at `Planejamento`. Prefer a script of its own (see "A Short with a script of its own" below); a stretch of the long Narração fits only when it already stands alone, opens on a hook and ends on a payoff. For a stretch, you choose it: from the long Vídeo's `transcricao/palavras.json`, pick the word it starts on and the word it ends on (each as its index and the word, like a Palavra-gatilho), so that the stretch lasts 45 to 60 seconds, begins on a hook of its own and stands on its own.
 
 ```bash
 "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" novo-curto "." "<projeto>" "<nome do vídeo longo>" "<nome do curto>" '{"inicio": {"indice": 120, "palavra": "…"}, "fim": {"indice": 260, "palavra": "…"}}'
@@ -266,6 +266,21 @@ Each topic yields the long Vídeo and three **Shorts**. A Short is a Vídeo of i
 | `reason: "narracao-locked"`, `"not-curto"`, `"narracao-changed"` | The Short is locked already, the Vídeo is not a Short, or the long Narração changed. |
 
 Until the hook line is joined, `plano` on the Short answers `no-plano` or `narracao-not-locked`; do not start its Plano.
+
+**A Short with a script of its own.** A Short is watched by someone who never saw the long Vídeo: it must hold one complete idea with real value, not a cut that only makes sense inside the long one. The default is to write it its own script and narrate it anew, shorter and more direct than the long Narração, with the structure that keeps viewers on a Short: the strongest fact or question in the first one or two seconds, no introduction, one idea delivered fast with a new visual every few seconds, and an ending that pays off the opening (a clear takeaway, or a last line that loops back into the first). Aim at 25 to 45 seconds; the command takes 20 to 60. Name the scenes of the long Plano whose images it shows (numbers from 1, `cenas`), and every fact it states must be a claim of the long Vídeo's Dossiê: either a sentence of the script restates a claim word for word, or you list it in `afirmacoes` as the Short's own wording (`id` not used by the long Dossiê, `frase` said in the script, `de` the ids of the long claims it restates, whose sources it takes).
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" novo-curto "." "<projeto>" "<nome do vídeo longo>" "<nome do curto>" '{"roteiro": "<o roteiro inteiro do Short>", "cenas": [12, 13, 40], "afirmacoes": [{"id": "c1", "frase": "<frase do roteiro>", "de": ["a12"]}]}'
+```
+
+| Result | What to do |
+|---|---|
+| `created: true`, `narracao: "aguardando-roteiro"` | The Short exists at `Planejamento` with its `roteiro.md`, a Dossiê of its own (the long claims its script says and its own `afirmacoes`, with their sources), the assets of the named scenes (`ativos`) and `roteiro` (`texto`, `pasta`, `nomeDoArquivo`, `voz`). Hand its script and Dossiê to the **Verificador de fatos** as for any script (ADR 0011), then show her the script and the narration cost; at her typed yes narrate `roteiro.texto` whole with the server's `narrate` and the long Vídeo's voice and style into `roteiro.pasta` as `roteiro.nomeDoArquivo`, record the call with `gastar-custo` (category `voz`), and run `montar-curto` as above. |
+| `reason: "roteiro-claimless"` | A sentence looks factual and restates no claim (`frases`): reword it to a claim, or add it to `afirmacoes`. |
+| `reason: "afirmacao-unknown"`, `"afirmacao-not-in-roteiro"` | An `afirmacoes` entry names a claim the long Dossiê does not have, or its `frase` is not said in the script (`afirmacoes`). |
+| `reason: "cenas-outside-plano"` | A scene number is past the long Plano's scenes (`cenas`, `cenasDoLongo`). |
+
+`montar-curto` then checks the take word by word against the script and locks it as the Short's Narração: `assembled: true` with `duracaoSeg` and `ganchoSeg: null`; `reason: "roteiro-not-narrated"` before the file exists; `reason: "short-length"` when it lasts less than 20 or more than 60 seconds (cut the script, or narrate it again); `not-ready` and the speech-model reasons as above. Its Plano is drawn on its own clock; it can also add new images the long Vídeo lacks, under the Vídeo's cost Gate.
 
 ### Free-licence media, the Registro de licenças and the music folder
 
