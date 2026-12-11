@@ -79,11 +79,21 @@ function coverageProblems(cenas, duracao) {
   return problems;
 }
 
-function rhythmOf(cenas, duracao, template) {
-  return { planosPorMinuto: round((cenas.length * 60) / duracao), alvo: template?.planosPorMinuto ?? null };
+// A Short holds its viewer by changing image every 3 to 5 seconds, far faster than a long
+// Vídeo's template: it keeps a pace of its own, whatever the long Vídeo's channel measured.
+export const SHORT_SHOTS_PER_MINUTE = { minimo: 12, maximo: 20 };
+
+function rhythmOf(cenas, duracao, template, curto) {
+  const planosPorMinuto = round((cenas.length * 60) / duracao);
+  if (curto) return { planosPorMinuto, alvo: null, faixa: SHORT_SHOTS_PER_MINUTE };
+  return { planosPorMinuto, alvo: template?.planosPorMinuto ?? null };
 }
 
-function rhythmProblem({ planosPorMinuto, alvo }) {
+function rhythmProblem({ planosPorMinuto, alvo, faixa }) {
+  if (faixa) {
+    if (planosPorMinuto >= faixa.minimo && planosPorMinuto <= faixa.maximo) return [];
+    return [`the shot list runs at ${planosPorMinuto} shots a minute; a Short asks for ${faixa.minimo} to ${faixa.maximo}, a new image every 3 to 5 seconds`];
+  }
   if (alvo === null || Math.abs(planosPorMinuto - alvo) <= alvo * SHOTS_PER_MINUTE_TOLERANCE) return [];
   return [`the shot list runs at ${planosPorMinuto} shots a minute; the channel's template asks for ${alvo}, within ${SHOTS_PER_MINUTE_TOLERANCE * 100}%`];
 }
@@ -93,8 +103,10 @@ function mixOf(cenas) {
   return Object.fromEntries(Object.entries(counts).map(([tipo, count]) => [tipo, cenas.length === 0 ? 0 : round(count / cenas.length)]));
 }
 
-export function narradoProblems(cenas, { palavras, duracao, template }) {
-  const ritmo = rhythmOf(cenas, duracao, template);
+export function narradoProblems(cenas, {
+  palavras, duracao, template, curto = false,
+}) {
+  const ritmo = rhythmOf(cenas, duracao, template, curto);
   return {
     problems: [
       ...cenas.flatMap((cena, index) => sceneProblems(cena, index + 1, { palavras, duracao })),

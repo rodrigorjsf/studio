@@ -203,7 +203,9 @@ export function plano(folder, projetoNome, videoNome) {
   const nivel = record.nivel ?? null;
   const cenas = Array.isArray(data.cenas) ? data.cenas : [];
   const whole = planoProblems(data, nivel);
-  const shots = narrado ? narradoProblems(cenas, { palavras, duracao, template: kit.canal?.template }) : null;
+  const shots = narrado ? narradoProblems(cenas, {
+    palavras, duracao, template: kit.canal?.template, curto: typeof record.videoLongo === 'string' && record.videoLongo.trim() !== '',
+  }) : null;
   const planoProblemList = [
     ...whole.problems,
     ...notionProblems(data.resumosNotion, dir, Boolean(data.aprovadoEm)),

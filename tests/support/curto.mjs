@@ -30,7 +30,7 @@ export const LONG_SHOTS = [
 ];
 export const LONG_ASSETS = { 'verde.png': '#20A060', 'azul.png': '#2050A0' };
 
-export const SHOTS_PER_SHORT = 28;
+export const SHOTS_PER_SHORT = 14;
 
 export const shortShots = (words, duracao) => shotList({ duracao, palavras: words, shots: SHOTS_PER_SHORT }).map((shot) => {
   if (shot.tipo === 'arquivo') return { ...shot, ativo: 'ativos/verde.png' };

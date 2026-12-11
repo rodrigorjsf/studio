@@ -432,3 +432,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/cu
 
 ## [2026-12-11] update | Shorts with a script and narration of their own (owner request)
 Updated concepts/plugin-architecture.md; evidence: tests/curto.test.mjs (own-script Short created, narrated, locked; refusals).
+
+## [2026-12-11] update | Shorts keep a pace of their own in the Plano check (owner request)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/plano-narrado.mjs, tests/curto.test.mjs.
