@@ -465,3 +465,6 @@ Updated concepts/plugin-architecture.md, concepts/canal-dark-production.md, enti
 
 ## [2026-12-14] update | the catalogue holds the page hosts of NASA, Pexels, The Met and the Smithsonian (spec #113, ticket #172)
 Updated concepts/plugin-architecture.md, concepts/licence-ledger.md, overview.md; evidence: plugin/estudio/fontes-de-midia.json, plugin/estudio/hosts.json, tests/licencas.test.mjs, tests/plugin-structure.test.mjs, docs/developer-guide.md.
+
+## [2026-12-14] update | the archive search tells her before it waits, recovers a failed or refused range and takes a licence only from the asset's own page (spec #113, final review)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/archive-search.mjs, plugin/estudio/mcp/archive-conclusion.mjs, plugin/estudio/mcp/tools.mjs, plugin/estudio/agents/pesquisador-de-arquivo.md, plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/scripts/lib/lista-de-arquivo.mjs, plugin/estudio/scripts/lib/licencas.mjs, tests/mcp-archive-search.test.mjs, tests/mcp-archive-conclusion.test.mjs, tests/receber-lista.test.mjs, tests/licencas.test.mjs.
