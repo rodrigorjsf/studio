@@ -59,7 +59,7 @@ test('the Diretor tells her on start the shots, the runs, the instrument and, on
 
 test('an agy run is polled, a claude answer spawns the persona on its folder, each range is concluded on its own and an unknown-run is started again', () => {
   const started = stepOf('Start');
-  for (const token of ['instrumento', '`agy`', '`claude`', 'poll_archive_search', '`pesquisador-de-arquivo` agent']) {
+  for (const token of ['instrumento', '`agy`', '`claude`', 'poll_archive_search', '`pesquisador-de-arquivo` agent', 'two Caderno paths']) {
     assert.ok(started.includes(token), `starting a range never mentions ${token}`);
   }
   const concluded = stepOf('Conclude');
