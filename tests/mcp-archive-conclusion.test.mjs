@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { callTool, openSession as openAnySession, startProvider } from './support/mcp-session.mjs';
+import {
+  DOSSIE, KIT, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, searchesAsked, untilSettled,
+} from './support/archive-search.mjs';
 import { standInAgy, withoutAgy } from './support/fake-review.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 import {
@@ -13,47 +16,6 @@ import {
 const SERVER_TEMPORARY_FOLDER = newTemporaryFolder('estudio-conclude-tmp-');
 const FIXTURES = newTemporaryFolder('estudio-conclude-files-');
 
-const KIT = 'Sober documentary look: archive photographs, muted colours, no decoration.';
-const DOSSIE = 'Dossier of sources: Pliny the Younger, letters VI.16 and VI.20, on the eruption of 79.';
-const SHOTS = [
-  {
-    cena: 4,
-    inicio: 12.4,
-    fim: 16.9,
-    palavraGatilho: 'Pompeia',
-    narracao: 'Em 79 d.C. o Vesúvio soterrou Pompeia.',
-    fonte: 'wikimedia-commons',
-    busca: 'Vesuvius eruption 79 AD painting',
-    midia: 'imagem',
-  },
-  {
-    cena: 5,
-    inicio: 16.9,
-    fim: 21,
-    palavraGatilho: 'cinzas',
-    narracao: 'As cinzas cobriram a cidade em poucas horas.',
-    fonte: 'internet-archive',
-    busca: 'volcanic ash cloud footage',
-    midia: 'video',
-  },
-];
-const PHOTO_ENTRY = {
-  cena: 4,
-  status: 'encontrado',
-  tipo: 'imagem',
-  arquivo: 'cena-4.jpg',
-  fonte: 'wikimedia-commons',
-  urls: { pagina: 'https://commons.wikimedia.org/wiki/File:Vesuvius_1822.jpg', arquivo: 'https://upload.wikimedia.org/wikipedia/commons/a/a1/Vesuvius_1822.jpg' },
-  autor: 'Anonymous',
-  licenca: 'PDM-1.0',
-  urlDaLicenca: null,
-  textoDaLicenca: 'Public domain: the author died more than 100 years ago.',
-  credito: 'Anonymous, Vesuvius 1822, public domain, via Wikimedia Commons',
-  usoComercial: true,
-  somenteHotlink: false,
-  modificado: false,
-  porQueServe: 'An engraving of the eruption seen from the bay.',
-};
 const CLIP_ENTRY = {
   cena: 5,
   status: 'encontrado',
@@ -71,17 +33,11 @@ const CLIP_ENTRY = {
   modificado: true,
   porQueServe: 'A column of ash rising over a mountain.',
 };
-const NO_SOURCE_ENTRY = {
-  cena: 5,
-  status: 'nenhum',
-  motivo: 'No footage of an ash cloud under a free licence.',
-  tentativas: [{ fonte: 'internet-archive', resultado: 'sem-resultado' }, { fonte: 'pexels', resultado: 'bloqueada' }],
-};
 const LISTA = [PHOTO_ENTRY, CLIP_ENTRY];
 
-function makeClip(name, seconds) {
+function makeClip(name, seconds, ...outputArguments) {
   const file = path.join(FIXTURES, name);
-  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=1280x720:r=25:d=${seconds}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', file);
+  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=1280x720:r=25:d=${seconds}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...outputArguments, file);
   return file;
 }
 
@@ -100,8 +56,7 @@ const garbage = (name) => {
 const CUT_OFF_SHARE = 0.6;
 
 function cutOffClip(name, seconds) {
-  const whole = path.join(FIXTURES, `whole-${name}`);
-  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=1280x720:r=25:d=${seconds}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', whole);
+  const whole = makeClip(`whole-${name}`, seconds, '-movflags', '+faststart');
   const file = path.join(FIXTURES, name);
   const bytes = fs.readFileSync(whole);
   fs.writeFileSync(file, bytes.subarray(0, Math.floor(bytes.length * CUT_OFF_SHARE)));
@@ -129,21 +84,12 @@ function pluginDataWithFfmpeg() {
 const openSession = (environment) => openAnySession({
   ...withoutAgy(), TMPDIR: SERVER_TEMPORARY_FOLDER, CLAUDE_PLUGIN_DATA: pluginDataWithFfmpeg(), ...environment,
 });
-const resultOf = (result) => JSON.parse(result.content[0].text);
 const videoFolder = () => newTemporaryFolder('estudio-video-');
 const startArguments = (folder) => ({
   folder, range: { from: 4, to: 5 }, shots: SHOTS, kit: KIT, dossie: DOSSIE,
 });
-const searchesAsked = (agy) => agy.calls().filter((call) => call.args[0] === '-p');
 
-async function untilSettled(server, runId) {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    const polled = resultOf(await callTool(server, 'poll_archive_search', { runId }));
-    if (polled.status !== 'running') return polled;
-    await sleep(25);
-  }
-  throw new Error('the search never settled');
-}
+const pollOf = (server) => async (runId) => resultOf(await callTool(server, 'poll_archive_search', { runId }));
 
 async function finishedAgyRun({ lista = LISTA, copies = { 'cena-4.jpg': files.photo, 'cena-5.mp4': files.clip }, ...behaviour } = {}) {
   const agy = standInAgy({ copies, opinion: { lista }, ...behaviour });
@@ -151,7 +97,7 @@ async function finishedAgyRun({ lista = LISTA, copies = { 'cena-4.jpg': files.ph
   const video = videoFolder();
   const started = resultOf(await callTool(server, 'start_archive_search', startArguments(video)));
   assert.equal(started.instrumento, 'agy');
-  assert.equal((await untilSettled(server, started.runId)).status, 'finished');
+  assert.equal((await untilSettled({ poll: pollOf(server) }, started.runId)).status, 'finished');
   const [asked] = searchesAsked(agy);
   return {
     agy, server, video, runId: started.runId, workFolder: asked.folder,
@@ -214,6 +160,8 @@ const REFUSED_LISTAS = [
   ['a file name that leaves the folder', { lista: [{ ...PHOTO_ENTRY, arquivo: '../cena-4.jpg' }, CLIP_ENTRY] }, [[4, 'file-missing']]],
   ['a file that does not decode as an image', { copies: photoAndClip({ 'cena-4.jpg': files.garbage }) }, [[4, 'file-not-decoded']]],
   ['a clip whose download was cut off, which still announces its whole length', { copies: photoAndClip({ 'cena-5.mp4': files.cutOffClip }) }, [[5, 'file-not-decoded']]],
+  ['a clip the Lista calls a photograph', { lista: [PHOTO_ENTRY, { ...CLIP_ENTRY, tipo: 'imagem' }] }, [[5, 'tipo-mismatch']]],
+  ['a photograph the Lista calls a clip', { lista: [{ ...PHOTO_ENTRY, tipo: 'video' }, CLIP_ENTRY] }, [[4, 'tipo-mismatch']]],
   ['a file that does not decode as a video', { copies: photoAndClip({ 'cena-5.mp4': files.garbage }) }, [[5, 'file-not-decoded']]],
   ['a clip shorter than its shot', { copies: photoAndClip({ 'cena-5.mp4': files.shortClip }) }, [[5, 'clip-too-short']]],
   [
@@ -287,13 +235,14 @@ test('a Lista that was refused can be concluded again as it stands, with the sam
   assert.deepEqual(second, first);
 });
 
-test('a clip that lasts exactly its shot is accepted', needsFfmpeg, async () => {
-  const exact = makeClip('exact-clip.mp4', 4.1);
-  const run = await finishedAgyRun({ copies: photoAndClip({ 'cena-5.mp4': exact }) });
+test('a clip that lasts as long as its shot is accepted, and one a few hundredths of a second short of it is refused', needsFfmpeg, async () => {
+  const longEnough = makeClip('long-enough-clip.mp4', 4.12);
+  const nearlyLongEnough = makeClip('nearly-long-enough-clip.mp4', 4.06);
+  const accepted = await finishedAgyRun({ copies: photoAndClip({ 'cena-5.mp4': longEnough }) });
+  const refused = await finishedAgyRun({ copies: photoAndClip({ 'cena-5.mp4': nearlyLongEnough }) });
 
-  const result = await concludeRun(run);
-
-  assert.equal(result.isError, undefined, result.content[0].text);
+  assert.equal((await concludeRun(accepted)).isError, undefined);
+  assert.deepEqual((await concludeRun(refused)).structuredContent.problems.map(({ cena, problem }) => [cena, problem]), [[5, 'clip-too-short']]);
 });
 
 test('a Claude fallback folder is refused for the same problems, and a file that is a link out of the folder counts as missing', needsFfmpeg, async () => {
@@ -361,7 +310,7 @@ test('with no ffmpeg on the computer concluding is refused as no-ffmpeg and move
   const { server } = await openSession({ ...agy.environment, CLAUDE_PLUGIN_DATA: newTemporaryFolder('estudio-conclude-empty-data-') });
   const video = videoFolder();
   const started = resultOf(await callTool(server, 'start_archive_search', startArguments(video)));
-  await untilSettled(server, started.runId);
+  await untilSettled({ poll: pollOf(server) }, started.runId);
   const [asked] = searchesAsked(agy);
 
   const result = await concludeRun({ server, video, runId: started.runId });
@@ -423,7 +372,7 @@ test('concluding a run that failed is refused as run-failed with the reason agy 
   const { server } = await openSession(agy.environment);
   const video = videoFolder();
   const started = resultOf(await callTool(server, 'start_archive_search', startArguments(video)));
-  assert.equal((await untilSettled(server, started.runId)).status, 'failed');
+  assert.equal((await untilSettled({ poll: pollOf(server) }, started.runId)).status, 'failed');
 
   const result = await concludeRun({ server, video, runId: started.runId });
 
@@ -499,7 +448,7 @@ test('a work folder with no lista.json, or one that is not a Lista, is refused a
   }
 });
 
-test('a work folder whose inputs.json is gone is refused, because the shots the run asked for are unknown', needsFfmpeg, async () => {
+test('a work folder whose inputs.json lists no shots is refused, because the shots the run asked for are unknown', needsFfmpeg, async () => {
   const fallback = await claudeFolder();
   const inputs = path.join(fallback.workFolder, 'inputs.json');
   fs.writeFileSync(inputs, '{"range": {"from": 4, "to": 5}}');

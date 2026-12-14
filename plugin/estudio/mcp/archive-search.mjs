@@ -77,10 +77,7 @@ export const stopArchiveSearches = () => sessionEnd.abort();
 
 export const findRun = (runId) => runs.get(runId);
 
-export function findRunInFolder(realFolder) {
-  const found = [...runs].find(([, run]) => run.realFolder === realFolder);
-  return found && { runId: found[0], run: found[1] };
-}
+export const runIdInFolder = (realFolder) => [...runs].find(([, run]) => run.realFolder === realFolder)?.[0];
 
 export const forgetRun = (runId) => runs.delete(runId);
 

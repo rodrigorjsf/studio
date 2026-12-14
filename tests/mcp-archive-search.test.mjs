@@ -5,62 +5,16 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { callTool, openSession as openAnySession, pluginRoot } from './support/mcp-session.mjs';
 import { AGY_MODEL, standInAgy, withoutAgy } from './support/fake-review.mjs';
+import {
+  DOSSIE, KIT, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, searchesAsked, untilSettled,
+} from './support/archive-search.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 
 const SERVER_TEMPORARY_FOLDER = newTemporaryFolder('estudio-search-tmp-');
 
-const KIT = 'Sober documentary look: archive photographs, muted colours, no decoration.';
-const DOSSIE = 'Dossier of sources: Pliny the Younger, letters VI.16 and VI.20, on the eruption of 79.';
-const SHOTS = [
-  {
-    cena: 4,
-    inicio: 12.4,
-    fim: 16.9,
-    palavraGatilho: 'Pompeia',
-    narracao: 'Em 79 d.C. o Vesúvio soterrou Pompeia.',
-    fonte: 'wikimedia-commons',
-    busca: 'Vesuvius eruption 79 AD painting',
-    midia: 'imagem',
-  },
-  {
-    cena: 5,
-    inicio: 16.9,
-    fim: 21,
-    palavraGatilho: 'cinzas',
-    narracao: 'As cinzas cobriram a cidade em poucas horas.',
-    fonte: 'internet-archive',
-    busca: 'volcanic ash cloud footage',
-    midia: 'video',
-  },
-];
-const LISTA = [
-  {
-    cena: 4,
-    status: 'encontrado',
-    tipo: 'imagem',
-    arquivo: 'cena-4.jpg',
-    fonte: 'wikimedia-commons',
-    urls: { pagina: 'https://commons.wikimedia.org/wiki/File:Vesuvius_1822.jpg', arquivo: 'https://upload.wikimedia.org/wikipedia/commons/a/a1/Vesuvius_1822.jpg' },
-    autor: 'Anonymous',
-    licenca: 'PDM-1.0',
-    urlDaLicenca: null,
-    textoDaLicenca: 'Public domain: the author died more than 100 years ago.',
-    credito: 'Anonymous, Vesuvius 1822, public domain, via Wikimedia Commons',
-    usoComercial: true,
-    somenteHotlink: false,
-    modificado: false,
-    porQueServe: 'An engraving of the eruption seen from the bay.',
-  },
-  {
-    cena: 5,
-    status: 'nenhum',
-    motivo: 'No footage of an ash cloud under a free licence.',
-    tentativas: [{ fonte: 'internet-archive', resultado: 'sem-resultado' }, { fonte: 'pexels', resultado: 'bloqueada' }],
-  },
-];
+const LISTA = [PHOTO_ENTRY, NO_SOURCE_ENTRY];
 
 const openSession = (environment) => openAnySession({ ...withoutAgy(), TMPDIR: SERVER_TEMPORARY_FOLDER, ...environment });
-const resultOf = (result) => JSON.parse(result.content[0].text);
 
 const personaText = () => fs.readFileSync(path.join(pluginRoot, 'agents', 'pesquisador-de-arquivo.md'), 'utf8').replace(/\r\n/g, '\n');
 const personaBody = () => personaText().replace(/^---\n[\s\S]*?\n---\n/, '').trim();
@@ -85,16 +39,6 @@ async function startSearch(agy, overrides = {}, environment = {}) {
   };
 }
 
-async function untilSettled(search, runId) {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    const polled = await search.poll(runId);
-    if (polled.status !== 'running') return polled;
-    await sleep(25);
-  }
-  throw new Error('the search never settled');
-}
-
-const searchesAsked = (agy) => agy.calls().filter((call) => call.args[0] === '-p');
 const argumentOf = (call, flag) => call.args[call.args.indexOf(flag) + 1];
 
 test('with agy ready, start answers a run id, the instrument agy, the shots and the zero-dollar cost, and does not wait for agy to finish', async () => {

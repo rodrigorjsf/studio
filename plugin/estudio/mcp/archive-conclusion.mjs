@@ -4,7 +4,7 @@ import path from 'node:path';
 import { isObject, isText, readJson } from '../scripts/lib/valores.mjs';
 import { listaProblems } from './archive-lista-check.mjs';
 import {
-  INPUTS_FILE, LISTA_FILE, WORK_FOLDER_PREFIX, findRun, findRunInFolder, forgetRun, isLista,
+  INPUTS_FILE, LISTA_FILE, WORK_FOLDER_PREFIX, findRun, forgetRun, isLista, runIdInFolder,
 } from './archive-search.mjs';
 import { refuseInput, requireVideoFolder } from './outputs.mjs';
 import { ffmpegProgram } from './programs.mjs';
@@ -40,8 +40,8 @@ function realWorkFolder(workFolder) {
 
 function folderOutcome(workFolder) {
   const real = realWorkFolder(workFolder);
-  const held = findRunInFolder(real);
-  if (held) return runOutcome(held.runId);
+  const heldBy = runIdInFolder(real);
+  if (heldBy) return runOutcome(heldBy);
   const written = readJson(path.join(real, LISTA_FILE));
   if (!isObject(written) || !isLista(written)) {
     throw new Refusal('lista-unreadable', `${LISTA_FILE} in the work folder is missing or is not a Lista de arquivo, {"lista": [...]} with a cena and a status of encontrado or nenhum in every entry. Have the Pesquisador de arquivo write it, or relaunch the range with start_archive_search.`);

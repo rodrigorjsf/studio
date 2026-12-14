@@ -1,43 +1,41 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { recordabilityRefusal } from '../scripts/lib/licencas.mjs';
-import { outputOf } from '../scripts/lib/programa.mjs';
 import { SHOT_MEDIA } from './archive-search.mjs';
 import { sha256Of } from './file-hash.mjs';
-import { withoutKeys } from './services.mjs';
+import { outputWithoutKeys } from './keyless-program.mjs';
 
 const DECODE_TIMEOUT_MS = 600000;
 const PROBE_TIMEOUT_MS = 60000;
-const CLIP_TOLERANCE_SECONDS = 0.1;
+const MILLISECONDS = 1000;
 
 const problem = (cena, code, message, details = {}) => ({
   cena, problem: code, message, ...details,
 });
 
-const run = (program, args, environment, timeoutMs) => outputOf(program, args, { env: withoutKeys(environment), timeoutMs });
-
-const decodes = async (ffmpeg, file, environment) => (await run(
+const decodes = async (ffmpeg, file, environment) => (await outputWithoutKeys(
   ffmpeg,
   ['-v', 'error', '-xerror', '-nostdin', '-i', file, '-map', '0:v:0', '-f', 'null', '-'],
-  environment,
-  DECODE_TIMEOUT_MS,
+  { environment, timeoutMs: DECODE_TIMEOUT_MS },
 )).code === 0;
 
-async function secondsOf(ffprobe, file, environment) {
-  const probe = await run(
+async function pictureOf(ffprobe, file, environment) {
+  const probe = await outputWithoutKeys(
     ffprobe,
-    ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=duration:format=duration', '-of', 'json', file],
-    environment,
-    PROBE_TIMEOUT_MS,
+    ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets,duration:format=duration', '-of', 'json', file],
+    { environment, timeoutMs: PROBE_TIMEOUT_MS },
   );
   try {
     const { streams = [], format = {} } = JSON.parse(probe.stdout.toString('utf8'));
     const seconds = Number(streams[0]?.duration ?? format.duration);
-    return seconds > 0 ? seconds : null;
+    const packets = Number(streams[0]?.nb_read_packets);
+    return packets > 0 && seconds > 0 ? { isClip: packets > 1, seconds } : null;
   } catch {
     return null;
   }
 }
+
+const inMilliseconds = (seconds) => Math.round(seconds * MILLISECONDS);
 
 const isFileNameInFolder = (name) => name === path.basename(name) && !name.includes('\\') && !name.startsWith('.');
 
@@ -60,14 +58,16 @@ async function fileProblems(entry, shot, { folder, programs, environment }) {
   if (!await decodes(programs.ffmpeg, file, environment)) {
     return { file, problems: [problem(cena, 'file-not-decoded', `${arquivo} does not decode as ${entry.tipo === 'video' ? 'a video' : 'an image or a video'}`)] };
   }
-  if (entry.tipo !== 'video') return { file, problems: [] };
-  const seconds = await secondsOf(programs.ffprobe, file, environment);
+  const picture = await pictureOf(programs.ffprobe, file, environment);
+  if (!picture) return { file, problems: [problem(cena, 'file-not-decoded', `the picture of ${arquivo} could not be measured`)] };
+  if (picture.isClip !== (entry.tipo === 'video')) {
+    return { file, problems: [problem(cena, 'tipo-mismatch', `tipo is ${entry.tipo}, but ${arquivo} is ${picture.isClip ? 'a clip' : 'a single picture'}`)] };
+  }
   const shotSeconds = shot.fim - shot.inicio;
-  if (seconds === null) return { file, problems: [problem(cena, 'file-not-decoded', `the length of the clip ${arquivo} could not be measured`)] };
-  if (seconds + CLIP_TOLERANCE_SECONDS >= shotSeconds) return { file, problems: [] };
+  if (!picture.isClip || inMilliseconds(picture.seconds) >= inMilliseconds(shotSeconds)) return { file, problems: [] };
   return {
     file,
-    problems: [problem(cena, 'clip-too-short', `the clip ${arquivo} lasts ${seconds.toFixed(2)} s and the shot lasts ${shotSeconds.toFixed(2)} s`, { duracao: seconds, duracaoDoPlano: shotSeconds })],
+    problems: [problem(cena, 'clip-too-short', `the clip ${arquivo} lasts ${picture.seconds.toFixed(2)} s and the shot lasts ${shotSeconds.toFixed(2)} s`, { duracao: picture.seconds, duracaoDoPlano: shotSeconds })],
   };
 }
 
