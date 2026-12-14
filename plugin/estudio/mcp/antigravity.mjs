@@ -81,7 +81,7 @@ function answerOf(stdout) {
   }
 }
 
-const refusedToolsNote = (deniedTools) => (deniedTools.length ? ` (it was refused the tools ${deniedTools.join(', ')})` : '');
+export const refusedToolsNote = (deniedTools) => (deniedTools.length ? ` (it was refused the tools ${deniedTools.join(', ')})` : '');
 
 export async function runAgyTask({
   binary, prompt, schema, folder, tools, timeLimitMs, environment,

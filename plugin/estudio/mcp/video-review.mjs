@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
 import { scaledTimeLimitMs } from '../scripts/lib/programa.mjs';
 import {
-  AGY_LABEL, AGY_MODEL, NO_TOOLS, agyCost, agyReadiness, runAgyTask,
+  AGY_LABEL, AGY_MODEL, NO_TOOLS, agyCost, agyReadiness, refusedToolsNote, runAgyTask,
 } from './antigravity.mjs';
 import { API_REVISION, INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
 import { mp4DurationSeconds } from './mp4-duration.mjs';
@@ -311,8 +311,6 @@ function placeVideoForAgy(renderFile, folder) {
     fs.copyFileSync(renderFile, copy);
   }
 }
-
-const refusedToolsNote = (deniedTools) => (deniedTools.length ? ` (it was refused the tools ${deniedTools.join(', ')})` : '');
 
 async function askAgyForOpinion({
   binary, renderFile, brief, timeLimitMs, environment,
