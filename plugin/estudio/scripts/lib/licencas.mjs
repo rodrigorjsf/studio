@@ -236,6 +236,16 @@ export function recordFile(context, request) {
   return recordAsset(context, request, sha256Of(path.join(context.dir, ...request.arquivo.split('/'))));
 }
 
+export function recordShotFile(context, request, videoFolder) {
+  const recording = recordFile(context, request);
+  const { refusal } = recording;
+  if (!refusal) return { ...recording, changed: true };
+  const existing = context.entradas.find((entry) => entry.id === refusal.id);
+  if (refusal.reason === 'already-recorded') return { entry: existing, entradas: context.entradas, changed: false, updated: false };
+  const otherPathOfTheVideo = refusal.reason === 'record-differs' && refusal.campo === 'arquivo' && existing.arquivo.startsWith(`${videoFolder}/`);
+  return otherPathOfTheVideo ? recordShotFile(context, { ...request, arquivo: existing.arquivo }, videoFolder) : recording;
+}
+
 export function registrarLicenca(folder, projetoNome, requestText) {
   const { request, refusal } = parseEntryRequest(requestText);
   if (refusal) return { recorded: false, ...refusal };

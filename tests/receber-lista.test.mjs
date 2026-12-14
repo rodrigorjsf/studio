@@ -243,6 +243,29 @@ for (const [label, listaOf, textos, reason] of REFUSALS) {
   });
 }
 
+test('receber-lista-de-arquivo names every refused entry at once, the first one as its reason', () => {
+  const prepared = videoComPlano();
+  ativo(prepared.video, 'cena-1.jpg');
+  const before = stateOf(prepared);
+
+  const { out } = receber(prepared, [foundEntry(1), foundEntry(2, { arquivo: 'ativos/ausente.jpg' }), noSourceEntry(3), noSourceEntry(5)], { 5: CARD_TEXT });
+
+  assert.equal(out.reason, 'asset-not-found');
+  assert.equal(out.cena, 2);
+  assert.deepEqual(out.recusas.map(({ cena, reason }) => [cena, reason]), [[2, 'asset-not-found'], [3, 'card-text-missing'], [5, 'not-arquivo-shot']]);
+  assert.deepEqual(stateOf(prepared), before);
+});
+
+test('a Lista file that is not there is refused with the path that was looked for, not as a malformed Lista', () => {
+  const prepared = videoComPlano();
+
+  const { out } = run('receber-lista-de-arquivo', prepared.dir, PROJETO, VIDEO, 'construcao/lista-de-arquivo-1-3.json', '{}');
+
+  assert.equal(out.reason, 'invalid-lista');
+  assert.ok(out.message.includes(path.join(prepared.dir, 'construcao', 'lista-de-arquivo-1-3.json')), out.message);
+  assert.match(out.message, /no file/);
+});
+
 test('a card text of exactly 8 words is accepted, trimmed', () => {
   const prepared = videoComPlano();
 

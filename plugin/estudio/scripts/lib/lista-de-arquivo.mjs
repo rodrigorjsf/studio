@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PLANO } from './layout.mjs';
 import {
-  openProjeto, parseEntryRequest, recordFile, saveRegistro,
+  openProjeto, parseEntryRequest, recordShotFile, saveRegistro,
 } from './licencas.mjs';
 import {
   FOUND, NOTHING_FOUND, SHOT_MEDIA, isLista,
@@ -15,10 +15,12 @@ const MAX_CARD_WORDS = 8;
 const RECORDED_FIELDS = ['tipo', 'fonte', 'urls', 'licenca', 'urlDaLicenca', 'textoDaLicenca', 'credito', 'usoComercial', 'somenteHotlink', 'modificado'];
 const WRITTEN_FIELDS = ['ativo', 'fonte', 'busca'];
 
-const videoPrefix = (video) => `videos/${video}/`;
+const videoFolderOf = (video) => `videos/${video}`;
 
 function readLista(folder, listaFile) {
-  const content = readJson(path.resolve(folder, listaFile));
+  const file = path.resolve(folder, listaFile);
+  if (!fs.existsSync(file)) return { problem: `there is no file at ${file}: give the Lista by its absolute path, the listaFile that conclude_archive_search answered, or by its path from the Estúdio folder` };
+  const content = readJson(file);
   if (!isLista(content)) {
     return { problem: `the Lista must be a JSON file holding {"lista": [...]}, with a whole-number cena and a status of ${FOUND} or ${NOTHING_FOUND} in every entry` };
   }
@@ -34,34 +36,22 @@ const notArquivoShot = (cena, shot) => ({
   message: `cena ${cena} is not an arquivo shot of the Plano, so the Lista cannot answer it`,
 });
 
-function recordedFile(context, request, video) {
-  const recording = recordFile(context, request);
-  const { refusal } = recording;
-  if (refusal?.reason !== 'record-differs' || refusal.campo !== 'arquivo') return { recording, request };
-  const { arquivo } = context.entradas.find((entry) => entry.id === refusal.id);
-  if (!arquivo.startsWith(videoPrefix(video))) return { recording, request };
-  const reused = { ...request, arquivo };
-  return { recording: recordFile(context, reused), request: reused };
-}
-
 function recordFound(entry, context, video) {
   const { cena } = entry;
   if (!SHOT_MEDIA.includes(entry.tipo)) return { refusal: { reason: 'invalid-request', cena, message: `tipo must be one of: ${SHOT_MEDIA.join(', ')}` } };
   const recorded = Object.fromEntries(RECORDED_FIELDS.map((field) => [field, entry[field]]));
   const parsed = parseEntryRequest(
-    JSON.stringify({ ...recorded, arquivo: `${videoPrefix(video)}${entry.arquivo}` }),
+    JSON.stringify({ ...recorded, arquivo: `${videoFolderOf(video)}/${entry.arquivo}` }),
     { colocacoes: [{ video, onde: `cena ${cena}` }] },
   );
   if (parsed.refusal) return { refusal: { cena, ...parsed.refusal } };
-  const { recording, request } = recordedFile(context, parsed.request, video);
-  const { refusal } = recording;
-  if (refusal && refusal.reason !== 'already-recorded') return { refusal: { cena, ...refusal } };
+  const recording = recordShotFile(context, parsed.request, videoFolderOf(video));
+  if (recording.refusal) return { refusal: { cena, ...recording.refusal } };
+  const { id, arquivo } = recording.entry;
   return {
-    request,
-    entradas: refusal ? context.entradas : recording.entradas,
-    registrada: refusal ? null : {
-      cena, id: recording.entry.id, arquivo: request.arquivo, updated: recording.updated,
-    },
+    arquivo,
+    entradas: recording.entradas,
+    registrada: recording.changed ? { cena, id, arquivo, updated: recording.updated } : null,
   };
 }
 
@@ -69,10 +59,9 @@ function receiveFound(entry, shot, context, video) {
   if (shot?.tipo !== 'arquivo') return { refusal: notArquivoShot(entry.cena, shot) };
   const recorded = recordFound(entry, context, video);
   if (recorded.refusal) return recorded;
-  const { request } = recorded;
   const written = {
-    ativo: request.arquivo.slice(videoPrefix(video).length),
-    fonte: request.fonte,
+    ativo: path.posix.relative(videoFolderOf(video), recorded.arquivo),
+    fonte: entry.fonte,
     busca: isText(entry.busca) ? entry.busca.trim() : shot.busca,
   };
   const changed = WRITTEN_FIELDS.some((field) => shot[field] !== written[field]);
@@ -101,14 +90,17 @@ function receiveAll(entries, {
   cenas, context, textos, video,
 }) {
   const received = {
-    cenas: [...cenas], entradas: context.entradas, registradas: [], escritas: [], cartoes: [],
+    cenas: [...cenas], entradas: context.entradas, registradas: [], escritas: [], cartoes: [], recusas: [],
   };
   for (const entry of entries) {
     const index = entry.cena - 1;
     const result = entry.status === FOUND
       ? receiveFound(entry, received.cenas[index], { ...context, entradas: received.entradas }, video)
       : receiveNothing(entry, received.cenas[index], textos);
-    if (result.refusal) return { refusal: result.refusal };
+    if (result.refusal) {
+      received.recusas.push(result.refusal);
+      continue;
+    }
     received.cenas[index] = result.shot;
     received.entradas = result.entradas ?? received.entradas;
     if (result.registrada) received.registradas.push(result.registrada);
@@ -137,7 +129,8 @@ export function receberListaDeArquivo(folder, projetoNome, videoNome, listaFile,
   const received = receiveAll(lista.entries, {
     cenas: Array.isArray(data.cenas) ? data.cenas : [], context, textos: textos.value, video,
   });
-  if (received.refusal) return refuse(received.refusal.reason, received.refusal);
+  const { recusas } = received;
+  if (recusas.length > 0) return refuse(recusas[0].reason, { ...recusas[0], recusas });
   const resulting = { ...data, cenas: received.cenas };
   const check = checkedPlano(found, resulting);
   if (!check.checked) return refuse(check.reason);

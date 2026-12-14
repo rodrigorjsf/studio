@@ -7,11 +7,12 @@ import { listaProblems } from './archive-lista-check.mjs';
 import {
   INPUTS_FILE, LISTA_FILE, WORK_FOLDER_PREFIX, findRun, forgetRun, rememberRefusal, requireRunId, runIdInFolder,
 } from './archive-search.mjs';
-import { refuseInput, requireVideoFolder } from './outputs.mjs';
+import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
 import { ffmpegProgram } from './programs.mjs';
 import { Refusal } from './refusal.mjs';
 
 const ASSETS_FOLDER = 'ativos';
+const BUILD_FOLDER = 'construcao';
 const WORK_FOLDER_HELP = `workFolder must be the work folder that start_archive_search answered for the instrument claude: a folder named ${WORK_FOLDER_PREFIX}… in the temporary folder, holding ${INPUTS_FILE}.`;
 const UNKNOWN_RUN = 'The server holds no run with that id: it was concluded already, or the session restarted and lost it. A range that was not concluded is relaunched with start_archive_search.';
 const RESTART_THE_RANGE = 'Relaunch the range with start_archive_search.';
@@ -87,21 +88,25 @@ function freeName(target, name) {
   return candidate;
 }
 
-function moveIntoVideo(videoFolder, workFolder, lista) {
+function moveIntoVideo(videoFolder, workFolder, { lista, range }) {
   const target = path.join(videoFolder, ASSETS_FOLDER);
+  const listaFile = path.join(videoFolder, BUILD_FOLDER, `lista-de-arquivo-${range.from}-${range.to}.json`);
   const written = [];
   try {
     fs.mkdirSync(target, { recursive: true });
-    return lista.map((entry) => {
+    const moved = lista.map((entry) => {
       if (entry.status !== 'encontrado') return entry;
       const name = freeName(target, entry.arquivo);
       fs.copyFileSync(path.join(workFolder, entry.arquivo), path.join(target, name), fs.constants.COPYFILE_EXCL);
       written.push(path.join(target, name));
       return { ...entry, arquivo: `${ASSETS_FOLDER}/${name}` };
     });
+    fs.mkdirSync(path.dirname(listaFile), { recursive: true });
+    writeAtomically(listaFile, `${JSON.stringify({ lista: moved }, null, 2)}\n`, 'the Lista de arquivo');
+    return { lista: moved, listaFile };
   } catch {
     written.forEach((file) => fs.rmSync(file, { force: true }));
-    throw new Refusal('unwritable', `The studio could not copy the files into the ${ASSETS_FOLDER} folder of the Vídeo folder, so nothing was moved. Check that the folder is writable and has room.`);
+    throw new Refusal('unwritable', `The studio could not copy the files into the ${ASSETS_FOLDER} folder of the Vídeo folder and the Lista into its ${BUILD_FOLDER} folder, so nothing was moved. Check that both are writable and have room.`);
   }
 }
 
@@ -130,9 +135,9 @@ export async function concludeArchiveSearch(args, environment) {
     if (concluded.runId) rememberRefusal(concluded.runId, problems);
     throw refusedList(problems, concluded.runId ? CORRECT_THE_RUN : CORRECT_THE_FOLDER);
   }
-  const lista = moveIntoVideo(folder, concluded.workFolder, concluded.lista);
+  const { lista, listaFile } = moveIntoVideo(folder, concluded.workFolder, { lista: concluded.lista, range });
   if (concluded.runId) forgetRun(concluded.runId);
   return {
-    ok: true, range, lista, workFolderRemoved: discard(concluded.workFolder),
+    ok: true, range, lista, listaFile, workFolderRemoved: discard(concluded.workFolder),
   };
 }
