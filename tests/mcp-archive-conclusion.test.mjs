@@ -283,6 +283,52 @@ test('a refused agy run is handed to the Claude agent on its own folder when agy
   assert.deepEqual(fs.readdirSync(path.join(run.video, 'ativos')).sort(), ['cena-4.jpg', 'cena-5.mp4']);
 });
 
+const REFUSED_LISTA = [PHOTO_ENTRY, { ...CLIP_ENTRY, licenca: 'GFDL-1.2' }];
+
+async function failedCorrection() {
+  const run = await finishedAgyRun({ lista: REFUSED_LISTA });
+  await concludeRun(run);
+  run.agy.failFromNowOn();
+  const correcting = resultOf(await callTool(run.server, 'start_archive_search', { ...startArguments(run.video), refusedRunId: run.runId }));
+  assert.equal((await untilSettled({ poll: pollOf(run.server) }, correcting.runId)).status, 'failed');
+  return { ...run, runId: correcting.runId };
+}
+
+for (const [label, options, instrumento] of [
+  ['on agy', {}, 'agy'],
+  ['by the Claude agent when agy is skipped', { afterAgyFailed: 'failed' }, 'claude'],
+]) {
+  test(`a correction that failed in agy is taken up again ${label}, with the same folder, Lista, problems and good files`, needsFfmpeg, async () => {
+    const run = await failedCorrection();
+    const refusal = (await concludeRun(run)).structuredContent;
+    assert.equal(refusal.reason, 'run-failed');
+    assert.match(refusal.message, /refusedRunId/);
+
+    const again = resultOf(await callTool(run.server, 'start_archive_search', { ...startArguments(run.video), refusedRunId: run.runId, ...options }));
+
+    assert.equal(again.instrumento, instrumento, JSON.stringify(again));
+    if (instrumento === 'agy') await untilSettled({ poll: pollOf(run.server) }, again.runId);
+    else assert.equal(again.folder, run.workFolder);
+    assert.equal(fs.existsSync(path.join(run.workFolder, 'cena-4.jpg')), true);
+    const { correcao } = JSON.parse(fs.readFileSync(path.join(run.workFolder, 'inputs.json'), 'utf8'));
+    assert.deepEqual(correcao.lista, REFUSED_LISTA);
+    assert.deepEqual(correcao.problemas.map(({ cena, problem }) => [cena, problem]), [[5, 'licence-not-allowed']]);
+    assert.ok(run.agy.tasks().every((call) => call.folder === run.workFolder));
+  });
+}
+
+test('a correction that finished is concluded, not corrected again, until its own Lista is refused', needsFfmpeg, async () => {
+  const run = await finishedAgyRun({ lista: REFUSED_LISTA });
+  await concludeRun(run);
+  const correct = (refusedRunId) => callTool(run.server, 'start_archive_search', { ...startArguments(run.video), refusedRunId });
+  const { runId } = resultOf(await correct(run.runId));
+  await untilSettled({ poll: pollOf(run.server) }, runId);
+
+  assert.equal((await correct(runId)).structuredContent.reason, 'invalid');
+  assert.equal((await concludeRun({ ...run, runId })).structuredContent.reason, 'lista-refused');
+  assert.equal(resultOf(await correct(runId)).instrumento, 'agy');
+});
+
 test('a run whose Lista was not refused cannot be corrected, and an unknown one is answered unknown-run', needsFfmpeg, async () => {
   const run = await finishedAgyRun();
   const correct = async (refusedRunId) => (await callTool(run.server, 'start_archive_search', { ...startArguments(run.video), refusedRunId })).structuredContent.reason;

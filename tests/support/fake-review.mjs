@@ -32,9 +32,10 @@ export function standInAgy({
   const folder = agyFolder();
   const log = path.join(folder, 'calls.jsonl');
   const releaseFile = path.join(folder, 'released');
+  const failFile = path.join(folder, 'failing');
   const program = path.join(folder, 'agy');
   const behaviour = {
-    signedIn, model, review, opinion, deniedActions, delayMs, writes, copies, holdUntilReleased, log, releaseFile, root: folder,
+    signedIn, model, review, opinion, deniedActions, delayMs, writes, copies, holdUntilReleased, log, releaseFile, failFile, root: folder,
   };
   fs.writeFileSync(program, `#!${process.execPath}
 const fs = require('node:fs');
@@ -72,7 +73,7 @@ const answerLater = (body) => setTimeout(() => {
   else answer();
 }, behaviour.delayMs);
 if (behaviour.review === 'hangs') setInterval(() => {}, 1000);
-else if (behaviour.review === 'fails') {
+else if (behaviour.review === 'fails' || fs.existsSync(behaviour.failFile)) {
   console.error('quota exhausted for this plan');
   process.exit(3);
 } else if (behaviour.review === 'unreadable') {
@@ -87,8 +88,9 @@ else if (behaviour.review === 'fails') {
   const calls = () => readLogLines(log);
   const tasks = () => calls().filter((call) => call.args[0] === '-p');
   const release = () => fs.writeFileSync(releaseFile, '');
+  const failFromNowOn = () => fs.writeFileSync(failFile, '');
   return {
-    environment: { PATH: folder }, calls, tasks, release,
+    environment: { PATH: folder }, calls, tasks, release, failFromNowOn,
   };
 }
 

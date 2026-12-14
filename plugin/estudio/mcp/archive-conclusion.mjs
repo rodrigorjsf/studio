@@ -16,12 +16,13 @@ const BUILD_FOLDER = 'construcao';
 const WORK_FOLDER_HELP = `workFolder must be the work folder that start_archive_search answered for the instrument claude: a folder named ${WORK_FOLDER_PREFIX}… in the temporary folder, holding ${INPUTS_FILE}.`;
 const UNKNOWN_RUN = 'The server holds no run with that id: it was concluded already, or the session restarted and lost it. A range that was not concluded is relaunched with start_archive_search.';
 const RESTART_THE_RANGE = 'Relaunch the range with start_archive_search.';
+const RESTART_THE_CORRECTION = 'Relaunch the range with start_archive_search and refusedRunId set to this runId: the correction goes on in the same folder, with the refused Lista, its problems and the files already found.';
 
 function runOutcome(runId) {
   const run = findRun(runId);
   if (!run) throw new Refusal('unknown-run', UNKNOWN_RUN);
   if (run.state === 'running') throw new Refusal('still-running', 'The search is still running: poll it with poll_archive_search and conclude it when it has finished.');
-  if (run.state === 'failed') throw new Refusal('run-failed', `The search failed (${run.reason}): ${run.message} ${RESTART_THE_RANGE} When it fails a second time, add afterAgyFailed with this reason: agy is skipped and the Pesquisador de arquivo searches the range as a Claude agent.`, { failure: run.reason });
+  if (run.state === 'failed') throw new Refusal('run-failed', `The search failed (${run.reason}): ${run.message} ${run.correcao ? RESTART_THE_CORRECTION : RESTART_THE_RANGE} When it fails a second time, add afterAgyFailed with this reason: agy is skipped and the Pesquisador de arquivo searches the range as a Claude agent.`, { failure: run.reason });
   return { runId, workFolder: run.folder, lista: run.lista };
 }
 

@@ -186,7 +186,7 @@ export const tools = [
         kit: { type: 'string', description: 'The Kit\'s visual rules, in text.' },
         dossie: { type: 'string', description: 'The Dossiê de fontes of the Vídeo, in text.' },
         afterAgyFailed: { type: 'string', enum: SEARCH_FAILURES, description: 'The reason of a failed poll of this range, once agy failed on it twice: skips agy and answers instrumento claude.' },
-        refusedRunId: { type: 'string', description: 'The runId of an agy run that conclude_archive_search refused with lista-refused: the search goes on in that run\'s folder, with the files it found, its Lista and the problems, to correct them. It replaces the refused run.' },
+        refusedRunId: { type: 'string', description: 'The runId of an agy run that conclude_archive_search refused with lista-refused, or of the run that was correcting one and failed (also with afterAgyFailed): the search goes on in that run\'s folder, with the files it found, its Lista and the problems, to correct them. It replaces the refused run.' },
       },
       required: ['folder', 'range', 'shots', 'kit', 'dossie'],
       additionalProperties: false,

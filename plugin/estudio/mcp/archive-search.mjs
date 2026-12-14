@@ -88,7 +88,10 @@ export const runIdInFolder = (realFolder) => [...runs].find(([, run]) => run.rea
 
 export const forgetRun = (runId) => runs.delete(runId);
 
-export const rememberRefusal = (runId, problems) => runs.set(runId, { ...runs.get(runId), refusedFor: problems });
+export function rememberRefusal(runId, problemas) {
+  const run = runs.get(runId);
+  runs.set(runId, { ...run, correcao: { lista: run.lista, problemas } });
+}
 
 export const isSceneRange = (range) => isObject(range) && Number.isInteger(range.from) && Number.isInteger(range.to) && range.from >= 1 && range.from <= range.to;
 
@@ -176,16 +179,15 @@ function settled(outcome) {
   return { state: 'finished', lista: outcome.output.lista };
 }
 
-function launch(runId, task) {
+function launch(runId, { correcao, ...task }) {
   const where = { folder: task.folder, realFolder: fs.realpathSync(task.folder), startedAt: Date.now() };
   runs.set(runId, { state: 'running', ...where });
   runAgyTask({
     ...task, schema: LISTA_SCHEMA, tools: FILES_AND_WEB, signal: sessionEnd.signal,
   })
-    .then((outcome) => runs.set(runId, { ...settled(outcome), ...where }))
-    .catch(() => runs.set(runId, {
-      state: 'failed', reason: 'failed', message: `${AGY_LABEL} could not be run.`, ...where,
-    }));
+    .then(settled)
+    .catch(() => ({ state: 'failed', reason: 'failed', message: `${AGY_LABEL} could not be run.` }))
+    .then((end) => runs.set(runId, { ...end, ...where, ...(end.state === 'failed' ? { correcao } : {}) }));
 }
 
 const SAY_IT_FIRST = 'Your next output is text to her, before any other tool call except the start of another range: write mensagemParaEla, with the shots and the runs added up over the ranges you started together, keeping the instrument and what it spends.';
@@ -207,7 +209,7 @@ const skippedAgy = (failure) => ({
 function refusedRun(runId) {
   const run = runs.get(runId);
   if (!run) throw new Refusal('unknown-run', UNKNOWN_RUN);
-  if (!run.refusedFor) throw refuseInput('refusedRunId must be the id of a run that conclude_archive_search refused with lista-refused.');
+  if (!run.correcao) throw refuseInput('refusedRunId must be the id of a run that conclude_archive_search refused with lista-refused, or of a run that was correcting one and failed.');
   return run;
 }
 
@@ -218,7 +220,7 @@ export async function startArchiveSearch(args, environment) {
   if (refusedRunId !== undefined) requireRunId(refusedRunId, 'refusedRunId');
   const agy = afterAgyFailed ? skippedAgy(afterAgyFailed) : await agyReadiness(environment);
   const refused = refusedRunId === undefined ? undefined : refusedRun(refusedRunId);
-  const inputs = refused ? { ...asked, correcao: { lista: refused.lista, problemas: refused.refusedFor } } : asked;
+  const inputs = refused ? { ...asked, correcao: refused.correcao } : asked;
   const prompt = promptOf(inputs);
   const folder = prepareWorkFolder(inputs, refused?.folder);
   if (refused) forgetRun(refusedRunId);
@@ -228,7 +230,7 @@ export async function startArchiveSearch(args, environment) {
   if (!agy.ready) return { ...summary, instrumento: 'claude', folder, reason: agy.reason, message: agy.message };
   const runId = crypto.randomUUID();
   launch(runId, {
-    binary: agy.binary, prompt, folder, environment,
+    binary: agy.binary, prompt, folder, environment, correcao: inputs.correcao,
   });
   return {
     ...summary, instrumento: 'agy', runId, cost: agyCost(),
