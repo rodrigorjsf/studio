@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import * as licencas from '../plugin/estudio/scripts/lib/licencas.mjs';
 import {
-  canalAprovado, cleanup, gravadoAprovado, projetoDir, repoRoot, run,
+  canalAprovado, cleanup, gravadoAprovado, projetoDir, run,
 } from './support/narrado.mjs';
+import { shipped } from './support/shipped.mjs';
 
 after(cleanup);
 
@@ -410,7 +411,7 @@ test('the licence module answers for the page hosts of the catalogue as registra
 });
 
 test('the novo-video skill lists the two refusals of a new entry and what to do about each', () => {
-  const skill = fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'skills', 'novo-video', 'SKILL.md'), 'utf8').replaceAll('\r\n', '\n');
+  const skill = shipped('plugin', 'estudio', 'skills', 'novo-video', 'SKILL.md');
   const tabela = skill.split('### Free-licence media, the Registro de licenças and the music folder\n')[1]?.split('\n### ')[0] ?? '';
   const linhas = tabela.split('\n').filter((linha) => linha.startsWith('|'));
   const licenca = linhas.find((linha) => linha.includes('reason: "licence-not-allowed"'));
@@ -422,13 +423,12 @@ test('the novo-video skill lists the two refusals of a new entry and what to do 
 });
 
 test('the registrar-licenca example of the novo-video skill records once its placeholders are filled', () => {
-  const skill = fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'skills', 'novo-video', 'SKILL.md'), 'utf8').replaceAll('\r\n', '\n');
+  const skill = shipped('plugin', 'estudio', 'skills', 'novo-video', 'SKILL.md');
   const exemplo = skill.split('\n').find((linha) => linha.includes('estudio.mjs" registrar-licenca "." "<projeto>" \'{"arquivo": "videos/Pompeia')).match(/'(\{.*\})'/)[1];
   const { urls } = pedidoDeFoto();
   const pedido = exemplo
     .replace('<page of the asset>', urls.pagina)
-    .replace('<address the file came from>', urls.arquivo)
-    .replace('<licence text address>', 'https://creativecommons.org/licenses/by-sa/4.0/');
+    .replace('<address the file came from>', urls.arquivo);
 
   const { out } = run('registrar-licenca', projetoComFoto(), PROJETO, pedido);
 
