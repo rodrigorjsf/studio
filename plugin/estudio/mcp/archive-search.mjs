@@ -188,12 +188,14 @@ function launch(runId, task) {
 
 const SAY_IT_FIRST = 'Your next output is text to her, before any other tool call except the start of another range: write mensagemParaEla, with the shots and the runs added up over the ranges you started together, keeping the instrument and what it spends.';
 
+const SPAWN_WITH_IT = 'Only then spawn the Pesquisador de arquivo, its prompt opening with the line "Dito a ela: " and that message as you wrote it to her. Without that line it stops and searches nothing.';
+
 const AGY_SEARCHES = 'no Antigravity, com a sua conta de lá: não gasta dólares nem a sua janela de uso do Claude.';
 const CLAUDE_SEARCHES = 'no próprio Claude, porque o Antigravity não pôde fazer esta busca: não gasta dólares, mas gasta a sua janela de uso do Claude.';
 
-const announcement = ({ shots }, whoSearches) => ({
-  nextStep: SAY_IT_FIRST,
-  mensagemParaEla: `Comecei a procurar as imagens de arquivo de ${shots.length} cena${shots.length === 1 ? '' : 's'}, em 1 busca. Quem procura é o Pesquisador de arquivo, ${whoSearches}`,
+const announcement = ({ shots }, agyReady) => ({
+  nextStep: agyReady ? SAY_IT_FIRST : `${SAY_IT_FIRST} ${SPAWN_WITH_IT}`,
+  mensagemParaEla: `Comecei a procurar as imagens de arquivo de ${shots.length} cena${shots.length === 1 ? '' : 's'}, em 1 busca. Quem procura é o Pesquisador de arquivo, ${agyReady ? AGY_SEARCHES : CLAUDE_SEARCHES}`,
 });
 
 const skippedAgy = (failure) => ({
@@ -219,7 +221,7 @@ export async function startArchiveSearch(args, environment) {
   const folder = prepareWorkFolder(inputs, refused?.folder);
   if (refused) forgetRun(refusedRunId);
   const summary = {
-    ok: true, ...announcement(inputs, agy.ready ? AGY_SEARCHES : CLAUDE_SEARCHES), range: inputs.range, shotCount: inputs.shots.length,
+    ok: true, ...announcement(inputs, agy.ready), range: inputs.range, shotCount: inputs.shots.length,
   };
   if (!agy.ready) return { ...summary, instrumento: 'claude', folder, reason: agy.reason, message: agy.message };
   const runId = crypto.randomUUID();

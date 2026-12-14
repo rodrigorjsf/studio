@@ -88,7 +88,7 @@ test('the card rule is written down and every card is listed, with its text and 
     assert.ok(rule.includes(token), `the card rule never says ${token}`);
   }
   const listed = stepOf('List every card');
-  for (const token of ['closing message', 'text', 'reason']) {
+  for (const token of ['closing message', 'text', 'reason', 'Claude window']) {
     assert.ok(listed.includes(token), `listing the cards never says ${token}`);
   }
 });

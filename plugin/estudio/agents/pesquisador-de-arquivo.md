@@ -28,6 +28,10 @@ Your inputs are the JSON that follows these rules under "This run's inputs". Whe
 | `catalogo` | The media catalogue. `fontes` lists every catalogue source with its `id`, its `nome` and its `hosts`. `busca` maps each category of search to its sources in the order to try them. `licencasPermitidas` is the closed list of licences you may hand over. |
 | `correcao` | Only when an earlier Lista of this range was refused: that `lista`, and its `problemas`, each with its `cena` and a `message`. The files it found are still in your work folder. Keep the entries with no problem as they are, search again only for the shots `problemas` names, and answer the whole Lista. |
 
+## Before you search, as a Claude agent
+
+Your search spends her Claude usage window, and she must have been told. The Diretor's message opens with the line `Dito a ela:` and the words the Diretor wrote to her about this search. When that line is missing, search nothing and write nothing: answer only that the Diretor must first write her the `mensagemParaEla` of the start, as text in the conversation, and then spawn you again with the line. On the Antigravity CLI there is no such line and you need none.
+
 ## Where you work
 
 Your work folder is the folder this task names. On the Antigravity CLI it is the folder you start in. As a Claude agent it is the absolute path the Diretor's message gives you, which is not the folder your session started in: use absolute paths for every command and every file. Download, cut and write every file in your work folder, and nowhere else. Never read, write, list or move anything outside it, except the two Cadernos below when the Diretor's message names them (read only, and only as a Claude agent: on the Antigravity CLI no message names any, and you read none), and never touch a Vídeo folder, a Plano, a Kit or a Registro de licenças: you do not know where they are and you do not need to. Give every file a distinct name that carries its shot, such as `cena-12.jpg` or `cena-12.mp4`, directly in the work folder (no subfolder). A file answers one shot only: never hand the same file over for two shots.
