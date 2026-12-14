@@ -34,6 +34,7 @@ import { miniatura } from './lib/miniatura.mjs';
 import { estado } from './lib/estado.mjs';
 import { atualizarKitVideo, editarKit } from './lib/editar.mjs';
 import { blocoDeCreditos, registrarLicenca } from './lib/licencas.mjs';
+import { receberListaDeArquivo } from './lib/lista-de-arquivo.mjs';
 import { escolherMusica, importarMusica } from './lib/musica.mjs';
 import { aprovarNarracao, montarNarracao, narracao } from './lib/narracao.mjs';
 import { alinharNarracao } from './lib/narracao-alinhar.mjs';
@@ -114,6 +115,7 @@ const COMMANDS = {
   'reabrir-trechos': { run: reabrirTrechos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'desfazer-reabertura': { run: desfazerReabertura, args: ['"<projeto>"', '"<vídeo>"'] },
   'registrar-licenca': { run: registrarLicenca, args: ['"<projeto>"', "'<json>'"] },
+  'receber-lista-de-arquivo': { run: receberListaDeArquivo, args: ['"<projeto>"', '"<vídeo>"', '"<lista>"', "'<json>'"] },
   'bloco-de-creditos': { run: blocoDeCreditos, args: ['"<projeto>"', '"<vídeo>"'] },
   'importar-musica': { run: importarMusica, args: ['"<projeto>"', "'<json>'"] },
   'escolher-musica': { run: escolherMusica, args: ['"<projeto>"', '"<humor>"'] },

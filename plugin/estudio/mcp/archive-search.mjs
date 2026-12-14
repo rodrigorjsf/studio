@@ -51,6 +51,7 @@ const LISTA_ENTRY_SCHEMA = {
     somenteHotlink: flag,
     modificado: flag,
     porQueServe: text,
+    busca: text,
     motivo: text,
     tentativas: {
       type: 'array',

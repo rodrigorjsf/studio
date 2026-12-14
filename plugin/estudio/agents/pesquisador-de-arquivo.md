@@ -63,6 +63,7 @@ For a shot where you found a file, the entry is:
 | `somenteHotlink` | `false`. A file that may only be hotlinked is never handed over. |
 | `modificado` | `true` for a clip you cut or a photograph you cropped or edited, `false` for a file as downloaded. |
 | `porQueServe` | One sentence on what the file shows and why it fits the shot's `narracao`. |
+| `busca` | The search that found the file, as you typed it on the source: the Plano keeps it beside the file's source, so a shot found on another source than the one its `fonte` names says what was searched there. |
 
 For a shot where nothing usable exists, the entry is:
 

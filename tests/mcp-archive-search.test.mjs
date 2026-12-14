@@ -170,6 +170,19 @@ test('the persona file names every input the run gives it, so the rules and the 
   for (const name of names) assert.ok(persona.includes(`\`${name}\``), `the persona names ${name}`);
 });
 
+test('the persona file describes every field of a Lista entry that agy is asked to answer, busca included', async () => {
+  const agy = standInAgy({ opinion: { lista: LISTA } });
+  const { answer, poll } = await startSearch(agy);
+  await untilSettled({ poll }, answer.runId);
+  const [asked] = searchesAsked(agy);
+  const entryFields = Object.keys(JSON.parse(argumentOf(asked, '--json-schema')).properties.lista.items.properties);
+
+  const persona = personaText();
+
+  assert.ok(entryFields.includes('busca'));
+  for (const name of entryFields) assert.ok(persona.includes(`\`${name}\``), `the persona describes ${name}`);
+});
+
 test('what agy writes into its work folder is still there when the run has finished, for the Lista to be checked against', async () => {
   const agy = standInAgy({ writes: { 'cena-4.jpg': 'pretend jpeg bytes' }, opinion: { lista: LISTA } });
 

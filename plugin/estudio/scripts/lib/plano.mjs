@@ -39,7 +39,7 @@ import { PALAVRAS, PLANO, PRINTS, VIDEO_DOC, ZONA_DO_ROSTO } from './layout.mjs'
 import { narradoProblems, narradoShotReference } from './plano-narrado.mjs';
 import { notionLevels } from './notion.mjs';
 import { findVideo, kitGaps, registrarVideo } from './video.mjs';
-import { readJson } from './valores.mjs';
+import { isObject, readJson } from './valores.mjs';
 
 // The scene repertoire of the editorial direction, by the names the Plano uses.
 export const SCENES = ['camera', 'camera-enfase', 'camera-motion', 'camera-espaco', 'aula', 'demo', 'cena', 'broll', 'transformacao'];
@@ -170,13 +170,24 @@ function recordedReference(dir) {
   return { palavras, duracao: zona.duracao, zona: zona.zona ?? null };
 }
 
-export function plano(folder, projetoNome, videoNome) {
-  const { projeto, tipo, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
-  if (refusal) return { checked: false, ...refusal };
+export function readPlano(dir) {
   const planoFile = path.join(dir, PLANO);
-  if (!fs.existsSync(planoFile)) return { checked: false, reason: 'no-plano', projeto, video };
+  if (!fs.existsSync(planoFile)) return { reason: 'no-plano' };
   const data = readJson(planoFile);
-  if (data === null || typeof data !== 'object' || Array.isArray(data)) return { checked: false, reason: 'invalid-plano', projeto, video };
+  return isObject(data) ? { data } : { reason: 'invalid-plano' };
+}
+
+export function plano(folder, projetoNome, videoNome) {
+  const found = findVideo(folder, projetoNome, videoNome);
+  if (found.refusal) return { checked: false, ...found.refusal };
+  const { data, reason } = readPlano(found.dir);
+  if (reason) return { checked: false, reason, projeto: found.projeto, video: found.video };
+  return checkedPlano(found, data);
+}
+
+export function checkedPlano({
+  projeto, tipo, video, dir,
+}, data) {
   const narrado = tipo === 'narrado';
   const reference = narrado ? narradoShotReference(dir) : recordedReference(dir);
   if (reference.reason) return { checked: false, reason: reference.reason, projeto, video };
