@@ -459,3 +459,6 @@ Updated concepts/plugin-architecture.md, entities/studio-personas.md, overview.m
 
 ## [2026-12-14] update | one command receives a Lista de arquivo into the Registro de licenças and the Plano (spec #113, ticket #118)
 Updated concepts/plugin-architecture.md, concepts/licence-ledger.md, overview.md; evidence: plugin/estudio/scripts/lib/lista-de-arquivo.mjs, plugin/estudio/scripts/lib/lista.mjs, plugin/estudio/scripts/lib/licencas.mjs, plugin/estudio/scripts/lib/plano.mjs, plugin/estudio/scripts/estudio.mjs, plugin/estudio/agents/pesquisador-de-arquivo.md, plugin/estudio/mcp/archive-search.mjs, docs/developer-guide.md, tests/receber-lista.test.mjs, tests/mcp-archive-search.test.mjs.
+
+## [2026-12-14] update | the edicao Construção step runs archive shots on the Pesquisador de arquivo (spec #113, ticket #119)
+Updated concepts/plugin-architecture.md, concepts/canal-dark-production.md, entities/studio-personas.md, overview.md; evidence: plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/skills/novo-video/SKILL.md, plugin/estudio/agents/pesquisador-de-arquivo.md, docs/adr/0014-archive-search-runs-on-agy-without-a-time-limit.md, README.md, tests/edicao-arquivo.test.mjs.
