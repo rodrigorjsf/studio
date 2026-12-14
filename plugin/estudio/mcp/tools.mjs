@@ -7,6 +7,7 @@ import { VOICES } from './voices.mjs';
 import { MAC_KEEPS_PIPER } from '../scripts/lib/kit.mjs';
 import { MEDIA_SOURCES } from '../scripts/lib/licencas.mjs';
 import { AGY_MODEL } from './antigravity.mjs';
+import { concludeArchiveSearch } from './archive-conclusion.mjs';
 import { SHOT_MEDIA, pollArchiveSearch, startArchiveSearch } from './archive-search.mjs';
 import { AGY_FAILURES, REVIEW_MODEL, reviewVideo } from './video-review.mjs';
 
@@ -204,6 +205,23 @@ export const tools = [
     },
     async run(args) {
       return structured(pollArchiveSearch(args));
+    },
+  },
+  {
+    name: 'conclude_archive_search',
+    description: `Concludes a search: checks the Lista de arquivo of a finished run and, only when every check passes, moves its files into the ativos folder of the Vídeo folder, answers the Lista with each found entry's arquivo rewritten to its path there (ativos/<name>, from the Vídeo folder, as the Plano writes an ativo), and deletes the work folder. Give the Vídeo folder and either the runId of a finished agy run or the workFolder that start_archive_search answered for the instrument claude, whose Lista the Pesquisador de arquivo wrote to lista.json in it. The checks, each naming the shot: every shot the run asked for is answered exactly once; every found file is a file directly in the work folder and decodes as an image or a video (ffmpeg, local files only); a clip lasts at least its shot; no file answers two shots; every found entry passes the licence module's check, the one registrar-licenca applies to a new entry (shape, a commercial licence that is not only for hotlinking, a licence on the allowed list of fontes-de-midia.json, every address on a host of the entry's source). On any problem the answer is the refusal lista-refused with every problem (cena, problem, message) and nothing is moved or deleted. A run that is still running is refused with still-running, a run the server does not hold (never started, already concluded, or lost by a restart of the session) with unknown-run, a failed run with run-failed: relaunch the range with start_archive_search. A name already taken in ativos is kept and the file gets a numbered name. The answer never contains a key.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        folder: { type: 'string', description: 'Absolute path of the Vídeo folder the files are moved into.' },
+        runId: { type: 'string', description: 'The runId that start_archive_search answered with instrumento agy. Give this or workFolder, not both.' },
+        workFolder: { type: 'string', description: 'The folder that start_archive_search answered with instrumento claude. Give this or runId, not both.' },
+      },
+      required: ['folder'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await concludeArchiveSearch(args, environment));
     },
   },
 ];

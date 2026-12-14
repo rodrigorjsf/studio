@@ -17,8 +17,9 @@ const ENTRY_STATUSES = ['encontrado', 'nenhum'];
 const ATTEMPT_RESULTS = ['sem-resultado', 'bloqueada', 'licenca-inadequada'];
 
 const PERSONA_FILE = new URL('../agents/pesquisador-de-arquivo.md', import.meta.url);
-const INPUTS_FILE = 'inputs.json';
-const WORK_FOLDER_PREFIX = 'estudio-arquivo-';
+export const INPUTS_FILE = 'inputs.json';
+export const LISTA_FILE = 'lista.json';
+export const WORK_FOLDER_PREFIX = 'estudio-arquivo-';
 const INPUTS_HEADING = '## This run\'s inputs';
 const INPUTS_IN_FILE = 'They are too long for this prompt: read the file `inputs.json` in your work folder.';
 const SHOT_TEXT_FIELDS = ['palavraGatilho', 'narracao', 'busca'];
@@ -73,6 +74,15 @@ const runs = new Map();
 const sessionEnd = new AbortController();
 
 export const stopArchiveSearches = () => sessionEnd.abort();
+
+export const findRun = (runId) => runs.get(runId);
+
+export function findRunInFolder(realFolder) {
+  const found = [...runs].find(([, run]) => run.realFolder === realFolder);
+  return found && { runId: found[0], run: found[1] };
+}
+
+export const forgetRun = (runId) => runs.delete(runId);
 
 function shotProblem(shot, range, answered) {
   if (!isObject(shot)) return 'is not an object';
@@ -146,7 +156,7 @@ function createWorkFolder(inputs) {
   }
 }
 
-const isLista = (output) => Array.isArray(output.lista)
+export const isLista = (output) => Array.isArray(output.lista)
   && output.lista.every((entry) => isObject(entry) && Number.isInteger(entry.cena) && ENTRY_STATUSES.includes(entry.status));
 
 function settled(outcome) {
@@ -162,12 +172,15 @@ function settled(outcome) {
 }
 
 function launch(runId, task) {
-  runs.set(runId, { state: 'running' });
+  const where = { folder: task.folder, realFolder: fs.realpathSync(task.folder) };
+  runs.set(runId, { state: 'running', ...where });
   runAgyTask({
     ...task, schema: LISTA_SCHEMA, tools: FILES_AND_WEB, signal: sessionEnd.signal,
   })
-    .then((outcome) => runs.set(runId, settled(outcome)))
-    .catch(() => runs.set(runId, { state: 'failed', reason: 'failed', message: 'The Antigravity CLI (agy) could not be run.' }));
+    .then((outcome) => runs.set(runId, { ...settled(outcome), ...where }))
+    .catch(() => runs.set(runId, {
+      state: 'failed', reason: 'failed', message: 'The Antigravity CLI (agy) could not be run.', ...where,
+    }));
 }
 
 export async function startArchiveSearch(args, environment) {

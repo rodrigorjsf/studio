@@ -1,0 +1,511 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { callTool, openSession as openAnySession, startProvider } from './support/mcp-session.mjs';
+import { standInAgy, withoutAgy } from './support/fake-review.mjs';
+import { newTemporaryFolder } from './support/temporary-folder.mjs';
+import {
+  ffmpeg, needsFfmpeg, texturedImage, tools,
+} from './support/tools.mjs';
+
+const SERVER_TEMPORARY_FOLDER = newTemporaryFolder('estudio-conclude-tmp-');
+const FIXTURES = newTemporaryFolder('estudio-conclude-files-');
+
+const KIT = 'Sober documentary look: archive photographs, muted colours, no decoration.';
+const DOSSIE = 'Dossier of sources: Pliny the Younger, letters VI.16 and VI.20, on the eruption of 79.';
+const SHOTS = [
+  {
+    cena: 4,
+    inicio: 12.4,
+    fim: 16.9,
+    palavraGatilho: 'Pompeia',
+    narracao: 'Em 79 d.C. o Vesúvio soterrou Pompeia.',
+    fonte: 'wikimedia-commons',
+    busca: 'Vesuvius eruption 79 AD painting',
+    midia: 'imagem',
+  },
+  {
+    cena: 5,
+    inicio: 16.9,
+    fim: 21,
+    palavraGatilho: 'cinzas',
+    narracao: 'As cinzas cobriram a cidade em poucas horas.',
+    fonte: 'internet-archive',
+    busca: 'volcanic ash cloud footage',
+    midia: 'video',
+  },
+];
+const PHOTO_ENTRY = {
+  cena: 4,
+  status: 'encontrado',
+  tipo: 'imagem',
+  arquivo: 'cena-4.jpg',
+  fonte: 'wikimedia-commons',
+  urls: { pagina: 'https://commons.wikimedia.org/wiki/File:Vesuvius_1822.jpg', arquivo: 'https://upload.wikimedia.org/wikipedia/commons/a/a1/Vesuvius_1822.jpg' },
+  autor: 'Anonymous',
+  licenca: 'PDM-1.0',
+  urlDaLicenca: null,
+  textoDaLicenca: 'Public domain: the author died more than 100 years ago.',
+  credito: 'Anonymous, Vesuvius 1822, public domain, via Wikimedia Commons',
+  usoComercial: true,
+  somenteHotlink: false,
+  modificado: false,
+  porQueServe: 'An engraving of the eruption seen from the bay.',
+};
+const CLIP_ENTRY = {
+  cena: 5,
+  status: 'encontrado',
+  tipo: 'video',
+  arquivo: 'cena-5.mp4',
+  fonte: 'internet-archive',
+  urls: { pagina: 'https://archive.org/details/ash-cloud-1980', arquivo: 'https://archive.org/download/ash-cloud-1980/ash-cloud-1980.mp4' },
+  autor: 'US Geological Survey',
+  licenca: 'Public-Domain',
+  urlDaLicenca: null,
+  textoDaLicenca: 'Work of the United States government, in the public domain.',
+  credito: 'US Geological Survey, ash cloud, 1980, public domain, via Internet Archive',
+  usoComercial: true,
+  somenteHotlink: false,
+  modificado: true,
+  porQueServe: 'A column of ash rising over a mountain.',
+};
+const NO_SOURCE_ENTRY = {
+  cena: 5,
+  status: 'nenhum',
+  motivo: 'No footage of an ash cloud under a free licence.',
+  tentativas: [{ fonte: 'internet-archive', resultado: 'sem-resultado' }, { fonte: 'pexels', resultado: 'bloqueada' }],
+};
+const LISTA = [PHOTO_ENTRY, CLIP_ENTRY];
+
+function makeClip(name, seconds) {
+  const file = path.join(FIXTURES, name);
+  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=1280x720:r=25:d=${seconds}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', file);
+  return file;
+}
+
+function makePhoto(name, size) {
+  const file = path.join(FIXTURES, name);
+  texturedImage(file, size);
+  return file;
+}
+
+const garbage = (name) => {
+  const file = path.join(FIXTURES, name);
+  fs.writeFileSync(file, 'These bytes are neither a picture nor a film.');
+  return file;
+};
+
+const CUT_OFF_SHARE = 0.6;
+
+function cutOffClip(name, seconds) {
+  const whole = path.join(FIXTURES, `whole-${name}`);
+  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=1280x720:r=25:d=${seconds}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', whole);
+  const file = path.join(FIXTURES, name);
+  const bytes = fs.readFileSync(whole);
+  fs.writeFileSync(file, bytes.subarray(0, Math.floor(bytes.length * CUT_OFF_SHARE)));
+  return file;
+}
+
+const files = needsFfmpeg.skip ? {} : {
+  photo: makePhoto('photo.jpg', '1280x720'),
+  otherPhoto: makePhoto('other-photo.jpg', '1024x768'),
+  clip: makeClip('clip.mp4', 4.6),
+  shortClip: makeClip('short-clip.mp4', 2),
+  garbage: garbage('garbage.bin'),
+};
+if (!needsFfmpeg.skip) files.cutOffClip = cutOffClip('cut-off-clip.mp4', 4.6);
+
+function pluginDataWithFfmpeg() {
+  const data = newTemporaryFolder('estudio-conclude-data-');
+  const folder = path.join(data, 'runtime', 'ffmpeg');
+  fs.mkdirSync(folder, { recursive: true });
+  fs.symlinkSync(tools.ffmpeg, path.join(folder, 'ffmpeg'));
+  fs.symlinkSync(tools.ffprobe, path.join(folder, 'ffprobe'));
+  return data;
+}
+
+const openSession = (environment) => openAnySession({
+  ...withoutAgy(), TMPDIR: SERVER_TEMPORARY_FOLDER, CLAUDE_PLUGIN_DATA: pluginDataWithFfmpeg(), ...environment,
+});
+const resultOf = (result) => JSON.parse(result.content[0].text);
+const videoFolder = () => newTemporaryFolder('estudio-video-');
+const startArguments = (folder) => ({
+  folder, range: { from: 4, to: 5 }, shots: SHOTS, kit: KIT, dossie: DOSSIE,
+});
+const searchesAsked = (agy) => agy.calls().filter((call) => call.args[0] === '-p');
+
+async function untilSettled(server, runId) {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const polled = resultOf(await callTool(server, 'poll_archive_search', { runId }));
+    if (polled.status !== 'running') return polled;
+    await sleep(25);
+  }
+  throw new Error('the search never settled');
+}
+
+async function finishedAgyRun({ lista = LISTA, copies = { 'cena-4.jpg': files.photo, 'cena-5.mp4': files.clip }, ...behaviour } = {}) {
+  const agy = standInAgy({ copies, opinion: { lista }, ...behaviour });
+  const { server } = await openSession(agy.environment);
+  const video = videoFolder();
+  const started = resultOf(await callTool(server, 'start_archive_search', startArguments(video)));
+  assert.equal(started.instrumento, 'agy');
+  assert.equal((await untilSettled(server, started.runId)).status, 'finished');
+  const [asked] = searchesAsked(agy);
+  return {
+    agy, server, video, runId: started.runId, workFolder: asked.folder,
+  };
+}
+
+async function claudeFolder({ lista = LISTA, copies = { 'cena-4.jpg': files.photo, 'cena-5.mp4': files.clip }, listaText } = {}) {
+  const { server } = await openSession(withoutAgy());
+  const video = videoFolder();
+  const started = resultOf(await callTool(server, 'start_archive_search', startArguments(video)));
+  assert.equal(started.instrumento, 'claude');
+  for (const [name, source] of Object.entries(copies)) fs.copyFileSync(source, path.join(started.folder, name));
+  fs.writeFileSync(path.join(started.folder, 'lista.json'), listaText ?? JSON.stringify({ lista }));
+  return { server, video, workFolder: started.folder };
+}
+
+const concludeRun = ({ server, video, runId }) => callTool(server, 'conclude_archive_search', { folder: video, runId });
+const concludeFolder = ({ server, video, workFolder }) => callTool(server, 'conclude_archive_search', { folder: video, workFolder });
+const bytesOf = (file) => fs.readFileSync(file);
+
+test('concluding a finished agy run whose Lista passes moves the files into ativos, points the answered Lista at them and deletes the run folder', needsFfmpeg, async () => {
+  const run = await finishedAgyRun();
+  assert.equal(fs.existsSync(path.join(run.workFolder, 'cena-4.jpg')), true);
+
+  const result = await concludeRun(run);
+
+  assert.equal(result.isError, undefined, result.content[0].text);
+  const answer = resultOf(result);
+  assert.equal(answer.ok, true);
+  assert.deepEqual(answer.range, { from: 4, to: 5 });
+  assert.deepEqual(answer.lista.map((entry) => entry.arquivo), ['ativos/cena-4.jpg', 'ativos/cena-5.mp4']);
+  assert.deepEqual(answer.lista.map((entry) => entry.cena), [4, 5]);
+  assert.deepEqual(bytesOf(path.join(run.video, 'ativos', 'cena-4.jpg')), bytesOf(files.photo));
+  assert.deepEqual(bytesOf(path.join(run.video, 'ativos', 'cena-5.mp4')), bytesOf(files.clip));
+  assert.equal(fs.existsSync(run.workFolder), false, 'the run folder is deleted');
+  assert.deepEqual(fs.readdirSync(run.video), ['ativos']);
+});
+
+test('concluding the work folder of a Claude fallback, with its Lista and files written by hand, does the same', needsFfmpeg, async () => {
+  const fallback = await claudeFolder();
+
+  const result = await concludeFolder(fallback);
+
+  assert.equal(result.isError, undefined, result.content[0].text);
+  const answer = resultOf(result);
+  assert.deepEqual(answer.lista.map((entry) => entry.arquivo), ['ativos/cena-4.jpg', 'ativos/cena-5.mp4']);
+  assert.deepEqual(bytesOf(path.join(fallback.video, 'ativos', 'cena-4.jpg')), bytesOf(files.photo));
+  assert.deepEqual(bytesOf(path.join(fallback.video, 'ativos', 'cena-5.mp4')), bytesOf(files.clip));
+  assert.equal(fs.existsSync(fallback.workFolder), false, 'the work folder is deleted');
+});
+
+const photoAndClip = (overrides = {}) => ({ 'cena-4.jpg': files.photo, 'cena-5.mp4': files.clip, ...overrides });
+const secondPhotoEntry = { ...PHOTO_ENTRY, cena: 5, arquivo: 'cena-5.jpg' };
+
+const REFUSED_LISTAS = [
+  ['a shot the Lista leaves unanswered', { lista: [PHOTO_ENTRY] }, [[5, 'unanswered']]],
+  ['a shot answered twice', { lista: [PHOTO_ENTRY, PHOTO_ENTRY, CLIP_ENTRY] }, [[4, 'answered-twice']]],
+  ['a shot the run did not ask for', { lista: [...LISTA, { ...PHOTO_ENTRY, cena: 9 }] }, [[9, 'not-asked']]],
+  ['a file that is not in the folder', { copies: photoAndClip({ 'cena-5.mp4': undefined }) }, [[5, 'file-missing']]],
+  ['a file name that leaves the folder', { lista: [{ ...PHOTO_ENTRY, arquivo: '../cena-4.jpg' }, CLIP_ENTRY] }, [[4, 'file-missing']]],
+  ['a file that does not decode as an image', { copies: photoAndClip({ 'cena-4.jpg': files.garbage }) }, [[4, 'file-not-decoded']]],
+  ['a clip whose download was cut off, which still announces its whole length', { copies: photoAndClip({ 'cena-5.mp4': files.cutOffClip }) }, [[5, 'file-not-decoded']]],
+  ['a file that does not decode as a video', { copies: photoAndClip({ 'cena-5.mp4': files.garbage }) }, [[5, 'file-not-decoded']]],
+  ['a clip shorter than its shot', { copies: photoAndClip({ 'cena-5.mp4': files.shortClip }) }, [[5, 'clip-too-short']]],
+  [
+    'one file answering two shots',
+    { lista: [PHOTO_ENTRY, secondPhotoEntry], copies: { 'cena-4.jpg': files.photo, 'cena-5.jpg': files.photo } },
+    [[4, 'file-shared'], [5, 'file-shared']],
+  ],
+  ['a licence outside the allowed list', { lista: [{ ...PHOTO_ENTRY, licenca: 'GFDL-1.2' }, CLIP_ENTRY] }, [[4, 'licence-not-allowed']]],
+  ['a licence that is not for commercial use', { lista: [{ ...PHOTO_ENTRY, usoComercial: false }, CLIP_ENTRY] }, [[4, 'non-commercial-licence']]],
+  ['a licence that only lets the file be hotlinked', { lista: [PHOTO_ENTRY, { ...CLIP_ENTRY, somenteHotlink: true }] }, [[5, 'hotlink-only-licence']]],
+  [
+    'an address outside the source',
+    { lista: [{ ...PHOTO_ENTRY, urls: { ...PHOTO_ENTRY.urls, pagina: 'https://photos.example.org/vesuvius' } }, CLIP_ENTRY] },
+    [[4, 'url-outside-source']],
+  ],
+  ['an entry that is not a photograph or a clip', { lista: [{ ...PHOTO_ENTRY, tipo: 'musica' }, CLIP_ENTRY] }, [[4, 'invalid-request']]],
+  ['an entry missing a field of the licence', { lista: [{ ...PHOTO_ENTRY, credito: undefined }, CLIP_ENTRY] }, [[4, 'invalid-request']]],
+];
+
+for (const [label, options, expected] of REFUSED_LISTAS) {
+  test(`concluding refuses ${label}, names the shot and the problem, moves no file and keeps the run folder`, needsFfmpeg, async () => {
+    const run = await finishedAgyRun(options);
+    const before = fs.readdirSync(run.workFolder).sort();
+
+    const result = await concludeRun(run);
+
+    assert.equal(result.isError, true);
+    assert.equal(result.structuredContent.ok, false);
+    assert.equal(result.structuredContent.reason, 'lista-refused');
+    assert.deepEqual(result.structuredContent.problems.map(({ cena, problem }) => [cena, problem]), expected);
+    for (const [cena, problem] of expected) assert.match(result.content[0].text, new RegExp(`cena ${cena}: `), `${problem} is named in the text`);
+    assert.deepEqual(fs.readdirSync(run.video), [], 'nothing was written into the Vídeo folder');
+    assert.deepEqual(fs.readdirSync(run.workFolder).sort(), before, 'the run folder is as it was');
+  });
+}
+
+test('a refused Lista answers every problem at once, not the first one', needsFfmpeg, async () => {
+  const run = await finishedAgyRun({
+    lista: [{ ...PHOTO_ENTRY, licenca: 'GFDL-1.2' }, { ...CLIP_ENTRY, urls: { pagina: 'https://video.example.org/ash', arquivo: null } }, { ...PHOTO_ENTRY, cena: 9 }],
+    copies: photoAndClip({ 'cena-5.mp4': files.shortClip }),
+  });
+
+  const result = await concludeRun(run);
+
+  assert.deepEqual(
+    result.structuredContent.problems.map(({ cena, problem }) => [cena, problem]),
+    [[4, 'licence-not-allowed'], [5, 'url-outside-source'], [5, 'clip-too-short'], [9, 'not-asked']],
+  );
+});
+
+test('a problem names the field and the values that make it a refusal', needsFfmpeg, async () => {
+  const run = await finishedAgyRun({
+    lista: [{ ...PHOTO_ENTRY, licenca: 'GFDL-1.2' }, { ...CLIP_ENTRY, urls: { pagina: 'https://video.example.org/ash', arquivo: null } }],
+  });
+
+  const [notAllowed, outside] = (await concludeRun(run)).structuredContent.problems;
+
+  assert.equal(notAllowed.campo, 'licenca');
+  assert.ok(notAllowed.permitidas.includes('CC0-1.0'));
+  assert.equal(outside.campo, 'urls.pagina');
+  assert.equal(outside.fonte, 'internet-archive');
+  assert.equal(outside.url, 'https://video.example.org/ash');
+});
+
+test('a Lista that was refused can be concluded again as it stands, with the same answer', needsFfmpeg, async () => {
+  const run = await finishedAgyRun({ lista: [PHOTO_ENTRY] });
+
+  const first = (await concludeRun(run)).structuredContent;
+  const second = (await concludeRun(run)).structuredContent;
+
+  assert.deepEqual(second, first);
+});
+
+test('a clip that lasts exactly its shot is accepted', needsFfmpeg, async () => {
+  const exact = makeClip('exact-clip.mp4', 4.1);
+  const run = await finishedAgyRun({ copies: photoAndClip({ 'cena-5.mp4': exact }) });
+
+  const result = await concludeRun(run);
+
+  assert.equal(result.isError, undefined, result.content[0].text);
+});
+
+test('a Claude fallback folder is refused for the same problems, and a file that is a link out of the folder counts as missing', needsFfmpeg, async () => {
+  const fallback = await claudeFolder({ lista: LISTA, copies: { 'cena-5.mp4': files.shortClip } });
+  fs.symlinkSync(files.photo, path.join(fallback.workFolder, 'cena-4.jpg'));
+
+  const result = await concludeFolder(fallback);
+
+  assert.deepEqual(result.structuredContent.problems.map(({ cena, problem }) => [cena, problem]), [[4, 'file-missing'], [5, 'clip-too-short']]);
+  assert.deepEqual(fs.readdirSync(fallback.video), []);
+  assert.equal(fs.existsSync(path.join(fallback.workFolder, 'lista.json')), true);
+});
+
+test('shots that became cards are answered nenhum and need no file: a Lista of found and nenhum entries concludes', needsFfmpeg, async () => {
+  const run = await finishedAgyRun({ lista: [PHOTO_ENTRY, NO_SOURCE_ENTRY], copies: { 'cena-4.jpg': files.photo } });
+
+  const result = await concludeRun(run);
+
+  assert.equal(result.isError, undefined, result.content[0].text);
+  const { lista } = resultOf(result);
+  assert.deepEqual(lista[1], NO_SOURCE_ENTRY);
+  assert.deepEqual(fs.readdirSync(path.join(run.video, 'ativos')), ['cena-4.jpg']);
+});
+
+test('a name already taken in ativos is kept: the new file gets a numbered name and the Lista points at it', needsFfmpeg, async () => {
+  const run = await finishedAgyRun();
+  fs.mkdirSync(path.join(run.video, 'ativos'));
+  fs.writeFileSync(path.join(run.video, 'ativos', 'cena-4.jpg'), 'an earlier asset');
+
+  const answer = resultOf(await concludeRun(run));
+
+  assert.equal(answer.lista[0].arquivo, 'ativos/cena-4-2.jpg');
+  assert.equal(fs.readFileSync(path.join(run.video, 'ativos', 'cena-4.jpg'), 'utf8'), 'an earlier asset');
+  assert.deepEqual(bytesOf(path.join(run.video, 'ativos', 'cena-4-2.jpg')), bytesOf(files.photo));
+});
+
+test('concluding a run twice answers unknown-run the second time, and polling it agrees', needsFfmpeg, async () => {
+  const run = await finishedAgyRun();
+  assert.equal((await concludeRun(run)).isError, undefined);
+
+  const again = await concludeRun(run);
+
+  assert.equal(again.isError, true);
+  assert.equal(again.structuredContent.reason, 'unknown-run');
+  assert.equal(resultOf(await callTool(run.server, 'poll_archive_search', { runId: run.runId })).status, 'unknown-run');
+});
+
+test('a file that is a playlist naming a web address is not fetched and does not decode', needsFfmpeg, async () => {
+  const provider = await startProvider((request, response) => {
+    response.writeHead(200, { 'content-type': 'video/mp2t' });
+    response.end('segment');
+  });
+  const playlist = path.join(FIXTURES, 'playlist.bin');
+  fs.writeFileSync(playlist, `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\n${provider.url}/segment.ts\n#EXT-X-ENDLIST\n`);
+  const run = await finishedAgyRun({ copies: photoAndClip({ 'cena-4.jpg': playlist }) });
+
+  const result = await concludeRun(run);
+
+  assert.deepEqual(result.structuredContent.problems.map(({ cena, problem }) => [cena, problem]), [[4, 'file-not-decoded']]);
+  assert.deepEqual(provider.requests, []);
+});
+
+test('with no ffmpeg on the computer concluding is refused as no-ffmpeg and moves nothing', needsFfmpeg, async () => {
+  const agy = standInAgy({ copies: photoAndClip(), opinion: { lista: LISTA } });
+  const { server } = await openSession({ ...agy.environment, CLAUDE_PLUGIN_DATA: newTemporaryFolder('estudio-conclude-empty-data-') });
+  const video = videoFolder();
+  const started = resultOf(await callTool(server, 'start_archive_search', startArguments(video)));
+  await untilSettled(server, started.runId);
+  const [asked] = searchesAsked(agy);
+
+  const result = await concludeRun({ server, video, runId: started.runId });
+
+  assert.equal(result.structuredContent.reason, 'no-ffmpeg');
+  assert.deepEqual(fs.readdirSync(video), []);
+  assert.equal(fs.existsSync(path.join(asked.folder, 'cena-4.jpg')), true);
+});
+
+test('concluding a run that is still running is refused and leaves the run alone', async () => {
+  const agy = standInAgy({ holdUntilReleased: true, opinion: { lista: LISTA } });
+  try {
+    const { server } = await openSession(agy.environment);
+    const video = videoFolder();
+    const started = resultOf(await callTool(server, 'start_archive_search', startArguments(video)));
+
+    const result = await concludeRun({ server, video, runId: started.runId });
+
+    assert.equal(result.isError, true);
+    assert.equal(result.structuredContent.reason, 'still-running');
+    assert.deepEqual(fs.readdirSync(video), []);
+    assert.equal(resultOf(await callTool(server, 'poll_archive_search', { runId: started.runId })).status, 'running');
+  } finally {
+    agy.release();
+  }
+});
+
+test('concluding the work folder of a run that is still running is refused the same way', async () => {
+  const agy = standInAgy({ holdUntilReleased: true, opinion: { lista: LISTA } });
+  try {
+    const { server } = await openSession(agy.environment);
+    const video = videoFolder();
+    const started = resultOf(await callTool(server, 'start_archive_search', startArguments(video)));
+    for (let attempt = 0; attempt < 200 && searchesAsked(agy).length < 1; attempt += 1) await sleep(25);
+    const [asked] = searchesAsked(agy);
+
+    const result = await concludeFolder({ server, video, workFolder: asked.folder });
+
+    assert.equal(result.structuredContent.reason, 'still-running');
+    assert.equal(fs.existsSync(asked.folder), true);
+    assert.equal(started.instrumento, 'agy');
+  } finally {
+    agy.release();
+  }
+});
+
+test('concluding a run the server never started is refused as unknown-run, with the advice to relaunch', async () => {
+  const { server } = await openSession({});
+
+  const result = await callTool(server, 'conclude_archive_search', { folder: videoFolder(), runId: 'never-started' });
+
+  assert.equal(result.isError, true);
+  assert.equal(result.structuredContent.reason, 'unknown-run');
+  assert.match(result.structuredContent.message, /relaunched with start_archive_search/);
+});
+
+test('concluding a run that failed is refused as run-failed with the reason agy stopped, and moves nothing', async () => {
+  const agy = standInAgy({ review: 'fails' });
+  const { server } = await openSession(agy.environment);
+  const video = videoFolder();
+  const started = resultOf(await callTool(server, 'start_archive_search', startArguments(video)));
+  assert.equal((await untilSettled(server, started.runId)).status, 'failed');
+
+  const result = await concludeRun({ server, video, runId: started.runId });
+
+  assert.equal(result.structuredContent.reason, 'run-failed');
+  assert.equal(result.structuredContent.failure, 'failed');
+  assert.match(result.structuredContent.message, /quota exhausted for this plan/);
+  assert.deepEqual(fs.readdirSync(video), []);
+});
+
+test('a run lost with its session cannot be concluded by its id in a new session', needsFfmpeg, async () => {
+  const run = await finishedAgyRun();
+  await run.server.stop();
+  const { server } = await openSession(run.agy.environment);
+
+  const result = await concludeRun({ server, video: run.video, runId: run.runId });
+
+  assert.equal(result.structuredContent.reason, 'unknown-run');
+  assert.deepEqual(fs.readdirSync(run.video), []);
+});
+
+const INVALID_CONCLUSIONS = [
+  ['a Vídeo folder that is not absolute', () => ({ folder: 'videos/pompeia', runId: 'run' })],
+  ['a Vídeo folder that does not exist', () => ({ folder: path.join(videoFolder(), 'nowhere'), runId: 'run' })],
+  ['neither a run id nor a work folder', () => ({ folder: videoFolder() })],
+  ['both a run id and a work folder', () => ({ folder: videoFolder(), runId: 'run', workFolder: '/tmp' })],
+  ['an empty run id', () => ({ folder: videoFolder(), runId: '' })],
+];
+
+for (const [label, argumentsOf] of INVALID_CONCLUSIONS) {
+  test(`concluding refuses ${label}`, async () => {
+    const { server } = await openSession({});
+
+    const result = await callTool(server, 'conclude_archive_search', argumentsOf());
+
+    assert.equal(result.isError, true);
+    assert.equal(result.structuredContent.reason, 'invalid');
+  });
+}
+
+test('a folder that is not a work folder of the search is refused and never deleted or read: the Vídeo folder, a folder inside it named like a work folder, one of the temporary folder with another name, and a missing one', async () => {
+  const { server } = await openSession({});
+  const video = videoFolder();
+  fs.writeFileSync(path.join(video, 'plano.json'), '{}');
+  fs.writeFileSync(path.join(video, 'inputs.json'), '{}');
+  const lookalike = path.join(SERVER_TEMPORARY_FOLDER, 'other-work');
+  fs.mkdirSync(lookalike);
+  fs.writeFileSync(path.join(lookalike, 'inputs.json'), '{}');
+
+  const namedLikeOne = path.join(video, 'estudio-arquivo-inside');
+  fs.mkdirSync(namedLikeOne);
+  fs.writeFileSync(path.join(namedLikeOne, 'inputs.json'), '{}');
+
+  for (const workFolder of [video, namedLikeOne, lookalike, path.join(SERVER_TEMPORARY_FOLDER, 'estudio-arquivo-nowhere'), 'estudio-arquivo-relative']) {
+    const result = await callTool(server, 'conclude_archive_search', { folder: video, workFolder });
+
+    assert.equal(result.structuredContent.reason, 'invalid', workFolder);
+  }
+  assert.equal(fs.existsSync(path.join(video, 'plano.json')), true);
+  assert.equal(fs.existsSync(path.join(lookalike, 'inputs.json')), true);
+  assert.equal(fs.existsSync(path.join(namedLikeOne, 'inputs.json')), true);
+});
+
+test('a work folder with no lista.json, or one that is not a Lista, is refused as lista-unreadable and kept', async () => {
+  for (const listaText of [undefined, 'not json at all', '{"lista": "none"}', '{"lista": [{"cena": 4}]}', '[]']) {
+    const fallback = await claudeFolder({ copies: {}, listaText });
+    if (listaText === undefined) fs.rmSync(path.join(fallback.workFolder, 'lista.json'));
+
+    const result = await concludeFolder(fallback);
+
+    assert.equal(result.structuredContent.reason, 'lista-unreadable', String(listaText));
+    assert.equal(fs.existsSync(path.join(fallback.workFolder, 'inputs.json')), true);
+    assert.deepEqual(fs.readdirSync(fallback.video), []);
+  }
+});
+
+test('a work folder whose inputs.json is gone is refused, because the shots the run asked for are unknown', needsFfmpeg, async () => {
+  const fallback = await claudeFolder();
+  const inputs = path.join(fallback.workFolder, 'inputs.json');
+  fs.writeFileSync(inputs, '{"range": {"from": 4, "to": 5}}');
+
+  const result = await concludeFolder(fallback);
+
+  assert.equal(result.structuredContent.reason, 'invalid');
+  assert.deepEqual(fs.readdirSync(fallback.video), []);
+});

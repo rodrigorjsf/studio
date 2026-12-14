@@ -26,6 +26,7 @@ export function standInAgy({
   deniedActions = [],
   delayMs = 0,
   writes = {},
+  copies = {},
   holdUntilReleased = false,
 } = {}) {
   const folder = agyFolder();
@@ -33,7 +34,7 @@ export function standInAgy({
   const releaseFile = path.join(folder, 'released');
   const program = path.join(folder, 'agy');
   const behaviour = {
-    signedIn, model, review, opinion, deniedActions, delayMs, writes, holdUntilReleased, log, releaseFile, root: folder,
+    signedIn, model, review, opinion, deniedActions, delayMs, writes, copies, holdUntilReleased, log, releaseFile, root: folder,
   };
   fs.writeFileSync(program, `#!${process.execPath}
 const fs = require('node:fs');
@@ -55,6 +56,7 @@ if (args[0] === 'models') {
   process.exit(0);
 }
 for (const [name, content] of Object.entries(behaviour.writes)) fs.writeFileSync(path.join(folder, name), content);
+for (const [name, source] of Object.entries(behaviour.copies)) fs.copyFileSync(source, path.join(folder, name));
 const answerWhenReleased = (answer) => {
   const waiting = setInterval(() => {
     if (!fs.existsSync(behaviour.root)) process.exit(1);
