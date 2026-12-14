@@ -178,6 +178,7 @@ const REFUSALS = [
   ['a file of a kind a shot cannot show', () => [FOUND_CLEAN(), foundEntry(2, { tipo: 'musica' })], {}, 'invalid-request'],
   ['a nenhum shot with no card text', () => [FOUND_CLEAN(), noSourceEntry(3)], {}, 'card-text-missing'],
   ['a nenhum shot with a blank card text', () => [FOUND_CLEAN(), noSourceEntry(3)], { 3: '   ' }, 'card-text-missing'],
+  ['a card text that is not text', () => [FOUND_CLEAN(), noSourceEntry(3)], { 3: { texto: CARD_TEXT } }, 'card-text-missing'],
   ['a card text of 9 words', () => [FOUND_CLEAN(), noSourceEntry(3)], { 3: 'Pompeia foi soterrada pelo Vesúvio no ano de setenta' }, 'card-text-too-long'],
   ['a found entry for a shot of the Plano that is an ia shot', () => [FOUND_CLEAN(), foundEntry(5)], {}, 'not-arquivo-shot'],
   ['a found entry for a shot of the Plano that is a card', () => [FOUND_CLEAN(), foundEntry(7)], {}, 'not-arquivo-shot'],

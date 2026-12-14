@@ -65,7 +65,7 @@ function receiveFound(entry, shot, context, video) {
 
 function receiveNothing(entry, shot, textos) {
   const { cena } = entry;
-  const texto = String(textos[cena] ?? '').trim();
+  const texto = typeof textos[cena] === 'string' ? textos[cena].trim() : '';
   if (texto === '') return { refusal: { reason: 'card-text-missing', cena, message: `cena ${cena} is a nenhum shot: give its card text in the map of texts, under "${cena}"` } };
   const palavras = texto.split(/\s+/).length;
   if (palavras > MAX_CARD_WORDS) {
