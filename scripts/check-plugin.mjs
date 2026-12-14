@@ -502,7 +502,22 @@ function checkSkills(dir, pluginName, errors) {
   }
 }
 
-const REQUIRED_PERSONAS = ['social-media.md', 'verificador-de-fatos.md'];
+const REQUIRED_PERSONAS = ['social-media.md', 'verificador-de-fatos.md', 'pesquisador-de-arquivo.md'];
+const PINNED_PERSONAS = {
+  'pesquisador-de-arquivo.md': {
+    model: 'claude-sonnet-5-5', effort: 'medium', tools: 'Bash, Read, Write, WebFetch, WebSearch', color: 'green',
+  },
+};
+
+const sortedList = (value) => value.split(',').map((item) => item.trim()).filter(Boolean).sort().join(', ');
+
+function checkPinnedFields(fields, file, where, errors) {
+  for (const [key, expected] of Object.entries(PINNED_PERSONAS[file] ?? {})) {
+    if (fields[key] && sortedList(fields[key]) !== sortedList(expected)) {
+      errors.push(`${where}: "${key}" must be ${expected}, got "${fields[key]}"`);
+    }
+  }
+}
 
 function checkPersonas(dir, pluginName, errors) {
   const agentsDir = path.join(dir, 'agents');
@@ -515,6 +530,7 @@ function checkPersonas(dir, pluginName, errors) {
     const fields = frontmatter(fs.readFileSync(path.join(agentsDir, file), 'utf8'));
     const where = `${pluginName}: agents/${file}`;
     checkPinnedModel(fields, where, errors);
+    checkPinnedFields(fields, file, where, errors);
     // The display color in the task list and transcript: Claude Code accepts only these eight.
     if (!fields.color) errors.push(`${where}: missing "color"`);
     else if (!AGENT_COLORS.includes(fields.color)) {

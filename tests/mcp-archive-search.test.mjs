@@ -1,0 +1,394 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { callTool, openSession as openAnySession, pluginRoot } from './support/mcp-session.mjs';
+import { AGY_MODEL, standInAgy, withoutAgy } from './support/fake-review.mjs';
+import { newTemporaryFolder } from './support/temporary-folder.mjs';
+
+const SERVER_TEMPORARY_FOLDER = newTemporaryFolder('estudio-search-tmp-');
+
+const KIT = 'Sober documentary look: archive photographs, muted colours, no decoration.';
+const DOSSIE = 'Dossier of sources: Pliny the Younger, letters VI.16 and VI.20, on the eruption of 79.';
+const SHOTS = [
+  {
+    cena: 4,
+    inicio: 12.4,
+    fim: 16.9,
+    palavraGatilho: 'Pompeia',
+    narracao: 'Em 79 d.C. o Vesúvio soterrou Pompeia.',
+    fonte: 'wikimedia-commons',
+    busca: 'Vesuvius eruption 79 AD painting',
+    midia: 'imagem',
+  },
+  {
+    cena: 5,
+    inicio: 16.9,
+    fim: 21,
+    palavraGatilho: 'cinzas',
+    narracao: 'As cinzas cobriram a cidade em poucas horas.',
+    fonte: 'internet-archive',
+    busca: 'volcanic ash cloud footage',
+    midia: 'video',
+  },
+];
+const LISTA = [
+  {
+    cena: 4,
+    status: 'encontrado',
+    tipo: 'imagem',
+    arquivo: 'cena-4.jpg',
+    fonte: 'wikimedia-commons',
+    urls: { pagina: 'https://commons.wikimedia.org/wiki/File:Vesuvius_1822.jpg', arquivo: 'https://upload.wikimedia.org/wikipedia/commons/a/a1/Vesuvius_1822.jpg' },
+    autor: 'Anonymous',
+    licenca: 'PDM-1.0',
+    urlDaLicenca: null,
+    textoDaLicenca: 'Public domain: the author died more than 100 years ago.',
+    credito: 'Anonymous, Vesuvius 1822, public domain, via Wikimedia Commons',
+    usoComercial: true,
+    somenteHotlink: false,
+    modificado: false,
+    porQueServe: 'An engraving of the eruption seen from the bay.',
+  },
+  {
+    cena: 5,
+    status: 'nenhum',
+    motivo: 'No footage of an ash cloud under a free licence.',
+    tentativas: [{ fonte: 'internet-archive', resultado: 'sem-resultado' }, { fonte: 'pexels', resultado: 'bloqueada' }],
+  },
+];
+
+const openSession = (environment) => openAnySession({ ...withoutAgy(), TMPDIR: SERVER_TEMPORARY_FOLDER, ...environment });
+const resultOf = (result) => JSON.parse(result.content[0].text);
+
+const personaBody = () => fs.readFileSync(path.join(pluginRoot, 'agents', 'pesquisador-de-arquivo.md'), 'utf8')
+  .replace(/\r\n/g, '\n')
+  .replace(/^---\n[\s\S]*?\n---\n/, '')
+  .trim();
+
+function startArguments(overrides = {}) {
+  return {
+    folder: newTemporaryFolder('estudio-video-'),
+    range: { from: 4, to: 5 },
+    shots: SHOTS,
+    kit: KIT,
+    dossie: DOSSIE,
+    ...overrides,
+  };
+}
+
+async function startSearch(agy, overrides = {}, environment = {}) {
+  const { server } = await openSession({ ...agy.environment, ...environment });
+  const args = startArguments(overrides);
+  const answer = resultOf(await callTool(server, 'start_archive_search', args));
+  return {
+    server, args, answer, poll: async (runId) => resultOf(await callTool(server, 'poll_archive_search', { runId })),
+  };
+}
+
+async function untilSettled(search, runId) {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const polled = await search.poll(runId);
+    if (polled.status !== 'running') return polled;
+    await sleep(25);
+  }
+  throw new Error('the search never settled');
+}
+
+const searchesAsked = (agy) => agy.calls().filter((call) => call.args[0] === '-p');
+const argumentOf = (call, flag) => call.args[call.args.indexOf(flag) + 1];
+
+test('with agy ready, start answers a run id, the instrument agy, the shots and the zero-dollar cost, and does not wait for agy to finish', async () => {
+  const agy = standInAgy({ holdUntilReleased: true, opinion: { lista: LISTA } });
+  try {
+    const { answer, poll } = await startSearch(agy);
+
+    assert.equal(answer.ok, true);
+    assert.equal(answer.instrumento, 'agy');
+    assert.equal(typeof answer.runId, 'string');
+    assert.notEqual(answer.runId, '');
+    assert.deepEqual(answer.range, { from: 4, to: 5 });
+    assert.equal(answer.shots, 2);
+    assert.equal(answer.cost.usd, 0);
+    assert.equal((await poll(answer.runId)).status, 'running');
+    agy.release();
+    await untilSettled({ poll }, answer.runId);
+  } finally {
+    agy.release();
+  }
+});
+
+test('agy receives the persona file\'s body followed by the run\'s inputs, in a work folder outside the Vídeo that holds those inputs and never names the Vídeo', async () => {
+  const agy = standInAgy({ opinion: { lista: LISTA } });
+
+  const { answer, args, poll } = await startSearch(agy);
+  await untilSettled({ poll }, answer.runId);
+
+  const [asked] = searchesAsked(agy);
+  const prompt = argumentOf(asked, '-p');
+  assert.ok(prompt.startsWith(personaBody()), 'the prompt opens with the persona body');
+  for (const text of [KIT, DOSSIE, ...SHOTS.map((shot) => shot.narracao), ...SHOTS.map((shot) => shot.busca)]) {
+    assert.ok(prompt.includes(text), `the prompt carries "${text}"`);
+  }
+  assert.ok(!prompt.includes(args.folder), 'the prompt never names the Vídeo folder');
+  const workFolder = fs.realpathSync(asked.folder);
+  assert.ok(!workFolder.startsWith(`${fs.realpathSync(args.folder)}${path.sep}`), 'the work folder is outside the Vídeo');
+  assert.ok(asked.files.includes('inputs.json'));
+  const inputs = JSON.parse(fs.readFileSync(path.join(workFolder, 'inputs.json'), 'utf8'));
+  assert.deepEqual(inputs.shots, SHOTS);
+  assert.deepEqual(inputs.range, { from: 4, to: 5 });
+  assert.equal(inputs.kit, KIT);
+  assert.equal(inputs.dossie, DOSSIE);
+  assert.ok(!JSON.stringify(inputs).includes(args.folder), 'the inputs never name the Vídeo folder');
+  assert.deepEqual(fs.readdirSync(args.folder), [], 'the Vídeo folder is untouched');
+});
+
+test('the inputs carry the media catalogue: its sources with their hosts, its search categories and the allowed licences', async () => {
+  const agy = standInAgy({ opinion: { lista: LISTA } });
+  const catalogue = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'fontes-de-midia.json'), 'utf8'));
+
+  const { answer, poll } = await startSearch(agy);
+  await untilSettled({ poll }, answer.runId);
+
+  const [asked] = searchesAsked(agy);
+  const inputs = JSON.parse(fs.readFileSync(path.join(asked.folder, 'inputs.json'), 'utf8'));
+  assert.deepEqual(inputs.catalogo.licencasPermitidas, catalogue.licencasPermitidas);
+  assert.deepEqual(inputs.catalogo.busca, catalogue.busca);
+  assert.deepEqual(inputs.catalogo.fontes, catalogue.fontes);
+});
+
+test('agy is asked for the Lista in the CLI\'s default mode, with the Gemini model and no print timeout', async () => {
+  const agy = standInAgy({ opinion: { lista: LISTA } });
+
+  const { answer, poll } = await startSearch(agy);
+  await untilSettled({ poll }, answer.runId);
+
+  const [asked] = searchesAsked(agy);
+  assert.equal(asked.args.includes('--mode'), false);
+  assert.equal(asked.args.includes('--print-timeout'), false);
+  assert.equal(argumentOf(asked, '--model'), AGY_MODEL);
+  const schema = JSON.parse(argumentOf(asked, '--json-schema'));
+  assert.equal(schema.type, 'object');
+  assert.deepEqual(schema.required, ['lista']);
+  assert.deepEqual(schema.properties.lista.items.properties.status.enum, ['encontrado', 'nenhum']);
+});
+
+test('the search runs on while the review\'s time limit has long passed, and finishes with the Lista when agy answers', async () => {
+  const agy = standInAgy({ holdUntilReleased: true, opinion: { lista: LISTA } });
+  const reviewLimitMs = 300;
+  const killGraceMs = 2000;
+
+  try {
+    const { answer, poll } = await startSearch(agy, {}, { ESTUDIO_AGY_TIMEOUT_MS: String(reviewLimitMs) });
+    await sleep(reviewLimitMs + killGraceMs + 600);
+
+    assert.deepEqual(await poll(answer.runId), { ok: true, status: 'running' });
+    agy.release();
+    const finished = await untilSettled({ poll }, answer.runId);
+    assert.equal(finished.status, 'finished');
+    assert.deepEqual(finished.lista, LISTA);
+  } finally {
+    agy.release();
+  }
+});
+
+for (const [label, agy, reason] of [
+  ['an agy that is not installed', { environment: withoutAgy(), calls: () => [] }, 'absent'],
+  ['an agy that is not signed in', standInAgy({ signedIn: false }), 'not-signed-in'],
+  ['an agy whose plan has no Gemini model', standInAgy({ model: 'claude-opus-5-5-high' }), 'no-gemini-model'],
+]) {
+  test(`${label} makes start answer the instrument claude with a work folder that exists and the reason, and launches nothing`, async () => {
+    const { answer, args } = await startSearch(agy);
+
+    assert.equal(answer.ok, true);
+    assert.equal(answer.instrumento, 'claude');
+    assert.equal(answer.reason, reason);
+    assert.equal(typeof answer.message, 'string');
+    assert.equal(answer.runId, undefined);
+    assert.deepEqual(answer.range, { from: 4, to: 5 });
+    assert.equal(answer.shots, 2);
+    assert.equal(fs.statSync(answer.folder).isDirectory(), true);
+    assert.ok(!path.resolve(answer.folder).startsWith(`${path.resolve(args.folder)}${path.sep}`), 'the work folder is outside the Vídeo');
+    const inputs = JSON.parse(fs.readFileSync(path.join(answer.folder, 'inputs.json'), 'utf8'));
+    assert.deepEqual(inputs.shots, SHOTS);
+    assert.equal(inputs.kit, KIT);
+    assert.equal(inputs.dossie, DOSSIE);
+    assert.equal(searchesAsked(agy).length, 0);
+  });
+}
+
+test('the persona file names every input the run gives it, so the rules and the inputs never drift apart', async () => {
+  const { answer } = await startSearch(standInAgy({ signedIn: false }));
+  const inputs = JSON.parse(fs.readFileSync(path.join(answer.folder, 'inputs.json'), 'utf8'));
+  const names = [...Object.keys(inputs), ...Object.keys(inputs.shots[0]), ...Object.keys(inputs.catalogo), ...Object.keys(inputs.catalogo.fontes[0])];
+
+  const persona = fs.readFileSync(path.join(pluginRoot, 'agents', 'pesquisador-de-arquivo.md'), 'utf8');
+
+  for (const name of names) assert.ok(persona.includes(`\`${name}\``), `the persona names ${name}`);
+});
+
+test('poll answers failed with the reason when agy stops without an answer', async () => {
+  const agy = standInAgy({ review: 'fails' });
+
+  const { answer, poll } = await startSearch(agy);
+  const settled = await untilSettled({ poll }, answer.runId);
+
+  assert.equal(settled.ok, true);
+  assert.equal(settled.status, 'failed');
+  assert.equal(settled.reason, 'failed');
+  assert.match(settled.message, /stopped without an answer \(exit 3, status none\): quota exhausted for this plan/);
+});
+
+for (const [label, behaviour, expectedMessage] of [
+  ['without any structured answer', { review: 'no-output', deniedActions: [{ display_name: 'Bash' }] }, /answered without a structured answer the studio can read \(it was refused the tools Bash\)/],
+  ['with a structured answer that is not a Lista', { opinion: { found: 'a harbour' } }, /answered without a Lista de arquivo the studio can read/],
+]) {
+  test(`poll answers failed as unreadable when agy answers ${label}`, async () => {
+    const agy = standInAgy(behaviour);
+
+    const { answer, poll } = await startSearch(agy);
+    const settled = await untilSettled({ poll }, answer.runId);
+
+    assert.equal(settled.status, 'failed');
+    assert.equal(settled.reason, 'unreadable');
+    assert.match(settled.message, expectedMessage);
+  });
+}
+
+test('poll answers unknown-run for an id the server never started', async () => {
+  const { server } = await openSession({});
+
+  const polled = resultOf(await callTool(server, 'poll_archive_search', { runId: 'never-started' }));
+
+  assert.equal(polled.ok, true);
+  assert.equal(polled.status, 'unknown-run');
+  assert.match(polled.message, /relaunch/);
+});
+
+test('a run lives in the memory of its server only: a new session answers unknown-run for it', async () => {
+  const agy = standInAgy({ opinion: { lista: LISTA } });
+  const { server, answer, poll } = await startSearch(agy);
+  assert.equal((await untilSettled({ poll }, answer.runId)).status, 'finished');
+  await server.stop();
+
+  const { server: restarted } = await openSession(agy.environment);
+  const polled = resultOf(await callTool(restarted, 'poll_archive_search', { runId: answer.runId }));
+
+  assert.equal(polled.status, 'unknown-run');
+});
+
+async function untilAsked(agy, count) {
+  for (let attempt = 0; attempt < 200 && searchesAsked(agy).length < count; attempt += 1) await sleep(25);
+}
+
+test('several runs at once each get their own id and work folder and finish on their own', async () => {
+  const agy = standInAgy({ holdUntilReleased: true, opinion: { lista: LISTA } });
+  try {
+    const { server } = await openSession(agy.environment);
+    const poll = async (runId) => resultOf(await callTool(server, 'poll_archive_search', { runId }));
+    const started = [];
+    for (const range of [{ from: 4, to: 4 }, { from: 5, to: 5 }, { from: 4, to: 5 }]) {
+      const shots = SHOTS.filter((shot) => shot.cena >= range.from && shot.cena <= range.to);
+      started.push(resultOf(await callTool(server, 'start_archive_search', startArguments({ range, shots }))));
+    }
+    await untilAsked(agy, 3);
+
+    assert.equal(new Set(started.map((answer) => answer.runId)).size, 3);
+    for (const answer of started) assert.equal((await poll(answer.runId)).status, 'running');
+    assert.equal(new Set(searchesAsked(agy).map((call) => fs.realpathSync(call.folder))).size, 3);
+    agy.release();
+    for (const answer of started) assert.equal((await untilSettled({ poll }, answer.runId)).status, 'finished');
+  } finally {
+    agy.release();
+  }
+});
+
+const isAlive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+test('when the session ends the server stops the runs in flight, so no agy outlives it', async () => {
+  const agy = standInAgy({ holdUntilReleased: true, opinion: { lista: LISTA } });
+  try {
+    const { server } = await startSearch(agy);
+    await untilAsked(agy, 1);
+    const [{ pid }] = searchesAsked(agy);
+    assert.equal(isAlive(pid), true);
+
+    const stopped = await Promise.race([server.stop().then(() => true), sleep(5000).then(() => false)]);
+
+    assert.equal(stopped, true, 'the server exits when its session ends');
+    for (let attempt = 0; attempt < 80 && isAlive(pid); attempt += 1) await sleep(25);
+    assert.equal(isAlive(pid), false, 'agy was stopped with the server');
+  } finally {
+    agy.release();
+  }
+});
+
+const OVERSIZED_DOSSIE = 'Pliny the Younger, letters VI.16 and VI.20. '.repeat(3500);
+
+test('with agy ready, a range whose rules and inputs are too large for the command line of agy is refused, naming the size, before any work folder is made', async () => {
+  const agy = standInAgy();
+  const temporaryFolder = newTemporaryFolder('estudio-too-large-');
+  const { server } = await openAnySession({ ...withoutAgy(), ...agy.environment, TMPDIR: temporaryFolder });
+
+  const result = await callTool(server, 'start_archive_search', startArguments({ dossie: OVERSIZED_DOSSIE }));
+
+  assert.equal(result.isError, true);
+  assert.equal(result.structuredContent.reason, 'invalid');
+  assert.match(result.content[0].text, /command line of agy/);
+  assert.match(result.content[0].text, /smaller range/);
+  assert.equal(searchesAsked(agy).length, 0);
+  assert.deepEqual(fs.readdirSync(temporaryFolder), []);
+});
+
+test('the same range goes to the Claude agent, which reads the inputs from the work folder whatever their size', async () => {
+  const { answer } = await startSearch(standInAgy({ signedIn: false }), { dossie: OVERSIZED_DOSSIE });
+
+  assert.equal(answer.instrumento, 'claude');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(answer.folder, 'inputs.json'), 'utf8')).dossie, OVERSIZED_DOSSIE);
+});
+
+const INVALID_STARTS = [
+  ['a Vídeo folder that is not absolute', { folder: 'videos/pompeia' }],
+  ['a Vídeo folder that does not exist', { folder: path.join(newTemporaryFolder('estudio-missing-'), 'nowhere') }],
+  ['no shots', { shots: [] }],
+  ['a range that ends before it starts', { range: { from: 5, to: 4 } }],
+  ['a shot outside the range', { range: { from: 4, to: 4 } }],
+  ['a scene answered twice', { shots: [SHOTS[0], { ...SHOTS[1], cena: 4 }] }],
+  ['a shot that ends before it starts', { shots: [{ ...SHOTS[0], inicio: 20, fim: 12 }, SHOTS[1]] }],
+  ['a shot with no narration words', { shots: [{ ...SHOTS[0], narracao: '' }, SHOTS[1]] }],
+  ['a shot with a source the catalogue does not know', { shots: [{ ...SHOTS[0], fonte: 'google-images' }, SHOTS[1]] }],
+  ['a shot that is neither a photo nor a clip', { shots: [{ ...SHOTS[0], midia: 'audio' }, SHOTS[1]] }],
+  ['no Kit rules', { kit: '' }],
+  ['no Dossiê de fontes', { dossie: undefined }],
+];
+
+for (const [label, overrides] of INVALID_STARTS) {
+  test(`start refuses ${label} and launches nothing`, async () => {
+    const agy = standInAgy();
+    const { server } = await openSession(agy.environment);
+
+    const result = await callTool(server, 'start_archive_search', startArguments(overrides));
+
+    assert.equal(result.isError, true);
+    assert.equal(result.structuredContent.ok, false);
+    assert.equal(result.structuredContent.reason, 'invalid');
+    assert.equal(searchesAsked(agy).length, 0);
+  });
+}
+
+test('poll refuses a request with no run id', async () => {
+  const { server } = await openSession({});
+
+  const result = await callTool(server, 'poll_archive_search', {});
+
+  assert.equal(result.isError, true);
+  assert.equal(result.structuredContent.reason, 'invalid');
+});

@@ -65,6 +65,8 @@ function fixture(files = {}) {
       '---\nname: social-media\nmodel: claude-sonnet-5-5\neffort: medium\ntools: Bash, Read, Write\ncolor: cyan\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/agents/verificador-de-fatos.md':
       '---\nname: verificador-de-fatos\nmodel: claude-sonnet-5-5\neffort: high\ntools: Bash, Read, WebFetch\ncolor: orange\ndescription: A persona.\n---\nBody\n',
+    'plugin/estudio/agents/pesquisador-de-arquivo.md':
+      '---\nname: pesquisador-de-arquivo\nmodel: claude-sonnet-5-5\neffort: medium\ntools: Bash, Read, Write, WebFetch, WebSearch\ncolor: green\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/skills/estudio/references/platform-rules.md':
       '# Platform rules\n\n## YouTube\n\n- [official] YouTube ignores every hashtag past 60. sourced: 2026-09-30 <https://support.google.com/youtube/answer/6390658>\n',
   };
@@ -251,6 +253,33 @@ test('the Verificador de fatos without a color, or with one outside the eight, i
   assertRejected(fixture({ 'plugin/estudio/agents/verificador-de-fatos.md': verificador({ color: undefined }) }), 'verificador-de-fatos.md: missing "color"');
   assertRejected(fixture({ 'plugin/estudio/agents/verificador-de-fatos.md': verificador({ color: 'magenta' }) }), 'verificador-de-fatos.md: "color" must be one of');
 });
+
+const pesquisador = (fields = {}) => persona(Object.fromEntries(Object.entries({
+  name: 'pesquisador-de-arquivo', model: 'claude-sonnet-5-5', effort: 'medium', tools: 'Bash, Read, Write, WebFetch, WebSearch', color: 'green', ...fields,
+}).filter(([, value]) => value !== undefined)));
+
+test('a package without the Pesquisador de arquivo persona is rejected', () => {
+  assertRejected(fixture({ 'plugin/estudio/agents/pesquisador-de-arquivo.md': null }), 'agents/pesquisador-de-arquivo.md is missing');
+});
+
+test('the Pesquisador de arquivo pinned to Sonnet 5.5 at medium effort, green, with Bash, Read, Write, WebFetch and WebSearch in any order, passes', () => {
+  const { verdict } = check(fixture({
+    'plugin/estudio/agents/pesquisador-de-arquivo.md': pesquisador({ tools: 'WebSearch, WebFetch, Write, Read, Bash' }),
+  }));
+  assert.deepEqual(verdict.errors, []);
+});
+
+for (const [label, fields, fragment] of [
+  ['another model', { model: 'claude-opus-5-5' }, 'pesquisador-de-arquivo.md: "model" must be claude-sonnet-5-5, got "claude-opus-5-5"'],
+  ['another effort', { effort: 'high' }, 'pesquisador-de-arquivo.md: "effort" must be medium, got "high"'],
+  ['another color', { color: 'cyan' }, 'pesquisador-de-arquivo.md: "color" must be green, got "cyan"'],
+  ['a tool short', { tools: 'Bash, Read, Write, WebFetch' }, 'pesquisador-de-arquivo.md: "tools" must be Bash, Read, Write, WebFetch, WebSearch, got "Bash, Read, Write, WebFetch"'],
+  ['a tool more', { tools: 'Bash, Read, Write, WebFetch, WebSearch, Edit' }, 'pesquisador-de-arquivo.md: "tools" must be Bash, Read, Write, WebFetch, WebSearch, got "Bash, Read, Write, WebFetch, WebSearch, Edit"'],
+]) {
+  test(`the Pesquisador de arquivo with ${label} is rejected`, () => {
+    assertRejected(fixture({ 'plugin/estudio/agents/pesquisador-de-arquivo.md': pesquisador(fields) }), fragment);
+  });
+}
 
 test('two Críticos on the same color are rejected, because the Críticos run side by side', () => {
   assertRejected(

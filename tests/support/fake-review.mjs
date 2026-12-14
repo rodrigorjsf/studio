@@ -25,12 +25,15 @@ export function standInAgy({
   opinion = { verdict: 'approved', summary: 'agy watched it and found nothing wrong.', findings: [] },
   deniedActions = [],
   delayMs = 0,
+  writes = {},
+  holdUntilReleased = false,
 } = {}) {
   const folder = agyFolder();
   const log = path.join(folder, 'calls.jsonl');
+  const releaseFile = path.join(folder, 'released');
   const program = path.join(folder, 'agy');
   const behaviour = {
-    signedIn, model, review, opinion, deniedActions, delayMs, log,
+    signedIn, model, review, opinion, deniedActions, delayMs, writes, holdUntilReleased, log, releaseFile, root: folder,
   };
   fs.writeFileSync(program, `#!${process.execPath}
 const fs = require('node:fs');
@@ -40,7 +43,7 @@ const args = process.argv.slice(2);
 const folder = process.cwd();
 const files = fs.readdirSync(folder);
 const video = files.includes('video.mp4') ? fs.readFileSync(path.join(folder, 'video.mp4')).toString('base64') : null;
-fs.appendFileSync(behaviour.log, JSON.stringify({ args, folder, files, video, keys: Object.keys(process.env) }) + '\\n');
+fs.appendFileSync(behaviour.log, JSON.stringify({ args, folder, files, video, pid: process.pid, keys: Object.keys(process.env) }) + '\\n');
 if (!behaviour.signedIn) {
   console.log('Error: Please sign in to view available models. Launch the CLI without arguments to sign in.');
   process.exit(1);
@@ -51,7 +54,21 @@ if (args[0] === 'models') {
   console.log('claude-opus-5-5-high\\tClaude Opus 5.5 (High)');
   process.exit(0);
 }
-const answerLater = (body) => setTimeout(() => console.log(JSON.stringify({ ...body, denied_actions: behaviour.deniedActions })), behaviour.delayMs);
+for (const [name, content] of Object.entries(behaviour.writes)) fs.writeFileSync(path.join(folder, name), content);
+const answerWhenReleased = (answer) => {
+  const waiting = setInterval(() => {
+    if (!fs.existsSync(behaviour.root)) process.exit(1);
+    if (fs.existsSync(behaviour.releaseFile)) {
+      clearInterval(waiting);
+      answer();
+    }
+  }, 20);
+};
+const answerLater = (body) => setTimeout(() => {
+  const answer = () => console.log(JSON.stringify({ ...body, denied_actions: behaviour.deniedActions }));
+  if (behaviour.holdUntilReleased) answerWhenReleased(answer);
+  else answer();
+}, behaviour.delayMs);
 if (behaviour.review === 'hangs') setInterval(() => {}, 1000);
 else if (behaviour.review === 'fails') {
   console.error('quota exhausted for this plan');
@@ -66,7 +83,8 @@ else if (behaviour.review === 'fails') {
 `);
   fs.chmodSync(program, 0o755);
   const calls = () => readLogLines(log);
-  return { environment: { PATH: folder }, calls };
+  const release = () => fs.writeFileSync(releaseFile, '');
+  return { environment: { PATH: folder }, calls, release };
 }
 
 export const REVIEW_MODEL = 'gemini-3.8-flash';

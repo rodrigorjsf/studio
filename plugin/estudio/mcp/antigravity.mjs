@@ -24,7 +24,9 @@ export const agyCost = () => ({
 
 const shortened = (text) => text.replace(/\s+/g, ' ').trim().slice(0, DETAIL_CHARACTERS);
 
-function runAgy(binary, args, { cwd, environment, timeoutMs }) {
+function runAgy(binary, args, {
+  cwd, environment, timeoutMs, signal,
+}) {
   return new Promise((resolve) => {
     const child = spawn(binary, args, {
       cwd,
@@ -36,28 +38,42 @@ function runAgy(binary, args, { cwd, environment, timeoutMs }) {
     let stdout = '';
     let stderr = '';
     let timedOut = false;
-    const stop = (signal) => {
+    let aborted = false;
+    const stop = (signalName) => {
       try {
-        if (isWindows()) child.kill(signal);
-        else process.kill(-child.pid, signal);
+        if (isWindows()) child.kill(signalName);
+        else process.kill(-child.pid, signalName);
       } catch {
-        child.kill(signal);
+        child.kill(signalName);
       }
+    };
+    const stopWithGrace = () => {
+      stop('SIGTERM');
+      setTimeout(() => stop('SIGKILL'), KILL_GRACE_MS).unref();
     };
     const timer = timeoutMs === undefined ? undefined : setTimeout(() => {
       timedOut = true;
-      stop('SIGTERM');
-      setTimeout(() => stop('SIGKILL'), KILL_GRACE_MS).unref();
+      stopWithGrace();
     }, timeoutMs);
+    const abort = () => {
+      aborted = true;
+      stopWithGrace();
+    };
+    if (signal?.aborted) abort();
+    else signal?.addEventListener('abort', abort, { once: true });
     child.stdout.on('data', (part) => { stdout += part; });
     child.stderr.on('data', (part) => { stderr += part; });
     child.once('error', (error) => {
       clearTimeout(timer);
-      resolve({ code: null, stdout, stderr: error.message, timedOut });
+      resolve({
+        code: null, stdout, stderr: error.message, timedOut, aborted,
+      });
     });
     child.once('close', (code) => {
       clearTimeout(timer);
-      resolve({ code, stdout, stderr, timedOut });
+      resolve({
+        code, stdout, stderr, timedOut, aborted,
+      });
     });
   });
 }
@@ -84,7 +100,7 @@ function answerOf(stdout) {
 export const refusedToolsNote = (deniedTools) => (deniedTools.length ? ` (it was refused the tools ${deniedTools.join(', ')})` : '');
 
 export async function runAgyTask({
-  binary, prompt, schema, folder, tools, timeLimitMs, environment,
+  binary, prompt, schema, folder, tools, timeLimitMs, environment, signal,
 }) {
   const modeArguments = MODE_ARGUMENTS[tools];
   if (!modeArguments) throw new TypeError(`The agy tool policy must be ${NO_TOOLS} or ${FILES_AND_WEB}.`);
@@ -97,7 +113,10 @@ export async function runAgyTask({
     '--model', AGY_MODEL,
     ...(limited ? ['--print-timeout', `${Math.ceil(timeLimitMs / 1000)}s`] : []),
   ];
-  const run = await runAgy(binary, args, { cwd: folder, environment, timeoutMs: limited ? timeLimitMs + KILL_GRACE_MS : undefined });
+  const run = await runAgy(binary, args, {
+    cwd: folder, environment, timeoutMs: limited ? timeLimitMs + KILL_GRACE_MS : undefined, signal,
+  });
+  if (run.aborted) return { reason: 'stopped', message: `${AGY_LABEL} was stopped before it finished.` };
   if (run.timedOut) return { reason: 'timed-out', message: `${AGY_LABEL} had not finished after ${Math.round(timeLimitMs / 1000)} s and was stopped.` };
   const answer = answerOf(run.stdout);
   if (run.code !== 0 || answer?.status !== 'SUCCESS') {

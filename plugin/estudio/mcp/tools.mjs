@@ -6,6 +6,7 @@ import { SERVICES, testKey } from './services.mjs';
 import { VOICES } from './voices.mjs';
 import { MAC_KEEPS_PIPER } from '../scripts/lib/kit.mjs';
 import { AGY_MODEL } from './antigravity.mjs';
+import { SHOT_MEDIA, SHOT_SOURCES, pollArchiveSearch, startArchiveSearch } from './archive-search.mjs';
 import { AGY_FAILURES, REVIEW_MODEL, reviewVideo } from './video-review.mjs';
 
 export const structured = (value) => ({
@@ -140,6 +141,68 @@ export const tools = [
     },
     async run(args, environment) {
       return structured(await reviewVideo(args, environment));
+    },
+  },
+  {
+    name: 'start_archive_search',
+    description: `Starts the search for the free-licence photographs and clips of a range of arquivo shots of an approved Plano, and answers at once; the search itself runs on, with no time limit, and is followed with poll_archive_search. The studio makes a work folder of its own outside the Vídeo folder, holding the inputs (inputs.json: the shots, the Kit's visual rules, the Dossiê de fontes and the media catalogue), and gives the persona Pesquisador de arquivo (agents/pesquisador-de-arquivo.md) that folder. When the Antigravity CLI (agy, ${AGY_MODEL}) is installed and signed in, the studio runs the persona's rules and the inputs through agy with files and web access in that folder and answers instrumento agy and a runId: no API charge (cost 0 USD, her Antigravity plan quota) and no cost Gate. Otherwise it starts nothing and answers instrumento claude with the work folder and the reason agy cannot run (absent, not-signed-in, unavailable or no-gemini-model) with its message: spawn the Pesquisador de arquivo as a Claude agent on that folder, which spends her Claude usage window, and tell her so. Run one range per call, at most three at once. A run lives in the memory of this server only. The answer never contains a key.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        folder: { type: 'string', description: 'Absolute path of the Vídeo folder the files will later be moved into. It is never given to agy and never written to.' },
+        range: {
+          type: 'object',
+          description: 'The contiguous scene range of the run.',
+          properties: {
+            from: { type: 'integer', minimum: 1, description: 'The first scene number.' },
+            to: { type: 'integer', minimum: 1, description: 'The last scene number.' },
+          },
+          required: ['from', 'to'],
+          additionalProperties: false,
+        },
+        shots: {
+          type: 'array',
+          minItems: 1,
+          description: 'The arquivo shots of the range, one entry each, in scene order. Every one gets exactly one entry in the Lista de arquivo.',
+          items: {
+            type: 'object',
+            properties: {
+              cena: { type: 'integer', minimum: 1, description: 'The scene number, inside the range.' },
+              inicio: { type: 'number', minimum: 0, description: 'Seconds where the shot starts.' },
+              fim: { type: 'number', description: 'Seconds where the shot ends, after inicio.' },
+              palavraGatilho: { type: 'string', description: 'The Palavra-gatilho the shot starts on.' },
+              narracao: { type: 'string', description: 'The Narração\'s words while the shot is on screen.' },
+              fonte: { type: 'string', enum: SHOT_SOURCES, description: 'The source the Plano names for the shot.' },
+              busca: { type: 'string', description: 'The search the Plano names for the shot.' },
+              midia: { type: 'string', enum: SHOT_MEDIA, description: 'imagem for a photograph, video for a clip.' },
+            },
+            required: ['cena', 'inicio', 'fim', 'palavraGatilho', 'narracao', 'fonte', 'busca', 'midia'],
+            additionalProperties: false,
+          },
+        },
+        kit: { type: 'string', description: 'The Kit\'s visual rules, in text.' },
+        dossie: { type: 'string', description: 'The Dossiê de fontes of the Vídeo, in text.' },
+      },
+      required: ['folder', 'range', 'shots', 'kit', 'dossie'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await startArchiveSearch(args, environment));
+    },
+  },
+  {
+    name: 'poll_archive_search',
+    description: 'Answers where a search started with start_archive_search stands: status running (ask again later, with no deadline), finished with its lista (the Lista de arquivo, one entry per shot), failed with the reason (failed or unreadable) and a message to show, or unknown-run for an id this server does not hold, which after a restart of the session means the range is lost and is started again. Runs only in the memory of this server.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        runId: { type: 'string', description: 'The runId that start_archive_search answered with instrumento agy.' },
+      },
+      required: ['runId'],
+      additionalProperties: false,
+    },
+    async run(args) {
+      return structured(pollArchiveSearch(args));
     },
   },
 ];
