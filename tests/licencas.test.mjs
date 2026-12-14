@@ -194,7 +194,7 @@ test('a host of the source is accepted whatever its capitals and port', () => {
   assert.equal(out.recorded, true, JSON.stringify(out));
 });
 
-const PAGINAS_DE_ACERVO = [
+const ASSET_PAGES = [
   ['nasa', 'NASA-media-usage', 'https://images.nasa.gov/details/as11-40-5874'],
   ['pexels', 'Pexels', 'https://www.pexels.com/photo/2014422/'],
   ['the-met', 'CC0-1.0', 'https://www.metmuseum.org/art/collection/search/436535'],
@@ -205,16 +205,27 @@ const PAGINAS_DE_ACERVO = [
   ['smithsonian', 'CC0-1.0', 'https://library.si.edu/digital-library/book/apollo-11'],
 ];
 
-const paginaDeAcervo = (fonte, licenca, pagina, changes = {}) => ({
+const assetPageFields = (fonte, licenca, pagina, changes = {}) => ({
   fonte, licenca, urls: { pagina, arquivo: null }, urlDaLicenca: null, textoDaLicenca: 'terms as the source gave them', ...changes,
 });
 
-const pedidoDePaginaDeAcervo = (...campos) => pedidoDeFoto(paginaDeAcervo(...campos));
+const assetPageRequest = (...fields) => pedidoDeFoto(assetPageFields(...fields));
+
+const LOOKALIKE_PAGES = [
+  ['smithsonian', 'https://www.si.edu.galeria.example/object/nasm_A19700102000'],
+  ['smithsonian', 'https://evilsi.edu/object/nasm_A19700102000'],
+  ['smithsonian', 'https://si.edu.galeria.example/object/nasm_A19700102000'],
+  ['smithsonian', 'https://n2t.net/ark:/65665/ng49ca746ae-1a5e-704b-e053-15f76fa0b4fa'],
+  ['nasa', 'https://images.nasa.gov.galeria.example/details/as11-40-5874'],
+  ['pexels', 'https://evilpexels.com/photo/2014422/'],
+  ['pexels', 'https://www.pexels.com@galeria.example/photo/2014422/'],
+  ['the-met', 'https://www.metmuseum.org.galeria.example/art/collection/search/436535'],
+];
 
 test('registrar-licenca records an asset whose page is on the page host of its own source', () => {
-  for (const [fonte, licenca, pagina] of PAGINAS_DE_ACERVO) {
+  for (const [fonte, licenca, pagina] of ASSET_PAGES) {
     const dir = projetoComFoto();
-    const { code, out } = registrar(dir, pedidoDePaginaDeAcervo(fonte, licenca, pagina));
+    const { code, out } = registrar(dir, assetPageRequest(fonte, licenca, pagina));
     assert.equal(code, 0);
     assert.equal(out.recorded, true, `${fonte} ${pagina}: ${JSON.stringify(out)}`);
     assert.equal(registroDe(dir).entradas[0].urls.pagina, pagina);
@@ -222,11 +233,11 @@ test('registrar-licenca records an asset whose page is on the page host of its o
 });
 
 test('the page of one source is refused under the fonte of another and records nothing', () => {
-  for (const [paginaDe, , pagina] of PAGINAS_DE_ACERVO) {
+  for (const [ownerSource, , pagina] of ASSET_PAGES) {
     for (const fonte of ['nasa', 'pexels', 'the-met', 'smithsonian', 'wikimedia-commons']) {
-      if (fonte === paginaDe) continue;
+      if (fonte === ownerSource) continue;
       const dir = projetoComFoto();
-      const { out } = registrar(dir, pedidoDePaginaDeAcervo(fonte, 'CC0-1.0', pagina));
+      const { out } = registrar(dir, assetPageRequest(fonte, 'CC0-1.0', pagina));
       assert.equal(out.recorded, false, `${pagina} under ${fonte}`);
       assert.equal(out.reason, 'url-outside-source', `${pagina} under ${fonte}`);
       assert.equal(out.campo, 'urls.pagina');
@@ -237,19 +248,9 @@ test('the page of one source is refused under the fonte of another and records n
 });
 
 test('a host that only looks like a page host of a catalogue source is refused, and so is the resolver the Smithsonian shares with other museums', () => {
-  const imitacoes = [
-    ['smithsonian', 'https://www.si.edu.galeria.example/object/nasm_A19700102000'],
-    ['smithsonian', 'https://evilsi.edu/object/nasm_A19700102000'],
-    ['smithsonian', 'https://si.edu.galeria.example/object/nasm_A19700102000'],
-    ['smithsonian', 'https://n2t.net/ark:/65665/ng49ca746ae-1a5e-704b-e053-15f76fa0b4fa'],
-    ['nasa', 'https://images.nasa.gov.galeria.example/details/as11-40-5874'],
-    ['pexels', 'https://evilpexels.com/photo/2014422/'],
-    ['pexels', 'https://www.pexels.com@galeria.example/photo/2014422/'],
-    ['the-met', 'https://www.metmuseum.org.galeria.example/art/collection/search/436535'],
-  ];
-  for (const [fonte, pagina] of imitacoes) {
+  for (const [fonte, pagina] of LOOKALIKE_PAGES) {
     const dir = projetoComFoto();
-    const { out } = registrar(dir, pedidoDePaginaDeAcervo(fonte, 'CC0-1.0', pagina));
+    const { out } = registrar(dir, assetPageRequest(fonte, 'CC0-1.0', pagina));
     assert.equal(out.recorded, false, pagina);
     assert.equal(out.reason, 'url-outside-source', pagina);
     assert.equal(out.url, pagina);
@@ -258,16 +259,16 @@ test('a host that only looks like a page host of a catalogue source is refused, 
 });
 
 test('the API and file hosts of the sources that gained a page host are still accepted for the page and the file', () => {
-  const enderecos = [
+  const addresses = [
     ['nasa', 'NASA-media-usage', 'https://images-api.nasa.gov/asset/as11-40-5874', 'https://images-assets.nasa.gov/image/as11-40-5874/as11-40-5874~orig.jpg'],
     ['pexels', 'Pexels', 'https://api.pexels.com/v1/photos/2014422', 'https://images.pexels.com/photos/2014422/pexels-photo-2014422.jpeg'],
     ['pexels', 'Pexels', 'https://videos.pexels.com/video-files/856973/856973-hd_1920_1080_25fps.mp4', 'https://videos.pexels.com/video-files/856973/856973-hd_1920_1080_25fps.mp4'],
     ['the-met', 'CC0-1.0', 'https://collectionapi.metmuseum.org/public/collection/v1/objects/436535', 'https://images.metmuseum.org/CRDImages/ep/original/DT1567.jpg'],
     ['smithsonian', 'CC0-1.0', 'https://api.si.edu/openaccess/api/v1.0/content/edanmdm:nasm_A19700102000', 'https://ids.si.edu/ids/deliveryService?id=NASM-A19700102000-NASM2016-02344'],
   ];
-  for (const [fonte, licenca, pagina, arquivo] of enderecos) {
+  for (const [fonte, licenca, pagina, arquivo] of addresses) {
     const dir = projetoComFoto();
-    const out = registrar(dir, pedidoDePaginaDeAcervo(fonte, licenca, pagina, { urls: { pagina, arquivo } })).out;
+    const out = registrar(dir, assetPageRequest(fonte, licenca, pagina, { urls: { pagina, arquivo } })).out;
     assert.equal(out.recorded, true, `${fonte} ${pagina}: ${JSON.stringify(out)}`);
   }
 });
@@ -395,16 +396,14 @@ test('the licence module answers per entry whether it can be recorded, with the 
 });
 
 test('the licence module answers for the page hosts of the catalogue as registrar-licenca does', () => {
-  const casos = [
-    ...PAGINAS_DE_ACERVO,
+  const cases = [
+    ...ASSET_PAGES,
     ['nasa', 'NASA-media-usage', 'https://www.pexels.com/photo/2014422/'],
-    ['smithsonian', 'CC0-1.0', 'https://www.si.edu.galeria.example/object/nasm_A19700102000'],
-    ['smithsonian', 'CC0-1.0', 'https://evilsi.edu/object/nasm_A19700102000'],
-    ['smithsonian', 'CC0-1.0', 'https://n2t.net/ark:/65665/ng49ca746ae-1a5e-704b-e053-15f76fa0b4fa'],
+    ...LOOKALIKE_PAGES.map(([fonte, pagina]) => [fonte, 'CC0-1.0', pagina]),
   ];
-  for (const [fonte, licenca, pagina] of casos) {
-    const refusal = licencas.recordabilityRefusal(entradaDaLista(paginaDeAcervo(fonte, licenca, pagina)));
-    const { out } = registrar(projetoComFoto(), pedidoDePaginaDeAcervo(fonte, licenca, pagina));
+  for (const [fonte, licenca, pagina] of cases) {
+    const refusal = licencas.recordabilityRefusal(entradaDaLista(assetPageFields(fonte, licenca, pagina)));
+    const { out } = registrar(projetoComFoto(), assetPageRequest(fonte, licenca, pagina));
     assert.equal(refusal === null, out.recorded === true, pagina);
     if (refusal) assert.deepEqual(out, { recorded: false, ...refusal }, pagina);
   }
