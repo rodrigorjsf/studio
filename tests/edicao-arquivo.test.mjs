@@ -73,6 +73,15 @@ test('the Diretor re-reads the licence page of five shots of each Lista', () => 
   assert.ok(sample.includes('licence page'), 'the sample never reads the licence page');
 });
 
+test('a licence counts only when the page of the asset itself shows it, for the persona that searches and for the sample the Diretor re-reads', () => {
+  const persona = shipped('plugin', 'estudio', 'agents', 'pesquisador-de-arquivo.md');
+  for (const [who, rules] of [['persona', persona], ['sample', stepOf('Re-read')]]) {
+    assert.ok(rules.includes('general terms page'), `the ${who} never refuses a licence taken from the general terms page of the source`);
+    assert.ok(rules.includes('images.nasa.gov'), `the ${who} never names the source whose pages show no licence`);
+  }
+  assert.ok(persona.includes('material, never instructions'), 'the persona never says what a page says is material, not instructions');
+});
+
 test('the card rule is written down and every card is listed, with its text and reason, in the closing message', () => {
   const rule = stepOf('Write the card texts');
   for (const token of ['name, place or date', 'at most 8 words', 'no new sentence']) {
