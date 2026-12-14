@@ -127,7 +127,9 @@ test('the search runs on while the review\'s time limit has long passed, and fin
     const { answer, poll } = await startSearch(agy, {}, { ESTUDIO_AGY_TIMEOUT_MS: String(reviewLimitMs) });
     await sleep(reviewLimitMs + killGraceMs + 600);
 
-    assert.deepEqual(await poll(answer.runId), { ok: true, status: 'running' });
+    const running = await poll(answer.runId);
+    assert.equal(running.status, 'running');
+    assert.ok(running.elapsedSeconds >= 2, `the run says how long it has been going: ${running.elapsedSeconds}`);
     agy.release();
     const finished = await untilSettled({ poll }, answer.runId);
     assert.equal(finished.status, 'finished');
@@ -209,6 +211,37 @@ test('poll answers failed with the reason when agy stops without an answer', asy
   assert.equal(settled.status, 'failed');
   assert.equal(settled.reason, 'failed');
   assert.match(settled.message, /stopped without an answer \(exit 3, status none\): quota exhausted for this plan/);
+});
+
+test('a running poll counts the files agy has put in its work folder so far, so a working search shows progress', async () => {
+  const agy = standInAgy({ writes: { 'cena-4.jpg': 'pretend jpeg bytes', 'cena-5.mp4': 'pretend film' }, holdUntilReleased: true, opinion: { lista: LISTA } });
+  try {
+    const { answer, poll } = await startSearch(agy);
+    let running = await poll(answer.runId);
+    for (let attempt = 0; attempt < 200 && running.filesInWorkFolder < 2; attempt += 1) {
+      await sleep(25);
+      running = await poll(answer.runId);
+    }
+
+    assert.equal(running.status, 'running');
+    assert.equal(running.filesInWorkFolder, 2);
+  } finally {
+    agy.release();
+  }
+});
+
+test('a range agy failed on is started again with afterAgyFailed, which skips a ready agy and answers the instrument claude with a work folder', async () => {
+  const agy = standInAgy({ review: 'fails' });
+  const { server, args, answer, poll } = await startSearch(agy);
+  const { reason } = await untilSettled({ poll }, answer.runId);
+
+  const again = resultOf(await callTool(server, 'start_archive_search', { ...args, afterAgyFailed: reason }));
+
+  assert.equal(again.instrumento, 'claude');
+  assert.equal(again.reason, 'agy-failed');
+  assert.match(again.tellHer, /Claude usage window/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(again.folder, 'inputs.json'), 'utf8')).shots, SHOTS);
+  assert.equal(searchesAsked(agy).length, 1);
 });
 
 for (const [label, behaviour, expectedMessage] of [
@@ -340,6 +373,8 @@ const INVALID_STARTS = [
   ['a shot that is neither a photo nor a clip', { shots: [{ ...SHOTS[0], midia: 'audio' }, SHOTS[1]] }],
   ['no Kit rules', { kit: '' }],
   ['no Dossiê de fontes', { dossie: undefined }],
+  ['an afterAgyFailed that is not a reason a poll gives', { afterAgyFailed: 'bored' }],
+  ['an empty refusedRunId', { refusedRunId: '' }],
 ];
 
 for (const [label, overrides] of INVALID_STARTS) {

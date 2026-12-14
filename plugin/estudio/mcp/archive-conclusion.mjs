@@ -5,7 +5,7 @@ import { isLista } from '../scripts/lib/lista.mjs';
 import { isObject, isText, readJson } from '../scripts/lib/valores.mjs';
 import { listaProblems } from './archive-lista-check.mjs';
 import {
-  INPUTS_FILE, LISTA_FILE, WORK_FOLDER_PREFIX, findRun, forgetRun, runIdInFolder,
+  INPUTS_FILE, LISTA_FILE, WORK_FOLDER_PREFIX, findRun, forgetRun, rememberRefusal, requireRunId, runIdInFolder,
 } from './archive-search.mjs';
 import { refuseInput, requireVideoFolder } from './outputs.mjs';
 import { ffmpegProgram } from './programs.mjs';
@@ -20,7 +20,7 @@ function runOutcome(runId) {
   const run = findRun(runId);
   if (!run) throw new Refusal('unknown-run', UNKNOWN_RUN);
   if (run.state === 'running') throw new Refusal('still-running', 'The search is still running: poll it with poll_archive_search and conclude it when it has finished.');
-  if (run.state === 'failed') throw new Refusal('run-failed', `The search failed (${run.reason}): ${run.message} ${RESTART_THE_RANGE}`, { failure: run.reason });
+  if (run.state === 'failed') throw new Refusal('run-failed', `The search failed (${run.reason}): ${run.message} ${RESTART_THE_RANGE} When it fails a second time, add afterAgyFailed with this reason: agy is skipped and the Pesquisador de arquivo searches the range as a Claude agent.`, { failure: run.reason });
   return { runId, workFolder: run.folder, lista: run.lista };
 }
 
@@ -68,11 +68,14 @@ function programsOf(environment) {
   return { ffmpeg, ffprobe };
 }
 
-function refusedList(problems) {
+const CORRECT_THE_RUN = 'To correct it, call start_archive_search for the same range and shots with refusedRunId set to this runId: the search goes on in the same folder, with these problems and the files already found.';
+const CORRECT_THE_FOLDER = `To correct it, give these problems to the Pesquisador de arquivo, as a Claude agent, to correct ${LISTA_FILE} in the same work folder, then conclude that folder again.`;
+
+function refusedList(problems, howToCorrect) {
   const lines = problems.map(({ cena, message }) => `cena ${cena}: ${message}`);
   return new Refusal(
     'lista-refused',
-    `The Lista de arquivo has ${problems.length} problem${problems.length === 1 ? '' : 's'}, so no file was moved and the run folder is kept. ${lines.join('; ')}.`,
+    `The Lista de arquivo has ${problems.length} problem${problems.length === 1 ? '' : 's'}, so no file was moved and the run folder is kept. ${lines.join('; ')}. ${howToCorrect}`,
     { problems },
   );
 }
@@ -117,13 +120,16 @@ export async function concludeArchiveSearch(args, environment) {
   if ((runId === undefined) === (workFolder === undefined)) {
     throw refuseInput('Give exactly one of runId (the run start_archive_search answered for the instrument agy) and workFolder (the folder it answered for the instrument claude).');
   }
-  if (runId !== undefined && !isText(runId)) throw refuseInput('runId must be the run id that start_archive_search answered.');
+  if (runId !== undefined) requireRunId(runId);
   const concluded = runId === undefined ? folderOutcome(workFolder) : runOutcome(runId);
   const { range, shots } = inputsOf(concluded.workFolder);
   const problems = await listaProblems({
     shots, lista: concluded.lista, folder: concluded.workFolder, programs: programsOf(environment), environment,
   });
-  if (problems.length > 0) throw refusedList(problems);
+  if (problems.length > 0) {
+    if (concluded.runId) rememberRefusal(concluded.runId, problems);
+    throw refusedList(problems, concluded.runId ? CORRECT_THE_RUN : CORRECT_THE_FOLDER);
+  }
   const lista = moveIntoVideo(folder, concluded.workFolder, concluded.lista);
   if (concluded.runId) forgetRun(concluded.runId);
   return {

@@ -7,12 +7,13 @@ import { MEDIA_CATALOGUE, MEDIA_SOURCES } from '../scripts/lib/licencas.mjs';
 import { LISTA_STATUSES, SHOT_MEDIA, isLista } from '../scripts/lib/lista.mjs';
 import { isObject, isText } from '../scripts/lib/valores.mjs';
 import {
-  FILES_AND_WEB, agyCost, agyReadiness, refusedToolsNote, runAgyTask,
+  AGY_LABEL, FILES_AND_WEB, agyCost, agyReadiness, refusedToolsNote, runAgyTask,
 } from './antigravity.mjs';
 import { refuseInput, requireVideoFolder } from './outputs.mjs';
 import { isWindows } from './programs.mjs';
 import { Refusal } from './refusal.mjs';
 
+export const SEARCH_FAILURES = ['failed', 'unreadable'];
 const ATTEMPT_RESULTS = ['sem-resultado', 'bloqueada', 'licenca-inadequada'];
 
 const PERSONA_FILE = new URL('../agents/pesquisador-de-arquivo.md', import.meta.url);
@@ -70,6 +71,12 @@ const LISTA_SCHEMA = {
   required: ['lista'],
 };
 
+const UNKNOWN_RUN = 'The server holds no run with that id: runs live in its memory only, so a restart of the session loses them and the range must be relaunched with start_archive_search.';
+
+export function requireRunId(runId, name = 'runId') {
+  if (!isText(runId)) throw refuseInput(`${name} must be the run id that start_archive_search answered.`);
+}
+
 const runs = new Map();
 const sessionEnd = new AbortController();
 
@@ -80,6 +87,8 @@ export const findRun = (runId) => runs.get(runId);
 export const runIdInFolder = (realFolder) => [...runs].find(([, run]) => run.realFolder === realFolder)?.[0];
 
 export const forgetRun = (runId) => runs.delete(runId);
+
+export const rememberRefusal = (runId, problems) => runs.set(runId, { ...runs.get(runId), refusedFor: problems });
 
 function shotProblem(shot, range, answered) {
   if (!isObject(shot)) return 'is not an object';
@@ -143,9 +152,9 @@ function promptOf(inputs) {
   return Buffer.byteLength(inline) <= limit ? inline : `${rules}\n\n${INPUTS_HEADING}\n\n${INPUTS_IN_FILE}\n`;
 }
 
-function createWorkFolder(inputs) {
+function prepareWorkFolder(inputs, keptFolder) {
   try {
-    const folder = fs.mkdtempSync(path.join(os.tmpdir(), WORK_FOLDER_PREFIX));
+    const folder = keptFolder ?? fs.mkdtempSync(path.join(os.tmpdir(), WORK_FOLDER_PREFIX));
     fs.writeFileSync(path.join(folder, INPUTS_FILE), inputsText(inputs));
     return folder;
   } catch {
@@ -159,21 +168,21 @@ function settled(outcome) {
     return {
       state: 'failed',
       reason: 'unreadable',
-      message: `The Antigravity CLI (agy) answered without a Lista de arquivo the studio can read${refusedToolsNote(outcome.deniedTools)}.`,
+      message: `${AGY_LABEL} answered without a Lista de arquivo the studio can read${refusedToolsNote(outcome.deniedTools)}.`,
     };
   }
   return { state: 'finished', lista: outcome.output.lista };
 }
 
 function launch(runId, task) {
-  const where = { folder: task.folder, realFolder: fs.realpathSync(task.folder) };
+  const where = { folder: task.folder, realFolder: fs.realpathSync(task.folder), startedAt: Date.now() };
   runs.set(runId, { state: 'running', ...where });
   runAgyTask({
     ...task, schema: LISTA_SCHEMA, tools: FILES_AND_WEB, signal: sessionEnd.signal,
   })
     .then((outcome) => runs.set(runId, { ...settled(outcome), ...where }))
     .catch(() => runs.set(runId, {
-      state: 'failed', reason: 'failed', message: 'The Antigravity CLI (agy) could not be run.', ...where,
+      state: 'failed', reason: 'failed', message: `${AGY_LABEL} could not be run.`, ...where,
     }));
 }
 
@@ -181,28 +190,55 @@ const tellHer = ({ range, shots }, who) => `Before you poll, spawn the Pesquisad
 const AGY_SEARCHES = 'the Antigravity CLI (agy) searches them on her Antigravity plan, not on her Claude usage window';
 const CLAUDE_SEARCHES = 'Claude searches them, because the Antigravity CLI (agy) cannot, and this spends her Claude usage window';
 
+const skippedAgy = (failure) => ({
+  ready: false, reason: 'agy-failed', message: `${AGY_LABEL} could not finish the search of this range (${failure}), so it was not asked again.`,
+});
+
+function refusedRun(runId) {
+  const run = runs.get(runId);
+  if (!run) throw new Refusal('unknown-run', UNKNOWN_RUN);
+  if (!run.refusedFor) throw refuseInput('refusedRunId must be the id of a run that conclude_archive_search refused with lista-refused.');
+  return run;
+}
+
 export async function startArchiveSearch(args, environment) {
-  const inputs = inputsOf(args);
-  const agy = await agyReadiness(environment);
+  const { afterAgyFailed, refusedRunId } = args;
+  const asked = inputsOf(args);
+  if (afterAgyFailed !== undefined && !SEARCH_FAILURES.includes(afterAgyFailed)) throw refuseInput(`afterAgyFailed must be the reason of a failed poll: ${SEARCH_FAILURES.join(', ')}.`);
+  if (refusedRunId !== undefined) requireRunId(refusedRunId, 'refusedRunId');
+  const agy = afterAgyFailed ? skippedAgy(afterAgyFailed) : await agyReadiness(environment);
+  const refused = refusedRunId === undefined ? undefined : refusedRun(refusedRunId);
+  const inputs = refused ? { ...asked, correcao: { lista: refused.lista, problemas: refused.refusedFor } } : asked;
+  const prompt = promptOf(inputs);
+  const folder = prepareWorkFolder(inputs, refused?.folder);
+  if (refused) forgetRun(refusedRunId);
   const summary = { ok: true, range: inputs.range, shotCount: inputs.shots.length };
-  if (!agy.ready) return { ...summary, instrumento: 'claude', folder: createWorkFolder(inputs), reason: agy.reason, message: agy.message, tellHer: tellHer(inputs, CLAUDE_SEARCHES) };
+  if (!agy.ready) return { ...summary, instrumento: 'claude', folder, reason: agy.reason, message: agy.message, tellHer: tellHer(inputs, CLAUDE_SEARCHES) };
   const runId = crypto.randomUUID();
   launch(runId, {
-    binary: agy.binary, prompt: promptOf(inputs), folder: createWorkFolder(inputs), environment,
+    binary: agy.binary, prompt, folder, environment,
   });
   return {
     ...summary, instrumento: 'agy', runId, cost: agyCost(), tellHer: tellHer(inputs, AGY_SEARCHES),
   };
 }
 
-const UNKNOWN_RUN = 'The server holds no run with that id: runs live in its memory only, so a restart of the session loses them and the range must be relaunched with start_archive_search.';
+function filesFoundIn(folder) {
+  try {
+    return fs.readdirSync(folder).filter((name) => ![INPUTS_FILE, LISTA_FILE].includes(name)).length;
+  } catch {
+    return 0;
+  }
+}
 
 export function pollArchiveSearch(args) {
   const { runId } = args;
-  if (!isText(runId)) throw refuseInput('runId must be the run id that start_archive_search answered.');
+  requireRunId(runId);
   const run = runs.get(runId);
   if (!run) return { ok: true, status: 'unknown-run', message: UNKNOWN_RUN };
   if (run.state === 'finished') return { ok: true, status: 'finished', lista: run.lista };
   if (run.state === 'failed') return { ok: true, status: 'failed', reason: run.reason, message: run.message };
-  return { ok: true, status: 'running' };
+  return {
+    ok: true, status: 'running', elapsedSeconds: Math.round((Date.now() - run.startedAt) / 1000), filesInWorkFolder: filesFoundIn(run.folder),
+  };
 }

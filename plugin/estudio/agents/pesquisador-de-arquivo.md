@@ -26,6 +26,7 @@ Your inputs are the JSON that follows these rules under "This run's inputs". Whe
 | `kit` | The channel Kit's visual rules: what a picture of this channel looks like. A candidate that breaks them does not fit. |
 | `dossie` | The Dossiê de fontes of the Vídeo: the facts the Narração rests on. Use it to tell the right person, place, object and date from a lookalike. |
 | `catalogo` | The media catalogue. `fontes` lists every catalogue source with its `id`, its `nome` and its `hosts`. `busca` maps each category of search to its sources in the order to try them. `licencasPermitidas` is the closed list of licences you may hand over. |
+| `correcao` | Only when an earlier Lista of this range was refused: that `lista`, and its `problemas`, each with its `cena` and a `message`. The files it found are still in your work folder. Keep the entries with no problem as they are, search again only for the shots `problemas` names, and answer the whole Lista. |
 
 ## Where you work
 
