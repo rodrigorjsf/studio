@@ -190,13 +190,13 @@ function launch(runId, { correcao, ...task }) {
     .then((end) => runs.set(runId, { ...end, ...where, ...(end.state === 'failed' ? { correcao } : {}) }));
 }
 
-const SAY_IT_FIRST = 'Your next output is text to her, before any other tool call except the start of another range: write mensagemParaEla, with the shots and the runs added up over the ranges you started together, keeping the instrument and what it spends. Until she has it in the conversation, the studio refuses to poll the run or to spawn the Pesquisador de arquivo; a prompt you give an agent never reaches her.';
+const tellHer = (agyReady) => `Start the other ranges you run together, ${agyReady ? 'leave a wait running in the background' : 'spawn the Pesquisador de arquivo in the background (run_in_background true) on each work folder'}, and end your turn at once with mensagemParaEla, as its whole text: the shots and the runs added up over the ranges you started together, with the instrument and what it spends. Only the text that ends your turn surely reaches her; what you write between tool calls, or in the prompt of an agent, may not. You are called back when the ${agyReady ? 'wait' : 'agent'} ends.`;
 
 const AGY_SEARCHES = 'no Antigravity, com a sua conta de lá: não gasta dólares nem a sua janela de uso do Claude.';
 const CLAUDE_SEARCHES = 'no próprio Claude, porque o Antigravity não pôde fazer esta busca: não gasta dólares, mas gasta a sua janela de uso do Claude.';
 
 const announcement = ({ shots }, agyReady) => ({
-  nextStep: SAY_IT_FIRST,
+  nextStep: tellHer(agyReady),
   mensagemParaEla: `Comecei a procurar as imagens de arquivo de ${shots.length} cena${shots.length === 1 ? '' : 's'}, em 1 busca. Quem procura é o Pesquisador de arquivo, ${agyReady ? AGY_SEARCHES : CLAUDE_SEARCHES}`,
 });
 

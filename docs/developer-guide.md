@@ -22,7 +22,7 @@ flowchart TB
       A["agents/ — personas and Críticos"]
       C["scripts/estudio.mjs — deterministic CLI"]
       R["template/ — Remotion template"]
-      H["hooks/ — session-start computer check, and the guard that she is told before an archive search is awaited"]
+      H["hooks/ — session-start computer check, and the guard that she is told of an archive search while it runs"]
       V["mcp/ — local services server, the only holder of service keys"]
     end
   end
