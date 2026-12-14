@@ -2,11 +2,15 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import * as licencas from '../plugin/estudio/scripts/lib/licencas.mjs';
 import {
   canalAprovado, cleanup, gravadoAprovado, projetoDir, run,
 } from './support/narrado.mjs';
 
 after(cleanup);
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const PROJETO = 'Minutos Finais';
 const VIDEO = 'Pompeia';
@@ -39,7 +43,7 @@ const pedidoDeFoto = (changes = {}) => ({
     arquivo: 'https://upload.wikimedia.org/wikipedia/commons/a/a1/Vesuvius_from_Pompeii.jpg',
   },
   licenca: 'CC-BY-SA-4.0',
-  urlDaLicenca: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  urlDaLicenca: 'https://commons.wikimedia.org/wiki/File:Vesuvius_from_Pompeii.jpg#Licensing',
   textoDaLicenca: '{"LicenseShortName":"CC BY-SA 4.0","AttributionRequired":"true"}',
   credito: 'Maria Souza / Wikimedia Commons / CC BY-SA 4.0',
   usoComercial: true,
@@ -122,8 +126,229 @@ test('registrar-licenca refuses an asset whose licence only lets it be linked fr
 
 test('a licence that merely contains the letters nc inside a word is not taken for NonCommercial', () => {
   const dir = projetoComFoto();
-  const out = registrar(dir, pedidoDeFoto({ licenca: 'Licença Francesa Aberta 2.0' })).out;
+  const out = registrar(dir, pedidoDeFoto({ licenca: 'Licence-Ouverte-2.0' })).out;
   assert.equal(out.recorded, true, JSON.stringify(out));
+});
+
+test('registrar-licenca refuses a licence outside licencasPermitidas, names the field and records nothing', () => {
+  const dir = projetoComFoto();
+  const { code, out } = registrar(dir, pedidoDeFoto({ licenca: 'Licença própria da galeria' }));
+  assert.equal(code, 0);
+  assert.equal(out.recorded, false);
+  assert.equal(out.reason, 'licence-not-allowed');
+  assert.equal(out.campo, 'licenca');
+  assert.equal(out.licenca, 'Licença própria da galeria');
+  assert.ok(out.permitidas.includes('CC-BY-SA-4.0'));
+  assert.ok(out.message.includes('licenca'));
+  assert.equal(temRegistro(dir), false);
+});
+
+test('a licence outside licencasPermitidas is refused for a source outside the catalogue too', () => {
+  const dir = projetoComFoto();
+  const out = registrar(dir, pedidoDeFoto({ fonte: 'outra', licenca: 'Licença própria da galeria' })).out;
+  assert.equal(out.reason, 'licence-not-allowed');
+  assert.equal(temRegistro(dir), false);
+});
+
+test('the licence list is closed: the same licence written another way is not on it', () => {
+  const dir = projetoComFoto();
+  const out = registrar(dir, pedidoDeFoto({ licenca: 'cc by-sa 4.0' })).out;
+  assert.equal(out.reason, 'licence-not-allowed');
+  assert.equal(temRegistro(dir), false);
+});
+
+for (const [campo, changes, url] of [
+  ['urls.pagina', { urls: { pagina: 'https://galeria.example/vesuvio', arquivo: null } }, 'https://galeria.example/vesuvio'],
+  ['urls.arquivo', { urls: { pagina: 'https://commons.wikimedia.org/wiki/File:Vesuvius.jpg', arquivo: 'https://cdn.galeria.example/vesuvio.jpg' } }, 'https://cdn.galeria.example/vesuvio.jpg'],
+  ['urlDaLicenca', { urlDaLicenca: 'https://creativecommons.org/licenses/by-sa/4.0/' }, 'https://creativecommons.org/licenses/by-sa/4.0/'],
+]) {
+  test(`registrar-licenca refuses ${campo} on a host the named source does not hold, names the field and records nothing`, () => {
+    const dir = projetoComFoto();
+    const { code, out } = registrar(dir, pedidoDeFoto(changes));
+    assert.equal(code, 0);
+    assert.equal(out.recorded, false);
+    assert.equal(out.reason, 'url-outside-source');
+    assert.equal(out.campo, campo);
+    assert.equal(out.fonte, 'wikimedia-commons');
+    assert.equal(out.url, url);
+    assert.deepEqual(out.hosts, ['commons.wikimedia.org', 'upload.wikimedia.org']);
+    assert.ok(out.message.includes(campo));
+    assert.equal(temRegistro(dir), false);
+  });
+}
+
+test('a host that only looks like a host of the source is refused', () => {
+  const dir = projetoComFoto();
+  for (const pagina of [
+    'https://commons.wikimedia.org.galeria.example/wiki/File:Vesuvius.jpg',
+    'https://commons.wikimedia.org@galeria.example/wiki/File:Vesuvius.jpg',
+    'https://notcommons.wikimedia.org/wiki/File:Vesuvius.jpg',
+    'https://galeria.example/commons.wikimedia.org/wiki/File:Vesuvius.jpg',
+  ]) {
+    const out = registrar(dir, pedidoDeFoto({ urls: { pagina, arquivo: null } })).out;
+    assert.equal(out.reason, 'url-outside-source', pagina);
+  }
+  assert.equal(temRegistro(dir), false);
+});
+
+test('a host of the source is accepted whatever its capitals and port', () => {
+  const dir = projetoComFoto();
+  const out = registrar(dir, pedidoDeFoto({ urls: { pagina: 'https://Commons.Wikimedia.org:443/wiki/File:Vesuvius.jpg', arquivo: null } })).out;
+  assert.equal(out.recorded, true, JSON.stringify(out));
+});
+
+const pedidoDoArquivoDaInternet = (urls, changes = {}) => pedidoDeFoto({
+  fonte: 'internet-archive', urls, licenca: 'Public-Domain', urlDaLicenca: null, textoDaLicenca: 'No known copyright restrictions', ...changes,
+});
+
+test('a wildcard host of the source accepts its subdomains and the listed host, and nothing that merely ends alike', () => {
+  const aceitos = [
+    { pagina: 'https://archive.org/details/vesuvio', arquivo: 'https://ia800501.us.archive.org/12/items/vesuvio/vesuvio.jpg' },
+    { pagina: 'https://archive.org/details/vesuvio', arquivo: 'https://dn790002.ca.archive.org/0/items/vesuvio/vesuvio.jpg' },
+  ];
+  for (const urls of aceitos) {
+    const dir = projetoComFoto();
+    const out = registrar(dir, pedidoDoArquivoDaInternet(urls)).out;
+    assert.equal(out.recorded, true, JSON.stringify(out));
+  }
+  for (const arquivo of ['https://evilarchive.org/vesuvio.jpg', 'https://archive.org.galeria.example/vesuvio.jpg', 'https://galeria.example/x.archive.org/vesuvio.jpg']) {
+    const dir = projetoComFoto();
+    const out = registrar(dir, pedidoDoArquivoDaInternet({ pagina: 'https://archive.org/details/vesuvio', arquivo })).out;
+    assert.equal(out.reason, 'url-outside-source', arquivo);
+    assert.equal(out.campo, 'urls.arquivo');
+    assert.equal(temRegistro(dir), false);
+  }
+});
+
+test('a source outside the catalogue accepts any host', () => {
+  const dir = projetoComFoto();
+  const out = registrar(dir, pedidoDeFoto({
+    fonte: 'outra',
+    urls: { pagina: 'https://museu.example/acervo/vesuvio', arquivo: 'https://cdn.museu.example/vesuvio.jpg' },
+    urlDaLicenca: 'https://creativecommons.org/licenses/by-sa/4.0/',
+  })).out;
+  assert.equal(out.recorded, true, JSON.stringify(out));
+});
+
+test('a source with no licence address passes the check on its addresses alone', () => {
+  const dir = projetoComVideos([VIDEO, OUTRO_VIDEO]);
+  ativo(dir, `videos/${VIDEO}/ativos/apollo.jpg`, 'apollo');
+  const out = registrar(dir, pedidoDaNasa()).out;
+  assert.equal(out.recorded, true, JSON.stringify(out));
+});
+
+const registroAntigo = (dir, pedido) => {
+  const { somenteHotlink, colocacoes, ...fatos } = pedido;
+  const entrada = {
+    id: 'L001', hash: SHA_VESUVIO, ...fatos, colocacoes, registradoEm: '2026-11-01T10:00:00.000Z',
+  };
+  fs.writeFileSync(path.join(projetoDir(dir, PROJETO), 'licencas.json'), `${JSON.stringify({ schemaVersion: 1, entradas: [entrada] }, null, 2)}\n`);
+};
+
+const pedidoAntigo = () => pedidoDeFoto({
+  licenca: 'Licença própria da galeria',
+  urls: { pagina: 'https://galeria.example/vesuvio', arquivo: null },
+  urlDaLicenca: 'https://creativecommons.org/licenses/by-sa/4.0/',
+});
+
+test('a Registro with an entry the rules would now refuse still opens and still produces its credits block', () => {
+  const dir = projetoComFoto();
+  registroAntigo(dir, pedidoAntigo());
+  assert.deepEqual(run('estado', dir).out.errors, []);
+  const out = run('bloco-de-creditos', dir, PROJETO, VIDEO).out;
+  assert.equal(out.generated, true);
+  assert.equal(out.entradas, 1);
+  assert.deepEqual(out.linhas, ['Maria Souza / Wikimedia Commons / CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ (modificado)']);
+});
+
+test('an entry recorded before the rules can still be given a new placement, and a new file with the same facts is refused', () => {
+  const dir = projetoComVideos([VIDEO, OUTRO_VIDEO]);
+  ativo(dir, `videos/${VIDEO}/ativos/vesuvio.jpg`, 'vesuvio');
+  ativo(dir, `videos/${VIDEO}/ativos/forum.jpg`, 'forum');
+  registroAntigo(dir, pedidoAntigo());
+
+  const colocada = registrar(dir, { ...pedidoAntigo(), colocacoes: [{ video: OUTRO_VIDEO, onde: 'abertura' }] }).out;
+  assert.equal(colocada.recorded, true, JSON.stringify(colocada));
+  assert.equal(colocada.updated, true);
+  assert.equal(registroDe(dir).entradas[0].licenca, 'Licença própria da galeria');
+
+  const nova = registrar(dir, { ...pedidoAntigo(), arquivo: `videos/${VIDEO}/ativos/forum.jpg` }).out;
+  assert.equal(nova.recorded, false);
+  assert.equal(nova.reason, 'licence-not-allowed');
+  assert.equal(registroDe(dir).entradas.length, 1);
+});
+
+test('importar-musica applies the same two checks and copies nothing when one refuses', () => {
+  const dir = projetoComVideos();
+  const origem = baixada(dir, 'Tema.mp3', 'faixa tensa');
+  const licenca = importar(dir, pedidoDeImportacao(origem, { licenca: 'Licença própria da galeria' })).out;
+  assert.equal(licenca.imported, false);
+  assert.equal(licenca.reason, 'licence-not-allowed');
+  const url = importar(dir, pedidoDeImportacao(origem, { fonte: 'pixabay', urls: { pagina: 'https://musica.example/faixa', arquivo: null }, licenca: 'Pixabay', urlDaLicenca: null })).out;
+  assert.equal(url.imported, false);
+  assert.equal(url.reason, 'url-outside-source');
+  assert.equal(url.campo, 'urls.pagina');
+  assert.deepEqual(pastaDeMusica(dir), []);
+  assert.equal(temRegistro(dir), false);
+});
+
+test('every licence the fixtures of the shipped tests record is on the list of the catalogue', () => {
+  const catalogo = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'fontes-de-midia.json'), 'utf8'));
+  for (const licenca of ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'NASA-media-usage', 'Licence-Ouverte-2.0']) {
+    assert.ok(catalogo.licencasPermitidas.includes(licenca), licenca);
+  }
+  assert.equal(new Set(catalogo.licencasPermitidas).size, catalogo.licencasPermitidas.length);
+});
+
+const entradaDaLista = (changes = {}) => ({
+  arquivo: 'vesuvio.jpg',
+  tipo: 'imagem',
+  fonte: 'wikimedia-commons',
+  urls: {
+    pagina: 'https://commons.wikimedia.org/wiki/File:Vesuvius_from_Pompeii.jpg',
+    arquivo: 'https://upload.wikimedia.org/wikipedia/commons/a/a1/Vesuvius_from_Pompeii.jpg',
+  },
+  autor: 'Maria Souza',
+  licenca: 'CC-BY-SA-4.0',
+  urlDaLicenca: null,
+  textoDaLicenca: 'CC BY-SA 4.0',
+  credito: 'Maria Souza / Wikimedia Commons / CC BY-SA 4.0',
+  usoComercial: true,
+  somenteHotlink: false,
+  modificado: false,
+  ...changes,
+});
+
+test('the licence module answers per entry whether it can be recorded, with the refusals registrar-licenca gives', () => {
+  assert.equal(licencas.recordabilityRefusal(entradaDaLista()), null);
+  assert.equal(licencas.recordabilityRefusal(entradaDaLista({ fonte: 'outra', urls: { pagina: 'https://museu.example/acervo/vesuvio', arquivo: null } })), null);
+  assert.equal(licencas.recordabilityRefusal(entradaDaLista({ licenca: 'Licença própria da galeria' })).reason, 'licence-not-allowed');
+  assert.deepEqual(
+    licencas.recordabilityRefusal(entradaDaLista({ urls: { pagina: 'https://galeria.example/vesuvio', arquivo: null } })),
+    {
+      reason: 'url-outside-source',
+      campo: 'urls.pagina',
+      fonte: 'wikimedia-commons',
+      url: 'https://galeria.example/vesuvio',
+      hosts: ['commons.wikimedia.org', 'upload.wikimedia.org'],
+      message: 'urls.pagina is on galeria.example, which is not a host of the source wikimedia-commons (commons.wikimedia.org, upload.wikimedia.org)',
+    },
+  );
+  assert.equal(licencas.recordabilityRefusal(entradaDaLista({ usoComercial: false })).reason, 'non-commercial-licence');
+  assert.equal(licencas.recordabilityRefusal(entradaDaLista({ somenteHotlink: true })).reason, 'hotlink-only-licence');
+  assert.equal(licencas.recordabilityRefusal(entradaDaLista({ credito: '' })).reason, 'invalid-request');
+});
+
+test('the novo-video skill lists the two refusals of a new entry and what to do about each', () => {
+  const skill = fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'skills', 'novo-video', 'SKILL.md'), 'utf8').replaceAll('\r\n', '\n');
+  const tabela = skill.split('### Free-licence media, the Registro de licenças and the music folder\n')[1]?.split('\n### ')[0] ?? '';
+  const linhas = tabela.split('\n').filter((linha) => linha.startsWith('|'));
+  const licenca = linhas.find((linha) => linha.includes('reason: "licence-not-allowed"'));
+  const url = linhas.find((linha) => linha.includes('reason: "url-outside-source"'));
+  assert.ok(licenca, 'a row for licence-not-allowed');
+  assert.ok(url, 'a row for url-outside-source');
+  assert.ok(licenca.includes('licencasPermitidas') && licenca.includes('permitidas'), licenca);
+  assert.ok(url.includes('campo') && url.includes('hosts'), url);
 });
 
 const semCampo = (campo) => {
@@ -245,7 +470,7 @@ const pedidoDaNasa = (changes = {}) => ({
   arquivo: `videos/${VIDEO}/ativos/apollo.jpg`,
   tipo: 'imagem',
   fonte: 'nasa',
-  urls: { pagina: 'https://images.nasa.gov/details/as11-40-5874', arquivo: 'https://images-assets.nasa.gov/image/as11-40-5874/as11-40-5874~orig.jpg' },
+  urls: { pagina: 'https://images-api.nasa.gov/asset/as11-40-5874', arquivo: 'https://images-assets.nasa.gov/image/as11-40-5874/as11-40-5874~orig.jpg' },
   licenca: 'NASA-media-usage',
   urlDaLicenca: null,
   textoDaLicenca: 'NASA content is generally not copyrighted. NASA should be acknowledged as the source.',
@@ -283,13 +508,13 @@ test('bloco-de-creditos lists the credit line of every asset a Vídeo uses, musi
     entradas: 3,
     linhas: [
       'Kevin MacLeod / Incompetech https://creativecommons.org/licenses/by/4.0/',
-      'Maria Souza / Wikimedia Commons / CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ (modificado)',
+      'Maria Souza / Wikimedia Commons / CC BY-SA 4.0 https://commons.wikimedia.org/wiki/File:Vesuvius_from_Pompeii.jpg#Licensing (modificado)',
       'NASA/JPL-Caltech',
     ],
     bloco: [
       'Créditos',
       '- Kevin MacLeod / Incompetech https://creativecommons.org/licenses/by/4.0/',
-      '- Maria Souza / Wikimedia Commons / CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ (modificado)',
+      '- Maria Souza / Wikimedia Commons / CC BY-SA 4.0 https://commons.wikimedia.org/wiki/File:Vesuvius_from_Pompeii.jpg#Licensing (modificado)',
       '- NASA/JPL-Caltech',
     ].join('\n'),
   });

@@ -72,6 +72,48 @@ function licenceRefusal(request) {
   return null;
 }
 
+function allowedLicenceRefusal({ licenca }) {
+  const permitidas = MEDIA_CATALOGUE.licencasPermitidas;
+  if (permitidas.includes(licenca)) return null;
+  return {
+    reason: 'licence-not-allowed',
+    campo: 'licenca',
+    licenca,
+    permitidas: [...permitidas],
+    message: `licenca "${licenca}" is not one of licencasPermitidas of fontes-de-midia.json, so the asset cannot be recorded`,
+  };
+}
+
+const hostMatches = (host, pattern) => (pattern.startsWith('*.') ? host.endsWith(pattern.slice(1)) : host === pattern);
+
+function sourceUrlRefusal({ fonte, urls, urlDaLicenca }) {
+  const hosts = MEDIA_CATALOGUE.fontes.find((source) => source.id === fonte)?.hosts;
+  if (!hosts) return null;
+  const addresses = [['urls.pagina', urls.pagina], ['urls.arquivo', urls.arquivo], ['urlDaLicenca', urlDaLicenca]];
+  for (const [campo, url] of addresses) {
+    if (url == null) continue;
+    const { hostname } = new URL(url);
+    if (hosts.some((pattern) => hostMatches(hostname, pattern.toLowerCase()))) continue;
+    return {
+      reason: 'url-outside-source',
+      campo,
+      fonte,
+      url,
+      hosts,
+      message: `${campo} is on ${hostname}, which is not a host of the source ${fonte} (${hosts.join(', ')})`,
+    };
+  }
+  return null;
+}
+
+const newEntryRefusal = (request) => allowedLicenceRefusal(request) ?? sourceUrlRefusal(request);
+
+export function recordabilityRefusal(entry) {
+  const message = shapeProblem(entry);
+  if (message) return { reason: 'invalid-request', message };
+  return licenceRefusal(entry) ?? newEntryRefusal(entry);
+}
+
 export function parseEntryRequest(requestText, decidedByCommand = {}) {
   const { value, problem } = parseJsonObject(requestText, ENTRY_FIELDS.join(', '));
   const invalid = (message) => ({ refusal: { reason: 'invalid-request', message } });
@@ -156,6 +198,8 @@ export function recordAsset(context, request, hash) {
   if (refusal) return { refusal };
   const existing = entradas.find((entry) => entry.hash === hash);
   if (!existing) {
+    const newRefusal = newEntryRefusal(request);
+    if (newRefusal) return { refusal: newRefusal };
     const entry = {
       id: nextId(entradas),
       hash,

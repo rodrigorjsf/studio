@@ -226,6 +226,11 @@ function checkMediaSources(dir, pluginName, errors) {
     if (!Array.isArray(source.hosts) || source.hosts.length === 0) errors.push(`${where}: source ${source.id} lists no host`);
     for (const host of source.hosts ?? []) reached.set(String(host).toLowerCase(), source.id);
   }
+  const licences = catalogue.licencasPermitidas;
+  const listedLicences = Array.isArray(licences) && licences.length > 0 && licences.every((licence) => typeof licence === 'string' && licence.trim() !== '' && !/[\r\n]/.test(licence));
+  if (!listedLicences || new Set(licences).size !== licences.length) {
+    errors.push(`${where}: licencasPermitidas must list the allowed licences, each in one line, none twice`);
+  }
   for (const [need, order] of Object.entries(catalogue.busca ?? {})) {
     for (const id of order) if (!ids.has(id)) errors.push(`${where}: busca ${need} names ${id}, which is not a source`);
   }

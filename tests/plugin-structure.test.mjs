@@ -938,6 +938,7 @@ const mediaSourcesFixture = ({ catalogue, hosts }) => fixture({
 const demoCatalogue = (changes = {}) => ({
   schemaVersion: 1,
   fontes: [{ id: 'demo', nome: 'Demo', hosts: ['api.demo.example', '*.cdn.demo.example'] }],
+  licencasPermitidas: ['CC0-1.0', 'CC-BY-4.0'],
   busca: { 'b-roll': ['demo'] },
   musica: { busca: 'https://music.demo.example/search/{termo}/', humores: { tenso: 'tense' } },
   ...changes,
@@ -976,6 +977,21 @@ test('a search order that names a source the list does not hold, a source withou
   assertRejected(mediaSourcesFixture({ catalogue: demoCatalogue({ fontes: [{ id: 'demo', nome: 'Demo', hosts: [] }] }), hosts }), 'source demo lists no host');
   const twice = demoCatalogue({ fontes: [{ id: 'demo', hosts: ['api.demo.example'] }, { id: 'demo', hosts: ['api.demo.example'] }] });
   assertRejected(mediaSourcesFixture({ catalogue: twice, hosts }), 'every source needs an id of its own');
+});
+
+test('a media catalogue without a list of allowed licences, with an empty one, a blank licence or a repeated licence is rejected', () => {
+  const hosts = ['api.demo.example', '*.cdn.demo.example', 'music.demo.example'];
+  const { licencasPermitidas: _kept, ...semLista } = demoCatalogue();
+  const message = 'fontes-de-midia.json: licencasPermitidas must list the allowed licences, each in one line, none twice';
+  assertRejected(mediaSourcesFixture({ catalogue: semLista, hosts }), message);
+  assertRejected(mediaSourcesFixture({ catalogue: demoCatalogue({ licencasPermitidas: [] }), hosts }), message);
+  assertRejected(mediaSourcesFixture({ catalogue: demoCatalogue({ licencasPermitidas: ['CC0-1.0', ' '] }), hosts }), message);
+  assertRejected(mediaSourcesFixture({ catalogue: demoCatalogue({ licencasPermitidas: ['CC0-1.0', 'CC0-1.0'] }), hosts }), message);
+});
+
+test('the shipped media catalogue lists its allowed licences', () => {
+  assert.ok(Array.isArray(shippedMediaSources.licencasPermitidas));
+  assert.ok(shippedMediaSources.licencasPermitidas.length > 0);
 });
 
 test('an ffmpeg encode that sets -crf with a single dash is not a Remotion render and passes', () => {
