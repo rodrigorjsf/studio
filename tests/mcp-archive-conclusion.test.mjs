@@ -5,7 +5,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { callTool, openSession as openAnySession, startProvider } from './support/mcp-session.mjs';
 import {
-  DOSSIE, KIT, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, searchesAsked, untilSettled,
+  DOSSIE, KIT, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, untilSettled,
 } from './support/archive-search.mjs';
 import { standInAgy, withoutAgy } from './support/fake-review.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
@@ -98,7 +98,7 @@ async function finishedAgyRun({ lista = LISTA, copies = { 'cena-4.jpg': files.ph
   const started = resultOf(await callTool(server, 'start_archive_search', startArguments(video)));
   assert.equal(started.instrumento, 'agy');
   assert.equal((await untilSettled({ poll: pollOf(server) }, started.runId)).status, 'finished');
-  const [asked] = searchesAsked(agy);
+  const [asked] = agy.tasks();
   return {
     agy, server, video, runId: started.runId, workFolder: asked.folder,
   };
@@ -133,7 +133,9 @@ test('concluding a finished agy run whose Lista passes moves the files into ativ
   assert.deepEqual(bytesOf(path.join(run.video, 'ativos', 'cena-4.jpg')), bytesOf(files.photo));
   assert.deepEqual(bytesOf(path.join(run.video, 'ativos', 'cena-5.mp4')), bytesOf(files.clip));
   assert.equal(fs.existsSync(run.workFolder), false, 'the run folder is deleted');
-  assert.deepEqual(fs.readdirSync(run.video), ['ativos']);
+  assert.deepEqual(fs.readdirSync(run.video).sort(), ['ativos', 'construcao']);
+  assert.equal(answer.listaFile, path.join(run.video, 'construcao', 'lista-de-arquivo-4-5.json'));
+  assert.deepEqual(JSON.parse(fs.readFileSync(answer.listaFile, 'utf8')), { lista: answer.lista });
 });
 
 test('concluding the work folder of a Claude fallback, with its Lista and files written by hand, does the same', needsFfmpeg, async () => {
@@ -236,7 +238,7 @@ test('a refused agy run is corrected by a new run in the same folder, which gets
   assert.equal((await untilSettled({ poll: pollOf(run.server) }, corrected.runId)).status, 'finished');
 
   assert.notEqual(corrected.runId, run.runId);
-  const asked = searchesAsked(run.agy)[1];
+  const asked = run.agy.tasks()[1];
   assert.equal(asked.folder, run.workFolder);
   assert.ok(asked.files.includes('cena-4.jpg'), 'the good file is still there');
   const { correcao } = JSON.parse(fs.readFileSync(path.join(run.workFolder, 'inputs.json'), 'utf8'));
@@ -319,6 +321,17 @@ test('shots that became cards are answered nenhum and need no file: a Lista of f
   assert.deepEqual(fs.readdirSync(path.join(run.video, 'ativos')), ['cena-4.jpg']);
 });
 
+test('a Lista that cannot be written into the Vídeo leaves no file in ativos and keeps the run folder', needsFfmpeg, async () => {
+  const run = await finishedAgyRun();
+  fs.writeFileSync(path.join(run.video, 'construcao'), 'a file where the folder goes');
+
+  const result = await concludeRun(run);
+
+  assert.equal(result.structuredContent.reason, 'unwritable');
+  assert.deepEqual(fs.readdirSync(path.join(run.video, 'ativos')), []);
+  assert.equal(fs.existsSync(path.join(run.workFolder, 'cena-4.jpg')), true);
+});
+
 test('a name already taken in ativos is kept: the new file gets a numbered name and the Lista points at it', needsFfmpeg, async () => {
   const run = await finishedAgyRun();
   fs.mkdirSync(path.join(run.video, 'ativos'));
@@ -363,7 +376,7 @@ test('with no ffmpeg on the computer concluding is refused as no-ffmpeg and move
   const video = videoFolder();
   const started = resultOf(await callTool(server, 'start_archive_search', startArguments(video)));
   await untilSettled({ poll: pollOf(server) }, started.runId);
-  const [asked] = searchesAsked(agy);
+  const [asked] = agy.tasks();
 
   const result = await concludeRun({ server, video, runId: started.runId });
 
@@ -396,8 +409,8 @@ test('concluding the work folder of a run that is still running is refused the s
     const { server } = await openSession(agy.environment);
     const video = videoFolder();
     const started = resultOf(await callTool(server, 'start_archive_search', startArguments(video)));
-    for (let attempt = 0; attempt < 200 && searchesAsked(agy).length < 1; attempt += 1) await sleep(25);
-    const [asked] = searchesAsked(agy);
+    for (let attempt = 0; attempt < 200 && agy.tasks().length < 1; attempt += 1) await sleep(25);
+    const [asked] = agy.tasks();
 
     const result = await concludeFolder({ server, video, workFolder: asked.folder });
 

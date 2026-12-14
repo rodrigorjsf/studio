@@ -85,8 +85,11 @@ else if (behaviour.review === 'fails') {
 `);
   fs.chmodSync(program, 0o755);
   const calls = () => readLogLines(log);
+  const tasks = () => calls().filter((call) => call.args[0] === '-p');
   const release = () => fs.writeFileSync(releaseFile, '');
-  return { environment: { PATH: folder }, calls, release };
+  return {
+    environment: { PATH: folder }, calls, tasks, release,
+  };
 }
 
 export const REVIEW_MODEL = 'gemini-3.8-flash';

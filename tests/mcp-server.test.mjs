@@ -181,7 +181,7 @@ test('a client asking for a protocol version the server does not know is answere
   assert.equal(answer.result.protocolVersion, '2025-11-25');
 });
 
-test('the tool list holds the key test, the narration, the image, the thumbnails, the video review and the archive search start and poll, the key test taking the four services and the narration those four and the free voice', async () => {
+test('the tool list holds the key test, the narration, the image, the thumbnails, the video review and the archive search start, poll and conclude, the key test taking the four services and the narration those four and the free voice', async () => {
   const { server } = await openSession({});
 
   const { result } = await server.request('tools/list', {});

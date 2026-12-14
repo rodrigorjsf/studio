@@ -6,8 +6,9 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { callTool, openSession as openAnySession, pluginRoot } from './support/mcp-session.mjs';
 import { AGY_MODEL, standInAgy, withoutAgy } from './support/fake-review.mjs';
 import {
-  DOSSIE, KIT, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, searchesAsked, untilSettled,
+  DOSSIE, KIT, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, untilSettled,
 } from './support/archive-search.mjs';
+import { shipped } from './support/shipped.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 
 const SERVER_TEMPORARY_FOLDER = newTemporaryFolder('estudio-search-tmp-');
@@ -16,7 +17,7 @@ const LISTA = [PHOTO_ENTRY, NO_SOURCE_ENTRY];
 
 const openSession = (environment) => openAnySession({ ...withoutAgy(), TMPDIR: SERVER_TEMPORARY_FOLDER, ...environment });
 
-const personaText = () => fs.readFileSync(path.join(pluginRoot, 'agents', 'pesquisador-de-arquivo.md'), 'utf8').replace(/\r\n/g, '\n');
+const personaText = () => shipped('plugin', 'estudio', 'agents', 'pesquisador-de-arquivo.md');
 const personaBody = () => personaText().replace(/^---\n[\s\S]*?\n---\n/, '').trim();
 
 function startArguments(overrides = {}) {
@@ -69,7 +70,7 @@ test('agy receives the persona file\'s body followed by the run\'s inputs, in a 
   const { answer, args, poll } = await startSearch(agy);
   await untilSettled({ poll }, answer.runId);
 
-  const [asked] = searchesAsked(agy);
+  const [asked] = agy.tasks();
   const prompt = argumentOf(asked, '-p');
   assert.ok(prompt.startsWith(personaBody()), 'the prompt opens with the persona body');
   for (const text of [KIT, DOSSIE, ...SHOTS.map((shot) => shot.narracao), ...SHOTS.map((shot) => shot.busca)]) {
@@ -95,7 +96,7 @@ test('the inputs carry the media catalogue: its sources with their hosts, its se
   const { answer, poll } = await startSearch(agy);
   await untilSettled({ poll }, answer.runId);
 
-  const [asked] = searchesAsked(agy);
+  const [asked] = agy.tasks();
   const inputs = JSON.parse(fs.readFileSync(path.join(asked.folder, 'inputs.json'), 'utf8'));
   assert.deepEqual(inputs.catalogo.licencasPermitidas, catalogue.licencasPermitidas);
   assert.deepEqual(inputs.catalogo.busca, catalogue.busca);
@@ -108,7 +109,7 @@ test('agy is asked for the Lista in the CLI\'s default mode, with the Gemini mod
   const { answer, poll } = await startSearch(agy);
   await untilSettled({ poll }, answer.runId);
 
-  const [asked] = searchesAsked(agy);
+  const [asked] = agy.tasks();
   assert.equal(asked.args.includes('--mode'), false);
   assert.equal(asked.args.includes('--print-timeout'), false);
   assert.equal(argumentOf(asked, '--model'), AGY_MODEL);
@@ -140,7 +141,7 @@ test('the search runs on while the review\'s time limit has long passed, and fin
 });
 
 for (const [label, agy, reason] of [
-  ['an agy that is not installed', { environment: withoutAgy(), calls: () => [] }, 'absent'],
+  ['an agy that is not installed', { environment: withoutAgy(), tasks: () => [] }, 'absent'],
   ['an agy that is not signed in', standInAgy({ signedIn: false }), 'not-signed-in'],
   ['an agy whose plan has no Gemini model', standInAgy({ model: 'claude-opus-5-5-high' }), 'no-gemini-model'],
 ]) {
@@ -162,7 +163,7 @@ for (const [label, agy, reason] of [
     assert.deepEqual(inputs.shots, SHOTS);
     assert.equal(inputs.kit, KIT);
     assert.equal(inputs.dossie, DOSSIE);
-    assert.equal(searchesAsked(agy).length, 0);
+    assert.equal(agy.tasks().length, 0);
   });
 }
 
@@ -180,7 +181,7 @@ test('the persona file describes every field of a Lista entry that agy is asked 
   const agy = standInAgy({ opinion: { lista: LISTA } });
   const { answer, poll } = await startSearch(agy);
   await untilSettled({ poll }, answer.runId);
-  const [asked] = searchesAsked(agy);
+  const [asked] = agy.tasks();
   const entryFields = Object.keys(JSON.parse(argumentOf(asked, '--json-schema')).properties.lista.items.properties);
 
   const persona = personaText();
@@ -196,7 +197,7 @@ test('what agy writes into its work folder is still there when the run has finis
   const finished = await untilSettled({ poll }, answer.runId);
 
   assert.equal(finished.status, 'finished');
-  const [asked] = searchesAsked(agy);
+  const [asked] = agy.tasks();
   assert.equal(fs.readFileSync(path.join(asked.folder, 'cena-4.jpg'), 'utf8'), 'pretend jpeg bytes');
   assert.ok(fs.existsSync(path.join(asked.folder, 'inputs.json')));
 });
@@ -241,11 +242,11 @@ test('a range agy failed on is started again with afterAgyFailed, which skips a 
   assert.equal(again.reason, 'agy-failed');
   assert.match(again.tellHer, /Claude usage window/);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(again.folder, 'inputs.json'), 'utf8')).shots, SHOTS);
-  assert.equal(searchesAsked(agy).length, 1);
+  assert.equal(agy.tasks().length, 1);
 });
 
 for (const [label, behaviour, expectedMessage] of [
-  ['without any structured answer', { review: 'no-output', deniedActions: [{ display_name: 'Bash' }] }, /answered without a structured answer the studio can read \(it was refused the tools Bash\)/],
+  ['without any structured answer', { review: 'no-output', deniedActions: [{ display_name: 'Bash' }, { action: 'write_file' }] }, /answered without a structured answer the studio can read \(it was refused the tools Bash, write_file\)/],
   ['with a structured answer that is not a Lista', { opinion: { found: 'a harbour' } }, /answered without a Lista de arquivo the studio can read/],
 ]) {
   test(`poll answers failed as unreadable when agy answers ${label}`, async () => {
@@ -283,7 +284,7 @@ test('a run lives in the memory of its server only: a new session answers unknow
 });
 
 async function untilAsked(agy, count) {
-  for (let attempt = 0; attempt < 200 && searchesAsked(agy).length < count; attempt += 1) await sleep(25);
+  for (let attempt = 0; attempt < 200 && agy.tasks().length < count; attempt += 1) await sleep(25);
 }
 
 test('several runs at once each get their own id and work folder and finish on their own', async () => {
@@ -300,7 +301,7 @@ test('several runs at once each get their own id and work folder and finish on t
 
     assert.equal(new Set(started.map((answer) => answer.runId)).size, 3);
     for (const answer of started) assert.equal((await poll(answer.runId)).status, 'running');
-    assert.equal(new Set(searchesAsked(agy).map((call) => fs.realpathSync(call.folder))).size, 3);
+    assert.equal(new Set(agy.tasks().map((call) => fs.realpathSync(call.folder))).size, 3);
     agy.release();
     for (const answer of started) assert.equal((await untilSettled({ poll }, answer.runId)).status, 'finished');
   } finally {
@@ -322,7 +323,7 @@ test('when the session ends the server stops the runs in flight, so no agy outli
   try {
     const { server } = await startSearch(agy);
     await untilAsked(agy, 1);
-    const [{ pid }] = searchesAsked(agy);
+    const [{ pid }] = agy.tasks();
     assert.equal(isAlive(pid), true);
 
     const stopped = await Promise.race([server.stop().then(() => true), sleep(5000).then(() => false)]);
@@ -344,7 +345,7 @@ test('with agy ready, a range whose inputs are too large for the command line of
   await untilSettled({ poll }, answer.runId);
 
   assert.equal(answer.instrumento, 'agy');
-  const [asked] = searchesAsked(agy);
+  const [asked] = agy.tasks();
   const prompt = argumentOf(asked, '-p');
   assert.ok(prompt.startsWith(personaBody()), 'the prompt opens with the persona body');
   assert.match(prompt, /read the file `inputs\.json` in your work folder/);
@@ -387,7 +388,7 @@ for (const [label, overrides] of INVALID_STARTS) {
     assert.equal(result.isError, true);
     assert.equal(result.structuredContent.ok, false);
     assert.equal(result.structuredContent.reason, 'invalid');
-    assert.equal(searchesAsked(agy).length, 0);
+    assert.equal(agy.tasks().length, 0);
   });
 }
 
