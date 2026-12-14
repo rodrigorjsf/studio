@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { recordabilityRefusal } from '../scripts/lib/licencas.mjs';
-import { SHOT_MEDIA } from './archive-search.mjs';
+import { SHOT_MEDIA } from '../scripts/lib/lista.mjs';
 import { sha256Of } from './file-hash.mjs';
 import { outputWithoutKeys } from './keyless-program.mjs';
 

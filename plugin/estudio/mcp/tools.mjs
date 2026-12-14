@@ -6,9 +6,10 @@ import { SERVICES, testKey } from './services.mjs';
 import { VOICES } from './voices.mjs';
 import { MAC_KEEPS_PIPER } from '../scripts/lib/kit.mjs';
 import { MEDIA_SOURCES } from '../scripts/lib/licencas.mjs';
+import { SHOT_MEDIA } from '../scripts/lib/lista.mjs';
 import { AGY_MODEL } from './antigravity.mjs';
 import { concludeArchiveSearch } from './archive-conclusion.mjs';
-import { SHOT_MEDIA, pollArchiveSearch, startArchiveSearch } from './archive-search.mjs';
+import { pollArchiveSearch, startArchiveSearch } from './archive-search.mjs';
 import { AGY_FAILURES, REVIEW_MODEL, reviewVideo } from './video-review.mjs';
 
 export const structured = (value) => ({

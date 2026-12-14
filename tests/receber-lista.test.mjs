@@ -28,10 +28,10 @@ function videoComPlano() {
   return { ...prepared, plano };
 }
 
-function ativo(video, name) {
+function ativo(video, name, content = `conteúdo de ${name}`) {
   const file = path.join(video, 'ativos', name);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `conteúdo de ${name}`);
+  fs.writeFileSync(file, content);
   return file;
 }
 
@@ -167,6 +167,46 @@ test('a file already recorded gets the placement of its shot and no second entry
   assert.deepEqual(entradas[0].colocacoes, [{ video: VIDEO, onde: 'abertura' }, { video: VIDEO, onde: 'cena 1' }]);
 });
 
+test('the same file chosen again for another shot of the Vídeo is a placement of its first entry, and the shot points at the first path', () => {
+  const prepared = videoComPlano();
+  ativo(prepared.video, 'cena-1.jpg', 'a mesma fotografia');
+  ativo(prepared.video, 'cena-2.jpg', 'a mesma fotografia');
+  assert.equal(receber(prepared, [foundEntry(1)]).out.received, true);
+
+  const { out } = receber(prepared, [foundEntry(2)]);
+
+  assert.deepEqual(out.registradas, [{ cena: 2, id: 'L001', arquivo: `videos/${VIDEO}/ativos/cena-1.jpg`, updated: true }]);
+  assert.deepEqual(out.escritas, [{ cena: 2, ativo: 'ativos/cena-1.jpg', fonte: 'wikimedia-commons', busca: 'vesuvio 1944' }]);
+  const { entradas } = registroOf(prepared.dir);
+  assert.equal(entradas.length, 1);
+  assert.deepEqual(entradas[0].colocacoes, [{ video: VIDEO, onde: 'cena 1' }, { video: VIDEO, onde: 'cena 2' }]);
+  assert.equal(planoOf(prepared.video).cenas[1].ativo, 'ativos/cena-1.jpg');
+});
+
+test('a file already recorded for another Vídeo under another path is refused, because the shot would have no entry of its own path', () => {
+  const prepared = videoComPlano();
+  assert.equal(run('novo-video', prepared.dir, PROJETO, 'Herculano').out.created, true);
+  const herculano = path.join(projetoDir(prepared.dir, PROJETO), 'videos', 'Herculano');
+  ativo(herculano, 'forum.jpg', 'a mesma fotografia');
+  const recorded = run('registrar-licenca', prepared.dir, PROJETO, JSON.stringify({
+    ...EXPECTED_ENTRY,
+    arquivo: 'videos/Herculano/ativos/forum.jpg',
+    somenteHotlink: false,
+    colocacoes: [{ video: 'Herculano', onde: 'abertura' }],
+  })).out;
+  assert.equal(recorded.recorded, true, JSON.stringify(recorded));
+  ativo(prepared.video, 'cena-1.jpg', 'a mesma fotografia');
+  const before = stateOf(prepared);
+
+  const { out } = receber(prepared, [foundEntry(1)]);
+
+  assert.equal(out.received, false);
+  assert.equal(out.reason, 'record-differs');
+  assert.equal(out.campo, 'arquivo');
+  assert.equal(out.cena, 1);
+  assert.deepEqual(stateOf(prepared), before);
+});
+
 const FOUND_CLEAN = () => foundEntry(1);
 
 const REFUSALS = [
@@ -238,7 +278,7 @@ test('receber-lista-de-arquivo refuses a result the Narrado validation rejects a
   const { out } = receber(prepared, [foundEntry(1)]);
 
   assert.equal(out.received, false);
-  assert.equal(out.reason, 'plano-invalid');
+  assert.equal(out.reason, 'not-ready');
   assert.deepEqual(out.problemas, ['cena 9: needs a gatilho {indice, palavra}: every insert starts on a word of the Narração']);
   assert.deepEqual(stateOf(prepared), before);
 });

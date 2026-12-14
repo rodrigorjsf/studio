@@ -229,15 +229,19 @@ export function recordedReport(projeto, { entry, updated }) {
   };
 }
 
+export function recordFile(context, request) {
+  if (!isRegularFileInside(context.dir, request.arquivo)) {
+    return { refusal: { reason: 'asset-not-found', projeto: context.projeto, arquivo: request.arquivo, message: 'arquivo must be a file inside the Projeto folder, written from it' } };
+  }
+  return recordAsset(context, request, sha256Of(path.join(context.dir, ...request.arquivo.split('/'))));
+}
+
 export function registrarLicenca(folder, projetoNome, requestText) {
   const { request, refusal } = parseEntryRequest(requestText);
   if (refusal) return { recorded: false, ...refusal };
   const context = openProjeto(folder, projetoNome);
   if (context.refusal) return { recorded: false, ...context.refusal };
-  if (!isRegularFileInside(context.dir, request.arquivo)) {
-    return { recorded: false, reason: 'asset-not-found', projeto: context.projeto, arquivo: request.arquivo, message: 'arquivo must be a file inside the Projeto folder, written from it' };
-  }
-  const recording = recordAsset(context, request, sha256Of(path.join(context.dir, ...request.arquivo.split('/'))));
+  const recording = recordFile(context, request);
   if (recording.refusal) return { recorded: false, ...recording.refusal };
   saveRegistro(context.dir, recording.entradas);
   return { recorded: true, ...recordedReport(context.projeto, recording) };

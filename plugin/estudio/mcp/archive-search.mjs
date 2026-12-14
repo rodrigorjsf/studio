@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { documentBody } from '../scripts/lib/frontmatter.mjs';
 import { MEDIA_CATALOGUE, MEDIA_SOURCES } from '../scripts/lib/licencas.mjs';
+import { LISTA_STATUSES, SHOT_MEDIA, isLista } from '../scripts/lib/lista.mjs';
 import { isObject, isText } from '../scripts/lib/valores.mjs';
 import {
   FILES_AND_WEB, agyCost, agyReadiness, refusedToolsNote, runAgyTask,
@@ -12,8 +13,6 @@ import { refuseInput, requireVideoFolder } from './outputs.mjs';
 import { isWindows } from './programs.mjs';
 import { Refusal } from './refusal.mjs';
 
-export const SHOT_MEDIA = ['imagem', 'video'];
-const ENTRY_STATUSES = ['encontrado', 'nenhum'];
 const ATTEMPT_RESULTS = ['sem-resultado', 'bloqueada', 'licenca-inadequada'];
 
 const PERSONA_FILE = new URL('../agents/pesquisador-de-arquivo.md', import.meta.url);
@@ -33,7 +32,7 @@ const LISTA_ENTRY_SCHEMA = {
   type: 'object',
   properties: {
     cena: { type: 'integer' },
-    status: { type: 'string', enum: ENTRY_STATUSES },
+    status: { type: 'string', enum: LISTA_STATUSES },
     tipo: { type: 'string', enum: SHOT_MEDIA },
     arquivo: text,
     fonte: text,
@@ -153,9 +152,6 @@ function createWorkFolder(inputs) {
     throw new Refusal('unwritable', 'The studio could not create the work folder of the search in the temporary folder. Check that it is writable and has room.');
   }
 }
-
-export const isLista = (output) => Array.isArray(output.lista)
-  && output.lista.every((entry) => isObject(entry) && Number.isInteger(entry.cena) && ENTRY_STATUSES.includes(entry.status));
 
 function settled(outcome) {
   if (outcome.output === undefined) return { state: 'failed', reason: outcome.reason, message: outcome.message };
