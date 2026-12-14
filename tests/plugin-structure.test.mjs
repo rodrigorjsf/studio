@@ -986,6 +986,27 @@ test('a media source host the host list lacks is rejected', () => {
   );
 });
 
+const PAGE_HOSTS_OF_THE_CATALOGUE = [
+  ['nasa', 'images.nasa.gov'],
+  ['pexels', 'www.pexels.com'],
+  ['the-met', 'www.metmuseum.org'],
+  ['smithsonian', '*.si.edu'],
+];
+
+test('the page host of each source that keeps its asset pages off its API and file hosts is in the catalogue, and the structure check rejects a host list that lacks it', () => {
+  const everyHost = [...shippedMediaSources.fontes.flatMap((source) => source.hosts), new URL(shippedMediaSources.musica.busca).hostname];
+  for (const [id, host] of PAGE_HOSTS_OF_THE_CATALOGUE) {
+    assert.ok(shippedMediaSources.fontes.find((source) => source.id === id).hosts.includes(host), `${id} holds ${host}`);
+    assertRejected(
+      mediaSourcesFixture({ catalogue: shippedMediaSources, hosts: everyHost.filter((listed) => listed !== host) }),
+      `fontes-de-midia.json: ${id} reaches ${host}, which hosts.json lacks`,
+    );
+  }
+  const { code, verdict } = check(mediaSourcesFixture({ catalogue: shippedMediaSources, hosts: everyHost }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
 test('a music search page whose host the host list lacks is rejected', () => {
   assertRejected(
     mediaSourcesFixture({ catalogue: demoCatalogue(), hosts: ['api.demo.example', '*.cdn.demo.example'] }),

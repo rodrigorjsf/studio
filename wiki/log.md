@@ -462,3 +462,6 @@ Updated concepts/plugin-architecture.md, concepts/licence-ledger.md, overview.md
 
 ## [2026-12-14] update | the edicao Construção step runs archive shots on the Pesquisador de arquivo (spec #113, ticket #119)
 Updated concepts/plugin-architecture.md, concepts/canal-dark-production.md, entities/studio-personas.md, overview.md; evidence: plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/skills/novo-video/SKILL.md, plugin/estudio/agents/pesquisador-de-arquivo.md, docs/adr/0014-archive-search-runs-on-agy-without-a-time-limit.md, README.md, tests/edicao-arquivo.test.mjs.
+
+## [2026-12-14] update | the catalogue holds the page hosts of NASA, Pexels, The Met and the Smithsonian (spec #113, ticket #172)
+Updated concepts/plugin-architecture.md, concepts/licence-ledger.md, overview.md; evidence: plugin/estudio/fontes-de-midia.json, plugin/estudio/hosts.json, tests/licencas.test.mjs, tests/plugin-structure.test.mjs, docs/developer-guide.md.
