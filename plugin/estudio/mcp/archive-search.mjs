@@ -190,15 +190,13 @@ function launch(runId, { correcao, ...task }) {
     .then((end) => runs.set(runId, { ...end, ...where, ...(end.state === 'failed' ? { correcao } : {}) }));
 }
 
-const SAY_IT_FIRST = 'Your next output is text to her, before any other tool call except the start of another range: write mensagemParaEla, with the shots and the runs added up over the ranges you started together, keeping the instrument and what it spends.';
-
-const SPAWN_WITH_IT = 'Only then spawn the Pesquisador de arquivo, its prompt opening with the line "Dito a ela: " and that message as you wrote it to her. Without that line it stops and searches nothing.';
+const SAY_IT_FIRST = 'Your next output is text to her, before any other tool call except the start of another range: write mensagemParaEla, with the shots and the runs added up over the ranges you started together, keeping the instrument and what it spends. Until she has it in the conversation, the studio refuses to poll the run or to spawn the Pesquisador de arquivo; a prompt you give an agent never reaches her.';
 
 const AGY_SEARCHES = 'no Antigravity, com a sua conta de lá: não gasta dólares nem a sua janela de uso do Claude.';
 const CLAUDE_SEARCHES = 'no próprio Claude, porque o Antigravity não pôde fazer esta busca: não gasta dólares, mas gasta a sua janela de uso do Claude.';
 
 const announcement = ({ shots }, agyReady) => ({
-  nextStep: agyReady ? SAY_IT_FIRST : `${SAY_IT_FIRST} ${SPAWN_WITH_IT}`,
+  nextStep: SAY_IT_FIRST,
   mensagemParaEla: `Comecei a procurar as imagens de arquivo de ${shots.length} cena${shots.length === 1 ? '' : 's'}, em 1 busca. Quem procura é o Pesquisador de arquivo, ${agyReady ? AGY_SEARCHES : CLAUDE_SEARCHES}`,
 });
 

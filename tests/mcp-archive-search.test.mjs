@@ -158,8 +158,6 @@ for (const [label, agy, reason] of [
     assert.equal(answer.shotCount, 2);
     assert.match(answer.mensagemParaEla, /2 cenas, em 1 busca/);
     assert.match(answer.mensagemParaEla, /no próprio Claude/);
-    assert.match(answer.nextStep, /Dito a ela:/);
-    assert.ok(personaText().includes('`Dito a ela:`'), 'the persona stops when the Diretor did not tell her');
     assert.match(answer.mensagemParaEla, /mas gasta a sua janela de uso do Claude/);
     assert.equal(fs.statSync(answer.folder).isDirectory(), true);
     assert.ok(!path.resolve(answer.folder).startsWith(`${path.resolve(args.folder)}${path.sep}`), 'the work folder is outside the Vídeo');
