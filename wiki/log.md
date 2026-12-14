@@ -441,3 +441,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_
 
 ## [2026-12-11] update | Autonomia alta becomes result first: the Diretor decides up to her review (owner request)
 Updated concepts/approval-gate.md; evidence: docs/adr/0015-autonomia-alta-is-result-first.md, plugin/estudio/scripts/lib/autonomia.mjs, tests/autonomia.test.mjs.
+
+## [2026-12-14] ingest | Grilling record — channel strategy and Painel
+Added sources/grilling-channel-strategy-and-painel-2026-12-14.md; updated index.md, overview.md, concepts/canal-dark-production.md, concepts/approval-gate.md, entities/studio-personas.md; evidence: raw/grilling/2026-12-14-channel-strategy-and-painel.md, docs/adr/0016 to 0018.

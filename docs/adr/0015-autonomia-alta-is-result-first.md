@@ -24,3 +24,5 @@ Costs:
 - `estado`'s `metricas` keep counting `gates` and `aprovacoesAutomaticas`, so the number of stops that still reach her is measured per Vídeo.
 
 Builds on [0011](0011-narrated-scripts-rest-on-a-source-dossier.md): the Verificador still judges every script before any narration, so an automatic script approval still rests on the Dossiê.
+
+Amended 2026-12-14 (planned, not built): the script's automatic approval will also need the Crítico de roteiro's verdict, with both verdicts held by code ([0016](0016-two-criticos-judge-a-script-and-code-holds-their-verdicts.md)); and a topic outside the channel's niche will need her confirmation even under `alta` ([0017](0017-the-channel-learns-from-pasted-numbers-as-hypotheses.md)).

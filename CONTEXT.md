@@ -23,12 +23,16 @@ The persona that runs the Grilling for the Perfil, a Projeto or a Vídeo.
 _Avoid_: interviewer bot, onboarding wizard
 
 **Crítico**:
-A persona that approves or rejects another persona's output and never edits it; there are four — QC técnico, Guardião da marca, Revisor de plataforma, Verificador de fatos.
+A persona that approves or rejects another persona's output and never edits it; there are five — QC técnico, Guardião da marca, Revisor de plataforma, Verificador de fatos, Crítico de roteiro.
 _Avoid_: reviewer (when the Criadora's review is meant), checker
 
 **Verificador de fatos**:
 The Crítico that holds a script against its Dossiê de fontes and rejects any factual claim without enough sources, before anything is narrated.
 _Avoid_: fact-checker (in chat), revisor, pesquisador
+
+**Crítico de roteiro**:
+The Crítico that judges whether a script holds a viewer — its hook, its promise, its rhythm and its payoff — before anything is narrated. It never judges facts; when the two disagree, the Verificador de fatos wins.
+_Avoid_: revisor de roteiro, editor de roteiro, Roteirista-estrategista (that persona writes the Plano)
 
 **Pesquisador de arquivo**:
 The persona that finds, for each `arquivo` shot of an approved Plano, a free-licence photo or clip that shows what the shot needs, and answers with a Lista de arquivo. It never generates images, edits the Plano or records licences; it searches media, not facts.
@@ -93,7 +97,7 @@ One editing job inside a Projeto, from its short briefing to its Entrega, with i
 _Avoid_: job, edit, episode, task
 
 **Short**:
-A vertical Vídeo of a Narrado Projeto recomposed from a stretch of one long Vídeo's Narração and assets, with its own Status, Pacote de provas and history.
+A vertical Vídeo of a Narrado Projeto that tells one complete idea of a long Vídeo's topic, with a script and Narração of its own or a stretch of the long one's, and its own Status, Pacote de provas and history.
 _Avoid_: corte, clipe, cut-down
 
 **Status**:
@@ -125,6 +129,14 @@ _Avoid_: snapshot, export, cache
 **Dossiê de fontes**:
 The record of every factual claim a Vídeo's script makes, each with the sources that support it: one primary source, or two independent reliable secondary sources. An encyclopedia or a blog points to sources but never counts as one; where sources disagree, the script says so.
 _Avoid_: research packet, bibliografia, referências
+
+**Validação do tema**:
+How much evidence of demand a topic carries: validado (its source outlier, search volume and competition), parcial (some of them) or sem validação (none). It warns; it never blocks, and it promises no views.
+_Avoid_: score, aprovação do tema (that is the Gate)
+
+**Hipótese de desempenho**:
+The likely reason a published Vídeo did better or worse than its channel's median, proposed by the Diretor and confirmed or corrected by the Criadora. It stays a hypothesis: the numbers never prove the cause.
+_Avoid_: motivo, causa, aprendizado (that is a Kit learning)
 
 **Narração**:
 The approved text-to-speech voice track of a Narrado Vídeo, locked once approved: never cut, reordered or regenerated afterwards. Its word timings play the role of the Criadora's speech, so every Palavra-gatilho is a word of the Narração.
@@ -216,6 +228,10 @@ _Avoid_: packaging sheet (in the Criadora's words), ficha, metadata
 A report the Diretor writes, stripped of the Criadora's words, names and paths, proposing a fix or an improvement to the studio itself; it leaves her computer only when she approves it.
 _Avoid_: bug report, ticket, feedback
 
+**Painel**:
+The live page on the Criadora's own computer that shows each persona as a character in a video studio: whether it is working, on which Vídeo and at what. It only watches; the Esteira never depends on it.
+_Avoid_: dashboard, escritório, pixel-agents
+
 **Preparação**:
 The one-time download, after the Criadora agrees, of everything editing needs on her computer, including the speech model; afterwards, editing never reaches the network for tools or models.
 _Avoid_: setup, install (for the whole step), onboarding
@@ -230,4 +246,4 @@ _Avoid_: setup, install (for the whole step), onboarding
 - An **Estúdio** has one **Caderno** and each **Projeto** has one more; any **Persona** may originate an entry, and only the **Diretor** writes it down.
 - A **Projeto** or **Vídeo** may link any number of **Páginas Notion**; the **Diretor** turns them into a **Resumo Notion**; the **Kit de marca** wins when they disagree.
 - No **Vídeo** is ready until its render passed the **Críticos** and its **Pacote de provas** exists.
-- A **Short** belongs to one long **Vídeo** of the same **Narrado** **Projeto** and reuses its **Narração**; it is never cropped from the long render.
+- A **Short** belongs to one long **Vídeo** of the same **Narrado** **Projeto** and rests on its **Dossiê de fontes**; it is never cropped from the long render.

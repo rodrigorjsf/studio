@@ -2,7 +2,7 @@
 
 Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEMA.md).
 
-- [Overview](overview.md) — current synthesis of the studio plugin project (updated 2026-12-02)
+- [Overview](overview.md) — current synthesis of the studio plugin project (updated 2026-12-14)
 
 ## Sources
 
@@ -15,6 +15,7 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 
 - [Research — post copy and hashtags (2026)](sources/post-copy-and-hashtags-2026.md) — what post text and hashtags do on Reels/TikTok/Shorts; Instagram 5-tag cap, YouTube 60 (updated 2026-09-30)
 - [Grilling record — Narrado Projetos (2026-11-30)](sources/grilling-canal-dark-narrado-2026-11-30.md) — 27 decisions for faceless-channel Projetos: keys, kinds, truth, proof (updated 2026-11-30)
+- [Grilling record — channel strategy and Painel (2026-12-14)](sources/grilling-channel-strategy-and-painel-2026-12-14.md) — 31 planned decisions: topic, script Crítico, performance loop, parallel personas, live Painel (updated 2026-12-14)
 - [Spike — a sensitive plugin key reaches the local MCP server (WSL CLI)](sources/key-path-spike-wsl.md) — ticket #52: key path proven with a real Gemini key; plain `.credentials.json` on WSL (updated 2026-11-30)
 - [Spike — whisper alignment of a known script, per voice](sources/whisper-alignment-spike.md) — ticket #58: whisper timings on six voices, Vosk as the sync-check instrument (updated 2026-11-30)
 - [Research — canal dark (faceless long-form YouTube) mode](sources/canal-dark-research.md) — case study, measured template, TTS tiers, visuals, free media, policy checks, Remotion at 25 min, Google AI Pro credit, verification (updated 2026-11-30)
@@ -25,13 +26,13 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 
 ## Entities
 
-- [Studio personas](entities/studio-personas.md) — ~15 studio roles in four families and the compressed solo-creator chain; the README section "Quem trabalha em cada etapa" holds the actors and Gates tables (updated 2026-09-30)
+- [Studio personas](entities/studio-personas.md) — ~15 studio roles in four families and the compressed solo-creator chain; the README section "Quem trabalha em cada etapa" holds the actors and Gates tables (updated 2026-12-14)
 
 ## Concepts
 
-- [Approval gate](concepts/approval-gate.md) — one gate primitive: maker, internal critic, consolidated notes, decision, round counter; review Rodadas in versioned folders; credit Gate and ~20% stop (updated 2026-09-30)
+- [Approval gate](concepts/approval-gate.md) — one gate primitive: maker, internal critic, consolidated notes, decision, round counter; review Rodadas in versioned folders; credit Gate and ~20% stop (updated 2026-12-14)
 - [Brand kit per front](concepts/brand-kit-per-front.md) — persisted, enforced identity per Projeto, built as projetos/<projeto>/kit.json, with the Narrado channel block (updated 2026-11-30)
-- [Canal dark production](concepts/canal-dark-production.md) — faceless long-form mode: measured template, added stages, policy as pipeline checks, open questions; not built (updated 2026-11-30)
+- [Canal dark production](concepts/canal-dark-production.md) — faceless long-form mode: measured template, added stages, policy as pipeline checks, open questions; not built (updated 2026-12-14)
 - [Caderno](concepts/caderno.md) — two-layer memory of Elogios, Queixas, Soluções, built in ticket #40; Diretor sole writer via the `caderno` command; issue drafts published only on her consent, built in ticket #43 (updated 2026-09-30)
 - [Grilling catalogue](concepts/grilling-catalogue.md) — brand vs per-video interview topics translated under locked-final-cut, with the Narrado catalogue (updated 2026-11-30)
 - [Licence ledger](concepts/licence-ledger.md) — per-asset licence record for free media, credits block, usable and excluded sources; built in ticket #63 (updated 2026-11-30)
