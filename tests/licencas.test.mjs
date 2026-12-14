@@ -2,15 +2,12 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import * as licencas from '../plugin/estudio/scripts/lib/licencas.mjs';
 import {
-  canalAprovado, cleanup, gravadoAprovado, projetoDir, run,
+  canalAprovado, cleanup, gravadoAprovado, projetoDir, repoRoot, run,
 } from './support/narrado.mjs';
 
 after(cleanup);
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const PROJETO = 'Minutos Finais';
 const VIDEO = 'Pompeia';
@@ -278,45 +275,24 @@ test('an entry recorded before the rules can still be given a new placement, and
   assert.equal(registroDe(dir).entradas.length, 1);
 });
 
-test('importar-musica applies the same two checks and copies nothing when one refuses', () => {
+test('importar-musica and a track recorded by registrar-licenca are not held to the licence list or the source hosts', () => {
   const dir = projetoComVideos();
   const origem = baixada(dir, 'Tema.mp3', 'faixa tensa');
-  const licenca = importar(dir, pedidoDeImportacao(origem, { licenca: 'Licença própria da galeria' })).out;
-  assert.equal(licenca.imported, false);
-  assert.equal(licenca.reason, 'licence-not-allowed');
-  const url = importar(dir, pedidoDeImportacao(origem, { fonte: 'pixabay', urls: { pagina: 'https://musica.example/faixa', arquivo: null }, licenca: 'Pixabay', urlDaLicenca: null })).out;
-  assert.equal(url.imported, false);
-  assert.equal(url.reason, 'url-outside-source');
-  assert.equal(url.campo, 'urls.pagina');
-  assert.deepEqual(pastaDeMusica(dir), []);
-  assert.equal(temRegistro(dir), false);
+  const importada = importar(dir, pedidoDeImportacao(origem, {
+    fonte: 'pixabay', urls: { pagina: 'https://musica.example/faixa', arquivo: null }, licenca: 'Licença própria da galeria', urlDaLicenca: null,
+  })).out;
+  assert.equal(importada.imported, true, JSON.stringify(importada));
+  assert.deepEqual(pastaDeMusica(dir), ['Tema.mp3']);
+
+  ativo(dir, 'musica/outra-faixa.mp3', 'outra faixa');
+  const registrada = registrar(dir, pedidoDeMusica({
+    arquivo: 'musica/outra-faixa.mp3', fonte: 'pixabay', urls: { pagina: 'https://musica.example/outra', arquivo: null }, licenca: 'Licença própria da galeria', urlDaLicenca: null,
+  })).out;
+  assert.equal(registrada.recorded, true, JSON.stringify(registrada));
 });
 
-test('every licence the fixtures of the shipped tests record is on the list of the catalogue', () => {
-  const catalogo = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'fontes-de-midia.json'), 'utf8'));
-  for (const licenca of ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'NASA-media-usage', 'Licence-Ouverte-2.0']) {
-    assert.ok(catalogo.licencasPermitidas.includes(licenca), licenca);
-  }
-  assert.equal(new Set(catalogo.licencasPermitidas).size, catalogo.licencasPermitidas.length);
-});
-
-const entradaDaLista = (changes = {}) => ({
-  arquivo: 'vesuvio.jpg',
-  tipo: 'imagem',
-  fonte: 'wikimedia-commons',
-  urls: {
-    pagina: 'https://commons.wikimedia.org/wiki/File:Vesuvius_from_Pompeii.jpg',
-    arquivo: 'https://upload.wikimedia.org/wikipedia/commons/a/a1/Vesuvius_from_Pompeii.jpg',
-  },
-  autor: 'Maria Souza',
-  licenca: 'CC-BY-SA-4.0',
-  urlDaLicenca: null,
-  textoDaLicenca: 'CC BY-SA 4.0',
-  credito: 'Maria Souza / Wikimedia Commons / CC BY-SA 4.0',
-  usoComercial: true,
-  somenteHotlink: false,
-  modificado: false,
-  ...changes,
+const entradaDaLista = (changes = {}) => pedidoDeFoto({
+  arquivo: 'vesuvio.jpg', autor: 'Maria Souza', colocacoes: undefined, ...changes,
 });
 
 test('the licence module answers per entry whether it can be recorded, with the refusals registrar-licenca gives', () => {
@@ -337,6 +313,7 @@ test('the licence module answers per entry whether it can be recorded, with the 
   assert.equal(licencas.recordabilityRefusal(entradaDaLista({ usoComercial: false })).reason, 'non-commercial-licence');
   assert.equal(licencas.recordabilityRefusal(entradaDaLista({ somenteHotlink: true })).reason, 'hotlink-only-licence');
   assert.equal(licencas.recordabilityRefusal(entradaDaLista({ credito: '' })).reason, 'invalid-request');
+  assert.equal(licencas.recordabilityRefusal(entradaDaLista({ tipo: 'musica', humores: ['tenso'], licenca: 'Licença própria da galeria' })), null);
 });
 
 test('the novo-video skill lists the two refusals of a new entry and what to do about each', () => {

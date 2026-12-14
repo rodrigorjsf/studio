@@ -449,4 +449,4 @@ Added sources/grilling-channel-strategy-and-painel-2026-12-14.md; updated index.
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/antigravity.mjs, plugin/estudio/mcp/video-review.mjs, tests/agy-task.test.mjs, tests/mcp-review-video.test.mjs.
 
 ## [2026-12-14] update | the licence module decides whether an entry can be recorded: allowed licences and every URL inside its source (spec #113, ticket #115)
-Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/licencas.mjs, plugin/estudio/fontes-de-midia.json, plugin/estudio/skills/novo-video/SKILL.md, scripts/check-plugin.mjs, tests/licencas.test.mjs, tests/plugin-structure.test.mjs.
+Updated concepts/plugin-architecture.md, concepts/licence-ledger.md, overview.md; evidence: plugin/estudio/scripts/lib/licencas.mjs, plugin/estudio/fontes-de-midia.json, plugin/estudio/skills/novo-video/SKILL.md, scripts/check-plugin.mjs, tests/licencas.test.mjs, tests/plugin-structure.test.mjs.

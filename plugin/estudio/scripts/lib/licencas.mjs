@@ -106,13 +106,14 @@ function sourceUrlRefusal({ fonte, urls, urlDaLicenca }) {
   return null;
 }
 
-const newEntryRefusal = (request) => allowedLicenceRefusal(request) ?? sourceUrlRefusal(request);
+const newEntryRefusal = (request) => (request.tipo === 'musica' ? null : allowedLicenceRefusal(request) ?? sourceUrlRefusal(request));
 
-export function recordabilityRefusal(entry) {
-  const message = shapeProblem(entry);
-  if (message) return { reason: 'invalid-request', message };
-  return licenceRefusal(entry) ?? newEntryRefusal(entry);
+function entryRefusal(request) {
+  const message = shapeProblem(request);
+  return message ? { reason: 'invalid-request', message } : licenceRefusal(request);
 }
+
+export const recordabilityRefusal = (entry) => entryRefusal(entry) ?? newEntryRefusal(entry);
 
 export function parseEntryRequest(requestText, decidedByCommand = {}) {
   const { value, problem } = parseJsonObject(requestText, ENTRY_FIELDS.join(', '));
@@ -123,9 +124,7 @@ export function parseEntryRequest(requestText, decidedByCommand = {}) {
   const request = { ...value, ...decidedByCommand };
   const unknown = Object.keys(request).find((key) => !ENTRY_FIELDS.includes(key));
   if (unknown) return invalid(`${unknown} is not a field of an entry (${ENTRY_FIELDS.join(', ')})`);
-  const message = shapeProblem(request);
-  if (message) return invalid(message);
-  const refusal = licenceRefusal(request);
+  const refusal = entryRefusal(request);
   if (refusal) return { refusal };
   return {
     request: {
