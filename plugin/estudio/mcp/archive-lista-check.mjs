@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { recordabilityRefusal } from '../scripts/lib/licencas.mjs';
-import { SHOT_MEDIA } from '../scripts/lib/lista.mjs';
+import { MEDIA_CATALOGUE, recordabilityRefusal } from '../scripts/lib/licencas.mjs';
+import { NOTHING_FOUND, SHOT_MEDIA } from '../scripts/lib/lista.mjs';
 import { sha256Of } from './file-hash.mjs';
 import { outputWithoutKeys } from './keyless-program.mjs';
 
@@ -94,12 +94,27 @@ function sharedFileProblems(hashed) {
   });
 }
 
+function searchOrder(plannedSource) {
+  const catalogue = MEDIA_CATALOGUE.fontes.map((source) => source.id);
+  const category = Object.values(MEDIA_CATALOGUE.busca).find((sources) => sources.includes(plannedSource)) ?? [];
+  return [...new Set([plannedSource, ...category, ...catalogue])].filter((source) => catalogue.includes(source));
+}
+
+function unsearchedProblem({ cena, tentativas }, shot) {
+  const tried = new Set((Array.isArray(tentativas) ? tentativas : []).map((attempt) => attempt?.fonte));
+  const left = searchOrder(shot.fonte).filter((source) => !tried.has(source));
+  return left.length === 0 ? [] : [problem(cena, 'sources-not-searched', `nenhum is only for a shot every source of the catalogue was tried for: search ${left.join(', ')}, in this order, then answer the file found or add each one to tentativas`, { fontes: left })];
+}
+
 export async function listaProblems({
   shots, lista, folder, programs, environment,
 }) {
   const problems = structureProblems(shots, lista);
   const shotOf = new Map(shots.map((shot) => [shot.cena, shot]));
   const hashed = [];
+  for (const entry of lista.filter((candidate) => candidate.status === NOTHING_FOUND && shotOf.has(candidate.cena))) {
+    problems.push(...unsearchedProblem(entry, shotOf.get(entry.cena)));
+  }
   for (const entry of lista.filter((candidate) => candidate.status === 'encontrado' && shotOf.has(candidate.cena))) {
     const checked = await fileProblems(entry, shotOf.get(entry.cena), { folder, programs, environment });
     problems.push(...licenceProblem(entry), ...checked.problems);

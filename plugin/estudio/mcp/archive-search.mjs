@@ -90,6 +90,8 @@ export const forgetRun = (runId) => runs.delete(runId);
 
 export const rememberRefusal = (runId, problems) => runs.set(runId, { ...runs.get(runId), refusedFor: problems });
 
+export const isSceneRange = (range) => isObject(range) && Number.isInteger(range.from) && Number.isInteger(range.to) && range.from >= 1 && range.from <= range.to;
+
 function shotProblem(shot, range, answered) {
   if (!isObject(shot)) return 'is not an object';
   if (!Number.isInteger(shot.cena) || shot.cena < range.from || shot.cena > range.to) return `needs a cena inside the range ${range.from} to ${range.to}`;
@@ -118,7 +120,7 @@ function inputsOf(args) {
     folder, range, shots, kit, dossie,
   } = args;
   requireVideoFolder(folder);
-  if (!isObject(range) || !Number.isInteger(range.from) || !Number.isInteger(range.to) || range.from < 1 || range.from > range.to) {
+  if (!isSceneRange(range)) {
     throw refuseInput('The range must be the first and last scene numbers of the run, as {from, to}, with from at least 1 and at most to.');
   }
   if (!Array.isArray(shots) || shots.length === 0) throw refuseInput('shots must list one entry for every arquivo shot the run answers.');

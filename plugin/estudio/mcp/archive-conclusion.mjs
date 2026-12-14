@@ -5,7 +5,7 @@ import { isLista } from '../scripts/lib/lista.mjs';
 import { isObject, isText, readJson } from '../scripts/lib/valores.mjs';
 import { listaProblems } from './archive-lista-check.mjs';
 import {
-  INPUTS_FILE, LISTA_FILE, WORK_FOLDER_PREFIX, findRun, forgetRun, rememberRefusal, requireRunId, runIdInFolder,
+  INPUTS_FILE, LISTA_FILE, WORK_FOLDER_PREFIX, findRun, forgetRun, isSceneRange, rememberRefusal, requireRunId, runIdInFolder,
 } from './archive-search.mjs';
 import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
 import { ffmpegProgram } from './programs.mjs';
@@ -54,7 +54,7 @@ function folderOutcome(workFolder) {
 function inputsOf(workFolder) {
   const inputs = readJson(path.join(workFolder, INPUTS_FILE));
   const isShot = (shot) => isObject(shot) && Number.isFinite(shot.inicio) && Number.isFinite(shot.fim) && Number.isInteger(shot.cena);
-  if (!isObject(inputs) || !isObject(inputs.range) || !Array.isArray(inputs.shots) || !inputs.shots.every(isShot)) {
+  if (!isObject(inputs) || !isSceneRange(inputs.range) || !Array.isArray(inputs.shots) || !inputs.shots.every(isShot)) {
     throw new Refusal('invalid', `${INPUTS_FILE} in the work folder is missing or damaged, so the shots the run asked for are unknown. ${RESTART_THE_RANGE}`);
   }
   return inputs;

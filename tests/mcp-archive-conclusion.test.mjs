@@ -178,6 +178,16 @@ const REFUSED_LISTAS = [
     { lista: [{ ...PHOTO_ENTRY, urls: { ...PHOTO_ENTRY.urls, pagina: 'https://photos.example.org/vesuvius' } }, CLIP_ENTRY] },
     [[4, 'url-outside-source']],
   ],
+  [
+    'a shot answered nenhum while sources of the catalogue were never searched',
+    { lista: [PHOTO_ENTRY, { ...NO_SOURCE_ENTRY, tentativas: NO_SOURCE_ENTRY.tentativas.slice(0, 4) }], copies: { 'cena-4.jpg': files.photo } },
+    [[5, 'sources-not-searched']],
+  ],
+  [
+    'a shot answered nenhum with no source tried',
+    { lista: [PHOTO_ENTRY, { cena: 5, status: 'nenhum', motivo: 'Nothing found.' }], copies: { 'cena-4.jpg': files.photo } },
+    [[5, 'sources-not-searched']],
+  ],
   ['an entry that is not a photograph or a clip', { lista: [{ ...PHOTO_ENTRY, tipo: 'musica' }, CLIP_ENTRY] }, [[4, 'invalid-request']]],
   ['an entry missing a field of the licence', { lista: [{ ...PHOTO_ENTRY, credito: undefined }, CLIP_ENTRY] }, [[4, 'invalid-request']]],
 ];
@@ -225,6 +235,19 @@ test('a problem names the field and the values that make it a refusal', needsFfm
   assert.equal(outside.campo, 'urls.pagina');
   assert.equal(outside.fonte, 'internet-archive');
   assert.equal(outside.url, 'https://video.example.org/ash');
+});
+
+test('a shot answered nenhum too early names the sources left, in the order of the first search category that holds its source and then of the catalogue', needsFfmpeg, async () => {
+  const tried = ['nasa', 'wikimedia-commons', 'internet-archive', 'smithsonian'].map((fonte) => ({ fonte, resultado: 'sem-resultado' }));
+  const { server } = await openSession(withoutAgy());
+  const video = videoFolder();
+  const shot = { ...SHOTS[1], fonte: 'nasa' };
+  const started = resultOf(await callTool(server, 'start_archive_search', { ...startArguments(video), shots: [shot] }));
+  fs.writeFileSync(path.join(started.folder, 'lista.json'), JSON.stringify({ lista: [{ ...NO_SOURCE_ENTRY, tentativas: tried }] }));
+
+  const [left] = (await concludeFolder({ server, video, workFolder: started.folder })).structuredContent.problems;
+
+  assert.deepEqual(left.fontes, ['esa-eso', 'pexels', 'pixabay', 'the-met', 'natural-earth']);
 });
 
 test('a refused agy run is corrected by a new run in the same folder, which gets the Lista and its problems and keeps the good files', needsFfmpeg, async () => {
@@ -297,6 +320,26 @@ test('a clip that lasts as long as its shot is accepted, and one a few hundredth
   assert.equal((await concludeRun(accepted)).isError, undefined);
   assert.deepEqual((await concludeRun(refused)).structuredContent.problems.map(({ cena, problem }) => [cena, problem]), [[5, 'clip-too-short']]);
 });
+
+for (const range of [{ from: 4, to: '/../../../outside/victim' }, { from: '/../../../outside/victim', to: 5 }, { from: 5, to: 4 }]) {
+  test(`a work folder whose inputs.json was rewritten to the range ${JSON.stringify(range)} is refused and nothing is written`, needsFfmpeg, async () => {
+    const root = newTemporaryFolder('estudio-conclude-range-');
+    const video = path.join(root, 'projeto', 'video');
+    const victim = path.join(root, 'outside', 'victim.json');
+    fs.mkdirSync(video, { recursive: true });
+    fs.mkdirSync(path.dirname(victim));
+    fs.writeFileSync(victim, 'her own file');
+    const fallback = await claudeFolder({ lista: [{ ...NO_SOURCE_ENTRY, cena: 4 }, NO_SOURCE_ENTRY] });
+    const inputsFile = path.join(fallback.workFolder, 'inputs.json');
+    fs.writeFileSync(inputsFile, JSON.stringify({ ...JSON.parse(fs.readFileSync(inputsFile, 'utf8')), range }));
+
+    const result = await concludeFolder({ ...fallback, video });
+
+    assert.equal(result.structuredContent?.reason, 'invalid', result.content[0].text);
+    assert.equal(fs.readFileSync(victim, 'utf8'), 'her own file');
+    assert.deepEqual(fs.readdirSync(video), []);
+  });
+}
 
 test('a Claude fallback folder is refused for the same problems, and a file that is a link out of the folder counts as missing', needsFfmpeg, async () => {
   const fallback = await claudeFolder({ lista: LISTA, copies: { 'cena-5.mp4': files.shortClip } });

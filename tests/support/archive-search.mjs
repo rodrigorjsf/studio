@@ -45,7 +45,17 @@ export const NO_SOURCE_ENTRY = {
   cena: 5,
   status: 'nenhum',
   motivo: 'No footage of an ash cloud under a free licence.',
-  tentativas: [{ fonte: 'internet-archive', resultado: 'sem-resultado' }, { fonte: 'pexels', resultado: 'bloqueada' }],
+  tentativas: [
+    { fonte: 'internet-archive', resultado: 'sem-resultado' },
+    { fonte: 'pexels', resultado: 'bloqueada' },
+    { fonte: 'pixabay', resultado: 'bloqueada' },
+    { fonte: 'wikimedia-commons', resultado: 'licenca-inadequada' },
+    { fonte: 'nasa', resultado: 'sem-resultado' },
+    { fonte: 'smithsonian', resultado: 'sem-resultado' },
+    { fonte: 'the-met', resultado: 'sem-resultado' },
+    { fonte: 'esa-eso', resultado: 'sem-resultado' },
+    { fonte: 'natural-earth', resultado: 'sem-resultado' },
+  ],
 };
 
 export const resultOf = (result) => JSON.parse(result.content[0].text);
