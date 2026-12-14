@@ -421,6 +421,20 @@ test('the novo-video skill lists the two refusals of a new entry and what to do 
   assert.ok(url.includes('campo') && url.includes('hosts'), url);
 });
 
+test('the registrar-licenca example of the novo-video skill records once its placeholders are filled', () => {
+  const skill = fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'skills', 'novo-video', 'SKILL.md'), 'utf8').replaceAll('\r\n', '\n');
+  const exemplo = skill.split('\n').find((linha) => linha.includes('estudio.mjs" registrar-licenca "." "<projeto>" \'{"arquivo": "videos/Pompeia')).match(/'(\{.*\})'/)[1];
+  const { urls } = pedidoDeFoto();
+  const pedido = exemplo
+    .replace('<page of the asset>', urls.pagina)
+    .replace('<address the file came from>', urls.arquivo)
+    .replace('<licence text address>', 'https://creativecommons.org/licenses/by-sa/4.0/');
+
+  const { out } = run('registrar-licenca', projetoComFoto(), PROJETO, pedido);
+
+  assert.equal(out.recorded, true, JSON.stringify(out));
+});
+
 const semCampo = (campo) => {
   const { [campo]: _omitted, ...resto } = pedidoDeFoto();
   return resto;
