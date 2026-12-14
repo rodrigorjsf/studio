@@ -62,10 +62,8 @@ const LISTA = [
 const openSession = (environment) => openAnySession({ ...withoutAgy(), TMPDIR: SERVER_TEMPORARY_FOLDER, ...environment });
 const resultOf = (result) => JSON.parse(result.content[0].text);
 
-const personaBody = () => fs.readFileSync(path.join(pluginRoot, 'agents', 'pesquisador-de-arquivo.md'), 'utf8')
-  .replace(/\r\n/g, '\n')
-  .replace(/^---\n[\s\S]*?\n---\n/, '')
-  .trim();
+const personaText = () => fs.readFileSync(path.join(pluginRoot, 'agents', 'pesquisador-de-arquivo.md'), 'utf8').replace(/\r\n/g, '\n');
+const personaBody = () => personaText().replace(/^---\n[\s\S]*?\n---\n/, '').trim();
 
 function startArguments(overrides = {}) {
   return {
@@ -109,7 +107,7 @@ test('with agy ready, start answers a run id, the instrument agy, the shots and 
     assert.equal(typeof answer.runId, 'string');
     assert.notEqual(answer.runId, '');
     assert.deepEqual(answer.range, { from: 4, to: 5 });
-    assert.equal(answer.shots, 2);
+    assert.equal(answer.shotCount, 2);
     assert.equal(answer.cost.usd, 0);
     assert.equal((await poll(answer.runId)).status, 'running');
     agy.release();
@@ -207,7 +205,7 @@ for (const [label, agy, reason] of [
     assert.equal(typeof answer.message, 'string');
     assert.equal(answer.runId, undefined);
     assert.deepEqual(answer.range, { from: 4, to: 5 });
-    assert.equal(answer.shots, 2);
+    assert.equal(answer.shotCount, 2);
     assert.equal(fs.statSync(answer.folder).isDirectory(), true);
     assert.ok(!path.resolve(answer.folder).startsWith(`${path.resolve(args.folder)}${path.sep}`), 'the work folder is outside the Vídeo');
     const inputs = JSON.parse(fs.readFileSync(path.join(answer.folder, 'inputs.json'), 'utf8'));
@@ -223,9 +221,21 @@ test('the persona file names every input the run gives it, so the rules and the 
   const inputs = JSON.parse(fs.readFileSync(path.join(answer.folder, 'inputs.json'), 'utf8'));
   const names = [...Object.keys(inputs), ...Object.keys(inputs.shots[0]), ...Object.keys(inputs.catalogo), ...Object.keys(inputs.catalogo.fontes[0])];
 
-  const persona = fs.readFileSync(path.join(pluginRoot, 'agents', 'pesquisador-de-arquivo.md'), 'utf8');
+  const persona = personaText();
 
   for (const name of names) assert.ok(persona.includes(`\`${name}\``), `the persona names ${name}`);
+});
+
+test('what agy writes into its work folder is still there when the run has finished, for the Lista to be checked against', async () => {
+  const agy = standInAgy({ writes: { 'cena-4.jpg': 'pretend jpeg bytes' }, opinion: { lista: LISTA } });
+
+  const { answer, poll } = await startSearch(agy);
+  const finished = await untilSettled({ poll }, answer.runId);
+
+  assert.equal(finished.status, 'finished');
+  const [asked] = searchesAsked(agy);
+  assert.equal(fs.readFileSync(path.join(asked.folder, 'cena-4.jpg'), 'utf8'), 'pretend jpeg bytes');
+  assert.ok(fs.existsSync(path.join(asked.folder, 'inputs.json')));
 });
 
 test('poll answers failed with the reason when agy stops without an answer', async () => {
@@ -333,22 +343,23 @@ test('when the session ends the server stops the runs in flight, so no agy outli
 
 const OVERSIZED_DOSSIE = 'Pliny the Younger, letters VI.16 and VI.20. '.repeat(3500);
 
-test('with agy ready, a range whose rules and inputs are too large for the command line of agy is refused, naming the size, before any work folder is made', async () => {
-  const agy = standInAgy();
-  const temporaryFolder = newTemporaryFolder('estudio-too-large-');
-  const { server } = await openAnySession({ ...withoutAgy(), ...agy.environment, TMPDIR: temporaryFolder });
+test('with agy ready, a range whose inputs are too large for the command line of agy still runs on agy, which is told to read them from inputs.json', async () => {
+  const agy = standInAgy({ opinion: { lista: LISTA } });
 
-  const result = await callTool(server, 'start_archive_search', startArguments({ dossie: OVERSIZED_DOSSIE }));
+  const { answer, poll } = await startSearch(agy, { dossie: OVERSIZED_DOSSIE });
+  await untilSettled({ poll }, answer.runId);
 
-  assert.equal(result.isError, true);
-  assert.equal(result.structuredContent.reason, 'invalid');
-  assert.match(result.content[0].text, /command line of agy/);
-  assert.match(result.content[0].text, /smaller range/);
-  assert.equal(searchesAsked(agy).length, 0);
-  assert.deepEqual(fs.readdirSync(temporaryFolder), []);
+  assert.equal(answer.instrumento, 'agy');
+  const [asked] = searchesAsked(agy);
+  const prompt = argumentOf(asked, '-p');
+  assert.ok(prompt.startsWith(personaBody()), 'the prompt opens with the persona body');
+  assert.match(prompt, /read the file `inputs\.json` in your work folder/);
+  assert.ok(!prompt.includes(OVERSIZED_DOSSIE.slice(0, 200)), 'the Dossiê is not in the prompt');
+  assert.ok(Buffer.byteLength(prompt) < 30000, 'the prompt fits the shortest command line');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(asked.folder, 'inputs.json'), 'utf8')).dossie, OVERSIZED_DOSSIE);
 });
 
-test('the same range goes to the Claude agent, which reads the inputs from the work folder whatever their size', async () => {
+test('a range of any size goes to the Claude agent, which reads the inputs from the work folder', async () => {
   const { answer } = await startSearch(standInAgy({ signedIn: false }), { dossie: OVERSIZED_DOSSIE });
 
   assert.equal(answer.instrumento, 'claude');

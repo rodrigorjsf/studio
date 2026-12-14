@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { documentBody } from '../scripts/lib/frontmatter.mjs';
-import { MEDIA_CATALOGUE } from '../scripts/lib/licencas.mjs';
+import { MEDIA_CATALOGUE, MEDIA_SOURCES } from '../scripts/lib/licencas.mjs';
+import { isObject, isText } from '../scripts/lib/valores.mjs';
 import {
   FILES_AND_WEB, agyCost, agyReadiness, refusedToolsNote, runAgyTask,
 } from './antigravity.mjs';
@@ -14,12 +15,12 @@ import { Refusal } from './refusal.mjs';
 export const SHOT_MEDIA = ['imagem', 'video'];
 const ENTRY_STATUSES = ['encontrado', 'nenhum'];
 const ATTEMPT_RESULTS = ['sem-resultado', 'bloqueada', 'licenca-inadequada'];
-export const SHOT_SOURCES = [...MEDIA_CATALOGUE.fontes.map((source) => source.id), 'outra'];
 
 const PERSONA_FILE = new URL('../agents/pesquisador-de-arquivo.md', import.meta.url);
 const INPUTS_FILE = 'inputs.json';
 const WORK_FOLDER_PREFIX = 'estudio-arquivo-';
 const INPUTS_HEADING = '## This run\'s inputs';
+const INPUTS_IN_FILE = 'They are too long for this prompt: read the file `inputs.json` in your work folder.';
 const SHOT_TEXT_FIELDS = ['palavraGatilho', 'narracao', 'busca'];
 const MAX_PROMPT_BYTES = { windows: 28000, other: 120000 };
 
@@ -73,9 +74,6 @@ const sessionEnd = new AbortController();
 
 export const stopArchiveSearches = () => sessionEnd.abort();
 
-const isText = (value) => typeof value === 'string' && value.trim() !== '';
-const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
-
 function shotProblem(shot, range, answered) {
   if (!isObject(shot)) return 'is not an object';
   if (!Number.isInteger(shot.cena) || shot.cena < range.from || shot.cena > range.to) return `needs a cena inside the range ${range.from} to ${range.to}`;
@@ -83,7 +81,7 @@ function shotProblem(shot, range, answered) {
   if (!Number.isFinite(shot.inicio) || !Number.isFinite(shot.fim) || shot.inicio < 0 || shot.inicio >= shot.fim) return 'needs inicio and fim in seconds, inicio before fim';
   const missing = SHOT_TEXT_FIELDS.find((field) => !isText(shot[field]));
   if (missing) return `needs ${missing}, in text`;
-  if (!SHOT_SOURCES.includes(shot.fonte)) return `needs a fonte, one of: ${SHOT_SOURCES.join(', ')}`;
+  if (!MEDIA_SOURCES.includes(shot.fonte)) return `needs a fonte, one of: ${MEDIA_SOURCES.join(', ')}`;
   if (!SHOT_MEDIA.includes(shot.midia)) return `needs midia, one of: ${SHOT_MEDIA.join(', ')}`;
   return null;
 }
@@ -131,14 +129,11 @@ function inputsOf(args) {
 
 const inputsText = (inputs) => JSON.stringify(inputs, null, 2);
 
-const promptOf = (inputs) => `${documentBody(fs.readFileSync(PERSONA_FILE, 'utf8')).trim()}\n\n${INPUTS_HEADING}\n\n${inputsText(inputs)}\n`;
-
-function requirePromptThatFits(prompt) {
-  const size = Buffer.byteLength(prompt);
+function promptOf(inputs) {
+  const rules = documentBody(fs.readFileSync(PERSONA_FILE, 'utf8')).trim();
+  const inline = `${rules}\n\n${INPUTS_HEADING}\n\n${inputsText(inputs)}\n`;
   const limit = isWindows() ? MAX_PROMPT_BYTES.windows : MAX_PROMPT_BYTES.other;
-  if (size > limit) {
-    throw refuseInput(`The rules of the Pesquisador de arquivo and the inputs of this range make a prompt of ${size} bytes, more than the ${limit} bytes the command line of agy takes on this computer. Start a smaller range.`);
-  }
+  return Buffer.byteLength(inline) <= limit ? inline : `${rules}\n\n${INPUTS_HEADING}\n\n${INPUTS_IN_FILE}\n`;
 }
 
 function createWorkFolder(inputs) {
@@ -178,13 +173,11 @@ function launch(runId, task) {
 export async function startArchiveSearch(args, environment) {
   const inputs = inputsOf(args);
   const agy = await agyReadiness(environment);
-  const summary = { ok: true, range: inputs.range, shots: inputs.shots.length };
+  const summary = { ok: true, range: inputs.range, shotCount: inputs.shots.length };
   if (!agy.ready) return { ...summary, instrumento: 'claude', folder: createWorkFolder(inputs), reason: agy.reason, message: agy.message };
-  const prompt = promptOf(inputs);
-  requirePromptThatFits(prompt);
   const runId = crypto.randomUUID();
   launch(runId, {
-    binary: agy.binary, prompt, folder: createWorkFolder(inputs), environment,
+    binary: agy.binary, prompt: promptOf(inputs), folder: createWorkFolder(inputs), environment,
   });
   return {
     ...summary, instrumento: 'agy', runId, cost: agyCost(),

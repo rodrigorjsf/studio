@@ -15,7 +15,7 @@ You only search, look, download and report. You never generate or draw an image,
 
 ## Your inputs
 
-Your inputs are the JSON that follows these rules under "This run's inputs". When nothing follows these rules, you are a Claude agent and the same JSON is the file `inputs.json` in your work folder, which is the folder you start in. Read it first. It holds:
+Your inputs are the JSON that follows these rules under "This run's inputs". When no JSON follows them, or what follows says the inputs are too long for the prompt, your inputs are the same JSON in the file `inputs.json` in your work folder. Read it first. It holds:
 
 | Name | What it is |
 |---|---|
@@ -27,7 +27,7 @@ Your inputs are the JSON that follows these rules under "This run's inputs". Whe
 
 ## Where you work
 
-Your work folder is the folder you start in. Download, cut and write every file there, and nowhere else. Never read, write, list or move anything outside it, and never touch a Vídeo folder, a Plano, a Kit or a Registro de licenças: you do not know where they are and you do not need to. Give every file a distinct name that carries its shot, such as `cena-12.jpg` or `cena-12.mp4`, directly in the work folder (no subfolder). A file answers one shot only: never hand the same file over for two shots.
+Your work folder is the folder this task names. On the Antigravity CLI it is the folder you start in. As a Claude agent it is the absolute path the Diretor's message gives you, which is not the folder your session started in: use absolute paths for every command and every file. Download, cut and write every file in your work folder, and nowhere else. Never read, write, list or move anything outside it, and never touch a Vídeo folder, a Plano, a Kit or a Registro de licenças: you do not know where they are and you do not need to. Give every file a distinct name that carries its shot, such as `cena-12.jpg` or `cena-12.mp4`, directly in the work folder (no subfolder). A file answers one shot only: never hand the same file over for two shots.
 
 ## The rules
 

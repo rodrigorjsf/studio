@@ -5,8 +5,9 @@ import { PRICE_DATE, imageCost, reviewListPrices } from './prices.mjs';
 import { SERVICES, testKey } from './services.mjs';
 import { VOICES } from './voices.mjs';
 import { MAC_KEEPS_PIPER } from '../scripts/lib/kit.mjs';
+import { MEDIA_SOURCES } from '../scripts/lib/licencas.mjs';
 import { AGY_MODEL } from './antigravity.mjs';
-import { SHOT_MEDIA, SHOT_SOURCES, pollArchiveSearch, startArchiveSearch } from './archive-search.mjs';
+import { SHOT_MEDIA, pollArchiveSearch, startArchiveSearch } from './archive-search.mjs';
 import { AGY_FAILURES, REVIEW_MODEL, reviewVideo } from './video-review.mjs';
 
 export const structured = (value) => ({
@@ -172,7 +173,7 @@ export const tools = [
               fim: { type: 'number', description: 'Seconds where the shot ends, after inicio.' },
               palavraGatilho: { type: 'string', description: 'The Palavra-gatilho the shot starts on.' },
               narracao: { type: 'string', description: 'The Narração\'s words while the shot is on screen.' },
-              fonte: { type: 'string', enum: SHOT_SOURCES, description: 'The source the Plano names for the shot.' },
+              fonte: { type: 'string', enum: MEDIA_SOURCES, description: 'The source the Plano names for the shot.' },
               busca: { type: 'string', description: 'The search the Plano names for the shot.' },
               midia: { type: 'string', enum: SHOT_MEDIA, description: 'imagem for a photograph, video for a clip.' },
             },

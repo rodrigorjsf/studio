@@ -165,10 +165,10 @@ files, exit codes), never on prompt wording.
   `effort`, declare a `tools` allowlist, and declare a display `color` (one of `red`, `blue`,
   `green`, `yellow`, `purple`, `orange`, `pink`, `cyan`). Colors group the Esteira stages: cyan
   ingest and Pré-corte, purple Plano and Quadros de estilo, blue the Remotion build, orange the two
-  personas that spend Higgsfield credits, green render and Entrega, and one warm color per Crítico
+  personas that spend Higgsfield credits, green render and Entrega (and the Pesquisador de arquivo, which searches the archive for the Construção), and one warm color per Crítico
   (red QC técnico, yellow Guardião da marca, pink Revisor de plataforma, orange Verificador de fatos), because the three
   version Críticos run side by side. The Verificador judges the script before any credit is spent, so it shares orange with
-  the two credit spenders without ever running beside them. The package must ship the Social media (`agents/social-media.md`).
+  the two credit spenders without ever running beside them. The package must ship the Social media (`agents/social-media.md`) and the Pesquisador de arquivo (`agents/pesquisador-de-arquivo.md`), whose model, effort, tools and color the structure check pins.
 - **Skills** (`plugin/estudio/skills/*/SKILL.md`) pin the same way: `model: claude-opus-5-5` and
   `effort: medium`, the spec's setting for the Diretor and the Entrevistador on the main thread.
 - **Críticos** (`qc-tecnico`, `guardiao-da-marca`, `revisor-de-plataforma`, `verificador-de-fatos`) hold no editing tool, and no two of them share a color. The package must ship the Verificador de fatos

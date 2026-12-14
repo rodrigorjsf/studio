@@ -18,7 +18,7 @@ export const MOOD_SEARCH_TERMS = MEDIA_CATALOGUE.musica.humores;
 export const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.opus', '.flac'];
 
 const OTHER_SOURCE = 'outra';
-const SOURCES = [...MEDIA_CATALOGUE.fontes.map((source) => source.id), OTHER_SOURCE];
+export const MEDIA_SOURCES = [...MEDIA_CATALOGUE.fontes.map((source) => source.id), OTHER_SOURCE];
 const REGISTRO_SCHEMA_VERSION = 1;
 const ENTRY_FIELDS = [
   'arquivo', 'tipo', 'fonte', 'urls', 'licenca', 'urlDaLicenca', 'textoDaLicenca', 'credito',
@@ -49,7 +49,7 @@ function moodsProblem(request) {
 function shapeProblem(request) {
   if (!isLine(request.arquivo)) return 'arquivo must be the path of the file, in one line';
   if (!MEDIA_KINDS.includes(request.tipo)) return `tipo must be one of: ${MEDIA_KINDS.join(', ')}`;
-  if (!SOURCES.includes(request.fonte)) return `fonte must be one of: ${SOURCES.join(', ')}`;
+  if (!MEDIA_SOURCES.includes(request.fonte)) return `fonte must be one of: ${MEDIA_SOURCES.join(', ')}`;
   if (!isObject(request.urls) || !isHttpUrl(request.urls.pagina)) return 'urls.pagina must be the web address of the asset page';
   if (request.urls.arquivo != null && !isHttpUrl(request.urls.arquivo)) return 'urls.arquivo must be the web address the file came from, or null';
   if (!isLine(request.licenca)) return 'licenca must be the licence in one line, as "CC-BY-4.0" or "Pexels"';
