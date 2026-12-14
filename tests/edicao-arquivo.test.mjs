@@ -52,10 +52,12 @@ test('the Diretor tells her on start the shots, the runs, the instrument and, on
   for (const token of ['shots', 'runs', 'instrument', 'Claude window']) {
     assert.ok(told.includes(token), `the message of the start never says ${token}`);
   }
+  assert.ok(told.includes('`tellHer`'), 'the message never rests on what the start answered');
+  assert.ok(archiveSearch.indexOf('**Tell her') < archiveSearch.indexOf('**Follow the search'), 'she is told only after the wait began');
 });
 
 test('an agy run is polled, a claude answer spawns the persona on its folder, each range is concluded on its own and an unknown-run is started again', () => {
-  const started = stepOf('Start');
+  const started = stepOf('Start') + stepOf('Follow the search');
   for (const token of ['instrumento', '`agy`', '`claude`', 'poll_archive_search', '`pesquisador-de-arquivo` agent', 'two Caderno paths']) {
     assert.ok(started.includes(token), `starting a range never mentions ${token}`);
   }

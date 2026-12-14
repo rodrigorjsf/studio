@@ -177,17 +177,21 @@ function launch(runId, task) {
     }));
 }
 
+const tellHer = ({ range, shots }, who) => `Before you poll, spawn the Pesquisador de arquivo or do anything else, tell her, adding up the ranges you started together: how many shots are being searched and in how many runs (this run: ${shots.length} shot${shots.length === 1 ? '' : 's'} of scenes ${range.from} to ${range.to}), and that ${who}.`;
+const AGY_SEARCHES = 'the Antigravity CLI (agy) searches them on her Antigravity plan, not on her Claude usage window';
+const CLAUDE_SEARCHES = 'Claude searches them, because the Antigravity CLI (agy) cannot, and this spends her Claude usage window';
+
 export async function startArchiveSearch(args, environment) {
   const inputs = inputsOf(args);
   const agy = await agyReadiness(environment);
   const summary = { ok: true, range: inputs.range, shotCount: inputs.shots.length };
-  if (!agy.ready) return { ...summary, instrumento: 'claude', folder: createWorkFolder(inputs), reason: agy.reason, message: agy.message };
+  if (!agy.ready) return { ...summary, instrumento: 'claude', folder: createWorkFolder(inputs), reason: agy.reason, message: agy.message, tellHer: tellHer(inputs, CLAUDE_SEARCHES) };
   const runId = crypto.randomUUID();
   launch(runId, {
     binary: agy.binary, prompt: promptOf(inputs), folder: createWorkFolder(inputs), environment,
   });
   return {
-    ...summary, instrumento: 'agy', runId, cost: agyCost(),
+    ...summary, instrumento: 'agy', runId, cost: agyCost(), tellHer: tellHer(inputs, AGY_SEARCHES),
   };
 }
 

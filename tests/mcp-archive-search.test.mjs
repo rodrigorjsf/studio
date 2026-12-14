@@ -53,6 +53,8 @@ test('with agy ready, start answers a run id, the instrument agy, the shots and 
     assert.deepEqual(answer.range, { from: 4, to: 5 });
     assert.equal(answer.shotCount, 2);
     assert.equal(answer.cost.usd, 0);
+    assert.match(answer.tellHer, /2 shots/);
+    assert.match(answer.tellHer, /Antigravity/);
     assert.equal((await poll(answer.runId)).status, 'running');
     agy.release();
     await untilSettled({ poll }, answer.runId);
@@ -150,6 +152,8 @@ for (const [label, agy, reason] of [
     assert.equal(answer.runId, undefined);
     assert.deepEqual(answer.range, { from: 4, to: 5 });
     assert.equal(answer.shotCount, 2);
+    assert.match(answer.tellHer, /2 shots/);
+    assert.match(answer.tellHer, /Claude usage window/);
     assert.equal(fs.statSync(answer.folder).isDirectory(), true);
     assert.ok(!path.resolve(answer.folder).startsWith(`${path.resolve(args.folder)}${path.sep}`), 'the work folder is outside the Vídeo');
     const inputs = JSON.parse(fs.readFileSync(path.join(answer.folder, 'inputs.json'), 'utf8'));
