@@ -725,6 +725,26 @@ for (const [label, behaviour, agyReason, extraEnvironment] of [
   });
 }
 
+test('the agy-failed refusal of a review that exits with an error says how agy stopped', async () => {
+  const { result } = await reviewThroughAgy(standInAgy({ review: 'fails' }));
+
+  assert.match(refusalOf(result).message, /The Antigravity CLI \(agy\) stopped without a review \(exit 3, status none\): quota exhausted for this plan Nothing was charged/);
+});
+
+test('the agy-failed refusal of a review with no readable verdict names the tools agy was refused', async () => {
+  const agy = standInAgy({ review: 'unreadable', deniedActions: [{ display_name: 'Bash' }, { action: 'write_file' }] });
+
+  const { result } = await reviewThroughAgy(agy);
+
+  assert.match(refusalOf(result).message, /The Antigravity CLI \(agy\) answered without a verdict the studio can read \(it was refused the tools Bash, write_file\)\./);
+});
+
+test('the agy-failed refusal of a review that runs out of time says how long agy was given', async () => {
+  const { result } = await reviewThroughAgy(standInAgy({ review: 'hangs' }), {}, { extraEnvironment: { ESTUDIO_AGY_TIMEOUT_MS: '1000' } });
+
+  assert.match(refusalOf(result).message, /The Antigravity CLI \(agy\) had not finished after 1 s and was stopped\./);
+});
+
 test('after agy failed, the Gemini API is quoted and asks for the review without trying agy again, and the Pacote records why', async () => {
   const agy = standInAgy({ review: 'fails' });
 

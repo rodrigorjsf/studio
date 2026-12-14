@@ -19,12 +19,19 @@ export const AGY_MODEL = 'gemini-4-neon-high';
 export const withoutAgy = () => ({ PATH: agyFolder() });
 
 export function standInAgy({
-  signedIn = true, model = AGY_MODEL, review = 'answers', opinion = { verdict: 'approved', summary: 'agy watched it and found nothing wrong.', findings: [] },
+  signedIn = true,
+  model = AGY_MODEL,
+  review = 'answers',
+  opinion = { verdict: 'approved', summary: 'agy watched it and found nothing wrong.', findings: [] },
+  deniedActions = [],
+  delayMs = 0,
 } = {}) {
   const folder = agyFolder();
   const log = path.join(folder, 'calls.jsonl');
   const program = path.join(folder, 'agy');
-  const behaviour = { signedIn, model, review, opinion, log };
+  const behaviour = {
+    signedIn, model, review, opinion, deniedActions, delayMs, log,
+  };
   fs.writeFileSync(program, `#!${process.execPath}
 const fs = require('node:fs');
 const path = require('node:path');
@@ -44,14 +51,17 @@ if (args[0] === 'models') {
   console.log('claude-opus-5-5-high\\tClaude Opus 5.5 (High)');
   process.exit(0);
 }
+const answerLater = (body) => setTimeout(() => console.log(JSON.stringify({ ...body, denied_actions: behaviour.deniedActions })), behaviour.delayMs);
 if (behaviour.review === 'hangs') setInterval(() => {}, 1000);
 else if (behaviour.review === 'fails') {
   console.error('quota exhausted for this plan');
   process.exit(3);
 } else if (behaviour.review === 'unreadable') {
-  console.log(JSON.stringify({ status: 'SUCCESS', response: 'Looks fine.', structured_output: { verdict: 'maybe' } }));
+  answerLater({ status: 'SUCCESS', response: 'Looks fine.', structured_output: { verdict: 'maybe' } });
+} else if (behaviour.review === 'no-output') {
+  answerLater({ status: 'SUCCESS', response: 'Looks fine.' });
 } else {
-  console.log(JSON.stringify({ status: 'SUCCESS', response: JSON.stringify(behaviour.opinion), structured_output: behaviour.opinion }));
+  answerLater({ status: 'SUCCESS', response: JSON.stringify(behaviour.opinion), structured_output: behaviour.opinion });
 }
 `);
   fs.chmodSync(program, 0o755);

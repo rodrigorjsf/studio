@@ -1,10 +1,12 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
+import { scaledTimeLimitMs } from '../scripts/lib/programa.mjs';
 import {
-  AGY_MODEL, agyCost, agyReadiness, agyTimeLimitMs, reviewWithAgy,
+  AGY_LABEL, AGY_MODEL, NO_TOOLS, agyCost, agyReadiness, runAgyTask,
 } from './antigravity.mjs';
 import { API_REVISION, INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
 import { mp4DurationSeconds } from './mp4-duration.mjs';
@@ -36,6 +38,9 @@ const MAX_BUSY_WAIT_SECONDS = 120;
 const UPLOADED_FILE_NAME = /^files\/[A-Za-z0-9_-]+$/;
 const GEMINI_LABEL = SERVICES.gemini.label;
 const VIDEO_FILE_CHECK = 'that the video file is a valid MP4';
+const AGY_REVIEW_TIME_LIMIT = { baseMs: 120000, msPerSecond: 10000, maxMs: 3600000 };
+const AGY_VIDEO_NAME = 'video.mp4';
+const AGY_WATCH_INSTRUCTION = `The video is the file ${AGY_VIDEO_NAME} in this folder: read it with your read_file tool, which loads its frames and its sound, and watch and hear it from start to end. Use no other tool: run no command, and write no file.`;
 
 export const REVIEW_SCHEMA = {
   type: 'object',
@@ -292,6 +297,51 @@ function recordOpinion(request, { sha256, opinion, details }) {
   };
 }
 
+function agyTimeLimitMs(environment, durationSeconds) {
+  const configured = Number(environment.ESTUDIO_AGY_TIMEOUT_MS);
+  if (configured > 0) return configured;
+  return scaledTimeLimitMs(AGY_REVIEW_TIME_LIMIT, durationSeconds);
+}
+
+function placeVideoForAgy(renderFile, folder) {
+  const copy = path.join(folder, AGY_VIDEO_NAME);
+  try {
+    fs.linkSync(renderFile, copy);
+  } catch {
+    fs.copyFileSync(renderFile, copy);
+  }
+}
+
+const refusedToolsNote = (deniedTools) => (deniedTools.length ? ` (it was refused the tools ${deniedTools.join(', ')})` : '');
+
+async function askAgyForOpinion({
+  binary, renderFile, brief, timeLimitMs, environment,
+}) {
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-agy-'));
+  try {
+    placeVideoForAgy(renderFile, folder);
+    const outcome = await runAgyTask({
+      binary,
+      prompt: `${promptOf(brief)}\n\n${AGY_WATCHED_INSTRUCTION}\n\n${AGY_WATCH_INSTRUCTION}`,
+      schema: AGY_REVIEW_SCHEMA,
+      folder,
+      tools: NO_TOOLS,
+      timeLimitMs,
+      environment,
+    });
+    if (outcome.reason === 'timed-out') return outcome;
+    if (outcome.reason === 'failed') {
+      return { reason: outcome.reason, message: `${AGY_LABEL} stopped without a review (exit ${outcome.exitCode}, status ${outcome.status}): ${outcome.detail}` };
+    }
+    if (!isOpinion(outcome.output)) {
+      return { reason: 'unreadable', message: `${AGY_LABEL} answered without a verdict the studio can read${refusedToolsNote(outcome.deniedTools)}.` };
+    }
+    return { opinion: outcome.output };
+  } finally {
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
+}
+
 async function reviewThroughAgy(request, environment, { agy, sha256, durationSeconds }) {
   const details = { instrument: 'agy', model: AGY_MODEL, cost: agyCost() };
   const timeLimitMs = agyTimeLimitMs(environment, durationSeconds);
@@ -305,14 +355,12 @@ async function reviewThroughAgy(request, environment, { agy, sha256, durationSec
   if (copy.tooLarge) outcome = { reason: 'too-large', message: copy.tooLarge };
   else {
     try {
-      outcome = await reviewWithAgy({
+      outcome = await askAgyForOpinion({
         binary: agy.binary,
         renderFile: copy.file,
-        prompt: `${promptOf(request.brief)}\n\n${AGY_WATCHED_INSTRUCTION}`,
-        schema: AGY_REVIEW_SCHEMA,
-        timeoutMs: timeLimitMs,
+        brief: request.brief,
+        timeLimitMs,
         environment,
-        isOpinion,
       });
     } finally {
       copy.discard();
