@@ -23,7 +23,7 @@ The template is per niche: the reusable asset is the dissection procedure, run o
 
 ## Stages the mode would add before the Plano
 
-Ideation (outlier and demand signals, history dedupe) → research packet with sources → script against the template → narration (TTS, see [narration TTS](narration-tts.md)) → alignment → shot list tied to script beats → asset sourcing (free first, AI second, [licence ledger](licence-ledger.md); the archive shots go to the Pesquisador de arquivo, and a shot with no free source becomes a card, see [plugin architecture](plugin-architecture.md)) → the existing Remotion build, Críticos and Entrega → packaging (title variants, thumbnail, description with sources and credits, "AI use" flag).
+Ideation (outlier and demand signals, history dedupe) → research packet with sources → script against the template → narration (TTS, see [narration TTS](narration-tts.md)) → alignment → shot list tied to script beats → asset sourcing (free first, AI second, [licence ledger](licence-ledger.md); the archive shots go to the Pesquisador de arquivo, and a shot with no free source becomes a card, see [plugin architecture](plugin-architecture.md); evidence: `plugin/estudio/skills/edicao/SKILL.md`, `plugin/estudio/agents/pesquisador-de-arquivo.md`) → the existing Remotion build, Críticos and Entrega → packaging (title variants, thumbnail, description with sources and credits, "AI use" flag).
 
 ## Policy as pipeline checks
 

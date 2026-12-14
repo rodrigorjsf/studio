@@ -2,16 +2,13 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { tools } from '../plugin/estudio/mcp/tools.mjs';
 import { NO_SOURCE_ENTRY, PHOTO_ENTRY } from './support/archive-search.mjs';
 import { PROJETO, VIDEO, planoNarrado, videoPlanejando, writePlano } from './support/construcao.mjs';
 import { cleanup, run } from './support/narrado.mjs';
+import { shipped } from './support/shipped.mjs';
 
 after(cleanup);
-
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const readNormalized = (...parts) => fs.readFileSync(path.join(repoRoot, ...parts), 'utf8').replace(/\r\n/g, '\n');
 
 const between = (text, from, to) => {
   const start = text.indexOf(from);
@@ -20,7 +17,7 @@ const between = (text, from, to) => {
   return text.slice(start, end);
 };
 
-const edicao = readNormalized('plugin', 'estudio', 'skills', 'edicao', 'SKILL.md');
+const edicao = shipped('plugin', 'estudio', 'skills', 'edicao', 'SKILL.md');
 const narradoBuild = between(edicao, '### A Narrado Vídeo is built on its Narração', '\n## 2. A version is built');
 const sourcing = between(narradoBuild, '1. **Source every shot', '2. **Mix the audio');
 const archiveSearch = sourcing.slice(sourcing.indexOf('**The archive search.**'));
