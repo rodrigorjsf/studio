@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { callTool, openSession as openAnySession, pluginRoot } from './support/mcp-session.mjs';
 import { AGY_MODEL, standInAgy, withoutAgy } from './support/fake-review.mjs';
 import {
-  DOSSIE, KIT, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, untilSettled,
+  DOSSIE, KIT, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, untilAsked, untilSettled,
 } from './support/archive-search.mjs';
 import { shipped } from './support/shipped.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
@@ -286,10 +286,6 @@ test('a run lives in the memory of its server only: a new session answers unknow
 
   assert.equal(polled.status, 'unknown-run');
 });
-
-async function untilAsked(agy, count) {
-  for (let attempt = 0; attempt < 200 && agy.tasks().length < count; attempt += 1) await sleep(25);
-}
 
 test('several runs at once each get their own id and work folder and finish on their own', async () => {
   const agy = standInAgy({ holdUntilReleased: true, opinion: { lista: LISTA } });

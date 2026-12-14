@@ -2,10 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { callTool, openSession as openAnySession, startProvider } from './support/mcp-session.mjs';
 import {
-  DOSSIE, KIT, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, untilSettled,
+  DOSSIE, KIT, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, untilAsked, untilSettled,
 } from './support/archive-search.mjs';
 import { standInAgy, withoutAgy } from './support/fake-review.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
@@ -409,7 +408,7 @@ test('concluding the work folder of a run that is still running is refused the s
     const { server } = await openSession(agy.environment);
     const video = videoFolder();
     const started = resultOf(await callTool(server, 'start_archive_search', startArguments(video)));
-    for (let attempt = 0; attempt < 200 && agy.tasks().length < 1; attempt += 1) await sleep(25);
+    await untilAsked(agy, 1);
     const [asked] = agy.tasks();
 
     const result = await concludeFolder({ server, video, workFolder: asked.folder });

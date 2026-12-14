@@ -50,6 +50,10 @@ export const NO_SOURCE_ENTRY = {
 
 export const resultOf = (result) => JSON.parse(result.content[0].text);
 
+export async function untilAsked(agy, count) {
+  for (let attempt = 0; attempt < 200 && agy.tasks().length < count; attempt += 1) await sleep(25);
+}
+
 export async function untilSettled(search, runId) {
   for (let attempt = 0; attempt < 200; attempt += 1) {
     const polled = await search.poll(runId);
