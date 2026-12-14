@@ -186,9 +186,15 @@ function launch(runId, task) {
     }));
 }
 
-const tellHer = ({ range, shots }, who) => `Before you poll, spawn the Pesquisador de arquivo or do anything else, tell her, adding up the ranges you started together: how many shots are being searched and in how many runs (this run: ${shots.length} shot${shots.length === 1 ? '' : 's'} of scenes ${range.from} to ${range.to}), and that ${who}.`;
-const AGY_SEARCHES = 'the Antigravity CLI (agy) searches them on her Antigravity plan, not on her Claude usage window';
-const CLAUDE_SEARCHES = 'Claude searches them, because the Antigravity CLI (agy) cannot, and this spends her Claude usage window';
+const SAY_IT_FIRST = 'Your next output is text to her, before any other tool call except the start of another range: write mensagemParaEla, with the shots and the runs added up over the ranges you started together, keeping the instrument and what it spends.';
+
+const AGY_SEARCHES = 'no Antigravity, com a sua conta de lá: não gasta dólares nem a sua janela de uso do Claude.';
+const CLAUDE_SEARCHES = 'no próprio Claude, porque o Antigravity não pôde fazer esta busca: não gasta dólares, mas gasta a sua janela de uso do Claude.';
+
+const announcement = ({ shots }, whoSearches) => ({
+  nextStep: SAY_IT_FIRST,
+  mensagemParaEla: `Comecei a procurar as imagens de arquivo de ${shots.length} cena${shots.length === 1 ? '' : 's'}, em 1 busca. Quem procura é o Pesquisador de arquivo, ${whoSearches}`,
+});
 
 const skippedAgy = (failure) => ({
   ready: false, reason: 'agy-failed', message: `${AGY_LABEL} could not finish the search of this range (${failure}), so it was not asked again.`,
@@ -212,14 +218,16 @@ export async function startArchiveSearch(args, environment) {
   const prompt = promptOf(inputs);
   const folder = prepareWorkFolder(inputs, refused?.folder);
   if (refused) forgetRun(refusedRunId);
-  const summary = { ok: true, range: inputs.range, shotCount: inputs.shots.length };
-  if (!agy.ready) return { ...summary, instrumento: 'claude', folder, reason: agy.reason, message: agy.message, tellHer: tellHer(inputs, CLAUDE_SEARCHES) };
+  const summary = {
+    ok: true, ...announcement(inputs, agy.ready ? AGY_SEARCHES : CLAUDE_SEARCHES), range: inputs.range, shotCount: inputs.shots.length,
+  };
+  if (!agy.ready) return { ...summary, instrumento: 'claude', folder, reason: agy.reason, message: agy.message };
   const runId = crypto.randomUUID();
   launch(runId, {
     binary: agy.binary, prompt, folder, environment,
   });
   return {
-    ...summary, instrumento: 'agy', runId, cost: agyCost(), tellHer: tellHer(inputs, AGY_SEARCHES),
+    ...summary, instrumento: 'agy', runId, cost: agyCost(),
   };
 }
 

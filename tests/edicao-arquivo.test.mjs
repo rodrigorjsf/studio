@@ -52,7 +52,7 @@ test('the Diretor tells her on start the shots, the runs, the instrument and, on
   for (const token of ['shots', 'runs', 'instrument', 'Claude window']) {
     assert.ok(told.includes(token), `the message of the start never says ${token}`);
   }
-  assert.ok(told.includes('`tellHer`'), 'the message never rests on what the start answered');
+  assert.ok(told.includes('`mensagemParaEla`'), 'the message never rests on what the start answered');
   assert.ok(archiveSearch.indexOf('**Tell her') < archiveSearch.indexOf('**Follow the search'), 'she is told only after the wait began');
 });
 
