@@ -6,6 +6,21 @@ const JSON_TOKEN_PATTERN = /"(?:[^"\\]|\\.)*"|[{}[\],:]|[^\s"{}[\],:]+/g;
 
 const isRemotionPackage = (name) => name === 'remotion' || name.startsWith('@remotion/');
 
+const pinnedGroup = (name) => {
+  if (isRemotionPackage(name)) return 'remotion';
+  return name === 'typescript' ? 'typescript' : null;
+};
+
+const ANNOUNCEMENTS = {
+  remotion: (pin) => `Remotion: as versões do Remotion deste Estúdio agora são as do plugin (${pin}).`,
+  typescript: (pin) => `TypeScript: a versão do TypeScript deste Estúdio agora é a do plugin (${pin}).`,
+};
+
+function templatePins(templatePackage) {
+  const { dependencies, devDependencies } = readManifest(templatePackage).manifest;
+  return { remotion: dependencies.remotion, typescript: devDependencies.typescript };
+}
+
 function readManifest(file) {
   const text = fs.readFileSync(file, 'utf8');
   try {
@@ -38,22 +53,27 @@ function dependencyVersionSpans(text) {
   return spans;
 }
 
-function alignedText(text, pin) {
-  const quotedPin = JSON.stringify(pin);
+function outdatedSpans(text, pins) {
   return dependencyVersionSpans(text)
-    .filter(({ name, start, end }) => isRemotionPackage(name) && text.slice(start, end) !== quotedPin)
-    .reduceRight((aligned, { start, end }) => `${aligned.slice(0, start)}${quotedPin}${aligned.slice(end)}`, text);
+    .map((span) => ({ ...span, group: pinnedGroup(span.name) }))
+    .filter(({ group, start, end }) => group && text.slice(start, end) !== JSON.stringify(pins[group]));
+}
+
+function alignedText(text, spans, pins) {
+  return spans.reduceRight((aligned, { group, start, end }) => `${aligned.slice(0, start)}${JSON.stringify(pins[group])}${aligned.slice(end)}`, text);
 }
 
 try {
   const [estudioFolder, templatePackage] = process.argv.slice(2);
-  const pin = readManifest(templatePackage).manifest.dependencies.remotion;
+  const pins = templatePins(templatePackage);
   const estudioPackage = path.join(estudioFolder, 'package.json');
   const { text } = readManifest(estudioPackage);
-  const aligned = alignedText(text, pin);
-  if (aligned !== text) {
-    fs.writeFileSync(estudioPackage, aligned);
-    process.stdout.write(`Remotion: as versões do Remotion deste Estúdio agora são as do plugin (${pin}).\n`);
+  const spans = outdatedSpans(text, pins);
+  if (spans.length > 0) {
+    fs.writeFileSync(estudioPackage, alignedText(text, spans, pins));
+    for (const group of Object.keys(ANNOUNCEMENTS)) {
+      if (spans.some((span) => span.group === group)) process.stdout.write(`${ANNOUNCEMENTS[group](pins[group])}\n`);
+    }
   }
 } catch (error) {
   process.stderr.write(`${error.message}\n`);

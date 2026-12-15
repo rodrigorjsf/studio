@@ -498,3 +498,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: scripts/test-eac
 
 ## [2026-12-15] update | the CLI loads only the module of the subcommand it runs, and the compile cache is measured and not adopted (spec #120, ticket #127)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/estudio.mjs, tests/cli-imports.test.mjs, tests/support/loaded-modules-hook.mjs, docs/developer-guide.md.
+
+## [2026-12-15] update | the repo and the template typecheck with TypeScript 7, the Preparação aligns older Estúdios to it, and ADR 0020 records that Node stays (spec #120, ticket #128)
+Updated concepts/plugin-architecture.md, overview.md; evidence: docs/adr/0020-node-stays-and-typescript-7-typechecks.md, package.json, plugin/estudio/template/package.json, plugin/estudio/scripts/alinhar-remotion.mjs, plugin/estudio/scripts/lib/ferramentas.sh, plugin/estudio/scripts/lib/ferramentas.ps1, tests/typescript-pin.test.mjs, tests/preparar.test.mjs, docs/developer-guide.md.

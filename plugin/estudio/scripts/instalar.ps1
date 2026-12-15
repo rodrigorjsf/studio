@@ -381,7 +381,7 @@ function InstallRemotion {
       if ($Step -eq 'tudo') { 'Remotion: fica para quando esta pasta virar o seu Estúdio.'; return }
       [Console]::Error.WriteLine('Remotion: esta pasta ainda não é um Estúdio.'); exit 2
     }
-    'outdated' { 'Remotion: este Estúdio usa uma versão antiga, sem as correções para vídeos longos. Atualizando só o Remotion; seus vídeos e arquivos continuam como estão.' }
+    'outdated' { 'Remotion: este Estúdio usa versões antigas dos programas de edição (o Remotion ou o TypeScript, que confere o código das animações). Atualizando só essas versões; seus vídeos e arquivos continuam como estão.' }
   }
   $node = FindNode
   if (-not $node) { Fail 'preparar o Remotion, porque o Node ainda não está pronto' }

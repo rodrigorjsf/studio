@@ -139,10 +139,13 @@ function withCurl(bin) {
 }
 
 const TEMPLATE_PACKAGE = path.join(pluginRoot, 'template', 'package.json');
-const REMOTION_PIN = JSON.parse(fs.readFileSync(TEMPLATE_PACKAGE, 'utf8')).dependencies.remotion;
+const TEMPLATE_MANIFEST = JSON.parse(fs.readFileSync(TEMPLATE_PACKAGE, 'utf8'));
+const REMOTION_PIN = TEMPLATE_MANIFEST.dependencies.remotion;
+const TYPESCRIPT_PIN = TEMPLATE_MANIFEST.devDependencies.typescript;
 const OLD_REMOTION = '4.0.451';
+const OLD_TYPESCRIPT = '5.9.3';
 
-function installFakeRemotionPackages(dir, versions) {
+function installFakeDependencies(dir, versions) {
   for (const [pkg, version] of Object.entries(versions)) {
     const pkgDir = path.join(dir, 'node_modules', pkg);
     fs.mkdirSync(pkgDir, { recursive: true });
@@ -154,7 +157,7 @@ function estudioFolder(root, { remotion = false } = {}) {
   const dir = path.join(root, 'Meu Estúdio de Vídeos');
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'estudio.json'), '{"schemaVersion": 1}\n');
-  if (remotion) installFakeRemotionPackages(dir, remotion === true ? { remotion: REMOTION_PIN, '@remotion/cli': REMOTION_PIN } : remotion);
+  if (remotion) installFakeDependencies(dir, { typescript: TYPESCRIPT_PIN, ...(remotion === true ? { remotion: REMOTION_PIN, '@remotion/cli': REMOTION_PIN } : remotion) });
   return dir;
 }
 
@@ -339,6 +342,25 @@ test('the check reports Remotion as outdated, and lists it in missing, when an i
     assert.equal(out.remotion, 'outdated', name);
     assert.deepEqual(out.missing, ['remotion'], name);
   }
+});
+
+test('the check reports Remotion as outdated, and lists it in missing, when only the TypeScript of the Estúdio is not the template pin', () => {
+  const m = preparedMachine();
+  for (const typescript of [OLD_TYPESCRIPT, '8.0.0']) {
+    const estudio = estudioFolder(tempRoot(), { remotion: { remotion: REMOTION_PIN, '@remotion/cli': REMOTION_PIN, typescript } });
+    const out = json(run(verificar, ['--json', m.data, estudio], m.env));
+    assert.equal(out.remotion, 'outdated', typescript);
+    assert.deepEqual(out.missing, ['remotion'], typescript);
+  }
+});
+
+test('the check reports Remotion as missing when the Estúdio has no TypeScript installed', () => {
+  const m = preparedMachine();
+  const estudio = estudioFolder(tempRoot(), { remotion: true });
+  fs.rmSync(path.join(estudio, 'node_modules', 'typescript'), { recursive: true });
+  const out = json(run(verificar, ['--json', m.data, estudio], m.env));
+  assert.equal(out.remotion, 'missing');
+  assert.deepEqual(out.missing, ['remotion']);
 });
 
 test('the check reads the installed Remotion version from a one-line package.json, and a package without a readable version is outdated', () => {
@@ -1428,8 +1450,9 @@ const NPM_STUB = `
 const fs = require('node:fs');
 const path = require('node:path');
 const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8').replace(/^\\uFEFF/, ''));
-fs.appendFileSync(process.env.NPM_STUB_LOG, JSON.stringify({ args: process.argv.slice(2), dependencies: manifest.dependencies }) + '\\n');
-for (const [name, version] of Object.entries(manifest.dependencies)) {
+const { dependencies, devDependencies } = manifest;
+fs.appendFileSync(process.env.NPM_STUB_LOG, JSON.stringify({ args: process.argv.slice(2), dependencies, devDependencies }) + '\\n');
+for (const [name, version] of Object.entries({ ...devDependencies, ...dependencies })) {
   fs.mkdirSync(path.join('node_modules', name), { recursive: true });
   fs.writeFileSync(path.join('node_modules', name, 'package.json'), JSON.stringify({ name, version }));
 }
@@ -1489,7 +1512,9 @@ const OLD_ESTUDIO_MANIFEST = `{
 }
 `;
 
-const withTemplatePin = (text) => text.replaceAll(`"${OLD_REMOTION}"`, `"${REMOTION_PIN}"`);
+const withTemplatePin = (text) => text
+  .replaceAll(`"${OLD_REMOTION}"`, `"${REMOTION_PIN}"`)
+  .replaceAll(`"typescript": "${OLD_TYPESCRIPT}"`, `"typescript": "${TYPESCRIPT_PIN}"`);
 
 test('the remotion step on an outdated Estúdio sets every Remotion dependency to the template pin, changes nothing else, then installs', () => {
   const m = remotionInstaller();
@@ -1497,7 +1522,7 @@ test('the remotion step on an outdated Estúdio sets every Remotion dependency t
   const before = filesOutsideNodeModules(estudio);
   const r = run(instalar, ['remotion', m.data, estudio], m.env);
   assert.equal(r.code, 0, `${r.out}${r.err}`);
-  assert.match(r.out, /versão antiga[\s\S]*agora são as do plugin[\s\S]*Remotion: pronto\./);
+  assert.match(r.out, /versões antigas[\s\S]*agora são as do plugin[\s\S]*TypeScript[\s\S]*agora é a do plugin[\s\S]*Remotion: pronto\./);
   assert.doesNotMatch(r.out + r.err, JARGON);
 
   const after = filesOutsideNodeModules(estudio);
@@ -1511,6 +1536,29 @@ test('the remotion step on an outdated Estúdio sets every Remotion dependency t
     [REMOTION_PIN, REMOTION_PIN, REMOTION_PIN],
     'the pins were rewritten before npm ran',
   );
+  assert.equal(call.devDependencies.typescript, TYPESCRIPT_PIN, 'the TypeScript pin was rewritten before npm ran');
+  assert.equal(json(run(verificar, ['--json', m.data, estudio], m.env)).remotion, 'ok');
+});
+
+test('the remotion step on an Estúdio whose Remotion is current and whose TypeScript is 5.9 aligns only the TypeScript pin, then installs', () => {
+  const m = remotionInstaller();
+  const original = withTemplatePin(OLD_ESTUDIO_MANIFEST).replace(`"typescript": "${TYPESCRIPT_PIN}"`, `"typescript": "${OLD_TYPESCRIPT}"`);
+  const estudio = estudioWithManifest(tempRoot(), original, { remotion: { remotion: REMOTION_PIN, '@remotion/cli': REMOTION_PIN, typescript: OLD_TYPESCRIPT } });
+  assert.equal(json(run(verificar, ['--json', m.data, estudio], m.env)).remotion, 'outdated');
+  const before = filesOutsideNodeModules(estudio);
+  const r = run(instalar, ['remotion', m.data, estudio], m.env);
+  assert.equal(r.code, 0, `${r.out}${r.err}`);
+  assert.match(r.out, /TypeScript[\s\S]*agora é a do plugin[\s\S]*Remotion: pronto\./);
+  assert.doesNotMatch(r.out, /versões do Remotion/);
+  assert.doesNotMatch(r.out + r.err, JARGON);
+
+  const after = filesOutsideNodeModules(estudio);
+  assert.equal(after['package.json'], withTemplatePin(OLD_ESTUDIO_MANIFEST));
+  assert.deepEqual({ ...after, 'package.json': null }, { ...before, 'package.json': null });
+  const [call, ...others] = m.calls();
+  assert.equal(others.length, 0);
+  assert.equal(call.args[0], 'install');
+  assert.equal(call.devDependencies.typescript, TYPESCRIPT_PIN);
   assert.equal(json(run(verificar, ['--json', m.data, estudio], m.env)).remotion, 'ok');
 });
 
@@ -1570,6 +1618,8 @@ test('the Diretor names the outdated Remotion state and routes it to the remotio
   const preparation = skill.slice(skill.indexOf('### Then, check the computer'), skill.indexOf('### Then, read the Estúdio'));
   assert.match(preparation, /`outdated`/);
   assert.match(preparation, /`outdated`[^\n]*`remotion` step|`remotion` step[^\n]*`outdated`/);
+  assert.match(preparation, /`outdated`[^\n]*TypeScript/, 'an Estúdio that differs only in TypeScript is told what is being updated');
+  assert.match(preparation, /Posso atualizar o Remotion e o TypeScript do seu Estúdio\?/);
   assert.match(preparation, /one (short )?sentence/i);
 });
 
@@ -1862,6 +1912,7 @@ test('on Windows the check reports Remotion as ok, outdated or missing by the sa
     'remotion older': [{ remotion: OLD_REMOTION, '@remotion/cli': REMOTION_PIN }, 'outdated', true],
     'cli older': [{ remotion: REMOTION_PIN, '@remotion/cli': OLD_REMOTION }, 'outdated', true],
     'both newer': [{ remotion: '4.9.0', '@remotion/cli': '4.9.0' }, 'outdated', true],
+    'typescript older': [{ remotion: REMOTION_PIN, '@remotion/cli': REMOTION_PIN, typescript: OLD_TYPESCRIPT }, 'outdated', true],
     absent: [false, 'missing', true],
   };
   const estudios = Object.values(cases).map(([versions]) => estudioFolder(fs.mkdtempSync(path.join(root, 'caso ')), { remotion: versions }));
@@ -1892,13 +1943,14 @@ test('on Windows the remotion step sets every Remotion dependency to the templat
   const npmLog = path.join(root, 'npm-calls.jsonl');
   const r = windowsPowerShell(`$env:NPM_STUB_LOG = '${winPath(npmLog)}'; powershell -NoProfile -ExecutionPolicy Bypass -File '${windowsScript('instalar.ps1')}' -Step remotion -DataDir '${winPath(data)}' -Estudio '${winPath(estudio)}'; exit $LASTEXITCODE`);
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
-  assert.match(r.stdout, /agora são as do plugin[\s\S]*Remotion: pronto\./);
+  assert.match(r.stdout, /agora são as do plugin[\s\S]*TypeScript[\s\S]*agora é a do plugin[\s\S]*Remotion: pronto\./);
   const after = filesOutsideNodeModules(estudio);
   assert.equal(after['package.json'].replaceAll('\r\n', '\n'), withTemplatePin(OLD_ESTUDIO_MANIFEST));
   assert.deepEqual({ ...after, 'package.json': null }, { ...before, 'package.json': null });
   const [call] = fs.readFileSync(npmLog, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
   assert.equal(call.args[0], 'install');
   assert.equal(call.dependencies.remotion, REMOTION_PIN);
+  assert.equal(call.devDependencies.typescript, TYPESCRIPT_PIN);
   assert.equal(windowsRemotionChecks(data, [estudio])[0].remotion, 'ok');
 });
 

@@ -111,7 +111,7 @@ find_vosk() {
 }
 
 TEMPLATE_PACKAGE="$SCRIPT_DIR/../template/package.json"
-REMOTION_CHECKED="remotion @remotion/cli"
+PINNED_PACKAGES="remotion @remotion/cli typescript"
 
 package_version() {
   sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$1" 2>/dev/null | head -n 1
@@ -123,10 +123,10 @@ template_pin() {
 
 remotion_state() {
   if [ ! -f "$1/estudio.json" ]; then echo not-an-estudio; return; fi
-  for package in $REMOTION_CHECKED; do
+  for package in $PINNED_PACKAGES; do
     if [ ! -f "$1/node_modules/$package/package.json" ]; then echo missing; return; fi
   done
-  for package in $REMOTION_CHECKED; do
+  for package in $PINNED_PACKAGES; do
     installed=$(package_version "$1/node_modules/$package/package.json")
     if [ -z "$installed" ] || [ "$installed" != "$(template_pin "$package")" ]; then echo outdated; return; fi
   done
