@@ -79,7 +79,7 @@ plugin data folder. `scripts/test-env.mjs` (plain `node`) gives every checkout o
 - `node scripts/test-env.mjs run -- <command>` runs the command. In a git worktree without
   `node_modules` it first links the main checkout's `node_modules` (and the template's, when the main
   checkout has it). When the shared folder is prepared it sets `ESTUDIO_DADOS` to it and
-  `ESTUDIO_MODELOS` to its `modelos/`; otherwise it runs the command unchanged after one line saying the
+  `ESTUDIO_MODELOS` to its `modelos/`, and `ESTUDIO_VOSK_PYTHON` to its provisioned Python when it holds one (the real Vosk test needs it); otherwise it runs the command unchanged after one line saying the
   real-tool tests will skip and the command that prepares the folder.
 - `node scripts/test-env.mjs prepare` runs the plugin's own `instalar.sh` into the shared folder, once
   per Preparação step (`node ffmpeg python ytdlp modelo vosk voz`), and marks it prepared only when every

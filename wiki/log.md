@@ -491,4 +491,4 @@ Added sources/timed-reference-journey.md; updated index.md, overview.md; evidenc
 Updated overview.md; evidence: scripts/journey-timing.mjs, scripts/journey/, tests/journey-timing.test.mjs, docs/developer-guide.md.
 
 ## [2026-12-15] update | resource classes declared by the test files that reach a real tool, and a done-gate step that refuses a file without one (spec #120, ticket #125)
-Updated concepts/plugin-architecture.md, overview.md; evidence: scripts/check-test-classes.mjs, tests/test-classes.test.mjs, scripts/check.mjs, docs/developer-guide.md.
+Updated concepts/plugin-architecture.md, overview.md; evidence: scripts/check-test-classes.mjs, tests/test-classes.test.mjs, scripts/check.mjs, scripts/test-env.mjs, tests/test-env.test.mjs, docs/developer-guide.md.

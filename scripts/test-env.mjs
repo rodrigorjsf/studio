@@ -7,6 +7,7 @@ import path from 'node:path';
 const PREPARACAO_STEPS = ['node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'vosk', 'voz'];
 const LINKED_NODE_MODULES = ['node_modules', path.join('plugin', 'estudio', 'template', 'node_modules')];
 const PREPARED_MARK = '.preparado';
+const PROVISIONED_PYTHON = path.join('runtime', 'python', process.platform === 'win32' ? path.join('Scripts', 'python.exe') : path.join('bin', 'python'));
 const USAGE = 'usage: node scripts/test-env.mjs run -- <command> [args...] | prepare | folder';
 
 function gitPath(...args) {
@@ -72,6 +73,8 @@ function run(checkout, folder, command) {
   if (isPrepared(folder)) {
     env.ESTUDIO_DADOS = folder;
     env.ESTUDIO_MODELOS = path.join(folder, 'modelos');
+    const python = path.join(folder, PROVISIONED_PYTHON);
+    if (fs.existsSync(python)) env.ESTUDIO_VOSK_PYTHON = python;
   } else {
     console.error(`test-env: ${folder} is not prepared, so the real-tool tests will skip; prepare it with: ${prepareCommand(folder)}`);
   }
