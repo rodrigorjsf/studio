@@ -477,3 +477,6 @@ Updated concepts/plugin-architecture.md, entities/studio-personas.md; evidence: 
 
 ## [2026-12-15] update | a maintainer benchmark of the heavy Esteira steps and the first baselines (spec #120, ticket #121)
 Updated overview.md; evidence: scripts/bench.mjs, tests/bench.test.mjs, docs/developer-guide.md, bench/.
+
+## [2026-12-15] update | hardware profiles and a RAM-aware render concurrency (spec #120, ticket #122)
+Updated concepts/plugin-architecture.md, overview.md; evidence: docs/adr/0019-hardware-profiles-and-sizes-read-at-run-time.md, plugin/estudio/scripts/lib/hardware.mjs, plugin/estudio/scripts/lib/render-comandos.mjs, tests/hardware.test.mjs, tests/render-comandos.test.mjs.
