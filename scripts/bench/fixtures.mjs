@@ -175,11 +175,21 @@ export class Fixtures {
     return this.heardWords(await this.masterFile());
   }
 
+  createdEstudio() {
+    const dir = path.join(fs.mkdtempSync(path.join(this.workFolder, 'estudio-')), 'Meu Estúdio');
+    fs.mkdirSync(dir);
+    this.cliJson('criar', dir);
+    return dir;
+  }
+
   bareEstudio() {
-    return this.once('bare-estudio', () => {
-      const dir = path.join(fs.mkdtempSync(path.join(this.workFolder, 'estudio-')), 'Meu Estúdio');
-      fs.mkdirSync(dir);
-      this.cliJson('criar', dir);
+    return this.once('bare-estudio', () => this.createdEstudio());
+  }
+
+  preparedEstudio() {
+    return this.once('prepared-estudio', () => {
+      const dir = this.createdEstudio();
+      fs.symlinkSync(path.join(this.repoRoot, 'node_modules'), path.join(dir, 'node_modules'), 'junction');
       return dir;
     });
   }

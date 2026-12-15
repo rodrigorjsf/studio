@@ -107,7 +107,7 @@ The template is the channel's structure, measured from videos that already work 
 
 > "Cole 2 ou 3 links de vídeos de canais do seu nicho cuja estrutura você quer seguir. O estúdio baixa cada um por alguns minutos só para medir o ritmo e a estrutura, e apaga tudo em seguida: nada do que eles dizem fica guardado."
 
-Offer "decide você" and "pular por enquanto". Both leave `canal.template` empty and the Kit still approvable; she can fill it later with `/estudio:editar-projeto`. The step needs the programs from the computer check: `tools.ffmpeg`, `tools.ffprobe`, `tools.python`, `tools.ytdlp` and the speech model. When one is in `missing`, offer the preparation question of the [estudio skill](../estudio/SKILL.md) before going on.
+Offer "decide você" and "pular por enquanto". Both leave `canal.template` empty and the Kit still approvable; she can fill it later with `/estudio:editar-projeto`. The step needs the programs from the computer check: `tools.ffmpeg`, `tools.ffprobe`, `tools.python`, `tools.ytdlp` and the speech model. When one is in `missing`, offer the preparation question of the [estudio skill](../estudio/SKILL.md) before going on; when only `tools.ytdlp` is `null`, offer that question for the `ytdlp` step alone, since the check never lists `yt-dlp` in `missing`.
 
 **1. Measure each link.** `dissecar` downloads the one pasted address (never a playlist) to a temporary folder, transcribes it on her computer, samples its frames, measures it, and deletes the downloaded video. It keeps only the transcript and the frames, as reading material, until step 3. A call takes minutes (run it in the background when the tool allows, and tell her how long it may take). The first call has no `sessao`; it prints one, and every later call passes it back:
 

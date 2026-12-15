@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
@@ -17,7 +16,7 @@ import {
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { outdatedSharedFiles } from './modelo.mjs';
 import { plano } from './plano.mjs';
-import { works } from './programa.mjs';
+import { runTool, works } from './programa.mjs';
 import {
   isLine, isObject, parseSingleInput, readJson,
 } from './valores.mjs';
@@ -261,7 +260,7 @@ export function juntarRender(folder, projetoNome, videoNome, destino, ffmpeg, ff
   const list = videoPath(dir, PARTS_LIST);
   fs.writeFileSync(list, concatList(dir, plan));
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  const joined = spawnSync(ffmpeg, [
+  const joined = runTool(ffmpeg, [
     '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list, '-i', videoPath(dir, AUDIO_MIXADO), '-map', '0:v:0', '-map', '1:a:0',
     '-c:v', 'copy', '-c:a', 'aac', '-b:a', AUDIO_BITRATE, '-ar', String(AUDIO_SAMPLE_RATE), '-movflags', '+faststart', target,
   ], { encoding: 'utf8' });

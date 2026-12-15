@@ -406,26 +406,28 @@ function InstallRemotion {
   'Remotion: pronto.'
 }
 
-switch ($Step) {
-  'node' { InstallNode }
-  'ffmpeg' { InstallFfmpeg }
-  'python' { InstallPython; InstallSpeechGpu }
-  'ytdlp' { InstallYtdlp }
-  'modelo' { InstallModel }
-  'vosk' { InstallVosk }
-  'voz' { InstallVoice }
-  'remotion' { InstallRemotion }
-  'tudo' {
-    InstallNode
-    InstallFfmpeg
-    InstallPython
-    InstallSpeechGpu
-    InstallYtdlp
-    InstallModel
-    InstallVosk
-    InstallRemotion
-    'Computador preparado para editar vídeos.'
+try {
+  switch ($Step) {
+    'node' { InstallNode }
+    'ffmpeg' { InstallFfmpeg }
+    'python' { InstallPython; InstallSpeechGpu }
+    'ytdlp' { InstallYtdlp }
+    'modelo' { InstallModel }
+    'vosk' { InstallVosk }
+    'voz' { InstallVoice }
+    'remotion' { InstallRemotion }
+    'tudo' {
+      InstallNode
+      InstallFfmpeg
+      InstallPython
+      InstallSpeechGpu
+      InstallYtdlp
+      InstallModel
+      InstallVosk
+      InstallRemotion
+      'Computador preparado para editar vídeos.'
+    }
   }
-}
+} finally { ForgetComputerCheck }
 Remove-Item -LiteralPath $Tmp -Recurse -Force -ErrorAction SilentlyContinue
 exit 0

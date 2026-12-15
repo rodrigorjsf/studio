@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
@@ -6,6 +5,7 @@ import { FOTOS_DO_RENDER, IMAGE_FILE } from './layout.mjs';
 import { streamsOf } from './medidas.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { isNonNegativeNumber } from './valores.mjs';
+import { runTool } from './programa.mjs';
 
 const JPEG_FILE = /\.jpe?g$/i;
 const FRAME_LONG_SIDE_MULTIPLE = 2;
@@ -19,7 +19,7 @@ const PROBE_BUFFER_BYTES = 16 * 1024 * 1024;
 const longSideOf = ({ largura, altura }) => Math.max(largura, altura);
 
 function probeJson(program, args) {
-  const probed = spawnSync(program, args, { encoding: 'utf8', maxBuffer: PROBE_BUFFER_BYTES });
+  const probed = runTool(program, args, { encoding: 'utf8', maxBuffer: PROBE_BUFFER_BYTES });
   if (probed.status !== 0) return null;
   try {
     return JSON.parse(probed.stdout);
@@ -63,7 +63,7 @@ function zoomsByFile(document, framing) {
 function encodeCopy({ ffmpeg, source, target, size }) {
   const partial = `${target}.${process.pid}.partial`;
   const encoder = JPEG_FILE.test(source) ? ['-c:v', 'mjpeg', '-q:v', String(JPEG_QUALITY)] : ['-c:v', 'png'];
-  const drawn = spawnSync(ffmpeg, [
+  const drawn = runTool(ffmpeg, [
     '-v', 'error', '-y', '-i', source, '-vf', `scale=${size.largura}:${size.altura}:flags=lanczos`, '-frames:v', '1', ...encoder, '-f', 'image2', partial,
   ], { encoding: 'utf8' });
   if (drawn.status !== 0) {

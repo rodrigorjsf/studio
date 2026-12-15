@@ -2,7 +2,6 @@
 // Original to make a new Master; the Original is never touched. Off by default — a Criadora who trims her own videos is never
 // second-guessed — so the studio only warns when a Master looks untrimmed (`pausas`), and cuts
 // only what she approved (`precorte`).
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { h264Encoder } from './codificador.mjs';
@@ -14,6 +13,7 @@ import {
 import { statusNames } from './estado.mjs';
 import { findRecordedVideo, readVideoRecord } from './video.mjs';
 import { parseJson } from './valores.mjs';
+import { runTool } from './programa.mjs';
 
 // A silence at least this long (seconds) before the first word, between two words or after the
 // last one is a long pause; breaths and the pauses of normal speech are shorter.
@@ -79,7 +79,7 @@ function segmentsProblem(approved) {
 
 // Duration, frame rate and audio of the Original, from ffprobe; null when it cannot be read.
 function probe(ffprobe, file) {
-  const r = spawnSync(ffprobe, ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,avg_frame_rate', '-of', 'json', file], { encoding: 'utf8' });
+  const r = runTool(ffprobe, ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,avg_frame_rate', '-of', 'json', file], { encoding: 'utf8' });
   if (r.status !== 0) return null;
   try {
     const data = JSON.parse(r.stdout);
@@ -102,7 +102,7 @@ function cut(ffmpeg, source, target, segments, audio) {
   ]).flat();
   const inputs = segments.map((_, i) => (audio ? `[v${i}][a${i}]` : `[v${i}]`)).join('');
   const graph = [...parts, `${inputs}concat=n=${segments.length}:v=1:a=${audio ? 1 : 0}[v]${audio ? '[a]' : ''}`].join(';');
-  const r = spawnSync(ffmpeg, [
+  const r = runTool(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-y', '-i', source, '-filter_complex', graph,
     '-map', '[v]', ...(audio ? ['-map', '[a]', '-c:a', 'aac', '-b:a', '192k'] : []),
     ...h264Encoder(ffmpeg).args, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', target,

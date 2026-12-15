@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { alignmentOps, tokensOf } from './alinhamento.mjs';
 import { NARRADO_FPS, arrivalsOf } from './entradas.mjs';
@@ -13,6 +12,7 @@ import { inconclusive } from './pacote.mjs';
 import { ONE_FRAME, START_WINDOW_AFTER_WORD } from './plano-narrado.mjs';
 import { speechLanguageOf, transcribeIndependently } from './referencia.mjs';
 import { readJson } from './valores.mjs';
+import { runTool } from './programa.mjs';
 
 const INSTRUMENT = 'vosk';
 const LANGUAGE = 'pt';
@@ -47,7 +47,7 @@ function insertsOf(dir) {
 }
 
 function pictureCuts(ffmpeg, renderFile) {
-  const run = spawnSync(ffmpeg, [
+  const run = runTool(ffmpeg, [
     '-hide_banner', '-nostats', '-i', renderFile, '-an', '-vf', `select='gt(scene,${CUT_SCORE})',metadata=print:file=-`, '-f', 'null', '-',
   ], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
   if (run.status !== 0) return null;
@@ -56,7 +56,7 @@ function pictureCuts(ffmpeg, renderFile) {
 }
 
 function grayFrames(ffmpeg, renderFile) {
-  const run = spawnSync(ffmpeg, [
+  const run = runTool(ffmpeg, [
     '-v', 'error', '-i', renderFile, '-an', '-vf', `fps=${NARRADO_FPS},scale=${DISSOLVE_SIDE}:${DISSOLVE_SIDE}:flags=area,format=gray`, '-f', 'rawvideo', '-',
   ], { maxBuffer: BUFFER_BYTES });
   return run.status === 0 ? run.stdout : null;

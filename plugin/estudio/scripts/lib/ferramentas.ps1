@@ -63,12 +63,29 @@ function FindNode { FindWorking @($PortableNode, (OnPath 'node')) @('--version')
 function PortableNodeWorks { Works $PortableNode @('--version') }
 function FindFfmpeg { FindWorking @($PortableFfmpeg, (OnPath 'ffmpeg')) @('-version') }
 function FindFfprobe { FindWorking @($PortableFfprobe, (OnPath 'ffprobe')) @('-version') }
-# Python counts only with faster-whisper installed.
-function FindPython {
-  FindWorking @($PortablePython, (OnPath 'python')) @('-c', 'import importlib.util, sys; sys.exit(importlib.util.find_spec(''faster_whisper'') is None)')
+function FindYtdlp { FindWorking @($PortableYtdlp, (OnPath 'yt-dlp')) @('--version') }
+function LocateYtdlp {
+  if (Test-Path -LiteralPath $PortableYtdlp -PathType Leaf) { return $PortableYtdlp }
+  $onPath = OnPath 'yt-dlp'
+  if ($onPath) { $onPath } else { $null }
 }
 
-function FindYtdlp { FindWorking @($PortableYtdlp, (OnPath 'yt-dlp')) @('--version') }
+$PythonProbe = Join-Path $PSScriptRoot '..\verificar-python.py'
+
+function ProbePython {
+  foreach ($candidate in @($PortablePython, (OnPath 'python'))) {
+    if (-not $candidate -or -not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
+    try {
+      $lines = & $candidate $PythonProbe 2>$null
+      if ($LASTEXITCODE -ne 0) { continue }
+      $report = ($lines -join "`n") | ConvertFrom-Json
+    } catch { continue }
+    if ($report.fasterWhisper -eq $true) { return [pscustomobject]@{ Program = $candidate; Report = $report } }
+  }
+  [pscustomobject]@{ Program = $null; Report = $null }
+}
+
+function FindPython { (ProbePython).Program }
 
 $KokoroRuntimeCheck = 'import importlib.metadata as metadata, sys; installed = {d.metadata[''Name''].lower().replace(''_'', ''-''): d.version for d in metadata.distributions()}; wanted = [r.partition(''=='') for r in sys.argv[1:]]; sys.exit(any(name not in installed or (version and installed[name] != version) for name, _, version in wanted))'
 
@@ -78,17 +95,20 @@ function FindKokoroRuntime([string[]]$Requirements) {
 
 function HasNvidiaGpu { Works (OnPath 'nvidia-smi') @('-L') }
 
-function SpeechGpuState {
-  if (-not (HasNvidiaGpu)) { return 'none' }
-  $python = FindPython
-  if ($python -and $python -ne $PortablePython) { return 'none' }
-  if (Works $python @('-c', 'import importlib.util, sys; sys.exit(any(importlib.util.find_spec(p) is None for p in (''nvidia.cublas'', ''nvidia.cudnn'')))')) { return 'ok' }
+function SpeechGpuOf($Probe) {
+  if ($Probe.Program -and $Probe.Program -ne $PortablePython) { return 'none' }
+  if ($Probe.Report -and $Probe.Report.nvidiaLibraries -eq $true) { return 'ok' }
   return 'missing'
 }
 
+function SpeechGpuState {
+  if (-not (HasNvidiaGpu)) { return 'none' }
+  SpeechGpuOf (ProbePython)
+}
+
 function FindVosk {
-  $python = FindPython
-  if ($python -and (Works $python @('-c', 'import vosk'))) { $python }
+  $probe = ProbePython
+  if ($probe.Report -and $probe.Report.vosk -eq $true) { $probe.Program }
 }
 
 $TemplatePackage = Join-Path $PSScriptRoot '..\..\template\package.json'
@@ -145,3 +165,57 @@ function FilesState($Files, [string]$Dir) {
 
 # The file's sha256, lowercase hex.
 function Sha256Of([string]$File) { (Get-FileHash -LiteralPath $File -Algorithm SHA256).Hash.ToLowerInvariant() }
+
+$CheckCache = Join-Path $DataDir 'cache\computer-check.txt'
+
+function ForgetComputerCheck { Remove-Item -LiteralPath $CheckCache -Force -ErrorAction SilentlyContinue }
+
+function FileStats([string[]]$Paths) {
+  foreach ($path in $Paths) {
+    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    if (-not $item) { return $null }
+    $size = if ($item.PSIsContainer) { 0 } else { $item.Length }
+    "$size $([DateTimeOffset]::new($item.LastWriteTimeUtc).ToUnixTimeSeconds()) $path"
+  }
+}
+
+function CheckInputs([string]$Folder) {
+  "estudio $Folder"
+  "manifest $ModelManifest"
+  "nvidia-smi $(OnPath 'nvidia-smi')"
+  "yt-dlp $(LocateYtdlp)"
+}
+
+function CachedComputerCheck([string]$Folder) {
+  if (-not (Test-Path -LiteralPath $CheckCache -PathType Leaf)) { return $null }
+  $inputs = @(); $stats = @(); $paths = @(); $result = $null
+  foreach ($line in [IO.File]::ReadAllLines($CheckCache, [Text.Encoding]::UTF8)) {
+    if ($line.StartsWith('input ', [StringComparison]::Ordinal)) { $inputs += $line.Substring(6) }
+    elseif ($line.StartsWith('absent ', [StringComparison]::Ordinal)) { if (Test-Path -LiteralPath $line.Substring(7)) { return $null } }
+    elseif ($line.StartsWith('file ', [StringComparison]::Ordinal)) {
+      $stats += $line.Substring(5)
+      $paths += ($line.Substring(5) -split ' ', 3)[2]
+    }
+    elseif ($line.StartsWith('result ', [StringComparison]::Ordinal)) { $result = $line.Substring(7) }
+  }
+  if (-not $result -or $paths.Count -eq 0) { return $null }
+  if (($inputs -join "`n") -ne (@(CheckInputs $Folder) -join "`n")) { return $null }
+  $current = @(FileStats $paths)
+  if ($current.Count -ne $stats.Count -or ($current -join "`n") -ne ($stats -join "`n")) { return $null }
+  $result
+}
+
+function RememberComputerCheck([string]$Folder, [string]$Result, [string]$Absent, [string[]]$Paths) {
+  $stats = @(FileStats $Paths)
+  if ($stats.Count -ne $Paths.Count) { return }
+  $lines = @(CheckInputs $Folder | ForEach-Object { "input $_" })
+  if ($Absent) { $lines += "absent $Absent" }
+  $lines += @($stats | ForEach-Object { "file $_" })
+  $lines += "result $Result"
+  $pending = "$CheckCache.$PID"
+  try {
+    New-Item -ItemType Directory -Path (Split-Path -Parent $CheckCache) -Force | Out-Null
+    [IO.File]::WriteAllText($pending, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false)))
+    Move-Item -LiteralPath $pending -Destination $CheckCache -Force
+  } catch { Remove-Item -LiteralPath $pending -Force -ErrorAction SilentlyContinue }
+}

@@ -111,7 +111,10 @@ export const STEPS = [
   {
     id: 'verificacao-do-computador',
     needs: [],
-    prepare: (ctx) => ctx.fixtures.bareEstudio(),
+    prepare(ctx) {
+      fs.rmSync(path.join(ctx.dataFolder, 'cache', 'computer-check.txt'), { force: true });
+      return ctx.fixtures.preparedEstudio();
+    },
     command: (ctx, folder) => ({
       argv: ['sh', path.join(ctx.fixtures.pluginRoot, 'scripts', 'verificar.sh'), '--json', ctx.dataFolder, folder],
       iterations: CHECK_ITERATIONS,

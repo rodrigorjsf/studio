@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +5,7 @@ import { transcriptProblem } from './ingest.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { measure } from './qc.mjs';
 import { readJson } from './valores.mjs';
+import { runTool } from './programa.mjs';
 
 const SCRIPTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TRANSCRIBER = path.join(SCRIPTS, 'transcrever.py');
@@ -58,7 +58,7 @@ export function download({ ytdlp, ffmpeg, link, folder }) {
     '--print', '%(title)s',
     '--', link,
   ];
-  const r = spawnSync(ytdlp, args, { encoding: 'utf8', timeout: DOWNLOAD_TIMEOUT_MS, maxBuffer: BUFFER_BYTES });
+  const r = runTool(ytdlp, args, { encoding: 'utf8', timeout: DOWNLOAD_TIMEOUT_MS, maxBuffer: BUFFER_BYTES });
   if (r.error || r.status !== 0) return { message: tail(r.error?.message ?? r.stderr) };
   const name = downloadedVideo(folder);
   if (!name) return { message: 'nothing was downloaded: the video may be live or longer than 3 hours' };
@@ -78,7 +78,7 @@ function transcribeFilesWith(transcriber, { python, files, modelos, idioma }) {
     transcriber, first.video, first.folder, '--modelos', modelos, '--idioma', idioma,
     ...others.flatMap(({ video, folder }) => ['--outro-video', video, folder]),
   ];
-  const r = spawnSync(python, args, { encoding: 'utf8', timeout: TRANSCRIPTION_TIMEOUT_MS, maxBuffer: BUFFER_BYTES });
+  const r = runTool(python, args, { encoding: 'utf8', timeout: TRANSCRIPTION_TIMEOUT_MS, maxBuffer: BUFFER_BYTES });
   if (r.status === EXIT_MODEL_NOT_PREPARED) return { reason: 'speech-model-missing', message: tail(r.stderr) };
   if (r.error || r.status !== 0) return { reason: 'transcription-failed', message: tail(r.error?.message ?? r.stderr) };
   const heard = [];
@@ -102,7 +102,7 @@ export const transcribeEach = (options) => transcribeFilesWith(TRANSCRIBER, opti
 export const transcribeIndependently = (options) => transcribeWith(INDEPENDENT_TRANSCRIBER, options);
 
 export function sampleFrames({ python, ffmpeg, ffprobe, video, folder }) {
-  const r = spawnSync(python, [
+  const r = runTool(python, [
     SAMPLER, video, folder, '--modo', 'visao-geral', '--ffmpeg', ffmpeg, '--ffprobe', ffprobe,
     '--max-frames', String(OVERVIEW_FRAMES), '--resolution', String(FRAME_WIDTH),
   ], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
@@ -117,7 +117,7 @@ export function sampleFrames({ python, ffmpeg, ffprobe, video, folder }) {
 }
 
 export function shotCuts(ffmpeg, video) {
-  const r = spawnSync(ffmpeg, [
+  const r = runTool(ffmpeg, [
     '-hide_banner', '-nostats', '-i', video,
     '-vf', `select='gt(scene,${SCENE_THRESHOLD})',showinfo`, '-an', '-f', 'null', '-',
   ], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });

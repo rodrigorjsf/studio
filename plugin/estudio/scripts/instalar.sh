@@ -78,7 +78,7 @@ TMP="$DATA_DIR/tmp"
 # Ctrl-C: stop it with the script, or it would keep writing into a file the next run continues.
 CURL_PID=
 stop_download() { if [ -n "$CURL_PID" ]; then kill "$CURL_PID" 2>/dev/null; fi; }
-trap 'stop_download; rm -rf "$TMP"' EXIT
+trap 'stop_download; rm -rf "$TMP"; forget_computer_check' EXIT
 trap 'exit 1' INT TERM HUP
 PROGRESS_SECONDS=${ESTUDIO_PROGRESS_SECONDS:-15}
 

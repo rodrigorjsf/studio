@@ -7,18 +7,20 @@
 // The speech model step (ticket #32) is driven with a manifest override
 // (ESTUDIO_MODEL_MANIFEST) whose files are small fixtures served through file:// URLs, so no
 // network is needed. The real download (about 2 GB) runs only with ESTUDIO_TESTE_REDE=1.
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { transcribeIndependently } from '../plugin/estudio/scripts/lib/referencia.mjs';
 import { curlConfigRoutingEveryDownloadTo, opensslAvailable, selfSignedCertificate, serverThatDropsTheFirstDownload } from './support/dropping-server.mjs';
 import { assetOf } from './support/release-assets.mjs';
 import { asInstalled } from './support/mcp-session.mjs';
+
+import { pluginMirror, standInPython } from './support/windows-computer.mjs';
+import { pythonMarker, pythonStandIn, pythonStandInScript, sandboxBin, stub, tempRoot, tempRoots } from './support/stand-in-programs.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -26,45 +28,16 @@ const verificar = path.join(pluginRoot, 'scripts', 'verificar.sh');
 const instalar = path.join(pluginRoot, 'scripts', 'instalar.sh');
 const SH = '/bin/sh';
 
-const tempRoots = [];
-after(() => tempRoots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
-
 // Words the Criadora must never read: she does not know what a terminal or a package
 // manager is, and nothing she is told may send her to one.
 const JARGON = /\b(brew|homebrew|winget|terminal|sudo|admin)\b/i;
-
-// A temp root with spaces and accents, as on the Criadora's Mac.
-function tempRoot() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio preparo '));
-  tempRoots.push(root);
-  return root;
-}
-
-// A bin folder holding only the basic system utilities the scripts may use — no node,
-// python, ffmpeg, curl or package manager — so the machine looks freshly unboxed.
-const BASIC_UTILITIES = ['sh', 'uname', 'sed', 'dirname', 'cat', 'mkdir', 'rm', 'mv', 'chmod', 'ls', 'tar', 'tr', 'head', 'sha256sum', 'shasum', 'sleep'];
-function sandboxBin(root) {
-  const bin = path.join(root, 'bin');
-  fs.mkdirSync(bin);
-  for (const name of BASIC_UTILITIES) {
-    const real = spawnSync('/bin/sh', ['-c', `command -v ${name}`], { encoding: 'utf8' }).stdout.trim();
-    if (real) fs.symlinkSync(real, path.join(bin, name));
-  }
-  return bin;
-}
-
-function stub(file, script) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `#!/bin/sh\n${script}\n`);
-  fs.chmodSync(file, 0o755);
-}
 
 // The layout the installer leaves in the plugin data folder, with stand-in programs.
 function portableRuntimes(data) {
   stub(path.join(data, 'runtime', 'node', 'bin', 'node'), 'echo v22.23.3');
   stub(path.join(data, 'runtime', 'ffmpeg', 'ffmpeg'), 'echo "ffmpeg version 9.0"');
   stub(path.join(data, 'runtime', 'ffmpeg', 'ffprobe'), 'echo "ffprobe version 9.0"');
-  stub(path.join(data, 'runtime', 'python', 'bin', 'python'), 'exit 0');
+  pythonStandIn(path.join(data, 'runtime', 'python', 'bin', 'python'), { installed: ['fasterWhisper', 'vosk', 'nvidia'] });
   stub(path.join(data, 'runtime', 'python', 'bin', 'yt-dlp'), 'echo 2026.11.23');
 }
 
@@ -190,7 +163,7 @@ test('on a fresh computer the check reports every missing tool and installs noth
   const r = run(verificar, ['--json', m.data, m.estudio], m.env);
   assert.equal(r.code, 0, r.err);
   const out = json(r);
-  assert.deepEqual(out.missing, ['node', 'ffmpeg', 'ffprobe', 'python', 'yt-dlp', 'speech-model', 'vosk', 'remotion']);
+  assert.deepEqual(out.missing, ['node', 'ffmpeg', 'ffprobe', 'python', 'speech-model', 'vosk', 'remotion']);
   assert.deepEqual(out.tools, { node: null, ffmpeg: null, ffprobe: null, python: null, ytdlp: null });
   assert.equal(out.remotion, 'missing');
   assert.deepEqual(listFiles(m.data), []);
@@ -219,9 +192,9 @@ test('tools already on the computer are used, and a Python without faster-whispe
   stub(path.join(m.bin, 'node'), 'echo v22.0.0');
   stub(path.join(m.bin, 'ffmpeg'), 'echo ffmpeg');
   stub(path.join(m.bin, 'ffprobe'), 'echo ffprobe');
-  stub(path.join(m.bin, 'python3'), 'exit 1'); // import faster_whisper fails
+  pythonStandIn(path.join(m.bin, 'python3'));
   const out = json(run(verificar, ['--json', m.data, m.estudio], m.env));
-  assert.deepEqual(out.missing, ['node', 'python', 'yt-dlp', 'speech-model', 'vosk', 'remotion'], 'the local services server needs the portable Node');
+  assert.deepEqual(out.missing, ['node', 'python', 'speech-model', 'vosk', 'remotion'], 'the local services server needs the portable Node');
   assert.equal(out.tools.node, path.join(m.bin, 'node'));
   assert.equal(out.tools.python, null);
 });
@@ -293,7 +266,8 @@ test('the session-start hook reports what is missing, in words the model can act
   const m = freshMachine();
   const r = runHook(m.data, { ...m.env, CLAUDE_PROJECT_DIR: m.estudio }, m.root);
   assert.equal(r.code, 0, r.err);
-  for (const tool of ['node', 'ffmpeg', 'ffprobe', 'python', 'yt-dlp', 'speech-model', 'vosk', 'remotion']) assert.match(r.out, new RegExp(tool));
+  for (const tool of ['node', 'ffmpeg', 'ffprobe', 'python', 'speech-model', 'vosk', 'remotion']) assert.match(r.out, new RegExp(tool));
+  assert.doesNotMatch(r.out, /yt-dlp/);
   assert.match(r.out, /nothing was installed/i);
   assert.doesNotMatch(r.out, JARGON);
   assert.deepEqual(listFiles(m.data), []);
@@ -645,9 +619,9 @@ function nvidiaCard(bin, { opens = true } = {}) {
 }
 
 function privatePythonWithFasterWhisper(data) {
-  const libraries = path.join(data, 'runtime', 'python', 'nvidia-instaladas');
-  stub(path.join(data, 'runtime', 'python', 'bin', 'python'), `case "$*" in *nvidia.cublas*) [ -f "${libraries}" ] ;; *) exit 0 ;; esac`);
-  return libraries;
+  const python = path.join(data, 'runtime', 'python', 'bin', 'python');
+  pythonStandIn(python, { installed: ['fasterWhisper', 'vosk'] });
+  return pythonMarker(python, 'nvidia');
 }
 
 function uvThatInstallsNvidiaLibraries(data, libraries, { failPip = false } = {}) {
@@ -1198,18 +1172,10 @@ test('the check does not ask for the offline voice, which only a channel without
   assert.deepEqual(out.missing, []);
 });
 
-const PYTHON_THAT_TRACKS_PACKAGES = `here=$(dirname "$0")
-case "$*" in
-  *faster_whisper*) [ -f "$here/faster-whisper-installed" ] ;;
-  *"import vosk"*) [ -f "$here/vosk-installed" ] ;;
-  *) true ;;
-esac`;
+const PYTHON_THAT_TRACKS_PACKAGES = pythonStandInScript();
 
 function pythonThatTracksPackages(data, { fasterWhisper = true, vosk = false } = {}) {
-  const bin = path.join(data, 'runtime', 'python', 'bin');
-  stub(path.join(bin, 'python'), PYTHON_THAT_TRACKS_PACKAGES);
-  if (fasterWhisper) fs.writeFileSync(path.join(bin, 'faster-whisper-installed'), '');
-  if (vosk) fs.writeFileSync(path.join(bin, 'vosk-installed'), '');
+  pythonStandIn(path.join(data, 'runtime', 'python', 'bin', 'python'), { installed: [...(fasterWhisper ? ['fasterWhisper'] : []), ...(vosk ? ['vosk'] : [])] });
 }
 
 function uvThatInstallsPackages(data, { failOn = null } = {}) {
@@ -1833,9 +1799,9 @@ test('on Windows the vosk step fills the model folder, nested files included, fr
   const data = path.join(rootWsl, 'dados do plugin');
   const scripts = path.join(data, 'runtime', 'python', 'Scripts');
   fs.mkdirSync(scripts, { recursive: true });
-  const attribExe = windowsPowerShell('"$env:SystemRoot\\System32\\attrib.exe"').stdout.trim();
-  fs.copyFileSync(wslPath(attribExe), path.join(scripts, 'python.exe'));
-  const script = (name) => winPath(path.join(pluginRoot, 'scripts', name));
+  const mirror = pluginMirror(rootWsl);
+  standInPython(path.join(scripts, 'python.exe'), mirror);
+  const script = (name) => winPath(path.join(mirror, 'scripts', name));
   const withManifest = `$env:ESTUDIO_MODEL_MANIFEST = '${winPath(manifestPath)}';`;
   const install = () => windowsPowerShell(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('instalar.ps1')}' -Step vosk -DataDir '${winPath(data)}'; exit $LASTEXITCODE`);
   const check = () => JSON.parse(windowsPowerShell(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('verificar.ps1')}' -Json -DataDir '${winPath(data)}' -Estudio '${winPath(rootWsl)}'`).stdout).missing;

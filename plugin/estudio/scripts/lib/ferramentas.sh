@@ -70,6 +70,7 @@ portable_node_works() { works "$PORTABLE_NODE" --version; }
 find_ffmpeg() { find_working -version "$PORTABLE_FFMPEG" "$(on_path ffmpeg)"; }
 find_ffprobe() { find_working -version "$PORTABLE_FFPROBE" "$(on_path ffprobe)"; }
 find_ytdlp() { find_working --version "$PORTABLE_YTDLP" "$(on_path yt-dlp)"; }
+locate_ytdlp() { if [ -x "$PORTABLE_YTDLP" ]; then echo "$PORTABLE_YTDLP"; else on_path yt-dlp; fi; }
 find_piper() { find_working --help "$PIPER_PROGRAM"; }
 
 KOKORO_RUNTIME_CHECK='import importlib.metadata as metadata, sys
@@ -83,31 +84,56 @@ find_kokoro_runtime() {
   if works "$PORTABLE_PYTHON" -c "$KOKORO_RUNTIME_CHECK" "$@" && works "$PORTABLE_PHONEMIZE" --version; then echo "$PORTABLE_PYTHON"; fi
 }
 
+PYTHON_PROBE="$SCRIPT_DIR/verificar-python.py"
+PYTHON_FOUND=
+PYTHON_REPORT=
+
 # Python counts only with faster-whisper installed. On macOS /usr/bin/python3 is a stub
 # that opens a system window offering the developer tools, so it is never touched.
-find_python() {
+probe_python() {
+  PYTHON_FOUND= PYTHON_REPORT=
   for candidate in "$PORTABLE_PYTHON" "$(on_path python3)" "$(on_path python)"; do
     if [ "$SYSTEM" = Darwin ] && [ "$candidate" = /usr/bin/python3 ]; then continue; fi
-    if works "$candidate" -c 'import importlib.util, sys; sys.exit(importlib.util.find_spec("faster_whisper") is None)'; then
-      echo "$candidate"; return
-    fi
+    if [ -z "$candidate" ] || [ ! -x "$candidate" ]; then continue; fi
+    report=$("$candidate" "$PYTHON_PROBE" 2>/dev/null) || continue
+    case $report in
+      *'"fasterWhisper": true'*) PYTHON_FOUND=$candidate PYTHON_REPORT=$report; return ;;
+    esac
   done
+}
+
+probed_python_has() {
+  case $PYTHON_REPORT in *"\"$1\": true"*) return 0 ;; esac
+  return 1
+}
+
+probed_python_files() {
+  printf '%s\n' "$PYTHON_REPORT" | sed -n '/^"files": \[$/,/^\]$/{/^"files"/d;/^\]$/d;s/^"//;s/",$//;s/"$//;p;}'
+}
+
+find_python() {
+  probe_python
+  echo "$PYTHON_FOUND"
 }
 
 has_nvidia_gpu() { works "$(on_path nvidia-smi)" -L; }
 
-speech_gpu_state() {
-  if ! has_nvidia_gpu; then echo none; return; fi
-  speech_python=$(find_python)
-  if [ -n "$speech_python" ] && [ "$speech_python" != "$PORTABLE_PYTHON" ]; then echo none; return; fi
-  if works "$speech_python" -c 'import importlib.util, sys; sys.exit(any(importlib.util.find_spec(p) is None for p in ("nvidia.cublas", "nvidia.cudnn")))'; then echo ok
+speech_gpu_of_probed_python() {
+  if [ -n "$PYTHON_FOUND" ] && [ "$PYTHON_FOUND" != "$PORTABLE_PYTHON" ]; then echo none; return; fi
+  if probed_python_has nvidiaLibraries; then echo ok
   else echo missing
   fi
 }
 
+speech_gpu_state() {
+  if ! has_nvidia_gpu; then echo none; return; fi
+  probe_python
+  speech_gpu_of_probed_python
+}
+
 find_vosk() {
-  candidate=$(find_python)
-  if works "$candidate" -c 'import vosk'; then echo "$candidate"; fi
+  probe_python
+  if probed_python_has vosk; then echo "$PYTHON_FOUND"; fi
 }
 
 TEMPLATE_PACKAGE="$SCRIPT_DIR/../template/package.json"
@@ -166,4 +192,59 @@ sha256_of() {
   elif command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | sed 's/ .*//'
   else openssl dgst -sha256 "$1" | sed 's/.*= //'
   fi
+}
+
+CHECK_CACHE="$DATA_DIR/cache/computer-check.txt"
+NEWLINE='
+'
+
+forget_computer_check() {
+  if [ -n "$DATA_DIR" ]; then rm -f "$CHECK_CACHE"; fi
+}
+
+file_stats() {
+  stat -L -c '%s %Y %n' -- "$@" 2>/dev/null || stat -L -f '%z %m %N' -- "$@" 2>/dev/null
+}
+
+check_inputs() {
+  printf 'estudio %s\nmanifest %s\nnvidia-smi %s\nyt-dlp %s\n' "$1" "$MODEL_MANIFEST" "$(on_path nvidia-smi)" "$(locate_ytdlp)"
+}
+
+cached_computer_check() {
+  folder=$1
+  if [ -z "$DATA_DIR" ] || [ ! -f "$CHECK_CACHE" ]; then return 1; fi
+  inputs= stats= result=
+  set --
+  while IFS= read -r line; do
+    case $line in
+      'input '*) inputs="$inputs${line#input }$NEWLINE" ;;
+      'absent '*) if [ -e "${line#absent }" ]; then return 1; fi ;;
+      'file '*)
+        stats="$stats${line#file }$NEWLINE"
+        rest=${line#file }
+        rest=${rest#* }
+        set -- "$@" "${rest#* }" ;;
+      'result '*) result=${line#result } ;;
+    esac
+  done < "$CHECK_CACHE"
+  if [ -z "$result" ] || [ "$#" -eq 0 ]; then return 1; fi
+  if [ "${inputs%"$NEWLINE"}" != "$(check_inputs "$folder")" ]; then return 1; fi
+  if [ "${stats%"$NEWLINE"}" != "$(file_stats "$@")" ]; then return 1; fi
+  printf '%s\n' "$result"
+}
+
+remember_computer_check() {
+  folder=$1 result=$2 absent=$3
+  shift 3
+  if [ -z "$DATA_DIR" ] || [ "$#" -eq 0 ]; then return 0; fi
+  stats=$(file_stats "$@") || return 0
+  if [ "$(printf '%s\n' "$stats" | sed -n '$=')" != "$#" ]; then return 0; fi
+  mkdir -p "$DATA_DIR/cache" 2>/dev/null || return 0
+  pending="$CHECK_CACHE.$$"
+  {
+    check_inputs "$folder" | sed 's/^/input /'
+    if [ -n "$absent" ]; then printf 'absent %s\n' "$absent"; fi
+    printf '%s\n' "$stats" | sed 's/^/file /'
+    printf 'result %s\n' "$result"
+  } > "$pending" 2>/dev/null && mv -f "$pending" "$CHECK_CACHE" 2>/dev/null || rm -f "$pending"
 }

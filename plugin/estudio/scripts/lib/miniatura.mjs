@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
@@ -9,7 +8,7 @@ import {
 } from './layout.mjs';
 import { addPlacement, isRegularFileInside, openProjeto } from './licencas.mjs';
 import { videoPath } from './narracao-estagio.mjs';
-import { works } from './programa.mjs';
+import { runTool, works } from './programa.mjs';
 import { isLine } from './valores.mjs';
 import { findVideo } from './video.mjs';
 
@@ -45,7 +44,7 @@ function archiveSource({ folder, projetoNome, projeto, video, request }) {
 }
 
 function sizeOf(ffprobe, file) {
-  const probed = spawnSync(ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json', file], { encoding: 'utf8' });
+  const probed = runTool(ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json', file], { encoding: 'utf8' });
   if (probed.status !== 0) return null;
   try {
     const [stream] = JSON.parse(probed.stdout).streams;
@@ -56,7 +55,7 @@ function sizeOf(ffprobe, file) {
 }
 
 function encode({ ffmpeg, ffprobe, source, partial }) {
-  const drawn = spawnSync(ffmpeg, [
+  const drawn = runTool(ffmpeg, [
     '-v', 'error', '-y', '-i', source.file, '-vf', source.filter, '-pix_fmt', 'yuvj420p', '-frames:v', '1', '-c:v', 'mjpeg', '-q:v', String(JPEG_QUALITY), '-f', 'image2', partial,
   ], { encoding: 'utf8' });
   const size = drawn.status === 0 ? sizeOf(ffprobe, partial) : null;

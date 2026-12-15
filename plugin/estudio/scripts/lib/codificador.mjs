@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { runTool } from './programa.mjs';
 
 const NVENC = { codificador: 'h264_nvenc', args: ['-c:v', 'h264_nvenc', '-preset', 'p5', '-tune', 'hq', '-rc', 'vbr', '-cq', '19', '-b:v', '0'] };
 const X264 = { codificador: 'libx264', args: ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18'] };
@@ -12,12 +13,12 @@ const PROBE_TIMEOUT_MS = 30_000;
 const chosenByFfmpeg = new Map();
 
 function listsNvenc(ffmpeg) {
-  const listing = spawnSync(ffmpeg, ['-hide_banner', '-encoders'], { encoding: 'utf8' });
+  const listing = runTool(ffmpeg, ['-hide_banner', '-encoders'], { encoding: 'utf8' });
   return listing.status === 0 && /\bh264_nvenc\b/.test(listing.stdout);
 }
 
 function opensNvidiaDevice(ffmpeg) {
-  const probe = spawnSync(ffmpeg, [
+  const probe = runTool(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=256x256:r=30:d=0.1',
     '-frames:v', '1', '-c:v', 'h264_nvenc', '-f', 'null', '-',
   ], { encoding: 'utf8', timeout: PROBE_TIMEOUT_MS });

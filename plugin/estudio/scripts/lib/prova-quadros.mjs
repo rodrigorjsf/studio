@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { kitOfVideo } from './kit.mjs';
@@ -8,7 +7,7 @@ import {
 import { inconclusive, insideVideo } from './pacote.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
 import { roundMs } from './medidas.mjs';
-import { outputOf } from './programa.mjs';
+import { outputOf, runTool } from './programa.mjs';
 import { readJson } from './valores.mjs';
 
 const VIEWING_LONG_SIDE = 960;
@@ -179,7 +178,7 @@ function lookOf(ffmpeg, file, size, {
   const picture = tom ? `${mixerOf(pictureMatrix(tom))},` : '';
   const graph = `format=rgb24,${picture}${framingGraph(size, framing, background)},format=rgb24`;
   const { width, height } = size;
-  const run = spawnSync(ffmpeg, ['-v', 'error', '-i', file, '-vf', graph, '-frames:v', '1', '-f', 'rawvideo', '-'], { maxBuffer: BUFFER_BYTES });
+  const run = runTool(ffmpeg, ['-v', 'error', '-i', file, '-vf', graph, '-frames:v', '1', '-f', 'rawvideo', '-'], { maxBuffer: BUFFER_BYTES });
   if (run.status !== 0 || run.stdout.length !== width * height * 3) return null;
   return graded(run.stdout, size, {
     tom, escurecer, background, accent,
@@ -230,7 +229,7 @@ function contactSheet({ ffmpeg, folder, files }) {
   const columns = Math.min(files.length, SHEET_COLUMNS);
   const rows = Math.ceil(files.length / columns);
   const sheet = path.join(folder, FOLHA_DE_CONTATO);
-  const run = spawnSync(ffmpeg, [
+  const run = runTool(ffmpeg, [
     '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list,
     '-vf', `scale=-2:${SHEET_TILE_HEIGHT},tile=${columns}x${rows}:padding=${SHEET_GAP}:margin=${SHEET_GAP}`, '-frames:v', '1', sheet,
   ], { maxBuffer: BUFFER_BYTES });

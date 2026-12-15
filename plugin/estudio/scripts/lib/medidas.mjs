@@ -1,9 +1,9 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { directoriesIn, foldersNamedIn } from './pastas.mjs';
 import { isObject, nowOf, readJson } from './valores.mjs';
+import { runTool } from './programa.mjs';
 
 const SCHEMA_VERSION = 1;
 const STORE = 'medidas';
@@ -26,7 +26,7 @@ const rate = (fraction) => {
 };
 
 export function streamsOf(ffprobe, file) {
-  const run = spawnSync(ffprobe, ['-v', 'error', '-show_entries', PROBED_ENTRIES, '-of', 'json', file], { encoding: 'utf8' });
+  const run = runTool(ffprobe, ['-v', 'error', '-show_entries', PROBED_ENTRIES, '-of', 'json', file], { encoding: 'utf8' });
   if (run.status !== 0) return null;
   try {
     const { streams = [], format = {} } = JSON.parse(run.stdout);
@@ -62,7 +62,7 @@ export function mediaOf(ffprobe, file) {
 }
 
 export function packetTimesOf(ffprobe, file, stream) {
-  const run = spawnSync(ffprobe, ['-v', 'error', '-select_streams', stream, '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', file], { encoding: 'utf8', maxBuffer: PACKET_BUFFER_BYTES });
+  const run = runTool(ffprobe, ['-v', 'error', '-select_streams', stream, '-show_entries', 'packet=pts_time', '-of', 'csv=p=0', file], { encoding: 'utf8', maxBuffer: PACKET_BUFFER_BYTES });
   if (run.status !== 0) return null;
   return run.stdout.split('\n').filter(Boolean).map(Number).filter(Number.isFinite).sort((a, b) => a - b);
 }
@@ -91,7 +91,7 @@ function statisticAfterOverall(log, label) {
 
 function pictureOf(ffmpeg, file, media) {
   const graph = `[0:v:0]blackdetect=d=${BLACK_MIN_SECONDS}:pix_th=0.10,freezedetect=n=-60dB:d=${FROZEN_MIN_SECONDS}[v]`;
-  const run = spawnSync(ffmpeg, ['-hide_banner', '-nostats', '-i', file, '-an', '-filter_complex', graph, '-map', '[v]', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
+  const run = runTool(ffmpeg, ['-hide_banner', '-nostats', '-i', file, '-an', '-filter_complex', graph, '-map', '[v]', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
   if (run.status !== 0) return null;
   return {
     pretos: stretches(run.stderr, 'black_start', 'black_end', media.duracao),
@@ -106,7 +106,7 @@ function audioOf(ffmpeg, file, media, speechCopy) {
   const copyOutput = speechCopy
     ? ['-map', '0:a:0', '-vn', '-ac', '1', '-ar', String(SPEECH_SAMPLE_RATE), '-c:a', 'pcm_s16le', '-f', 'wav', speechCopy]
     : [];
-  const run = spawnSync(ffmpeg, ['-hide_banner', '-nostats', '-y', '-i', file, '-vn', '-map', '0:a:0', '-af', graph, '-f', 'null', '-', ...copyOutput], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
+  const run = runTool(ffmpeg, ['-hide_banner', '-nostats', '-y', '-i', file, '-vn', '-map', '0:a:0', '-af', graph, '-f', 'null', '-', ...copyOutput], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
   if (run.status !== 0) return null;
   const log = run.stderr;
   const summary = log.slice(log.lastIndexOf('Summary:'));

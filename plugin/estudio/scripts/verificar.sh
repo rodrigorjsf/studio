@@ -31,23 +31,29 @@ esac
 . "$SCRIPT_DIR/lib/ferramentas.sh"
 if [ "$SYSTEM" = Darwin ]; then OS_ID=mac; else OS_ID=linux; fi
 
+ESTUDIO_FOLDER=$(cd "$ESTUDIO" 2>/dev/null && pwd -P || echo "$ESTUDIO")
+if CACHED=$(cached_computer_check "$ESTUDIO_FOLDER"); then
+  if [ -n "$JSON" ]; then printf '%s\n' "$CACHED"; fi
+  exit 0
+fi
+
 NODE=$(find_node)
 FFMPEG=$(find_ffmpeg)
 FFPROBE=$(find_ffprobe)
-PYTHON=$(find_python)
-YTDLP=$(find_ytdlp)
+probe_python
+PYTHON=$PYTHON_FOUND
+YTDLP=$(locate_ytdlp)
 MODEL=$(model_state)
-VOSK=$(find_vosk)
+if probed_python_has vosk; then VOSK=$PYTHON_FOUND; else VOSK=; fi
 VOSK_MODEL=$(vosk_model_state)
 REMOTION=$(pinned_packages_state "$ESTUDIO")
-SPEECH_GPU=$(speech_gpu_state)
+if has_nvidia_gpu; then SPEECH_GPU=$(speech_gpu_of_probed_python); else SPEECH_GPU=none; fi
 
 MISSING=
-portable_node_works || MISSING="$MISSING node"
+[ "$NODE" = "$PORTABLE_NODE" ] || MISSING="$MISSING node"
 [ -z "$FFMPEG" ] && MISSING="$MISSING ffmpeg"
 [ -z "$FFPROBE" ] && MISSING="$MISSING ffprobe"
 [ -z "$PYTHON" ] && MISSING="$MISSING python"
-[ -z "$YTDLP" ] && MISSING="$MISSING yt-dlp"
 [ "$MODEL" = missing ] && MISSING="$MISSING speech-model"
 [ -n "$PYTHON" ] && [ "$SPEECH_GPU" = missing ] && MISSING="$MISSING speech-gpu"
 if [ -z "$VOSK" ] || [ "$VOSK_MODEL" = missing ]; then MISSING="$MISSING vosk"; fi
@@ -57,12 +63,45 @@ json_text() {
   if [ -z "$1" ]; then printf 'null'; else printf '"%s"' "$(printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g')"; fi
 }
 
+LIST=
+for item in $MISSING; do LIST="$LIST${LIST:+, }\"$item\""; done
+RESULT=$(printf '{"os": "%s", "missing": [%s], "tools": {"node": %s, "ffmpeg": %s, "ffprobe": %s, "python": %s, "ytdlp": %s}, "remotion": "%s", "speechGpu": "%s"}' \
+  "$OS_ID" "$LIST" "$(json_text "$NODE")" "$(json_text "$FFMPEG")" "$(json_text "$FFPROBE")" "$(json_text "$PYTHON")" "$(json_text "$YTDLP")" "$REMOTION" "$SPEECH_GPU")
+
 if [ -n "$JSON" ]; then
-  LIST=
-  for item in $MISSING; do LIST="$LIST${LIST:+, }\"$item\""; done
-  printf '{"os": "%s", "missing": [%s], "tools": {"node": %s, "ffmpeg": %s, "ffprobe": %s, "python": %s, "ytdlp": %s}, "remotion": "%s", "speechGpu": "%s"}\n' \
-    "$OS_ID" "$LIST" "$(json_text "$NODE")" "$(json_text "$FFMPEG")" "$(json_text "$FFPROBE")" "$(json_text "$PYTHON")" "$(json_text "$YTDLP")" "$REMOTION" "$SPEECH_GPU"
+  printf '%s\n' "$RESULT"
 elif [ -n "$MISSING" ]; then
   echo "Estúdio setup check (nothing was installed): missing$MISSING. Before editing, the estudio skill asks the Criadora its one preparation question; never install anything without her yes."
 fi
+
+remember_found_tools() {
+  set -- "$PORTABLE_NODE" "$FFMPEG" "$FFPROBE" "$PYTHON" "$MODEL_MANIFEST" "$TEMPLATE_PACKAGE"
+  while IFS= read -r file; do
+    if [ -n "$file" ]; then set -- "$@" "$file"; fi
+  done <<END
+$(probed_python_files)
+END
+  while read -r name _; do
+    if [ -n "$name" ]; then set -- "$@" "$MODEL_DIR/$name"; fi
+  done <<END
+$(model_files "$MODEL_MANIFEST")
+END
+  while read -r name _; do
+    if [ -n "$name" ]; then set -- "$@" "$VOSK_MODEL_DIR/$name"; fi
+  done <<END
+$(vosk_files "$MODEL_MANIFEST")
+END
+  NVIDIA_SMI=$(on_path nvidia-smi)
+  if [ -n "$NVIDIA_SMI" ]; then set -- "$@" "$NVIDIA_SMI"; fi
+  absent=
+  if [ "$REMOTION" = not-an-estudio ]; then
+    absent="$ESTUDIO_FOLDER/estudio.json"
+  else
+    set -- "$@" "$ESTUDIO_FOLDER/estudio.json"
+    for package in $PINNED_PACKAGES; do set -- "$@" "$ESTUDIO_FOLDER/node_modules/$package/package.json"; done
+  fi
+  remember_computer_check "$ESTUDIO_FOLDER" "$RESULT" "$absent" "$@"
+}
+
+if [ -z "$MISSING" ]; then remember_found_tools; fi
 exit 0
