@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { testFilesIn } from './lib/test-files.mjs';
 
 export const RESOURCE_CLASSES = ['render', 'fala-gpu', 'fala-cpu', 'voz'];
 
@@ -52,8 +53,7 @@ function problemsOf(file, source) {
 }
 
 export function checkTestClasses(root) {
-  const files = fs.globSync('tests/**/*.test.mjs', { cwd: root }).map((file) => file.split(path.sep).join('/')).sort();
-  const errors = files.flatMap((file) => problemsOf(file, fs.readFileSync(path.join(root, file), 'utf8')));
+  const errors = testFilesIn(root).flatMap((file) => problemsOf(file, fs.readFileSync(path.join(root, file), 'utf8')));
   return { ok: errors.length === 0, errors };
 }
 

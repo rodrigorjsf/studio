@@ -18,7 +18,7 @@ const LIGHT_TEST = "test('adds', () => {});\n";
 function check(files) {
   const root = newTemporaryFolder('estudio-test-classes-');
   for (const [name, source] of Object.entries(files)) {
-    fs.mkdirSync(path.join(root, 'tests'), { recursive: true });
+    fs.mkdirSync(path.dirname(path.join(root, 'tests', name)), { recursive: true });
     fs.writeFileSync(path.join(root, 'tests', name), source);
   }
   const r = spawnSync(process.execPath, [checker, root], { encoding: 'utf8' });
@@ -100,6 +100,13 @@ test('the name of a gate inside a quoted string or a comment is not reaching the
 
   assert.deepEqual(verdict, { ok: true, errors: [] });
   assert.equal(code, 0);
+});
+
+test('a test file in a folder of tests/ is checked like the others', () => {
+  const { code, verdict } = check({ 'nested/render.test.mjs': RENDER_TEST });
+
+  assert.equal(code, 1);
+  assert.deepEqual(verdict.errors, ['tests/nested/render.test.mjs: reaches the Remotion render but declares no resource class']);
 });
 
 test('every test file of this repository declares the classes of the real tools it reaches, and no others', () => {

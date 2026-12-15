@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { testFilesIn } from './lib/test-files.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const testEnv = path.join(root, 'scripts', 'test-env.mjs');
@@ -12,7 +12,7 @@ const SKIPPED_TEST = /^[ \t]*ok \d+ - .*? # SKIP(?: (.*))?$/gm;
 const NO_REASON = 'no reason given';
 const { NODE_TEST_CONTEXT, ...ownEnv } = process.env;
 
-const testFilesOf = (args) => (args.length > 0 ? args : fs.globSync('tests/**/*.test.mjs', { cwd: root }).sort());
+const testFilesOf = (args) => (args.length > 0 ? args : testFilesIn(root));
 
 function summaryOf(tap) {
   const summary = {};
