@@ -109,7 +109,7 @@ export async function agyCopyOf({ renderFile, durationSeconds, environment }) {
   const discard = () => fs.rmSync(folder, { recursive: true, force: true });
   const file = path.join(folder, COPY_NAME);
   const timeoutMs = scaledTimeLimitMs(ENCODE_TIME_LIMIT, durationSeconds);
-  const encoded = await run(ffmpeg, agyEncodeArgs(ffmpeg, renderFile, file, { videoBitsPerSecond, shortSide }), { environment, timeoutMs });
+  const encoded = await outputWithoutKeys(ffmpeg, agyEncodeArgs(ffmpeg, renderFile, file, { videoBitsPerSecond, shortSide }), { environment, timeoutMs });
   if (encoded.code !== 0 || !fs.existsSync(file)) {
     discard();
     return tooLarge('ffmpeg could not make the smaller copy');

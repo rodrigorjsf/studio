@@ -1115,7 +1115,7 @@ test('a render larger than agy can open reaches agy as a copy under its limit, a
   });
 
   assert.equal(resultOf(result).instrument, 'agy');
-  const [asked] = reviewsAsked(agy);
+  const [asked] = agy.tasks();
   const sent = Buffer.from(asked.video, 'base64');
   assert.ok(sent.length <= limit, `agy got ${sent.length} bytes, above its limit of ${limit}`);
   assert.equal(sent.equals(original), false);
@@ -1133,7 +1133,7 @@ test('a render too long to fit agy\'s limit is agy-failed too-large, agy is neve
   assert.equal(result.isError, true);
   assert.equal(refusalOf(result).reason, 'agy-failed');
   assert.equal(result.structuredContent.agyReason, 'too-large');
-  assert.equal(reviewsAsked(agy).length, 0);
+  assert.equal(agy.tasks().length, 0);
   assert.deepEqual(pacoteOf(video), video.pacote);
 });
 
