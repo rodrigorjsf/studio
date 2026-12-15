@@ -129,7 +129,7 @@ Every step reports `measures` with `wallMs`, `cpuMs`, `peakRamMb` and `peakVramM
 
 The fixtures are fixed: the free voice narrates a 55 s script once and a 3-sentence excerpt once, and the Master and the transcriptions are built from them and kept in `$XDG_CACHE_HOME/estudio/bench-fixtures` (`ESTUDIO_BENCH_CACHE` moves it), so every commit runs on the same bytes. The Gravado Vídeo is a 60 s Master (1080 by 1920, the narration over a moving test picture) with its captions and a Plano of twelve scenes; the Narrado Vídeo is the excerpt (about 16 s, 8 shots of generated pictures and a card) rendered in parts of 180 frames.
 
-Measure on a quiet computer and take the before and the after of a change back to back: another program rendering on the same computer slowed the same code by up to 30% between two runs an hour apart (`render-da-versao` took 67 s in the first and 87 s in the second), and a run on a computer whose processors were idle but whose card was shared with other programs spread its card steps by up to 70% between three repeats (`transcricao-placa` took 13.4, 6.9 and 9.0 s). Pass `--wait-quiet-seconds` for a long run, and read `busyBefore` before trusting a step.
+Measure on a quiet computer and take the before and the after of a change back to back: another program rendering on the same computer slowed the same code by up to 50% between two runs an hour apart (`render-da-versao` took 67 s in the first and 87 s in the second, `narracao-voz-gratis` 17 s and 25 s), and a run on a computer whose processors were idle but whose card was shared with other programs spread its card steps by up to 70% between three repeats (`transcricao-placa` took 13.4, 6.9 and 9.0 s). Pass `--wait-quiet-seconds` for a long run, and read `busyBefore` before trusting a step.
 
 To compare two runs of the same machine and fixtures:
 
@@ -143,36 +143,38 @@ The gate's own timings are kept the same way: `node scripts/bench.mjs gate --out
 
 ### Baselines
 
-`bench/` holds the measurements every later change is proved against, one dated JSON each, never edited: a new baseline is a new file. The first, of 2026-12-15, was taken at commit `2856278` (the plugin code of `36bd3b5`, with the benchmark added beside it) on the maintainer's computer inside WSL2: an Intel i7-10700K that WSL shows as 12 logical processors and 6 physical cores, 7.9 GB of RAM, an NVIDIA RTX 3060 with 12 GB (driver 621.01), Node 26.13.1. The Windows host has 8 cores, 16 threads and 16 GB, so these files are a slice of the spec's target profile with its RAM at the floor profile's 8 GB.
+`bench/` holds the measurements every later change is proved against, one dated JSON each, never edited: a new baseline is a new file. The first, of 2026-12-15, was taken on the maintainer's computer inside WSL2: an Intel i7-10700K that WSL shows as 12 logical processors and 6 physical cores, 7.9 GB of RAM, an NVIDIA RTX 3060 with 12 GB (driver 621.01), Node 26.13.1. The Windows host has 8 cores, 16 threads and 16 GB, so these files are a slice of the spec's target profile with its RAM at the floor profile's 8 GB. Each file records the commit it ran at; the three differ only in the benchmark's own files, the plugin is `36bd3b5`'s in all of them.
 
 | File | What it holds |
 |---|---|
-| [bench-gpu-2026-12-15.json](../bench/bench-gpu-2026-12-15.json) | `node scripts/test-env.mjs run -- node scripts/bench.mjs run --repeat 3`: the 14 steps with the card, each the median of 3 runs, with the three runs and the spread of their wall time |
-| [bench-cpu-only-2026-12-15.json](../bench/bench-cpu-only-2026-12-15.json) | the same with `--cpu-only`: the card is hidden from every program (`CUDA_VISIBLE_DEVICES=-1`), so the speech model runs on the processor, Remotion encodes with libx264 and no graphics memory is measured; `transcricao-placa` is skipped with its reason |
-| [gate-baseline-2026-12-15.json](../bench/gate-baseline-2026-12-15.json) | `node scripts/bench.mjs gate`: every `tests/**/*.test.mjs` file through `scripts/test-each.mjs`, with each file's seconds and counts, the totals, the machine and the commit |
+| [bench-gpu-2026-12-15.json](../bench/bench-gpu-2026-12-15.json) | `node scripts/test-env.mjs run -- node scripts/bench.mjs run --repeat 3 --wait-quiet-seconds 900` (commit `23a6e23`): the 14 steps with the card, each the median of 3 runs, with the three runs and the spread of their wall time |
+| [bench-cpu-only-2026-12-15.json](../bench/bench-cpu-only-2026-12-15.json) | the same with `--cpu-only` (commit `94340ee`): the card is hidden from every program (`CUDA_VISIBLE_DEVICES=-1`), so the speech model runs on the processor, Remotion encodes with libx264 and no graphics memory is measured; `transcricao-placa` is skipped with its reason |
+| [gate-baseline-2026-12-15.json](../bench/gate-baseline-2026-12-15.json) | `node scripts/bench.mjs gate` (commit `2856278`): every `tests/**/*.test.mjs` file through `scripts/test-each.mjs`, with each file's seconds and counts, the totals, the machine and the commit |
 
 The fixtures are the free voice's narration of the bake-off script (sha256 of the Master `41a8847c5ac854f404dba81abe395e3d3a87c34d311984753d27c1768d6a1771`, of the Narrado narration `fb1f2d32a310c1e3aaf49f2de9b09d646b44f404480470b0164d53156e341fb4`), a 60 s Gravado Master and a Narrado Vídeo of about 16 s in three parts. Seconds, median of 3 runs; RAM is the peak sum of the resident sizes of the step's process tree and VRAM the peak above the card's use before the step, both in MB; `cli-estado` is ten calls and `verificacao-do-computador` five, so their seconds are totals:
 
 | Step | Card: wall | cpu | RAM | VRAM | CPU-only: wall | cpu | RAM |
 |---|---|---|---|---|---|---|---|
-| `cli-estado` | 0.8 | 0.9 | 66 | 0 | 0.8 | 0.9 | 66 |
-| `verificacao-do-computador` | 2.2 | 2.0 | 46 | 0 | 2.2 | 2.0 | 46 |
-| `transcricao-placa` | 5.9 | 7.5 | 1953 | 2231 | skipped | skipped | skipped |
-| `transcricao-processador` | 16.0 | 76.6 | 2334 | 6 | 15.9 | 76.6 | 2334 |
-| `quadros-da-versao` | 7.8 | 16.8 | 1074 | 0 | 7.3 | 15.8 | 1087 |
-| `render-da-versao` | 67.3 | 176.9 | 3025 | 244 | 72.8 | 266.4 | 3683 |
-| `mixar-audio` | 1.1 | 1.1 | 150 | 0 | 1.5 | 1.6 | 150 |
-| `narrado-partes` | 17.9 | 41.5 | 1724 | 212 | 18.1 | 72.7 | 2344 |
-| `narrado-juntar` | 0.6 | 0.7 | 116 | 0 | 0.6 | 0.7 | 117 |
-| `qc-gravado` | 5.4 | 23.5 | 219 | 0 | 5.6 | 24.7 | 219 |
-| `prova-gravado` | 12.6 | 45.8 | 1975 | 2258 | 30.9 | 127.9 | 2403 |
-| `qc-narrado` | 1.0 | 4.0 | 219 | 0 | 2.1 | 6.4 | 216 |
-| `prova-narrado` | 8.3 | 22.3 | 1974 | 2201 | 22.5 | 73.6 | 2398 |
-| `narracao-voz-gratis` | 16.7 | 156.4 | 986 | 0 | 29.7 | 196.9 | 988 |
+| `cli-estado` | 0.8 | 1.0 | 67 | 0 | 0.9 | 1.0 | 67 |
+| `verificacao-do-computador` | 2.2 | 2.1 | 39 | 0 | 2.8 | 2.6 | 43 |
+| `transcricao-placa` | 4.8 | 6.3 | 1922 | 2261 | skipped | skipped | skipped |
+| `transcricao-processador` | 15.7 | 75.9 | 2335 | 0 | 16.7 | 76.5 | 2334 |
+| `quadros-da-versao` | 7.5 | 15.8 | 1097 | 0 | 7.5 | 16.4 | 1085 |
+| `render-da-versao` | 67.7 | 180.2 | 3165 | 243 | 72.8 | 274.4 | 3676 |
+| `mixar-audio` | 1.1 | 1.2 | 149 | 0 | 1.1 | 1.2 | 142 |
+| `narrado-partes` | 17.7 | 40.0 | 1719 | 211 | 17.2 | 64.1 | 2309 |
+| `narrado-juntar` | 0.6 | 0.7 | 114 | 0 | 0.6 | 0.7 | 115 |
+| `qc-gravado` | 5.5 | 23.6 | 218 | 0 | 5.3 | 23.4 | 216 |
+| `prova-gravado` | 14.7 | 47.2 | 2017 | 2265 | 24.0 | 114.7 | 2403 |
+| `qc-narrado` | 0.9 | 3.7 | 214 | 0 | 0.9 | 4.0 | 215 |
+| `prova-narrado` | 9.1 | 22.7 | 1982 | 2201 | 13.4 | 52.4 | 2398 |
+| `narracao-voz-gratis` | 17.6 | 153.6 | 987 | 0 | 15.3 | 146.2 | 986 |
 
-The speech model on the card is 2.7 times faster than on the processor and holds 2.2 GB of VRAM; the full render of a version is 67 s of wall for 177 s of CPU, so it is bound by the frames Remotion draws and not by the encoder; `qc` and `prova` of a render each decode it again, and `prova` is dominated by the speech model; the free voice uses about 9 of the 12 logical processors. The spread of the wall time between the three runs (the largest minus the smallest, over the median) is at most 10% for twelve of the fourteen steps with the card; the others are `transcricao-placa` (53%: its first run took 8.2 s against 5.9 and 5.1 s) and `mixar-audio` (19%, on a 1 s step). With the card hidden it is at most 12% for seven steps and up to 34% for `prova-gravado` (26.9 to 37.2 s), 33% for `qc-narrado` (a 2 s step), 22% for `mixar-audio`, 21% for `prova-narrado`, 20% for `narracao-voz-gratis` and 15% for `narrado-partes`: a change smaller than a step's spread is not a result.
+The speech model on the card is 3.3 times faster than on the processor and holds 2.2 GB of VRAM; the full render of a version is 68 s of wall for 180 s of CPU, so it is bound by the frames Remotion draws and not by the encoder; `qc` and `prova` of a render each decode it again, and `prova` is dominated by the speech model; the free voice uses about 9 of the 12 logical processors. The spread of the wall time between the three runs (the largest minus the smallest, over the median) is at most 10% for 7 of the 14 steps with the card and 10 of the 13 measured without it. The first run of a step is often the slowest, probably because the speech model, the template or the bundle is cold: `prova-gravado` took 24.8 s against 14.7 and 13.5 s with the card, `narracao-voz-gratis` 27.9 s against 17.6 and 16.8 s, `transcricao-placa` 6.1 s against 4.8 and 4.7 s, and `prova-gravado` without it 30.8 s against 24.0 and 23.6 s; the median drops it. A change smaller than a step's spread is not a result.
 
-The gate baseline is 97 test files and 1811 tests in 3073.5 s (51 minutes) one after the other, against the 31 minutes of the Windows host on 2026-12-04, with fewer files and without this WSL slice's 8 GB and 12 threads. The longest files are `narrado-movimento` (576 s), `transcrever` (482 s), `rspack` (168 s), `narrado-composicao` (131 s) and `preparar` (125 s). It was not green when measured, and the JSON says so (`"green": false`): `tests/narrado-curto-composicao.test.mjs` (`64791 !== 64800`) and `tests/narrado-movimento.test.mjs` (`323045 !== 324000`) count pixels of a Remotion still that this computer draws a few pixels differently. They fail the same way at `36bd3b5`, before the benchmark was added, and the run of spec #113 on the same computer reported the same two numbers; see #201.
+Measure on a quiet computer and take the before and the after of a change back to back: another program rendering on the same computer slowed the same code by up to 50% between two runs an hour apart (`render-da-versao` took 67 s in the first and 87 s in the second, `narracao-voz-gratis` 17 s and 25 s), and a run on a computer whose processors were idle but whose card was shared with other programs spread its card steps by up to 70% between three repeats (`transcricao-placa` took 13.4, 6.9 and 9.0 s). Pass `--wait-quiet-seconds` for a long run, and read `busyBefore` before trusting a step: every step of these baselines was started with the computer at most 10% busy.
+
+The gate baseline is 97 test files and 1811 tests in 3073.5 s (51 minutes) one after the other, against the 31 minutes of the Windows host on 2026-12-04, with fewer files and without this WSL slice's 8 GB and 12 threads. The longest files are `narrado-movimento` (576 s), `transcrever` (482 s), `rspack` (168 s), `narrado-composicao` (131 s) and `preparar` (125 s). It was not green when measured, and the JSON says so (`"green": false`): `tests/narrado-curto-composicao.test.mjs` (`64791 !== 64800`) and `tests/narrado-movimento.test.mjs` (`323045 !== 324000`) count pixels of a Remotion still that this computer draws a few pixels differently. They fail the same way on a clean copy of `36bd3b5`, before the benchmark was added, and the run of spec #113 on the same computer reported the same two numbers; see #201.
 
 ## Test as a user
 
