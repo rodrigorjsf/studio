@@ -185,6 +185,11 @@ const REFUSED_LISTAS = [
     [[5, 'sources-not-searched']],
   ],
   [
+    'a shot answered nenhum after searching every source out of its order',
+    { lista: [PHOTO_ENTRY, { ...NO_SOURCE_ENTRY, tentativas: NO_SOURCE_ENTRY.tentativas.toReversed() }], copies: { 'cena-4.jpg': files.photo } },
+    [[5, 'sources-out-of-order']],
+  ],
+  [
     'a shot answered nenhum with no source tried',
     { lista: [PHOTO_ENTRY, { cena: 5, status: 'nenhum', motivo: 'Nothing found.' }], copies: { 'cena-4.jpg': files.photo } },
     [[5, 'sources-not-searched']],

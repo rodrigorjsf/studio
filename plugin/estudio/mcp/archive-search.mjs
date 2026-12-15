@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { documentBody } from '../scripts/lib/frontmatter.mjs';
-import { MEDIA_CATALOGUE, MEDIA_SOURCES } from '../scripts/lib/licencas.mjs';
+import { MEDIA_CATALOGUE, MEDIA_SOURCES, searchOrder } from '../scripts/lib/licencas.mjs';
 import { LISTA_STATUSES, SHOT_MEDIA, isLista } from '../scripts/lib/lista.mjs';
 import { isObject, isText } from '../scripts/lib/valores.mjs';
 import {
@@ -116,6 +116,7 @@ const shotOf = (shot) => ({
   fonte: shot.fonte,
   busca: shot.busca,
   midia: shot.midia,
+  ordem: searchOrder(shot.fonte),
 });
 
 function inputsOf(args) {

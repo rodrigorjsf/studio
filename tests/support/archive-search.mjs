@@ -47,12 +47,12 @@ export const NO_SOURCE_ENTRY = {
   motivo: 'No footage of an ash cloud under a free licence.',
   tentativas: [
     { fonte: 'internet-archive', resultado: 'sem-resultado' },
-    { fonte: 'pexels', resultado: 'bloqueada' },
-    { fonte: 'pixabay', resultado: 'bloqueada' },
     { fonte: 'wikimedia-commons', resultado: 'licenca-inadequada' },
-    { fonte: 'nasa', resultado: 'sem-resultado' },
     { fonte: 'smithsonian', resultado: 'sem-resultado' },
     { fonte: 'the-met', resultado: 'sem-resultado' },
+    { fonte: 'pexels', resultado: 'bloqueada' },
+    { fonte: 'pixabay', resultado: 'bloqueada' },
+    { fonte: 'nasa', resultado: 'sem-resultado' },
     { fonte: 'esa-eso', resultado: 'sem-resultado' },
     { fonte: 'natural-earth', resultado: 'sem-resultado' },
   ],
@@ -72,3 +72,5 @@ export async function untilSettled(search, runId) {
   }
   throw new Error('the search never settled');
 }
+
+export const withoutOrder = (shots) => shots.map(({ ordem, ...shot }) => shot);

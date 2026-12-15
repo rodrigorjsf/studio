@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { callTool, openSession as openAnySession, pluginRoot } from './support/mcp-session.mjs';
 import { AGY_MODEL, standInAgy, withoutAgy } from './support/fake-review.mjs';
 import {
-  DOSSIE, KIT, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, untilAsked, untilSettled,
+  DOSSIE, KIT, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, untilAsked, untilSettled, withoutOrder,
 } from './support/archive-search.mjs';
 import { shipped } from './support/shipped.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
@@ -82,7 +82,7 @@ test('agy receives the persona file\'s body followed by the run\'s inputs, in a 
   assert.ok(!workFolder.startsWith(`${fs.realpathSync(args.folder)}${path.sep}`), 'the work folder is outside the Vídeo');
   assert.ok(asked.files.includes('inputs.json'));
   const inputs = JSON.parse(fs.readFileSync(path.join(workFolder, 'inputs.json'), 'utf8'));
-  assert.deepEqual(inputs.shots, SHOTS);
+  assert.deepEqual(withoutOrder(inputs.shots), SHOTS);
   assert.deepEqual(inputs.range, { from: 4, to: 5 });
   assert.equal(inputs.kit, KIT);
   assert.equal(inputs.dossie, DOSSIE);
@@ -162,7 +162,7 @@ for (const [label, agy, reason] of [
     assert.equal(fs.statSync(answer.folder).isDirectory(), true);
     assert.ok(!path.resolve(answer.folder).startsWith(`${path.resolve(args.folder)}${path.sep}`), 'the work folder is outside the Vídeo');
     const inputs = JSON.parse(fs.readFileSync(path.join(answer.folder, 'inputs.json'), 'utf8'));
-    assert.deepEqual(inputs.shots, SHOTS);
+    assert.deepEqual(withoutOrder(inputs.shots), SHOTS);
     assert.equal(inputs.kit, KIT);
     assert.equal(inputs.dossie, DOSSIE);
     assert.equal(agy.tasks().length, 0);
@@ -243,7 +243,7 @@ test('a range agy failed on is started again with afterAgyFailed, which skips a 
   assert.equal(again.instrumento, 'claude');
   assert.equal(again.reason, 'agy-failed');
   assert.match(again.mensagemParaEla, /gasta a sua janela de uso do Claude/);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(again.folder, 'inputs.json'), 'utf8')).shots, SHOTS);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(again.folder, 'inputs.json'), 'utf8')).shots.map(({ ordem, ...shot }) => shot), SHOTS);
   assert.equal(agy.tasks().length, 1);
 });
 
@@ -397,4 +397,15 @@ test('poll refuses a request with no run id', async () => {
 
   assert.equal(result.isError, true);
   assert.equal(result.structuredContent.reason, 'invalid');
+});
+
+test('each shot of the inputs carries its sources in the order to search them: its own, its first category, then the rest of the catalogue', async () => {
+  const shots = [SHOTS[0], { ...SHOTS[1], fonte: 'nasa' }];
+  const { answer } = await startSearch(standInAgy({ signedIn: false }), { shots });
+  const inputs = JSON.parse(fs.readFileSync(path.join(answer.folder, 'inputs.json'), 'utf8'));
+
+  assert.deepEqual(inputs.shots.map(({ ordem }) => ordem), [
+    ['wikimedia-commons', 'smithsonian', 'the-met', 'internet-archive', 'pexels', 'pixabay', 'nasa', 'esa-eso', 'natural-earth'],
+    ['nasa', 'esa-eso', 'wikimedia-commons', 'pexels', 'pixabay', 'internet-archive', 'smithsonian', 'the-met', 'natural-earth'],
+  ]);
 });

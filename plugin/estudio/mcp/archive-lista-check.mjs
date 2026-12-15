@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { MEDIA_CATALOGUE, recordabilityRefusal } from '../scripts/lib/licencas.mjs';
+import { recordabilityRefusal, searchOrder } from '../scripts/lib/licencas.mjs';
 import { NOTHING_FOUND, SHOT_MEDIA } from '../scripts/lib/lista.mjs';
 import { sha256Of } from './file-hash.mjs';
 import { outputWithoutKeys } from './keyless-program.mjs';
@@ -94,16 +94,13 @@ function sharedFileProblems(hashed) {
   });
 }
 
-function searchOrder(plannedSource) {
-  const catalogue = MEDIA_CATALOGUE.fontes.map((source) => source.id);
-  const category = Object.values(MEDIA_CATALOGUE.busca).find((sources) => sources.includes(plannedSource)) ?? [];
-  return [...new Set([plannedSource, ...category, ...catalogue])].filter((source) => catalogue.includes(source));
-}
-
 function unsearchedProblem({ cena, tentativas }, shot) {
-  const tried = new Set((Array.isArray(tentativas) ? tentativas : []).map((attempt) => attempt?.fonte));
-  const left = searchOrder(shot.fonte).filter((source) => !tried.has(source));
-  return left.length === 0 ? [] : [problem(cena, 'sources-not-searched', `nenhum is only for a shot every source of the catalogue was tried for: search ${left.join(', ')}, in this order, then answer the file found or add each one to tentativas`, { fontes: left })];
+  const order = searchOrder(shot.fonte);
+  const tried = [...new Set((Array.isArray(tentativas) ? tentativas : []).map((attempt) => attempt?.fonte))].filter((source) => order.includes(source));
+  const left = order.filter((source) => !tried.includes(source));
+  if (left.length > 0) return [problem(cena, 'sources-not-searched', `nenhum is only for a shot every source of the catalogue was tried for: search ${left.join(', ')}, in this order, then answer the file found or add each one to tentativas`, { fontes: left })];
+  if (tried.every((source, index) => source === order[index])) return [];
+  return [problem(cena, 'sources-out-of-order', `nenhum is only for a shot searched in the order of its ordem: search again ${order.join(', ')}, in this order, stop at the first file that fits, and list tentativas in the order you searched`, { fontes: order })];
 }
 
 export async function listaProblems({

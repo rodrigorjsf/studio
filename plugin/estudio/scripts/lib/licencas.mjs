@@ -19,6 +19,12 @@ export const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.opus'
 
 const OTHER_SOURCE = 'outra';
 export const MEDIA_SOURCES = [...MEDIA_CATALOGUE.fontes.map((source) => source.id), OTHER_SOURCE];
+
+export function searchOrder(plannedSource) {
+  const catalogue = MEDIA_CATALOGUE.fontes.map((source) => source.id);
+  const category = Object.values(MEDIA_CATALOGUE.busca).find((sources) => sources.includes(plannedSource)) ?? [];
+  return [...new Set([plannedSource, ...category, ...catalogue])].filter((source) => catalogue.includes(source));
+}
 const REGISTRO_SCHEMA_VERSION = 1;
 const ENTRY_FIELDS = [
   'arquivo', 'tipo', 'fonte', 'urls', 'licenca', 'urlDaLicenca', 'textoDaLicenca', 'credito',
