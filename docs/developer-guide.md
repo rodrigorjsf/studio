@@ -56,6 +56,7 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 | Full test suite | `node scripts/test-each.mjs`: each `tests/**/*.test.mjs` file in a `node --test` process of its own, through the [test environment](#test-environment), with a line per file and a total of tests, pass, fail and skipped; it exits non-zero when any file fails or its process dies before reporting. `node scripts/test-each.mjs tests/a.test.mjs tests/b.test.mjs` runs only those files. One process for the whole suite (`node scripts/test-env.mjs run -- node --test --test-concurrency=1 "tests/**/*.test.mjs"`) holds every file's memory until the end and can be killed by a low-memory reaper; `npm test` runs it in parallel, where the render tests can time out on a small machine |
 | Typecheck (TypeScript + split-layout guard) | `tsc --noEmit -p tsconfig.json && node scripts/check-split-layouts.mjs` (`npm run typecheck`); the split rule lives in the template's own guard, `plugin/estudio/template/scripts/guard.mjs`, which every Estúdio's `npm run typecheck` also runs (plus the brand-value check on `src/videos/`) |
 | Plugin structure check | `node scripts/check-plugin.mjs .` |
+| Benchmark of the heavy Esteira steps (not part of the done-gate) | `node scripts/test-env.mjs run -- node scripts/bench.mjs run --out <file>`: see [Benchmark](#benchmark) |
 | Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs tests/mcp-narrate-retired.test.mjs tests/mcp-narrate-kokoro.test.mjs tests/mcp-narrate-kokoro-numbers.test.mjs tests/mcp-generate-image.test.mjs tests/mcp-generate-thumbnails.test.mjs` |
 | Validate with Claude Code | `claude plugin validate --strict --json .` and `… plugin/estudio` |
 | Mirror the speech model on the GitHub Release (maintainer; publishing is outward, see the script header) | `sh scripts/espelhar-modelo.sh [--dry-run]` |
@@ -98,6 +99,45 @@ stand-in installer.
 The Check commands of the `/run-spec` kit (`typecheck:`, `lint:`, `test:` and `max-parallel:`) are
 declared in [docs/agents/run-spec.md](agents/run-spec.md); its `test:` command runs the suite serially
 through this script, and `node scripts/test-each.mjs` is the per-file form of it.
+
+## Benchmark
+
+`scripts/bench.mjs` (plain `node`, code in `scripts/bench/`, outside the package) times the heavy deterministic steps of the Esteira on fixed fixtures and writes one JSON that two commits can be compared by. It is how every change of the performance programme (spec #120) proves it made a step faster, and its baselines are in [raw/research/benchmark-baseline/](../raw/research/benchmark-baseline/README.md). It is not part of the done-gate: `tests/bench.test.mjs` checks the shape of its JSON, its measuring and its compare and gate commands, never a timing. It runs on Linux and macOS (inside WSL on Windows), because it reads the process table with `/proc` or `ps` and the CPU time with the shell's `times`.
+
+Run it through the test environment, which prepares `ESTUDIO_DADOS`, the models and the linked `node_modules` (the Remotion steps skip without them):
+
+```sh
+node scripts/test-env.mjs run -- node scripts/bench.mjs run --repeat 3 --out bench-gpu.json
+node scripts/test-env.mjs run -- node scripts/bench.mjs run --repeat 3 --cpu-only --out bench-cpu-only.json
+```
+
+Options: `--only <step,step>` runs some steps (the rest of what they need is built beforehand and not timed), `--repeat <n>` runs each step `n` times and keeps the median of every measure, the runs and the spread of the wall time, `--cpu-only` hides the graphics card from every step (`CUDA_VISIBLE_DEVICES=-1`) and measures no graphics memory, `--node <path>` runs the CLI steps with another Node, `--speech tone` builds the fixtures from a tone instead of the free voice (the steps that need words are skipped), `--master-seconds` and `--narrado-seconds` resize the fixtures, `--keep` keeps the work folder. An unknown step is refused with the list of the known ones.
+
+| Step | What it times |
+|---|---|
+| `cli-estado` | ten `estudio.mjs estado` calls on a new Estúdio (the CLI's start-up) |
+| `verificacao-do-computador` | five `verificar.sh --json` calls (the session-start computer check) |
+| `transcricao-placa`, `transcricao-processador` | `transcrever.py` on the Gravado Master, on the card and with the card hidden; the step fails when the speech model ran on the other device |
+| `quadros-da-versao` | the four stills `comandos-de-render` answers for a version of the Gravado Vídeo, run one after the other |
+| `render-da-versao` | the full 1080 by 1920 render of that version, ending in `registrar-render` |
+| `mixar-audio` | `mixar-audio` on the Narrado Vídeo, from a cold start |
+| `narrado-partes`, `narrado-juntar` | the render of the Narrado Vídeo's three parts and `juntar-render` joining them |
+| `qc-gravado`, `prova-gravado`, `qc-narrado`, `prova-narrado` | `qc` and `prova` on those two renders, each from an empty `medidas/` and `prova/`, so each pays its own decodes; the Narrado `prova` also runs Vosk, the second listener |
+| `narracao-voz-gratis` | the free voice (Kokoro `pm_alex`) narrating the 55 s script through the services server's `narrate` |
+
+Every step reports `measures` with `wallMs`, `cpuMs`, `peakRamMb` and `peakVramMb`, and `measurement` in the JSON says how each is taken: wall from a monotonic clock; CPU as the larger of the shell's `times` (every process the step waited for) and the sum of the CPU counters sampled for every process the step started, including those whose parent died first (Chrome's helpers); peak RAM as the highest sum of the resident sizes of the step's whole process tree, sampled every 150 ms (an upper bound where processes share pages); peak VRAM as the highest NVIDIA `memory.used` above its value before the step, sampled every 400 ms, and `null` with no card or on a `--cpu-only` run. A step whose tool is missing is `skipped` with its `reason` and a step that runs and fails is `failed` with its `reason`; neither carries any measure, and a run with a failed step exits 1. `machine` records the processors the run saw (logical and physical), the RAM, the card and whether it ran inside WSL, `fixtures` records the speech, the sizes and the sha256 of the Master and of the narration, and `commit` the checkout.
+
+The fixtures are fixed: the free voice narrates a 55 s script once and a 3-sentence excerpt once, and the Master and the transcriptions are built from them and kept in `$XDG_CACHE_HOME/estudio/bench-fixtures` (`ESTUDIO_BENCH_CACHE` moves it), so every commit runs on the same bytes. The Gravado Vídeo is a 60 s Master (1080 by 1920, the narration over a moving test picture) with its captions and a Plano of twelve scenes; the Narrado Vídeo is the excerpt (about 16 s, 8 shots of generated pictures and a card) rendered in parts of 180 frames.
+
+To compare two runs of the same machine and fixtures:
+
+```sh
+node scripts/bench.mjs compare bench-before.json bench-after.json
+```
+
+It prints, per step, the change of the four measures (wall and CPU per iteration of the step) and a verdict on the wall time: `same` when it moved by no more than 5% or by the larger spread of the two runs when they were repeated, `faster` or `slower` otherwise. Two runs that differ in mode, machine or fixtures are refused (`--force` compares them anyway and says what differs); `--json` prints the comparison as JSON. A step skipped or failed in either run is named and not compared.
+
+The gate's own timings are kept the same way: `node scripts/bench.mjs gate --out gate-baseline.json` runs `scripts/test-each.mjs` on the whole suite (or on the test files it is given) and keeps each file's seconds and counts, the totals, the machine and the commit; `--from <file>` reads the output of a run that was kept instead. The command exits 1 and records `"green": false` when a file failed.
 
 ## Test as a user
 
