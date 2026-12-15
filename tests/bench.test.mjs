@@ -176,6 +176,8 @@ test('a measured step carries the four measures, the machine profile and what th
     assert.ok(Number.isInteger(step.iterations) && step.iterations >= 1);
     assert.equal(step.repeats, 1);
   }
+  assert.deepEqual(result.steps[0].detail, { command: 'estado' });
+  assert.ok(Array.isArray(result.steps[1].detail.missing));
 });
 
 test('a CPU-only run says so, measures no graphics memory and hides the card from every program it runs, the ones that decide how to render included', () => {
@@ -200,7 +202,7 @@ test('a CPU-only run renders the Narrado parts without the card: the render does
 
   assert.equal(result.steps[0].status, 'measured', JSON.stringify(result.steps[0]));
   assert.equal(code, 0);
-  assert.deepEqual(result.steps[0].detail, { partes: 1 });
+  assert.deepEqual(result.steps[0].detail, { parts: 1 });
   assert.equal(result.steps[0].measures.peakVramMb, null);
 });
 
@@ -252,6 +254,15 @@ test('with a tone for speech, the Narrado fixture is still built and measured, a
     assert.match(byId[id].reason, /--speech tone/);
   }
   assert.deepEqual(fs.readdirSync(cache), []);
+});
+
+test('a flag without its value is refused for run and for gate alike', () => {
+  for (const command of ['run', 'gate']) {
+    const r = spawnSync(process.execPath, [bench, command, '--out'], { cwd: repoRoot, encoding: 'utf8' });
+
+    assert.equal(r.status, 2, command);
+    assert.match(r.stderr, /--out takes a value/, command);
+  }
 });
 
 test('an unknown step is refused and the known ones are named', () => {

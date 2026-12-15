@@ -4,13 +4,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { Fixtures, cacheFolderOf } from './fixtures.mjs';
 import { commitOf, machineProfile } from './machine.mjs';
-import { measureCommand, nvidiaUsedMib } from './measure.mjs';
+import { MEASURES, measureCommand, nvidiaUsedMib } from './measure.mjs';
 import { STEPS, STEP_IDS } from './steps.mjs';
 import { discoverTools, unmetRequirement } from './tools.mjs';
 
 export const SCHEMA_VERSION = 1;
 
-const MEASURES = ['wallMs', 'cpuMs', 'peakRamMb', 'peakVramMb'];
 const REASON_CHARS = 500;
 const HIDDEN_CARD = '-1';
 const MS_PER_SECOND = 1000;
@@ -40,7 +39,7 @@ function dataFolderOf(repoRoot, environment) {
   return shared.status === 0 ? shared.stdout.trim() : '';
 }
 
-const firstLines = (text) => text.trim().split('\n').slice(-3).join(' | ').slice(0, REASON_CHARS);
+const lastLines = (text) => text.trim().split('\n').slice(-3).join(' | ').slice(0, REASON_CHARS);
 
 async function measureStep(step, ctx, repeats) {
   const runs = [];
@@ -58,7 +57,7 @@ async function measureStep(step, ctx, repeats) {
       timeoutMs: ctx.timeoutMs,
     });
     if (run.timedOut) throw new Error(`timed out after ${ctx.timeoutMs / MS_PER_SECOND} s and stopped with everything it had started`);
-    if (run.exitCode !== 0) throw new Error(`exit ${run.exitCode}: ${firstLines(run.stderrTail || run.stdoutTail)}`);
+    if (run.exitCode !== 0) throw new Error(`exit ${run.exitCode}: ${lastLines(run.stderrTail || run.stdoutTail)}`);
     if (run.cpuMs === null) throw new Error('the CPU time of the step could not be read');
     detail = (await step.after?.(ctx, run, state)) ?? {};
     iterations = spec.iterations ?? 1;

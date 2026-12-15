@@ -23,33 +23,42 @@ function usageError(message) {
   process.exit(2);
 }
 
+function flagReader(args) {
+  let position = 0;
+  return {
+    hasMore: () => position < args.length,
+    next: () => args[position++],
+    valueOf(flag) {
+      if (position >= args.length) usageError(`${flag} takes a value`);
+      return args[position++];
+    },
+  };
+}
+
+function wholeNumber(flag, value) {
+  const number = Number(value);
+  if (!Number.isInteger(number) || number < 1) usageError(`${flag} takes a whole number of at least 1`);
+  return number;
+}
+
 function runOptions(args) {
   const options = {
     repoRoot, only: null, cpuOnly: false, repeat: 1, speech: 'voice', masterSeconds: DEFAULT_MASTER_SECONDS, narradoSeconds: DEFAULT_NARRADO_SECONDS, node: process.execPath, keep: false, timeoutSeconds: DEFAULT_TIMEOUT_SECONDS, out: 'bench.json',
   };
-  const wholeNumber = (flag, value) => {
-    const number = Number(value);
-    if (!Number.isInteger(number) || number < 1) usageError(`${flag} takes a whole number of at least 1`);
-    return number;
-  };
-  for (let index = 0; index < args.length; index += 1) {
-    const flag = args[index];
-    const value = () => {
-      index += 1;
-      if (index >= args.length) usageError(`${flag} takes a value`);
-      return args[index];
-    };
-    if (flag === '--out') options.out = value();
-    else if (flag === '--only') options.only = value().split(',').filter(Boolean);
+  const reader = flagReader(args);
+  while (reader.hasMore()) {
+    const flag = reader.next();
+    if (flag === '--out') options.out = reader.valueOf(flag);
+    else if (flag === '--only') options.only = reader.valueOf(flag).split(',').filter(Boolean);
     else if (flag === '--cpu-only') options.cpuOnly = true;
     else if (flag === '--keep') options.keep = true;
-    else if (flag === '--repeat') options.repeat = wholeNumber(flag, value());
-    else if (flag === '--master-seconds') options.masterSeconds = wholeNumber(flag, value());
-    else if (flag === '--narrado-seconds') options.narradoSeconds = wholeNumber(flag, value());
-    else if (flag === '--timeout-seconds') options.timeoutSeconds = wholeNumber(flag, value());
-    else if (flag === '--node') options.node = path.resolve(value());
+    else if (flag === '--repeat') options.repeat = wholeNumber(flag, reader.valueOf(flag));
+    else if (flag === '--master-seconds') options.masterSeconds = wholeNumber(flag, reader.valueOf(flag));
+    else if (flag === '--narrado-seconds') options.narradoSeconds = wholeNumber(flag, reader.valueOf(flag));
+    else if (flag === '--timeout-seconds') options.timeoutSeconds = wholeNumber(flag, reader.valueOf(flag));
+    else if (flag === '--node') options.node = path.resolve(reader.valueOf(flag));
     else if (flag === '--speech') {
-      options.speech = value();
+      options.speech = reader.valueOf(flag);
       if (!['voice', 'tone'].includes(options.speech)) usageError('--speech is voice or tone');
     } else usageError(`unknown option ${flag}`);
   }
@@ -77,11 +86,13 @@ async function gate(args) {
   let out = 'gate-baseline.json';
   let from = null;
   const files = [];
-  for (let index = 0; index < args.length; index += 1) {
-    if (args[index] === '--out') out = args[++index];
-    else if (args[index] === '--from') from = args[++index];
-    else if (args[index].startsWith('--')) usageError(`unknown option ${args[index]}`);
-    else files.push(args[index]);
+  const reader = flagReader(args);
+  while (reader.hasMore()) {
+    const argument = reader.next();
+    if (argument === '--out') out = reader.valueOf(argument);
+    else if (argument === '--from') from = reader.valueOf(argument);
+    else if (argument.startsWith('--')) usageError(`unknown option ${argument}`);
+    else files.push(argument);
   }
   const { result, exitCode } = await recordGate({ repoRoot, files, from }, (line) => process.stderr.write(`${line}\n`));
   fs.writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);

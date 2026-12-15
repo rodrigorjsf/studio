@@ -48,51 +48,42 @@ function transcription({
     after(ctx, run) {
       const summary = parsedAnswer(run);
       if (summary.dispositivo !== device) throw new Error(`the speech model ran on ${summary.dispositivo}, not on ${device}`);
-      return { dispositivo: summary.dispositivo, palavras: summary.palavras, duracaoSeg: summary.duracao };
+      return { device: summary.dispositivo, words: summary.palavras, durationSeconds: summary.duracao };
     },
   };
 }
 
-function checkOfGravadoRender({
-  id, command, needs, args, detail,
+function checkOfRender({
+  id, command, needs, args, detail, target,
 }) {
   return {
     id,
     needs: [...RENDERED, ...needs],
     async prepare(ctx) {
-      const { folder } = await ctx.fixtures.gravado();
-      const render = await ctx.fixtures.ensureGravadoRender();
-      removeFoldersNamed(folder, ['medidas', 'prova']);
+      const render = await target(ctx);
+      removeFoldersNamed(render.folder, ['medidas', 'prova']);
       return render;
     },
-    async command(ctx, render) {
-      const { dir } = await ctx.fixtures.gravado();
-      return { argv: cliArgv(ctx, command, dir, GRAVADO.projeto, GRAVADO.video, render.relative, ...args(ctx)) };
-    },
-    after(ctx, run) {
-      return detail(parsedAnswer(run));
-    },
+    command: (ctx, render) => ({ argv: cliArgv(ctx, command, render.dir, render.projeto, render.video, render.relative, ...args(ctx)) }),
+    after: (ctx, run) => detail(parsedAnswer(run)),
   };
 }
 
-function checkOfNarradoRender({
-  id, command, needs, args, detail,
-}) {
+async function gravadoRender(ctx) {
+  const { dir, folder } = await ctx.fixtures.gravado();
+  const { relative } = await ctx.fixtures.ensureGravadoRender();
   return {
-    id,
-    needs: [...RENDERED, ...needs],
-    async prepare(ctx) {
-      await ctx.fixtures.ensureNarradoJoined();
-      const { video } = await ctx.fixtures.narrado();
-      removeFoldersNamed(video, ['medidas', 'prova']);
-    },
-    async command(ctx) {
-      const { dir, projeto, videoName } = await ctx.fixtures.narrado();
-      return { argv: cliArgv(ctx, command, dir, projeto, videoName, NARRADO_DESTINO, ...args(ctx)) };
-    },
-    after(ctx, run) {
-      return detail(parsedAnswer(run));
-    },
+    dir, folder, projeto: GRAVADO.projeto, video: GRAVADO.video, relative,
+  };
+}
+
+async function narradoRender(ctx) {
+  await ctx.fixtures.ensureNarradoJoined();
+  const {
+    dir, video, projeto, videoName,
+  } = await ctx.fixtures.narrado();
+  return {
+    dir, folder: video, projeto, video: videoName, relative: NARRADO_DESTINO,
   };
 }
 
@@ -106,13 +97,7 @@ function qcDetail(answer) {
 
 function provaDetail(answer) {
   if (!answer.veredito) throw new Error(`prova did not answer: ${refusalOf(answer)}`);
-  return { veredito: answer.veredito, inconclusivos: answer.inconclusivos?.length ?? 0 };
-}
-
-async function readyNarradoParts(ctx) {
-  const { video } = await ctx.fixtures.narrado();
-  if (!fs.existsSync(path.join(video, 'construcao', 'audio.wav'))) await ctx.fixtures.mixNarrado();
-  await ctx.fixtures.planNarrado();
+  return { verdict: answer.veredito, inconclusive: answer.inconclusivos?.length ?? 0 };
 }
 
 export const STEPS = [
@@ -121,7 +106,7 @@ export const STEPS = [
     needs: [],
     prepare: (ctx) => ctx.fixtures.bareEstudio(),
     command: (ctx, folder) => ({ argv: cliArgv(ctx, 'estado', folder), iterations: CLI_ITERATIONS }),
-    after: () => ({ comando: 'estado' }),
+    after: () => ({ command: 'estado' }),
   },
   {
     id: 'verificacao-do-computador',
@@ -131,7 +116,7 @@ export const STEPS = [
       argv: ['sh', path.join(ctx.fixtures.pluginRoot, 'scripts', 'verificar.sh'), '--json', ctx.dataFolder, folder],
       iterations: CHECK_ITERATIONS,
     }),
-    after: (ctx, run) => ({ ausentes: parsedAnswer(run, lastLineOf(run)).missing }),
+    after: (ctx, run) => ({ missing: parsedAnswer(run, lastLineOf(run)).missing }),
   },
   transcription({
     id: 'transcricao-placa', device: 'cuda', needs: ['fixtures', 'ffmpeg', 'python', 'speech-model', 'speech', 'card'], hideCard: false,
@@ -144,14 +129,14 @@ export const STEPS = [
     needs: RENDERED,
     prepare: (ctx) => ctx.fixtures.gravadoStills(),
     command: (ctx, commands) => ({ argv: shellScript(commands) }),
-    after: (ctx, run, commands) => ({ quadros: commands.length }),
+    after: (ctx, run, commands) => ({ stills: commands.length }),
   },
   {
     id: 'render-da-versao',
     needs: RENDERED,
     prepare: (ctx) => ctx.fixtures.gravadoVersion(),
     command: (ctx, version) => ({ argv: shellScript([version.command]) }),
-    after: (ctx, run, version) => ({ arquivo: version.relative, bytes: fs.statSync(version.file).size }),
+    after: (ctx, run, version) => ({ file: version.relative, bytes: fs.statSync(version.file).size }),
   },
   {
     id: 'mixar-audio',
@@ -175,17 +160,17 @@ export const STEPS = [
     id: 'narrado-partes',
     needs: RENDERED,
     async prepare(ctx) {
-      await readyNarradoParts(ctx);
+      await ctx.fixtures.readyNarradoParts();
       return ctx.fixtures.narradoPartCommands();
     },
     command: (ctx, commands) => ({ argv: shellScript(commands) }),
-    after: (ctx, run, commands) => ({ partes: commands.length }),
+    after: (ctx, run, commands) => ({ parts: commands.length }),
   },
   {
     id: 'narrado-juntar',
     needs: RENDERED,
     async prepare(ctx) {
-      await readyNarradoParts(ctx);
+      await ctx.fixtures.readyNarradoParts();
       await ctx.fixtures.shell((await ctx.fixtures.narradoPartCommands()).join('\n'));
       fs.rmSync(await ctx.fixtures.narradoFile(NARRADO_DESTINO), { force: true });
     },
@@ -196,20 +181,20 @@ export const STEPS = [
     after(ctx, run) {
       const answer = parsedAnswer(run);
       if (answer.joined !== true) throw new Error(`juntar-render did not join: ${refusalOf(answer)}`);
-      return { partes: answer.partes, quadros: answer.quadros };
+      return { parts: answer.partes, frames: answer.quadros };
     },
   },
-  checkOfGravadoRender({
-    id: 'qc-gravado', command: 'qc', needs: [], args: measuring, detail: qcDetail,
+  checkOfRender({
+    id: 'qc-gravado', command: 'qc', needs: [], args: measuring, detail: qcDetail, target: gravadoRender,
   }),
-  checkOfGravadoRender({
-    id: 'prova-gravado', command: 'prova', needs: ['python', 'speech-model', 'speech'], args: hearing, detail: provaDetail,
+  checkOfRender({
+    id: 'prova-gravado', command: 'prova', needs: ['python', 'speech-model', 'speech'], args: hearing, detail: provaDetail, target: gravadoRender,
   }),
-  checkOfNarradoRender({
-    id: 'qc-narrado', command: 'qc', needs: [], args: measuring, detail: qcDetail,
+  checkOfRender({
+    id: 'qc-narrado', command: 'qc', needs: [], args: measuring, detail: qcDetail, target: narradoRender,
   }),
-  checkOfNarradoRender({
-    id: 'prova-narrado', command: 'prova', needs: ['python', 'speech-model', 'vosk', 'speech'], args: hearing, detail: provaDetail,
+  checkOfRender({
+    id: 'prova-narrado', command: 'prova', needs: ['python', 'speech-model', 'vosk', 'speech'], args: hearing, detail: provaDetail, target: narradoRender,
   }),
   {
     id: 'narracao-voz-gratis',
@@ -225,7 +210,7 @@ export const STEPS = [
     }),
     after(ctx, run) {
       const answer = parsedAnswer(run);
-      return { duracaoSeg: answer.durationSeconds, trechos: answer.chunks };
+      return { durationSeconds: answer.durationSeconds, chunks: answer.chunks };
     },
   },
 ];

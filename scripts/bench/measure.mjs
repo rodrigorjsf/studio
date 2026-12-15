@@ -6,6 +6,8 @@ import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 
+export const MEASURES = ['wallMs', 'cpuMs', 'peakRamMb', 'peakVramMb'];
+
 const RAM_INTERVAL_MS = 150;
 const VRAM_INTERVAL_MS = 400;
 const OUTPUT_TAIL_BYTES = 256 * 1024;

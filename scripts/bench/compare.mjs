@@ -1,8 +1,8 @@
 import fs from 'node:fs';
+import { MEASURES } from './measure.mjs';
 
 const NOISE_FLOOR = 0.05;
 const PERCENT = 100;
-const MEASURES = ['wallMs', 'cpuMs', 'peakRamMb', 'peakVramMb'];
 const PER_ITERATION = new Set(['wallMs', 'cpuMs']);
 const COLUMNS = { wallMs: 'wall ms', cpuMs: 'cpu ms', peakRamMb: 'ram MB', peakVramMb: 'vram MB' };
 
@@ -12,7 +12,7 @@ export function readRun(file) {
   return run;
 }
 
-const machineKey = ({ machine, mode, fixtures }) => ({
+const comparabilityKey = ({ machine, mode, fixtures }) => ({
   mode,
   os: machine.os,
   wsl: machine.wsl,
@@ -29,8 +29,8 @@ const machineKey = ({ machine, mode, fixtures }) => ({
 });
 
 export function differencesBetween(a, b) {
-  const left = machineKey(a);
-  const right = machineKey(b);
+  const left = comparabilityKey(a);
+  const right = comparabilityKey(b);
   return Object.keys(left)
     .filter((key) => JSON.stringify(left[key]) !== JSON.stringify(right[key]))
     .filter((key) => !(key.endsWith('Sha256') && (left[key] === null || right[key] === null)))

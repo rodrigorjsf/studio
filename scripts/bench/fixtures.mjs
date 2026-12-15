@@ -17,7 +17,7 @@ const NARRADO_FRAMES_PER_PART = 180;
 const NARRADO_SENTENCES = 3;
 const STILL_COUNT = 4;
 const TONE_HERTZ = 440;
-const NARRADO_TONE_SAMPLE_RATE = 24000;
+const TONE_SAMPLE_RATE = 24000;
 const HUE_STEP_DEGREES = 97;
 const GRAVADO_SCENE_SECONDS = 5;
 const FULL_TURN_DEGREES = 360;
@@ -25,8 +25,8 @@ const FULL_TURN_DEGREES = 360;
 export const GRAVADO = { projeto: 'Minha Empresa', video: 'Dica rápida', slug: 'minha-empresa-dica-rapida' };
 export const NARRADO_DESTINO = 'revisao/v01/Pompeia 16x9.mp4';
 
-const sha256OfFile = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-const sha256OfText = (text) => createHash('sha256').update(text).digest('hex');
+const sha256Of = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const sha256OfFile = (file) => sha256Of(fs.readFileSync(file));
 
 export function cacheFolderOf(environment = process.env) {
   if (environment.ESTUDIO_BENCH_CACHE) return path.resolve(environment.ESTUDIO_BENCH_CACHE);
@@ -113,7 +113,7 @@ export class Fixtures {
   voiceFile(kind) {
     return this.once(`voice-${kind}`, async () => {
       const text = (await this.scripts())[kind];
-      return this.cached(`speech-${sha256OfText(text).slice(0, 16)}.wav`, (target) => {
+      return this.cached(`speech-${sha256Of(text).slice(0, 16)}.wav`, (target) => {
         const folder = fs.mkdtempSync(path.join(this.workFolder, 'narrar-'));
         const textFile = path.join(folder, 'texto.txt');
         fs.writeFileSync(textFile, text);
@@ -127,7 +127,7 @@ export class Fixtures {
     const { fakeVoices, narracao } = await this.support();
     if (this.speech === 'tone') {
       const seconds = kind === 'master' ? this.masterSeconds : this.narradoSeconds;
-      return { samples: narracao.toneSamples(seconds, TONE_HERTZ, NARRADO_TONE_SAMPLE_RATE), sampleRate: NARRADO_TONE_SAMPLE_RATE };
+      return { samples: narracao.toneSamples(seconds, TONE_HERTZ, TONE_SAMPLE_RATE), sampleRate: TONE_SAMPLE_RATE };
     }
     const wav = fakeVoices.readWavFile(fs.readFileSync(await this.voiceFile(kind)));
     return { samples: wav.samples, sampleRate: wav.sampleRate };
@@ -249,7 +249,7 @@ export class Fixtures {
     return this.once('narrado', async () => {
       const { construcao } = await this.support();
       const { samples: spoken, sampleRate } = await this.speechSamples('narrado');
-      this.identity.narradoSpeechSha256 = sha256OfText(Buffer.from(spoken.buffer, spoken.byteOffset, spoken.byteLength));
+      this.identity.narradoSpeechSha256 = sha256Of(Buffer.from(spoken.buffer, spoken.byteOffset, spoken.byteLength));
       const duracao = Math.ceil(spoken.length / sampleRate);
       const samples = new Int16Array(duracao * sampleRate);
       samples.set(spoken);
@@ -319,12 +319,16 @@ export class Fixtures {
     return path.join(video, ...relative.split('/'));
   }
 
-  async ensureNarradoJoined() {
-    const destination = await this.narradoFile(NARRADO_DESTINO);
-    if (fs.existsSync(destination)) return destination;
+  async readyNarradoParts() {
     const { video } = await this.narrado();
     if (!fs.existsSync(path.join(video, 'construcao', 'audio.wav'))) await this.mixNarrado();
     await this.planNarrado();
+  }
+
+  async ensureNarradoJoined() {
+    const destination = await this.narradoFile(NARRADO_DESTINO);
+    if (fs.existsSync(destination)) return destination;
+    await this.readyNarradoParts();
     await this.shell((await this.narradoPartCommands()).join('\n'));
     const joined = await this.narradoCli('juntar-render', NARRADO_DESTINO, this.tools.ffmpeg, this.tools.ffprobe);
     assert.equal(joined.joined, true, JSON.stringify(joined));
