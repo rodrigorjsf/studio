@@ -9,7 +9,7 @@ import { needsRender } from './support/tools.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const bench = path.join(repoRoot, 'scripts', 'bench.mjs');
-const { measureCommand } = await import(path.join(repoRoot, 'scripts', 'bench', 'measure.mjs'));
+const { measureCommand, nvidiaBusyShare } = await import(path.join(repoRoot, 'scripts', 'bench', 'measure.mjs'));
 const { busyShare, waitForQuiet } = await import(path.join(repoRoot, 'scripts', 'bench', 'quiet.mjs'));
 
 const roots = [];
@@ -122,6 +122,12 @@ test('with no time to wait, the machine is looked at once and the answer is kept
   const result = await waitForQuiet({ probe: async () => { looks += 1; return 0.4; }, maxBusy: 0.1, timeoutMs: 0, pauseMs: 10 });
 
   assert.deepEqual({ quiet: result.quiet, busy: result.busy, looks }, { quiet: false, busy: 0.4, looks: 1 });
+});
+
+test('the busy share of the card is a share between 0 and 1, or nothing on a computer without one', async () => {
+  const share = await nvidiaBusyShare();
+
+  assert.ok(share === null || (share >= 0 && share <= 1), `busy ${share}`);
 });
 
 test('the busy share of the machine is how much of its processors other work keeps running', async () => {

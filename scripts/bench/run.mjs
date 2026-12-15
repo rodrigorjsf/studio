@@ -4,7 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { Fixtures, cacheFolderOf } from './fixtures.mjs';
 import { commitOf, machineProfile } from './machine.mjs';
-import { MEASURES, measureCommand, nvidiaUsedMib } from './measure.mjs';
+import {
+  MEASURES, measureCommand, nvidiaBusyShare, nvidiaUsedMib,
+} from './measure.mjs';
 import { busyShare, waitForQuiet } from './quiet.mjs';
 import { STEPS, STEP_IDS } from './steps.mjs';
 import { discoverTools, unmetRequirement } from './tools.mjs';
@@ -54,7 +56,7 @@ async function measureStep(step, ctx, repeats) {
     const state = await step.prepare?.(ctx);
     const spec = await step.command(ctx, state);
     const machine = await waitForQuiet({
-      probe: () => busyShare(BUSY_SAMPLE_MS), maxBusy: QUIET_BELOW, timeoutMs: ctx.waitQuietMs, pauseMs: BUSY_PAUSE_MS,
+      probe: async () => Math.max(await busyShare(BUSY_SAMPLE_MS), ctx.measuresCard ? (await nvidiaBusyShare()) ?? 0 : 0), maxBusy: QUIET_BELOW, timeoutMs: ctx.waitQuietMs, pauseMs: BUSY_PAUSE_MS,
     });
     busyBefore = Math.max(busyBefore, machine.busy);
     const run = await measureCommand({

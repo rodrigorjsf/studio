@@ -17,6 +17,7 @@ const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_DAY = 86400;
 const MS_PER_SECOND = 1000;
+const PERCENT = 100;
 const KILL_GRACE_MS = 2000;
 const TIMED_OUT_EXIT_CODE = 124;
 
@@ -162,6 +163,16 @@ export async function nvidiaUsedMib() {
     const { stdout } = await execFileAsync('nvidia-smi', ['--query-gpu=memory.used', '--format=csv,noheader,nounits', '-i', '0']);
     const used = Number(stdout.trim().split('\n')[0]);
     return Number.isFinite(used) ? used : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function nvidiaBusyShare() {
+  try {
+    const { stdout } = await execFileAsync('nvidia-smi', ['--query-gpu=utilization.gpu', '--format=csv,noheader,nounits', '-i', '0']);
+    const percent = Number(stdout.trim().split('\n')[0]);
+    return Number.isFinite(percent) ? percent / PERCENT : null;
   } catch {
     return null;
   }
