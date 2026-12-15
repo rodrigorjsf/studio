@@ -224,6 +224,47 @@ Measure on a quiet computer and take the before and the after of a change back t
 
 The gate baseline is 97 test files and 1811 tests in 3073.5 s (51 minutes) one after the other, against the 31 minutes of the Windows host on 2026-12-04, with fewer files and without this WSL slice's 8 GB and 12 threads. The longest files are `narrado-movimento` (576 s), `transcrever` (482 s), `rspack` (168 s), `narrado-composicao` (131 s) and `preparar` (125 s). It was not green when measured, and the JSON says so (`"green": false`): `tests/narrado-curto-composicao.test.mjs` (`64791 !== 64800`) and `tests/narrado-movimento.test.mjs` (`323045 !== 324000`) count pixels of a Remotion still that this computer draws a few pixels differently. They fail the same way on a clean copy of `36bd3b5`, before the benchmark was added, and the run of spec #113 on the same computer reported the same two numbers; see #201.
 
+## The CLI's start-up
+
+`plugin/estudio/scripts/estudio.mjs` loads only the module of the subcommand it runs. Each entry of its `COMMANDS` table holds the loader of the subcommand's module (`load: () => import('./lib/estado.mjs')`), the name that module exports (`run`) and the arguments the subcommand takes (`args`, `optional`). The usage text is made from the arguments alone, so printing it loads no module of `lib/` or `mcp/`, and `estado`, the call that opens every session, loads the 18 modules it needs and not the 86 that every call loaded before. A subcommand's module loads before its folder is looked at, so a wrong path in an entry shows as soon as that subcommand is named: `tests/cli-imports.test.mjs` names every subcommand of the usage text with a folder that is not there and requires the answer `not a folder` after its module loaded (`tests/support/loaded-modules-hook.mjs` records which files a run loads). A wrong export name shows only when the subcommand runs, which the subcommand's own test through the CLI does; a new subcommand is one more entry of the table.
+
+### Start-up times, before and after
+
+Each number is the median of 30 calls. The commands are called in turn inside one loop (bare Node starting an empty script, then each variant's usage text, then each variant's `estado` on an Estúdio made by `criar`), so a slow moment of the computer lands on all of them; `over bare` is the median minus bare Node's. The computer is the maintainer's (i7-10700K, 8 cores, 16 threads), measured on 2026-12-15 on Linux in its WSL2 slice and on its Windows 11 host. Node 22.23.3 is the version the Preparação installs and the one `estudio.mjs` runs under in the field; Node 24.13.1 is the one installed on the Windows host, where the 2026-12-06 numbers of the spec were taken.
+
+| Computer, Node | Bare Node | Usage text, ms (over bare) | `estado`, ms (over bare) |
+|---|---|---|---|
+| Linux, 22.23.3 | 21.7 | 75.7 → 25.3 (+54.0 → +3.6, −93%) | 77.2 → 37.8 (+55.5 → +16.1, −71%) |
+| Linux, 26.13.1 | 21.7 | 81.8 → 24.9 (+60.0 → +3.2, −95%) | 84.1 → 37.9 (+62.4 → +16.2, −74%) |
+| Windows, 24.13.1 | 49.3 | 162.7 → 54.8 (+113.3 → +5.4, −95%) | 166.6 → 77.8 (+117.3 → +28.5, −76%) |
+| Windows, 22.23.3 | 242.2 | 355.5 → 248.0 (+113.3 → +5.8, −95%) | 360.0 → 273.9 (+117.8 → +31.7, −73%) |
+
+The target of the ticket, the warm overhead over bare Node cut by at least half from about 125 ms, holds in every row. The benchmark's `cli-estado` step agrees (`node scripts/bench.mjs run --only cli-estado --repeat 3`, the two runs back to back on a quiet computer, `busyBefore` 0, then `compare`): per call, wall 78 → 39 ms (−50%) and CPU 82 → 42 ms under Node 22.23.3, wall 85 → 40 ms (−53%) under Node 26.13.1.
+
+The first call on a new copy of the plugin (nothing of it run before; on Linux the copy was flushed and dropped from the page cache first with `fsync` and `posix_fadvise`, five copies per number):
+
+| Computer, Node | Usage text, ms | `estado`, ms |
+|---|---|---|
+| Linux, 22.23.3 | 100.4 → 25.0 | 101.6 → 45.6 |
+| Windows, 24.13.1 | 166.6 → 54.8 | 169.8 → 79.0 |
+| Windows, 22.23.3 | 353.0 → 246.1 | 358.9 → 271.9 |
+
+The cold start the spec measured on the Windows host (5.5 s for the usage text, on 2026-12-06) is the first call after a restart, with an empty disk cache and the security software reading every file for the first time. A running session cannot reproduce it: on Windows the first call on a new copy cost within 4 ms of a warm call (usage text 166.6 ms against 162.7 ms before the change, 54.8 against 54.8 after). What the change does to that start is what it does to the files read: the usage text reads 1 file instead of 87, `estado` 19 instead of 87. To measure it, restart the computer and run, as the first command, `Measure-Command { & "<node>" "<plugin folder>\scripts\estudio.mjs" estado "<Estúdio folder>" | Out-Null }`.
+
+### The compile cache is not adopted
+
+Node's module compile cache (`module.enableCompileCache()` at the top of `estudio.mjs`, available from Node 22.1, so in the Node 22.23.3 the Preparação installs) stores the compiled code of each module on disk. The ticket adopts it only if a cold Windows start gains. It was measured on top of the lazy imports, with the cache in a folder of its own (18 files, 112 KB for `estado`):
+
+| Computer, Node | Warm usage text | Warm `estado` | First call, empty cache: usage, `estado` | First call, cache on disk: `estado` |
+|---|---|---|---|---|
+| Linux, 22.23.3 | 25.3 → 25.6 | 37.8 → 36.9 | 25.0 → 27.5, 45.6 → 49.2 | 45.6 → 46.0 |
+| Windows, 24.13.1 | 54.8 → 54.9 | 77.8 → 77.8 | 54.8 → 55.7, 79.0 → 99.6 | 79.0 → 78.6 |
+| Windows, 22.23.3 | 248.0 → 248.2 | 273.9 → 271.8 | 246.1 → 242.5, 271.9 → 288.6 | 271.9 → 267.5 |
+
+The warm gain is about 2 ms at most, inside the spread of the runs (p25 to p75 of `estado` under Linux Node 22: 37.0 to 39.0 ms without the cache, 36.0 to 38.7 with it), and none under Node 24. The first call costs more with the cache, up to 20.6 ms (`estado` under Windows Node 24: 79.0 → 99.6 ms), because it writes the cache; with the cache already on disk it equals a call without it. A cold start reads every file it needs from a cold disk and would read each module's cache file besides its source, so the cache cannot be what makes it faster; this is expected from the files read, not measured, until the restart measurement above is made. The cache would also leave a folder in the temporary directory of every computer that runs the CLI. Reopen the decision if the module graph of `estado` grows by dozens of modules, or if that restart measurement shows a gain.
+
+The `over bare` column is the figure to read on Windows: a `node.exe` copied out of the folder where it was installed starts in 243 to 248 ms on this host, whatever its version (a copy of Node 24.13.1 in the temporary folder, 248.5 ms; Node 22.23.3 on another drive, 243.7 ms), against 53.2 ms for the installed one, so the bare column of the Node 22.23.3 rows is the host's cost of launching that file.
+
 ## Reference journey
 
 The performance programme (spec #120) also asks how much of a Vídeo is the conversation, so a change that removes a command or a model turn can be weighed against the whole. `scripts/journey-timing.mjs` (plain `node`, code in `scripts/journey/`, outside the package) answers it for a journey driven with the `verify-estudio` skill: it reads the run's `turns.log` and every transcript (the session's and each persona's) from the evidence folder and prints, per phase of the Vídeo, the wall time split into model and orchestration, commands and web, the tool calls and the model turns, then each persona run's own working time and the command time by kind of command. It is not part of the done-gate: `tests/journey-timing.test.mjs` runs it on small hand-made evidence folders, never on a real journey.

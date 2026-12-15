@@ -495,3 +495,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: scripts/check-te
 
 ## [2026-12-15] update | the done-gate's test runner schedules files in parallel under per-class limits, longest first, one process per file (spec #120, ticket #126)
 Updated concepts/plugin-architecture.md, overview.md; evidence: scripts/test-each.mjs, scripts/lib/test-schedule.mjs, scripts/lib/test-timings.mjs, scripts/test-env.mjs, scripts/check.mjs, tests/test-each.test.mjs, tests/check.test.mjs, docs/developer-guide.md, docs/agents/run-spec.md.
+
+## [2026-12-15] update | the CLI loads only the module of the subcommand it runs, and the compile cache is measured and not adopted (spec #120, ticket #127)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/estudio.mjs, tests/cli-imports.test.mjs, tests/support/loaded-modules-hook.mjs, docs/developer-guide.md.
