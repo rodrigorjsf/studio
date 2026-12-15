@@ -164,7 +164,7 @@ Options: `--only <step,step>` runs some steps (the rest of what they need is bui
 | Step | What it times |
 |---|---|
 | `cli-estado` | ten `estudio.mjs estado` calls on a new Estúdio (the CLI's start-up) |
-| `verificacao-do-computador` | five `verificar.sh --json` calls (the session-start computer check) |
+| `verificacao-do-computador` | five `verificar.sh --json` calls (the session-start computer check) on a prepared Estúdio, starting from an empty cache: one full check, then four answered from the cache |
 | `transcricao-placa`, `transcricao-processador` | `transcrever.py` on the Gravado Master, on the card and with the card hidden; the step fails when the speech model ran on the other device |
 | `quadros-da-versao` | the four stills `comandos-de-render` answers for a version of the Gravado Vídeo, run one after the other |
 | `render-da-versao` | the full 1080 by 1920 render of that version, ending in `registrar-render` |
@@ -264,6 +264,30 @@ Node's module compile cache (`module.enableCompileCache()` at the top of `estudi
 No measurement shows a gain, so the cache stays out. On Linux the copy and the cache were dropped from the page cache before the last column's calls, so those are cold calls, and 46.0 against 45.6 ms is no gain. The warm gain is about 2 ms at most, inside the spread of the runs (p25 to p75 of `estado` under Linux Node 22: 37.0 to 39.0 ms without the cache, 36.0 to 38.7 with it), and none under Node 24. The first call costs more with the cache, up to 20.6 ms (`estado` under Windows Node 24: 79.0 → 99.6 ms), because it writes the cache; with the cache already on disk it equals a call without it. A cold start reads every file it needs from a cold disk and would read each module's cache file besides its source, so the cache cannot be what makes it faster; this is expected from the files read, not measured, until the restart measurement above is made. The cache would also leave a folder in the temporary directory of every computer that runs the CLI. Reopen the decision if the module graph of `estado` grows by dozens of modules, or if that restart measurement shows a gain.
 
 The `over bare` column is the figure to read on Windows: a `node.exe` copied out of the folder where it was installed starts in 243 to 248 ms on this host, whatever its version (a copy of Node 24.13.1 in the temporary folder, 248.5 ms; Node 22.23.3 on another drive, 243.7 ms), against 53.2 ms for the installed one, so the bare column of the Node 22.23.3 rows is the host's cost of launching that file.
+
+## The computer check
+
+`verificar.sh` (macOS, Linux; on Windows it hands over to `verificar.ps1`) is what the session-start hook and the estudio skill run to learn which programs the computer has. A full check starts node, ffmpeg and ffprobe once each, `nvidia-smi` when it is on the PATH, and one Python process; it does not start yt-dlp. Its answer (`--json`: `os`, `missing`, `tools`, `remotion`, `speechGpu`; without it, one line only when something is missing) is the same on every path.
+
+- **One Python process.** `plugin/estudio/scripts/verificar-python.py` answers every Python probe as one JSON: `fasterWhisper` and `nvidiaLibraries` (found by `find_spec`), `vosk` (imported, which loads its native library) and `files`, the file or folder of each package it found and its `.dist-info/METADATA`. The check runs it on the portable Python first, then on the computer's own, and the first with faster-whisper is the Python of the answer. The installer's `find_python`, `find_vosk` and `speech_gpu_state` read the same JSON, so what counts as installed is defined once. A stand-in Python for a test answers that probe; `tests/support/stand-in-programs.mjs` has one for `sh` and `tests/support/windows-computer.mjs` one for Windows (a copy of `more.com` that prints the JSON file the mirrored scripts folder holds in the probe's place, because a program compiled for the test disappeared from its folder when Windows first ran it).
+- **The cache.** A check whose `missing` is empty writes `cache/computer-check.txt` in the plugin data folder: the folder asked about, the manifest, the paths found for `nvidia-smi` and `yt-dlp`, `size mtime path` of every probed executable (node, ffmpeg, ffprobe, Python), Python package file, model file, `vendor.json`, the template's `package.json`, and the Estúdio's `estudio.json` and pinned Remotion packages (an `absent` line for `estudio.json` outside an Estúdio), and the answer itself. The next check recomputes the first lines, `stat`s the rest in one process and, when everything matches, prints the stored answer and runs no program. Anything else probes everything again. A result with something missing is never written, so a tool that appears, or goes away, is seen at once. Without a `stat` program, or with a folder that cannot hold the cache, the check answers in full every time.
+- **yt-dlp** leaves the check: `tools.ytdlp` is the path of its file in the plugin data folder (or on the PATH) and `null` when there is none, found without running it, and `missing` never lists it. `dissecar` refuses with `ytdlp-missing` when the path it was given is not a file; the Preparação's `ytdlp` step installs it.
+- **The cache is cleared** when each step of `instalar.sh` and `instalar.ps1` ends (success, failure or refusal), and when a CLI command cannot run a tool: `runTool` and `works` in `plugin/estudio/scripts/lib/programa.mjs` delete the cache of the plugin data folder that holds the program when it does not start (`ENOENT`, `EACCES`, `ENOEXEC`, `EPERM`) or exits 126 or 127, and `works` does it on any failure of its flag. A tool that starts and exits with an error of its own leaves the cache alone.
+- **Tests** are `tests/verificar-cache.test.mjs` (stand-in programs that log their runs; the installers, in `sh` and through `powershell.exe`), `tests/computer-check-cli.test.mjs` (the CLI side) and `tests/preparar.test.mjs` (the check and the installers' answers).
+
+### Computer-check times, before and after
+
+The benchmark's `verificacao-do-computador` step runs `verificar.sh --json` five times in a row on a prepared Estúdio, starting from an empty cache (`node scripts/bench.mjs run --only verificacao-do-computador --repeat 7`, base and new plugin back to back on a quiet computer, `busyBefore` 0.02, then `compare`). It ran in the WSL2 slice of the maintainer's host, the card visible:
+
+| | Base | New |
+|---|---|---|
+| Wall time per check, five in a row | 468 ms | 50 ms (−89%) |
+| CPU time per check | 438 ms | 44 ms (−90%) |
+| Peak RAM | 39 MB | 8 MB |
+| One full check (median of 15) | 454.7 ms | 219.1 ms (−52%) |
+| One check from the cache (median of 15) | 459.1 ms | 7.9 ms (−98%) |
+
+On the Windows 11 host the PowerShell check on an unprepared data folder takes 1.26 s on the base and 1.25 s now: nothing is installed to cache there. With stand-in programs that start at once (the Windows tests' machine) the full check takes 1.21 s and the check from the cache 0.60 s, against 0.33 s for a bare `powershell.exe` start through the WSL interop, so the cache removes the cost of the programs; with the real programs (a Python that imports Vosk, `nvidia-smi`) the full check costs more and the cached one the same. The benchmark does not run on native Windows, and the host has no prepared Windows data folder, so the prepared Windows numbers of the spec are not measured.
 
 ## TypeScript 7
 

@@ -49,9 +49,14 @@ function Works([string]$Program, [string[]]$Arguments) {
 # Programs on the computer's own PATH. The WindowsApps "python.exe" is a stub that opens
 # the Microsoft Store, so it is never touched.
 function OnPath([string]$Name) {
-  Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue |
-    Where-Object { $_.Source -notlike '*\WindowsApps\*' } |
-    Select-Object -First 1 -ExpandProperty Source
+  $extensions = @($env:PATHEXT -split ';' | Where-Object { $_ })
+  foreach ($folder in ($env:Path -split ';')) {
+    if (-not $folder) { continue }
+    foreach ($extension in $extensions) {
+      $candidate = [IO.Path]::Combine($folder, $Name + $extension)
+      if ([IO.File]::Exists($candidate) -and $candidate -notlike '*\WindowsApps\*') { return $candidate }
+    }
+  }
 }
 
 function FindWorking([string[]]$Candidates, [string[]]$Arguments) {
@@ -172,10 +177,11 @@ function ForgetComputerCheck { Remove-Item -LiteralPath $CheckCache -Force -Erro
 
 function FileStats([string[]]$Paths) {
   foreach ($path in $Paths) {
-    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
-    if (-not $item) { return $null }
-    $size = if ($item.PSIsContainer) { 0 } else { $item.Length }
-    "$size $([DateTimeOffset]::new($item.LastWriteTimeUtc).ToUnixTimeSeconds()) $path"
+    $file = [IO.FileInfo]::new($path)
+    if ($file.Exists) { $size = $file.Length; $modified = $file.LastWriteTimeUtc }
+    elseif ([IO.Directory]::Exists($path)) { $size = 0; $modified = [IO.Directory]::GetLastWriteTimeUtc($path) }
+    else { return $null }
+    "$size $([DateTimeOffset]::new($modified).ToUnixTimeSeconds()) $path"
   }
 }
 
