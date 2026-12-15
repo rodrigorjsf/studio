@@ -25,6 +25,7 @@ const steps = [
   ['typecheck', [node, tsc, '--noEmit']],
   ['split layouts', [node, 'scripts/check-split-layouts.mjs']],
   ['plugin structure', [node, 'scripts/check-plugin.mjs', '.']],
+  ['test classes', [node, 'scripts/check-test-classes.mjs', '.']],
   ['wiki and raw', [node, 'scripts/check-wiki.mjs', '.']],
 ];
 

@@ -13,6 +13,8 @@ import {
   failingFfmpegScript, ffmpeg, needsFfmpeg, needsRender, streamsOf, tools,
 } from './support/tools.mjs';
 
+export const resourceClasses = ['render'];
+
 after(cleanup);
 
 const SECONDS = 4;

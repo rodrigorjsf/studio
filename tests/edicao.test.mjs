@@ -8,6 +8,8 @@ import path from 'node:path';
 import { sha256Of } from '../plugin/estudio/mcp/file-hash.mjs';
 import { runAnswered } from './support/comandos.mjs';
 
+export const resourceClasses = ['render'];
+
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
 const cli = path.join(pluginRoot, 'scripts', 'estudio.mjs');

@@ -16,6 +16,8 @@ import {
 } from './support/tools.mjs';
 import { repoRoot } from './support/narrado.mjs';
 
+export const resourceClasses = ['render'];
+
 after(cleanup);
 
 const COPY_NAME = /^construcao\/fotos\/[0-9a-f]{16}-(\d+)x(\d+)\.(jpg|png)$/;

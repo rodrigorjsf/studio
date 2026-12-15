@@ -17,6 +17,8 @@ import { cleanup, run } from './support/narrado.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 import { frequencyOf } from './support/tone.mjs';
 
+export const resourceClasses = ['voz', 'fala-gpu', 'fala-cpu'];
+
 const CHUNK_CHARACTERS = 400;
 const SPEECH_BUFFER_BYTES = 64 * 1024 * 1024;
 const PAUSE_SAMPLES = Math.round(0.35 * KOKORO_SAMPLE_RATE);

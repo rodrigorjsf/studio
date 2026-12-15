@@ -10,6 +10,8 @@ import {
   ffmpeg, needsRender, pixelsNear, remotionCli, solidImage, tools,
 } from './support/tools.mjs';
 
+export const resourceClasses = ['render'];
+
 after(cleanup);
 
 const FRAME_RATE = 30;

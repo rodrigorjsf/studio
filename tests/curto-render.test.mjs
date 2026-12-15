@@ -10,6 +10,8 @@ import {
   needsFfmpeg, needsRender, streamsOf, tools,
 } from './support/tools.mjs';
 
+export const resourceClasses = ['render'];
+
 after(cleanup);
 
 const mix = (dir) => run('mixar-audio', dir, PROJETO, SHORT, tools.ffmpeg, tools.ffprobe).out;

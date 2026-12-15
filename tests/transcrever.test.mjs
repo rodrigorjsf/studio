@@ -20,6 +20,8 @@ import { transcribe } from '../plugin/estudio/scripts/lib/referencia.mjs';
 import { PROJETO, VIDEO, narracaoFile, videoNarrando } from './support/narracao.mjs';
 import { cleanup, run, runWithEnv } from './support/narrado.mjs';
 
+export const resourceClasses = ['fala-gpu', 'fala-cpu'];
+
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
 const transcrever = path.join(pluginRoot, 'scripts', 'transcrever.py');

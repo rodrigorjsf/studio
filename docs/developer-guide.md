@@ -52,10 +52,11 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 
 | What | Command |
 |---|---|
-| **Done-gate** (everything below that CI runs on every PR) | `node scripts/check.mjs` (`npm run check`): tests, typecheck, split layouts, plugin structure, wiki and raw integrity. Its tests run through the [test environment](#test-environment): one file per process with `scripts/test-each.mjs` when it is prepared (the real-tool tests run), in parallel when it is not (they skip, and the gate says so); `--print-steps` shows the plan. With a prepared test environment it takes about 31 minutes on the maintainer's machine (2026-12-04), nearly all of it the tests, and prints nothing until it ends: give it a time limit of an hour or run it in the background. A change confined to `raw/` and `wiki/` needs only `node scripts/check-wiki.mjs .` locally |
+| **Done-gate** (everything below that CI runs on every PR) | `node scripts/check.mjs` (`npm run check`): tests, typecheck, split layouts, plugin structure, test classes, wiki and raw integrity. Its tests run through the [test environment](#test-environment): one file per process with `scripts/test-each.mjs` when it is prepared (the real-tool tests run), in parallel when it is not (they skip, and the gate says so); `--print-steps` shows the plan. With a prepared test environment it takes about 31 minutes on the maintainer's machine (2026-12-04), nearly all of it the tests, and prints nothing until it ends: give it a time limit of an hour or run it in the background. A change confined to `raw/` and `wiki/` needs only `node scripts/check-wiki.mjs .` locally |
 | Full test suite | `node scripts/test-each.mjs`: each `tests/**/*.test.mjs` file in a `node --test` process of its own, through the [test environment](#test-environment), with a line per file, one `skipped <n>: <reason>` line under it for each reason its tests skipped, and a total of tests, pass, fail and skipped; it exits non-zero when any file fails or its process dies before reporting. `node scripts/test-each.mjs tests/a.test.mjs tests/b.test.mjs` runs only those files. One process for the whole suite (`node scripts/test-env.mjs run -- node --test --test-concurrency=1 "tests/**/*.test.mjs"`) holds every file's memory until the end and can be killed by a low-memory reaper; `npm test` runs it in parallel, where the render tests can time out on a small machine |
 | Typecheck (TypeScript + split-layout guard) | `tsc --noEmit -p tsconfig.json && node scripts/check-split-layouts.mjs` (`npm run typecheck`); the split rule lives in the template's own guard, `plugin/estudio/template/scripts/guard.mjs`, which every Estúdio's `npm run typecheck` also runs (plus the brand-value check on `src/videos/`) |
 | Plugin structure check | `node scripts/check-plugin.mjs .` |
+| Resource classes of the test files (see [Resource classes](#resource-classes-of-the-test-files)) | `node scripts/check-test-classes.mjs` |
 | macOS job (maintainer; on demand, and every Monday by itself) | `gh workflow run macos.yml --repo rodrigorjsf/studio`: see [macOS job](#macos-job) |
 | Benchmark of the heavy Esteira steps (not part of the done-gate) | `node scripts/test-env.mjs run -- node scripts/bench.mjs run --out <file>`: see [Benchmark](#benchmark) |
 | Timing of a `verify-estudio` journey, model and conversation against commands (not part of the done-gate) | `node scripts/journey-timing.mjs .git/verify-estudio/runs/<run> --kind gravado\|narrado --markdown`: see [Reference journey](#reference-journey) |
@@ -101,6 +102,25 @@ stand-in installer.
 The Check commands of the `/run-spec` kit (`typecheck:`, `lint:`, `test:` and `max-parallel:`) are
 declared in [docs/agents/run-spec.md](agents/run-spec.md); its `test:` command runs the suite serially
 through this script, and `node scripts/test-each.mjs` is the per-file form of it.
+
+### Resource classes of the test files
+
+A test file that reaches a real tool declares the resource it holds in a header line right after its imports, so the gate's scheduler can run files that need different resources side by side and keep the ones that need the same resource apart:
+
+```js
+export const resourceClasses = ['fala-gpu', 'fala-cpu'];
+```
+
+| Class | The file reaches | What marks it in the file |
+|---|---|---|
+| `render` | a real Remotion render: a still or a part drawn by the Remotion CLI | `needsRender` or `remotionCli` (`tests/support/tools.mjs`) |
+| `fala-gpu` | the speech model on the graphics card | `process.env.ESTUDIO_MODELOS` |
+| `fala-cpu` | the speech model on the processor, and Vosk | `process.env.ESTUDIO_MODELOS` or `process.env.ESTUDIO_VOSK_PYTHON` |
+| `voz` | the free voice (Kokoro `pm_alex`) | `process.env.ESTUDIO_MODELOS` |
+
+The list holds every class the file may hold, in any order: a test that has the speech model hear the free voice declares `voz` and both speech classes, because the model runs on the card when there is one and on the processor otherwise. A file that only uses ffmpeg, a Python that runs a stand-in of the speech model, or a stand-in of Remotion is light and declares nothing.
+
+`node scripts/check-test-classes.mjs` (a step of the done-gate, covered by `tests/test-classes.test.mjs`) prints `{ok, errors}` and exits 1, naming each file that reaches a real tool without declaring a class that belongs to it, declares a class its tool does not use, or declares a name that is not in the table. It finds the tools by the markers of the table, read in code only: a gate named inside a quoted string or a comment does not count. A new gate for a real tool adds its marker to `REAL_TOOLS` in the script, and `declaredResourceClasses` in the same file is what the scheduler reads.
 
 ## Benchmark
 

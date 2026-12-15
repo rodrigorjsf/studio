@@ -13,6 +13,8 @@ import {
   ffmpeg, needsRender, solidImage, tools,
 } from './support/tools.mjs';
 
+export const resourceClasses = ['render'];
+
 after(cleanup);
 
 const EMPRESA = 'Minha Empresa';

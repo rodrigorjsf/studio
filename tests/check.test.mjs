@@ -43,7 +43,7 @@ test('without it, the tests still run through it, in parallel, and the gate says
   assert.match(stderr, /test-env\.mjs prepare/);
 });
 
-test('the other steps are unchanged', () => {
+test('the other steps follow the tests, the test classes check among them', () => {
   const names = plan({ prepared: false }).steps.map(([name]) => name);
-  assert.deepEqual(names, ['tests', 'typecheck', 'split layouts', 'plugin structure', 'wiki and raw']);
+  assert.deepEqual(names, ['tests', 'typecheck', 'split layouts', 'plugin structure', 'test classes', 'wiki and raw']);
 });

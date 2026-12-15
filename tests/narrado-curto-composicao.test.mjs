@@ -7,6 +7,8 @@ import { cleanup } from './support/narrado.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
 import { needsRender, pixelsNear, pngSize, remotionCli } from './support/tools.mjs';
 
+export const resourceClasses = ['render'];
+
 after(cleanup);
 
 const KIT_LOOK = {

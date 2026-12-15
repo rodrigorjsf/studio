@@ -15,6 +15,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { validateKit } from '../plugin/estudio/scripts/lib/kit.mjs';
 
+export const resourceClasses = ['render'];
+
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = path.join(repoRoot, 'plugin', 'estudio', 'scripts', 'estudio.mjs');
 const kitFixtures = path.join(repoRoot, 'tests', 'fixtures', 'kits');

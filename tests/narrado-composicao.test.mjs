@@ -10,6 +10,8 @@ import {
   ffmpeg, needsRender, pixelsNear, pngSize, remotionCli, solidImage,
 } from './support/tools.mjs';
 
+export const resourceClasses = ['render'];
+
 after(cleanup);
 
 const KIT_LOOK = {

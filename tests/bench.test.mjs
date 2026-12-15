@@ -7,6 +7,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { needsRender } from './support/tools.mjs';
 
+export const resourceClasses = ['render'];
+
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const bench = path.join(repoRoot, 'scripts', 'bench.mjs');
 const { measureCommand, nvidiaBusyShare } = await import(path.join(repoRoot, 'scripts', 'bench', 'measure.mjs'));
