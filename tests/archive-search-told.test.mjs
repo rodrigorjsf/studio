@@ -18,12 +18,14 @@ const CONCLUDE = 'mcp__plugin_estudio_services__conclude_archive_search';
 const dataFolder = newTemporaryFolder('estudio-hook-data-');
 placePortableNode(dataFolder);
 
-const installed = (text) => asInstalled(text, dataFolder);
-
-function answerOfHook(event) {
+function hookRun(event, data = dataFolder) {
   const { hooks } = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'hooks', 'hooks.json'), 'utf8'));
   const [hook] = hooks[event.hook_event_name].find(({ matcher }) => matcher === event.tool_name).hooks;
-  const ran = spawnSync(installed(hook.command), hook.args.map(installed), { input: JSON.stringify(event), encoding: 'utf8' });
+  return spawnSync('/bin/bash', ['-c', asInstalled(hook.command, data)], { input: JSON.stringify(event), encoding: 'utf8' });
+}
+
+function answerOfHook(event) {
+  const ran = hookRun(event);
   assert.equal(ran.status, 0, ran.stderr);
   return ran.stdout === '' ? null : JSON.parse(ran.stdout);
 }
@@ -156,3 +158,16 @@ for (const [label, text, missing, present] of [
     assert.doesNotMatch(lacking, present);
   });
 }
+
+test('before the Preparação places the portable Node, both hooks do nothing, silently', () => {
+  const unprepared = newTemporaryFolder('estudio-hook-unprepared-');
+  const events = [
+    { hook_event_name: 'Stop', transcript_path: transcriptOf(started(onClaude)), last_assistant_message: 'Pronto.' },
+    { hook_event_name: 'PreToolUse', tool_name: 'Agent', tool_input: { subagent_type: 'estudio:pesquisador-de-arquivo', run_in_background: false } },
+  ];
+
+  for (const event of events) {
+    const ran = hookRun(event, unprepared);
+    assert.deepEqual([ran.status, ran.stdout, ran.stderr], [0, '', ''], event.hook_event_name);
+  }
+});

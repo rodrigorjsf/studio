@@ -1,5 +1,5 @@
 {
-  "description": "At session start, report which editing tools are missing on this computer. Never installs. The command is valid in bash (macOS, Linux, Windows with Git Bash) and in PowerShell (Windows without Git Bash): bash runs verificar.sh and exits; PowerShell reads everything from <# to #> as a comment and runs verificar.ps1. While an archive search runs, keep the Diretor from ending a turn until she has read its shots, runs, instrument and cost, and run the Pesquisador de arquivo in the background so that the turn can end.",
+  "description": "At session start, report which editing tools are missing on this computer. Never installs. The command is valid in bash (macOS, Linux, Windows with Git Bash) and in PowerShell (Windows without Git Bash): bash runs verificar.sh and exits; PowerShell reads everything from <# to #> as a comment and runs verificar.ps1. While an archive search runs, with the portable Node in place (the same two-shell command does nothing before the Preparação), keep the Diretor from ending a turn until she has read its shots, runs, instrument and cost, and run the Pesquisador de arquivo in the background so that the turn can end.",
   "hooks": {
     "SessionStart": [
       {
@@ -18,10 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/archive-search-told.mjs"
-            ],
+            "command": "set -- `# <#` ; node=\"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node\" ; [ -x \"$node\" ] || exit 0 ; exec \"$node\" \"${CLAUDE_PLUGIN_ROOT}/hooks/archive-search-told.mjs\" ; #> ; $node = \"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node.exe\" ; if (Test-Path -LiteralPath $node) { & $node \"${CLAUDE_PLUGIN_ROOT}/hooks/archive-search-told.mjs\" } ; exit 0",
             "timeout": 30
           }
         ]
@@ -32,10 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node",
-            "args": [
-              "${CLAUDE_PLUGIN_ROOT}/hooks/archive-search-told.mjs"
-            ],
+            "command": "set -- `# <#` ; node=\"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node\" ; [ -x \"$node\" ] || exit 0 ; exec \"$node\" \"${CLAUDE_PLUGIN_ROOT}/hooks/archive-search-told.mjs\" ; #> ; $node = \"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node.exe\" ; if (Test-Path -LiteralPath $node) { & $node \"${CLAUDE_PLUGIN_ROOT}/hooks/archive-search-told.mjs\" } ; exit 0",
             "timeout": 30
           }
         ]
