@@ -60,6 +60,39 @@ test('CPU time counts a process whose parent was killed before it finished, beca
   assert.ok(result.cpuMs >= orphanBurns * 0.5, `cpu ${result.cpuMs} ms of the ${orphanBurns} ms the orphan burned`);
 });
 
+test('a command that outlives its time limit is stopped with every process it started and is reported as timed out', async () => {
+  const pidFile = path.join(temporaryFolder(), 'grandchild.pid');
+  const grandchild = `require('node:fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000);`;
+  const launcher = `
+    require('node:child_process').spawn(process.execPath, ['-e', ${JSON.stringify(grandchild)}], { stdio: 'ignore' });
+    setInterval(() => {}, 1000);
+  `;
+
+  const result = await measureCommand({ argv: nodeEval(launcher), timeoutMs: 1500 });
+
+  assert.equal(result.timedOut, true);
+  assert.notEqual(result.exitCode, 0);
+  assert.ok(result.wallMs < 10000, `wall ${result.wallMs} ms`);
+  const grandchildPid = Number(fs.readFileSync(pidFile, 'utf8'));
+  const stillAlive = () => {
+    try {
+      process.kill(grandchildPid, 0);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  for (let waited = 0; stillAlive() && waited < 3000; waited += 100) await new Promise((resolve) => { setTimeout(resolve, 100); });
+  assert.equal(stillAlive(), false);
+});
+
+test('a command that finishes inside its time limit is not reported as timed out', async () => {
+  const result = await measureCommand({ argv: nodeEval('process.exit(0)'), timeoutMs: 60000 });
+
+  assert.equal(result.timedOut, false);
+  assert.equal(result.exitCode, 0);
+});
+
 test('a command that fails keeps its exit code and the end of what it printed', async () => {
   const result = await measureCommand({ argv: nodeEval('console.error("the reason"); process.exit(7)') });
 
@@ -90,11 +123,12 @@ test('a command run several times is measured as a whole and stops at the first 
 });
 
 const MEASURES = ['wallMs', 'cpuMs', 'peakRamMb', 'peakVramMb'];
+const RUN_LIMIT_MS = 120000;
 
 function runBench(args, environment = {}) {
   const out = path.join(temporaryFolder(), 'bench.json');
   const r = spawnSync(process.execPath, [bench, 'run', '--out', out, ...args], {
-    cwd: repoRoot, encoding: 'utf8', env: { ...process.env, ...environment },
+    cwd: repoRoot, encoding: 'utf8', env: { ...process.env, ...environment }, timeout: RUN_LIMIT_MS,
   });
   return { code: r.status, stdout: r.stdout, stderr: r.stderr, result: fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : null };
 }
@@ -144,10 +178,29 @@ test('a measured step carries the four measures, the machine profile and what th
   }
 });
 
-test('a CPU-only run says so and measures no graphics memory', () => {
-  const { result } = runBench(['--only', 'cli-estado', '--cpu-only'], { ESTUDIO_DADOS: emptyDataFolder() });
+test('a CPU-only run says so, measures no graphics memory and hides the card from every program it runs, the ones that decide how to render included', () => {
+  const log = path.join(temporaryFolder(), 'seen.log');
+  const recording = path.join(temporaryFolder(), 'node');
+  fs.writeFileSync(recording, `#!/bin/sh\nprintf '%s %s\\n' "$2" "\${CUDA_VISIBLE_DEVICES:-visible}" >> ${log}\nexec ${process.execPath} "$@"\n`, { mode: 0o755 });
 
-  assert.equal(result.mode, 'cpu-only');
+  const cpuOnly = runBench(['--only', 'cli-estado', '--cpu-only', '--node', recording], { ESTUDIO_DADOS: emptyDataFolder() });
+  const hiddenCalls = fs.readFileSync(log, 'utf8');
+  fs.rmSync(log);
+  runBench(['--only', 'cli-estado', '--node', recording], { ESTUDIO_DADOS: emptyDataFolder(), CUDA_VISIBLE_DEVICES: '' });
+
+  assert.equal(cpuOnly.result.mode, 'cpu-only');
+  assert.equal(cpuOnly.result.steps[0].measures.peakVramMb, null);
+  assert.match(hiddenCalls, /^criar -1$/m);
+  assert.match(hiddenCalls, /^estado -1$/m);
+  assert.doesNotMatch(fs.readFileSync(log, 'utf8'), /-1/);
+});
+
+test('a CPU-only run renders the Narrado parts without the card: the render does not wait on an encoder that cannot open', needsRender, () => {
+  const { code, result } = runBench(['--only', 'narrado-partes', '--cpu-only', '--speech', 'tone', '--narrado-seconds', '4', '--timeout-seconds', '90'], { ESTUDIO_BENCH_CACHE: temporaryFolder() });
+
+  assert.equal(result.steps[0].status, 'measured', JSON.stringify(result.steps[0]));
+  assert.equal(code, 0);
+  assert.deepEqual(result.steps[0].detail, { partes: 1 });
   assert.equal(result.steps[0].measures.peakVramMb, null);
 });
 
@@ -157,6 +210,18 @@ test('a step that fails is reported as failed with its reason and no measures, a
   assert.equal(code, 1);
   assert.equal(result.steps[0].status, 'failed');
   assert.match(result.steps[0].reason, /exit 1/);
+  assert.equal('measures' in result.steps[0], false);
+});
+
+test('a step that never ends is stopped at its time limit and reported as failed, not waited for', () => {
+  const hanging = path.join(temporaryFolder(), 'node');
+  fs.writeFileSync(hanging, `#!/bin/sh\ncase "$2" in estado) exec sleep 600;; *) exec ${process.execPath} "$@";; esac\n`, { mode: 0o755 });
+
+  const { code, result } = runBench(['--only', 'cli-estado', '--node', hanging, '--timeout-seconds', '2'], { ESTUDIO_DADOS: emptyDataFolder() });
+
+  assert.equal(code, 1);
+  assert.equal(result.steps[0].status, 'failed');
+  assert.match(result.steps[0].reason, /timed out after 2 s/);
   assert.equal('measures' in result.steps[0], false);
 });
 

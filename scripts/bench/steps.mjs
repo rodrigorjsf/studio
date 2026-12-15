@@ -186,7 +186,7 @@ export const STEPS = [
     needs: RENDERED,
     async prepare(ctx) {
       await readyNarradoParts(ctx);
-      ctx.fixtures.shell((await ctx.fixtures.narradoPartCommands()).join('\n'));
+      await ctx.fixtures.shell((await ctx.fixtures.narradoPartCommands()).join('\n'));
       fs.rmSync(await ctx.fixtures.narradoFile(NARRADO_DESTINO), { force: true });
     },
     async command(ctx) {

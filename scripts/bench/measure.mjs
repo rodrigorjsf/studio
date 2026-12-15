@@ -15,6 +15,8 @@ const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 3600;
 const SECONDS_PER_DAY = 86400;
 const MS_PER_SECOND = 1000;
+const KILL_GRACE_MS = 2000;
+const TIMED_OUT_EXIT_CODE = 124;
 
 const WRAPPER = [
   'times_file=$1; count=$2; shift 2',
@@ -83,26 +85,33 @@ export class TreeTracker {
     this.peakRamKib = 0;
   }
 
-  update(table) {
+  membersIn(table) {
     const childrenOf = new Map();
     for (const entry of table) {
       if (!childrenOf.has(entry.ppid)) childrenOf.set(entry.ppid, []);
       childrenOf.get(entry.ppid).push(entry.pid);
     }
     const byPid = new Map(table.map((entry) => [entry.pid, entry]));
-    const members = new Set(this.known.keys());
+    const pids = new Set(this.known.keys());
     const pending = [this.rootPid];
     while (pending.length > 0) {
       const pid = pending.pop();
-      if (byPid.has(pid)) members.add(pid);
+      if (byPid.has(pid)) pids.add(pid);
       pending.push(...(childrenOf.get(pid) ?? []));
     }
+    return [...pids].map((pid) => byPid.get(pid)).filter((entry) => entry && this.isSameProcess(entry));
+  }
+
+  isSameProcess(entry) {
+    const before = this.known.get(entry.pid);
+    return !before || before.start === entry.start;
+  }
+
+  update(table) {
     let ramKib = 0;
-    for (const pid of members) {
-      const entry = byPid.get(pid);
-      const before = this.known.get(pid);
-      if (!entry || (before && before.start !== entry.start)) continue;
-      this.known.set(pid, { start: entry.start, cpuMs: Math.max(before?.cpuMs ?? 0, entry.cpuMs) });
+    for (const entry of this.membersIn(table)) {
+      const before = this.known.get(entry.pid);
+      this.known.set(entry.pid, { start: entry.start, cpuMs: Math.max(before?.cpuMs ?? 0, entry.cpuMs) });
       ramKib += entry.rssKib;
     }
     this.peakRamKib = Math.max(this.peakRamKib, ramKib);
@@ -111,6 +120,30 @@ export class TreeTracker {
   get cpuMs() {
     return [...this.known.values()].reduce((sum, { cpuMs }) => sum + cpuMs, 0);
   }
+}
+
+const signalAll = (pids, signal) => {
+  for (const pid of pids) {
+    try {
+      process.kill(pid, signal);
+    } catch {
+      continue;
+    }
+  }
+};
+
+const running = new Set();
+
+const livePidsOf = async (tracker) => tracker.membersIn(await processTable()).map(({ pid }) => pid);
+
+async function stopTree(tracker) {
+  signalAll(await livePidsOf(tracker), 'SIGTERM');
+  await sleep(KILL_GRACE_MS);
+  signalAll(await livePidsOf(tracker), 'SIGKILL');
+}
+
+export async function stopEverythingMeasured() {
+  await Promise.all([...running].map(stopTree));
 }
 
 const childTimesSeconds = (line) => [...line.matchAll(/(\d+)m([\d.]+)s/g)]
@@ -156,7 +189,7 @@ async function pollWhile(running, interval, sample) {
 }
 
 export async function measureCommand({
-  argv, cwd = process.cwd(), env = {}, iterations = 1, gpuProbe = null,
+  argv, cwd = process.cwd(), env = {}, iterations = 1, gpuProbe = null, timeoutMs = null,
 }) {
   const timesFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-bench-times-'));
   const timesFile = path.join(timesFolder, 'times');
@@ -175,10 +208,16 @@ export async function measureCommand({
   const closed = new Promise((resolve) => { child.once('close', (code, signal) => resolve({ code, signal })); });
 
   const tracker = new TreeTracker(child.pid);
-  const running = () => !finished;
-  const samplers = [pollWhile(running, RAM_INTERVAL_MS, async () => { tracker.update(await processTable()); })];
+  running.add(tracker);
+  let timedOut = false;
+  const timer = timeoutMs === null ? null : setTimeout(() => {
+    timedOut = true;
+    stopTree(tracker);
+  }, timeoutMs);
+  const measuring = () => !finished;
+  const samplers = [pollWhile(measuring, RAM_INTERVAL_MS, async () => { tracker.update(await processTable()); })];
   if (gpuProbe && vramBefore !== null) {
-    samplers.push(pollWhile(running, VRAM_INTERVAL_MS, async () => {
+    samplers.push(pollWhile(measuring, VRAM_INTERVAL_MS, async () => {
       const used = await gpuProbe();
       if (used !== null) peakVramUsed = Math.max(peakVramUsed, used);
     }));
@@ -187,13 +226,16 @@ export async function measureCommand({
   const { code, signal } = await closed;
   const wallMs = Number(process.hrtime.bigint() - started) / 1e6;
   finished = true;
+  clearTimeout(timer);
+  running.delete(tracker);
   await Promise.all(samplers);
 
   const waitedCpuMs = cpuMsFromTimes(fs.existsSync(timesFile) ? fs.readFileSync(timesFile, 'utf8') : '');
   fs.rmSync(timesFolder, { recursive: true, force: true });
   return {
-    exitCode: code ?? (signal ? 128 : 1),
+    exitCode: timedOut ? TIMED_OUT_EXIT_CODE : code ?? (signal ? 128 : 1),
     signal,
+    timedOut,
     wallMs: Math.round(wallMs),
     cpuMs: waitedCpuMs === null ? null : Math.max(waitedCpuMs, tracker.cpuMs),
     peakRamMb: Math.round(tracker.peakRamKib / KIB_PER_MIB),

@@ -111,7 +111,7 @@ node scripts/test-env.mjs run -- node scripts/bench.mjs run --repeat 3 --out ben
 node scripts/test-env.mjs run -- node scripts/bench.mjs run --repeat 3 --cpu-only --out bench-cpu-only.json
 ```
 
-Options: `--only <step,step>` runs some steps (the rest of what they need is built beforehand and not timed), `--repeat <n>` runs each step `n` times and keeps the median of every measure, the runs and the spread of the wall time, `--cpu-only` hides the graphics card from every step (`CUDA_VISIBLE_DEVICES=-1`) and measures no graphics memory, `--node <path>` runs the CLI steps with another Node, `--speech tone` builds the fixtures from a tone instead of the free voice (the steps that need words are skipped), `--master-seconds` and `--narrado-seconds` resize the fixtures, `--keep` keeps the work folder. An unknown step is refused with the list of the known ones.
+Options: `--only <step,step>` runs some steps (the rest of what they need is built beforehand and not timed), `--repeat <n>` runs each step `n` times and keeps the median of every measure, the runs and the spread of the wall time, `--cpu-only` hides the graphics card from every step (`CUDA_VISIBLE_DEVICES=-1`) and measures no graphics memory, `--node <path>` runs the CLI steps with another Node, `--timeout-seconds <n>` (default 1800) stops a step, and the prepared work under it, that runs longer, with every process it started, and reports it `failed`, `--speech tone` builds the fixtures from a tone instead of the free voice (the steps that need words are skipped), `--master-seconds` and `--narrado-seconds` resize the fixtures, `--keep` keeps the work folder. An unknown step is refused with the list of the known ones.
 
 | Step | What it times |
 |---|---|

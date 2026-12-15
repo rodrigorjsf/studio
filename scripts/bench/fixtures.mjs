@@ -5,12 +5,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { measureCommand } from './measure.mjs';
 
 const MAX_BUFFER = 256 * 1024 * 1024;
 const MINUTES_PER_BLOCKING_RUN = 15;
 const MS_PER_MINUTE = 60 * 1000;
 const FPS = 30;
-const NARRADO_SHOTS = 8;
+const NARRADO_SHOTS_PER_MINUTE = 30;
+const SECONDS_PER_MINUTE = 60;
 const NARRADO_FRAMES_PER_PART = 180;
 const NARRADO_SENTENCES = 3;
 const STILL_COUNT = 4;
@@ -39,10 +41,10 @@ function mustSucceed(result, what) {
 
 export class Fixtures {
   constructor({
-    repoRoot, dataFolder, tools, workFolder, cacheFolder, speech, masterSeconds, narradoSeconds, node, environment,
+    repoRoot, dataFolder, tools, workFolder, cacheFolder, speech, masterSeconds, narradoSeconds, node, environment, timeoutMs,
   }) {
     Object.assign(this, {
-      repoRoot, dataFolder, tools, workFolder, cacheFolder, speech, masterSeconds, narradoSeconds, node, environment,
+      repoRoot, dataFolder, tools, workFolder, cacheFolder, speech, masterSeconds, narradoSeconds, node, environment, timeoutMs,
     });
     this.pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
     this.cli = path.join(this.pluginRoot, 'scripts', 'estudio.mjs');
@@ -81,8 +83,10 @@ export class Fixtures {
     return JSON.parse(r.stdout);
   }
 
-  shell(commandLine) {
-    mustSucceed(this.spawn('sh', ['-c', `set -e\n${commandLine}`]), commandLine.slice(0, 120));
+  async shell(commandLine) {
+    const run = await measureCommand({ argv: ['sh', '-c', `set -e\n${commandLine}`], env: this.environment, timeoutMs: this.timeoutMs });
+    assert.equal(run.timedOut, false, `${commandLine.slice(0, 120)} timed out and was stopped`);
+    assert.equal(run.exitCode, 0, `${commandLine.slice(0, 120)} failed (exit ${run.exitCode}): ${run.stderrTail.slice(-600)}`);
   }
 
   ffmpeg(...args) {
@@ -237,7 +241,7 @@ export class Fixtures {
 
   async ensureGravadoRender() {
     const version = await this.gravadoVersion();
-    if (!fs.existsSync(version.file)) this.shell(version.command);
+    if (!fs.existsSync(version.file)) await this.shell(version.command);
     return version;
   }
 
@@ -252,7 +256,7 @@ export class Fixtures {
       const palavras = this.speech === 'tone'
         ? construcao.wordsOf(Math.floor(duracao / construcao.WORD_SECONDS))
         : this.heardWords(await this.speechWavFile('narrado'));
-      const shots = construcao.shotList({ duracao, palavras, shots: NARRADO_SHOTS });
+      const shots = construcao.shotList({ duracao, palavras, shots: Math.max(1, Math.round((duracao * NARRADO_SHOTS_PER_MINUTE) / SECONDS_PER_MINUTE)) });
       const cenas = shots.map((cena, index) => (cena.tipo === 'cartao' ? cena : { ...cena, ativo: `ativos/cena-${index + 1}.png` }));
       const assets = Object.fromEntries(cenas.filter(({ ativo }) => ativo).map(({ ativo }) => [path.basename(ativo), 'textured']));
       const prepared = construcao.videoComRender({
@@ -321,7 +325,7 @@ export class Fixtures {
     const { video } = await this.narrado();
     if (!fs.existsSync(path.join(video, 'construcao', 'audio.wav'))) await this.mixNarrado();
     await this.planNarrado();
-    this.shell((await this.narradoPartCommands()).join('\n'));
+    await this.shell((await this.narradoPartCommands()).join('\n'));
     const joined = await this.narradoCli('juntar-render', NARRADO_DESTINO, this.tools.ffmpeg, this.tools.ffprobe);
     assert.equal(joined.joined, true, JSON.stringify(joined));
     return destination;

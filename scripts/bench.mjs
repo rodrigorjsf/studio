@@ -4,16 +4,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compareRuns, formatComparison, readRun } from './bench/compare.mjs';
 import { recordGate } from './bench/gate.mjs';
+import { stopEverythingMeasured } from './bench/measure.mjs';
 import { runBenchmark } from './bench/run.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const USAGE = [
-  'usage: node scripts/bench.mjs run [--out <file>] [--only <step,step>] [--cpu-only] [--repeat <n>] [--speech voice|tone] [--master-seconds <n>] [--narrado-seconds <n>] [--node <path>] [--keep]',
+  'usage: node scripts/bench.mjs run [--out <file>] [--only <step,step>] [--cpu-only] [--repeat <n>] [--speech voice|tone] [--master-seconds <n>] [--narrado-seconds <n>] [--node <path>] [--timeout-seconds <n>] [--keep]',
   '       node scripts/bench.mjs compare <first.json> <second.json> [--force] [--json]',
   '       node scripts/bench.mjs gate [--out <file>] [--from <test-each output>] [<test file>...]',
 ].join('\n');
 const DEFAULT_MASTER_SECONDS = 60;
 const DEFAULT_NARRADO_SECONDS = 20;
+const DEFAULT_TIMEOUT_SECONDS = 30 * 60;
+const INTERRUPTED_EXIT_CODE = 130;
 
 function usageError(message) {
   process.stderr.write(`bench: ${message}\n${USAGE}\n`);
@@ -22,7 +25,7 @@ function usageError(message) {
 
 function runOptions(args) {
   const options = {
-    repoRoot, only: null, cpuOnly: false, repeat: 1, speech: 'voice', masterSeconds: DEFAULT_MASTER_SECONDS, narradoSeconds: DEFAULT_NARRADO_SECONDS, node: process.execPath, keep: false, out: 'bench.json',
+    repoRoot, only: null, cpuOnly: false, repeat: 1, speech: 'voice', masterSeconds: DEFAULT_MASTER_SECONDS, narradoSeconds: DEFAULT_NARRADO_SECONDS, node: process.execPath, keep: false, timeoutSeconds: DEFAULT_TIMEOUT_SECONDS, out: 'bench.json',
   };
   const wholeNumber = (flag, value) => {
     const number = Number(value);
@@ -43,6 +46,7 @@ function runOptions(args) {
     else if (flag === '--repeat') options.repeat = wholeNumber(flag, value());
     else if (flag === '--master-seconds') options.masterSeconds = wholeNumber(flag, value());
     else if (flag === '--narrado-seconds') options.narradoSeconds = wholeNumber(flag, value());
+    else if (flag === '--timeout-seconds') options.timeoutSeconds = wholeNumber(flag, value());
     else if (flag === '--node') options.node = path.resolve(value());
     else if (flag === '--speech') {
       options.speech = value();
@@ -91,6 +95,13 @@ async function main([command, ...args]) {
   if (command === 'compare') return compare(args);
   if (command === 'gate') return gate(args);
   return usageError(`unknown command ${command ?? ''}`.trim());
+}
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, async () => {
+    await stopEverythingMeasured();
+    process.exit(INTERRUPTED_EXIT_CODE);
+  });
 }
 
 try {

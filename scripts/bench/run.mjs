@@ -12,6 +12,8 @@ export const SCHEMA_VERSION = 1;
 
 const MEASURES = ['wallMs', 'cpuMs', 'peakRamMb', 'peakVramMb'];
 const REASON_CHARS = 500;
+const HIDDEN_CARD = '-1';
+const MS_PER_SECOND = 1000;
 
 export const MEASUREMENT_METHODS = {
   wallMs: 'monotonic clock from the start of the step to the exit of its last process',
@@ -53,7 +55,9 @@ async function measureStep(step, ctx, repeats) {
       env: { ...ctx.environment, ...spec.env },
       iterations: spec.iterations ?? 1,
       gpuProbe: ctx.measuresCard ? nvidiaUsedMib : null,
+      timeoutMs: ctx.timeoutMs,
     });
+    if (run.timedOut) throw new Error(`timed out after ${ctx.timeoutMs / MS_PER_SECOND} s and stopped with everything it had started`);
     if (run.exitCode !== 0) throw new Error(`exit ${run.exitCode}: ${firstLines(run.stderrTail || run.stdoutTail)}`);
     if (run.cpuMs === null) throw new Error('the CPU time of the step could not be read');
     detail = (await step.after?.(ctx, run, state)) ?? {};
@@ -89,14 +93,14 @@ export function stepIdsOf(only) {
 
 export async function runBenchmark(options, log = () => {}) {
   const {
-    repoRoot, only, cpuOnly, repeat, speech, masterSeconds, narradoSeconds, node, keep, environment = process.env,
+    repoRoot, only, cpuOnly, repeat, speech, masterSeconds, narradoSeconds, node, keep, timeoutSeconds, environment = process.env,
   } = options;
   const selected = stepIdsOf(only);
+  if (cpuOnly) process.env.CUDA_VISIBLE_DEVICES = HIDDEN_CARD;
   const dataFolder = dataFolderOf(repoRoot, environment);
   const tools = discoverTools({ repoRoot, dataFolder });
   const machine = machineProfile();
   const workFolder = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-bench-'));
-  const stepEnvironment = cpuOnly ? { CUDA_VISIBLE_DEVICES: '-1' } : {};
   const fixtures = new Fixtures({
     repoRoot,
     dataFolder,
@@ -107,10 +111,11 @@ export async function runBenchmark(options, log = () => {}) {
     masterSeconds,
     narradoSeconds,
     node,
-    environment: stepEnvironment,
+    environment: {},
+    timeoutMs: timeoutSeconds * MS_PER_SECOND,
   });
   const ctx = {
-    repoRoot, dataFolder, tools, fixtures, node, speech, cpuOnly, environment: stepEnvironment, measuresCard: machine.gpu !== null && !cpuOnly,
+    repoRoot, dataFolder, tools, fixtures, node, speech, cpuOnly, environment: {}, measuresCard: machine.gpu !== null && !cpuOnly, timeoutMs: timeoutSeconds * MS_PER_SECOND,
   };
   const startedAt = new Date().toISOString();
   const steps = [];
