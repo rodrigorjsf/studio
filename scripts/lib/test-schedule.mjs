@@ -34,11 +34,14 @@ export function runScheduled(jobs, { lightWorkers, classLimits, maxRunning = Num
     const classIsFree = (name) => (heldPerClass.get(name) ?? 0) < (classLimits[name] ?? UNKNOWN_CLASS_LIMIT);
     const fits = (job) => running < maxRunning && (isLight(job) ? lightRunning < lightWorkers : job.classes.every(classIsFree));
 
-    function hold(job, step) {
+    function changeHeld(job, step) {
       running += step;
       if (isLight(job)) lightRunning += step;
       for (const name of job.classes) heldPerClass.set(name, (heldPerClass.get(name) ?? 0) + step);
     }
+
+    const hold = (job) => changeHeld(job, 1);
+    const release = (job) => changeHeld(job, -1);
 
     function startWhatFits() {
       for (let index = 0; index < waiting.length;) {
@@ -47,9 +50,9 @@ export function runScheduled(jobs, { lightWorkers, classLimits, maxRunning = Num
           continue;
         }
         const [job] = waiting.splice(index, 1);
-        hold(job, 1);
+        hold(job);
         run(job).finally(() => {
-          hold(job, -1);
+          release(job);
           startWhatFits();
         });
       }

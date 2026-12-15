@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnAndCollect } from './support/spawn-and-collect.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -38,24 +38,11 @@ function sandbox() {
     return file;
   }
 
-  function run(args, { machine = FLOOR, env = {}, onOutput = () => {} } = {}) {
-    return new Promise((resolve) => {
-      const child = spawn(process.execPath, [runner, ...args], {
-        cwd: repoRoot,
-        env: { ...cleanEnv, ESTUDIO_TEST_DADOS: dados, ESTUDIO_TEST_TIMINGS: timings, ...machine, ...env },
-      });
-      let out = '';
-      let err = '';
-      child.stdout.setEncoding('utf8').on('data', (chunk) => {
-        out += chunk;
-        onOutput(out);
-      });
-      child.stderr.setEncoding('utf8').on('data', (chunk) => {
-        err += chunk;
-      });
-      child.once('close', (code) => resolve({ code, out, err, pid: child.pid }));
-    });
-  }
+  const run = (args, { machine = FLOOR, env = {}, onOutput } = {}) => spawnAndCollect(process.execPath, [runner, ...args], {
+    cwd: repoRoot,
+    env: { ...cleanEnv, ESTUDIO_TEST_DADOS: dados, ESTUDIO_TEST_TIMINGS: timings, ...machine, ...env },
+    onOutput,
+  });
 
   const ran = () => (fs.existsSync(path.join(folder, 'ran.log')) ? fs.readFileSync(path.join(folder, 'ran.log'), 'utf8') : '')
     .split('\n').filter(Boolean).map((line) => JSON.parse(line));

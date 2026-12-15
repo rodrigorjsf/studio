@@ -1,10 +1,11 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnAndCollect } from './support/spawn-and-collect.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const check = path.join(repoRoot, 'scripts', 'check.mjs');
@@ -63,21 +64,11 @@ function standInGate(testEachSource) {
   return root;
 }
 
-function runGate(root, onOutput = () => {}) {
-  return new Promise((resolve) => {
-    const child = spawn(process.execPath, [path.join(root, 'scripts', 'check.mjs')], { cwd: root, env: { ...process.env, ESTUDIO_TEST_DADOS: path.join(root, 'dados') } });
-    let out = '';
-    let err = '';
-    child.stdout.setEncoding('utf8').on('data', (chunk) => {
-      out += chunk;
-      onOutput(out);
-    });
-    child.stderr.setEncoding('utf8').on('data', (chunk) => {
-      err += chunk;
-    });
-    child.once('close', (code) => resolve({ code, out, err }));
-  });
-}
+const runGate = (root, onOutput) => spawnAndCollect(process.execPath, [path.join(root, 'scripts', 'check.mjs')], {
+  cwd: root,
+  env: { ...process.env, ESTUDIO_TEST_DADOS: path.join(root, 'dados') },
+  onOutput,
+});
 
 test('the gate shows each file\'s line as the per-file runner prints it, not when the whole run ends', async () => {
   const root = standInGate([

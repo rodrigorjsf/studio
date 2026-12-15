@@ -14,7 +14,6 @@ export function writeTimings(file, timings) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, `${JSON.stringify(timings, null, 2)}\n`);
   } catch {
-    return false;
+    return;
   }
-  return true;
 }
