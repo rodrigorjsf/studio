@@ -8,6 +8,8 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const testEnv = path.join(root, 'scripts', 'test-env.mjs');
 const COUNTS = ['tests', 'pass', 'fail', 'cancelled', 'skipped', 'todo'];
 const SHOWN = ['tests', 'pass', 'fail', 'skipped'];
+const SKIPPED_TEST = /^[ \t]*ok \d+ - .*? # SKIP(?: (.*))?$/gm;
+const NO_REASON = 'no reason given';
 const { NODE_TEST_CONTEXT, ...ownEnv } = process.env;
 
 const testFilesOf = (args) => (args.length > 0 ? args : fs.globSync('tests/**/*.test.mjs', { cwd: root }).sort());
@@ -18,6 +20,14 @@ function summaryOf(tap) {
     if (COUNTS.includes(name)) summary[name] = Number(value);
   }
   return COUNTS.every((name) => name in summary) ? summary : null;
+}
+
+function skipReasonsOf(tap) {
+  const skippedPerReason = new Map();
+  for (const [, reason = NO_REASON] of tap.matchAll(SKIPPED_TEST)) {
+    skippedPerReason.set(reason, (skippedPerReason.get(reason) ?? 0) + 1);
+  }
+  return skippedPerReason;
 }
 
 const countsLine = (counts) => SHOWN.map((name) => `${name} ${counts[name]}`).join(' ')
@@ -36,6 +46,7 @@ function runFile(file) {
   if (!ok) process.stdout.write(`\n--- ${file} ---\n${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? `${r.error}\n` : ''}\n`);
   const detail = summary ? countsLine(summary) : `no test summary (exit ${exit})`;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${file}  ${detail}  (${seconds(started)})`);
+  for (const [reason, skipped] of skipReasonsOf(r.stdout ?? '')) console.log(`     skipped ${skipped}: ${reason}`);
   return { file, ok, summary };
 }
 

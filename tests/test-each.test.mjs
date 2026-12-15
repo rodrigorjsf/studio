@@ -45,6 +45,33 @@ test('each file runs in a process of its own, and the totals add up the files', 
   assert.match(out, /^total: 2 files, tests 5 pass 4 fail 0 skipped 1\b/m);
 });
 
+test('a skipped test says why: one line per reason after its file, with how many tests skipped for it', () => {
+  const files = testFiles({
+    'skipper.test.mjs': [
+      "test('needs ffmpeg', { skip: 'no provisioned ffmpeg' }, () => {});",
+      "test('needs ffmpeg too', { skip: 'no provisioned ffmpeg' }, () => {});",
+      "test('needs python', { skip: 'no python: set ESTUDIO_DADOS' }, () => {});",
+      "test('skips unexplained', { skip: true }, () => {});",
+      "test('parent', async (t) => { await t.test('inside', { skip: 'no provisioned ffmpeg' }, () => {}); });",
+      "test('passes', () => {});",
+    ].join('\n'),
+    'whole.test.mjs': 'test(\'passes\', () => {});',
+  });
+
+  const { code, out } = runEach(files);
+
+  assert.equal(code, 0, out);
+  const lines = out.split('\n');
+  const skipperAt = lines.findIndex((line) => /^ok\s+\S*skipper\.test\.mjs\s+tests 7 pass 2 fail 0 skipped 5\b/.test(line));
+  assert.notEqual(skipperAt, -1, out);
+  assert.deepEqual(lines.slice(skipperAt + 1, skipperAt + 4).map((line) => line.trim()), [
+    'skipped 3: no provisioned ffmpeg',
+    'skipped 1: no python: set ESTUDIO_DADOS',
+    'skipped 1: no reason given',
+  ]);
+  assert.match(lines[skipperAt + 4], /^ok\s+\S*whole\.test\.mjs\s+tests 1 pass 1 fail 0 skipped 0\b/, 'a file that skips nothing prints no skip line');
+});
+
 test('a failing file shows its output, is named, and makes the run exit non-zero while the other files still run', () => {
   const files = testFiles({
     'bad.test.mjs': 'test(\'fails\', () => { assert.equal(1, 2, \'the failing assertion\'); });',

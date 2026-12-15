@@ -1,0 +1,35 @@
+name: macos
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 5 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-15
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx remotion browser ensure
+      - id: prepare
+        name: Prepare the test environment
+        run: node scripts/test-env.mjs prepare
+      - name: Benchmark in floor mode
+        run: node scripts/test-env.mjs run -- node scripts/bench.mjs run --cpu-only --repeat 3 --out bench-macos.json
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: bench-macos
+          path: bench-macos.json
+      - if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
+        name: Real-tool tests, with the reason of every skip
+        run: node scripts/test-each.mjs

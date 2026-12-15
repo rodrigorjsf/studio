@@ -480,3 +480,6 @@ Updated overview.md; evidence: scripts/bench.mjs, tests/bench.test.mjs, docs/dev
 
 ## [2026-12-15] update | hardware profiles and a RAM-aware render concurrency (spec #120, ticket #122)
 Updated concepts/plugin-architecture.md, overview.md; evidence: docs/adr/0019-hardware-profiles-and-sizes-read-at-run-time.md, plugin/estudio/scripts/lib/hardware.mjs, plugin/estudio/scripts/lib/render-comandos.mjs, tests/hardware.test.mjs, tests/render-comandos.test.mjs.
+
+## [2026-12-15] update | a macOS CI job on the macos-15 runner and skip reasons in the gate's log (spec #120, ticket #123)
+Updated concepts/plugin-architecture.md, overview.md; evidence: .github/workflows/macos.yml, scripts/test-each.mjs, tests/macos-job.test.mjs, tests/test-each.test.mjs, docs/developer-guide.md.
