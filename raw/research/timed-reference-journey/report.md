@@ -14,7 +14,7 @@ Spec #120 (performance programme), ticket #124. Measured on 2026-12-15, 12:45 to
 | `claude -p` turns, session cost reported by Claude Code | 9, USD 9.27 | 14, USD 25.63 |
 
 - A Gravado Vídeo of 56 s is four fifths conversation. The commands the programme targets are a small part of it: Remotion renders and stills 2:28, `qc` and `prova` 0:21, the template typecheck 0:11 and the transcription of the 56 s of speech 0:08, 3:08 in all, 12% of the wall. Halving every one of them would save about 1:34 (6%).
-- A Narrado Vídeo of 1:43 spent 53:42 in one phase, the archive sourcing (Fontes), and 44:35 of that in commands: after about 35 minutes of searching, Wikimedia Commons answered HTTP 429 with `Retry-After: 600`, and the persona waited in `sleep` and `until` loops. Without that phase the Narrado wall is 54:25: model and orchestration 34:01 (63%), commands 17:12 (32%), web 3:12 (6%).
+- A Narrado Vídeo of 1:43 spent 53:42 in one phase, the archive sourcing (Fontes), and 44:35 of that in commands: after about 35 minutes of searching, Wikimedia Commons answered HTTP 429 with `Retry-After: 600`, and the persona waited in `sleep` and `until` loops (issue #203 asks why). Without that phase the Narrado wall is 54:25: model and orchestration 34:01 (63%), commands 17:12 (32%), web 3:12 (6%).
 - The biggest conversation costs, in order: Gravado Quadros 10:28 (40% of its Vídeo, 86 model turns, with the Plano reviews and the Gate running beside the Diretor de arte); Narrado Críticos 24:09 (22%, three internal rounds, 247 tool calls, 115 model turns); Gravado v01 build 5:13.
 - The ingest reads frames one by one: the Assistente de edição made 42 `Read` calls on the sampled frames (the overview frames and the 56 Zona do rosto frames, one per second of the recording) in 11 model turns, for 56 s of recording, against 8 Bash calls. The Zona do rosto sampling is one frame per second, so a three-minute recording has about three times as many.
 - The Narração of 280 words took 1:09 and 6 model turns: the first `narrate` call went alone and the other eight were issued together in one model turn, 1:38 of `narrate` time summed.
@@ -162,6 +162,7 @@ Process start and stop of the 14 turns, included in the walls above: 1:13
 - **A turn cut by my own time limit.** Narrado turn 10 hit its 3600 s limit at the start of the Críticos (the archive sourcing had used 53 of those minutes); the QC técnico persona it had just started was stopped. Turn 11 resumed the session ("Pode continuar") and ran the Críticos again. Three permission denials happened in that turn, inside the sourcing persona's own scratch commands (a compound `rm -f cache/*`, a `Monitor` call); it went on with other commands and the Vídeo completed.
 - **No second opinion and no Shorts.** No key was configured, so the Gemini second opinion did not run, as in every keyless run, and neither journey made Shorts.
 - **The archive sourcing** ran in a `general-purpose` persona the Diretor created, as in the 2026-12-01 pilot (run `20261201-134834`).
+- **The recipe drifted** in three places this journey ran into (`doctor` passes on a missing tool, the Narrado feature files expect Piper, the Gravado file says not yet driven): issue #204.
 
 ## Reproduce
 

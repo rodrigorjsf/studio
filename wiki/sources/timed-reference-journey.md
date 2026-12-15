@@ -21,7 +21,7 @@ Spec #120, ticket #124, measured on 2026-12-15 on the maintainer's computer ([re
 
 - A Gravado Vídeo is four fifths conversation; the commands the programme targets (Remotion renders and stills 2:28, `qc` and `prova` 0:21, the template typecheck 0:11, the 56 s transcription 0:08) are 12% of its wall [verified].
 - The slowest Gravado phases are Quadros (10:28, 86 model turns, the Plano reviews and the Gate included), v01 build (5:13) and Críticos (2:35); the ingest took 42 `Read` calls on frames in 11 model turns for 56 s of recording [verified].
-- 44:35 of the Narrado Vídeo's 61:48 of command time sit in the archive sourcing (53:42 wall): Wikimedia Commons answered HTTP 429 with `Retry-After: 600` after about 35 minutes and the persona waited in `sleep` loops. Without that phase the Narrado wall is 54:25 and 63% of it model and orchestration [verified].
+- 44:35 of the Narrado Vídeo's 61:48 of command time sit in the archive sourcing (53:42 wall): Wikimedia Commons answered HTTP 429 with `Retry-After: 600` after about 35 minutes and the persona waited in `sleep` loops (issue #203). Without that phase the Narrado wall is 54:25 and 63% of it model and orchestration [verified].
 - The Narrado Críticos loop (three internal rounds, 24:09, 247 tool calls) is the second largest cost, and a model cost: 56% model and orchestration [verified].
 - One journey of each kind is one sample, a short script floors the narration and render phases, and the creator's answers were front-loaded; read the shares as orders of magnitude [verified].
 
