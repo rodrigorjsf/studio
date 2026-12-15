@@ -102,7 +102,7 @@ through this script, and `node scripts/test-each.mjs` is the per-file form of it
 
 ## Benchmark
 
-`scripts/bench.mjs` (plain `node`, code in `scripts/bench/`, outside the package) times the heavy deterministic steps of the Esteira on fixed fixtures and writes one JSON that two commits can be compared by. It is how every change of the performance programme (spec #120) proves it made a step faster, and its baselines are in [raw/research/benchmark-baseline/](../raw/research/benchmark-baseline/README.md). It is not part of the done-gate: `tests/bench.test.mjs` checks the shape of its JSON, its measuring and its compare and gate commands, never a timing. It runs on Linux and macOS (inside WSL on Windows), because it reads the process table with `/proc` or `ps` and the CPU time with the shell's `times`.
+`scripts/bench.mjs` (plain `node`, code in `scripts/bench/`, outside the package) times the heavy deterministic steps of the Esteira on fixed fixtures and writes one JSON that two commits can be compared by. It is how every change of the performance programme (spec #120) proves it made a step faster, and its baselines are in [bench/](../bench/) (see [Baselines](#baselines)). It is not part of the done-gate: `tests/bench.test.mjs` checks the shape of its JSON, its measuring and its compare and gate commands, never a timing. It runs on Linux and macOS (inside WSL on Windows), because it reads the process table with `/proc` or `ps` and the CPU time with the shell's `times`.
 
 Run it through the test environment, which prepares `ESTUDIO_DADOS`, the models and the linked `node_modules` (the Remotion steps skip without them):
 
@@ -138,6 +138,39 @@ node scripts/bench.mjs compare bench-before.json bench-after.json
 It prints, per step, the change of the four measures (wall and CPU per iteration of the step) and a verdict on the wall time: `same` when it moved by no more than 5% or by the larger spread of the two runs when they were repeated, `faster` or `slower` otherwise. Two runs that differ in mode, machine or fixtures are refused (`--force` compares them anyway and says what differs); `--json` prints the comparison as JSON. A step skipped or failed in either run is named and not compared.
 
 The gate's own timings are kept the same way: `node scripts/bench.mjs gate --out gate-baseline.json` runs `scripts/test-each.mjs` on the whole suite (or on the test files it is given) and keeps each file's seconds and counts, the totals, the machine and the commit; `--from <file>` reads the output of a run that was kept instead. The command exits 1 and records `"green": false` when a file failed.
+
+### Baselines
+
+`bench/` holds the measurements every later change is proved against, one dated JSON each, never edited: a new baseline is a new file. The first, of 2026-12-15, was taken at commit `2856278` (the plugin code of `36bd3b5`, with the benchmark added beside it) on the maintainer's computer inside WSL2: an Intel i7-10700K that WSL shows as 12 logical processors and 6 physical cores, 7.9 GB of RAM, an NVIDIA RTX 3060 with 12 GB (driver 621.01), Node 26.13.1. The Windows host has 8 cores, 16 threads and 16 GB, so these files are a slice of the spec's target profile with its RAM at the floor profile's 8 GB.
+
+| File | What it holds |
+|---|---|
+| [bench-gpu-2026-12-15.json](../bench/bench-gpu-2026-12-15.json) | `node scripts/test-env.mjs run -- node scripts/bench.mjs run --repeat 3`: the 14 steps with the card, each the median of 3 runs, with the three runs and the spread of their wall time |
+| [bench-cpu-only-2026-12-15.json](../bench/bench-cpu-only-2026-12-15.json) | the same with `--cpu-only`: the card is hidden from every program (`CUDA_VISIBLE_DEVICES=-1`), so the speech model runs on the processor, Remotion encodes with libx264 and no graphics memory is measured; `transcricao-placa` is skipped with its reason |
+| [gate-baseline-2026-12-15.json](../bench/gate-baseline-2026-12-15.json) | `node scripts/bench.mjs gate`: every `tests/**/*.test.mjs` file through `scripts/test-each.mjs`, with each file's seconds and counts, the totals, the machine and the commit |
+
+The fixtures are the free voice's narration of the bake-off script (sha256 of the Master `41a8847c5ac854f404dba81abe395e3d3a87c34d311984753d27c1768d6a1771`, of the Narrado narration `fb1f2d32a310c1e3aaf49f2de9b09d646b44f404480470b0164d53156e341fb4`), a 60 s Gravado Master and a Narrado Vídeo of about 16 s in three parts. Seconds, median of 3 runs; RAM is the peak sum of the resident sizes of the step's process tree and VRAM the peak above the card's use before the step, both in MB; `cli-estado` is ten calls and `verificacao-do-computador` five, so their seconds are totals:
+
+| Step | Card: wall | cpu | RAM | VRAM | CPU-only: wall | cpu | RAM |
+|---|---|---|---|---|---|---|---|
+| `cli-estado` | 0.8 | 0.9 | 66 | 0 | 0.8 | 0.9 | 66 |
+| `verificacao-do-computador` | 2.2 | 2.0 | 46 | 0 | 2.2 | 2.0 | 46 |
+| `transcricao-placa` | 5.9 | 7.5 | 1953 | 2231 | skipped | skipped | skipped |
+| `transcricao-processador` | 16.0 | 76.6 | 2334 | 6 | 15.9 | 76.6 | 2334 |
+| `quadros-da-versao` | 7.8 | 16.8 | 1074 | 0 | 7.3 | 15.8 | 1087 |
+| `render-da-versao` | 67.3 | 176.9 | 3025 | 244 | 72.8 | 266.4 | 3683 |
+| `mixar-audio` | 1.1 | 1.1 | 150 | 0 | 1.5 | 1.6 | 150 |
+| `narrado-partes` | 17.9 | 41.5 | 1724 | 212 | 18.1 | 72.7 | 2344 |
+| `narrado-juntar` | 0.6 | 0.7 | 116 | 0 | 0.6 | 0.7 | 117 |
+| `qc-gravado` | 5.4 | 23.5 | 219 | 0 | 5.6 | 24.7 | 219 |
+| `prova-gravado` | 12.6 | 45.8 | 1975 | 2258 | 30.9 | 127.9 | 2403 |
+| `qc-narrado` | 1.0 | 4.0 | 219 | 0 | 2.1 | 6.4 | 216 |
+| `prova-narrado` | 8.3 | 22.3 | 1974 | 2201 | 22.5 | 73.6 | 2398 |
+| `narracao-voz-gratis` | 16.7 | 156.4 | 986 | 0 | 29.7 | 196.9 | 988 |
+
+The speech model on the card is 2.7 times faster than on the processor and holds 2.2 GB of VRAM; the full render of a version is 67 s of wall for 177 s of CPU, so it is bound by the frames Remotion draws and not by the encoder; `qc` and `prova` of a render each decode it again, and `prova` is dominated by the speech model; the free voice uses about 9 of the 12 logical processors. The spread of the wall time between the three runs (the largest minus the smallest, over the median) is at most 10% for twelve of the fourteen steps with the card; the others are `transcricao-placa` (53%: its first run took 8.2 s against 5.9 and 5.1 s) and `mixar-audio` (19%, on a 1 s step). With the card hidden it is at most 12% for seven steps and up to 34% for `prova-gravado` (26.9 to 37.2 s), 33% for `qc-narrado` (a 2 s step), 22% for `mixar-audio`, 21% for `prova-narrado`, 20% for `narracao-voz-gratis` and 15% for `narrado-partes`: a change smaller than a step's spread is not a result.
+
+The gate baseline is 97 test files and 1811 tests in 3073.5 s (51 minutes) one after the other, against the 31 minutes of the Windows host on 2026-12-04, with fewer files and without this WSL slice's 8 GB and 12 threads. The longest files are `narrado-movimento` (576 s), `transcrever` (482 s), `rspack` (168 s), `narrado-composicao` (131 s) and `preparar` (125 s). It was not green when measured, and the JSON says so (`"green": false`): `tests/narrado-curto-composicao.test.mjs` (`64791 !== 64800`) and `tests/narrado-movimento.test.mjs` (`323045 !== 324000`) count pixels of a Remotion still that this computer draws a few pixels differently. They fail the same way at `36bd3b5`, before the benchmark was added, and the run of spec #113 on the same computer reported the same two numbers; see #201.
 
 ## Test as a user
 

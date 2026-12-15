@@ -474,3 +474,6 @@ Updated concepts/plugin-architecture.md, entities/studio-personas.md, overview.m
 
 ## [2026-12-14] update | each archive shot carries its source order, a `nenhum` searched out of it is refused, and the hook waits for an accepted conclude of the same run (spec #113, final review round 3)
 Updated concepts/plugin-architecture.md, entities/studio-personas.md; evidence: plugin/estudio/scripts/lib/licencas.mjs (`searchOrder`), plugin/estudio/mcp/archive-search.mjs, plugin/estudio/mcp/archive-lista-check.mjs, plugin/estudio/agents/pesquisador-de-arquivo.md, plugin/estudio/hooks/hooks.json, plugin/estudio/hooks/archive-search-told.mjs, tests/mcp-archive-search.test.mjs, tests/mcp-archive-conclusion.test.mjs, tests/archive-search-told.test.mjs.
+
+## [2026-12-15] update | a maintainer benchmark of the heavy Esteira steps and the first baselines (spec #120, ticket #121)
+Updated overview.md; evidence: scripts/bench.mjs, tests/bench.test.mjs, docs/developer-guide.md, bench/.
