@@ -33,6 +33,7 @@ const CLIP_ENTRY = {
   porQueServe: 'A column of ash rising over a mountain.',
 };
 const LISTA = [PHOTO_ENTRY, CLIP_ENTRY];
+const REFUSED_LISTA = [PHOTO_ENTRY, { ...CLIP_ENTRY, licenca: 'GFDL-1.2' }];
 
 function makeClip(name, seconds, ...outputArguments) {
   const file = path.join(FIXTURES, name);
@@ -251,8 +252,7 @@ test('a shot answered nenhum too early names the sources left, in the order of t
 });
 
 test('a refused agy run is corrected by a new run in the same folder, which gets the Lista and its problems and keeps the good files', needsFfmpeg, async () => {
-  const lista = [PHOTO_ENTRY, { ...CLIP_ENTRY, licenca: 'GFDL-1.2' }];
-  const run = await finishedAgyRun({ lista });
+  const run = await finishedAgyRun({ lista: REFUSED_LISTA });
   const refusal = await concludeRun(run);
   assert.match(refusal.structuredContent.message, /refusedRunId/);
 
@@ -264,13 +264,13 @@ test('a refused agy run is corrected by a new run in the same folder, which gets
   assert.equal(asked.folder, run.workFolder);
   assert.ok(asked.files.includes('cena-4.jpg'), 'the good file is still there');
   const { correcao } = JSON.parse(fs.readFileSync(path.join(run.workFolder, 'inputs.json'), 'utf8'));
-  assert.deepEqual(correcao.lista, lista);
+  assert.deepEqual(correcao.lista, REFUSED_LISTA);
   assert.deepEqual(correcao.problemas.map(({ cena, problem }) => [cena, problem]), [[5, 'licence-not-allowed']]);
   assert.equal((await concludeRun(run)).structuredContent.reason, 'unknown-run', 'the refused run is replaced');
 });
 
 test('a refused agy run is handed to the Claude agent on its own folder when agy is skipped, and the Lista written there is the one concluded', needsFfmpeg, async () => {
-  const run = await finishedAgyRun({ lista: [PHOTO_ENTRY, { ...CLIP_ENTRY, licenca: 'GFDL-1.2' }] });
+  const run = await finishedAgyRun({ lista: REFUSED_LISTA });
   await concludeRun(run);
 
   const handed = resultOf(await callTool(run.server, 'start_archive_search', { ...startArguments(run.video), refusedRunId: run.runId, afterAgyFailed: 'unreadable' }));
@@ -282,8 +282,6 @@ test('a refused agy run is handed to the Claude agent on its own folder when agy
   assert.equal(result.isError, undefined, result.content[0].text);
   assert.deepEqual(fs.readdirSync(path.join(run.video, 'ativos')).sort(), ['cena-4.jpg', 'cena-5.mp4']);
 });
-
-const REFUSED_LISTA = [PHOTO_ENTRY, { ...CLIP_ENTRY, licenca: 'GFDL-1.2' }];
 
 async function failedCorrection() {
   const run = await finishedAgyRun({ lista: REFUSED_LISTA });
@@ -339,7 +337,7 @@ test('a run whose Lista was not refused cannot be corrected, and an unknown one 
 });
 
 test('a refused Claude fallback says to correct lista.json in the same folder, which then concludes', needsFfmpeg, async () => {
-  const fallback = await claudeFolder({ lista: [PHOTO_ENTRY, { ...CLIP_ENTRY, licenca: 'GFDL-1.2' }] });
+  const fallback = await claudeFolder({ lista: REFUSED_LISTA });
   const refusal = await concludeFolder(fallback);
   assert.match(refusal.structuredContent.message, /correct lista\.json in the same work folder/);
 
