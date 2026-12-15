@@ -483,3 +483,9 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: docs/adr/0019-ha
 
 ## [2026-12-15] update | a macOS CI job on the macos-15 runner and skip reasons in the gate's log (spec #120, ticket #123)
 Updated concepts/plugin-architecture.md, overview.md; evidence: .github/workflows/macos.yml, scripts/test-each.mjs, tests/macos-job.test.mjs, tests/test-each.test.mjs, docs/developer-guide.md.
+
+## [2026-12-15] ingest | Timed reference journey (spec #120, ticket #124)
+Added sources/timed-reference-journey.md; updated index.md, overview.md; evidence: raw/research/timed-reference-journey/, scripts/journey-timing.mjs, tests/journey-timing.test.mjs.
+
+## [2026-12-15] update | a journey timing script splits a verify-estudio journey into model and command time (spec #120, ticket #124)
+Updated overview.md; evidence: scripts/journey-timing.mjs, scripts/journey/, tests/journey-timing.test.mjs, docs/developer-guide.md.

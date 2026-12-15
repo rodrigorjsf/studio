@@ -27,6 +27,10 @@ const toolResults = (seconds, ...ids) => ({
   type: 'user', uuid: nextUuid(), timestamp: at(seconds), message: { role: 'user', content: ids.map((id) => ({ type: 'tool_result', tool_use_id: id, content: 'ok' })) },
 });
 const creatorPrompt = (seconds, text) => ({ type: 'user', uuid: nextUuid(), timestamp: at(seconds), message: { role: 'user', content: text } });
+const completionNotice = (seconds, toolUseId) => ({
+  type: 'attachment', uuid: nextUuid(), timestamp: at(seconds),
+  attachment: { type: 'queued_command', prompt: `<task-notification>\n<task-id>x1</task-id>\n<tool-use-id>${toolUseId}</tool-use-id>\n<status>completed</status>\n</task-notification>` },
+});
 const talk = (seconds, messageId) => assistant(seconds, messageId, { type: 'text', text: 'pronto' });
 const estudio = (command) => `"/node" "/plugin/estudio/scripts/estudio.mjs" ${command} "." "Projeto" "Vídeo"`;
 
@@ -35,7 +39,7 @@ const writeJsonl = (file, events) => {
   fs.writeFileSync(file, `${events.map((event) => JSON.stringify(event)).join('\n')}\n`);
 };
 
-function evidenceFolder({ turns, main, subagents = {} }) {
+function evidenceFolder({ turns, main, subagents = {}, subagentMeta = {} }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-journey-'));
   roots.push(root);
   const log = turns.flatMap(([from, to], index) => {
@@ -47,6 +51,7 @@ function evidenceFolder({ turns, main, subagents = {} }) {
   writeJsonl(`${session}.jsonl`, main.map((event) => ({ ...event, isSidechain: false })));
   for (const [name, events] of Object.entries(subagents)) {
     writeJsonl(path.join(session, 'subagents', `agent-${name}.jsonl`), events.map((event) => ({ ...event, isSidechain: true })));
+    if (subagentMeta[name]) fs.writeFileSync(path.join(session, 'subagents', `agent-${name}.meta.json`), JSON.stringify(subagentMeta[name]));
   }
   return root;
 }
@@ -112,6 +117,110 @@ test('the model turn that issues a phase\'s first command belongs to that phase,
 
   assert.equal(phaseOf(report, 'Setup').wallMs, 5 * SECOND);
   assert.equal(report.turnOverheadMs, 100 * SECOND);
+});
+
+function personaJourney() {
+  return evidenceFolder({
+    turns: [[0, 600]],
+    main: [talk(5, 'm1')],
+    subagents: {
+      x: [
+        creatorPrompt(100, 'judge version v01'),
+        assistant(110, 'mx', toolUse('s1', 'Bash', { command: 'qc' })),
+        toolResults(170, 's1'),
+        talk(175, 'mx2'),
+        creatorPrompt(400, 'judge it again'),
+        talk(430, 'mx3'),
+      ],
+      y: [creatorPrompt(200, 'write the post'), talk(220, 'my')],
+    },
+    subagentMeta: { x: { agentType: 'estudio:qc-tecnico', description: 'QC of v01' } },
+  });
+}
+
+test('every persona run reports the time it was working, not the time it waited for the Diretor to call it again, with its commands, calls and model turns', () => {
+  const report = reportOf(personaJourney());
+
+  assert.deepEqual(
+    report.personas.map((run) => [run.agentType, run.description, run.rounds, run.wallMs / SECOND, run.modelMs / SECOND, run.commandMs / SECOND, run.toolCalls.total, run.modelTurns]),
+    [['estudio:qc-tecnico', 'QC of v01', 2, 105, 45, 60, 1, 3], ['unknown', '', 1, 20, 20, 0, 0, 1]],
+  );
+});
+
+test('the markdown report lists the persona runs after the phases', () => {
+  const run = timing(personaJourney(), '--markdown');
+
+  assert.equal(run.status, 0, run.stderr);
+  const lines = run.stdout.trim().split('\n');
+  assert.ok(lines.includes('| Persona run | Rounds | Wall | Model and orchestration | Commands | Web | Tool calls | Model turns |'), run.stdout);
+  assert.ok(lines.includes('| estudio:qc-tecnico, QC of v01 | 2 | 1:45 | 0:45 | 1:00 | 0:00 | 1 (1 Bash) | 3 |'), run.stdout);
+  assert.ok(lines.includes('| unknown | 1 | 0:20 | 0:20 | 0:00 | 0:00 | 0 | 1 |'), run.stdout);
+});
+
+function commandKindJourney() {
+  return evidenceFolder({
+    turns: [[0, 600]],
+    main: [
+      assistant(10, 'm1', toolUse('r1', 'Bash', { command: 'cd "/e" && "/node" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts Narrado out.mp4' })),
+      toolResults(110, 'r1'),
+      assistant(112, 'mr', toolUse('r2', 'Bash', { command: 'node -e \'for (const p of j.partes) console.log(p.comando)\' parts.json > run.sh; bash run.sh' })),
+      toolResults(118, 'r2'),
+      assistant(120, 'm2', toolUse('c1', 'Bash', { command: 'curl -s --max-time 60 "https://example.org/a.jpg" -o a.jpg' }), toolUse('c2', 'Bash', { command: 'until [ -s done ]; do sleep 10; done' })),
+      toolResults(145, 'c1'),
+      toolResults(170, 'c2'),
+      assistant(200, 'm3', toolUse('q1', 'Bash', { command: estudio('qc') })),
+      toolResults(230, 'q1'),
+      assistant(240, 'm4', toolUse('e1', 'Bash', { command: estudio('estado') }), toolUse('n1', 'mcp__plugin_estudio_services__narrate', { folder: '.' })),
+      toolResults(242, 'e1'),
+      toolResults(262, 'n1'),
+    ],
+  });
+}
+
+test('command time is listed by kind of command, the longest first, with the calls of each kind', () => {
+  const report = reportOf(commandKindJourney());
+
+  assert.deepEqual(
+    report.commandKinds.map((kind) => [kind.kind, kind.calls, kind.totalMs / SECOND]),
+    [['Remotion render and still', 2, 106], ['waiting (sleep, until)', 1, 50], ['qc and prova', 1, 30], ['network (curl, yt-dlp)', 1, 25], ['narrate', 1, 22], ['studio commands', 1, 2]],
+  );
+});
+
+test('a command moved to the background counts until its completion notice, not until the early answer that said it moved', () => {
+  const root = evidenceFolder({
+    turns: [[0, 300]],
+    main: [
+      assistant(10, 'm1', toolUse('b1', 'Bash', { command: 'sleep 200' })),
+      toolResults(12, 'b1'),
+      completionNotice(100, 'b1'),
+      talk(110, 'm2'),
+    ],
+  });
+
+  const report = reportOf(root);
+
+  assert.equal(report.total.commandMs, 90 * SECOND);
+  assert.deepEqual(report.commandKinds.map((kind) => [kind.kind, kind.totalMs / SECOND]), [['waiting (sleep, until)', 90]]);
+});
+
+test('a persona\'s own background command finishing does not start a new round of the persona', () => {
+  const root = evidenceFolder({
+    turns: [[0, 600]],
+    main: [talk(5, 'm1')],
+    subagents: {
+      z: [
+        creatorPrompt(100, 'render the stills'),
+        assistant(110, 'mz', toolUse('s1', 'Bash', { command: 'render' })),
+        toolResults(112, 's1'),
+        creatorPrompt(300, '<task-notification><tool-use-id>s1</tool-use-id></task-notification>'),
+        talk(310, 'mz2'),
+      ],
+    },
+  });
+
+  const [run] = reportOf(root).personas;
+
+  assert.deepEqual([run.rounds, run.wallMs / SECOND], [1, 210]);
 });
 
 test('a phase never starts again once a later one began, and a web search overlapping a service call adds only the time the service call does not cover', () => {

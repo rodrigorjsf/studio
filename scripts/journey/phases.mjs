@@ -1,7 +1,9 @@
+import { studioCommandPattern } from './commands.mjs';
+
 const PERSONA_TOOLS = new Set(['Agent', 'Task']);
 
 const estudioCommand = (...commands) => {
-  const pattern = new RegExp(`(estudio\\.mjs"?|"\\$\\{?[A-Za-z_]+\\}?")\\s+(${commands.join('|')})(\\s|"|$)`);
+  const pattern = studioCommandPattern(...commands);
   return (call) => call.name === 'Bash' && pattern.test(call.input?.command ?? '');
 };
 const persona = (...names) => (call) => PERSONA_TOOLS.has(call.name) && names.includes(call.input?.subagent_type);

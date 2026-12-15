@@ -23,6 +23,7 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 - [Research — Concat as a delivery tool](sources/concat-research.md) — Concat (AGPL Rust editor): MCP headless surface, Linux encode/decode limits, Kokoro pt-BR only on main, AGPL consequences; not adopted, watched until it leaves beta (updated 2026-12-02)
 - [Research — local, free pt-BR TTS engines](sources/tts-local-pt-br-survey.md) — desk shortlist of open pt-BR engines by licence and runtime; ~25 ruled out; no TTS word timings (updated 2026-12-02)
 - [Bake-off — local pt-BR TTS, blind listening and ONNX](sources/tts-local-pt-br-bakeoff.md) — blind ratings against Gemini (Kokoro `pm_alex` 4/5 with spelled numbers, every other local voice 1/5) and Kokoro on onnxruntime without PyTorch (updated 2026-12-02)
+- [Timed reference journey — how much of a Vídeo is the conversation](sources/timed-reference-journey.md) — a Gravado and a Narrado Vídeo timed per phase, model and orchestration against commands (spec #120, ticket #124) (updated 2026-12-15)
 
 ## Entities
 

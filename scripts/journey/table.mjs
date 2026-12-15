@@ -12,9 +12,20 @@ function callsCell(calls) {
   return kinds.length === 0 ? '0' : `${calls.total} (${kinds.join(', ')})`;
 }
 
+function personaTable(personas) {
+  const header = '| Persona run | Rounds | Wall | Model and orchestration | Commands | Web | Tool calls | Model turns |';
+  const separator = '|---|---:|---:|---:|---:|---:|---|---:|';
+  const row = (run) => `| ${[run.agentType, run.description].filter(Boolean).join(', ')} | ${run.rounds} | ${[run.wallMs, run.modelMs, run.commandMs, run.webMs].map(minutesAndSeconds).join(' | ')} | ${callsCell(run.toolCalls)} | ${run.modelTurns} |`;
+  return [header, separator, ...personas.map(row)];
+}
+
+function commandKindTable(kinds) {
+  return ['| Kind of command | Calls | Time summed over calls |', '|---|---:|---:|', ...kinds.map((entry) => `| ${entry.kind} | ${entry.calls} | ${minutesAndSeconds(entry.totalMs)} |`)];
+}
+
 export function markdownTable(report) {
   const header = '| Phase | Wall | Model and orchestration | Commands | Web | Tool calls | Model turns |';
   const separator = '|---|---:|---:|---:|---:|---|---:|';
   const row = (phase) => `| ${phase.phase} | ${[phase.wallMs, phase.modelMs, phase.commandMs, phase.webMs].map(minutesAndSeconds).join(' | ')} | ${callsCell(phase.toolCalls)} | ${phase.modelTurns} |`;
-  return [header, separator, ...report.phases.map(row), row(report.total), '', `Process start and stop of the ${report.turns} turns, included in the walls above: ${minutesAndSeconds(report.turnOverheadMs)}`].join('\n');
+  return [header, separator, ...report.phases.map(row), row(report.total), '', ...personaTable(report.personas), '', ...commandKindTable(report.commandKinds), '', `Process start and stop of the ${report.turns} turns, included in the walls above: ${minutesAndSeconds(report.turnOverheadMs)}`].join('\n');
 }

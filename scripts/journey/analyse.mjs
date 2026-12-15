@@ -1,4 +1,5 @@
 import { JOURNEY_KINDS } from './phases.mjs';
+import { kindOfCommand } from './commands.mjs';
 import { merged, overlapMs, without } from './intervals.mjs';
 import { readConversation, readTurns } from './transcripts.mjs';
 
@@ -59,10 +60,48 @@ function rowOf(name, wallMs, commandMs, webMs, toolCalls, modelTurns) {
   return { phase: name, wallMs, modelMs: wallMs - commandMs - webMs, commandMs, webMs, toolCalls, modelTurns };
 }
 
+function commandKinds({ calls, resultAt }) {
+  const kinds = new Map();
+  for (const call of calls.filter((entry) => COMMAND_KINDS.has(kindOfCall(entry.name)) && resultAt.has(entry.id))) {
+    const kind = kindOfCommand(call);
+    const known = kinds.get(kind) ?? { kind, calls: 0, totalMs: 0 };
+    known.calls += 1;
+    known.totalMs += resultAt.get(call.id) - call.atMs;
+    kinds.set(kind, known);
+  }
+  return [...kinds.values()].sort((a, b) => b.totalMs - a.totalMs);
+}
+
+function workingMs(own) {
+  return own.reduce((total, event, position) => (position > 0 && !event.startsRound ? total + (event.atMs - own[position - 1].atMs) : total), 0);
+}
+
+function personaRuns({ events, calls, resultAt, personas }) {
+  return [...personas].map(([thread, persona]) => {
+    const own = events.filter((event) => event.thread === thread);
+    const ownCalls = calls.filter((call) => call.thread === thread);
+    const intervalsOf = (kinds) => merged(ownCalls
+      .filter((call) => kinds.has(kindOfCall(call.name)) && resultAt.has(call.id))
+      .map((call) => [call.atMs, resultAt.get(call.id)]));
+    const commandIntervals = intervalsOf(COMMAND_KINDS);
+    const webIntervals = without(intervalsOf(new Set(['web'])), commandIntervals);
+    const sum = (intervals) => intervals.reduce((total, [from, to]) => total + (to - from), 0);
+    const toolCalls = emptyCalls();
+    for (const call of ownCalls) {
+      toolCalls.total += 1;
+      toolCalls[kindOfCall(call.name)] += 1;
+    }
+    const modelTurns = new Set(own.map((event) => event.messageId).filter(Boolean)).size;
+    const { phase: agentType, ...figures } = rowOf(persona.agentType, workingMs(own), sum(commandIntervals), sum(webIntervals), toolCalls, modelTurns);
+    return { startedAt: own[0]?.atMs ?? 0, agentType, description: persona.description, rounds: own.filter((event) => event.startsRound).length, ...figures };
+  }).sort((a, b) => a.startedAt - b.startedAt).map(({ startedAt, ...run }) => run);
+}
+
 export function analyseJourney(evidenceFolder, kind) {
   const phases = JOURNEY_KINDS[kind];
   const turns = readTurns(evidenceFolder);
-  const { events, calls, resultAt } = readConversation(evidenceFolder);
+  const conversation = readConversation(evidenceFolder);
+  const { events, calls, resultAt } = conversation;
   const starts = phaseStarts(phases, calls, events);
   const segments = segmentsOf(starts, turns);
 
@@ -97,6 +136,8 @@ export function analyseJourney(evidenceFolder, kind) {
     turns: turns.length,
     wallMs: added('wallMs'),
     turnOverheadMs: turnOverheadMs(turns, events),
+    commandKinds: commandKinds(conversation),
+    personas: personaRuns(conversation),
     phases: rows.filter((row) => row.wallMs > 0 || row.toolCalls.total > 0 || row.modelTurns > 0),
     total: rowOf('Total', added('wallMs'), added('commandMs'), added('webMs'), totalCalls, added('modelTurns')),
   };

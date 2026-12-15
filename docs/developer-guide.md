@@ -58,6 +58,7 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 | Plugin structure check | `node scripts/check-plugin.mjs .` |
 | macOS job (maintainer; on demand, and every Monday by itself) | `gh workflow run macos.yml --repo rodrigorjsf/studio`: see [macOS job](#macos-job) |
 | Benchmark of the heavy Esteira steps (not part of the done-gate) | `node scripts/test-env.mjs run -- node scripts/bench.mjs run --out <file>`: see [Benchmark](#benchmark) |
+| Timing of a `verify-estudio` journey, model and conversation against commands (not part of the done-gate) | `node scripts/journey-timing.mjs .git/verify-estudio/runs/<run> --kind gravado\|narrado --markdown`: see [Reference journey](#reference-journey) |
 | Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs tests/mcp-narrate-retired.test.mjs tests/mcp-narrate-kokoro.test.mjs tests/mcp-narrate-kokoro-numbers.test.mjs tests/mcp-generate-image.test.mjs tests/mcp-generate-thumbnails.test.mjs` |
 | Validate with Claude Code | `claude plugin validate --strict --json .` and `… plugin/estudio` |
 | Mirror the speech model on the GitHub Release (maintainer; publishing is outward, see the script header) | `sh scripts/espelhar-modelo.sh [--dry-run]` |
@@ -176,6 +177,19 @@ The speech model on the card is 3.3 times faster than on the processor and holds
 Measure on a quiet computer and take the before and the after of a change back to back: another program rendering on the same computer slowed the same code by up to 50% between two runs an hour apart (`render-da-versao` took 67 s in the first and 87 s in the second, `narracao-voz-gratis` 17 s and 25 s), and a run on a computer whose processors were idle but whose card was shared with other programs spread its card steps by up to 70% between three repeats (`transcricao-placa` took 13.4, 6.9 and 9.0 s). Pass `--wait-quiet-seconds` for a long run, and read `busyBefore` before trusting a step: every step of these baselines was started with the computer at most 10% busy.
 
 The gate baseline is 97 test files and 1811 tests in 3073.5 s (51 minutes) one after the other, against the 31 minutes of the Windows host on 2026-12-04, with fewer files and without this WSL slice's 8 GB and 12 threads. The longest files are `narrado-movimento` (576 s), `transcrever` (482 s), `rspack` (168 s), `narrado-composicao` (131 s) and `preparar` (125 s). It was not green when measured, and the JSON says so (`"green": false`): `tests/narrado-curto-composicao.test.mjs` (`64791 !== 64800`) and `tests/narrado-movimento.test.mjs` (`323045 !== 324000`) count pixels of a Remotion still that this computer draws a few pixels differently. They fail the same way on a clean copy of `36bd3b5`, before the benchmark was added, and the run of spec #113 on the same computer reported the same two numbers; see #201.
+
+## Reference journey
+
+The performance programme (spec #120) also asks how much of a Vídeo is the conversation, so a change that removes a command or a model turn can be weighed against the whole. `scripts/journey-timing.mjs` (plain `node`, code in `scripts/journey/`, outside the package) answers it for a journey driven with the `verify-estudio` skill: it reads the run's `turns.log` and every transcript (the session's and each persona's) from the evidence folder and prints, per phase of the Vídeo, the wall time split into model and orchestration, commands and web, the tool calls and the model turns, then each persona run's own working time and the command time by kind of command. It is not part of the done-gate: `tests/journey-timing.test.mjs` runs it on small hand-made evidence folders, never on a real journey.
+
+```sh
+node scripts/journey-timing.mjs .git/verify-estudio/runs/<run> --kind gravado --markdown
+node scripts/journey-timing.mjs .git/verify-estudio/runs/<run> --kind narrado
+```
+
+`--kind` picks the phases (`gravado`: Setup, Ingest e briefing, Plano, Quadros, v01 build, Críticos, Revisão, Entrega, Arquivo; `narrado` adds Ideia, Pesquisa e Roteiro, Narração, Fontes and Partes); without `--markdown` it prints JSON. A phase starts at the model turn that issues its first marker call (`scripts/journey/phases.mjs` lists them) and never starts again once a later one began. Command time is the wall time during which at least one Bash or services-server call was running, in the Diretor or in a persona, with overlapping calls counted once and a command moved to the background counted until its completion notice; the time between the creator's turns is not counted.
+
+The first reference journeys, a 56 s Gravado Vídeo and a 1:43 Narrado Vídeo of 2026-12-15, are in [raw/research/timed-reference-journey/](../raw/research/timed-reference-journey/report.md) with their tables, the stand-ins they needed and what they show (the Gravado Vídeo is 80% model and orchestration; the Narrado Vídeo spent 44:35 of its 108:07 waiting on Wikimedia Commons). To compare a later change, drive the same journey again (the same recording, the same script length) on a quiet computer, and put the new tables beside those; a different number of Críticos rounds alone moves a Narrado journey by about 20 minutes.
 
 ## macOS job
 
