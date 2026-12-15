@@ -1,0 +1,101 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { compareRuns, formatComparison, readRun } from './bench/compare.mjs';
+import { recordGate } from './bench/gate.mjs';
+import { runBenchmark } from './bench/run.mjs';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const USAGE = [
+  'usage: node scripts/bench.mjs run [--out <file>] [--only <step,step>] [--cpu-only] [--repeat <n>] [--speech voice|tone] [--master-seconds <n>] [--narrado-seconds <n>] [--node <path>] [--keep]',
+  '       node scripts/bench.mjs compare <first.json> <second.json> [--force] [--json]',
+  '       node scripts/bench.mjs gate [--out <file>] [--from <test-each output>] [<test file>...]',
+].join('\n');
+const DEFAULT_MASTER_SECONDS = 60;
+const DEFAULT_NARRADO_SECONDS = 20;
+
+function usageError(message) {
+  process.stderr.write(`bench: ${message}\n${USAGE}\n`);
+  process.exit(2);
+}
+
+function runOptions(args) {
+  const options = {
+    repoRoot, only: null, cpuOnly: false, repeat: 1, speech: 'voice', masterSeconds: DEFAULT_MASTER_SECONDS, narradoSeconds: DEFAULT_NARRADO_SECONDS, node: process.execPath, keep: false, out: 'bench.json',
+  };
+  const wholeNumber = (flag, value) => {
+    const number = Number(value);
+    if (!Number.isInteger(number) || number < 1) usageError(`${flag} takes a whole number of at least 1`);
+    return number;
+  };
+  for (let index = 0; index < args.length; index += 1) {
+    const flag = args[index];
+    const value = () => {
+      index += 1;
+      if (index >= args.length) usageError(`${flag} takes a value`);
+      return args[index];
+    };
+    if (flag === '--out') options.out = value();
+    else if (flag === '--only') options.only = value().split(',').filter(Boolean);
+    else if (flag === '--cpu-only') options.cpuOnly = true;
+    else if (flag === '--keep') options.keep = true;
+    else if (flag === '--repeat') options.repeat = wholeNumber(flag, value());
+    else if (flag === '--master-seconds') options.masterSeconds = wholeNumber(flag, value());
+    else if (flag === '--narrado-seconds') options.narradoSeconds = wholeNumber(flag, value());
+    else if (flag === '--node') options.node = path.resolve(value());
+    else if (flag === '--speech') {
+      options.speech = value();
+      if (!['voice', 'tone'].includes(options.speech)) usageError('--speech is voice or tone');
+    } else usageError(`unknown option ${flag}`);
+  }
+  return options;
+}
+
+async function run(args) {
+  const { out, ...options } = runOptions(args);
+  const result = await runBenchmark(options, (line) => process.stderr.write(`${line}\n`));
+  fs.writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
+  const count = (status) => result.steps.filter((step) => step.status === status).length;
+  process.stdout.write(`bench: wrote ${path.resolve(out)} (${count('measured')} measured, ${count('skipped')} skipped, ${count('failed')} failed)\n`);
+  return count('failed') > 0 ? 1 : 0;
+}
+
+function compare(args) {
+  const files = args.filter((arg) => !arg.startsWith('--'));
+  if (files.length !== 2) usageError('compare takes two benchmark files');
+  const comparison = compareRuns(readRun(files[0]), readRun(files[1]), { force: args.includes('--force') });
+  process.stdout.write(args.includes('--json') ? `${JSON.stringify(comparison, null, 2)}\n` : formatComparison(comparison));
+  return comparison.comparable ? 0 : 2;
+}
+
+async function gate(args) {
+  let out = 'gate-baseline.json';
+  let from = null;
+  const files = [];
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] === '--out') out = args[++index];
+    else if (args[index] === '--from') from = args[++index];
+    else if (args[index].startsWith('--')) usageError(`unknown option ${args[index]}`);
+    else files.push(args[index]);
+  }
+  const { result, exitCode } = await recordGate({ repoRoot, files, from }, (line) => process.stderr.write(`${line}\n`));
+  fs.writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
+  process.stdout.write(`bench: wrote ${path.resolve(out)} (${result.files.length} files, ${result.total.seconds} s, ${result.green ? 'green' : 'not green'})\n`);
+  return exitCode;
+}
+
+async function main([command, ...args]) {
+  if (process.platform === 'win32') usageError('the benchmark measures process trees with ps and times, so it runs on Linux and macOS (inside WSL on Windows)');
+  if (command === 'run') return run(args);
+  if (command === 'compare') return compare(args);
+  if (command === 'gate') return gate(args);
+  return usageError(`unknown command ${command ?? ''}`.trim());
+}
+
+try {
+  process.exit(await main(process.argv.slice(2)));
+} catch (error) {
+  process.stderr.write(`bench: ${error.message}\n`);
+  process.exit(2);
+}
