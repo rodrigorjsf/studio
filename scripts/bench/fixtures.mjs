@@ -21,6 +21,7 @@ const TONE_SAMPLE_RATE = 24000;
 const HUE_STEP_DEGREES = 97;
 const GRAVADO_SCENE_SECONDS = 5;
 const FULL_TURN_DEGREES = 360;
+const PINNED_PACKAGES = ['remotion', '@remotion/cli', 'typescript'];
 
 export const GRAVADO = { projeto: 'Minha Empresa', video: 'Dica rápida', slug: 'minha-empresa-dica-rapida' };
 export const NARRADO_DESTINO = 'revisao/v01/Pompeia 16x9.mp4';
@@ -189,7 +190,12 @@ export class Fixtures {
   preparedEstudio() {
     return this.once('prepared-estudio', () => {
       const dir = this.createdEstudio();
-      fs.symlinkSync(path.join(this.repoRoot, 'node_modules'), path.join(dir, 'node_modules'), 'junction');
+      const template = JSON.parse(fs.readFileSync(path.join(this.pluginRoot, 'template', 'package.json'), 'utf8'));
+      const pins = { ...template.dependencies, ...template.devDependencies };
+      for (const name of PINNED_PACKAGES) {
+        fs.mkdirSync(path.join(dir, 'node_modules', name), { recursive: true });
+        fs.writeFileSync(path.join(dir, 'node_modules', name, 'package.json'), JSON.stringify({ name, version: pins[name] }));
+      }
       return dir;
     });
   }
