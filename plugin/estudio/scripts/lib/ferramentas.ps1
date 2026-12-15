@@ -104,7 +104,7 @@ function TemplatePin([string]$Name) {
   $template.devDependencies.$Name
 }
 
-function RemotionState([string]$Folder) {
+function PinnedPackagesState([string]$Folder) {
   if (-not (Test-Path -LiteralPath (Join-Path $Folder 'estudio.json'))) { return 'not-an-estudio' }
   $packageFiles = @{}
   foreach ($name in $PinnedPackages) { $packageFiles[$name] = Join-Path $Folder ('node_modules\' + $name.Replace('/', '\') + '\package.json') }

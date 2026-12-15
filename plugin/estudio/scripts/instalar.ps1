@@ -375,7 +375,7 @@ function InstallVoice {
 }
 
 function InstallRemotion {
-  switch (RemotionState $Estudio) {
+  switch (PinnedPackagesState $Estudio) {
     'ok' { 'Remotion: já estava pronto.'; return }
     'not-an-estudio' {
       if ($Step -eq 'tudo') { 'Remotion: fica para quando esta pasta virar o seu Estúdio.'; return }
@@ -402,7 +402,7 @@ function InstallRemotion {
     $ok = $LASTEXITCODE -eq 0
   } catch { $ok = $false } finally { Pop-Location }
   if (-not $ok) { Fail 'baixar o Remotion' }
-  if ((RemotionState $Estudio) -ne 'ok') { Fail 'fazer o Remotion funcionar' }
+  if ((PinnedPackagesState $Estudio) -ne 'ok') { Fail 'fazer o Remotion funcionar' }
   'Remotion: pronto.'
 }
 

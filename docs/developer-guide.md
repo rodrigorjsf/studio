@@ -273,16 +273,16 @@ The `typescript` package of version 7 is a launcher plus one native binary per o
 
 ### Typecheck times, before and after
 
-Each number is the median of five runs after one that is thrown away, on a scaffolded Estúdio (`node plugin/estudio/scripts/estudio.mjs criar "<folder>"`, then `npm install` inside it) or at the repo root, on 2026-12-15. The cold column on Linux is the run after `fsync` and `posix_fadvise(DONTNEED)` on every file of the folder's `node_modules`; it is cold for the guest operating system, not for the host under it. The Windows rows ran from a folder in the host's temporary directory with Node 24.13.1.
+Each number is the median of 15 runs on Linux and 5 on the Windows host, after one that is thrown away, on a scaffolded Estúdio (`node plugin/estudio/scripts/estudio.mjs criar "<folder>"`, then `npm install` inside it) or at the repo root, on 2026-12-15. The cold column on Linux is the run after `fsync` and `posix_fadvise(DONTNEED)` on every file of the folder's `node_modules`; it is cold for the guest operating system, not for the host under it, and the call after the drop took only 0.03 s longer than a warm one on 7.0.2 (0.2 s on 5.9.3), so read the Linux cold columns as "not slower than warm by much". The Windows rows ran from a folder in the host's temporary directory with Node 24.13.1.
 
 | Command | 5.9.3 warm | 5.9.3 cold | 7.0.2 warm | 7.0.2 cold |
 |---|---|---|---|---|
-| `tsc --noEmit` in an Estúdio, Linux (the WSL2 slice, Node 22.23.3) | 1.89 s | 2.16 s | 0.35 s | 0.39 s |
-| `tsc --noEmit` at the repo root, Linux | 1.88 s | 2.12 s | 0.33 s | 0.37 s |
+| `tsc --noEmit` in an Estúdio, Linux (the WSL2 slice, Node 22.23.3) | 1.92 s | 2.14 s | 0.23 s | 0.26 s |
+| `tsc --noEmit` at the repo root, Linux | 1.89 s | 2.11 s | 0.23 s | 0.26 s |
 | `tsc --noEmit` in an Estúdio, Windows 11 host | 2.41 s | first call after the install 2.64 s | 0.46 s | first call 0.68 s |
 | `npm run typecheck` in an Estúdio (`tsc` and the guard), Windows 11 host | 3.11 s | first call 3.57 s | 0.83 s | first call 0.83 s |
 
-The spec's baseline, about 9 s warm and 43 s cold on 2026-12-06, was not reproduced: the same template took 2.41 s with 5.9.3 in the host's temporary folder. The warm gain is about 5 times in every row (3.7 times through `npm run typecheck`, which also starts npm and the guard). The cold start after a restart of the Windows host, where the 43 s was taken, cannot be reproduced by a running session; issue #209 asks for it. The install grows by about 8 MB (23 MB of package for 5.9.3; 4 MB plus a 27 to 28 MB native binary for 7.0.2).
+The spec's baseline, about 9 s warm and 43 s cold on 2026-12-06, was not reproduced: the same template took 2.41 s with 5.9.3 in the host's temporary folder. The warm gain is 8 times on Linux, 5.2 times on the Windows host for `tsc` alone and 3.7 times there through `npm run typecheck`, which also starts npm and the guard. The cold start after a restart of the Windows host, where the 43 s was taken, cannot be reproduced by a running session; issue #209 asks for it. The install grows by about 8 MB (23 MB of package for 5.9.3; 4 MB plus a 27 to 28 MB native binary for 7.0.2).
 
 Run the real-render tests after a change of version: `node scripts/test-each.mjs tests/rspack.test.mjs tests/template.test.mjs tests/template-names.test.mjs`. They render stills and a video of the template's compositions with the installed `node_modules`, and they passed on 7.0.2 (11, 4 and 35 tests).
 

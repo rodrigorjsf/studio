@@ -39,7 +39,7 @@ YTDLP=$(find_ytdlp)
 MODEL=$(model_state)
 VOSK=$(find_vosk)
 VOSK_MODEL=$(vosk_model_state)
-REMOTION=$(remotion_state "$ESTUDIO")
+REMOTION=$(pinned_packages_state "$ESTUDIO")
 SPEECH_GPU=$(speech_gpu_state)
 
 MISSING=

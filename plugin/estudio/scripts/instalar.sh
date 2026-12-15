@@ -364,7 +364,7 @@ install_voice() {
 }
 
 install_remotion() {
-  case "$(remotion_state "$ESTUDIO")" in
+  case "$(pinned_packages_state "$ESTUDIO")" in
     ok) echo "Remotion: já estava pronto."; return ;;
     not-an-estudio)
       if [ "$STEP" = tudo ]; then echo "Remotion: fica para quando esta pasta virar o seu Estúdio."; return; fi
@@ -386,7 +386,7 @@ install_remotion() {
     else npm install --loglevel=error >/dev/null
     fi
   ) || fail "baixar o Remotion"
-  [ "$(remotion_state "$ESTUDIO")" = ok ] || fail "fazer o Remotion funcionar"
+  [ "$(pinned_packages_state "$ESTUDIO")" = ok ] || fail "fazer o Remotion funcionar"
   echo "Remotion: pronto."
 }
 

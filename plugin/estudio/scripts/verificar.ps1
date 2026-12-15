@@ -26,7 +26,7 @@ $tools = [ordered]@{
 }
 $model = ModelState
 $vosk = if ((FindVosk) -and (VoskModelState) -eq 'ok') { 'ok' } else { 'missing' }
-$remotion = RemotionState $Estudio
+$remotion = PinnedPackagesState $Estudio
 $speechGpu = SpeechGpuState
 $missing = New-Object System.Collections.Generic.List[string]
 foreach ($name in $tools.Keys) {

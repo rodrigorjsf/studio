@@ -121,7 +121,7 @@ template_pin() {
   sed -n "s|.*\"$1\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*|\1|p" "$TEMPLATE_PACKAGE" 2>/dev/null | head -n 1
 }
 
-remotion_state() {
+pinned_packages_state() {
   if [ ! -f "$1/estudio.json" ]; then echo not-an-estudio; return; fi
   for package in $PINNED_PACKAGES; do
     if [ ! -f "$1/node_modules/$package/package.json" ]; then echo missing; return; fi
