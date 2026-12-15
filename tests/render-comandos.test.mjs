@@ -249,6 +249,29 @@ test('a long Narrado Vídeo answers one muted render per part of its part plan, 
   ]);
 });
 
+const MEASURED_PART_PEAK_RAM_MB = {
+  1: 1812, 2: 2057, 3: 2314, 4: 2573,
+};
+
+test('the parts of a Narrado Vídeo are sized by the RAM a part needs, which is less than a Gravado version needs', needsFfmpeg, () => {
+  const { dir } = fourSecondVideo();
+  assert.equal(mix(dir, LONGO).mixed, true);
+  assert.equal(planParts(dir, LONGO, 60).planned, true);
+  const concurrencyOf = (processadores, ramLivre) => comandos(dir, { partes: true }, {
+    projeto: CANAL, video: LONGO, processadores, ramLivre,
+  }).concorrencia;
+  assert.equal(concurrencyOf('16', '12000'), 4);
+  assert.equal(concurrencyOf('16', '2500'), 3);
+  assert.equal(concurrencyOf('16', '2200'), 2);
+  assert.equal(concurrencyOf('16', '1900'), 1);
+  assert.equal(concurrencyOf('16', '0'), 1);
+  assert.equal(concurrencyOf('8', '2500'), 2);
+  for (let freeRam = 1700; freeRam <= 3200; freeRam += 100) {
+    const concurrency = concurrencyOf('16', String(freeRam));
+    assert.ok(concurrency === 1 || MEASURED_PART_PEAK_RAM_MB[concurrency] <= freeRam, `${concurrency} tabs with ${freeRam} MB free`);
+  }
+});
+
 test('a Short answers its parts for the vertical composition', needsFfmpeg, () => {
   const { dir, video } = curtoEmConstrucao();
   assert.equal(mix(dir, SHORT).mixed, true);

@@ -25,7 +25,8 @@ const PROCESSORS_PER_CONCURRENCY = 4;
 const MIN_CONCURRENCY_BY_PROCESSORS = 2;
 const MAX_CONCURRENCY = 4;
 const RENDER_BASE_RAM_MB = 1600;
-const TAB_RAM_MB = 900;
+const GRAVADO_TAB_RAM_MB = 900;
+const NARRADO_TAB_RAM_MB = 300;
 const ASKS = ['composicao', 'versao', 'partes', 'quadros', 'entrega'];
 const STILL_FILE = /\.png$/i;
 const REFUSAL_MESSAGES = {
@@ -39,9 +40,12 @@ const REFUSAL_MESSAGES = {
 const OVERLAY_FLAGS = ['--codec=prores', '--prores-profile=4444', '--pixel-format=yuva444p10le', '--image-format=png', '--muted'];
 
 const concurrencyByProcessors = (processors) => Math.min(MAX_CONCURRENCY, Math.max(MIN_CONCURRENCY_BY_PROCESSORS, Math.floor(processors / PROCESSORS_PER_CONCURRENCY)));
-const concurrencyByRam = (freeRamMb) => Math.floor((freeRamMb - RENDER_BASE_RAM_MB) / TAB_RAM_MB);
+const concurrencyByRam = (freeRamMb, tabRamMb) => Math.floor((freeRamMb - RENDER_BASE_RAM_MB) / tabRamMb);
 
-export const concurrencyFor = ({ processors, freeRamMb }) => Math.max(1, Math.min(concurrencyByProcessors(processors), concurrencyByRam(freeRamMb)));
+export const concurrencyFor = ({ processors, freeRamMb, narrado }) => Math.max(1, Math.min(
+  concurrencyByProcessors(processors),
+  concurrencyByRam(freeRamMb, narrado ? NARRADO_TAB_RAM_MB : GRAVADO_TAB_RAM_MB),
+));
 
 const doubleQuoted = (text) => `"${text.replace(/[\\"$`]/g, '\\$&')}"`;
 const singleQuoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;
@@ -89,9 +93,9 @@ function stillProblem(still) {
   return null;
 }
 
-const renderFlagsOf = (folder, environment) => {
+const renderFlagsOf = (folder, environment, narrado) => {
   const aceleracao = remotionAcceleration(folder);
-  const concorrencia = concurrencyFor({ processors: processorsOf(environment), freeRamMb: freeRamMbOf(environment) });
+  const concorrencia = concurrencyFor({ processors: processorsOf(environment), freeRamMb: freeRamMbOf(environment), narrado });
   return { aceleracao, concorrencia, flags: [BUNDLER, aceleracao.flag, VIDEO_BITRATE, `--concurrency=${concorrencia}`] };
 };
 
@@ -189,7 +193,7 @@ export function comandosDeRender(folder, projetoNome, videoNome, requestText, { 
   };
   const answer = { answered: true, projeto, video };
   const rendersVideo = wantsDelivery || request.partes;
-  const { flags, ...flagAnswer } = rendersVideo ? renderFlagsOf(folder, environment) : { flags: [] };
+  const { flags, ...flagAnswer } = rendersVideo ? renderFlagsOf(folder, environment, narrado) : { flags: [] };
   Object.assign(answer, flagAnswer);
   const { plan, reason } = narrado && (request.partes || request.quadros) ? currentPartsPlan(dir) : {};
   if (request.quadros) answer.quadros = stillCommands(context, request.quadros, plan);
