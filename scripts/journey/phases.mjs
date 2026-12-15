@@ -2,7 +2,7 @@ import { studioCommandPattern } from './commands.mjs';
 
 const PERSONA_TOOLS = new Set(['Agent', 'Task']);
 
-const estudioCommand = (...commands) => {
+const callsStudioCommand = (...commands) => {
   const pattern = studioCommandPattern(...commands);
   return (call) => call.name === 'Bash' && pattern.test(call.input?.command ?? '');
 };
@@ -11,34 +11,34 @@ const skill = (name) => (call) => call.name === 'Skill' && call.input?.skill ===
 const anyOf = (...matchers) => (call) => matchers.some((matches) => matches(call));
 
 const startsWithPlano = anyOf(skill('estudio:plano'), persona('estudio:roteirista-estrategista'));
-const startsCriticos = anyOf(persona('estudio:qc-tecnico'), estudioCommand('qc', 'prova'));
+const startsCriticos = anyOf(persona('estudio:qc-tecnico'), callsStudioCommand('qc', 'prova'));
 
 const GRAVADO_PHASES = [
   { name: 'Setup' },
-  { name: 'Ingest e briefing', starts: estudioCommand('novo-video') },
+  { name: 'Ingest e briefing', starts: callsStudioCommand('novo-video') },
   { name: 'Plano', starts: startsWithPlano },
   { name: 'Quadros', starts: persona('estudio:diretor-de-arte') },
-  { name: 'v01 build', starts: estudioCommand('nova-versao') },
+  { name: 'v01 build', starts: callsStudioCommand('nova-versao') },
   { name: 'Críticos', starts: startsCriticos },
-  { name: 'Revisão', starts: estudioCommand('abrir-revisao') },
-  { name: 'Entrega', starts: estudioCommand('decidir-revisao') },
-  { name: 'Arquivo', starts: estudioCommand('arquivar') },
+  { name: 'Revisão', starts: callsStudioCommand('abrir-revisao') },
+  { name: 'Entrega', starts: callsStudioCommand('decidir-revisao') },
+  { name: 'Arquivo', starts: callsStudioCommand('arquivar') },
 ];
 
 const NARRADO_PHASES = [
   { name: 'Setup' },
-  { name: 'Ideia', starts: estudioCommand('novo-video') },
-  { name: 'Pesquisa e Roteiro', starts: estudioCommand('escolher-tema', 'dossie') },
-  { name: 'Narração', starts: estudioCommand('narracao') },
+  { name: 'Ideia', starts: callsStudioCommand('novo-video') },
+  { name: 'Pesquisa e Roteiro', starts: callsStudioCommand('escolher-tema', 'dossie') },
+  { name: 'Narração', starts: callsStudioCommand('narracao') },
   { name: 'Plano', starts: startsWithPlano },
   { name: 'Quadros', starts: persona('estudio:diretor-de-arte') },
   { name: 'Fontes', starts: skill('estudio:edicao') },
-  { name: 'v01 build', starts: estudioCommand('nova-versao') },
-  { name: 'Partes', starts: estudioCommand('partes-do-render') },
+  { name: 'v01 build', starts: callsStudioCommand('nova-versao') },
+  { name: 'Partes', starts: callsStudioCommand('partes-do-render') },
   { name: 'Críticos', starts: startsCriticos },
-  { name: 'Revisão', starts: estudioCommand('abrir-revisao') },
-  { name: 'Entrega', starts: estudioCommand('decidir-revisao') },
-  { name: 'Arquivo', starts: estudioCommand('arquivar') },
+  { name: 'Revisão', starts: callsStudioCommand('abrir-revisao') },
+  { name: 'Entrega', starts: callsStudioCommand('decidir-revisao') },
+  { name: 'Arquivo', starts: callsStudioCommand('arquivar') },
 ];
 
-export const JOURNEY_KINDS = { gravado: GRAVADO_PHASES, narrado: NARRADO_PHASES };
+export const PHASES_BY_KIND = { gravado: GRAVADO_PHASES, narrado: NARRADO_PHASES };

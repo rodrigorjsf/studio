@@ -1,9 +1,10 @@
-import { JOURNEY_KINDS } from './phases.mjs';
+import { PHASES_BY_KIND } from './phases.mjs';
 import { kindOfCommand } from './commands.mjs';
 import { merged, overlapMs, without } from './intervals.mjs';
 import { readConversation, readTurns } from './transcripts.mjs';
 
 const COMMAND_KINDS = new Set(['bash', 'mcp']);
+const WEB_KINDS = new Set(['web']);
 
 export function kindOfCall(name) {
   if (name === 'Bash') return 'bash';
@@ -56,9 +57,26 @@ function turnOverheadMs(turns, events) {
   }, 0);
 }
 
-function rowOf(name, wallMs, commandMs, webMs, toolCalls, modelTurns) {
-  return { phase: name, wallMs, modelMs: wallMs - commandMs - webMs, commandMs, webMs, toolCalls, modelTurns };
+function countCalls(calls) {
+  const counts = emptyCalls();
+  for (const call of calls) {
+    counts.total += 1;
+    counts[kindOfCall(call.name)] += 1;
+  }
+  return counts;
 }
+
+const distinctModelTurns = (events) => new Set(events.map((event) => event.messageId).filter(Boolean)).size;
+
+const callIntervals = (calls, resultAt, kinds) => merged(calls
+  .filter((call) => kinds.has(kindOfCall(call.name)) && resultAt.has(call.id))
+  .map((call) => [call.atMs, resultAt.get(call.id)]));
+
+const lengthOf = (intervals) => intervals.reduce((total, [from, to]) => total + (to - from), 0);
+
+const figuresOf = ({ wallMs, commandMs, webMs, toolCalls, modelTurns }) => (
+  { wallMs, modelMs: wallMs - commandMs - webMs, commandMs, webMs, toolCalls, modelTurns }
+);
 
 function commandKinds({ calls, resultAt }) {
   const kinds = new Map();
@@ -80,57 +98,42 @@ function personaRuns({ events, calls, resultAt, personas }) {
   return [...personas].map(([thread, persona]) => {
     const own = events.filter((event) => event.thread === thread);
     const ownCalls = calls.filter((call) => call.thread === thread);
-    const intervalsOf = (kinds) => merged(ownCalls
-      .filter((call) => kinds.has(kindOfCall(call.name)) && resultAt.has(call.id))
-      .map((call) => [call.atMs, resultAt.get(call.id)]));
-    const commandIntervals = intervalsOf(COMMAND_KINDS);
-    const webIntervals = without(intervalsOf(new Set(['web'])), commandIntervals);
-    const sum = (intervals) => intervals.reduce((total, [from, to]) => total + (to - from), 0);
-    const toolCalls = emptyCalls();
-    for (const call of ownCalls) {
-      toolCalls.total += 1;
-      toolCalls[kindOfCall(call.name)] += 1;
-    }
-    const modelTurns = new Set(own.map((event) => event.messageId).filter(Boolean)).size;
-    const { phase: agentType, ...figures } = rowOf(persona.agentType, workingMs(own), sum(commandIntervals), sum(webIntervals), toolCalls, modelTurns);
-    return { startedAt: own[0]?.atMs ?? 0, agentType, description: persona.description, rounds: own.filter((event) => event.startsRound).length, ...figures };
+    const commandIntervals = callIntervals(ownCalls, resultAt, COMMAND_KINDS);
+    const webIntervals = without(callIntervals(ownCalls, resultAt, WEB_KINDS), commandIntervals);
+    const figures = figuresOf({
+      wallMs: workingMs(own), commandMs: lengthOf(commandIntervals), webMs: lengthOf(webIntervals), toolCalls: countCalls(ownCalls), modelTurns: distinctModelTurns(own),
+    });
+    return { startedAt: own[0]?.atMs ?? 0, agentType: persona.agentType, description: persona.description, rounds: own.filter((event) => event.startsRound).length, ...figures };
   }).sort((a, b) => a.startedAt - b.startedAt).map(({ startedAt, ...run }) => run);
 }
 
 export function analyseJourney(evidenceFolder, kind) {
-  const phases = JOURNEY_KINDS[kind];
+  const phases = PHASES_BY_KIND[kind];
   const turns = readTurns(evidenceFolder);
   const conversation = readConversation(evidenceFolder);
   const { events, calls, resultAt } = conversation;
   const starts = phaseStarts(phases, calls, events);
   const segments = segmentsOf(starts, turns);
 
-  const intervalsOf = (kinds) => calls
-    .filter((call) => kinds.has(kindOfCall(call.name)) && resultAt.has(call.id))
-    .map((call) => [call.atMs, resultAt.get(call.id)]);
-  const commandIntervals = merged(intervalsOf(COMMAND_KINDS));
-  const webIntervals = without(merged(intervalsOf(new Set(['web']))), commandIntervals);
-
-  const callsByPhase = new Map(phases.map((_, index) => [index, emptyCalls()]));
-  for (const call of calls) {
-    const counts = callsByPhase.get(phaseIndexAt(starts, call.atMs));
-    counts.total += 1;
-    counts[kindOfCall(call.name)] += 1;
-  }
-  const turnsByPhase = new Map(phases.map((_, index) => [index, new Set()]));
-  for (const event of events) {
-    if (event.messageId) turnsByPhase.get(phaseIndexAt(starts, event.atMs)).add(event.messageId);
-  }
+  const commandIntervals = callIntervals(calls, resultAt, COMMAND_KINDS);
+  const webIntervals = without(callIntervals(calls, resultAt, WEB_KINDS), commandIntervals);
 
   const rows = phases.map((phase, index) => {
     const inside = segments.get(index) ?? [];
-    const sum = (intervals) => inside.reduce((total, segment) => total + overlapMs(intervals, segment), 0);
-    const wallMs = inside.reduce((total, [from, to]) => total + (to - from), 0);
-    return rowOf(phase.name, wallMs, sum(commandIntervals), sum(webIntervals), callsByPhase.get(index), turnsByPhase.get(index).size);
+    const coveredBy = (intervals) => inside.reduce((total, segment) => total + overlapMs(intervals, segment), 0);
+    return {
+      phase: phase.name,
+      ...figuresOf({
+        wallMs: inside.reduce((total, [from, to]) => total + (to - from), 0),
+        commandMs: coveredBy(commandIntervals),
+        webMs: coveredBy(webIntervals),
+        toolCalls: countCalls(calls.filter((call) => phaseIndexAt(starts, call.atMs) === index)),
+        modelTurns: distinctModelTurns(events.filter((event) => phaseIndexAt(starts, event.atMs) === index)),
+      }),
+    };
   });
 
   const added = (field) => rows.reduce((total, row) => total + row[field], 0);
-  const totalCalls = Object.fromEntries(Object.keys(emptyCalls()).map((key) => [key, rows.reduce((total, row) => total + row.toolCalls[key], 0)]));
   return {
     kind,
     turns: turns.length,
@@ -139,6 +142,9 @@ export function analyseJourney(evidenceFolder, kind) {
     commandKinds: commandKinds(conversation),
     personas: personaRuns(conversation),
     phases: rows.filter((row) => row.wallMs > 0 || row.toolCalls.total > 0 || row.modelTurns > 0),
-    total: rowOf('Total', added('wallMs'), added('commandMs'), added('webMs'), totalCalls, added('modelTurns')),
+    total: {
+      phase: 'Total',
+      ...figuresOf({ wallMs: added('wallMs'), commandMs: added('commandMs'), webMs: added('webMs'), toolCalls: countCalls(calls), modelTurns: added('modelTurns') }),
+    },
   };
 }
