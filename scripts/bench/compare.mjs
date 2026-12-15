@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { MEASURES } from './measure.mjs';
 
 const NOISE_FLOOR = 0.05;
+const BUSY_WARNING = 0.15;
 const PERCENT = 100;
 const PER_ITERATION = new Set(['wallMs', 'cpuMs']);
 const COLUMNS = { wallMs: 'wall ms', cpuMs: 'cpu ms', peakRamMb: 'ram MB', peakVramMb: 'vram MB' };
@@ -58,7 +59,9 @@ function rowOf(id, before, after) {
     const change = first && second !== null ? Math.round(((second - first) / first) * PERCENT) : null;
     return [name, { before: first, after: second, changePercent: change }];
   }));
-  return { id, measures, verdict: verdictOf(before, after) };
+  return {
+    id, measures, verdict: verdictOf(before, after), busyBefore: [before.busyBefore ?? null, after.busyBefore ?? null],
+  };
 }
 
 export function compareRuns(a, b, { force = false } = {}) {
@@ -75,12 +78,18 @@ const cell = ({ before, after, changePercent }) => {
   return `${Math.round(before)} -> ${Math.round(after)}${change}`;
 };
 
+const busyNote = (busyBefore) => (busyBefore.some((share) => share > BUSY_WARNING)
+  ? [`machine busy before the step: ${busyBefore.map((share) => (share === null ? 'unknown' : `${Math.round(share * PERCENT)}%`)).join(' and ')}`]
+  : []);
+
 export function formatComparison({ comparable, differences, rows }) {
   if (!comparable) {
     return `not comparable: the two runs differ in\n${differences.map((line) => `  ${line}`).join('\n')}\n(--force compares them anyway)\n`;
   }
-  const lines = rows.map(({ id, measures, verdict }) => (measures
-    ? [id, ...MEASURES.map((name) => `${COLUMNS[name]} ${cell(measures[name])}`), verdict].join('  |  ')
+  const lines = rows.map(({
+    id, measures, verdict, busyBefore,
+  }) => (measures
+    ? [id, ...MEASURES.map((name) => `${COLUMNS[name]} ${cell(measures[name])}`), verdict, ...busyNote(busyBefore)].join('  |  ')
     : `${id}  |  ${verdict}`));
   const warning = differences.length > 0 ? `compared with --force although the runs differ in\n${differences.map((line) => `  ${line}`).join('\n')}\n` : '';
   const note = `wall and cpu are per iteration; "same" means the wall time moved by no more than ${NOISE_FLOOR * PERCENT}% or the larger spread of the repeated runs\n`;

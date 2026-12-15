@@ -111,7 +111,7 @@ node scripts/test-env.mjs run -- node scripts/bench.mjs run --repeat 3 --out ben
 node scripts/test-env.mjs run -- node scripts/bench.mjs run --repeat 3 --cpu-only --out bench-cpu-only.json
 ```
 
-Options: `--only <step,step>` runs some steps (the rest of what they need is built beforehand and not timed), `--repeat <n>` runs each step `n` times and keeps the median of every measure, the runs and the spread of the wall time, `--cpu-only` hides the graphics card from every step (`CUDA_VISIBLE_DEVICES=-1`) and measures no graphics memory, `--node <path>` runs the CLI steps with another Node, `--timeout-seconds <n>` (default 1800) stops a step, and the prepared work under it, that runs longer, with every process it started, and reports it `failed`, `--speech tone` builds the fixtures from a tone instead of the free voice (the steps that need words are skipped), `--master-seconds` and `--narrado-seconds` resize the fixtures, `--keep` keeps the work folder. An unknown step is refused with the list of the known ones.
+Options: `--only <step,step>` runs some steps (the rest of what they need is built beforehand and not timed), `--repeat <n>` runs each step `n` times and keeps the median of every measure, the runs and the spread of the wall time, `--cpu-only` hides the graphics card from every step (`CUDA_VISIBLE_DEVICES=-1`) and measures no graphics memory, `--node <path>` runs the CLI steps with another Node, `--timeout-seconds <n>` (default 1800) stops a step, and the prepared work under it, that runs longer, with every process it started, and reports it `failed`, `--wait-quiet-seconds <n>` waits up to `n` seconds before each run for the computer to be at most 10% busy, and every measured step keeps `busyBefore`, the busiest the computer was (as a share of its processors) just before any of its runs, `--speech tone` builds the fixtures from a tone instead of the free voice (the steps that need words are skipped), `--master-seconds` and `--narrado-seconds` resize the fixtures, `--keep` keeps the work folder. An unknown step is refused with the list of the known ones.
 
 | Step | What it times |
 |---|---|
@@ -129,13 +129,15 @@ Every step reports `measures` with `wallMs`, `cpuMs`, `peakRamMb` and `peakVramM
 
 The fixtures are fixed: the free voice narrates a 55 s script once and a 3-sentence excerpt once, and the Master and the transcriptions are built from them and kept in `$XDG_CACHE_HOME/estudio/bench-fixtures` (`ESTUDIO_BENCH_CACHE` moves it), so every commit runs on the same bytes. The Gravado Vídeo is a 60 s Master (1080 by 1920, the narration over a moving test picture) with its captions and a Plano of twelve scenes; the Narrado Vídeo is the excerpt (about 16 s, 8 shots of generated pictures and a card) rendered in parts of 180 frames.
 
+Measure on a quiet computer and take the before and the after of a change back to back: another program rendering on the same computer slowed the same code by up to 30% between two runs an hour apart (`render-da-versao` took 67 s in the first and 87 s in the second), which the spread between the repeats of one run does not show. Pass `--wait-quiet-seconds` for a long run, and read `busyBefore` before trusting a step.
+
 To compare two runs of the same machine and fixtures:
 
 ```sh
 node scripts/bench.mjs compare bench-before.json bench-after.json
 ```
 
-It prints, per step, the change of the four measures (wall and CPU per iteration of the step) and a verdict on the wall time: `same` when it moved by no more than 5% or by the larger spread of the two runs when they were repeated, `faster` or `slower` otherwise. Two runs that differ in mode, machine or fixtures are refused (`--force` compares them anyway and says what differs); `--json` prints the comparison as JSON. A step skipped or failed in either run is named and not compared.
+It prints, per step, the change of the four measures (wall and CPU per iteration of the step), a verdict on the wall time, and a note when either run found the computer more than 15% busy before the step. The verdict: `same` when it moved by no more than 5% or by the larger spread of the two runs when they were repeated, `faster` or `slower` otherwise. Two runs that differ in mode, machine or fixtures are refused (`--force` compares them anyway and says what differs); `--json` prints the comparison as JSON. A step skipped or failed in either run is named and not compared.
 
 The gate's own timings are kept the same way: `node scripts/bench.mjs gate --out gate-baseline.json` runs `scripts/test-each.mjs` on the whole suite (or on the test files it is given) and keeps each file's seconds and counts, the totals, the machine and the commit; `--from <file>` reads the output of a run that was kept instead. The command exits 1 and records `"green": false` when a file failed.
 

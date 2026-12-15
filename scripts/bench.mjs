@@ -9,7 +9,7 @@ import { runBenchmark } from './bench/run.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const USAGE = [
-  'usage: node scripts/bench.mjs run [--out <file>] [--only <step,step>] [--cpu-only] [--repeat <n>] [--speech voice|tone] [--master-seconds <n>] [--narrado-seconds <n>] [--node <path>] [--timeout-seconds <n>] [--keep]',
+  'usage: node scripts/bench.mjs run [--out <file>] [--only <step,step>] [--cpu-only] [--repeat <n>] [--speech voice|tone] [--master-seconds <n>] [--narrado-seconds <n>] [--node <path>] [--timeout-seconds <n>] [--wait-quiet-seconds <n>] [--keep]',
   '       node scripts/bench.mjs compare <first.json> <second.json> [--force] [--json]',
   '       node scripts/bench.mjs gate [--out <file>] [--from <test-each output>] [<test file>...]',
 ].join('\n');
@@ -43,7 +43,7 @@ function wholeNumber(flag, value) {
 
 function runOptions(args) {
   const options = {
-    repoRoot, only: null, cpuOnly: false, repeat: 1, speech: 'voice', masterSeconds: DEFAULT_MASTER_SECONDS, narradoSeconds: DEFAULT_NARRADO_SECONDS, node: process.execPath, keep: false, timeoutSeconds: DEFAULT_TIMEOUT_SECONDS, out: 'bench.json',
+    repoRoot, only: null, cpuOnly: false, repeat: 1, speech: 'voice', masterSeconds: DEFAULT_MASTER_SECONDS, narradoSeconds: DEFAULT_NARRADO_SECONDS, node: process.execPath, keep: false, timeoutSeconds: DEFAULT_TIMEOUT_SECONDS, waitQuietSeconds: 0, out: 'bench.json',
   };
   const reader = flagReader(args);
   while (reader.hasMore()) {
@@ -56,6 +56,7 @@ function runOptions(args) {
     else if (flag === '--master-seconds') options.masterSeconds = wholeNumber(flag, reader.valueOf(flag));
     else if (flag === '--narrado-seconds') options.narradoSeconds = wholeNumber(flag, reader.valueOf(flag));
     else if (flag === '--timeout-seconds') options.timeoutSeconds = wholeNumber(flag, reader.valueOf(flag));
+    else if (flag === '--wait-quiet-seconds') options.waitQuietSeconds = wholeNumber(flag, reader.valueOf(flag));
     else if (flag === '--node') options.node = path.resolve(reader.valueOf(flag));
     else if (flag === '--speech') {
       options.speech = reader.valueOf(flag);

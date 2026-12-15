@@ -1,6 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -10,6 +10,7 @@ import { needsRender } from './support/tools.mjs';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const bench = path.join(repoRoot, 'scripts', 'bench.mjs');
 const { measureCommand } = await import(path.join(repoRoot, 'scripts', 'bench', 'measure.mjs'));
+const { busyShare, waitForQuiet } = await import(path.join(repoRoot, 'scripts', 'bench', 'quiet.mjs'));
 
 const roots = [];
 after(() => roots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
@@ -93,6 +94,45 @@ test('a command that finishes inside its time limit is not reported as timed out
   assert.equal(result.exitCode, 0);
 });
 
+const probeOf = (levels) => async () => levels.shift() ?? levels.at(-1);
+
+test('a machine that is already quiet is measured at once', async () => {
+  const result = await waitForQuiet({ probe: probeOf([0.02]), maxBusy: 0.1, timeoutMs: 5000, pauseMs: 5 });
+
+  assert.deepEqual({ quiet: result.quiet, busy: result.busy }, { quiet: true, busy: 0.02 });
+});
+
+test('a busy machine is waited for until the other work stops', async () => {
+  const levels = [0.9, 0.8, 0.5, 0.05];
+
+  const result = await waitForQuiet({ probe: probeOf(levels), maxBusy: 0.1, timeoutMs: 5000, pauseMs: 5 });
+
+  assert.deepEqual({ quiet: result.quiet, busy: result.busy, probesLeft: levels.length }, { quiet: true, busy: 0.05, probesLeft: 0 });
+});
+
+test('a machine that never goes quiet is reported busy once the wait is over, with how busy it was', async () => {
+  const result = await waitForQuiet({ probe: async () => 0.7, maxBusy: 0.1, timeoutMs: 100, pauseMs: 10 });
+
+  assert.deepEqual({ quiet: result.quiet, busy: result.busy }, { quiet: false, busy: 0.7 });
+});
+
+test('with no time to wait, the machine is looked at once and the answer is kept', async () => {
+  let looks = 0;
+
+  const result = await waitForQuiet({ probe: async () => { looks += 1; return 0.4; }, maxBusy: 0.1, timeoutMs: 0, pauseMs: 10 });
+
+  assert.deepEqual({ quiet: result.quiet, busy: result.busy, looks }, { quiet: false, busy: 0.4, looks: 1 });
+});
+
+test('the busy share of the machine is how much of its processors other work keeps running', async () => {
+  const burning = Array.from({ length: os.availableParallelism() }, () => spawn(process.execPath, ['-e', burnFor(2500)], { stdio: 'ignore' }));
+
+  const share = await busyShare(1000);
+  await Promise.all(burning.map((child) => new Promise((resolve) => { child.once('close', resolve); })));
+
+  assert.ok(share >= 0.5 && share <= 1, `busy ${share}`);
+});
+
 test('a command that fails keeps its exit code and the end of what it printed', async () => {
   const result = await measureCommand({ argv: nodeEval('console.error("the reason"); process.exit(7)') });
 
@@ -164,7 +204,7 @@ test('a step whose tool is missing is reported as skipped with its reason, with 
 });
 
 test('a measured step carries the four measures, the machine profile and what the benchmark measured', () => {
-  const { code, result } = runBench(['--only', 'cli-estado,verificacao-do-computador'], { ESTUDIO_DADOS: emptyDataFolder() });
+  const { code, result } = runBench(['--only', 'cli-estado,verificacao-do-computador', '--wait-quiet-seconds', '1'], { ESTUDIO_DADOS: emptyDataFolder() });
 
   assert.equal(code, 0);
   assertRunShape(result);
@@ -175,6 +215,7 @@ test('a measured step carries the four measures, the machine profile and what th
     assert.ok(step.measures.peakVramMb === null || Number.isFinite(step.measures.peakVramMb));
     assert.ok(Number.isInteger(step.iterations) && step.iterations >= 1);
     assert.equal(step.repeats, 1);
+    assert.ok(step.busyBefore >= 0 && step.busyBefore <= 1, `${step.id} was ${step.busyBefore} busy before it ran`);
   }
   assert.deepEqual(result.steps[0].detail, { command: 'estado' });
   assert.ok(Array.isArray(result.steps[1].detail.missing));
@@ -350,6 +391,16 @@ test('wall and CPU time of a step run in a loop are compared per iteration', () 
 
   assert.match(stdout, /wall ms 100 -> 120 \(\+20%\)/);
   assert.match(stdout, / {2}slower$/m);
+});
+
+test('a step measured while the machine was busy says so, with how busy it was before each run', () => {
+  const before = runOf([stepOf('render-da-versao', 60000, { busyBefore: 0.62 }), stepOf('qc-gravado', 5000, { busyBefore: 0.02 })]);
+  const after = runOf([stepOf('render-da-versao', 86000, { busyBefore: 0.02 }), stepOf('qc-gravado', 5000, { busyBefore: 0.03 })]);
+
+  const { stdout } = compareBench(before, after);
+
+  assert.match(stdout, /^render-da-versao .* {2}slower {2}\| {2}machine busy before the step: 62% and 2%$/m);
+  assert.doesNotMatch(stdout, /^qc-gravado .*busy/m);
 });
 
 test('a step that was skipped or failed in one run is named and not compared', () => {

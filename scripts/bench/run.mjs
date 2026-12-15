@@ -5,6 +5,7 @@ import path from 'node:path';
 import { Fixtures, cacheFolderOf } from './fixtures.mjs';
 import { commitOf, machineProfile } from './machine.mjs';
 import { MEASURES, measureCommand, nvidiaUsedMib } from './measure.mjs';
+import { busyShare, waitForQuiet } from './quiet.mjs';
 import { STEPS, STEP_IDS } from './steps.mjs';
 import { discoverTools, unmetRequirement } from './tools.mjs';
 
@@ -12,6 +13,9 @@ export const SCHEMA_VERSION = 1;
 
 const REASON_CHARS = 500;
 const HIDDEN_CARD = '-1';
+const BUSY_SAMPLE_MS = 1000;
+const BUSY_PAUSE_MS = 2000;
+const QUIET_BELOW = 0.1;
 const MS_PER_SECOND = 1000;
 
 export const MEASUREMENT_METHODS = {
@@ -45,9 +49,14 @@ async function measureStep(step, ctx, repeats) {
   const runs = [];
   let detail = {};
   let iterations = 1;
+  let busyBefore = 0;
   for (let attempt = 0; attempt < repeats; attempt += 1) {
     const state = await step.prepare?.(ctx);
     const spec = await step.command(ctx, state);
+    const machine = await waitForQuiet({
+      probe: () => busyShare(BUSY_SAMPLE_MS), maxBusy: QUIET_BELOW, timeoutMs: ctx.waitQuietMs, pauseMs: BUSY_PAUSE_MS,
+    });
+    busyBefore = Math.max(busyBefore, machine.busy);
     const run = await measureCommand({
       argv: spec.argv,
       cwd: spec.cwd,
@@ -66,6 +75,7 @@ async function measureStep(step, ctx, repeats) {
   return {
     repeats,
     iterations,
+    busyBefore,
     measures: Object.fromEntries(MEASURES.map((name) => [name, median(runs.map((run) => run[name]))])),
     ...(repeats > 1 ? { wallSpread: spreadOf(runs.map((run) => run.wallMs)), runs: runs.map((run) => Object.fromEntries(MEASURES.map((name) => [name, run[name]]))) } : {}),
     detail,
@@ -92,7 +102,7 @@ export function stepIdsOf(only) {
 
 export async function runBenchmark(options, log = () => {}) {
   const {
-    repoRoot, only, cpuOnly, repeat, speech, masterSeconds, narradoSeconds, node, keep, timeoutSeconds, environment = process.env,
+    repoRoot, only, cpuOnly, repeat, speech, masterSeconds, narradoSeconds, node, keep, timeoutSeconds, waitQuietSeconds, environment = process.env,
   } = options;
   const selected = stepIdsOf(only);
   if (cpuOnly) process.env.CUDA_VISIBLE_DEVICES = HIDDEN_CARD;
@@ -114,7 +124,7 @@ export async function runBenchmark(options, log = () => {}) {
     timeoutMs: timeoutSeconds * MS_PER_SECOND,
   });
   const ctx = {
-    repoRoot, dataFolder, tools, fixtures, node, speech, cpuOnly, environment: {}, measuresCard: machine.gpu !== null && !cpuOnly, timeoutMs: timeoutSeconds * MS_PER_SECOND,
+    repoRoot, dataFolder, tools, fixtures, node, speech, cpuOnly, environment: {}, measuresCard: machine.gpu !== null && !cpuOnly, timeoutMs: timeoutSeconds * MS_PER_SECOND, waitQuietMs: waitQuietSeconds * MS_PER_SECOND,
   };
   const startedAt = new Date().toISOString();
   const steps = [];
