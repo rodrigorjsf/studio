@@ -31,9 +31,9 @@ const TARGET_FREE_RAM_MB = '12000';
 const TARGET_CONCURRENCY = 4;
 
 function comandos(dir, request, {
-  processadores = TARGET_PROCESSORS, ramLivre = TARGET_FREE_RAM_MB, projeto = PROJETO, video = VIDEO,
+  processors = TARGET_PROCESSORS, freeRamMb = TARGET_FREE_RAM_MB, projeto = PROJETO, video = VIDEO,
 } = {}) {
-  return runWithEnv({ ESTUDIO_PROCESSADORES: processadores, ESTUDIO_RAM_LIVRE_MB: ramLivre }, 'comandos-de-render', dir, projeto, video, JSON.stringify(request)).out;
+  return runWithEnv({ ESTUDIO_PROCESSADORES: processors, ESTUDIO_FREE_RAM_MB: freeRamMb }, 'comandos-de-render', dir, projeto, video, JSON.stringify(request)).out;
 }
 
 const renderCommand = (dir, composition, output, ...flags) => `cd "${dir}" && "${process.execPath}" ${REMOTION} render src/index.ts ${composition} "${output}" ${flags.join(' ')}`;
@@ -74,7 +74,7 @@ const SIZED_COMPUTERS = [
 for (const [label, processors, freeRam, concurrency] of SIZED_COMPUTERS) {
   test(`a computer with ${label} renders with --concurrency=${concurrency}`, needsShebangScripts, () => {
     const { dir } = gravadoComRemotion();
-    const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processadores: processors, ramLivre: freeRam });
+    const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processors, freeRamMb: freeRam });
     assert.equal(answer.concorrencia, concurrency);
     assert.ok(answer.versao.comando.includes(` --concurrency=${concurrency} && `), answer.versao.comando);
   });
@@ -89,7 +89,7 @@ for (const processors of [FLOOR_PROCESSORS, TARGET_PROCESSORS]) {
   test(`on a computer with ${processors} threads, no NVIDIA card and 2.3 to 6 GB of free RAM the concurrency never needs more RAM than is free, as the benchmark measured it`, needsShebangScripts, () => {
     const { dir } = gravadoComRemotion();
     for (let freeRam = 2300; freeRam <= 6000; freeRam += 100) {
-      const { concorrencia } = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processadores: processors, ramLivre: String(freeRam) });
+      const { concorrencia } = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processors, freeRamMb: String(freeRam) });
       assert.ok(concorrencia === 1 || MEASURED_X264_PEAK_RAM_MB[concorrencia] <= freeRam, `${concorrencia} tabs with ${freeRam} MB free`);
     }
   });
@@ -97,14 +97,14 @@ for (const processors of [FLOOR_PROCESSORS, TARGET_PROCESSORS]) {
 
 test('on a floor profile computer (4 cores, 8 threads, 8 GB) the render with the most free RAM it can have is two tabs, and with almost none it is one', needsShebangScripts, () => {
   const { dir } = gravadoComRemotion();
-  const concurrencyOf = (freeRam) => comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processadores: FLOOR_PROCESSORS, ramLivre: freeRam }).concorrencia;
+  const concurrencyOf = (freeRam) => comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processors: FLOOR_PROCESSORS, freeRamMb: freeRam }).concorrencia;
   assert.equal(concurrencyOf('7000'), 2);
   for (const freeRam of ['2500', '2200', '1000', '0']) assert.equal(concurrencyOf(freeRam), 1, `${freeRam} MB free`);
 });
 
 test('less free RAM never answers more concurrency, and more processors never answer less', needsShebangScripts, () => {
   const { dir } = gravadoComRemotion();
-  const concurrencyOf = (processors, freeRam) => comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processadores: processors, ramLivre: freeRam }).concorrencia;
+  const concurrencyOf = (processors, freeRam) => comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processors, freeRamMb: freeRam }).concorrencia;
   for (const processors of ['2', '4', '8', '12', '16', '32']) {
     const byFreeRam = ['1000', '2500', '4000', '6000', '9000', '16000'].map((freeRam) => concurrencyOf(processors, freeRam));
     assert.deepEqual(byFreeRam, [...byFreeRam].sort((a, b) => a - b), `${processors} threads`);
@@ -257,8 +257,8 @@ test('the parts of a Narrado Vídeo are sized by the RAM a part needs, which is 
   const { dir } = fourSecondVideo();
   assert.equal(mix(dir, LONGO).mixed, true);
   assert.equal(planParts(dir, LONGO, 60).planned, true);
-  const concurrencyOf = (processadores, ramLivre) => comandos(dir, { partes: true }, {
-    projeto: CANAL, video: LONGO, processadores, ramLivre,
+  const concurrencyOf = (processors, freeRamMb) => comandos(dir, { partes: true }, {
+    projeto: CANAL, video: LONGO, processors, freeRamMb,
   }).concorrencia;
   assert.equal(concurrencyOf('16', '12000'), 4);
   assert.equal(concurrencyOf('16', '2500'), 3);

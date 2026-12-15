@@ -4,10 +4,10 @@ import os from 'node:os';
 
 const BYTES_PER_MB = 1024 * 1024;
 const PROBE_TIMEOUT_MS = 10_000;
-const NO_CARD = 'nenhuma';
+const NO_CARD = 'none';
 const HIDDEN_FROM_CUDA = '-1';
-const POWERSHELL_CORES = '(Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum';
-const NVIDIA_FREE_VRAM = ['--query-gpu=memory.free', '--format=csv,noheader,nounits', '-i', '0'];
+const POWERSHELL_CORES_QUERY = '(Get-CimInstance Win32_Processor | Measure-Object -Property NumberOfCores -Sum).Sum';
+const NVIDIA_FREE_VRAM_QUERY = ['--query-gpu=memory.free', '--format=csv,noheader,nounits', '-i', '0'];
 
 export const realHost = {
   platform: process.platform,
@@ -27,13 +27,9 @@ export const realHost = {
 };
 
 const wholeNumberOf = (text, { minimum }) => {
-  const number = Number(text);
-  return text !== undefined && text !== '' && Number.isInteger(number) && number >= minimum ? number : null;
-};
-
-const positiveIntegerIn = (text) => {
-  const number = Number(String(text).trim());
-  return Number.isInteger(number) && number > 0 ? number : null;
+  const trimmed = typeof text === 'string' ? text.trim() : '';
+  const number = Number(trimmed);
+  return trimmed !== '' && Number.isInteger(number) && number >= minimum ? number : null;
 };
 
 const megabytesOf = (bytes) => Math.floor(bytes / BYTES_PER_MB);
@@ -52,11 +48,11 @@ function linuxPhysicalCores(host) {
 
 const PHYSICAL_CORES_OF = {
   linux: linuxPhysicalCores,
-  darwin: (host) => positiveIntegerIn(host.run('sysctl', ['-n', 'hw.physicalcpu'])),
-  win32: (host) => positiveIntegerIn(host.run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', POWERSHELL_CORES])),
+  darwin: (host) => wholeNumberOf(host.run('sysctl', ['-n', 'hw.physicalcpu']), { minimum: 1 }),
+  win32: (host) => wholeNumberOf(host.run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', POWERSHELL_CORES_QUERY]), { minimum: 1 }),
 };
 
-export const physicalCoresOf = (environment = process.env, host = realHost) => wholeNumberOf(environment.ESTUDIO_NUCLEOS, { minimum: 1 }) ?? PHYSICAL_CORES_OF[host.platform]?.(host) ?? null;
+export const physicalCoresOf = (environment = process.env, host = realHost) => wholeNumberOf(environment.ESTUDIO_PHYSICAL_CORES, { minimum: 1 }) ?? PHYSICAL_CORES_OF[host.platform]?.(host) ?? null;
 
 function linuxFreeRamMb(host) {
   const availableKb = /^MemAvailable:\s*(\d+)\s*kB/m.exec(host.readText('/proc/meminfo') ?? '')?.[1];
@@ -73,15 +69,15 @@ function macFreeRamMb(host) {
 
 const FREE_RAM_OF = { linux: linuxFreeRamMb, darwin: macFreeRamMb };
 
-export const freeRamMbOf = (environment = process.env, host = realHost) => wholeNumberOf(environment.ESTUDIO_RAM_LIVRE_MB, { minimum: 0 })
+export const freeRamMbOf = (environment = process.env, host = realHost) => wholeNumberOf(environment.ESTUDIO_FREE_RAM_MB, { minimum: 0 })
   ?? FREE_RAM_OF[host.platform]?.(host)
   ?? megabytesOf(host.freeMemoryBytes());
 
 export function freeVramMbOf(environment = process.env, host = realHost) {
-  const stated = environment.ESTUDIO_VRAM_LIVRE_MB;
+  const stated = environment.ESTUDIO_FREE_VRAM_MB;
   if (stated === NO_CARD) return null;
   const statedMb = wholeNumberOf(stated, { minimum: 0 });
   if (statedMb !== null) return statedMb;
   if (host.platform === 'darwin' || environment.CUDA_VISIBLE_DEVICES === HIDDEN_FROM_CUDA) return null;
-  return wholeNumberOf(host.run('nvidia-smi', NVIDIA_FREE_VRAM)?.split('\n')[0].trim(), { minimum: 0 });
+  return wholeNumberOf(host.run('nvidia-smi', NVIDIA_FREE_VRAM_QUERY)?.split('\n')[0], { minimum: 0 });
 }

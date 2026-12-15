@@ -75,7 +75,7 @@ test('this computer answers its processors, physical cores, free RAM and free VR
 
 test('a test states each measure through its environment variable, and the stated value wins over the computer', () => {
   const stated = {
-    ESTUDIO_PROCESSADORES: '32', ESTUDIO_NUCLEOS: '16', ESTUDIO_RAM_LIVRE_MB: '1500', ESTUDIO_VRAM_LIVRE_MB: '7000',
+    ESTUDIO_PROCESSADORES: '32', ESTUDIO_PHYSICAL_CORES: '16', ESTUDIO_FREE_RAM_MB: '1500', ESTUDIO_FREE_VRAM_MB: '7000',
   };
 
   assert.equal(processorsOf(stated), 32);
@@ -85,8 +85,8 @@ test('a test states each measure through its environment variable, and the state
 });
 
 test('a test can state a computer with no NVIDIA card, and a card with nothing free is not the same', () => {
-  assert.equal(freeVramMbOf({ ESTUDIO_VRAM_LIVRE_MB: 'nenhuma' }), null);
-  assert.equal(freeVramMbOf({ ESTUDIO_VRAM_LIVRE_MB: '0' }), 0);
+  assert.equal(freeVramMbOf({ ESTUDIO_FREE_VRAM_MB: 'none' }), null);
+  assert.equal(freeVramMbOf({ ESTUDIO_FREE_VRAM_MB: '0' }), 0);
 });
 
 test('a stated value that is not a count is ignored and the computer is measured instead', () => {
@@ -94,8 +94,8 @@ test('a stated value that is not a count is ignored and the computer is measured
     assert.equal(processorsOf({ ESTUDIO_PROCESSADORES: bad }), processorsOf(NO_OVERRIDES), `processors ${JSON.stringify(bad)}`);
   }
   for (const bad of ['', '-3', '2.5', 'many']) {
-    assert.equal(freeRamMbOf({ ESTUDIO_RAM_LIVRE_MB: bad }) > 0, true, `free RAM ${JSON.stringify(bad)}`);
-    assert.notEqual(freeRamMbOf({ ESTUDIO_RAM_LIVRE_MB: bad }), Number(bad));
+    assert.equal(freeRamMbOf({ ESTUDIO_FREE_RAM_MB: bad }) > 0, true, `free RAM ${JSON.stringify(bad)}`);
+    assert.notEqual(freeRamMbOf({ ESTUDIO_FREE_RAM_MB: bad }), Number(bad));
   }
 });
 

@@ -1,14 +1,11 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
-import { physicalCoresOf } from '../../plugin/estudio/scripts/lib/hardware.mjs';
+import { physicalCoresOf, realHost } from '../../plugin/estudio/scripts/lib/hardware.mjs';
 
 const BYTES_PER_MIB = 1024 * 1024;
 
-const output = (command, args) => {
-  const r = spawnSync(command, args, { encoding: 'utf8' });
-  return r.status === 0 ? r.stdout.trim() : null;
-};
+const output = (command, args) => realHost.run(command, args)?.trim() ?? null;
 
 function nvidiaCard() {
   const reported = output('nvidia-smi', ['--query-gpu=name,memory.total,driver_version', '--format=csv,noheader,nounits', '-i', '0']);
