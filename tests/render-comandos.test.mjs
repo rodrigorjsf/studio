@@ -26,21 +26,27 @@ function gravadoComRemotion({ behaviour = 'opens', kit } = {}) {
   return { dir, video: path.join(dir, 'projetos', PROJETO, 'videos', VIDEO) };
 }
 
-function comandos(dir, request, { processadores = '12', projeto = PROJETO, video = VIDEO } = {}) {
-  return runWithEnv({ ESTUDIO_PROCESSADORES: processadores }, 'comandos-de-render', dir, projeto, video, JSON.stringify(request)).out;
+const TARGET_PROCESSORS = '16';
+const TARGET_FREE_RAM_MB = '12000';
+const TARGET_CONCURRENCY = 4;
+
+function comandos(dir, request, {
+  processadores = TARGET_PROCESSORS, ramLivre = TARGET_FREE_RAM_MB, projeto = PROJETO, video = VIDEO,
+} = {}) {
+  return runWithEnv({ ESTUDIO_PROCESSADORES: processadores, ESTUDIO_RAM_LIVRE_MB: ramLivre }, 'comandos-de-render', dir, projeto, video, JSON.stringify(request)).out;
 }
 
 const renderCommand = (dir, composition, output, ...flags) => `cd "${dir}" && "${process.execPath}" ${REMOTION} render src/index.ts ${composition} "${output}" ${flags.join(' ')}`;
 const registrarRender = (dir, versao) => `"${process.execPath}" "${cli}" registrar-render "${dir}" "${PROJETO}" "${VIDEO}" "${versao}" "${COMPOSICAO}"`;
 
-test('the full render of a Gravado version carries the encoder this computer opens, the bitrate and the concurrency of its processor', needsShebangScripts, () => {
+test('the full render of a Gravado version carries the encoder this computer opens, the bitrate and the concurrency of its processors and free RAM', needsShebangScripts, () => {
   const { dir, video } = gravadoComRemotion({ behaviour: 'opens' });
   const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' });
   assert.equal(answer.answered, true, JSON.stringify(answer));
   assert.deepEqual(answer.versao, {
     formato: '9:16',
     arquivo: 'revisao/v01/Dica rápida 9x16.mp4',
-    comando: `${renderCommand(dir, COMPOSICAO, path.join(video, 'revisao', 'v01', 'Dica rápida 9x16.mp4'), '--codec=h264', '--rspack', '--hardware-acceleration=if-possible', '--video-bitrate=8M', '--concurrency=3')} && ${registrarRender(dir, 'v01')}`,
+    comando: `${renderCommand(dir, COMPOSICAO, path.join(video, 'revisao', 'v01', 'Dica rápida 9x16.mp4'), '--codec=h264', '--rspack', '--hardware-acceleration=if-possible', '--video-bitrate=8M', `--concurrency=${TARGET_CONCURRENCY}`)} && ${registrarRender(dir, 'v01')}`,
   });
 });
 
@@ -49,22 +55,68 @@ test('on a computer where NVENC does not open, every render command says the har
   const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' });
   assert.equal(answer.aceleracao.flag, '--hardware-acceleration=disable');
   assert.equal(answer.aceleracao.motivo, 'nvenc-did-not-open');
-  assert.equal(answer.versao.comando, `${renderCommand(dir, COMPOSICAO, path.join(video, 'revisao', 'v01', 'Dica rápida 9x16.mp4'), '--codec=h264', '--rspack', '--hardware-acceleration=disable', '--video-bitrate=8M', '--concurrency=3')} && ${registrarRender(dir, 'v01')}`);
+  assert.equal(answer.versao.comando, `${renderCommand(dir, COMPOSICAO, path.join(video, 'revisao', 'v01', 'Dica rápida 9x16.mp4'), '--codec=h264', '--rspack', '--hardware-acceleration=disable', '--video-bitrate=8M', `--concurrency=${TARGET_CONCURRENCY}`)} && ${registrarRender(dir, 'v01')}`);
 });
 
-for (const [processors, concurrency] of [['2', 2], ['4', 2], ['12', 3], ['32', 4]]) {
-  test(`a computer with ${processors} logical processors renders with --concurrency=${concurrency}`, needsShebangScripts, () => {
+const SIZED_COMPUTERS = [
+  ['2 threads with 16 GB free', '2', '16000', 2],
+  ['2 threads with 1.6 GB free', '2', '1600', 1],
+  ['4 threads with 16 GB free', '4', '16000', 2],
+  ['4 threads with 3 GB free', '4', '3000', 1],
+  ['12 threads with 16 GB free', '12', '16000', 3],
+  ['12 threads with 3.5 GB free', '12', '3500', 2],
+  ['12 threads with 3 GB free', '12', '3000', 1],
+  ['32 threads with 16 GB free', '32', '16000', 8],
+  ['32 threads with 6 GB free', '32', '6000', 4],
+  ['32 threads with 3 GB free', '32', '3000', 1],
+];
+
+for (const [label, processors, freeRam, concurrency] of SIZED_COMPUTERS) {
+  test(`a computer with ${label} renders with --concurrency=${concurrency}`, needsShebangScripts, () => {
     const { dir } = gravadoComRemotion();
-    const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processadores: processors });
+    const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processadores: processors, ramLivre: freeRam });
     assert.equal(answer.concorrencia, concurrency);
     assert.ok(answer.versao.comando.includes(` --concurrency=${concurrency} && `), answer.versao.comando);
   });
 }
 
-test('without a processor count of its own, the concurrency stays within the rule\'s bounds for this computer', needsShebangScripts, () => {
+const FLOOR_PROCESSORS = '8';
+const MEASURED_X264_PEAK_RAM_MB = {
+  1: 2450, 2: 2943, 3: 3701, 4: 5087,
+};
+
+for (const processors of [FLOOR_PROCESSORS, TARGET_PROCESSORS]) {
+  test(`on a computer with ${processors} threads, no NVIDIA card and 2.3 to 6 GB of free RAM the concurrency never needs more RAM than is free, as the benchmark measured it`, needsShebangScripts, () => {
+    const { dir } = gravadoComRemotion();
+    for (let freeRam = 2300; freeRam <= 6000; freeRam += 100) {
+      const { concorrencia } = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processadores: processors, ramLivre: String(freeRam) });
+      assert.ok(concorrencia === 1 || MEASURED_X264_PEAK_RAM_MB[concorrencia] <= freeRam, `${concorrencia} tabs with ${freeRam} MB free`);
+    }
+  });
+}
+
+test('on a floor profile computer (4 cores, 8 threads, 8 GB) the render with the most free RAM it can have is two tabs, and with almost none it is one', needsShebangScripts, () => {
+  const { dir } = gravadoComRemotion();
+  const concurrencyOf = (freeRam) => comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processadores: FLOOR_PROCESSORS, ramLivre: freeRam }).concorrencia;
+  assert.equal(concurrencyOf('7000'), 2);
+  for (const freeRam of ['2500', '2200', '1000', '0']) assert.equal(concurrencyOf(freeRam), 1, `${freeRam} MB free`);
+});
+
+test('less free RAM never answers more concurrency, and more processors never answer less', needsShebangScripts, () => {
+  const { dir } = gravadoComRemotion();
+  const concurrencyOf = (processors, freeRam) => comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processadores: processors, ramLivre: freeRam }).concorrencia;
+  for (const processors of ['2', '4', '8', '12', '16', '32']) {
+    const byFreeRam = ['1000', '2500', '4000', '6000', '9000', '16000'].map((freeRam) => concurrencyOf(processors, freeRam));
+    assert.deepEqual(byFreeRam, [...byFreeRam].sort((a, b) => a - b), `${processors} threads`);
+  }
+  const byProcessors = ['2', '4', '8', '12', '16', '32'].map((processors) => concurrencyOf(processors, '16000'));
+  assert.deepEqual(byProcessors, [...byProcessors].sort((a, b) => a - b));
+});
+
+test('without a processor count or a free RAM of its own, the concurrency is a whole number from 1 to 8', needsShebangScripts, () => {
   const { dir } = gravadoComRemotion();
   const answer = run('comandos-de-render', dir, PROJETO, VIDEO, JSON.stringify({ composicao: COMPOSICAO, versao: 'v01' })).out;
-  assert.ok([2, 3, 4].includes(answer.concorrencia), JSON.stringify(answer));
+  assert.ok(Number.isInteger(answer.concorrencia) && answer.concorrencia >= 1 && answer.concorrencia <= 8, JSON.stringify(answer));
 });
 
 const FORMATS_OF_THE_KIT = { entregaveis: { formatos: ['9:16', '16:9', '1:1'], overlays: true } };
@@ -72,7 +124,7 @@ const FORMATS_OF_THE_KIT = { entregaveis: { formatos: ['9:16', '16:9', '1:1'], o
 test('the Entrega answers one render per Formato the Kit lists, each with the same flags, and the overlay the Kit asks for', needsShebangScripts, () => {
   const { dir, video } = gravadoComRemotion({ kit: FORMATS_OF_THE_KIT });
   const answer = comandos(dir, { composicao: COMPOSICAO, entrega: true });
-  const flags = ['--rspack', '--hardware-acceleration=if-possible', '--video-bitrate=8M', '--concurrency=3'];
+  const flags = ['--rspack', '--hardware-acceleration=if-possible', '--video-bitrate=8M', `--concurrency=${TARGET_CONCURRENCY}`];
   const output = (name) => path.join(video, 'entrega', name);
   assert.deepEqual(answer.entrega, [
     { formato: '9:16', arquivo: 'entrega/Dica rápida 9x16.mp4', comando: renderCommand(dir, COMPOSICAO, output('Dica rápida 9x16.mp4'), '--codec=h264', ...flags) },
@@ -189,7 +241,7 @@ test('a long Narrado Vídeo answers one muted render per part of its part plan, 
   assert.equal(planned.partes.length, 2, JSON.stringify(planned));
   const answer = askNarrado(dir, { partes: true });
   assert.equal(answer.answered, true, JSON.stringify(answer));
-  const flags = ['--rspack', acceleratedBy(dir), '--video-bitrate=8M', '--concurrency=3'];
+  const flags = ['--rspack', acceleratedBy(dir), '--video-bitrate=8M', `--concurrency=${TARGET_CONCURRENCY}`];
   const partCommand = (name, frames) => `cd "${dir}" && "${process.execPath}" ${REMOTION} render src/index.ts NarradoLongo "${path.join(video, 'construcao', 'partes', name)}" ${propsOf(CANAL, LONGO)} --muted --frames=${frames} --codec=h264 ${flags.join(' ')}`;
   assert.deepEqual(answer.partes, [
     { n: 1, arquivo: 'construcao/partes/parte-01.mp4', comando: partCommand('parte-01.mp4', '0-59') },
@@ -203,7 +255,7 @@ test('a Short answers its parts for the vertical composition', needsFfmpeg, () =
   assert.equal(planParts(dir, SHORT, 1000).planned, true);
   const answer = askNarrado(dir, { partes: true }, SHORT);
   assert.equal(answer.partes.length, 2, JSON.stringify(answer));
-  assert.equal(answer.partes[0].comando, `cd "${dir}" && "${process.execPath}" ${REMOTION} render src/index.ts NarradoCurto "${path.join(video, 'construcao', 'partes', 'parte-01.mp4')}" ${propsOf(CANAL, SHORT)} --muted --frames=0-999 --codec=h264 --rspack ${acceleratedBy(dir)} --video-bitrate=8M --concurrency=3`);
+  assert.equal(answer.partes[0].comando, `cd "${dir}" && "${process.execPath}" ${REMOTION} render src/index.ts NarradoCurto "${path.join(video, 'construcao', 'partes', 'parte-01.mp4')}" ${propsOf(CANAL, SHORT)} --muted --frames=0-999 --codec=h264 --rspack ${acceleratedBy(dir)} --video-bitrate=8M --concurrency=${TARGET_CONCURRENCY}`);
   assert.match(answer.partes[1].comando, /--frames=1000-1664 /);
 });
 

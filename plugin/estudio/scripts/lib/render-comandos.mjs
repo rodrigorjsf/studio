@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { remotionAcceleration } from './codificador.mjs';
 import { approvalOutcome } from './fingerprint.mjs';
+import { freeRamMbOf, processorsOf } from './hardware.mjs';
 import { FORMATOS, kitOfVideo } from './kit.mjs';
 import {
   compositionIdProblem, ENTREGA, matches, renderFileOf, REVISAO, versionNameProblem,
@@ -13,7 +14,7 @@ import {
   compositionOf, currentPartsPlan, narradoProps, renderPropsFileOf,
 } from './render-narrado.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
-import { isObject, parseJsonObject, processorsOf } from './valores.mjs';
+import { isObject, parseJsonObject } from './valores.mjs';
 
 const REMOTION_CLI_FILE = 'node_modules/@remotion/cli/remotion-cli.js';
 const REMOTION_CLI = `"${REMOTION_CLI_FILE}"`;
@@ -21,8 +22,10 @@ const BUNDLER = '--rspack';
 const ESTUDIO_CLI = fileURLToPath(new URL('../estudio.mjs', import.meta.url));
 const VIDEO_BITRATE = '--video-bitrate=8M';
 const PROCESSORS_PER_CONCURRENCY = 4;
-const MIN_CONCURRENCY = 2;
-const MAX_CONCURRENCY = 4;
+const MIN_CONCURRENCY_BY_PROCESSORS = 2;
+const MAX_CONCURRENCY = 8;
+const RENDER_BASE_RAM_MB = 1600;
+const TAB_RAM_MB = 900;
 const ASKS = ['composicao', 'versao', 'partes', 'quadros', 'entrega'];
 const STILL_FILE = /\.png$/i;
 const REFUSAL_MESSAGES = {
@@ -35,7 +38,10 @@ const REFUSAL_MESSAGES = {
 };
 const OVERLAY_FLAGS = ['--codec=prores', '--prores-profile=4444', '--pixel-format=yuva444p10le', '--image-format=png', '--muted'];
 
-export const concurrencyFor = (processors) => Math.min(MAX_CONCURRENCY, Math.max(MIN_CONCURRENCY, Math.floor(processors / PROCESSORS_PER_CONCURRENCY)));
+const concurrencyByProcessors = (processors) => Math.min(MAX_CONCURRENCY, Math.max(MIN_CONCURRENCY_BY_PROCESSORS, Math.floor(processors / PROCESSORS_PER_CONCURRENCY)));
+const concurrencyByRam = (freeRamMb) => Math.floor((freeRamMb - RENDER_BASE_RAM_MB) / TAB_RAM_MB);
+
+export const concurrencyFor = ({ processors, freeRamMb }) => Math.max(1, Math.min(concurrencyByProcessors(processors), concurrencyByRam(freeRamMb)));
 
 const doubleQuoted = (text) => `"${text.replace(/[\\"$`]/g, '\\$&')}"`;
 const singleQuoted = (text) => `'${text.replaceAll("'", "'\\''")}'`;
@@ -85,7 +91,7 @@ function stillProblem(still) {
 
 const renderFlagsOf = (folder, environment) => {
   const aceleracao = remotionAcceleration(folder);
-  const concorrencia = concurrencyFor(processorsOf(environment));
+  const concorrencia = concurrencyFor({ processors: processorsOf(environment), freeRamMb: freeRamMbOf(environment) });
   return { aceleracao, concorrencia, flags: [BUNDLER, aceleracao.flag, VIDEO_BITRATE, `--concurrency=${concorrencia}`] };
 };
 

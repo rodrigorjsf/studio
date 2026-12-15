@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { processorsOf } from '../scripts/lib/valores.mjs';
+import { processorsOf } from '../scripts/lib/hardware.mjs';
 import { chunkText } from './chunking.mjs';
 import { couldNotNarrate, notInstalled, runKeylessProgram } from './keyless-program.mjs';
 import { pluginDataFolder, privatePythonProgram } from './programs.mjs';
