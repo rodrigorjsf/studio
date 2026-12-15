@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { callTool, manifestFile, openSession, pluginRoot, serverFile, startProvider, startServer } from './support/mcp-session.mjs';
+import {
+  asInstalled, callTool, manifestFile, openSession, placePortableNode, serverFile, startProvider, startServer,
+} from './support/mcp-session.mjs';
 import { SERVICE_ACCESS, environmentOf } from './support/service-access.mjs';
 
 const KEY_TEST_PATHS = { gemini: '/v1beta/models', 'google-tts': '/v1/voices', 'azure-speech': '/cognitiveservices/voices/list', elevenlabs: '/v1/models' };
@@ -235,14 +237,13 @@ function computerWithoutNode() {
 
 function declaredLaunch(dataFolder) {
   const { command, args } = JSON.parse(fs.readFileSync(manifestFile, 'utf8')).mcpServers.services;
-  const substitute = (text) => text.replaceAll('${CLAUDE_PLUGIN_DATA}', dataFolder).replaceAll('${CLAUDE_PLUGIN_ROOT}', pluginRoot);
+  const substitute = (text) => asInstalled(text, dataFolder);
   return [substitute(command), args.map(substitute)];
 }
 
 test('the declared command starts the server on the portable Node of the plugin data folder, with no shell and no Node on the PATH', async () => {
   const { utilities, dataFolder } = computerWithoutNode();
-  fs.mkdirSync(path.join(dataFolder, 'runtime', 'node', 'bin'), { recursive: true });
-  fs.symlinkSync(process.execPath, path.join(dataFolder, 'runtime', 'node', 'bin', 'node'));
+  placePortableNode(dataFolder);
 
   const { handshake } = await openSession({ PATH: utilities, CLAUDE_PLUGIN_DATA: dataFolder }, ...declaredLaunch(dataFolder));
 

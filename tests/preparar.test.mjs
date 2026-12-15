@@ -18,6 +18,7 @@ import path from 'node:path';
 import { transcribeIndependently } from '../plugin/estudio/scripts/lib/referencia.mjs';
 import { curlConfigRoutingEveryDownloadTo, opensslAvailable, selfSignedCertificate, serverThatDropsTheFirstDownload } from './support/dropping-server.mjs';
 import { assetOf } from './support/release-assets.mjs';
+import { asInstalled } from './support/mcp-session.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -275,7 +276,7 @@ function hookCommand(data) {
   const [entry] = hooks.hooks.SessionStart;
   const [hook] = entry.hooks;
   assert.equal(hook.type, 'command');
-  return hook.command.replaceAll('${CLAUDE_PLUGIN_ROOT}', pluginRoot).replaceAll('${CLAUDE_PLUGIN_DATA}', data);
+  return asInstalled(hook.command, data);
 }
 
 // The data folder reaches the hook only through inline substitution: CLAUDE_PLUGIN_DATA is

@@ -2,6 +2,7 @@ import { after } from 'node:test';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 
@@ -9,6 +10,13 @@ export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)
 export const serverFile = path.join(repoRoot, 'plugin', 'estudio', 'mcp', 'server.mjs');
 export const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
 export const manifestFile = path.join(pluginRoot, '.claude-plugin', 'plugin.json');
+
+export const asInstalled = (text, dataFolder) => text.replaceAll('${CLAUDE_PLUGIN_ROOT}', pluginRoot).replaceAll('${CLAUDE_PLUGIN_DATA}', dataFolder);
+
+export function placePortableNode(dataFolder) {
+  fs.mkdirSync(path.join(dataFolder, 'runtime', 'node', 'bin'), { recursive: true });
+  fs.symlinkSync(process.execPath, path.join(dataFolder, 'runtime', 'node', 'bin', 'node'));
+}
 
 const openServers = [];
 const openProviders = [];

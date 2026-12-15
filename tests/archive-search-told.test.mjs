@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { callTool, openSession, pluginRoot } from './support/mcp-session.mjs';
+import {
+  asInstalled, callTool, openSession, placePortableNode, pluginRoot,
+} from './support/mcp-session.mjs';
 import {
   DOSSIE, KIT, SHOTS, resultOf,
 } from './support/archive-search.mjs';
@@ -14,10 +16,9 @@ const START = 'mcp__plugin_estudio_services__start_archive_search';
 const CONCLUDE = 'mcp__plugin_estudio_services__conclude_archive_search';
 
 const dataFolder = newTemporaryFolder('estudio-hook-data-');
-fs.mkdirSync(path.join(dataFolder, 'runtime', 'node', 'bin'), { recursive: true });
-fs.symlinkSync(process.execPath, path.join(dataFolder, 'runtime', 'node', 'bin', 'node'));
+placePortableNode(dataFolder);
 
-const installed = (text) => text.replaceAll('${CLAUDE_PLUGIN_ROOT}', pluginRoot).replaceAll('${CLAUDE_PLUGIN_DATA}', dataFolder);
+const installed = (text) => asInstalled(text, dataFolder);
 
 function answerOfHook(event) {
   const { hooks } = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'hooks', 'hooks.json'), 'utf8'));
