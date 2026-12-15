@@ -66,8 +66,8 @@ const SIZED_COMPUTERS = [
   ['12 threads with 16 GB free', '12', '16000', 3],
   ['12 threads with 3.5 GB free', '12', '3500', 2],
   ['12 threads with 3 GB free', '12', '3000', 1],
-  ['32 threads with 16 GB free', '32', '16000', 8],
-  ['32 threads with 6 GB free', '32', '6000', 4],
+  ['32 threads with 16 GB free', '32', '16000', 4],
+  ['32 threads with 5 GB free', '32', '5000', 3],
   ['32 threads with 3 GB free', '32', '3000', 1],
 ];
 
@@ -113,10 +113,10 @@ test('less free RAM never answers more concurrency, and more processors never an
   assert.deepEqual(byProcessors, [...byProcessors].sort((a, b) => a - b));
 });
 
-test('without a processor count or a free RAM of its own, the concurrency is a whole number from 1 to 8', needsShebangScripts, () => {
+test('without a processor count or a free RAM of its own, the concurrency is a whole number from 1 to 4', needsShebangScripts, () => {
   const { dir } = gravadoComRemotion();
   const answer = run('comandos-de-render', dir, PROJETO, VIDEO, JSON.stringify({ composicao: COMPOSICAO, versao: 'v01' })).out;
-  assert.ok(Number.isInteger(answer.concorrencia) && answer.concorrencia >= 1 && answer.concorrencia <= 8, JSON.stringify(answer));
+  assert.ok(Number.isInteger(answer.concorrencia) && answer.concorrencia >= 1 && answer.concorrencia <= 4, JSON.stringify(answer));
 });
 
 const FORMATS_OF_THE_KIT = { entregaveis: { formatos: ['9:16', '16:9', '1:1'], overlays: true } };

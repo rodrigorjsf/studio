@@ -23,7 +23,7 @@ const ESTUDIO_CLI = fileURLToPath(new URL('../estudio.mjs', import.meta.url));
 const VIDEO_BITRATE = '--video-bitrate=8M';
 const PROCESSORS_PER_CONCURRENCY = 4;
 const MIN_CONCURRENCY_BY_PROCESSORS = 2;
-const MAX_CONCURRENCY = 8;
+const MAX_CONCURRENCY = 4;
 const RENDER_BASE_RAM_MB = 1600;
 const TAB_RAM_MB = 900;
 const ASKS = ['composicao', 'versao', 'partes', 'quadros', 'entrega'];
