@@ -1,10 +1,13 @@
 import { spawn } from 'node:child_process';
+import { outputOf } from '../scripts/lib/programa.mjs';
 import { Refusal } from './refusal.mjs';
 import { withoutKeys } from './services.mjs';
 
 export const notInstalled = (what) => new Refusal('missing', `${what} is not installed yet. The Estúdio preparation installs it: run the installer's voz step (instalar.sh voz, or instalar.ps1 -Step voz) with the plugin data folder, then narrate again.`);
 
 export const couldNotNarrate = (label) => new Refusal('unexpected', `${label} could not make this narration. Run the installer's voz step again, and try once more.`);
+
+export const outputWithoutKeys = (program, args, { environment, timeoutMs }) => outputOf(program, args, { env: withoutKeys(environment), timeoutMs });
 
 export function runKeylessProgram(program, args, input, {
   label, environment, extraEnvironment = {}, timeoutMs, refusalOfExit = () => couldNotNarrate(label),

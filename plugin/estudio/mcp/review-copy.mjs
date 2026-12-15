@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { h264CappedArgs } from '../scripts/lib/codificador.mjs';
-import { outputOf, scaledTimeLimitMs } from '../scripts/lib/programa.mjs';
+import { scaledTimeLimitMs } from '../scripts/lib/programa.mjs';
+import { outputWithoutKeys } from './keyless-program.mjs';
 import { ffmpegProgram } from './programs.mjs';
 import { Refusal } from './refusal.mjs';
-import { withoutKeys } from './services.mjs';
 
 export const REVIEW_COPY_MAX_SHORT_SIDE = 1080;
 
@@ -19,10 +19,8 @@ const FOLDER_PREFIX = 'estudio-review-copy-';
 const COPY_NAME = 'review.mp4';
 const SCALE_TO_SHORT_SIDE = `scale='if(gt(iw,ih),-2,min(iw,${REVIEW_COPY_MAX_SHORT_SIDE}))':'if(gt(iw,ih),min(ih,${REVIEW_COPY_MAX_SHORT_SIDE}),-2)'`;
 
-const run = (program, args, { environment, timeoutMs }) => outputOf(program, args, { env: withoutKeys(environment), timeoutMs });
-
 async function pictureOf(ffprobe, file, environment) {
-  const probe = await run(ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json', file], { environment, timeoutMs: PROBE_TIMEOUT_MS });
+  const probe = await outputWithoutKeys(ffprobe, ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'json', file], { environment, timeoutMs: PROBE_TIMEOUT_MS });
   if (probe.code !== 0) return null;
   try {
     const [stream] = JSON.parse(probe.stdout.toString('utf8')).streams ?? [];
@@ -47,7 +45,7 @@ async function encodedCopy({ ffmpeg, renderFile, durationSeconds, environment })
   const discard = () => fs.rmSync(folder, { recursive: true, force: true });
   const file = path.join(folder, COPY_NAME);
   const timeoutMs = scaledTimeLimitMs(ENCODE_TIME_LIMIT, durationSeconds);
-  const encoded = await run(ffmpeg, encodeArgs(ffmpeg, renderFile, file), { environment, timeoutMs });
+  const encoded = await outputWithoutKeys(ffmpeg, encodeArgs(ffmpeg, renderFile, file), { environment, timeoutMs });
   if (encoded.code !== 0 || !fs.existsSync(file)) {
     discard();
     throw new Refusal('unexpected', `The studio could not encode the reduced copy of the video that Gemini watches: ffmpeg failed or ran past its time limit of ${Math.ceil(timeoutMs / 60000)} minutes, so nothing was uploaded. Nothing was charged and the Pacote is as it was. Run the Preparação again to repair ffmpeg and ask again, or have a Claude Crítico judge the render instead.`);
@@ -111,7 +109,7 @@ export async function agyCopyOf({ renderFile, durationSeconds, environment }) {
   const discard = () => fs.rmSync(folder, { recursive: true, force: true });
   const file = path.join(folder, COPY_NAME);
   const timeoutMs = scaledTimeLimitMs(ENCODE_TIME_LIMIT, durationSeconds);
-  const encoded = await run(ffmpeg, agyEncodeArgs(ffmpeg, renderFile, file, { videoBitsPerSecond, shortSide }), { environment, timeoutMs });
+  const encoded = await outputWithoutKeys(ffmpeg, agyEncodeArgs(ffmpeg, renderFile, file, { videoBitsPerSecond, shortSide }), { environment, timeoutMs });
   if (encoded.code !== 0 || !fs.existsSync(file)) {
     discard();
     return tooLarge('ffmpeg could not make the smaller copy');

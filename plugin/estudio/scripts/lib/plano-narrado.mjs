@@ -1,6 +1,6 @@
 import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
 import { PALAVRAS } from './layout.mjs';
-import { MEDIA_CATALOGUE } from './licencas.mjs';
+import { MEDIA_SOURCES } from './licencas.mjs';
 import { intactLock, videoPath } from './narracao-estagio.mjs';
 import { isText, readJson } from './valores.mjs';
 
@@ -9,7 +9,6 @@ export const NARRADO_FPS = 30;
 export const ONE_FRAME = 1 / NARRADO_FPS + SAME_TIME;
 const SHOTS_PER_MINUTE_TOLERANCE = 0.2;
 export const START_WINDOW_AFTER_WORD = 0.3;
-const MEDIA_SOURCES = [...MEDIA_CATALOGUE.fontes.map((source) => source.id), 'outra'];
 
 const round = (value, places = 2) => Math.round(value * 10 ** places) / 10 ** places;
 

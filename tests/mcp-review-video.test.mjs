@@ -586,8 +586,6 @@ async function reviewThroughAgy(agy, args = {}, { key = GOOD_KEY, extraEnvironme
   };
 }
 
-const reviewsAsked = (agy) => agy.calls().filter((call) => call.args[0] === '-p');
-
 test('a signed-in agy watches the render first, the Gemini API is never called and the Pacote names agy at no API charge', async () => {
   const agy = standInAgy();
 
@@ -617,7 +615,7 @@ test('agy gets only a copy of the render in a folder of its own, the review sche
 
   const { video } = await reviewThroughAgy(agy, { brief: 'A documentary on the Mars Climate Orbiter.' });
 
-  const [asked] = reviewsAsked(agy);
+  const [asked] = agy.tasks();
   assert.deepEqual(asked.files, ['video.mp4']);
   assert.equal(Buffer.from(asked.video, 'base64').equals(fs.readFileSync(video.file)), true);
   assert.equal(fs.existsSync(asked.folder), false);
@@ -638,7 +636,7 @@ test('agy\'s time limit grows with the length of the render', async () => {
 
   await reviewThroughAgy(agy, {}, { video: videoWithPacote({ seconds: 47 }) });
 
-  const [asked] = reviewsAsked(agy);
+  const [asked] = agy.tasks();
   assert.equal(asked.args[asked.args.indexOf('--print-timeout') + 1], '590s');
 });
 
@@ -663,7 +661,7 @@ test('the estimate with agy signed in quotes agy at 0 USD with its time limit, a
   assert.equal(estimate.instrument, 'agy');
   assert.equal(estimate.cost.usd, 0);
   assert.equal(estimate.timeLimitSeconds, 3600);
-  assert.equal(reviewsAsked(agy).length, 0);
+  assert.equal(agy.tasks().length, 0);
   assert.equal(provider.requests.length, 0);
   assert.deepEqual(pacoteOf(video), video.pacote);
 });
@@ -675,7 +673,7 @@ test('with agy signed in and no Gemini key, agy still judges', async () => {
 });
 
 for (const [label, agy, agyFallback] of [
-  ['an agy that is not installed', { environment: withoutAgy(), calls: () => [] }, 'absent'],
+  ['an agy that is not installed', { environment: withoutAgy(), tasks: () => [] }, 'absent'],
   ['an agy that is not signed in', standInAgy({ signedIn: false }), 'not-signed-in'],
   ['an agy whose plan has no Gemini model', standInAgy({ model: 'claude-opus-5-5-high' }), 'no-gemini-model'],
 ]) {
@@ -687,7 +685,7 @@ for (const [label, agy, agyFallback] of [
     assert.equal(review.agyFallback, agyFallback);
     assert.equal(review.model, REVIEW_MODEL);
     assert.equal(provider.heard.interactions.length, 1);
-    assert.equal(reviewsAsked(agy).length, 0);
+    assert.equal(agy.tasks().length, 0);
     const opinion = pacoteOf(video).checks.at(-1);
     assert.equal(opinion.instrument, 'gemini-api');
     assert.equal(opinion.agyFallback, agyFallback);
@@ -720,10 +718,30 @@ for (const [label, behaviour, agyReason, extraEnvironment] of [
     assert.match(refusalOf(result).message, /afterAgyFailed/);
     assert.equal(provider.requests.length, 0);
     assert.deepEqual(pacoteOf(video), video.pacote);
-    const [asked] = reviewsAsked(agy);
+    const [asked] = agy.tasks();
     assert.equal(fs.existsSync(asked.folder), false);
   });
 }
+
+test('the agy-failed refusal of a review that exits with an error says how agy stopped', async () => {
+  const { result } = await reviewThroughAgy(standInAgy({ review: 'fails' }));
+
+  assert.match(refusalOf(result).message, /The Antigravity CLI \(agy\) stopped without a review \(exit 3, status none\): quota exhausted for this plan Nothing was charged/);
+});
+
+test('the agy-failed refusal of a review with no readable verdict names the tools agy was refused', async () => {
+  const agy = standInAgy({ review: 'unreadable', deniedActions: [{ display_name: 'Bash' }, { action: 'write_file' }] });
+
+  const { result } = await reviewThroughAgy(agy);
+
+  assert.match(refusalOf(result).message, /The Antigravity CLI \(agy\) answered without a verdict the studio can read \(it was refused the tools Bash, write_file\)\./);
+});
+
+test('the agy-failed refusal of a review that runs out of time says how long agy was given', async () => {
+  const { result } = await reviewThroughAgy(standInAgy({ review: 'hangs' }), {}, { extraEnvironment: { ESTUDIO_AGY_TIMEOUT_MS: '1000' } });
+
+  assert.match(refusalOf(result).message, /The Antigravity CLI \(agy\) had not finished after 1 s and was stopped\./);
+});
 
 test('after agy failed, the Gemini API is quoted and asks for the review without trying agy again, and the Pacote records why', async () => {
   const agy = standInAgy({ review: 'fails' });
@@ -1097,7 +1115,7 @@ test('a render larger than agy can open reaches agy as a copy under its limit, a
   });
 
   assert.equal(resultOf(result).instrument, 'agy');
-  const [asked] = reviewsAsked(agy);
+  const [asked] = agy.tasks();
   const sent = Buffer.from(asked.video, 'base64');
   assert.ok(sent.length <= limit, `agy got ${sent.length} bytes, above its limit of ${limit}`);
   assert.equal(sent.equals(original), false);
@@ -1115,7 +1133,7 @@ test('a render too long to fit agy\'s limit is agy-failed too-large, agy is neve
   assert.equal(result.isError, true);
   assert.equal(refusalOf(result).reason, 'agy-failed');
   assert.equal(result.structuredContent.agyReason, 'too-large');
-  assert.equal(reviewsAsked(agy).length, 0);
+  assert.equal(agy.tasks().length, 0);
   assert.deepEqual(pacoteOf(video), video.pacote);
 });
 

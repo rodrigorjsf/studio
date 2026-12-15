@@ -18,7 +18,13 @@ export const MOOD_SEARCH_TERMS = MEDIA_CATALOGUE.musica.humores;
 export const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.opus', '.flac'];
 
 const OTHER_SOURCE = 'outra';
-const SOURCES = [...MEDIA_CATALOGUE.fontes.map((source) => source.id), OTHER_SOURCE];
+export const MEDIA_SOURCES = [...MEDIA_CATALOGUE.fontes.map((source) => source.id), OTHER_SOURCE];
+
+export function searchOrder(plannedSource) {
+  const catalogue = MEDIA_CATALOGUE.fontes.map((source) => source.id);
+  const category = Object.values(MEDIA_CATALOGUE.busca).find((sources) => sources.includes(plannedSource)) ?? [];
+  return [...new Set([plannedSource, ...category, ...catalogue])].filter((source) => catalogue.includes(source));
+}
 const REGISTRO_SCHEMA_VERSION = 1;
 const ENTRY_FIELDS = [
   'arquivo', 'tipo', 'fonte', 'urls', 'licenca', 'urlDaLicenca', 'textoDaLicenca', 'credito',
@@ -49,7 +55,7 @@ function moodsProblem(request) {
 function shapeProblem(request) {
   if (!isLine(request.arquivo)) return 'arquivo must be the path of the file, in one line';
   if (!MEDIA_KINDS.includes(request.tipo)) return `tipo must be one of: ${MEDIA_KINDS.join(', ')}`;
-  if (!SOURCES.includes(request.fonte)) return `fonte must be one of: ${SOURCES.join(', ')}`;
+  if (!MEDIA_SOURCES.includes(request.fonte)) return `fonte must be one of: ${MEDIA_SOURCES.join(', ')}`;
   if (!isObject(request.urls) || !isHttpUrl(request.urls.pagina)) return 'urls.pagina must be the web address of the asset page';
   if (request.urls.arquivo != null && !isHttpUrl(request.urls.arquivo)) return 'urls.arquivo must be the web address the file came from, or null';
   if (!isLine(request.licenca)) return 'licenca must be the licence in one line, as "CC-BY-4.0" or "Pexels"';
@@ -72,6 +78,49 @@ function licenceRefusal(request) {
   return null;
 }
 
+function allowedLicenceRefusal({ licenca }) {
+  const permitidas = MEDIA_CATALOGUE.licencasPermitidas;
+  if (permitidas.includes(licenca)) return null;
+  return {
+    reason: 'licence-not-allowed',
+    campo: 'licenca',
+    licenca,
+    permitidas: [...permitidas],
+    message: `licenca "${licenca}" is not one of licencasPermitidas of fontes-de-midia.json, so the asset cannot be recorded`,
+  };
+}
+
+const hostMatches = (host, pattern) => (pattern.startsWith('*.') ? host.endsWith(pattern.slice(1)) : host === pattern);
+
+function sourceUrlRefusal({ fonte, urls, urlDaLicenca }) {
+  const hosts = MEDIA_CATALOGUE.fontes.find((source) => source.id === fonte)?.hosts;
+  if (!hosts) return null;
+  const addresses = [['urls.pagina', urls.pagina], ['urls.arquivo', urls.arquivo], ['urlDaLicenca', urlDaLicenca]];
+  for (const [campo, url] of addresses) {
+    if (url == null) continue;
+    const { hostname } = new URL(url);
+    if (hosts.some((pattern) => hostMatches(hostname, pattern.toLowerCase()))) continue;
+    return {
+      reason: 'url-outside-source',
+      campo,
+      fonte,
+      url,
+      hosts,
+      message: `${campo} is on ${hostname}, which is not a host of the source ${fonte} (${hosts.join(', ')})`,
+    };
+  }
+  return null;
+}
+
+const newEntryRefusal = (request) => (request.tipo === 'musica' ? null : allowedLicenceRefusal(request) ?? sourceUrlRefusal(request));
+
+function entryRefusal(request) {
+  const message = shapeProblem(request);
+  return message ? { reason: 'invalid-request', message } : licenceRefusal(request);
+}
+
+export const recordabilityRefusal = (entry) => entryRefusal(entry) ?? newEntryRefusal(entry);
+
 export function parseEntryRequest(requestText, decidedByCommand = {}) {
   const { value, problem } = parseJsonObject(requestText, ENTRY_FIELDS.join(', '));
   const invalid = (message) => ({ refusal: { reason: 'invalid-request', message } });
@@ -81,9 +130,7 @@ export function parseEntryRequest(requestText, decidedByCommand = {}) {
   const request = { ...value, ...decidedByCommand };
   const unknown = Object.keys(request).find((key) => !ENTRY_FIELDS.includes(key));
   if (unknown) return invalid(`${unknown} is not a field of an entry (${ENTRY_FIELDS.join(', ')})`);
-  const message = shapeProblem(request);
-  if (message) return invalid(message);
-  const refusal = licenceRefusal(request);
+  const refusal = entryRefusal(request);
   if (refusal) return { refusal };
   return {
     request: {
@@ -156,6 +203,8 @@ export function recordAsset(context, request, hash) {
   if (refusal) return { refusal };
   const existing = entradas.find((entry) => entry.hash === hash);
   if (!existing) {
+    const newRefusal = newEntryRefusal(request);
+    if (newRefusal) return { refusal: newRefusal };
     const entry = {
       id: nextId(entradas),
       hash,
@@ -186,15 +235,29 @@ export function recordedReport(projeto, { entry, updated }) {
   };
 }
 
+export function recordFile(context, request) {
+  if (!isRegularFileInside(context.dir, request.arquivo)) {
+    return { refusal: { reason: 'asset-not-found', projeto: context.projeto, arquivo: request.arquivo, message: 'arquivo must be a file inside the Projeto folder, written from it' } };
+  }
+  return recordAsset(context, request, sha256Of(path.join(context.dir, ...request.arquivo.split('/'))));
+}
+
+export function recordShotFile(context, request, videoFolder) {
+  const recording = recordFile(context, request);
+  const { refusal } = recording;
+  if (!refusal) return { ...recording, changed: true };
+  const existing = context.entradas.find((entry) => entry.id === refusal.id);
+  if (refusal.reason === 'already-recorded') return { entry: existing, entradas: context.entradas, changed: false, updated: false };
+  const otherPathOfTheVideo = refusal.reason === 'record-differs' && refusal.campo === 'arquivo' && existing.arquivo.startsWith(`${videoFolder}/`);
+  return otherPathOfTheVideo ? recordShotFile(context, { ...request, arquivo: existing.arquivo }, videoFolder) : recording;
+}
+
 export function registrarLicenca(folder, projetoNome, requestText) {
   const { request, refusal } = parseEntryRequest(requestText);
   if (refusal) return { recorded: false, ...refusal };
   const context = openProjeto(folder, projetoNome);
   if (context.refusal) return { recorded: false, ...context.refusal };
-  if (!isRegularFileInside(context.dir, request.arquivo)) {
-    return { recorded: false, reason: 'asset-not-found', projeto: context.projeto, arquivo: request.arquivo, message: 'arquivo must be a file inside the Projeto folder, written from it' };
-  }
-  const recording = recordAsset(context, request, sha256Of(path.join(context.dir, ...request.arquivo.split('/'))));
+  const recording = recordFile(context, request);
   if (recording.refusal) return { recorded: false, ...recording.refusal };
   saveRegistro(context.dir, recording.entradas);
   return { recorded: true, ...recordedReport(context.projeto, recording) };

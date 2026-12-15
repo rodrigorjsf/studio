@@ -1,5 +1,6 @@
 import { createInterface } from 'node:readline';
 import { readFileSync } from 'node:fs';
+import { stopArchiveSearches } from './archive-search.mjs';
 import { Refusal } from './refusal.mjs';
 import { tools, failure, refusal } from './tools.mjs';
 
@@ -82,4 +83,4 @@ async function handle(line) {
 
 createInterface({ input: process.stdin }).on('line', (line) => {
   if (line.trim()) handle(line);
-});
+}).on('close', stopArchiveSearches);

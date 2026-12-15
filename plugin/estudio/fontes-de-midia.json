@@ -1,19 +1,36 @@
 {
   "schemaVersion": 1,
   "fontes": [
-    { "id": "pexels", "nome": "Pexels", "hosts": ["api.pexels.com", "images.pexels.com", "videos.pexels.com"] },
+    { "id": "pexels", "nome": "Pexels", "hosts": ["api.pexels.com", "images.pexels.com", "videos.pexels.com", "www.pexels.com"] },
     { "id": "pixabay", "nome": "Pixabay", "hosts": ["pixabay.com", "cdn.pixabay.com"] },
-    { "id": "nasa", "nome": "NASA Image and Video Library", "hosts": ["images-api.nasa.gov", "images-assets.nasa.gov"] },
+    { "id": "nasa", "nome": "NASA Image and Video Library", "hosts": ["images-api.nasa.gov", "images-assets.nasa.gov", "images.nasa.gov"] },
     { "id": "wikimedia-commons", "nome": "Wikimedia Commons", "hosts": ["commons.wikimedia.org", "upload.wikimedia.org"] },
     { "id": "internet-archive", "nome": "Internet Archive", "hosts": ["archive.org", "*.archive.org"] },
-    { "id": "smithsonian", "nome": "Smithsonian Open Access", "hosts": ["api.si.edu", "ids.si.edu"] },
-    { "id": "the-met", "nome": "The Met Open Access", "hosts": ["collectionapi.metmuseum.org", "images.metmuseum.org"] },
+    { "id": "smithsonian", "nome": "Smithsonian Open Access", "hosts": ["api.si.edu", "ids.si.edu", "*.si.edu"] },
+    { "id": "the-met", "nome": "The Met Open Access", "hosts": ["collectionapi.metmuseum.org", "images.metmuseum.org", "www.metmuseum.org"] },
     {
       "id": "esa-eso",
       "nome": "ESA/Hubble, ESA/Webb and ESO",
       "hosts": ["esahubble.org", "cdn.esahubble.org", "esawebb.org", "cdn.esawebb.org", "www.eso.org", "cdn.eso.org"]
     },
     { "id": "natural-earth", "nome": "Natural Earth", "hosts": ["www.naturalearthdata.com", "naciscdn.org"] }
+  ],
+  "licencasPermitidas": [
+    "CC0-1.0",
+    "CC-BY-4.0",
+    "CC-BY-3.0",
+    "CC-BY-2.5",
+    "CC-BY-2.0",
+    "CC-BY-SA-4.0",
+    "CC-BY-SA-3.0",
+    "CC-BY-SA-2.5",
+    "CC-BY-SA-2.0",
+    "PDM-1.0",
+    "Public-Domain",
+    "NASA-media-usage",
+    "Pexels",
+    "Pixabay",
+    "Licence-Ouverte-2.0"
   ],
   "busca": {
     "foto-historica": ["wikimedia-commons", "smithsonian", "the-met", "internet-archive"],

@@ -5,7 +5,11 @@ import { PRICE_DATE, imageCost, reviewListPrices } from './prices.mjs';
 import { SERVICES, testKey } from './services.mjs';
 import { VOICES } from './voices.mjs';
 import { MAC_KEEPS_PIPER } from '../scripts/lib/kit.mjs';
+import { MEDIA_SOURCES } from '../scripts/lib/licencas.mjs';
+import { SHOT_MEDIA } from '../scripts/lib/lista.mjs';
 import { AGY_MODEL } from './antigravity.mjs';
+import { concludeArchiveSearch } from './archive-conclusion.mjs';
+import { SEARCH_FAILURES, pollArchiveSearch, startArchiveSearch } from './archive-search.mjs';
 import { AGY_FAILURES, REVIEW_MODEL, reviewVideo } from './video-review.mjs';
 
 export const structured = (value) => ({
@@ -140,6 +144,87 @@ export const tools = [
     },
     async run(args, environment) {
       return structured(await reviewVideo(args, environment));
+    },
+  },
+  {
+    name: 'start_archive_search',
+    description: `Starts the search for the free-licence photographs and clips of a range of arquivo shots of an approved Plano, and answers at once; the search itself runs on, with no time limit, and is followed with poll_archive_search. The studio makes a work folder of its own outside the Vídeo folder, holding the inputs (inputs.json: the shots, the Kit's visual rules, the Dossiê de fontes and the media catalogue), and gives the persona Pesquisador de arquivo (agents/pesquisador-de-arquivo.md) that folder. When the Antigravity CLI (agy, ${AGY_MODEL}) is installed and signed in, the studio runs the persona's rules and the inputs through agy with files and web access in that folder and answers instrumento agy and a runId: no API charge (cost 0 USD, her Antigravity plan quota) and no cost Gate. Otherwise it starts nothing and answers instrumento claude with the work folder and the reason agy cannot run (absent, not-signed-in, unavailable, no-gemini-model, or agy-failed when afterAgyFailed skipped it) with its message: spawn the Pesquisador de arquivo as a Claude agent on that folder, which spends her Claude usage window. Both answers carry mensagemParaEla, the message that ends your turn while the search runs: the shots, the runs, the instrument and what it spends. Run one range per call, at most three at once. A run lives in the memory of this server only. The answer never contains a key.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        folder: { type: 'string', description: 'Absolute path of the Vídeo folder the files will later be moved into. It is never given to agy and never written to.' },
+        range: {
+          type: 'object',
+          description: 'The contiguous scene range of the run.',
+          properties: {
+            from: { type: 'integer', minimum: 1, description: 'The first scene number.' },
+            to: { type: 'integer', minimum: 1, description: 'The last scene number.' },
+          },
+          required: ['from', 'to'],
+          additionalProperties: false,
+        },
+        shots: {
+          type: 'array',
+          minItems: 1,
+          description: 'The arquivo shots of the range, one entry each, in scene order. Every one gets exactly one entry in the Lista de arquivo.',
+          items: {
+            type: 'object',
+            properties: {
+              cena: { type: 'integer', minimum: 1, description: 'The scene number, inside the range.' },
+              inicio: { type: 'number', minimum: 0, description: 'Seconds where the shot starts.' },
+              fim: { type: 'number', description: 'Seconds where the shot ends, after inicio.' },
+              palavraGatilho: { type: 'string', description: 'The Palavra-gatilho the shot starts on.' },
+              narracao: { type: 'string', description: 'The Narração\'s words while the shot is on screen.' },
+              fonte: { type: 'string', enum: MEDIA_SOURCES, description: 'The source the Plano names for the shot.' },
+              busca: { type: 'string', description: 'The search the Plano names for the shot.' },
+              midia: { type: 'string', enum: SHOT_MEDIA, description: 'imagem for a photograph, video for a clip.' },
+            },
+            required: ['cena', 'inicio', 'fim', 'palavraGatilho', 'narracao', 'fonte', 'busca', 'midia'],
+            additionalProperties: false,
+          },
+        },
+        kit: { type: 'string', description: 'The Kit\'s visual rules, in text.' },
+        dossie: { type: 'string', description: 'The Dossiê de fontes of the Vídeo, in text.' },
+        afterAgyFailed: { type: 'string', enum: SEARCH_FAILURES, description: 'The reason of a failed poll of this range, once agy failed on it twice: skips agy and answers instrumento claude.' },
+        refusedRunId: { type: 'string', description: 'The runId of an agy run that conclude_archive_search refused with lista-refused, or of the run that was correcting one and failed (also with afterAgyFailed): the search goes on in that run\'s folder, with the files it found, its Lista and the problems, to correct them. It replaces the refused run.' },
+      },
+      required: ['folder', 'range', 'shots', 'kit', 'dossie'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await startArchiveSearch(args, environment));
+    },
+  },
+  {
+    name: 'poll_archive_search',
+    description: 'Answers where a search started with start_archive_search stands: status running (ask again later, with no deadline) with elapsedSeconds and filesInWorkFolder, the files it has put there so far,, finished with its lista (the Lista de arquivo, one entry per shot), failed with the reason (failed or unreadable) and a message to show, or unknown-run for an id this server does not hold, which after a restart of the session means the range is lost and is started again. Runs only in the memory of this server.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        runId: { type: 'string', description: 'The runId that start_archive_search answered with instrumento agy.' },
+      },
+      required: ['runId'],
+      additionalProperties: false,
+    },
+    async run(args) {
+      return structured(pollArchiveSearch(args));
+    },
+  },
+  {
+    name: 'conclude_archive_search',
+    description: `Concludes a search: checks the Lista de arquivo of a finished run and, only when every check passes, moves its files into the ativos folder of the Vídeo folder, answers the Lista with each found entry's arquivo rewritten to its path there (ativos/<name>, from the Vídeo folder, as the Plano writes an ativo), writes that Lista into the construcao folder of the Vídeo folder and answers its absolute path as listaFile, ready for receber-lista-de-arquivo, and deletes the work folder. Give the Vídeo folder and either the runId of a finished agy run or the workFolder that start_archive_search answered for the instrument claude, whose Lista the Pesquisador de arquivo wrote to lista.json in it. The checks, each naming the shot: every shot the run asked for is answered exactly once; every found file is a file directly in the work folder, decodes as an image or a video (ffmpeg) and is what its tipo says, a single picture for imagem and a clip for video; a clip lasts at least its shot; no file answers two shots; a shot answered nenhum names every source of the media catalogue in its tentativas; every found entry passes the licence module's check, the one registrar-licenca applies to a new entry (shape, a commercial licence that is not only for hotlinking, a licence on the allowed list of fontes-de-midia.json, every address on a host of the entry's source). On any problem the answer is the refusal lista-refused with every problem (cena, problem, message) and how to correct it, and nothing is moved or deleted. A run that is still running is refused with still-running, a run the server does not hold (never started, already concluded, or lost by a restart of the session) with unknown-run, a failed run with run-failed: relaunch the range with start_archive_search. A name already taken in ativos is kept and the file gets a numbered name. The answer never contains a key.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        folder: { type: 'string', description: 'Absolute path of the Vídeo folder the files are moved into.' },
+        runId: { type: 'string', description: 'The runId that start_archive_search answered with instrumento agy. Give this or workFolder, not both.' },
+        workFolder: { type: 'string', description: 'The folder that start_archive_search answered with instrumento claude. Give this or runId, not both.' },
+      },
+      required: ['folder'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await concludeArchiveSearch(args, environment));
     },
   },
 ];

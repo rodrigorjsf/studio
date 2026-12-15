@@ -1,21 +1,19 @@
 import { spawn } from 'node:child_process';
-import fs from 'node:fs';
 import os from 'node:os';
-import path from 'node:path';
-import { scaledTimeLimitMs } from '../scripts/lib/programa.mjs';
 import { PRICE_DATE } from './prices.mjs';
 import { isWindows, programOnPath } from './programs.mjs';
 import { withoutKeys } from './services.mjs';
 
 export const AGY_MODEL = 'gemini-4-neon-high';
 export const AGY_LABEL = 'The Antigravity CLI (agy)';
+export const NO_TOOLS = 'no-tools';
+export const FILES_AND_WEB = 'files-and-web';
 
 const MODELS_TIMEOUT_MS = 30000;
-const REVIEW_TIME_LIMIT = { baseMs: 120000, msPerSecond: 10000, maxMs: 3600000 };
 const KILL_GRACE_MS = 2000;
-const VIDEO_NAME = 'video.mp4';
 const DETAIL_CHARACTERS = 300;
 const SIGN_IN = /sign in/i;
+const MODE_ARGUMENTS = { [NO_TOOLS]: ['--mode', 'plan'], [FILES_AND_WEB]: [] };
 
 export const agyCost = () => ({
   usd: 0,
@@ -24,15 +22,11 @@ export const agyCost = () => ({
   priceDate: PRICE_DATE,
 });
 
-export function agyTimeLimitMs(environment, durationSeconds) {
-  const configured = Number(environment.ESTUDIO_AGY_TIMEOUT_MS);
-  if (configured > 0) return configured;
-  return scaledTimeLimitMs(REVIEW_TIME_LIMIT, durationSeconds);
-}
-
 const shortened = (text) => text.replace(/\s+/g, ' ').trim().slice(0, DETAIL_CHARACTERS);
 
-function runAgy(binary, args, { cwd, environment, timeoutMs }) {
+function runAgy(binary, args, {
+  cwd, environment, timeoutMs, signal,
+}) {
   return new Promise((resolve) => {
     const child = spawn(binary, args, {
       cwd,
@@ -44,28 +38,42 @@ function runAgy(binary, args, { cwd, environment, timeoutMs }) {
     let stdout = '';
     let stderr = '';
     let timedOut = false;
-    const stop = (signal) => {
+    let aborted = false;
+    const stop = (signalName) => {
       try {
-        if (isWindows()) child.kill(signal);
-        else process.kill(-child.pid, signal);
+        if (isWindows()) child.kill(signalName);
+        else process.kill(-child.pid, signalName);
       } catch {
-        child.kill(signal);
+        child.kill(signalName);
       }
     };
-    const timer = setTimeout(() => {
-      timedOut = true;
+    const stopWithGrace = () => {
       stop('SIGTERM');
       setTimeout(() => stop('SIGKILL'), KILL_GRACE_MS).unref();
+    };
+    const timer = timeoutMs === undefined ? undefined : setTimeout(() => {
+      timedOut = true;
+      stopWithGrace();
     }, timeoutMs);
+    const abort = () => {
+      aborted = true;
+      stopWithGrace();
+    };
+    if (signal?.aborted) abort();
+    else signal?.addEventListener('abort', abort, { once: true });
     child.stdout.on('data', (part) => { stdout += part; });
     child.stderr.on('data', (part) => { stderr += part; });
     child.once('error', (error) => {
       clearTimeout(timer);
-      resolve({ code: null, stdout, stderr: error.message, timedOut });
+      resolve({
+        code: null, stdout, stderr: error.message, timedOut, aborted,
+      });
     });
     child.once('close', (code) => {
       clearTimeout(timer);
-      resolve({ code, stdout, stderr, timedOut });
+      resolve({
+        code, stdout, stderr, timedOut, aborted,
+      });
     });
   });
 }
@@ -81,15 +89,6 @@ export async function agyReadiness(environment) {
   return { ready: true, binary };
 }
 
-function placeVideo(renderFile, folder) {
-  const copy = path.join(folder, VIDEO_NAME);
-  try {
-    fs.linkSync(renderFile, copy);
-  } catch {
-    fs.copyFileSync(renderFile, copy);
-  }
-}
-
 function answerOf(stdout) {
   try {
     return JSON.parse(stdout);
@@ -98,33 +97,39 @@ function answerOf(stdout) {
   }
 }
 
-export async function reviewWithAgy({
-  binary, renderFile, prompt, schema, timeoutMs, environment, isOpinion,
+export const refusedToolsNote = (deniedTools) => (deniedTools.length ? ` (it was refused the tools ${deniedTools.join(', ')})` : '');
+
+export async function runAgyTask({
+  binary, prompt, schema, folder, tools, timeLimitMs, environment, signal,
 }) {
-  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-agy-'));
-  try {
-    placeVideo(renderFile, folder);
-    const args = [
-      '-p', `${prompt}\n\nThe video is the file ${VIDEO_NAME} in this folder: read it with your read_file tool, which loads its frames and its sound, and watch and hear it from start to end. Use no other tool: run no command, and write no file.`,
-      '--json-schema', JSON.stringify(schema),
-      '--output-format', 'json',
-      '--mode', 'plan',
-      '--model', AGY_MODEL,
-      '--print-timeout', `${Math.ceil(timeoutMs / 1000)}s`,
-    ];
-    const run = await runAgy(binary, args, { cwd: folder, environment, timeoutMs: timeoutMs + KILL_GRACE_MS });
-    if (run.timedOut) return { reason: 'timed-out', message: `${AGY_LABEL} had not finished after ${Math.round(timeoutMs / 1000)} s and was stopped.` };
-    const answer = answerOf(run.stdout);
-    if (run.code !== 0 || answer?.status !== 'SUCCESS') {
-      return { reason: 'failed', message: `${AGY_LABEL} stopped without a review (exit ${run.code}, status ${answer?.status ?? 'none'}): ${shortened(run.stderr || run.stdout)}` };
-    }
-    const opinion = answer.structured_output;
-    if (!isOpinion(opinion)) {
-      const denied = (answer.denied_actions ?? []).map((action) => action?.display_name ?? action?.action).filter(Boolean);
-      return { reason: 'unreadable', message: `${AGY_LABEL} answered without a verdict the studio can read${denied.length ? ` (it was refused the tools ${denied.join(', ')})` : ''}.` };
-    }
-    return { opinion };
-  } finally {
-    fs.rmSync(folder, { recursive: true, force: true });
+  const modeArguments = MODE_ARGUMENTS[tools];
+  if (!modeArguments) throw new TypeError(`The agy tool policy must be ${NO_TOOLS} or ${FILES_AND_WEB}.`);
+  const limited = timeLimitMs !== undefined;
+  const args = [
+    '-p', prompt,
+    '--json-schema', JSON.stringify(schema),
+    '--output-format', 'json',
+    ...modeArguments,
+    '--model', AGY_MODEL,
+    ...(limited ? ['--print-timeout', `${Math.ceil(timeLimitMs / 1000)}s`] : []),
+  ];
+  const run = await runAgy(binary, args, {
+    cwd: folder, environment, timeoutMs: limited ? timeLimitMs + KILL_GRACE_MS : undefined, signal,
+  });
+  if (run.aborted) return { reason: 'stopped', message: `${AGY_LABEL} was stopped before it finished.` };
+  if (run.timedOut) return { reason: 'timed-out', message: `${AGY_LABEL} had not finished after ${Math.round(timeLimitMs / 1000)} s and was stopped.` };
+  const answer = answerOf(run.stdout);
+  if (run.code !== 0 || answer?.status !== 'SUCCESS') {
+    const status = answer?.status ?? 'none';
+    const detail = shortened(run.stderr || run.stdout);
+    return {
+      reason: 'failed', exitCode: run.code, status, detail, message: `${AGY_LABEL} stopped without an answer (exit ${run.code}, status ${status}): ${detail}`,
+    };
   }
+  const deniedTools = (answer.denied_actions ?? []).map((action) => action?.display_name ?? action?.action).filter(Boolean);
+  const output = answer.structured_output;
+  if (typeof output !== 'object' || output === null) {
+    return { reason: 'unreadable', deniedTools, message: `${AGY_LABEL} answered without a structured answer the studio can read${refusedToolsNote(deniedTools)}.` };
+  }
+  return { output, deniedTools };
 }

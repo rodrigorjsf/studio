@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "note": "Every host the Preparação reaches, in one list. The Diretor gives it to the Criadora only after a Preparação download fails because her Claude cloud workspace blocks a host (see skills/estudio/references/getting-started.md). No Hugging Face host is here on purpose: the speech model, the offline voice and the second listener's model are served from this repository's own GitHub Releases. Keep it in step with the installers and with vendor.json: every literal host in them must be listed (uv's and npm's hosts are not literal, so they are listed by hand). The hosts yt-dlp reaches to download a reference video she pastes (the channel template's dissection) are listed too, YouTube's with a * wildcard for its per-server media hosts, and so are the hosts the plugin's local services server reaches (mcp/), a templated one such as Azure's regional host with a * wildcard, and the hosts of the free-licence media sources the Diretor fetches from (fontes-de-midia.json). GitHub, PyPI and uv change their redirect and download hosts over time: measure again on a real Preparação before editing.",
+  "note": "Every host the Preparação reaches, in one list. The Diretor gives it to the Criadora only after a Preparação download fails because her Claude cloud workspace blocks a host (see skills/estudio/references/getting-started.md). No Hugging Face host is here on purpose: the speech model, the offline voice and the second listener's model are served from this repository's own GitHub Releases. Keep it in step with the installers and with vendor.json: every literal host in them must be listed (uv's and npm's hosts are not literal, so they are listed by hand). The hosts yt-dlp reaches to download a reference video she pastes (the channel template's dissection) are listed too, YouTube's with a * wildcard for its per-server media hosts, and so are the hosts the plugin's local services server reaches (mcp/), a templated one such as Azure's regional host with a * wildcard, and the hosts of the free-licence media sources (fontes-de-midia.json): the API and file hosts the Diretor fetches from and the host of the pages of their assets, which a Lista de arquivo records and the Criadora opens in her own browser. GitHub, PyPI and uv change their redirect and download hosts over time: measure again on a real Preparação before editing.",
   "measured": {
     "date": "2026-09-30",
     "method": "instalar.sh run on Linux for the ffmpeg, python and remotion steps with HTTPS_PROXY pointing at a logging CONNECT proxy that prints every host a client opens. The node and macOS ffmpeg steps found a program already on the machine, so their exact download URLs were requested through the same proxy instead (curl -sIL / -r 0-1023). The Location header of a GitHub Release download was read with curl -sIL.",
@@ -87,6 +87,18 @@
         "cdn.esawebb.org": 206,
         "www.eso.org": 200,
         "cdn.eso.org": 206
+      },
+      "request: the page hosts of the media sources, probed with curl and a descriptive User-Agent on 2026-12-14 (HTTP status)": {
+        "images.nasa.gov": 200,
+        "www.pexels.com": 403,
+        "www.metmuseum.org": 429,
+        "airandspace.si.edu": 200,
+        "www.si.edu": 403,
+        "collections.si.edu": 403,
+        "npg.si.edu": 403,
+        "americanindian.si.edu": 403,
+        "siris-libraries.si.edu": 403,
+        "library.si.edu": "no answer within 20 seconds"
       },
       "redirect: GitHub Release download (rodrigorjsf/studio speech model config.json, 2026-11-30)": "302 Location: https://release-assets.githubusercontent.com/github-production-release-asset/...",
       "request: the PyPI JSON of nvidia-cublas-cu12 12.9.2.10, nvidia-cudnn-cu12 9.28.1.4 and nvidia-cuda-nvrtc-cu12 12.9.86, the graphics-card libraries the python step installs only where nvidia-smi answers (2026-12-01): every wheel's download URL": "https://files.pythonhosted.org/packages/..."
@@ -209,6 +221,12 @@
       "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a video file answered HTTP 206 to a range request"
     },
     {
+      "host": "www.pexels.com",
+      "usedFor": "Pexels: the page of each photo and video, and its licence page, which a Lista de arquivo records as the asset page.",
+      "evidence": "verified",
+      "observedIn": "request: the page hosts of the media sources, probed with curl and a descriptive User-Agent on 2026-12-14: a photo page and the licence page answered HTTP 403 to the script (automated access is blocked), so the Criadora opens them in her own browser"
+    },
+    {
       "host": "commons.wikimedia.org",
       "usedFor": "Wikimedia Commons: its API, which returns each file's licence and credit data.",
       "evidence": "verified",
@@ -245,6 +263,12 @@
       "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: a file answered HTTP 206 to a range request"
     },
     {
+      "host": "images.nasa.gov",
+      "usedFor": "NASA Image and Video Library: the page of each image and video, which a Lista de arquivo records as the asset page.",
+      "evidence": "verified",
+      "observedIn": "request: the page hosts of the media sources, probed with curl and a descriptive User-Agent on 2026-12-14: an image page answered HTTP 200"
+    },
+    {
       "host": "api.si.edu",
       "usedFor": "Smithsonian Open Access: its search API.",
       "evidence": "verified",
@@ -257,6 +281,12 @@
       "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image answered HTTP 200"
     },
     {
+      "host": "*.si.edu",
+      "usedFor": "Smithsonian Open Access: the page of each object, which sits on the site of the museum that holds it (one host per museum), and the museum sites themselves.",
+      "evidence": "verified",
+      "observedIn": "request: the page hosts of the media sources, probed with curl and a descriptive User-Agent on 2026-12-14: airandspace.si.edu answered HTTP 200; www.si.edu, collections.si.edu, npg.si.edu, americanindian.si.edu and siris-libraries.si.edu answered HTTP 403 to the script and library.si.edu gave no answer within 20 seconds, so the Criadora opens a page in her own browser"
+    },
+    {
       "host": "collectionapi.metmuseum.org",
       "usedFor": "The Met Open Access: its collection API.",
       "evidence": "verified",
@@ -267,6 +297,12 @@
       "usedFor": "The Met Open Access: the images themselves.",
       "evidence": "verified",
       "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image answered HTTP 206 to a range request"
+    },
+    {
+      "host": "www.metmuseum.org",
+      "usedFor": "The Met Open Access: the page of each object, the objectURL its collection API gives.",
+      "evidence": "verified",
+      "observedIn": "request: the page hosts of the media sources, probed with curl and a descriptive User-Agent on 2026-12-14: an object page answered HTTP 429 to the script (rate limited), so the Criadora opens it in her own browser"
     },
     {
       "host": "www.naturalearthdata.com",

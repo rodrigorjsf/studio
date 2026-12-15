@@ -444,3 +444,33 @@ Updated concepts/approval-gate.md; evidence: docs/adr/0015-autonomia-alta-is-res
 
 ## [2026-12-14] ingest | Grilling record — channel strategy and Painel
 Added sources/grilling-channel-strategy-and-painel-2026-12-14.md; updated index.md, overview.md, concepts/canal-dark-production.md, concepts/approval-gate.md, entities/studio-personas.md; evidence: raw/grilling/2026-12-14-channel-strategy-and-painel.md, docs/adr/0016 to 0018.
+
+## [2026-12-14] update | the agy module is readiness plus run-one-task; the second opinion's specifics moved into the video review (spec #113, ticket #114)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/antigravity.mjs, plugin/estudio/mcp/video-review.mjs, tests/agy-task.test.mjs, tests/mcp-review-video.test.mjs.
+
+## [2026-12-14] update | the licence module decides whether an entry can be recorded: allowed licences and every URL inside its source (spec #113, ticket #115)
+Updated concepts/plugin-architecture.md, concepts/licence-ledger.md, overview.md; evidence: plugin/estudio/scripts/lib/licencas.mjs, plugin/estudio/fontes-de-midia.json, plugin/estudio/skills/novo-video/SKILL.md, scripts/check-plugin.mjs, tests/licencas.test.mjs, tests/plugin-structure.test.mjs.
+
+## [2026-12-14] update | the Pesquisador de arquivo persona and the start and poll tools of the archive search (spec #113, ticket #116)
+Updated concepts/plugin-architecture.md, entities/studio-personas.md, overview.md; evidence: plugin/estudio/agents/pesquisador-de-arquivo.md, plugin/estudio/mcp/archive-search.mjs, plugin/estudio/mcp/tools.mjs, plugin/estudio/mcp/antigravity.mjs, plugin/estudio/mcp/server.mjs, scripts/check-plugin.mjs, README.md, docs/developer-guide.md, tests/mcp-archive-search.test.mjs, tests/plugin-structure.test.mjs.
+
+## [2026-12-14] update | concluding an archive search checks the Lista de arquivo and moves its files into the Vídeo (spec #113, ticket #117)
+Updated concepts/plugin-architecture.md, entities/studio-personas.md, overview.md; evidence: plugin/estudio/mcp/archive-conclusion.mjs, plugin/estudio/mcp/archive-lista-check.mjs, plugin/estudio/mcp/archive-search.mjs, plugin/estudio/mcp/tools.mjs, plugin/estudio/mcp/keyless-program.mjs, plugin/estudio/mcp/review-copy.mjs, README.md, tests/mcp-archive-conclusion.test.mjs, tests/mcp-server.test.mjs, tests/support/fake-review.mjs, tests/support/archive-search.mjs.
+
+## [2026-12-14] update | one command receives a Lista de arquivo into the Registro de licenças and the Plano (spec #113, ticket #118)
+Updated concepts/plugin-architecture.md, concepts/licence-ledger.md, overview.md; evidence: plugin/estudio/scripts/lib/lista-de-arquivo.mjs, plugin/estudio/scripts/lib/lista.mjs, plugin/estudio/scripts/lib/licencas.mjs, plugin/estudio/scripts/lib/plano.mjs, plugin/estudio/scripts/estudio.mjs, plugin/estudio/agents/pesquisador-de-arquivo.md, plugin/estudio/mcp/archive-search.mjs, docs/developer-guide.md, tests/receber-lista.test.mjs, tests/mcp-archive-search.test.mjs.
+
+## [2026-12-14] update | the edicao Construção step runs archive shots on the Pesquisador de arquivo (spec #113, ticket #119)
+Updated concepts/plugin-architecture.md, concepts/canal-dark-production.md, entities/studio-personas.md, overview.md; evidence: plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/skills/novo-video/SKILL.md, plugin/estudio/agents/pesquisador-de-arquivo.md, docs/adr/0014-archive-search-runs-on-agy-without-a-time-limit.md, README.md, tests/edicao-arquivo.test.mjs.
+
+## [2026-12-14] update | the catalogue holds the page hosts of NASA, Pexels, The Met and the Smithsonian (spec #113, ticket #172)
+Updated concepts/plugin-architecture.md, concepts/licence-ledger.md, overview.md; evidence: plugin/estudio/fontes-de-midia.json, plugin/estudio/hosts.json, tests/licencas.test.mjs, tests/plugin-structure.test.mjs, docs/developer-guide.md.
+
+## [2026-12-14] update | the archive search tells her before it waits, recovers a failed or refused range and takes a licence only from the asset's own page (spec #113, final review)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/archive-search.mjs, plugin/estudio/mcp/archive-conclusion.mjs, plugin/estudio/mcp/tools.mjs, plugin/estudio/agents/pesquisador-de-arquivo.md, plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/scripts/lib/lista-de-arquivo.mjs, plugin/estudio/scripts/lib/licencas.mjs, tests/mcp-archive-search.test.mjs, tests/mcp-archive-conclusion.test.mjs, tests/receber-lista.test.mjs, tests/licencas.test.mjs.
+
+## [2026-12-14] update | she is told of an archive search as it starts, a failed correction keeps its files and a `nenhum` needs every source tried (spec #113, final review round 2)
+Updated concepts/plugin-architecture.md, entities/studio-personas.md, overview.md (the last two also take in what the previous entry changed: `refusedRunId`, `afterAgyFailed`, `listaFile` and the licence read on the asset's own page); evidence: plugin/estudio/hooks/hooks.json, plugin/estudio/hooks/archive-search-told.mjs, plugin/estudio/mcp/archive-search.mjs, plugin/estudio/mcp/archive-conclusion.mjs, plugin/estudio/mcp/archive-lista-check.mjs, plugin/estudio/agents/pesquisador-de-arquivo.md, plugin/estudio/skills/edicao/SKILL.md, docs/developer-guide.md, tests/archive-search-told.test.mjs, tests/mcp-archive-conclusion.test.mjs.
+
+## [2026-12-14] update | each archive shot carries its source order, a `nenhum` searched out of it is refused, and the hook waits for an accepted conclude of the same run (spec #113, final review round 3)
+Updated concepts/plugin-architecture.md, entities/studio-personas.md; evidence: plugin/estudio/scripts/lib/licencas.mjs (`searchOrder`), plugin/estudio/mcp/archive-search.mjs, plugin/estudio/mcp/archive-lista-check.mjs, plugin/estudio/agents/pesquisador-de-arquivo.md, plugin/estudio/hooks/hooks.json, plugin/estudio/hooks/archive-search-told.mjs, tests/mcp-archive-search.test.mjs, tests/mcp-archive-conclusion.test.mjs, tests/archive-search-told.test.mjs.

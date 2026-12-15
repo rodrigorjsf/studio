@@ -19,12 +19,24 @@ export const AGY_MODEL = 'gemini-4-neon-high';
 export const withoutAgy = () => ({ PATH: agyFolder() });
 
 export function standInAgy({
-  signedIn = true, model = AGY_MODEL, review = 'answers', opinion = { verdict: 'approved', summary: 'agy watched it and found nothing wrong.', findings: [] },
+  signedIn = true,
+  model = AGY_MODEL,
+  review = 'answers',
+  opinion = { verdict: 'approved', summary: 'agy watched it and found nothing wrong.', findings: [] },
+  deniedActions = [],
+  delayMs = 0,
+  writes = {},
+  copies = {},
+  holdUntilReleased = false,
 } = {}) {
   const folder = agyFolder();
   const log = path.join(folder, 'calls.jsonl');
+  const releaseFile = path.join(folder, 'released');
+  const failFile = path.join(folder, 'failing');
   const program = path.join(folder, 'agy');
-  const behaviour = { signedIn, model, review, opinion, log };
+  const behaviour = {
+    signedIn, model, review, opinion, deniedActions, delayMs, writes, copies, holdUntilReleased, log, releaseFile, failFile, root: folder,
+  };
   fs.writeFileSync(program, `#!${process.execPath}
 const fs = require('node:fs');
 const path = require('node:path');
@@ -33,7 +45,7 @@ const args = process.argv.slice(2);
 const folder = process.cwd();
 const files = fs.readdirSync(folder);
 const video = files.includes('video.mp4') ? fs.readFileSync(path.join(folder, 'video.mp4')).toString('base64') : null;
-fs.appendFileSync(behaviour.log, JSON.stringify({ args, folder, files, video, keys: Object.keys(process.env) }) + '\\n');
+fs.appendFileSync(behaviour.log, JSON.stringify({ args, folder, files, video, pid: process.pid, keys: Object.keys(process.env) }) + '\\n');
 if (!behaviour.signedIn) {
   console.log('Error: Please sign in to view available models. Launch the CLI without arguments to sign in.');
   process.exit(1);
@@ -44,19 +56,42 @@ if (args[0] === 'models') {
   console.log('claude-opus-5-5-high\\tClaude Opus 5.5 (High)');
   process.exit(0);
 }
+for (const [name, content] of Object.entries(behaviour.writes)) fs.writeFileSync(path.join(folder, name), content);
+for (const [name, source] of Object.entries(behaviour.copies)) fs.copyFileSync(source, path.join(folder, name));
+const answerWhenReleased = (answer) => {
+  const waiting = setInterval(() => {
+    if (!fs.existsSync(behaviour.root)) process.exit(1);
+    if (fs.existsSync(behaviour.releaseFile)) {
+      clearInterval(waiting);
+      answer();
+    }
+  }, 20);
+};
+const answerLater = (body) => setTimeout(() => {
+  const answer = () => console.log(JSON.stringify({ ...body, denied_actions: behaviour.deniedActions }));
+  if (behaviour.holdUntilReleased) answerWhenReleased(answer);
+  else answer();
+}, behaviour.delayMs);
 if (behaviour.review === 'hangs') setInterval(() => {}, 1000);
-else if (behaviour.review === 'fails') {
+else if (behaviour.review === 'fails' || fs.existsSync(behaviour.failFile)) {
   console.error('quota exhausted for this plan');
   process.exit(3);
 } else if (behaviour.review === 'unreadable') {
-  console.log(JSON.stringify({ status: 'SUCCESS', response: 'Looks fine.', structured_output: { verdict: 'maybe' } }));
+  answerLater({ status: 'SUCCESS', response: 'Looks fine.', structured_output: { verdict: 'maybe' } });
+} else if (behaviour.review === 'no-output') {
+  answerLater({ status: 'SUCCESS', response: 'Looks fine.' });
 } else {
-  console.log(JSON.stringify({ status: 'SUCCESS', response: JSON.stringify(behaviour.opinion), structured_output: behaviour.opinion }));
+  answerLater({ status: 'SUCCESS', response: JSON.stringify(behaviour.opinion), structured_output: behaviour.opinion });
 }
 `);
   fs.chmodSync(program, 0o755);
   const calls = () => readLogLines(log);
-  return { environment: { PATH: folder }, calls };
+  const tasks = () => calls().filter((call) => call.args[0] === '-p');
+  const release = () => fs.writeFileSync(releaseFile, '');
+  const failFromNowOn = () => fs.writeFileSync(failFile, '');
+  return {
+    environment: { PATH: folder }, calls, tasks, release, failFromNowOn,
+  };
 }
 
 export const REVIEW_MODEL = 'gemini-3.8-flash';
