@@ -144,7 +144,7 @@ The 5,200 MB of one render slot is the memory line of ADR 0019 for a version ren
 | `rspack` | 1,913 MB |
 | `narrado-movimento` | 1,875 MB |
 
-The largest, `narrado-composicao`, is above one slot; the two largest together, about 9.4 GB, stay below the 10.4 GB of the two slots, which the scheduler opens only when that much memory is free. These peaks come from one computer; a run on the target profile (four tabs) is the measurement that can say whether the line has to move.
+The largest, `narrado-composicao`, is above one slot; the two largest together, about 9.4 GB, stay below the 10.4 GB of the two slots, which the scheduler opens only when that much memory is free. These peaks come from one computer; a run on the target profile (four tabs) is the measurement that can say whether the line has to move, and whether the gate reaches its 12 minutes there (#206).
 
 The limit on the render class is sized because the class is most of the gate: in the [baseline](#baselines) the render files add up to 1,234 s of its 3,073 s, so with one render at a time no schedule finishes before 20.5 minutes there. The scheduler run over the baseline's per-file seconds (a simulation that ignores the slowdown of files that share a computer, not a measurement) ends in 10.4 minutes with two renders at a time and 20.4 with one. `tests/test-each.test.mjs` covers the scheduler with stand-in test files (`tests/support/test-each-stand-in.mjs`): parallel light files, the limit of each class, the longest file first, the kept times, the same verdict as a serial run and one process per file.
 
