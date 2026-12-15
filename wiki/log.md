@@ -492,3 +492,6 @@ Updated overview.md; evidence: scripts/journey-timing.mjs, scripts/journey/, tes
 
 ## [2026-12-15] update | resource classes declared by the test files that reach a real tool, and a done-gate step that refuses a file without one (spec #120, ticket #125)
 Updated concepts/plugin-architecture.md, overview.md; evidence: scripts/check-test-classes.mjs, tests/test-classes.test.mjs, scripts/check.mjs, scripts/test-env.mjs, tests/test-env.test.mjs, docs/developer-guide.md.
+
+## [2026-12-15] update | the done-gate's test runner schedules files in parallel under per-class limits, longest first, one process per file (spec #120, ticket #126)
+Updated concepts/plugin-architecture.md, overview.md; evidence: scripts/test-each.mjs, scripts/lib/test-schedule.mjs, scripts/lib/test-timings.mjs, scripts/test-env.mjs, scripts/check.mjs, tests/test-each.test.mjs, tests/check.test.mjs, docs/developer-guide.md, docs/agents/run-spec.md.

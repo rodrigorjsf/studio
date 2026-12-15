@@ -2,8 +2,6 @@
 // The one done-gate: the test suite, the typecheck, the plugin structure check and the wiki/raw
 // integrity check, in that order. Runs every step even after a failure, prints one line per step
 // and exits 1 when any step failed. Plain `node`, so it works where `npm` does not.
-// The tests run through the shared test environment (scripts/test-env.mjs). When it is prepared the
-// real-tool tests run too, one file at a time: parallel real renders exhaust a small machine's memory.
 // Usage: node scripts/check.mjs [--print-steps]
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
@@ -34,13 +32,16 @@ if (process.argv.includes('--print-steps')) {
   process.exit(0);
 }
 
+const showsItsOwnProgress = (name) => name === 'tests' && prepared;
+
 let failed = 0;
 for (const [name, [cmd, ...args]] of steps) {
-  const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  const live = showsItsOwnProgress(name);
+  const r = spawnSync(cmd, args, { cwd: root, ...(live ? { stdio: 'inherit' } : { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }) });
   const ok = r.status === 0;
   if (!ok) {
     failed += 1;
-    process.stderr.write(`\n--- ${name} output ---\n${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? String(r.error) : ''}\n`);
+    if (!live) process.stderr.write(`\n--- ${name} output ---\n${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? String(r.error) : ''}\n`);
   }
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`);
 }

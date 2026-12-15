@@ -52,8 +52,8 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 
 | What | Command |
 |---|---|
-| **Done-gate** (everything below that CI runs on every PR) | `node scripts/check.mjs` (`npm run check`): tests, typecheck, split layouts, plugin structure, test classes, wiki and raw integrity. Its tests run through the [test environment](#test-environment): one file per process with `scripts/test-each.mjs` when it is prepared (the real-tool tests run), in parallel when it is not (they skip, and the gate says so); `--print-steps` shows the plan. With a prepared test environment it takes about 31 minutes on the maintainer's machine (2026-12-04), nearly all of it the tests, and prints nothing until it ends: give it a time limit of an hour or run it in the background. A change confined to `raw/` and `wiki/` needs only `node scripts/check-wiki.mjs .` locally |
-| Full test suite | `node scripts/test-each.mjs`: each `tests/**/*.test.mjs` file in a `node --test` process of its own, through the [test environment](#test-environment), with a line per file, one `skipped <n>: <reason>` line under it for each reason its tests skipped, and a total of tests, pass, fail and skipped; it exits non-zero when any file fails or its process dies before reporting. `node scripts/test-each.mjs tests/a.test.mjs tests/b.test.mjs` runs only those files. One process for the whole suite (`node scripts/test-env.mjs run -- node --test --test-concurrency=1 "tests/**/*.test.mjs"`) holds every file's memory until the end and can be killed by a low-memory reaper; `npm test` runs it in parallel, where the render tests can time out on a small machine |
+| **Done-gate** (everything below that CI runs on every PR) | `node scripts/check.mjs` (`npm run check`): tests, typecheck, split layouts, plugin structure, test classes, wiki and raw integrity. Its tests run through the [test environment](#test-environment): with `scripts/test-each.mjs` when it is prepared (the real-tool tests run, each file in one process of its own, scheduled in parallel as described in [The scheduler of test-each](#the-scheduler-of-test-each), and the gate shows each file's line as that file finishes), in one parallel `node --test` run when it is not (they skip, and the gate says so); `--print-steps` shows the plan. Run one after the other with a prepared test environment, the tests took about 31 minutes on the maintainer's machine (2026-12-04) and 51 minutes in his WSL slice (the [baseline](#baselines)), nearly all of the gate; the scheduler's goal is under 12 minutes on the target profile, and `node scripts/bench.mjs gate` records a run to prove it. Give the gate a time limit of an hour or run it in the background. A change confined to `raw/` and `wiki/` needs only `node scripts/check-wiki.mjs .` locally |
+| Full test suite | `node scripts/test-each.mjs`: each `tests/**/*.test.mjs` file in one Node process of its own, through the [test environment](#test-environment) resolved once for the run, scheduled as described in [The scheduler of test-each](#the-scheduler-of-test-each), with a line per file printed when that file finishes, one `skipped <n>: <reason>` line under it for each reason its tests skipped, and a total of tests, pass, fail and skipped; it exits non-zero when any file fails or its process dies before reporting. `node scripts/test-each.mjs tests/a.test.mjs tests/b.test.mjs` runs only those files, and `--serial` runs one file at a time, with the same verdict (use it to time a file without the others competing, or to repeat a failure that showed only in a parallel run). One process for the whole suite (`node scripts/test-env.mjs run -- node --test --test-concurrency=1 "tests/**/*.test.mjs"`) holds every file's memory until the end and can be killed by a low-memory reaper; `npm test` runs it in parallel, where the render tests can time out on a small machine |
 | Typecheck (TypeScript + split-layout guard) | `tsc --noEmit -p tsconfig.json && node scripts/check-split-layouts.mjs` (`npm run typecheck`); the split rule lives in the template's own guard, `plugin/estudio/template/scripts/guard.mjs`, which every Estúdio's `npm run typecheck` also runs (plus the brand-value check on `src/videos/`) |
 | Plugin structure check | `node scripts/check-plugin.mjs .` |
 | Resource classes of the test files (see [Resource classes](#resource-classes-of-the-test-files)) | `node scripts/check-test-classes.mjs` |
@@ -100,8 +100,9 @@ The shared folder is `$XDG_CACHE_HOME/estudio/test-dados` (default `~/.cache/est
 stand-in installer.
 
 The Check commands of the `/run-spec` kit (`typecheck:`, `lint:`, `test:` and `max-parallel:`) are
-declared in [docs/agents/run-spec.md](agents/run-spec.md); its `test:` command runs the suite serially
-through this script, and `node scripts/test-each.mjs` is the per-file form of it.
+declared in [docs/agents/run-spec.md](agents/run-spec.md); its `test:` command is `node scripts/test-each.mjs`.
+One run of it already fills the computer's processors and a share of its memory, so `max-parallel:` stays 1: a second
+ticket's run would size itself for the whole computer and compete with the first for it.
 
 ### Resource classes of the test files
 
@@ -121,6 +122,31 @@ export const resourceClasses = ['fala-gpu', 'fala-cpu'];
 The list holds every class the file may hold, in any order: a test that has the speech model hear the free voice declares `voz` and both speech classes, because the model runs on the card when there is one and on the processor otherwise. A file that only uses ffmpeg, a Python that runs a stand-in of the speech model, or a stand-in of Remotion is light and declares nothing.
 
 `node scripts/check-test-classes.mjs` (a step of the done-gate, covered by `tests/test-classes.test.mjs`) prints `{ok, errors}` and exits 1, naming each file that reaches a real tool without declaring a class that belongs to it, declares a class its tool does not use, or declares a name that is not in the table. It finds the tools by the markers of the table, read in code only: a gate named inside a quoted string or a comment does not count. A new gate for a real tool adds its marker to `REAL_TOOLS` in the script, and `declaredResourceClasses` in the same file is what the scheduler reads.
+
+### The scheduler of test-each
+
+`scripts/test-each.mjs` (the scheduling in `scripts/lib/test-schedule.mjs`, the kept times in `scripts/lib/test-timings.mjs`) resolves the test environment once, hands it to every file, and runs each file as one Node process of its own, a direct child of the runner (`node --test-reporter=tap <file>`: no `test-env` process and no `node --test` process in between). It sizes its budget from the computer when it starts, with the module that sizes the render ([ADR 0019](adr/0019-hardware-profiles-and-sizes-read-at-run-time.md)):
+
+- **Light files**, the ones that declare no class, run in parallel: at most the physical cores minus one at a time, and at least one (half the logical processors when the physical cores cannot be read).
+- **Heavy files** hold every class they declare for their whole run and take no light slot, so they run beside the light files. `fala-gpu`, `fala-cpu` and `voz` are one file at a time each; `render` is as many files as the smaller of the free RAM divided by 5,200 MB (a version render at four tabs, ADR 0019) and the physical cores divided by 4, never below one. A computer with 8 cores and 10.4 GB free or more renders two files at once; the floor profile and the 8 GB WSL slice render one.
+- **Order** is longest first, from the seconds each passing file took the last time, kept in `tmp/test-each-timings.json` (gitignored; `ESTUDIO_TEST_TIMINGS` moves it). A file with no kept time starts first, since it may be the longest, and a file that failed keeps no time. The seconds of a parallel run include the wait for a busy processor: time a file with `--serial`.
+- `ESTUDIO_PHYSICAL_CORES` and `ESTUDIO_FREE_RAM_MB` state the computer, as they do for the render's concurrency, and win over what is measured: `ESTUDIO_FREE_RAM_MB=0` gives one render file at a time on any computer.
+- A line is printed when its file finishes, and `scripts/check.mjs` passes that output through while the tests run instead of keeping it until the step ends. Stopping the run (Ctrl-C, `SIGTERM`) stops the files still running.
+
+The 5,200 MB of one render slot is the memory line of ADR 0019 for a version render at four tabs. The render files themselves, each run alone in the 7.9 GB WSL slice (three tabs; the peak is the sum of the resident sizes of the file's process tree sampled every 250 ms, an upper bound where processes share pages, measured 2026-12-15), peaked at:
+
+| Render file | Peak of its process tree |
+|---|---|
+| `narrado-composicao` | 6,136 MB |
+| `render-narrado` | 3,318 MB |
+| `edicao` | 2,441 MB |
+| `fotos-de-render` | 1,972 MB |
+| `rspack` | 1,913 MB |
+| `narrado-movimento` | 1,875 MB |
+
+The largest, `narrado-composicao`, is above one slot; the two largest together, about 9.4 GB, stay below the 10.4 GB of the two slots, which the scheduler opens only when that much memory is free. These peaks come from one computer; a run on the target profile (four tabs) is the measurement that can say whether the line has to move.
+
+The limit on the render class is sized because the class is most of the gate: in the [baseline](#baselines) the render files add up to 1,234 s of its 3,073 s, so with one render at a time no schedule finishes before 20.5 minutes there. The scheduler run over the baseline's per-file seconds (a simulation that ignores the slowdown of files that share a computer, not a measurement) ends in 10.4 minutes with two renders at a time and 20.4 with one. `tests/test-each.test.mjs` covers the scheduler with stand-in test files (`tests/support/test-each-stand-in.mjs`): parallel light files, the limit of each class, the longest file first, the kept times, the same verdict as a serial run and one process per file.
 
 ## Benchmark
 

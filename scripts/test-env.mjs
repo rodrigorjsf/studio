@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const PREPARACAO_STEPS = ['node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'vosk', 'voz'];
 const LINKED_NODE_MODULES = ['node_modules', path.join('plugin', 'estudio', 'template', 'node_modules')];
@@ -10,17 +11,17 @@ const PREPARED_MARK = '.preparado';
 const PROVISIONED_PYTHON = path.join('runtime', 'python', process.platform === 'win32' ? path.join('Scripts', 'python.exe') : path.join('bin', 'python'));
 const USAGE = 'usage: node scripts/test-env.mjs run -- <command> [args...] | prepare | folder';
 
-function gitPath(...args) {
-  const r = spawnSync('git', ['rev-parse', '--path-format=absolute', ...args], { encoding: 'utf8' });
+function gitPath(cwd, ...args) {
+  const r = spawnSync('git', ['rev-parse', '--path-format=absolute', ...args], { cwd, encoding: 'utf8' });
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
 function checkoutRoot() {
-  return gitPath('--show-toplevel') ?? process.cwd();
+  return gitPath(process.cwd(), '--show-toplevel') ?? process.cwd();
 }
 
 function linkMainNodeModules(checkout) {
-  const commonDir = gitPath('--git-common-dir');
+  const commonDir = gitPath(checkout, '--git-common-dir');
   if (!commonDir || path.basename(commonDir) !== '.git') return;
   const main = path.dirname(commonDir);
   if (fs.realpathSync(main) === fs.realpathSync(checkout)) return;
@@ -63,13 +64,9 @@ function prepare(checkout, folder) {
   return 0;
 }
 
-function run(checkout, folder, command) {
-  if (command.length === 0) {
-    console.error(USAGE);
-    return 2;
-  }
+export function testEnvironment(checkout, baseEnv = process.env, folder = sharedFolder()) {
   linkMainNodeModules(checkout);
-  const env = { ...process.env };
+  const env = { ...baseEnv };
   if (isPrepared(folder)) {
     env.ESTUDIO_DADOS = folder;
     env.ESTUDIO_MODELOS = path.join(folder, 'modelos');
@@ -78,6 +75,15 @@ function run(checkout, folder, command) {
   } else {
     console.error(`test-env: ${folder} is not prepared, so the real-tool tests will skip; prepare it with: ${prepareCommand(folder)}`);
   }
+  return env;
+}
+
+function run(checkout, folder, command) {
+  if (command.length === 0) {
+    console.error(USAGE);
+    return 2;
+  }
+  const env = testEnvironment(checkout, process.env, folder);
   const r = spawnSync(command[0], command.slice(1), { stdio: 'inherit', env });
   if (r.error) {
     console.error(`test-env: ${r.error.message}`);
@@ -99,4 +105,6 @@ function main([subcommand, ...rest]) {
   return 2;
 }
 
-process.exit(main(process.argv.slice(2)));
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exit(main(process.argv.slice(2)));
+}
