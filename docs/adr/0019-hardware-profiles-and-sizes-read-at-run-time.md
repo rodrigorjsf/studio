@@ -46,5 +46,5 @@ Costs and what is open:
 
 - The constants come from one computer and the two compositions of its benchmark. They are the maintainer's to revisit with `scripts/bench.mjs` whenever a profile is measured; the sweep that produced them is `render-da-versao` and `narrado-partes` at different `--concurrency` values.
 - The size is read when `comandos-de-render` answers, not when the render starts. The render driver of spec #120 reads it again when a batch starts.
-- A computer without hyperthreading, such as an Apple Silicon Mac (8 logical processors are 8 cores), gets a quarter of its cores. The `macos-15` run is the first measurement that can say whether that is too few.
+- A computer without hyperthreading, such as an Apple Silicon Mac (8 logical processors are 8 cores), gets a quarter of its cores. The `macos-15` run is the first measurement that can say whether that is too few. The sweeps on the target profile's own host, on a computer without hyperthreading and above 16 threads are issue #202.
 - The free VRAM and the physical cores are measured and have no reader yet: the batched speech model (spec #120, ticket #135) sizes its batch from the first, and the free voice (ticket #137) sets its threads from the second.
