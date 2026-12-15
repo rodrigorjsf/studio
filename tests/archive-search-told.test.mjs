@@ -101,8 +101,18 @@ test('several starts are told in one message, the messages after it are free, an
   assert.equal(restingAfter([...together, told, ...started(onClaude)], 'Ainda procurando.').decision, 'block');
 });
 
+let concludes = 0;
+function concluded(input, answer) {
+  concludes += 1;
+  const id = `conclude-${concludes}`;
+  return [called(CONCLUDE, id, input), { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: JSON.stringify(answer) }] } }];
+}
+const ACCEPTED = { ok: true };
+const REFUSED = { ok: false, reason: 'lista-refused' };
+
 test('once a search is concluded, or with none started or no transcript to read, the Diretor rests freely', () => {
-  assert.equal(restingAfter([...started(onClaude), called(CONCLUDE, 'conclude')], 'Terminei.'), null);
+  assert.equal(restingAfter([...started(onClaude), ...concluded({ workFolder: onClaude.folder }, ACCEPTED)], 'Terminei.'), null);
+  assert.equal(restingAfter([...started(onAgy), ...concluded({ runId: onAgy.runId }, ACCEPTED)], 'Terminei.'), null);
   assert.equal(restingAfter([], 'Oi!'), null);
   assert.equal(answerOfHook({ hook_event_name: 'Stop', transcript_path: path.join(dataFolder, 'nowhere.jsonl') }), null);
 });
@@ -116,3 +126,33 @@ test('the Pesquisador de arquivo always runs in the background, so the turn ends
   assert.equal(spawning({ ...input, run_in_background: true }), null);
   assert.equal(spawning({ ...input, subagent_type: 'estudio:artista-generativo' }), null);
 });
+
+test('only an accepted conclude of the same run or folder ends what she must be told of a start', () => {
+  const otherRange = { ...onAgy, runId: 'another-run' };
+
+  assert.equal(restingAfter([...started(onAgy), ...concluded({ runId: otherRange.runId }, ACCEPTED)], 'Pronto.').decision, 'block');
+  assert.equal(restingAfter([...started(onClaude), ...concluded({ workFolder: '/tmp/estudio-arquivo-other' }, ACCEPTED)], 'Pronto.').decision, 'block');
+  assert.equal(restingAfter([...started(onAgy), ...concluded({ runId: onAgy.runId }, REFUSED)], 'Pronto.').decision, 'block');
+  assert.equal(restingAfter([...started(onAgy), ...started(otherRange), ...concluded({ runId: onAgy.runId }, ACCEPTED)], 'Pronto.').decision, 'block');
+});
+
+for (const [label, answer, follow] of [['as a Claude agent', onClaude, /run_in_background/], ['on agy', onAgy, /wait/]]) {
+  test(`the refusal ${label} asks to start what follows the search before the message, and never claims it already runs`, () => {
+    const { reason } = restingAfter(started(answer), 'Pronto.');
+
+    assert.match(reason, follow);
+    assert.doesNotMatch(reason, /is running|Call no tool/);
+  });
+}
+
+for (const [label, text, missing, present] of [
+  ['numbers in words above ten', 'doze cenas, em duas buscas, no Antigravity: não gasta dólares', /number of shots, in digits/, /number of runs|who searches/],
+  ['a cost in other words', '12 cenas, em 2 buscas, no Antigravity: não custa nada', /who searches and what it spends/, /number of shots|number of runs/],
+]) {
+  test(`the refusal names the fact it did not find and the form it accepts: ${label}`, () => {
+    const [, lacking] = restingAfter(started(onAgy), text).reason.match(/lacks ([^.]*)\./);
+
+    assert.match(lacking, missing);
+    assert.doesNotMatch(lacking, present);
+  });
+}
