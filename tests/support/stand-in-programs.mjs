@@ -15,10 +15,10 @@ export function tempRoot() {
 
 const BASIC_UTILITIES = ['sh', 'uname', 'sed', 'dirname', 'cat', 'mkdir', 'rm', 'mv', 'chmod', 'ls', 'tar', 'tr', 'head', 'sha256sum', 'shasum', 'sleep'];
 
-export function sandboxBin(root, more = []) {
+export function sandboxBin(root, extraUtilities = []) {
   const bin = path.join(root, 'bin');
   fs.mkdirSync(bin);
-  for (const name of [...BASIC_UTILITIES, ...more]) {
+  for (const name of [...BASIC_UTILITIES, ...extraUtilities]) {
     const real = spawnSync('/bin/sh', ['-c', `command -v ${name}`], { encoding: 'utf8' }).stdout.trim();
     if (real) fs.symlinkSync(real, path.join(bin, name));
   }

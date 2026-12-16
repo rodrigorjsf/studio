@@ -111,10 +111,11 @@ function SpeechGpuState {
   SpeechGpuOf (ProbePython)
 }
 
-function FindVosk {
-  $probe = ProbePython
-  if ($probe.Report -and $probe.Report.vosk -eq $true) { $probe.Program }
+function VoskOf($Probe) {
+  if ($Probe.Report -and $Probe.Report.vosk -eq $true) { $Probe.Program }
 }
+
+function FindVosk { VoskOf (ProbePython) }
 
 $TemplatePackage = Join-Path $PSScriptRoot '..\..\template\package.json'
 $PinnedPackages = @('remotion', '@remotion/cli', 'typescript')

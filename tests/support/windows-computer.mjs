@@ -2,12 +2,12 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { tempRoots } from './stand-in-programs.mjs';
-import { cacheOf, estudioFolder, filesOf, pluginRoot, writeFiles } from './computer.mjs';
+import { cacheOf, estudioFolder, fakeFasterWhisper, filesOf, pluginRoot, writeFiles } from './computer.mjs';
 
 export const hasWindows = spawnSync('powershell.exe', ['-NoProfile', '-Command', 'exit 0']).status === 0;
 
 export const windows = (linuxPath) => spawnSync('wslpath', ['-w', linuxPath], { encoding: 'utf8' }).stdout.trim();
-const linux = (windowsPath) => spawnSync('wslpath', ['-u', windowsPath], { encoding: 'utf8' }).stdout.trim();
+export const linux = (windowsPath) => spawnSync('wslpath', ['-u', windowsPath], { encoding: 'utf8' }).stdout.trim();
 const systemProgram = (name) => linux(spawnSync('powershell.exe', ['-NoProfile', '-Command', `"$env:SystemRoot\\System32\\${name}"`], { encoding: 'utf8' }).stdout.trim());
 
 export const powershell = (args, env = '') => spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `${env} & powershell -NoProfile -ExecutionPolicy Bypass ${args}; exit $LASTEXITCODE`], { encoding: 'utf8' });
@@ -22,7 +22,7 @@ export function pluginMirror(root) {
   return mirror;
 }
 
-export function standInPython(program, mirror, packageFiles = [], report = {}) {
+export function windowsPythonStandIn(program, mirror, packageFiles = [], report = {}) {
   fs.mkdirSync(path.dirname(program), { recursive: true });
   if (!fs.existsSync(program)) fs.copyFileSync(systemProgram('more.com'), program);
   fs.writeFileSync(path.join(mirror, 'scripts', 'verificar-python.py'), JSON.stringify({
@@ -57,21 +57,16 @@ export function windowsComputer() {
   fs.mkdirSync(path.dirname(programs.ytdlp), { recursive: true });
   fs.copyFileSync(systemProgram('where.exe'), programs.ytdlp);
 
-  const site = path.join(runtime, 'python', 'Lib', 'site-packages');
-  const packageFiles = [path.join(site, 'faster_whisper', '__init__.py'), path.join(site, 'faster_whisper-1.2.1.dist-info', 'METADATA')];
-  for (const file of packageFiles) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, 'package bytes\n');
-  }
-  const answer = (report) => standInPython(programs.python, mirror, packageFiles, report);
-  answer({});
+  const packageFiles = fakeFasterWhisper(path.join(runtime, 'python', 'Lib', 'site-packages'));
+  const setPythonReport = (report) => windowsPythonStandIn(programs.python, mirror, packageFiles, report);
+  setPythonReport({});
   writeFiles(path.join(data, 'modelos', 'large-v3-turbo'), filesOf('speech-model'));
   writeFiles(path.join(data, 'modelos', 'vosk-model-small-pt-0.3'), filesOf('local-listener'));
-  const estudio = estudioFolder(root);
+  const estudio = estudioFolder(root, { remotion: true });
 
   const script = (folder, name) => windows(path.join(folder, 'scripts', name));
   return {
-    root, data, estudio, programs, answer, mirror, cache: cacheOf(data),
+    root, data, estudio, programs, setPythonReport, mirror, cache: cacheOf(data),
     check: (folder = estudio) => JSON.parse(powershell(`-File '${script(mirror, 'verificar.ps1')}' -Json -DataDir '${windows(data)}' -Estudio '${windows(folder)}'`).stdout),
     hookLine: (folder = estudio) => powershell(`-File '${script(mirror, 'verificar.ps1')}' -DataDir '${windows(data)}' -Estudio '${windows(folder)}'`).stdout.trim(),
     install: (step, folder = estudio, env = '') => powershell(`-File '${script(mirror, 'instalar.ps1')}' -Step ${step} -DataDir '${windows(data)}' -Estudio '${windows(folder)}'`, env),

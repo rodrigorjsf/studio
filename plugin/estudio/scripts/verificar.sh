@@ -44,7 +44,7 @@ probe_python
 PYTHON=$PYTHON_FOUND
 YTDLP=$(locate_ytdlp)
 MODEL=$(model_state)
-if probed_python_has vosk; then VOSK=$PYTHON_FOUND; else VOSK=; fi
+VOSK=$(vosk_of_probed_python)
 VOSK_MODEL=$(vosk_model_state)
 REMOTION=$(pinned_packages_state "$ESTUDIO")
 if has_nvidia_gpu; then SPEECH_GPU=$(speech_gpu_of_probed_python); else SPEECH_GPU=none; fi

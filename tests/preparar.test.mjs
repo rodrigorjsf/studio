@@ -18,8 +18,10 @@ import { transcribeIndependently } from '../plugin/estudio/scripts/lib/referenci
 import { curlConfigRoutingEveryDownloadTo, opensslAvailable, selfSignedCertificate, serverThatDropsTheFirstDownload } from './support/dropping-server.mjs';
 import { assetOf } from './support/release-assets.mjs';
 import { asInstalled } from './support/mcp-session.mjs';
-
-import { pluginMirror, standInPython } from './support/windows-computer.mjs';
+import { estudioFolder, OLD_REMOTION, REMOTION_PIN, TYPESCRIPT_PIN } from './support/computer.mjs';
+import {
+  hasWindows, linux as wslPath, pluginMirror, windows as winPath, windowsPythonStandIn,
+} from './support/windows-computer.mjs';
 import { pythonMarker, pythonStandIn, pythonStandInScript, sandboxBin, stub, tempRoot, tempRoots } from './support/stand-in-programs.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -111,28 +113,7 @@ function withCurl(bin) {
   withProgram(bin, 'curl');
 }
 
-const TEMPLATE_PACKAGE = path.join(pluginRoot, 'template', 'package.json');
-const TEMPLATE_MANIFEST = JSON.parse(fs.readFileSync(TEMPLATE_PACKAGE, 'utf8'));
-const REMOTION_PIN = TEMPLATE_MANIFEST.dependencies.remotion;
-const TYPESCRIPT_PIN = TEMPLATE_MANIFEST.devDependencies.typescript;
-const OLD_REMOTION = '4.0.451';
 const OLD_TYPESCRIPT = '5.9.3';
-
-function installFakeDependencies(dir, versions) {
-  for (const [pkg, version] of Object.entries(versions)) {
-    const pkgDir = path.join(dir, 'node_modules', pkg);
-    fs.mkdirSync(pkgDir, { recursive: true });
-    fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name: pkg, version }, null, 2));
-  }
-}
-
-function estudioFolder(root, { remotion = false } = {}) {
-  const dir = path.join(root, 'Meu Estúdio de Vídeos');
-  fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(dir, 'estudio.json'), '{"schemaVersion": 1}\n');
-  if (remotion) installFakeDependencies(dir, { typescript: TYPESCRIPT_PIN, ...(remotion === true ? { remotion: REMOTION_PIN, '@remotion/cli': REMOTION_PIN } : remotion) });
-  return dir;
-}
 
 function listFiles(dir) {
   if (!fs.existsSync(dir)) return [];
@@ -1630,12 +1611,9 @@ test('a real install puts everything in the plugin data folder, the check then f
 
 // The Windows twins (instalar.ps1, verificar.ps1), driven through WSL interop with a
 // PATH reduced to Windows itself, so a Node already on the machine is not reused.
-const hasWindows = spawnSync('powershell.exe', ['-NoProfile', '-Command', 'exit 0']).status === 0;
 const windowsNetwork = !network.skip && hasWindows ? {} : { skip: 'needs ESTUDIO_TESTE_REDE=1 and powershell.exe (WSL)' };
 
 const windowsPowerShell = (command, timeout = 300_000) => spawnSync('powershell.exe', ['-NoProfile', '-Command', command], { encoding: 'utf8', timeout });
-const wslPath = (windowsPath) => spawnSync('wslpath', ['-u', windowsPath], { encoding: 'utf8' }).stdout.trim();
-const winPath = (linuxPath) => spawnSync('wslpath', ['-w', linuxPath], { encoding: 'utf8' }).stdout.trim();
 
 test('on Windows a real install fills the plugin data folder, the check finds nothing missing, and a re-run is a no-op', windowsNetwork, () => {
   const ps = (command) => windowsPowerShell(command, 1_800_000);
@@ -1800,7 +1778,7 @@ test('on Windows the vosk step fills the model folder, nested files included, fr
   const scripts = path.join(data, 'runtime', 'python', 'Scripts');
   fs.mkdirSync(scripts, { recursive: true });
   const mirror = pluginMirror(rootWsl);
-  standInPython(path.join(scripts, 'python.exe'), mirror);
+  windowsPythonStandIn(path.join(scripts, 'python.exe'), mirror);
   const script = (name) => winPath(path.join(mirror, 'scripts', name));
   const withManifest = `$env:ESTUDIO_MODEL_MANIFEST = '${winPath(manifestPath)}';`;
   const install = () => windowsPowerShell(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('instalar.ps1')}' -Step vosk -DataDir '${winPath(data)}'; exit $LASTEXITCODE`);

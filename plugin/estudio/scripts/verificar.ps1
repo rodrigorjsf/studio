@@ -33,7 +33,7 @@ $tools = [ordered]@{
   ytdlp = LocateYtdlp
 }
 $model = ModelState
-$vosk = if ($probe.Report -and $probe.Report.vosk -eq $true -and (VoskModelState) -eq 'ok') { 'ok' } else { 'missing' }
+$vosk = if ((VoskOf $probe) -and (VoskModelState) -eq 'ok') { 'ok' } else { 'missing' }
 $remotion = PinnedPackagesState $Estudio
 $speechGpu = if (HasNvidiaGpu) { SpeechGpuOf $probe } else { 'none' }
 $missing = New-Object System.Collections.Generic.List[string]

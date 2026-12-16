@@ -131,9 +131,13 @@ speech_gpu_state() {
   speech_gpu_of_probed_python
 }
 
+vosk_of_probed_python() {
+  if probed_python_has vosk; then echo "$PYTHON_FOUND"; fi
+}
+
 find_vosk() {
   probe_python
-  if probed_python_has vosk; then echo "$PYTHON_FOUND"; fi
+  vosk_of_probed_python
 }
 
 TEMPLATE_PACKAGE="$SCRIPT_DIR/../template/package.json"

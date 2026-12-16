@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { countingStub, sandboxBin, tempRoot } from './support/stand-in-programs.mjs';
 import {
-  changeFile, countOf, estudioFolder, olderVersions, pluginRoot, preparedComputer, verificar,
+  changeFile, countOf, estudioFolder, OLD_REMOTION, pluginRoot, preparedComputer, REMOTION_PIN, verificar,
 } from './support/computer.mjs';
 import { hasWindows, windows, windowsComputer } from './support/windows-computer.mjs';
 
@@ -89,7 +89,7 @@ test('the answer follows the Estúdio asked about, not the one asked about befor
   const machine = preparedComputer();
   const plain = path.join(machine.root, 'Pasta qualquer');
   fs.mkdirSync(plain);
-  const outdated = estudioFolder(tempRoot(), olderVersions());
+  const outdated = estudioFolder(tempRoot(), { remotion: { remotion: OLD_REMOTION, '@remotion/cli': REMOTION_PIN } });
 
   assert.equal(machine.check().remotion, 'ok');
   assert.equal(machine.check(plain).remotion, 'not-an-estudio');
@@ -241,7 +241,7 @@ test('on Windows a second check with nothing changed answers from the cache, and
   assert.deepEqual(first.missing, []);
   assert.equal(first.tools.python, windows(computer.programs.python));
 
-  computer.answer({ vosk: false });
+  computer.setPythonReport({ vosk: false });
   assert.deepEqual(computer.check(), first, 'the probe would now say Vosk is missing, so a probe did not run');
 
   fs.chmodSync(computer.programs.ffprobe, 0o666);
