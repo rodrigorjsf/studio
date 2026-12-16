@@ -335,7 +335,10 @@ export class Fixtures {
         duracao, cenas, assets, palavras, samples, sampleRate, recorded: false,
       });
       await this.recordLicences(prepared.dir, cenas);
-      return { ...prepared, projeto: construcao.PROJETO, videoName: construcao.VIDEO };
+      const { video: folder, ...rest } = prepared;
+      return {
+        ...rest, folder, projeto: construcao.PROJETO, videoName: construcao.VIDEO,
+      };
     });
   }
 
@@ -387,13 +390,13 @@ export class Fixtures {
   }
 
   async narradoFile(relative) {
-    const { video } = await this.narrado();
-    return path.join(video, ...relative.split('/'));
+    const { folder } = await this.narrado();
+    return path.join(folder, ...relative.split('/'));
   }
 
   async readyNarradoParts() {
-    const { video } = await this.narrado();
-    if (!fs.existsSync(path.join(video, 'construcao', 'audio.wav'))) await this.mixNarrado();
+    const { folder } = await this.narrado();
+    if (!fs.existsSync(path.join(folder, 'construcao', 'audio.wav'))) await this.mixNarrado();
     await this.planNarrado();
   }
 

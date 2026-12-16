@@ -95,10 +95,10 @@ async function gravadoRender(ctx) {
 async function narradoRender(ctx) {
   await ctx.fixtures.ensureNarradoJoined();
   const {
-    dir, video, projeto, videoName,
+    dir, folder, projeto, videoName,
   } = await ctx.fixtures.narrado();
   return {
-    dir, folder: video, projeto, video: videoName, relative: NARRADO_DESTINO,
+    dir, folder, projeto, video: videoName, relative: NARRADO_DESTINO,
   };
 }
 
@@ -179,9 +179,9 @@ export const STEPS = [
     id: 'mixar-audio',
     needs: RENDERED,
     async prepare(ctx) {
-      const { video } = await ctx.fixtures.narrado();
-      fs.rmSync(path.join(video, 'construcao', 'audio.wav'), { force: true });
-      fs.rmSync(path.join(video, 'construcao', 'audio.json'), { force: true });
+      const { folder } = await ctx.fixtures.narrado();
+      fs.rmSync(path.join(folder, 'construcao', 'audio.wav'), { force: true });
+      fs.rmSync(path.join(folder, 'construcao', 'audio.json'), { force: true });
     },
     async command(ctx) {
       const { dir, projeto, videoName } = await ctx.fixtures.narrado();
