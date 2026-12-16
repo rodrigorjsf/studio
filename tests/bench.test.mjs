@@ -491,7 +491,7 @@ test('a gate with a failing file is recorded as not green and the command exits 
 
   assert.equal(code, 1);
   assert.equal(result.green, false);
-  assert.deepEqual(result.files.map(({ status }) => status), ['ok', 'fail']);
+  assert.deepEqual(Object.fromEntries(result.files.map(({ file, status }) => [file, status])), { [good]: 'ok', [bad]: 'fail' });
 });
 
 test('the baseline can be read from the output of a run that was kept', () => {
