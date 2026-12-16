@@ -28,6 +28,7 @@ const COMMANDS = {
   'montar-curto': { load: () => import('./lib/curto.mjs'), exportName: 'montarCurto', args: ['"<projeto>"', '"<curto>"', '"<python>"', '"<modelos>"'] },
   'registrar-video': { load: () => import('./lib/video.mjs'), exportName: 'registrarVideo', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'zona-do-rosto': { load: () => import('./lib/video.mjs'), exportName: 'zonaDoRosto', args: ['"<projeto>"', '"<vídeo>"'] },
+  ingerir: { load: () => import('./lib/ingerir.mjs'), exportName: 'ingerir', args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"', '"<python>"', '"<modelos>"'] },
   plano: { load: () => import('./lib/plano.mjs'), exportName: 'plano', args: ['"<projeto>"', '"<vídeo>"'] },
   'aprovar-plano': { load: () => import('./lib/plano.mjs'), exportName: 'aprovarPlano', args: ['"<projeto>"', '"<vídeo>"', '"<etapa>"'] },
   'aprovar-automatico': { load: () => import('./lib/autonomia.mjs'), exportName: 'aprovarAutomatico', args: ['"<projeto>"', '"<vídeo>"', '"<gate>"'], optional: ["'<json>'"] },

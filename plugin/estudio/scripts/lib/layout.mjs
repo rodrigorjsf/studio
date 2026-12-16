@@ -83,6 +83,7 @@ export const ORIGINAL = 'original';
 export const PRINTS = 'prints';
 export const PALAVRAS = 'transcricao/palavras.json';
 export const FRAMES_VISAO_GERAL = 'frames/visao-geral';
+export const AMOSTRAS_VISAO_GERAL = 'frames/visao-geral/amostras.json';
 export const FRAMES_ROSTO = 'frames/zona-do-rosto';
 export const AMOSTRAS_ROSTO = 'frames/zona-do-rosto/amostras.json';
 export const MEDICOES_ROSTO = 'frames/zona-do-rosto/medicoes.json';

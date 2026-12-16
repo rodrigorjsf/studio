@@ -37,7 +37,7 @@ The studio runs these steps in order and **stops at every Gate**.
 
 ### 1. Vídeo, briefing and ingest
 
-The [novo-video skill](../../novo-video/SKILL.md): it stores her recording as the Vídeo's Original, runs the Vídeo briefing, and has the Assistente de edição probe, watch and transcribe the video and measure the Zona do rosto. What the ingest writes, inside the Vídeo folder:
+The [novo-video skill](../../novo-video/SKILL.md): it stores her recording as the Vídeo's Original, runs the Vídeo briefing, and has the Assistente de edição probe, watch and transcribe the video and measure the Zona do rosto. The `ingerir` command runs the transcription, both samplings and the face detector under one scheduler and answers one JSON report; what the ingest writes, inside the Vídeo folder:
 
 1. **Overview frames:** the frame sampler in `--modo visao-geral`, into `frames/visao-geral/`. Every frame listed is read to map framing, background and light, following [watching a video](watching-a-video.md).
 2. **Face-zone frames:** the same sampler in `--modo zona-do-rosto`, into `frames/zona-do-rosto/`: one frame per second over the whole video, to measure where her face is across the whole clip (`zona-do-rosto.json`). `scripts/frames/detectar-rosto.py` measures the face on every one of those frames (`medicoes.json`, with a confidence per frame) and draws one contact sheet with each box and their union; the Assistente de edição reads the sheet and corrects only the frames the detector missed or doubted.

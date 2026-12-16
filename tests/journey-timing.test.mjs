@@ -186,6 +186,23 @@ test('command time is listed by kind of command, the longest first, with the cal
   );
 });
 
+test('the ingerir command is a kind of its own, so the time of the ingest is not lost among the studio commands', () => {
+  const root = evidenceFolder({
+    turns: [[0, 300]],
+    main: [
+      assistant(10, 'm1', toolUse('i1', 'Bash', { command: estudio('ingerir') })),
+      toolResults(70, 'i1'),
+      assistant(72, 'm2', toolUse('e1', 'Bash', { command: estudio('estado') })),
+      toolResults(74, 'e1'),
+    ],
+  });
+
+  assert.deepEqual(
+    reportOf(root).commandKinds.map((kind) => [kind.kind, kind.calls, kind.totalMs / SECOND]),
+    [['ingest (ingerir)', 1, 60], ['studio commands', 1, 2]],
+  );
+});
+
 test('a command moved to the background counts until its completion notice, not until the early answer that said it moved', () => {
   const root = evidenceFolder({
     turns: [[0, 300]],

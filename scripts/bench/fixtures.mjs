@@ -26,6 +26,7 @@ const PINNED_PACKAGES = ['remotion', '@remotion/cli', 'typescript'];
 
 export const GRAVADO = { projeto: 'Minha Empresa', video: 'Dica rápida', slug: 'minha-empresa-dica-rapida' };
 export const NARRADO_DESTINO = 'revisao/v01/Pompeia 16x9.mp4';
+const PORTRAIT = ['tests', 'fixtures', 'rosto', 'retrato.jpg'];
 
 const sha256Of = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const sha256OfFile = (file) => sha256Of(fs.readFileSync(file));
@@ -159,6 +160,35 @@ export class Fixtures {
       this.identity.masterSha256 = sha256OfFile(file);
       return file;
     });
+  }
+
+  faceMasterFile() {
+    return this.once('face-master', async () => {
+      const speechFile = await this.speechWavFile('master');
+      const portrait = path.join(this.repoRoot, ...PORTRAIT);
+      const key = `${sha256Of(Buffer.concat([fs.readFileSync(speechFile), fs.readFileSync(portrait)])).slice(0, 16)}-${this.masterSeconds}s`;
+      return this.cached(`master-face-${key}.mp4`, (target) => {
+        this.ffmpeg(
+          '-loop', '1', '-framerate', String(FPS), '-i', portrait, '-i', speechFile, '-t', String(this.masterSeconds),
+          '-vf', 'scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=gray,format=yuv420p', '-af', 'apad',
+          '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-c:a', 'aac', '-b:a', '128k', '-ar', '48000', '-f', 'mp4', target,
+        );
+      });
+    });
+  }
+
+  async gravadoToIngest() {
+    const { narrado } = await this.support();
+    const recording = await this.faceMasterFile();
+    const dir = narrado.estudio();
+    narrado.gravadoAprovado(dir, GRAVADO.projeto);
+    const created = narrado.run('novo-video', dir, GRAVADO.projeto, GRAVADO.video, recording).out;
+    assert.equal(created.created, true, JSON.stringify(created));
+    const projeto = path.join(dir, 'projetos', GRAVADO.projeto);
+    const folder = path.join(projeto, 'videos', GRAVADO.video);
+    return {
+      dir, folder, master: path.join(folder, ...created.original.split('/')), kit: path.join(projeto, 'kit.json'),
+    };
   }
 
   longSpeechFile() {

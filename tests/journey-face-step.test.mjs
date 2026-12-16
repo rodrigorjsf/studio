@@ -85,6 +85,22 @@ test('a persona that reads every frame is counted by its image reads, wherever i
   assert.equal(step.windowMs, 15000);
 });
 
+test('the face step of an ingest run through ingerir starts when ingerir answers, so its transcription is not counted', () => {
+  const [step] = measured(journeyOf('estudio:assistente-de-edicao', () => {
+    const ingest = bashOf(1, 'm1', '"/node" "/plugin/scripts/estudio.mjs" ingerir "." "P" "V" "/ffmpeg" "/ffprobe" "/python" "/modelos"');
+    const sheet = readOf(62, 'm2', `${VIDEO}/frames/zona-do-rosto/folha-de-contato.jpg`);
+    const closing = bashOf(70, 'm3', '"/node" "/plugin/scripts/estudio.mjs" zona-do-rosto "." "P" "V"');
+    return [ingest, resultOf(60, ingest), sheet, resultOf(63, sheet), closing, resultOf(71, closing)];
+  }));
+
+  assert.equal(step.found, true);
+  assert.equal(step.windowMs, 11000, 'from the answer of ingerir at 60 s to the answer of zona-do-rosto at 71 s');
+  assert.equal(step.imageReads, 1);
+  assert.equal(step.sheetReads, 1);
+  assert.equal(step.commandMs, 1000, 'zona-do-rosto only: ingerir is not part of the face step');
+  assert.equal(step.toolCalls, 2);
+});
+
 test('a persona of another kind, and an ingest that never reached zona-do-rosto, give no face step', () => {
   assert.deepEqual(measured(journeyOf('estudio:motion-designer', ingestWithContactSheet)), []);
   const [unfinished] = measured(journeyOf('estudio:assistente-de-edicao', () => [readOf(5, 'm1', `${VIDEO}/frames/zona-do-rosto/frame_0001.jpg`)]));

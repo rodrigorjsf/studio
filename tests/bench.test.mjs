@@ -197,7 +197,7 @@ function assertRunShape(result) {
 }
 
 test('a step whose tool is missing is reported as skipped with its reason, with no measures at all', () => {
-  const steps = ['transcricao-placa', 'transcricao-placa-longa', 'transcricao-processador', 'quadros-da-versao', 'prova-narrado', 'narracao-voz-gratis', 'narracao-do-roteiro'];
+  const steps = ['transcricao-placa', 'transcricao-placa-longa', 'transcricao-processador', 'quadros-da-versao', 'prova-narrado', 'narracao-voz-gratis', 'narracao-do-roteiro', 'ingestao-gravado'];
 
   const { code, result } = runBench(['--only', steps.join(',')], { ESTUDIO_DADOS: emptyDataFolder() });
 
@@ -291,14 +291,14 @@ test('a repeated step keeps the median of its runs, the runs themselves and how 
 test('with a tone for speech, the Narrado fixture is still built and measured, and the steps that need words are skipped', needsRender, () => {
   const cache = temporaryFolder();
 
-  const { code, result } = runBench(['--only', 'mixar-audio,transcricao-processador,prova-narrado,narracao-voz-gratis,narracao-do-roteiro', '--speech', 'tone', '--narrado-seconds', '4'], { ESTUDIO_BENCH_CACHE: cache });
+  const { code, result } = runBench(['--only', 'mixar-audio,transcricao-processador,prova-narrado,narracao-voz-gratis,narracao-do-roteiro,ingestao-gravado', '--speech', 'tone', '--narrado-seconds', '4'], { ESTUDIO_BENCH_CACHE: cache });
 
   assert.equal(code, 0);
   assert.equal(result.fixtures.speech, 'tone');
   const byId = Object.fromEntries(result.steps.map((step) => [step.id, step]));
   assert.equal(byId['mixar-audio'].status, 'measured', JSON.stringify(byId['mixar-audio']));
   assert.deepEqual(byId['mixar-audio'].detail, { mixed: true });
-  for (const id of ['transcricao-processador', 'prova-narrado', 'narracao-voz-gratis', 'narracao-do-roteiro']) {
+  for (const id of ['transcricao-processador', 'prova-narrado', 'narracao-voz-gratis', 'narracao-do-roteiro', 'ingestao-gravado']) {
     assert.equal(byId[id].status, 'skipped', id);
     assert.match(byId[id].reason, /--speech tone/);
   }

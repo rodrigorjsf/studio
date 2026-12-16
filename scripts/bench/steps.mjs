@@ -257,6 +257,26 @@ export const STEPS = [
       return { stretches: answer.stretches, calls: answer.calls, durationSeconds: answer.durationSeconds };
     },
   },
+  {
+    id: 'ingestao-gravado',
+    needs: ['fixtures', 'ffmpeg', 'python', 'speech-model', 'speech', 'face-detector'],
+    prepare: (ctx) => ctx.fixtures.gravadoToIngest(),
+    command: (ctx, {
+      dir, folder, master, kit,
+    }) => ({
+      argv: [
+        ctx.node, path.join(ctx.repoRoot, 'scripts', 'bench', 'ingerir.mjs'), ctx.node, ctx.fixtures.cli, dir, GRAVADO.projeto, GRAVADO.video,
+        ...hearing(ctx), folder, master, kit,
+      ],
+    }),
+    after(ctx, run) {
+      const answer = parsedAnswer(run);
+      if (answer.ingested !== true) throw new Error(`the ingest did not finish: ${refusalOf(answer)}`);
+      return {
+        command: answer.command, words: answer.words, overviewFrames: answer.overviewFrames, faceFrames: answer.faceFrames, facesFound: answer.facesFound,
+      };
+    },
+  },
 ];
 
 export const STEP_IDS = STEPS.map(({ id }) => id);

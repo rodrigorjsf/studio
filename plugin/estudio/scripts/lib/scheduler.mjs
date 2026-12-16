@@ -19,6 +19,7 @@ const SPEECH_MODEL_RAM_MB = 2400;
 
 export const FFMPEG_STEP = { resource: HEAVY_CPU, ramMb: 200 };
 export const VOSK_STEP = { resource: HEAVY_CPU, ramMb: 250, priority: URGENT };
+export const DETECTOR_STEP = { resource: HEAVY_CPU, ramMb: 200 };
 
 export function profileOf(environment = process.env, host = realHost) {
   return {

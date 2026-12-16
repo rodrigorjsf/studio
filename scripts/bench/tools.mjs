@@ -29,6 +29,7 @@ const REQUIREMENTS = {
   python: (ctx) => (ctx.tools.python ? null : 'no Python with faster-whisper (the computer check found none)'),
   'speech-model': (ctx) => (ctx.tools.speechModel ? null : `the speech model is not in ${path.join(ctx.tools.modelos, 'large-v3-turbo')}`),
   vosk: (ctx) => (ctx.tools.missing.includes('vosk') ? 'Vosk and its model are not installed (the second listener of the Prova)' : null),
+  'face-detector': (ctx) => (ctx.tools.missing.includes('face-detector') ? 'the face detector (YuNet and its runtime) is not installed: run the installer\'s rosto step' : null),
   'free-voice': (ctx) => (ctx.tools.freeVoice ? null : 'the free voice (Kokoro pm_alex) is not installed: run the installer\'s voz step'),
   card: (ctx) => {
     if (ctx.cpuOnly) return 'this is a CPU-only run: the card is hidden from every step';

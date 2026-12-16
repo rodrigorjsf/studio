@@ -2,6 +2,7 @@ import { readConversation } from './transcripts.mjs';
 
 const ASSISTANT = 'assistente-de-edicao';
 const FACE_DETECTOR = /detectar-rosto\.py/;
+const INGEST_COMMAND = /estudio\.mjs"?\s+ingerir(\s|"|$)/;
 const FACE_ZONE_COMMAND = /estudio\.mjs"?\s+zona-do-rosto(\s|"|$)/;
 const IMAGE = /\.(jpe?g|png|webp)$/i;
 const OVERVIEW_FRAME = /[\\/]frames[\\/]visao-geral[\\/]/;
@@ -18,7 +19,10 @@ export function faceStepOf(evidenceFolder) {
   return assistantThreads.map((thread) => {
     const own = calls.filter((call) => call.thread === thread).sort((a, b) => a.atMs - b.atMs);
     const closing = own.findLast((call) => call.name === 'Bash' && FACE_ZONE_COMMAND.test(commandOf(call)) && resultAt.has(call.id));
-    const opening = own.find((call) => isImageRead(call) || (call.name === 'Bash' && FACE_DETECTOR.test(commandOf(call))));
+    const ingest = own.find((call) => call.name === 'Bash' && INGEST_COMMAND.test(commandOf(call)) && resultAt.has(call.id));
+    const firstOfTheStep = own.find((call) => isImageRead(call) || (call.name === 'Bash' && FACE_DETECTOR.test(commandOf(call))));
+    const ingestAnswered = ingest && { atMs: resultAt.get(ingest.id) };
+    const opening = [firstOfTheStep, ingestAnswered].filter(Boolean).sort((a, b) => a.atMs - b.atMs)[0];
     if (!opening || !closing || opening.atMs > closing.atMs) return { thread, found: false };
     const endMs = resultAt.get(closing.id);
     const inside = own.filter((call) => call.atMs >= opening.atMs && call.atMs <= endMs && !isOverviewRead(call));
