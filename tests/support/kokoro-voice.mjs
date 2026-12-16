@@ -49,6 +49,7 @@ const frameOf = (status, payload) => {
 };
 let answered = 0;
 const lines = require('node:readline').createInterface({ input: process.stdin });
+lines.on('close', () => record({ program: 'python', command: 'fim' }));
 lines.on('line', (heard) => {
   if (answered >= requestsAnswered) {
     process.stderr.write(process.env.STAND_IN_PYTHON_FAILS ?? 'died');
@@ -111,6 +112,7 @@ export function installKokoroVoice({
     records,
     phonemizeRuns: () => runsOf('phonemize'),
     modelLoads: () => runsOf('python', 'falar'),
+    modelEnds: () => runsOf('python', 'fim'),
     speechRuns: () => runsOf('python', 'fonemas'),
     spokenRuns: () => runsOf('python', 'fonemas').filter((run) => run.status === STATUS_SPOKEN),
     pathRuns: () => runsOf('python', 'caminhos-do-espeak'),

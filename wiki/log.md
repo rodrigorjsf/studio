@@ -525,3 +525,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-16] update | hardware decoding of the measurements is measured and not adopted: the card's decoder (cuda) takes 26 to 88% longer than the processor on the benchmark's renders, on WSL2 and on native Windows, with the same measures; the Mac is issue #212 (spec #120, ticket #136)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/medidas.mjs, bench/bench-hwdecode-2026-12-16.json, docs/developer-guide.md.
+
+## [2026-12-16] update | the free voice loads its model once for each narrate call, in one process fed the chunks' phonemes over its input, on the physical cores: 15.35 to 14.90 s and 145.6 to 83.0 s of processor time on the benchmark's narration, and 13.44 s on the logical processors (spec #120, ticket #137)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/mcp/kokoro-runner.mjs, plugin/estudio/mcp/kokoro-voice.mjs, plugin/estudio/mcp/narration.mjs, plugin/estudio/scripts/sintetizar-kokoro.py, plugin/estudio/scripts/lib/hardware.mjs, tests/mcp-narrate-kokoro.test.mjs, tests/hardware.test.mjs, bench/bench-voice-before-2026-12-16.json, bench/bench-voice-after-2026-12-16.json, bench/bench-voice-logical-2026-12-16.json, docs/developer-guide.md.

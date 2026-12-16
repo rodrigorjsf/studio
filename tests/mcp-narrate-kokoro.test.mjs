@@ -152,6 +152,19 @@ test('each narrate call loads the model for itself', async () => {
   assert.equal(installation.pathRuns().length, 2);
 });
 
+test('the model process ends with the call, whether the call finished or failed', async () => {
+  const finished = installKokoroVoice();
+  const failing = installKokoroVoice();
+
+  await narrateFree(finished, { text: scriptOf(10) });
+  await narrateFree(failing, { text: scriptOf(10) }, { STAND_IN_PHONEMIZE_FAILS: 'Traceback' });
+
+  assert.equal(finished.modelLoads().length, 1);
+  assert.equal(finished.modelEnds().length, 1);
+  assert.equal(failing.modelLoads().length, 1);
+  assert.equal(failing.modelEnds().length, 1);
+});
+
 test('the phonemizer is the separate program, given the chunk on its input, the espeak files the Python found and UTF-8 mode', async () => {
   const installation = installKokoroVoice();
 

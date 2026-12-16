@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-12-16T09:48:09.799Z",
+  "commit": {
+    "sha": "1566f43d4b20fa3fed766b40719931e1fa875d8b",
+    "dirty": true
+  },
+  "mode": "gpu",
+  "machine": {
+    "os": "linux",
+    "arch": "x64",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "wsl": true,
+    "node": "v26.13.1",
+    "cpu": {
+      "model": "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz",
+      "logical": 12,
+      "physical": 6
+    },
+    "ramMb": 7943,
+    "gpu": {
+      "name": "NVIDIA GeForce RTX 3060",
+      "vramMb": 12288,
+      "driver": "621.01"
+    }
+  },
+  "measurement": {
+    "wallMs": "monotonic clock from the start of the step to the exit of its last process",
+    "cpuMs": "user plus system time of every process the step started and waited for, read from the shell builtin times",
+    "peakRamMb": "highest sum of the resident set sizes of the step's process tree, sampled every 150 ms",
+    "peakVramMb": "highest NVIDIA memory.used above its value before the step, sampled every 400 ms; null without a card or on a CPU-only run"
+  },
+  "fixtures": {
+    "speech": "voice",
+    "masterSeconds": 60,
+    "narradoSeconds": null,
+    "masterSha256": null,
+    "narradoSpeechSha256": null
+  },
+  "steps": [
+    {
+      "id": "narracao-voz-gratis",
+      "status": "measured",
+      "repeats": 5,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 13437,
+        "cpuMs": 142040,
+        "peakRamMb": 1045,
+        "peakVramMb": 0
+      },
+      "wallSpread": 0.019,
+      "runs": [
+        {
+          "wallMs": 13373,
+          "cpuMs": 140630,
+          "peakRamMb": 1045,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 13624,
+          "cpuMs": 143090,
+          "peakRamMb": 1048,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 13429,
+          "cpuMs": 142040,
+          "peakRamMb": 1048,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 13513,
+          "cpuMs": 142060,
+          "peakRamMb": 1044,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 13437,
+          "cpuMs": 141560,
+          "peakRamMb": 1043,
+          "peakVramMb": 0
+        }
+      ],
+      "detail": {
+        "durationSeconds": 55.975,
+        "chunks": 3
+      }
+    }
+  ]
+}
