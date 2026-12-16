@@ -23,12 +23,13 @@ const resultOf = (seconds, call, text = 'ok') => ({
   type: 'user', uuid: `event-${sequence += 1}`, timestamp: at(seconds),
   message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call.message.content[0].id, content: text }] },
 });
+const notificationOf = (call) => `<task-notification>\n<tool-use-id>${call.message.content[0].id}</tool-use-id>\n<status>completed</status>\n</task-notification>`;
 const noticeOf = (seconds, call) => ({
   type: 'attachment', uuid: `event-${sequence += 1}`, timestamp: at(seconds),
-  attachment: { type: 'queued_command', prompt: `<task-notification>\n<tool-use-id>${call.message.content[0].id}</tool-use-id>\n<status>completed</status>\n</task-notification>` },
+  attachment: { type: 'queued_command', prompt: notificationOf(call) },
 });
 const wakingNoticeOf = (seconds, call) => {
-  const notice = `<task-notification>\n<tool-use-id>${call.message.content[0].id}</tool-use-id>\n<status>completed</status>\n</task-notification>`;
+  const notice = notificationOf(call);
   return [
     { type: 'queue-operation', operation: 'enqueue', timestamp: at(seconds), content: notice },
     { type: 'user', uuid: `event-${sequence += 1}`, timestamp: at(seconds), message: { role: 'user', content: notice } },

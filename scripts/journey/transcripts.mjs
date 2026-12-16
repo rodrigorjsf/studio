@@ -39,7 +39,7 @@ function queuedNoticeOf(entry) {
   return undefined;
 }
 
-function noticeOf(entry) {
+function finishedCallOf(entry) {
   const notice = queuedNoticeOf(entry);
   return typeof notice === 'string' && notice.includes('<task-notification>') ? NOTICE_TOOL_USE_ID.exec(notice)?.[1] : undefined;
 }
@@ -58,7 +58,7 @@ export function readConversation(evidenceFolder) {
     for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
       if (!line) continue;
       const entry = JSON.parse(line);
-      const finishedCall = entry.timestamp ? noticeOf(entry) : undefined;
+      const finishedCall = entry.timestamp ? finishedCallOf(entry) : undefined;
       if (finishedCall) finishedAt.set(finishedCall, Math.max(finishedAt.get(finishedCall) ?? 0, Date.parse(entry.timestamp)));
       if ((entry.type !== 'assistant' && entry.type !== 'user') || !entry.uuid || !entry.timestamp || seen.has(entry.uuid)) continue;
       seen.add(entry.uuid);
