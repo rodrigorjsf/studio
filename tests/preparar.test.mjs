@@ -1482,7 +1482,7 @@ test('the check lists face-detector in missing when the runtime or any file of t
   assert.deepEqual(check(), []);
 });
 
-test('the tudo step installs the face detector after the second listener and before Remotion, and the check then finds nothing missing', () => {
+test('the tudo step installs the face detector after the second listener, Remotion beside them, and the check then finds nothing missing', () => {
   const m = freshMachine();
   withCurl(m.bin);
   portableRuntimes(m.data);
@@ -1496,10 +1496,12 @@ test('the tudo step installs the face detector after the second listener and bef
   const r = run(instalar, ['tudo', m.data, estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
 
   assert.equal(r.code, 0, r.out + r.err);
-  const order = ['Segundo ouvinte (Vosk), o programa', 'Detector de rosto, o programa: pronto.', 'Modelo do detector de rosto: pronto.', 'Remotion: já estava pronto.', 'Computador preparado'];
+  const order = ['Segundo ouvinte (Vosk), o programa', 'Detector de rosto, o programa: pronto.', 'Modelo do detector de rosto: pronto.'];
   const positions = order.map((fragment) => r.out.indexOf(fragment));
   assert.ok(positions.every((position) => position >= 0), `every line is there: ${positions}`);
   assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'in that order');
+  assert.ok(r.out.includes('Remotion: já estava pronto.'));
+  assert.equal(r.out.trimEnd().split('\n').at(-1), 'Computador preparado para editar vídeos.');
   assert.deepEqual(json(run(verificar, ['--json', m.data, estudio], m.env)).missing, []);
 });
 

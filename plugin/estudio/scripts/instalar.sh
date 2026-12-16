@@ -79,7 +79,11 @@ TMP="$DATA_DIR/tmp"
 # A download runs in the background (so progress can be printed) and a background job ignores
 # Ctrl-C: stop it with the script, or it would keep writing into a file the next run continues.
 CURL_PID=
-stop_download() { if [ -n "$CURL_PID" ]; then kill "$CURL_PID" 2>/dev/null; fi; }
+LANE_PIDS=
+stop_download() {
+  if [ -n "$CURL_PID" ]; then kill "$CURL_PID" 2>/dev/null; fi
+  if [ -n "$LANE_PIDS" ]; then kill $LANE_PIDS 2>/dev/null; fi
+}
 trap 'stop_download; rm -rf "$TMP"; forget_computer_check' EXIT
 trap 'exit 1' INT TERM HUP
 PROGRESS_SECONDS=${ESTUDIO_PROGRESS_SECONDS:-15}
@@ -91,7 +95,12 @@ fail() {
 
 download() { # download <url> <file>
   command -v curl >/dev/null 2>&1 || return 1
-  curl -fL --retry 3 --retry-all-errors --silent --show-error -o "$2" "$1"
+  curl -fL --retry 3 --retry-all-errors --silent --show-error -o "$2" "$1" &
+  CURL_PID=$!
+  wait "$CURL_PID"
+  status=$?
+  CURL_PID=
+  return "$status"
 }
 
 new_tmp() {
@@ -243,7 +252,8 @@ megabytes_of() {
 
 forget_partial() {
   rm -rf "$1"
-  [ -n "$(ls -A "${1%/*}" 2>/dev/null)" ] || rm -rf "${1%/*}"
+  rmdir "${1%/*}" 2>/dev/null
+  return 0
 }
 
 pending_files() {
@@ -263,7 +273,7 @@ install_files() {
   if [ -z "$pending" ]; then echo "$label: já estava pronto."; return; fi
   echo "$intro"
   total=$(printf '%s\n' "$pending" | sed -n '$=')
-  mkdir -p "$dir" "$partial_dir" || fail "preparar $of_what"
+  mkdir -p "$dir" "$partial_dir" || mkdir -p "$dir" "$partial_dir" || fail "preparar $of_what"
   n=0
   while read -r name sha url; do
     [ -n "$name" ] || continue # the here-document ends with an empty line
@@ -297,7 +307,7 @@ install_model() {
     "Modelo de fala (o que entende as suas falas, baixado uma só vez): baixando cerca de 1,6 GB, pode levar alguns minutos…" "do modelo de fala"
 }
 
-install_vosk() {
+install_vosk_runtime() {
   [ -n "$(find_python)" ] || install_python
   if [ -n "$(find_vosk)" ]; then echo "Segundo ouvinte (Vosk), o programa: já estava pronto."
   else
@@ -306,11 +316,19 @@ install_vosk() {
     [ -n "$(find_vosk)" ] || fail "fazer o programa do segundo ouvinte funcionar"
     echo "Segundo ouvinte (Vosk), o programa: pronto."
   fi
+}
+
+install_vosk_model() {
   install_files "$(vosk_files "$MODEL_MANIFEST")" "$VOSK_MODEL_DIR" "$VOSK_PARTIAL_DIR" "Modelo do segundo ouvinte" \
     "Modelo do segundo ouvinte (em português, baixado uma só vez): baixando cerca de 32 MB…" "do modelo do segundo ouvinte"
 }
 
-install_face_detector() {
+install_vosk() {
+  install_vosk_runtime
+  install_vosk_model
+}
+
+install_face_runtime() {
   [ -n "$(find_python)" ] || install_python
   if [ -n "$(find_face_runtime)" ]; then echo "Detector de rosto, o programa: já estava pronto."
   else
@@ -319,8 +337,16 @@ install_face_detector() {
     [ -n "$(find_face_runtime)" ] || fail "fazer o programa do detector de rosto funcionar"
     echo "Detector de rosto, o programa: pronto."
   fi
+}
+
+install_face_model() {
   install_files "$(face_detector_files "$MODEL_MANIFEST")" "$FACE_DETECTOR_DIR" "$FACE_DETECTOR_PARTIAL_DIR" "Modelo do detector de rosto" \
     "Modelo do detector de rosto (baixado uma só vez): baixando menos de 1 MB…" "do modelo do detector de rosto"
+}
+
+install_face_detector() {
+  install_face_runtime
+  install_face_model
 }
 
 announce_voice_download() {
@@ -405,17 +431,48 @@ install_remotion() {
   echo "Remotion: pronto."
 }
 
+lane_model() {
+  install_model
+}
+
+lane_python() {
+  install_python
+  install_speech_gpu
+  install_ytdlp
+  install_vosk_runtime
+  install_face_runtime
+  install_face_model
+}
+
+lane_tools() {
+  install_node
+  install_ffmpeg
+  install_vosk_model
+  install_remotion
+}
+
+start_lane() {
+  (
+    LANE_PIDS= CURL_PID=
+    TMP="$TMP/$1"
+    trap stop_download EXIT
+    trap 'exit 1' INT TERM HUP
+    "lane_$1"
+  ) &
+  LANE_PIDS="$LANE_PIDS $!"
+}
+
+install_everything() {
+  for lane in model python tools; do start_lane "$lane"; done
+  failed=
+  for pid in $LANE_PIDS; do wait "$pid" || failed=1; done
+  LANE_PIDS=
+  [ -z "$failed" ] || exit 1
+}
+
 case "$STEP" in
   tudo)
-    install_node
-    install_ffmpeg
-    install_python
-    install_speech_gpu
-    install_ytdlp
-    install_model
-    install_vosk
-    install_face_detector
-    install_remotion
+    install_everything
     echo "Computador preparado para editar vídeos."
     ;;
   node) install_node ;;

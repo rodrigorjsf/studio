@@ -25,13 +25,15 @@
 param(
   [string]$Step,
   [string]$DataDir,
-  [string]$Estudio = (Get-Location).Path
+  [string]$Estudio = (Get-Location).Path,
+  [string]$Lane = ''
 )
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $ProgressPreference = 'SilentlyContinue' # the progress bar slows downloads tenfold
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-if ($Step -notin @('node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'vosk', 'rosto', 'voz', 'remotion', 'tudo') -or -not $DataDir) {
+$Lanes = @('model', 'python', 'tools')
+if ($Step -notin @('node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'vosk', 'rosto', 'voz', 'remotion', 'tudo') -or -not $DataDir -or ($Lane -and ($Step -ne 'tudo' -or $Lane -notin $Lanes))) {
   [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|ytdlp|modelo|vosk|rosto|voz|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
   exit 2
 }
@@ -60,7 +62,7 @@ $NvrtcVersion = '12.9.86'
 $FfmpegBranch = '9.1'
 $Arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'
 
-$Tmp = Join-Path $DataDir 'tmp'
+$Tmp = if ($Lane) { Join-Path $DataDir "tmp\$Lane" } else { Join-Path $DataDir 'tmp' }
 $ProgressSeconds = if ($env:ESTUDIO_PROGRESS_SECONDS) { [int]$env:ESTUDIO_PROGRESS_SECONDS } else { 15 }
 
 function Fail([string]$What) {
@@ -255,10 +257,7 @@ function FetchReleaseFile([string]$Url, [string]$Partial, [bool]$Again = $false)
 
 function ForgetPartial([string]$PartialDir) {
   Remove-Item -LiteralPath $PartialDir -Recurse -Force -ErrorAction SilentlyContinue
-  $partialRoot = Split-Path -Parent $PartialDir
-  if (-not (Get-ChildItem -LiteralPath $partialRoot -Force -ErrorAction SilentlyContinue)) {
-    Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue
-  }
+  try { [IO.Directory]::Delete((Split-Path -Parent $PartialDir)) } catch { $null = $_ }
 }
 
 function FetchWithRetries([string]$Url, [string]$Partial) {
@@ -283,10 +282,13 @@ function InstallFiles($Files, [string]$Dir, [string]$PartialDir, [string]$Label,
   $pending = PendingFiles $Files $Dir
   if ($pending.Count -eq 0) { "${Label}: já estava pronto."; return }
   $Intro
-  try {
-    New-Item -ItemType Directory -Path $Dir -Force | Out-Null
-    New-Item -ItemType Directory -Path $PartialDir -Force | Out-Null
-  } catch { Fail "preparar $OfWhat" }
+  foreach ($attempt in 1..2) {
+    try {
+      New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+      New-Item -ItemType Directory -Path $PartialDir -Force | Out-Null
+      break
+    } catch { if ($attempt -eq 2) { Fail "preparar $OfWhat" } }
+  }
   $n = 0
   foreach ($file in $pending) {
     $n++
@@ -322,7 +324,7 @@ function InstallModel {
   InstallFiles (ModelFiles) $ModelDir $ModelPartialDir 'Modelo de fala' 'Modelo de fala (o que entende as suas falas, baixado uma só vez): baixando cerca de 1,6 GB, pode levar alguns minutos…' 'do modelo de fala'
 }
 
-function InstallVosk {
+function InstallVoskRuntime {
   if (-not (FindPython)) { InstallPython }
   if (FindVosk) { 'Segundo ouvinte (Vosk), o programa: já estava pronto.' }
   else {
@@ -332,10 +334,18 @@ function InstallVosk {
     if (-not (FindVosk)) { Fail 'fazer o programa do segundo ouvinte funcionar' }
     'Segundo ouvinte (Vosk), o programa: pronto.'
   }
+}
+
+function InstallVoskModel {
   InstallFiles (VoskFiles) $VoskModelDir $VoskPartialDir 'Modelo do segundo ouvinte' 'Modelo do segundo ouvinte (em português, baixado uma só vez): baixando cerca de 32 MB…' 'do modelo do segundo ouvinte'
 }
 
-function InstallFaceDetector {
+function InstallVosk {
+  InstallVoskRuntime
+  InstallVoskModel
+}
+
+function InstallFaceRuntime {
   if (-not (FindPython)) { InstallPython }
   if (FindFaceRuntime) { 'Detector de rosto, o programa: já estava pronto.' }
   else {
@@ -345,7 +355,15 @@ function InstallFaceDetector {
     if (-not (FindFaceRuntime)) { Fail 'fazer o programa do detector de rosto funcionar' }
     'Detector de rosto, o programa: pronto.'
   }
+}
+
+function InstallFaceModel {
   InstallFiles (FaceDetectorFiles) $FaceDetectorDir $FaceDetectorPartialDir 'Modelo do detector de rosto' 'Modelo do detector de rosto (baixado uma só vez): baixando menos de 1 MB…' 'do modelo do detector de rosto'
+}
+
+function InstallFaceDetector {
+  InstallFaceRuntime
+  InstallFaceModel
 }
 
 function AnnounceVoiceDownload {
@@ -421,6 +439,56 @@ function InstallRemotion {
   'Remotion: pronto.'
 }
 
+function RunLane([string]$Name) {
+  switch ($Name) {
+    'model' { InstallModel }
+    'python' {
+      InstallPython
+      InstallSpeechGpu
+      InstallYtdlp
+      InstallVoskRuntime
+      InstallFaceRuntime
+      InstallFaceModel
+    }
+    'tools' {
+      InstallNode
+      InstallFfmpeg
+      InstallVoskModel
+      InstallRemotion
+    }
+  }
+}
+
+function StartLane([string]$Name) {
+  $absolute = { param($Path) $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path) }
+  Start-Job -ArgumentList (Get-Process -Id $PID).Path, $PSCommandPath, $Name, (& $absolute $DataDir), (& $absolute $Estudio) -ScriptBlock {
+    param($Program, $Script, $LaneName, $Data, $EstudioFolder)
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    & $Program -NoProfile -ExecutionPolicy Bypass -File $Script -Step tudo -Lane $LaneName -DataDir $Data -Estudio $EstudioFolder 2>&1 | ForEach-Object { "$_" }
+    [pscustomobject]@{ ExitCode = $LASTEXITCODE }
+  }
+}
+
+function InstallEverything {
+  $jobs = @($Lanes | ForEach-Object { StartLane $_ })
+  $exitCodes = @{}
+  try {
+    do {
+      $running = @($jobs | Where-Object { $_.State -eq 'Running' }).Count -gt 0
+      foreach ($job in $jobs) {
+        foreach ($item in @(Receive-Job -Job $job -ErrorAction SilentlyContinue)) {
+          if ($item -is [string]) { [Console]::Out.WriteLine($item) }
+          elseif ($null -ne $item.ExitCode) { $exitCodes[$job.Id] = $item.ExitCode }
+        }
+      }
+      if ($running) { Start-Sleep -Milliseconds 200 }
+    } while ($running)
+  } finally { $jobs | Remove-Job -Force -ErrorAction SilentlyContinue }
+  $answered = @($jobs | Where-Object { $exitCodes.ContainsKey($_.Id) }).Count
+  if ($answered -lt $jobs.Count) { Fail 'preparar o computador' }
+  if (@($jobs | Where-Object { $exitCodes[$_.Id] -ne 0 }).Count -gt 0) { exit 1 }
+}
+
 try {
   switch ($Step) {
     'node' { InstallNode }
@@ -433,16 +501,11 @@ try {
     'voz' { InstallVoice }
     'remotion' { InstallRemotion }
     'tudo' {
-      InstallNode
-      InstallFfmpeg
-      InstallPython
-      InstallSpeechGpu
-      InstallYtdlp
-      InstallModel
-      InstallVosk
-      InstallFaceDetector
-      InstallRemotion
-      'Computador preparado para editar vídeos.'
+      if ($Lane) { RunLane $Lane }
+      else {
+        InstallEverything
+        'Computador preparado para editar vídeos.'
+      }
     }
   }
 } finally { ForgetComputerCheck }
