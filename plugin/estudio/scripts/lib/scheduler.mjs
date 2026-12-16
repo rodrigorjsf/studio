@@ -19,7 +19,7 @@ const SPEECH_MODEL_RAM_MB = 2400;
 
 export const FFMPEG_STEP = { resource: HEAVY_CPU, ramMb: 200 };
 export const VOSK_STEP = { resource: HEAVY_CPU, ramMb: 250, priority: URGENT };
-export const DETECTOR_STEP = { resource: HEAVY_CPU, ramMb: 200 };
+export const DETECTOR_STEP = { resource: HEAVY_CPU, ramMb: 200, apartFromSpeech: true };
 
 export function profileOf(environment = process.env, host = realHost) {
   return {
@@ -42,8 +42,9 @@ export function createScheduler({ processors, freeRamMb, freeVramMb }) {
 
   const ramInUse = () => [...running].reduce((total, { step }) => total + step.ramMb, 0);
   const holding = (resource) => [...running].filter(({ step }) => step.resource === resource).length;
-  const fits = ({ resource, ramMb }) => running.size === 0
-    || (holding(resource) < capacity[resource] && ramInUse() + ramMb <= ramBudgetMb);
+  const speechOnTheProcessorRuns = () => [...running].some(({ step }) => step.speech && step.resource === HEAVY_CPU);
+  const fits = ({ resource, ramMb, apartFromSpeech }) => running.size === 0
+    || (holding(resource) < capacity[resource] && ramInUse() + ramMb <= ramBudgetMb && !(apartFromSpeech && speechOnTheProcessorRuns()));
 
   async function start(entry) {
     running.add(entry);
@@ -68,12 +69,19 @@ export function createScheduler({ processors, freeRamMb, freeVramMb }) {
     capacity,
     ramBudgetMb,
     speechResource,
-    speechStep: { resource: speechResource, ramMb: SPEECH_MODEL_RAM_MB, priority: URGENT },
-    run({ resource, ramMb = 0, priority = 0 }, work) {
+    speechStep: {
+      resource: speechResource, ramMb: SPEECH_MODEL_RAM_MB, priority: URGENT, speech: true,
+    },
+    run({
+      resource, ramMb = 0, priority = 0, speech = false, apartFromSpeech = false,
+    }, work) {
       if (!RESOURCES.includes(resource)) throw new Error(`unknown resource "${resource}"`);
       return new Promise((resolve, reject) => {
         waiting.push({
-          step: { resource, ramMb }, priority, work, resolve, reject,
+          step: {
+            resource, ramMb, speech, apartFromSpeech,
+          },
+          priority, work, resolve, reject,
         });
         waiting.sort((first, second) => second.priority - first.priority);
         admit();

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import {
-  CARD, DISK, HEAVY_CPU, URGENT, createScheduler, profileOf, schedulerOfThisComputer,
+  CARD, DETECTOR_STEP, DISK, HEAVY_CPU, URGENT, createScheduler, profileOf, schedulerOfThisComputer,
 } from '../plugin/estudio/scripts/lib/scheduler.mjs';
 import {
   intervalsOf, mostAtOnce, namedIn, overlap, timedStepCommand,
@@ -58,6 +58,25 @@ test('on a floor profile the speech model is a processor step and heavy steps ne
   const intervals = intervalsOf(log);
   assert.equal(intervals.length, 6);
   assert.equal(mostAtOnce(intervals), 2);
+});
+
+test('the face detector waits for the speech model on the processor and runs beside it on the card, while other heavy steps run beside it', async () => {
+  const runApart = async (profile) => {
+    const log = logIn();
+    const scheduler = schedulerOfThisComputer(profile);
+    await Promise.all([
+      scheduler.run(scheduler.speechStep, standInProgram(log, 'speech', 2 * STEP_MS)),
+      scheduler.run(DETECTOR_STEP, standInProgram(log, 'detector')),
+      scheduler.run({ resource: HEAVY_CPU }, standInProgram(log, 'frames')),
+    ]);
+    const [speech] = namedIn(intervalsOf(log), 'speech');
+    const [detector] = namedIn(intervalsOf(log), 'detector');
+    const [frames] = namedIn(intervalsOf(log), 'frames');
+    return { detectorBesideSpeech: overlap(speech, detector), framesBesideSpeech: overlap(speech, frames) };
+  };
+
+  assert.deepEqual(await runApart(FLOOR), { detectorBesideSpeech: false, framesBesideSpeech: true });
+  assert.deepEqual(await runApart(TARGET), { detectorBesideSpeech: true, framesBesideSpeech: true });
 });
 
 test('a card with less free memory than the speech model holds leaves the speech model on the processor', () => {

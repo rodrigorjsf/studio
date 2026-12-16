@@ -9,7 +9,7 @@ import {
   EXIT_NOT_PREPARED, TRANSCRIPTION_TIMEOUT_MS, runToolAsync, tail,
 } from './programa.mjs';
 import {
-  DETECTOR_STEP, FFMPEG_STEP, HEAVY_CPU, schedulerOfThisComputer,
+  DETECTOR_STEP, FFMPEG_STEP, schedulerOfThisComputer,
 } from './scheduler.mjs';
 import { findRecordedVideo, readVideoRecord } from './video.mjs';
 
@@ -80,9 +80,8 @@ export async function ingerir(folder, projetoNome, videoNome, ffmpeg, ffprobe, p
     };
   }
 
-  async function detect(zoneSampling, transcription) {
+  async function detect(zoneSampling) {
     if (!zoneSampling.done) return { done: false, reason: 'no-samples', message: 'the face-zone sampling did not finish' };
-    if (scheduler.speechResource === HEAVY_CPU) await transcription;
     const run = await scheduler.run(DETECTOR_STEP, () => runPython(
       [DETECTOR, zoneSampling.amostras, '--modelos', modelos, '--ffmpeg', ffmpeg],
       DETECTION_TIMEOUT_MS,
@@ -96,7 +95,7 @@ export async function ingerir(folder, projetoNome, videoNome, ffmpeg, ffprobe, p
   const transcription = asFailedStep('transcription-failed', transcribe());
   const overview = asFailedStep('sampling-failed', sample(OVERVIEW_MODE, FRAMES_VISAO_GERAL, AMOSTRAS_VISAO_GERAL));
   const zoneSampling = asFailedStep('sampling-failed', sample(FACE_ZONE_MODE, FRAMES_ROSTO, AMOSTRAS_ROSTO));
-  const detection = zoneSampling.then((sampled) => asFailedStep('detection-failed', detect(sampled, transcription)));
+  const detection = zoneSampling.then((sampled) => asFailedStep('detection-failed', detect(sampled)));
   const passos = {
     transcricao: await transcription,
     visaoGeral: await overview,
