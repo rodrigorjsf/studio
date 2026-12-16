@@ -1,7 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { studioCommandPattern } from './commands.mjs';
-import { MAIN_THREAD, readConversation, textOf, walk } from './transcripts.mjs';
+import { MAIN_THREAD, readConversation } from './transcripts.mjs';
 
 const INSTALLER_START = /instalar\.(sh|ps1)"?\s+(-Step\s+)?tudo(\s|"|;|$)/;
 const EXIT_LINE = /installer-exit=(\d+)/;
@@ -22,25 +20,15 @@ const startsInstaller = (call) => call.name === 'Bash' && call.input?.run_in_bac
 const checksInstaller = (call) => call.name === 'Bash' && commandOf(call).includes(CHECK_MARKER) && !INSTALLER_START.test(commandOf(call));
 const isIngest = runsStudioCommand('ingerir');
 
-function exitLinesOf(evidenceFolder) {
-  const lines = [];
-  for (const file of walk(path.join(evidenceFolder, 'transcripts')).filter((name) => name.endsWith('.jsonl'))) {
-    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-      if (!line.includes(CHECK_MARKER)) continue;
-      const entry = JSON.parse(line);
-      if (entry.type !== 'user' || !Array.isArray(entry.message?.content)) continue;
-      for (const block of entry.message.content.filter((item) => item.type === 'tool_result')) {
-        const code = EXIT_LINE.exec(textOf(block.content ?? ''));
-        if (code) lines.push({ atMs: Date.parse(entry.timestamp), exitCode: Number(code[1]) });
-      }
-    }
-  }
-  return lines.sort((a, b) => a.atMs - b.atMs);
-}
+const exitLinesOf = (toolResults) => toolResults
+  .map(({ atMs, text }) => ({ atMs, code: EXIT_LINE.exec(text) }))
+  .filter(({ code }) => code)
+  .map(({ atMs, code }) => ({ atMs, exitCode: Number(code[1]) }))
+  .sort((a, b) => a.atMs - b.atMs);
 
 export function installerOverlapOf(evidenceFolder) {
-  const { calls, finishedAt } = readConversation(evidenceFolder);
-  const exitLines = exitLinesOf(evidenceFolder);
+  const { calls, finishedAt, toolResults } = readConversation(evidenceFolder);
+  const exitLines = exitLinesOf(toolResults);
   const started = calls.filter((call) => call.thread === MAIN_THREAD && startsInstaller(call)).sort((a, b) => a.atMs - b.atMs);
   if (started.length === 0) return { installers: [], startedBeforeTheFirstInstallerEnded: [], firstIngest: null };
   const origin = started[0].atMs;

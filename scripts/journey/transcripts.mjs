@@ -50,6 +50,7 @@ export function readConversation(evidenceFolder) {
   const events = [];
   const calls = [];
   const resultAt = new Map();
+  const toolResults = [];
   const personas = new Map();
   const finishedAt = new Map();
   for (const file of walk(folder).filter((name) => name.endsWith('.jsonl')).sort()) {
@@ -69,7 +70,9 @@ export function readConversation(evidenceFolder) {
       events.push({ atMs, thread, messageId, startsRound });
       for (const block of blocks) {
         if (block.type === 'tool_use') calls.push({ id: block.id, name: block.name, input: block.input, atMs, thread, messageId });
-        if (block.type === 'tool_result') resultAt.set(block.tool_use_id, atMs);
+        if (block.type !== 'tool_result') continue;
+        resultAt.set(block.tool_use_id, atMs);
+        toolResults.push({ atMs, text: textOf(block.content ?? '') });
       }
     }
   }
@@ -77,5 +80,7 @@ export function readConversation(evidenceFolder) {
     if (resultAt.has(id) && atMs > resultAt.get(id)) resultAt.set(id, atMs);
   }
   events.sort((a, b) => a.atMs - b.atMs);
-  return { events, calls, resultAt, personas, finishedAt };
+  return {
+    events, calls, resultAt, personas, finishedAt, toolResults,
+  };
 }
