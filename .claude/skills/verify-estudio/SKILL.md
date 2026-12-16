@@ -34,7 +34,7 @@ Always launch a fresh run per journey: a sandbox carries the Estúdio, plugin da
 .claude/skills/verify-estudio/bin/verify-estudio doctor <run>
 ```
 
-Read-only. It refuses unless `CONFIG` is not `~/.claude` and holds this run's marker; then checks: plugin installed and enabled in the sandbox, the installed copy matches `plugin/estudio/`, all five `userConfig` options unset (keyless run), no provider key variable exported in the harness, the opener stand-ins, which plugin data path the run took, the Estúdio folder outside any git repo, the plugin data folder, the computer check (`verificar.sh --json`), and that no turn of the run is still alive. Run it before the first turn, after any failed or timed-out turn, and before cleanup.
+Read-only. It refuses unless `CONFIG` is not `~/.claude` and holds this run's marker; then checks: plugin installed and enabled in the sandbox, the installed copy matches `plugin/estudio/`, all five `userConfig` options unset (keyless run), no provider key variable exported in the harness, the opener stand-ins, which plugin data path the run took, the Estúdio folder outside any git repo, the plugin data folder, the computer check (`verificar.sh --json`: on a run seeded from the prepared test folder a non-empty `missing` is a `BAD` line and ends `doctor: NOT OK` with a non-zero exit; on a `--fresh` run it is an informational line, because the first session's Preparação fills it), and that no turn of the run is still alive. Run it before the first turn, after any failed or timed-out turn, and before cleanup.
 
 Never run a bare `claude plugin …` or `claude` without `CLAUDE_CONFIG_DIR=$CONFIG`: it edits the maintainer's real `~/.claude`.
 
@@ -64,6 +64,16 @@ cd "$WORK" && setsid with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" PATH="$SA
 - `--model claude-opus-5-5` is the model every plugin skill pins. `VERIFY_ESTUDIO_MODEL`, `VERIFY_ESTUDIO_TOOLS` and `VERIFY_ESTUDIO_DISALLOWED` override the defaults; record any override in the report.
 
 Play the creator, in pt-BR. Front-load: one paragraph answering everything a stage will ask (the skills harvest a paragraph and skip settled questions). Give Gates explicit answers (`aprovar`, a topic by name). Never type or paste a key. Never run an `estudio.mjs` command that does the Diretor's work; if the Diretor stalls, record where and stop.
+
+### Messages while a background command runs
+
+One `turn` is one `claude -p` process, and a print process does not exit while a background command runs (the first session's installer, a persona started in the background), so the creator's next message can only follow its end. To send a message while one runs, use one long session:
+
+```sh
+.claude/skills/verify-estudio/bin/verify-estudio stream <run> <inbox> --new --timeout 7200
+```
+
+Start it in your shell tool's background mode. It starts `claude -p --input-format stream-json` once and sends the files of `<inbox>` in name order (`01.txt`, `02.txt`), each when the Diretor ended the turn before it, as an interactive session does. Drop the next file when `turns.log` says the turn ended, or earlier: it waits in the inbox. A file named `END.txt` closes the session. It writes the same `turns/NN.prompt`, `NN.cmd`, `NN.jsonl`, `NN.json` and `turns.log` lines as `turn`, numbered on from the run's last turn, fails with the same exit codes (124 timeout, 3 permission denials), and keeps the session id for later `turn` calls. A Diretor that answers twice in one turn (a persona in the background) ends the turn at its first answer: the second answer lands in the next turn's files when that message is already sent.
 
 Second view after a turn (read-only):
 
@@ -98,7 +108,7 @@ Proof standards:
 - The real user path: a slash command or a creator message, then the Diretor's own tool calls. Cite the transcript line (`turns/NN.jsonl`: the `tool_use` with `estudio.mjs <command>` and its `tool_result`), not your own commands.
 - Action and resulting state: pair each step with a second view (`estado`, a file in `estudio/tree`, ffprobe, `pacote.json`).
 - Side effects too: files the Diretor wrote, the MCP `narrate` result's `path`, the Registro de licenças entries.
-- No mocks. The keyless path (Piper voice, Claude Crítico second opinion, archive pictures) is a real production path, not a stand-in; a stand-in is only a setup shortcut, and goes in `stand-ins.md`.
+- No mocks. The keyless path (Kokoro `pm_alex` voice, Claude Crítico second opinion, archive pictures) is a real production path, not a stand-in; a stand-in is only a setup shortcut, and goes in `stand-ins.md`.
 
 ## Cleanup
 
@@ -119,6 +129,7 @@ Run `20261201-134834` (2026-12-01, HEAD `0e065bc`, 19 `claude -p` invocations, 1
 | `verify-estudio launch [--fresh] [<run>]` | sandbox + plugin install + opener stand-ins; seeds the plugin data folder unless `--fresh`; prints run id |
 | `verify-estudio doctor <run>` | read-only health and safety check |
 | `verify-estudio turn <run> [--new] [--timeout s] [--prompt-file f \| -- "<msg>"]` | one creator message |
+| `verify-estudio stream <run> <inbox> [--new] [--timeout s]` | one long session that sends each message file of `<inbox>` when the Diretor ends its turn, so a message can reach her while a background command runs |
 | `verify-estudio estado <run> [<label>]` | read-only `estudio.mjs estado` second view |
 | `verify-estudio evidence <run>` | copy the Estúdio, ffprobe the MP4s, list Pacotes, secret scan |
 | `verify-estudio cleanup <run>` | kill the run's groups, delete the sandbox, verify evidence |

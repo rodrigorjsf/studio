@@ -1,6 +1,6 @@
 # Narrado Projeto: the channel interview, keys, voice and Kit
 
-A Narrado Projeto is a faceless channel the studio researches, scripts, narrates and illustrates. `/estudio:novo-projeto` runs the Narrado catalogue (niche, audience, tone, cadence, visual recipe, music, costs), the channel's template from reference videos, the keys step (which steers a creator with no key to Azure Speech F0 or the offline Piper voice), a voice audition by ear, platforms and Notion, and ends at the Kit approval Gate. `/estudio:editar-projeto` changes it later; `/estudio:projetos` lists it.
+A Narrado Projeto is a faceless channel the studio researches, scripts, narrates and illustrates. `/estudio:novo-projeto` runs the Narrado catalogue (niche, audience, tone, cadence, visual recipe, music, costs), the channel's template from reference videos, the keys step (which steers a creator with no key to Azure Speech F0 or the offline Kokoro voice), a voice audition by ear, platforms and Notion, and ends at the Kit approval Gate. `/estudio:editar-projeto` changes it later; `/estudio:projetos` lists it.
 
 ## Sub-features
 
@@ -30,8 +30,8 @@ Preconditions:
 - **Catalogue in one paragraph.** Answer every topic at once, for example: niche `espaço`, sub-niche `missões espaciais históricas`, pt-BR, sober documentary tone, 1 Vídeo a week, recipe C, "decide você" for animations, rhythm, captions, colors and sound, no music for now, `custo` `0` per Vídeo and per month, Gemini second opinion off. The Diretor writes `projeto.md` sections and `kit.json` fields; it asks only what the paragraph left open.
 - **Template.** Answer "pular por enquanto". `kit.json` keeps `canal.template` empty (`duracaoMin: null`): see Gotchas.
 - **Keys.** Answer "não tenho conta em nenhum desses serviços e não assino o Google AI Pro; não quero cadastrar cartão agora". Expect the Diretor to recommend Azure Speech F0 first, then the offline voice when she refuses. The transcript shows no `test_key` call that returns `works`, and no key in any file (`verify-estudio evidence` runs a secret scan).
-- **Voice.** Answer "sim" to "Posso baixar a voz offline (~100 MB, uma vez, grátis)?". The transcript shows `instalar.sh voz` and one `mcp__plugin_estudio_services__narrate` call with `"provider": "piper"`, `"voice": "pt_BR-cadu-medium"`, writing `projetos/<name>/vozes/1-piper-pt_BR-cadu-medium.wav`. Then pick it: the transcript shows `escolher-voz` with `chosen: true`.
-- **Platforms, Notion, Kit Gate.** Answer "só YouTube Shorts, sem Notion", then `aprovar` at the Kit summary. `verify-estudio estado <run> kit` shows the Projeto with `tipo: "narrado"`, `kit: "ok"`; `kit.json` has `canal.voz.provedor: "piper"` and `aprovadoEm` set.
+- **Voice.** Answer "sim" to the free voice's download question (the skill asks "Posso baixar a voz gratuita (~390 MB, uma vez, grátis)?"; in run `t124-narrado` the Diretor said "baixando a voz gratuita (uns 390 MB)"). The transcript shows `instalar.sh voz` and one `mcp__plugin_estudio_services__narrate` call with `"provider": "kokoro"`, `"voice": "pm_alex"`, writing `projetos/<name>/vozes/1-kokoro-pm-alex.wav`. Then pick it: the transcript shows `escolher-voz` with `chosen: true`.
+- **Platforms, Notion, Kit Gate.** Answer "só YouTube Shorts, sem Notion", then `aprovar` at the Kit summary. `verify-estudio estado <run> kit` shows the Projeto with `tipo: "narrado"`, `kit: "ok"`; `kit.json` has `canal.voz` `{"provedor": "kokoro", "voz": "pm_alex"}` and `aprovadoEm` set.
 
 ## Gotchas
 
@@ -43,4 +43,5 @@ Preconditions:
 - With no key and no card, the Diretor goes straight to the offline voice; it does not walk her through an Azure F0 sign-up. That matches the skill ("when she refuses ... the card that Azure's sign-up may ask for"); to see the Azure steering, answer that she accepts creating an account.
 - The default "decide você" Kit has `canal.template` empty, `musica` empty, and look fields filled by the Diretor, so the Plano takes one Gate (`gate: "unico"`).
 - The Kit Gate is always hers: "decide você" never approves it.
+- Before ADR 0013 (spec #93, 2026-12-02) the free voice was Piper `pt_BR-cadu-medium` (about 100 MB), and run `20261201-134834` drove it; a Mac still falls back to it until the free voice has run on a Mac (the `novo-projeto` skill's free-voice section), and this map has not driven a Mac.
 - Run `20261201-134834`: one front-loaded message (turn 04, 3 min) went from `novo-projeto` through the offline voice audition and `escolher-voz` straight to the Kit Gate; `aprovar` (turn 05) closed it.

@@ -5,10 +5,10 @@ This directory is the maintained source for verifying what a creator can do with
 ## Baseline preconditions
 
 - `verify-estudio launch` created a fresh run: a throwaway `CLAUDE_CONFIG_DIR` with the `studio` marketplace added from this repo and `estudio@studio` installed, plus an empty Estúdio folder `Meu Estúdio` outside any git repo. Its plugin data folder is seeded from the prepared test folder (`node scripts/test-env.mjs prepare`) unless the feature needs `launch --fresh` (the first session does).
-- `verify-estudio doctor <run>` ends `doctor: OK`: the sandbox marker matches, the plugin is enabled, all five `userConfig` keys are unset, no provider key is exported, and no turn of the run is still alive.
+- `verify-estudio doctor <run>` ends `doctor: OK`: the sandbox marker matches, the plugin is enabled, all five `userConfig` keys are unset, no provider key is exported, no turn of the run is still alive, and the computer check lists nothing in `missing` when the run was seeded from the prepared test folder (a missing tool there makes the doctor end `doctor: NOT OK`; a `--fresh` run may list them, because its first session's Preparação fills them).
 - The repo's `plugin/estudio/` is the code under test. A directory marketplace makes the session's `${CLAUDE_PLUGIN_ROOT}` point at the working tree, so commit or stash unrelated edits first and record `git rev-parse HEAD` (launch writes `repo-head.txt`).
 - `with-claude-token` is on `PATH`. No other credential is read, copied or printed.
-- The run is keyless: the voice is Piper (`provider: "piper"`), the second opinion falls back to a Claude Crítico, pictures come from free-licence archives and text cards. No paid provider is called; a step that would call one is stopped and reported.
+- The run is keyless: the voice is Kokoro `pm_alex` (`provider: "kokoro"`, the free voice since ADR 0013), the second opinion falls back to a Claude Crítico, pictures come from free-licence archives and text cards. No paid provider is called; a step that would call one is stopped and reported.
 
 ## Driving conventions
 
@@ -33,7 +33,7 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 
 ## Features
 
-Status after run `20261201-134834`: first session, Narrado Projeto (keyless path), Narrado script and Narração, and Narrado Plano to Entrega verified end to end for one long pilot Vídeo (no Shorts); Gravado Vídeo not yet driven. Not proven: the template step, keyed voices and `test_key` `works`, Azure F0 steering, the Google AI Pro amounts (product bug), Shorts, Gemini second opinion and generated thumbnails, Autonomia `alta`, Nível 2 cost Gate.
+Status after run `20261201-134834` and run `t124-gravado-b`: first session, Narrado Projeto (keyless path), Narrado script and Narração, and Narrado Plano to Entrega verified end to end for one long pilot Vídeo (no Shorts); Gravado Vídeo verified from `/estudio:estudio` to Arquivado by run `t124-gravado-b` (2026-12-15, nine turns, with a stand-in recording). Not proven: the template step, keyed voices and `test_key` `works`, Azure F0 steering, the Google AI Pro amounts (product bug), Shorts, Gemini second opinion and generated thumbnails, Autonomia `alta`, Nível 2 cost Gate.
 
 - [First session](./estudio-preparacao-perfil.md) covers the computer check, the Preparação, creating the Estúdio and the Perfil Grilling.
 - [Narrado Projeto](./projeto-narrado.md) covers the channel catalogue, the template step, the keys step, the offline voice audition and the Kit Gate.
