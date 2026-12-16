@@ -51,7 +51,7 @@ test('the detector measures the head of a face where it is, within a stated tole
     for (const edge of ['x', 'y']) assert.ok(Math.abs(box[edge] - known[edge]) <= BOX_TOLERANCE, `frame ${index} ${edge}: ${box[edge]} against ${known[edge]}`);
     assert.ok(Math.abs(box.x + box.largura - known.x - known.largura) <= BOX_TOLERANCE, `frame ${index} right edge`);
     assert.ok(Math.abs(box.y + box.altura - known.y - known.altura) <= BOX_TOLERANCE, `frame ${index} bottom edge`);
-    assert.ok(measured[index].confianca >= 0.85, `frame ${index} confidence ${measured[index].confianca}`);
+    assert.ok(measured[index].confianca >= report.limiteDeConfianca, `frame ${index} confidence ${measured[index].confianca}`);
   });
   assert.deepEqual(report.revisar, [], 'a clear face needs no review');
   assert.equal(report.quadros, placements.length);

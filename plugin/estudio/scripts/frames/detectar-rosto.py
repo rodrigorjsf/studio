@@ -13,6 +13,7 @@ import struct
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import NamedTuple
 
 from runtime import configure_stdio
 
@@ -57,6 +58,14 @@ GLYPHS = {
     " ": "000000000000000",
 }
 REVIEW_REASONS = {"no-face": "sem-rosto", "low": "confianca-baixa", "several": "varios-rostos"}
+
+
+class Face(NamedTuple):
+    score: float
+    x: float
+    y: float
+    width: float
+    height: float
 
 
 def not_prepared(reason: str) -> None:
@@ -134,7 +143,7 @@ def shrink(image, width: int, height: int):
     return by_column.astype(numpy.uint8)
 
 
-def candidates(session, image) -> tuple[list[tuple[float, float, float, float, float]], float]:
+def candidates(session, image) -> tuple[list[Face], float]:
     height = -(-image.shape[0] // STRIDE_MULTIPLE) * STRIDE_MULTIPLE
     width = -(-image.shape[1] // STRIDE_MULTIPLE) * STRIDE_MULTIPLE
     padded = numpy.zeros((height, width, 3), numpy.uint8)
@@ -152,28 +161,28 @@ def candidates(session, image) -> tuple[list[tuple[float, float, float, float, f
             box_height = math.exp(box[cell, 3]) * stride
             left = ((cell % columns) + box[cell, 0]) * stride - box_width / 2
             top = ((cell // columns) + box[cell, 1]) * stride - box_height / 2
-            found.append((float(score[cell]), left / image.shape[1], top / image.shape[0],
-                          box_width / image.shape[1], box_height / image.shape[0]))
+            found.append(Face(float(score[cell]), left / image.shape[1], top / image.shape[0],
+                              box_width / image.shape[1], box_height / image.shape[0]))
     return found, best
 
 
-def overlap(first, second) -> float:
-    across = max(0.0, min(first[1] + first[3], second[1] + second[3]) - max(first[1], second[1]))
-    down = max(0.0, min(first[2] + first[4], second[2] + second[4]) - max(first[2], second[2]))
+def overlap(first: Face, second: Face) -> float:
+    across = max(0.0, min(first.x + first.width, second.x + second.width) - max(first.x, second.x))
+    down = max(0.0, min(first.y + first.height, second.y + second.height) - max(first.y, second.y))
     shared = across * down
-    joined = first[3] * first[4] + second[3] * second[4] - shared
+    joined = first.width * first.height + second.width * second.height - shared
     return shared / joined if joined > 0 else 0.0
 
 
-def strongest_faces(found) -> list[tuple[float, float, float, float, float]]:
+def strongest_faces(found: list[Face]) -> list[Face]:
     kept = []
-    for face in sorted((face for face in found if face[0] >= DETECTION_FLOOR), reverse=True):
+    for face in sorted((face for face in found if face.score >= DETECTION_FLOOR), reverse=True):
         if all(overlap(face, other) <= OVERLAP_LIMIT for other in kept):
             kept.append(face)
     return kept
 
 
-def look_at(session, image) -> tuple[list, float]:
+def faces_and_best_score(session, image) -> tuple[list[Face], float]:
     found, best = candidates(session, image)
     if best < LOW_CONFIDENCE:
         smaller = shrink(image, max(1, image.shape[1] // SECOND_PASS_SHRINK), max(1, image.shape[0] // SECOND_PASS_SHRINK))
@@ -182,33 +191,33 @@ def look_at(session, image) -> tuple[list, float]:
     return strongest_faces(found), best
 
 
-def head_of(face) -> dict:
-    _, x, y, width, height = face
-    left = max(0.0, x - HEAD_GROWTH["sides"] * width)
-    right = min(1.0, x + width + HEAD_GROWTH["sides"] * width)
-    top = max(0.0, y - HEAD_GROWTH["top"] * height)
-    bottom = min(1.0, y + height + HEAD_GROWTH["bottom"] * height)
-    left, right, top, bottom = (round(value, 4) for value in (left, right, top, bottom))
+def box_from_edges(left: float, top: float, right: float, bottom: float) -> dict:
+    left, top, right, bottom = (round(value, 4) for value in (left, top, right, bottom))
     return {"x": left, "y": top, "largura": round(right - left, 4), "altura": round(bottom - top, 4)}
+
+
+def head_of(face: Face) -> dict:
+    return box_from_edges(
+        max(0.0, face.x - HEAD_GROWTH["sides"] * face.width),
+        max(0.0, face.y - HEAD_GROWTH["top"] * face.height),
+        min(1.0, face.x + face.width + HEAD_GROWTH["sides"] * face.width),
+        min(1.0, face.y + face.height + HEAD_GROWTH["bottom"] * face.height))
 
 
 def union_of(boxes: list[dict]) -> dict | None:
     if not boxes:
         return None
-    left = min(box["x"] for box in boxes)
-    top = min(box["y"] for box in boxes)
-    right = max(box["x"] + box["largura"] for box in boxes)
-    bottom = max(box["y"] + box["altura"] for box in boxes)
-    return {"x": round(left, 4), "y": round(top, 4), "largura": round(right - left, 4), "altura": round(bottom - top, 4)}
+    return box_from_edges(min(box["x"] for box in boxes), min(box["y"] for box in boxes),
+                          max(box["x"] + box["largura"] for box in boxes), max(box["y"] + box["altura"] for box in boxes))
 
 
 def measure_frame(session, image) -> tuple[dict | None, float, str | None]:
-    faces, best = look_at(session, image)
+    faces, best = faces_and_best_score(session, image)
     if not faces:
         return None, best, REVIEW_REASONS["no-face"]
-    confident = [face for face in faces if face[0] >= LOW_CONFIDENCE]
-    reason = REVIEW_REASONS["low"] if faces[0][0] < LOW_CONFIDENCE else REVIEW_REASONS["several"] if len(confident) > 1 else None
-    return head_of(faces[0]), faces[0][0], reason
+    confident = [face for face in faces if face.score >= LOW_CONFIDENCE]
+    reason = REVIEW_REASONS["low"] if faces[0].score < LOW_CONFIDENCE else REVIEW_REASONS["several"] if len(confident) > 1 else None
+    return head_of(faces[0]), faces[0].score, reason
 
 
 def paint_rectangle(sheet, left: int, top: int, right: int, bottom: int, color, thickness: int = 2) -> None:
@@ -247,7 +256,7 @@ def sheet_layout(count: int, cell_aspect: float, width_cap: int) -> tuple[int, i
 
 
 def frames_per_sheet(count: int, cell_aspect: float, width_cap: int) -> int:
-    columns, cell_width = sheet_layout(count, cell_aspect, width_cap)
+    _, cell_width = sheet_layout(count, cell_aspect, width_cap)
     if cell_width >= LEAST_CELL_WIDTH or cell_width >= width_cap:
         return count
     columns = (SHEET_LONG_SIDE - SHEET_GAP) // (LEAST_CELL_WIDTH + SHEET_GAP)
@@ -297,8 +306,7 @@ def time_label(seconds: float) -> str:
     return str(int(seconds)) if float(seconds).is_integer() else f"{seconds:.1f}"
 
 
-def main() -> None:
-    configure_stdio()
+def read_arguments():
     parser = argparse.ArgumentParser(description="Measure the face on every frame the face-zone sampler wrote.")
     parser.add_argument("amostras", type=Path, help="the sampler's JSON (amostras.json) of a face-zone run")
     parser.add_argument("--modelos", type=Path, required=True)
@@ -307,12 +315,10 @@ def main() -> None:
     args = parser.parse_args()
     if not args.amostras.is_file():
         parser.error(f"amostras.json not found: {args.amostras}")
-    samples = json.loads(args.amostras.read_text(encoding="utf-8"))
-    if not samples.get("frames"):
-        parser.error("amostras.json lists no frames")
+    return args, parser
 
-    session = open_session(args.modelos / MODEL_FOLDER / MODEL_FILE)
-    files = frame_files(args.amostras, samples)
+
+def frame_sizes(files: list[Path]) -> tuple[int, int, int, int]:
     sizes = {jpeg_size(file) for file in files}
     if len(sizes) != 1:
         raise SystemExit(f"the frames have different sizes: {sorted(sizes)}")
@@ -320,47 +326,72 @@ def main() -> None:
     factor = min(1.0, FIRST_LONG_SIDE / max(source_width, source_height))
     width, height = max(1, round(source_width * factor)), max(1, round(source_height * factor))
     thumbnail_width = min(width, THUMBNAIL_WIDTH)
-    thumbnail_size = (thumbnail_width, max(1, round(height * thumbnail_width / width)))
+    return width, height, thumbnail_width, max(1, round(height * thumbnail_width / width))
 
+
+def measure_all(session, args, samples: dict, files: list[Path]) -> tuple[list[dict], list]:
+    width, height, thumbnail_width, thumbnail_height = frame_sizes(files)
     entries, thumbnails = [], []
     for index, image in enumerate(decoded_frames(args.ffmpeg, files, width, height)):
         box, confidence, reason = measure_frame(session, image)
         seconds = samples["frames"][index]["timestamp_seconds"]
         entries.append({"index": index, "t": seconds, "rosto": box, "confianca": round(confidence, 3),
                         "motivo": reason, "quadro": str(files[index]), "label": time_label(seconds)})
-        thumbnails.append(shrink(image, *thumbnail_size) if thumbnail_size[0] < width else image.copy())
+        thumbnails.append(shrink(image, thumbnail_width, thumbnail_height) if thumbnail_width < width else image.copy())
+    return entries, thumbnails
 
-    out = (args.saida or args.amostras.parent).resolve()
-    out.mkdir(parents=True, exist_ok=True)
+
+def write_measurements(out: Path, entries: list[dict]) -> None:
     measurements = [{"t": entry["t"], "rosto": entry["rosto"], "confianca": entry["confianca"]} for entry in entries]
     (out / MEASUREMENTS_FILE).write_text("[\n" + ",\n".join(json.dumps(item, ensure_ascii=False) for item in measurements) + "\n]\n",
                                          encoding="utf-8")
+
+
+def write_sheets(ffmpeg: str, out: Path, entries: list[dict], thumbnails: list) -> list[str]:
     union = union_of([entry["rosto"] for entry in entries if entry["rosto"] is not None])
     review = {entry["index"] for entry in entries if entry["motivo"] is not None}
-
     for old in out.glob(f"{SHEET_NAME}*.jpg"):
         old.unlink()
-    per_sheet = frames_per_sheet(len(entries), thumbnail_size[1] / thumbnail_size[0], thumbnail_size[0])
+    per_sheet = frames_per_sheet(len(entries), thumbnails[0].shape[0] / thumbnails[0].shape[1], thumbnails[0].shape[1])
     pages = max(1, math.ceil(len(entries) / per_sheet))
     page_size = math.ceil(len(entries) / pages)
     sheets = []
     for page in range(pages):
         chunk = slice(page * page_size, (page + 1) * page_size)
         target = out / (f"{SHEET_NAME}.jpg" if pages == 1 else f"{SHEET_NAME}-{page + 1}.jpg")
-        write_sheet(args.ffmpeg, build_sheet(thumbnails[chunk], entries[chunk], union, review), target)
+        write_sheet(ffmpeg, build_sheet(thumbnails[chunk], entries[chunk], union, review), target)
         sheets.append(str(target))
+    return sheets
 
-    print(json.dumps({
+
+def report_of(out: Path, entries: list[dict], sheets: list[str]) -> dict:
+    return {
         "medicoes": str(out / MEASUREMENTS_FILE),
         "folhas": sheets,
         "quadros": len(entries),
         "quadrosComRosto": sum(1 for entry in entries if entry["rosto"] is not None),
-        "uniao": union,
+        "uniao": union_of([entry["rosto"] for entry in entries if entry["rosto"] is not None]),
         "modelo": MODEL_FILE,
         "limiteDeConfianca": LOW_CONFIDENCE,
         "revisar": [{"t": entry["t"], "motivo": entry["motivo"], "confianca": entry["confianca"], "quadro": entry["quadro"]}
                     for entry in entries if entry["motivo"] is not None],
-    }, ensure_ascii=False, indent=2))
+    }
+
+
+def main() -> None:
+    configure_stdio()
+    args, parser = read_arguments()
+    samples = json.loads(args.amostras.read_text(encoding="utf-8"))
+    if not samples.get("frames"):
+        parser.error("amostras.json lists no frames")
+    session = open_session(args.modelos / MODEL_FOLDER / MODEL_FILE)
+    files = frame_files(args.amostras, samples)
+    entries, thumbnails = measure_all(session, args, samples, files)
+    out = (args.saida or args.amostras.parent).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    write_measurements(out, entries)
+    sheets = write_sheets(args.ffmpeg, out, entries, thumbnails)
+    print(json.dumps(report_of(out, entries, sheets), ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

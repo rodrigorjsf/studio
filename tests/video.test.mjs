@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { detectFaces, headBoxIn, needsFaceDetector, portrait } from './support/face-detector.mjs';
+import { BOX_TOLERANCE, detectFaces, headBoxIn, needsFaceDetector, portrait } from './support/face-detector.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -430,7 +430,7 @@ test('a face-zone run of the sampler, measured by the face detector, is accepted
   assert.equal(out.quadrosComRosto, detected.quadros);
   const head = headBoxIn(placement, { width: 360, height: 640 });
   const margin = out.margem;
-  assert.ok(Math.abs(out.zona.x - (head.x - margin)) <= 0.04 && Math.abs(out.zona.y - Math.max(0, head.y - margin)) <= 0.04, JSON.stringify(out.zona));
-  assert.ok(Math.abs(out.zona.x + out.zona.largura - (head.x + head.largura + margin)) <= 0.04, JSON.stringify(out.zona));
-  assert.ok(Math.abs(out.zona.y + out.zona.altura - (head.y + head.altura + margin)) <= 0.04, JSON.stringify(out.zona));
+  assert.ok(Math.abs(out.zona.x - (head.x - margin)) <= BOX_TOLERANCE && Math.abs(out.zona.y - Math.max(0, head.y - margin)) <= BOX_TOLERANCE, JSON.stringify(out.zona));
+  assert.ok(Math.abs(out.zona.x + out.zona.largura - (head.x + head.largura + margin)) <= BOX_TOLERANCE, JSON.stringify(out.zona));
+  assert.ok(Math.abs(out.zona.y + out.zona.altura - (head.y + head.altura + margin)) <= BOX_TOLERANCE, JSON.stringify(out.zona));
 });
