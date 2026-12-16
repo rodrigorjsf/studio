@@ -103,7 +103,7 @@ def frame_files(samples_file: Path, samples: dict) -> list[Path]:
 def decoded_frames(ffmpeg: str, files: list[Path], width: int, height: int):
     with tempfile.TemporaryDirectory(prefix="detectar-rosto-") as folder:
         listing = Path(folder) / "quadros.txt"
-        listing.write_text("".join("file '" + str(file).replace("'", "'\\''") + "'\n" for file in files),
+        listing.write_text("".join("file '" + file.as_posix().replace("'", "'\\''") + "'\n" for file in files),
                            encoding="utf-8")
         command = [ffmpeg, "-v", "error", "-f", "concat", "-safe", "0", "-i", str(listing),
                    "-vf", f"scale={width}:{height}:flags=bicubic", "-fps_mode", "passthrough",
