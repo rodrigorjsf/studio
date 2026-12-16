@@ -140,6 +140,21 @@ test('a face-zone sampling that fails leaves the overview and the transcript and
   assert.equal(namedIn(steps, 'detection').length, 0);
 });
 
+test('a step that cannot write what it measured is reported like a failed step and the others finish', () => {
+  const standIns = ingestStandIns();
+  const { dir, folder } = gravadoWithRecording(standIns);
+  fs.mkdirSync(path.join(folder, 'frames', 'visao-geral', 'amostras.json'), { recursive: true });
+
+  const { out } = runWithEnv(TARGET, 'ingerir', dir, PROJETO, VIDEO, standIns.ffmpeg, standIns.ffprobe, standIns.python, standIns.modelos);
+
+  assert.equal(out.ingested, false);
+  assert.equal(out.passos.visaoGeral.done, false);
+  assert.equal(out.passos.visaoGeral.reason, 'sampling-failed');
+  assert.match(out.passos.visaoGeral.message, /EISDIR/);
+  assert.equal(out.passos.transcricao.done, true);
+  assert.equal(out.passos.deteccao.done, true);
+});
+
 test('a Projeto or a Vídeo that is not there and a Narrado Vídeo are refused as the other commands refuse them', () => {
   const standIns = ingestStandIns();
   const { dir } = gravadoWithRecording(standIns);

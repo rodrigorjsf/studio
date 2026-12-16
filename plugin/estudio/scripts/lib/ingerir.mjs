@@ -31,6 +31,7 @@ const FACE_ZONE_MODE = 'zona-do-rosto';
 const at = (dir, relative) => path.join(dir, ...relative.split('/'));
 const tail = (text) => String(text ?? '').trim().slice(-MESSAGE_CHARS);
 const failure = (reason, run) => ({ done: false, reason, message: tail(run.error?.message ?? run.stderr) });
+const reported = (reason, step) => step.catch((error) => ({ done: false, reason, message: tail(error.message) }));
 const notAnswered = (reason, what) => ({ done: false, reason, message: `${what} printed no JSON answer` });
 
 function jsonOf(text) {
@@ -96,10 +97,10 @@ export async function ingerir(folder, projetoNome, videoNome, ffmpeg, ffprobe, p
     return report ? { done: true, ...report } : notAnswered('detection-failed', 'the face detector');
   }
 
-  const transcription = transcribe();
-  const overview = sample(OVERVIEW_MODE, FRAMES_VISAO_GERAL, AMOSTRAS_VISAO_GERAL);
-  const zoneSampling = sample(FACE_ZONE_MODE, FRAMES_ROSTO, AMOSTRAS_ROSTO);
-  const detection = zoneSampling.then((sampled) => detect(sampled, transcription));
+  const transcription = reported('transcription-failed', transcribe());
+  const overview = reported('sampling-failed', sample(OVERVIEW_MODE, FRAMES_VISAO_GERAL, AMOSTRAS_VISAO_GERAL));
+  const zoneSampling = reported('sampling-failed', sample(FACE_ZONE_MODE, FRAMES_ROSTO, AMOSTRAS_ROSTO));
+  const detection = zoneSampling.then((sampled) => reported('detection-failed', detect(sampled, transcription)));
   const passos = {
     transcricao: await transcription,
     visaoGeral: await overview,
