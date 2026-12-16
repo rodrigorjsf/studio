@@ -11,6 +11,7 @@ const MAX_BUFFER = 256 * 1024 * 1024;
 const MINUTES_PER_BLOCKING_RUN = 15;
 const MS_PER_MINUTE = 60 * 1000;
 const FPS = 30;
+const LONG_SPEECH_REPEATS = 4;
 const NARRADO_SHOTS_PER_MINUTE = 30;
 const SECONDS_PER_MINUTE = 60;
 const NARRADO_FRAMES_PER_PART = 180;
@@ -157,6 +158,15 @@ export class Fixtures {
       });
       this.identity.masterSha256 = sha256OfFile(file);
       return file;
+    });
+  }
+
+  longSpeechFile() {
+    return this.once('long-speech', async () => {
+      const speechFile = await this.speechWavFile('master');
+      return this.cached(`long-speech-${sha256OfFile(speechFile).slice(0, 16)}-x${LONG_SPEECH_REPEATS}.wav`, (target) => {
+        this.ffmpeg('-stream_loop', String(LONG_SPEECH_REPEATS - 1), '-i', speechFile, '-c', 'copy', '-f', 'wav', target);
+      });
     });
   }
 

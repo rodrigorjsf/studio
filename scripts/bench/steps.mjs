@@ -31,13 +31,13 @@ const shellScript = (commands) => ['sh', '-c', `set -e\n${commands.join('\n')}`]
 const cliArgv = (ctx, ...args) => [ctx.node, ctx.fixtures.cli, ...args];
 
 function transcription({
-  id, device, needs, hideCard,
+  id, device, needs, hideCard, audioOf = (ctx) => ctx.fixtures.masterFile(),
 }) {
   return {
     id,
     needs,
     async prepare(ctx) {
-      return { audio: await ctx.fixtures.masterFile(), folder: fs.mkdtempSync(path.join(ctx.fixtures.workFolder, 'transcricao-')) };
+      return { audio: await audioOf(ctx), folder: fs.mkdtempSync(path.join(ctx.fixtures.workFolder, 'transcricao-')) };
     },
     command(ctx, { audio, folder }) {
       return {
@@ -123,6 +123,13 @@ export const STEPS = [
   },
   transcription({
     id: 'transcricao-placa', device: 'cuda', needs: ['fixtures', 'ffmpeg', 'python', 'speech-model', 'speech', 'card'], hideCard: false,
+  }),
+  transcription({
+    id: 'transcricao-placa-longa',
+    device: 'cuda',
+    needs: ['fixtures', 'ffmpeg', 'python', 'speech-model', 'speech', 'card'],
+    hideCard: false,
+    audioOf: (ctx) => ctx.fixtures.longSpeechFile(),
   }),
   transcription({
     id: 'transcricao-processador', device: 'cpu', needs: ['fixtures', 'ffmpeg', 'python', 'speech-model', 'speech'], hideCard: true,

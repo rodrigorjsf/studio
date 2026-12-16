@@ -11,7 +11,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,6 +18,8 @@ import path from 'node:path';
 import { transcribe } from '../plugin/estudio/scripts/lib/referencia.mjs';
 import { PROJETO, VIDEO, narracaoFile, videoNarrando } from './support/narracao.mjs';
 import { cleanup, run, runWithEnv } from './support/narrado.mjs';
+import { preparedSpeechModel, speechEngineStandIn } from './support/speech-engine.mjs';
+import { spikeFolder, spikeTakeCacheOf } from './support/spike-takes.mjs';
 
 export const resourceClasses = ['fala-gpu', 'fala-cpu'];
 
@@ -120,54 +121,10 @@ test('a models folder that does not exist yet is also "model not prepared", and 
   assert.equal(fs.existsSync(models), false);
 });
 
-function speechEngineStandIn(name, { card, processors }) {
-  const dir = path.join(root, name);
-  const log = path.join(dir, 'construcoes.jsonl');
-  fs.mkdirSync(path.join(dir, 'faster_whisper'), { recursive: true });
-  fs.writeFileSync(path.join(dir, 'sitecustomize.py'), ['import os', `os.cpu_count = lambda: ${processors}`, ''].join('\n'));
-  fs.writeFileSync(path.join(dir, 'faster_whisper', '__init__.py'), [
-    'import json',
-    `LOG = ${JSON.stringify(log)}`,
-    `CARD = ${card ? 'True' : 'False'}`,
-    'class Word:',
-    '    def __init__(self, word, start, end):',
-    '        self.word, self.start, self.end = word, start, end',
-    'class Segment:',
-    '    start = 0.0',
-    '    text = " olá mundo"',
-    '    words = [Word(" olá", 0.1, 0.5), Word(" mundo", 0.6, 1.0)]',
-    'class Info:',
-    '    duration = 2.0',
-    'class WhisperModel:',
-    '    def __init__(self, folder, device, compute_type, **options):',
-    '        with open(LOG, "a", encoding="utf-8") as log:',
-    '            log.write(json.dumps({"device": device, "compute_type": compute_type, **options}) + "\\n")',
-    '        if device == "cuda" and not CARD:',
-    '            raise RuntimeError("no NVIDIA card here")',
-    '    def transcribe(self, video, **options):',
-    '        return iter([Segment()]), Info()',
-    '',
-  ].join('\n'));
-  return {
-    env: { ...process.env, PYTHONPATH: dir },
-    constructions: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []),
-  };
-}
-
-function preparedSpeechModel(name) {
-  const models = path.join(root, name, 'modelos');
-  const folder = path.join(models, 'large-v3-turbo');
-  fs.mkdirSync(folder, { recursive: true });
-  for (const file of ['model.bin', 'config.json', 'tokenizer.json', 'vocabulary.json']) fs.writeFileSync(path.join(folder, file), '{}');
-  const clip = path.join(root, name, 'fala.mp4');
-  fs.writeFileSync(clip, 'not a real video: the stand-in engine never reads it');
-  return { models, clip, out: path.join(root, name, 'saída') };
-}
-
 for (const [processors, threads] of [[2, 4], [6, 4], [8, 4], [12, 6], [32, 16]]) {
   test(`on the processor of a computer with ${processors} logical threads the speech model gets ${threads}, and the summary says so`, needsAnyPython, () => {
-    const engine = speechEngineStandIn(`motor sem placa ${processors}`, { card: false, processors });
-    const { models, clip, out } = preparedSpeechModel(`modelo sem placa ${processors}`);
+    const engine = speechEngineStandIn(root, `motor sem placa ${processors}`, { card: false, processors });
+    const { models, clip, out } = preparedSpeechModel(root, `modelo sem placa ${processors}`);
     const r = spawnSync(anyPython, [transcrever, clip, out, '--modelos', models], { encoding: 'utf8', env: engine.env });
     assert.equal(r.status, 0, r.stderr);
     const summary = JSON.parse(r.stdout);
@@ -178,8 +135,8 @@ for (const [processors, threads] of [[2, 4], [6, 4], [8, 4], [12, 6], [32, 16]])
 }
 
 test('on a computer with the card the speech model stays on cuda and no processor thread count is reported', needsAnyPython, () => {
-  const engine = speechEngineStandIn('motor com placa', { card: true, processors: 6 });
-  const { models, clip, out } = preparedSpeechModel('modelo com placa');
+  const engine = speechEngineStandIn(root, 'motor com placa', { card: true, processors: 6 });
+  const { models, clip, out } = preparedSpeechModel(root, 'modelo com placa');
   const r = spawnSync(anyPython, [transcrever, clip, out, '--modelos', models], { encoding: 'utf8', env: engine.env });
   assert.equal(r.status, 0, r.stderr);
   const summary = JSON.parse(r.stdout);
@@ -189,8 +146,8 @@ test('on a computer with the card the speech model stays on cuda and no processo
   assert.equal('cpu_threads' in engine.constructions()[0], false);
 });
 test('several files given with --outro-video are heard by one load of the speech model, each into its own folder', needsAnyPython, () => {
-  const engine = speechEngineStandIn('motor para vários arquivos', { card: true, processors: 6 });
-  const { models, clip, out } = preparedSpeechModel('modelo para vários arquivos');
+  const engine = speechEngineStandIn(root, 'motor para vários arquivos', { card: true, processors: 6 });
+  const { models, clip, out } = preparedSpeechModel(root, 'modelo para vários arquivos');
   const second = path.join(root, 'modelo para vários arquivos', 'segunda fala.mp4');
   const third = path.join(root, 'modelo para vários arquivos', 'terceira fala.mp4');
   fs.writeFileSync(second, 'x');
@@ -216,8 +173,8 @@ test('several files given with --outro-video are heard by one load of the speech
 });
 
 test('a file given with --outro-video that does not exist is a usage error before any model loads, and nothing is written', needsAnyPython, () => {
-  const engine = speechEngineStandIn('motor com arquivo faltando', { card: true, processors: 6 });
-  const { models, clip, out } = preparedSpeechModel('modelo com arquivo faltando');
+  const engine = speechEngineStandIn(root, 'motor com arquivo faltando', { card: true, processors: 6 });
+  const { models, clip, out } = preparedSpeechModel(root, 'modelo com arquivo faltando');
   const outMissing = path.join(root, 'modelo com arquivo faltando', 'saída do que falta');
 
   const r = spawnSync(anyPython, [
@@ -284,7 +241,6 @@ test('on a computer with an NVIDIA card and its libraries installed, the speech 
   assert.match(fs.readFileSync(path.join(out, 'transcript.md'), 'utf8'), /^<!-- .+ \| cuda \| 2\.\d+s -->/);
 });
 
-const spikeFolder = path.join(repoRoot, 'raw', 'research', 'canal-dark', 'alignment-spike');
 const spikeVoices = [
   { voice: 'pt-BR-AntonioNeural', median: 0.030, p90: 0.100 },
   { voice: 'pt-BR-FranciscaNeural', median: 0.025, p90: 0.095 },
@@ -293,10 +249,7 @@ const spikeVoices = [
 const TAKE_TO_TAKE_SECONDS = 0.01;
 const WHISPER_TIMESTAMP_STEP_SECONDS = 0.02;
 const uv = process.env.ESTUDIO_DADOS ? path.join(process.env.ESTUDIO_DADOS, 'runtime', 'uv', 'uv') : null;
-const spikeSource = createHash('sha256')
-  .update(fs.readFileSync(path.join(spikeFolder, 'roteiro.txt'))).update(fs.readFileSync(path.join(spikeFolder, 'edge_gen.py')))
-  .digest('hex').slice(0, 16);
-const spikeTakeCache = process.env.ESTUDIO_DADOS ? path.join(process.env.ESTUDIO_DADOS, 'cache', 'spike-takes', spikeSource) : null;
+const spikeTakeCache = process.env.ESTUDIO_DADOS ? spikeTakeCacheOf(process.env.ESTUDIO_DADOS) : null;
 const needsSpikeSynthesizer = ready && spikeTakeCache ? {} : { skip: 'set ESTUDIO_DADOS and ESTUDIO_MODELOS to a prepared test environment (it keeps the spike\'s takes)' };
 
 const spikeTakes = new Map();

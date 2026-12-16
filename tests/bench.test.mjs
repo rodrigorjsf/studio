@@ -197,7 +197,7 @@ function assertRunShape(result) {
 }
 
 test('a step whose tool is missing is reported as skipped with its reason, with no measures at all', () => {
-  const steps = ['transcricao-placa', 'transcricao-processador', 'quadros-da-versao', 'prova-narrado', 'narracao-voz-gratis'];
+  const steps = ['transcricao-placa', 'transcricao-placa-longa', 'transcricao-processador', 'quadros-da-versao', 'prova-narrado', 'narracao-voz-gratis'];
 
   const { code, result } = runBench(['--only', steps.join(',')], { ESTUDIO_DADOS: emptyDataFolder() });
 
