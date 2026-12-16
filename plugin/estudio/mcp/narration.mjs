@@ -1,18 +1,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { RETIRED_SPEECH_PROVIDERS } from '../scripts/lib/kit.mjs';
-import { NARRACAO, NARRACAO_REABERTURA, NARRACAO_REGISTRO } from '../scripts/lib/layout.mjs';
+import {
+  NARRACAO, NARRACAO_PENDENTES, NARRACAO_REABERTURA, NARRACAO_REGISTRO,
+} from '../scripts/lib/layout.mjs';
+import {
+  WAV_FILE_NAME, fileNameOf, pendingPlanText, plannedStretchesOf,
+} from '../scripts/lib/narracao-pendentes.mjs';
 import { readJson } from '../scripts/lib/valores.mjs';
 import { chunkText } from './chunking.mjs';
 import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
-import { speechCost, todayOf } from './prices.mjs';
+import { PRICE_DATE, dollars, speechCost, todayOf } from './prices.mjs';
 import { Refusal } from './refusal.mjs';
 import { credentialsOf, requestTimeoutMs } from './services.mjs';
 import { VOICES, labelOf } from './voices.mjs';
 import { encodeWav, joinWithoutClicks, silence } from './wav.mjs';
 
 const DEFAULT_FILE_NAME = 'narracao.wav';
-const FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.wav$/;
 const NARRATION_TIMEOUT_MS = 180000;
 const OBSOLETE_TIMINGS_SUFFIX = '.palavras.json';
 const MILLISECONDS = 1000;
@@ -23,30 +27,56 @@ const obsoleteTimingsFile = (folder, fileName) => path.join(folder, `${fileName.
 const lockRecords = (folder) => [path.join(folder, path.basename(NARRACAO_REGISTRO)), path.join(folder, ...NARRACAO_REGISTRO.split('/'))];
 const holdsLockedNarration = (folder) => lockRecords(folder).some((record) => typeof readJson(record)?.aprovadoEm === 'string');
 
-// A locked Narração she reopened takes new audio only for the stretches she named, written into
-// its own narracao folder, and only while the lock that was reopened is still the one on record.
-function reopenedFor(folder, fileName) {
+const lockedRefusal = () => new Refusal('locked', 'The Narração in this folder is locked: only the stretches she reopened with reabrir-trechos are narrated again, and nothing else in it changes.');
+
+function reopeningOf(folder) {
   const reopening = readJson(path.join(folder, path.basename(NARRACAO_REABERTURA)));
   const lock = readJson(path.join(folder, path.basename(NARRACAO_REGISTRO)));
-  return Array.isArray(reopening?.arquivos) && reopening.arquivos.includes(`${NARRACAO}/${fileName}`)
-    && typeof lock?.aprovadoEm === 'string' && reopening.travaAnterior?.aprovadoEm === lock.aprovadoEm;
+  return Array.isArray(reopening?.arquivos) && typeof lock?.aprovadoEm === 'string' && reopening.travaAnterior?.aprovadoEm === lock.aprovadoEm ? reopening : null;
 }
+
+const reopenedFor = (folder, fileName) => reopeningOf(folder)?.arquivos.includes(`${NARRACAO}/${fileName}`) ?? false;
 
 const retiredProviderRefusal = (provider) => new Refusal('retired', `The provider ${provider} was retired. The free voice is now kokoro, with the voice pm_alex: go through the voice step of the Grilling (/estudio:editar-projeto repeats it) to hear pm_alex and choose it, then narrate again.`);
 
-function requestOf(args) {
-  const { provider, voice, text, folder, style } = args;
+function speechRequestOf(args) {
+  const { provider, voice, style } = args;
   if (RETIRED_SPEECH_PROVIDERS.includes(provider)) throw retiredProviderRefusal(provider);
   if (!Object.hasOwn(VOICES, provider ?? '')) throw refuseInput(`Unknown provider. Choose one of: ${Object.keys(VOICES).join(', ')}.`);
   if (typeof voice !== 'string' || voice.trim() === '') throw refuseInput('Name the voice to narrate with.');
+  return { provider, voice: voice.trim(), style: typeof style === 'string' ? style.trim() : '' };
+}
+
+function requestOf(args) {
+  const request = speechRequestOf(args);
+  const { text, folder } = args;
   if (typeof text !== 'string' || text.trim() === '') throw refuseInput('There is no text to narrate.');
   requireVideoFolder(folder);
   const fileName = args.fileName ?? DEFAULT_FILE_NAME;
-  if (holdsLockedNarration(folder) && !reopenedFor(folder, fileName)) {
-    throw new Refusal('locked', 'The Narração in this folder is locked: only the stretches she reopened with reabrir-trechos are narrated again, and nothing else in it changes.');
+  if (holdsLockedNarration(folder) && !reopenedFor(folder, fileName)) throw lockedRefusal();
+  if (typeof fileName !== 'string' || !WAV_FILE_NAME.test(fileName)) throw refuseInput('The file name must be a plain name ending in .wav, without folders.');
+  return { ...request, text, folder, fileName };
+}
+
+function pendingPlanOf(folder) {
+  const file = [path.join(folder, path.basename(NARRACAO_PENDENTES)), path.join(folder, ...NARRACAO_PENDENTES.split('/'))].find((candidate) => fs.existsSync(candidate));
+  const stretches = file ? plannedStretchesOf(readJson(file)) : null;
+  if (!stretches) throw new Refusal('no-plan', 'There is no readable list of the stretches to narrate in this folder: run narracao for the Vídeo, which writes it into the Vídeo\'s narracao folder, then call narrate with pendentes again.');
+  return { file, folder: path.dirname(file), stretches };
+}
+
+function batchRequestOf(args) {
+  const request = speechRequestOf(args);
+  const { folder } = args;
+  if (args.text !== undefined || args.fileName !== undefined) {
+    throw refuseInput('A call with pendentes narrates the stretches of the list narracao wrote and takes no text and no fileName. To narrate one stretch again, call narrate without pendentes.');
   }
-  if (typeof fileName !== 'string' || !FILE_NAME.test(fileName)) throw refuseInput('The file name must be a plain name ending in .wav, without folders.');
-  return { provider, voice: voice.trim(), text, folder, fileName, style: typeof style === 'string' ? style.trim() : '' };
+  requireVideoFolder(folder);
+  const locked = holdsLockedNarration(folder);
+  if (locked && !reopeningOf(folder)) throw lockedRefusal();
+  const plan = pendingPlanOf(folder);
+  if (locked && plan.stretches.some((stretch) => !reopenedFor(folder, fileNameOf(stretch)))) throw lockedRefusal();
+  return { ...request, folder, plan };
 }
 
 function accessOf(provider, environment, timeoutMs) {
@@ -84,26 +114,21 @@ function speakerOf(request, access) {
   };
 }
 
-async function synthesizeChunks(chunks, request, access, today) {
+async function synthesizeChunks(chunks, request, speaker, today) {
   const spoken = { clips: [], completed: 0, sampleRate: null, frames: 0, characters: 0 };
-  const speaker = speakerOf(request, access);
-  try {
-    for (const chunk of chunks) {
-      try {
-        const part = await speaker.synthesize({ text: chunk });
-        if (spoken.sampleRate !== null && part.sampleRate !== spoken.sampleRate) {
-          throw new Refusal('unexpected', `${labelOf(request.provider)} changed the sample rate between parts of the narration.`);
-        }
-        take(spoken, chunk, part, VOICES[request.provider].pauseSeconds ?? 0);
-      } catch (error) {
-        if (error instanceof Refusal && spoken.completed > 0) {
-          error.details = { ...error.details, completedChunks: spoken.completed, totalChunks: chunks.length, cost: costOf(request, spoken, today) };
-        }
-        throw error;
+  for (const chunk of chunks) {
+    try {
+      const part = await speaker.synthesize({ text: chunk });
+      if (spoken.sampleRate !== null && part.sampleRate !== spoken.sampleRate) {
+        throw new Refusal('unexpected', `${labelOf(request.provider)} changed the sample rate between parts of the narration.`);
       }
+      take(spoken, chunk, part, VOICES[request.provider].pauseSeconds ?? 0);
+    } catch (error) {
+      if (error instanceof Refusal && spoken.completed > 0) {
+        error.details = { ...error.details, completedChunks: spoken.completed, totalChunks: chunks.length, cost: costOf(request, spoken, today) };
+      }
+      throw error;
     }
-  } finally {
-    await speaker.close();
   }
   return spoken;
 }
@@ -115,21 +140,12 @@ function writeNarration({ folder, fileName }, spoken) {
   return audioFile;
 }
 
-export async function narrate(args, environment) {
-  const request = requestOf(args);
-  const timeoutMs = requestTimeoutMs(environment, NARRATION_TIMEOUT_MS);
-  const access = accessOf(request.provider, environment, timeoutMs);
-
-  const prepared = VOICES[request.provider].prepareText?.(request.text);
-  const chunks = chunkText(prepared?.text ?? request.text, VOICES[request.provider].limit);
-  const today = todayOf(environment);
-  const spoken = await synthesizeChunks(chunks, request, access, today);
-  const audioFile = writeNarration(request, spoken);
-
+async function narrateText(request, speaker, { text, folder, fileName }, today) {
+  const prepared = VOICES[request.provider].prepareText?.(text);
+  const chunks = chunkText(prepared?.text ?? text, VOICES[request.provider].limit);
+  const spoken = await synthesizeChunks(chunks, request, speaker, today);
+  const audioFile = writeNarration({ folder, fileName }, spoken);
   return {
-    ok: true,
-    provider: request.provider,
-    voice: request.voice,
     path: audioFile,
     durationSeconds: roundedSeconds(spoken.frames / spoken.sampleRate),
     sampleRate: spoken.sampleRate,
@@ -139,3 +155,54 @@ export async function narrate(args, environment) {
     ...(prepared ? { numbersLeftAsDigits: prepared.numbersLeftAsDigits } : {}),
   };
 }
+
+async function narrateOne(args, environment) {
+  const request = requestOf(args);
+  const access = accessOf(request.provider, environment, requestTimeoutMs(environment, NARRATION_TIMEOUT_MS));
+  const speaker = speakerOf(request, access);
+  try {
+    const narrated = await narrateText(request, speaker, request, todayOf(environment));
+    return { ok: true, provider: request.provider, voice: request.voice, ...narrated };
+  } finally {
+    await speaker.close();
+  }
+}
+
+const stretchesLeft = (stretches) => stretches.map(({ id, arquivo }) => ({ id, arquivo }));
+
+const batchCost = (narrated) => ({
+  usd: dollars(narrated.reduce((sum, { cost }) => sum + cost.usd, 0)),
+  basis: 'The sum of the costs of the stretches narrated in this call.',
+  currency: 'USD',
+  priceDate: PRICE_DATE,
+});
+
+async function narrateBatch(args, environment) {
+  const request = batchRequestOf(args);
+  const access = accessOf(request.provider, environment, requestTimeoutMs(environment, NARRATION_TIMEOUT_MS));
+  const today = todayOf(environment);
+  const { plan } = request;
+  const narrated = [];
+  if (plan.stretches.length > 0) {
+    const speaker = speakerOf(request, access);
+    try {
+      for (const [index, stretch] of plan.stretches.entries()) {
+        try {
+          const result = await narrateText(request, speaker, { text: stretch.texto, folder: plan.folder, fileName: fileNameOf(stretch) }, today);
+          narrated.push({ id: stretch.id, arquivo: stretch.arquivo, ...result });
+        } catch (error) {
+          if (error instanceof Refusal) error.details = { ...error.details, narrados: narrated, restantes: stretchesLeft(plan.stretches.slice(index)) };
+          throw error;
+        }
+        writeAtomically(plan.file, pendingPlanText(plan.stretches.slice(index + 1)), 'the list of pending stretches');
+      }
+    } finally {
+      await speaker.close();
+    }
+  }
+  return {
+    ok: true, provider: request.provider, voice: request.voice, narrados: narrated, cost: batchCost(narrated),
+  };
+}
+
+export const narrate = (args, environment) => (args.pendentes === true ? narrateBatch(args, environment) : narrateOne(args, environment));

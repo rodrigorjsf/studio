@@ -99,6 +99,35 @@ test('a stretch is narrated once its audio file is in the narracao folder, and i
   assert.equal(trechos[0].texto.startsWith('A manhã'), true);
 });
 
+const pendingPlanOf = (dir) => JSON.parse(fs.readFileSync(narracaoFile(dir, 'pendentes.json'), 'utf8'));
+
+test('the stage writes the list of the pending stretches with each one\'s id, file and exact text, and a stretch leaves it once it is narrated', () => {
+  const dir = videoNarrando();
+  narracao(dir);
+  assert.deepEqual(pendingPlanOf(dir), {
+    schemaVersion: 1,
+    trechos: [
+      { id: 1, arquivo: 'narracao/trecho-001.wav', texto: 'A manhã de 24 de outubro de 79 começou como qualquer outra. O silêncio caiu sobre a baía.' },
+      { id: 2, arquivo: 'narracao/trecho-002.wav', texto: 'Plínio, o Jovem, viu a nuvem subir sobre o Vesúvio.' },
+      { id: 3, arquivo: 'narracao/trecho-003.wav', texto: 'Ninguém soube o que vinha depois.' },
+    ],
+  });
+  narrar(dir, 2, 3);
+  narracao(dir);
+  assert.deepEqual(pendingPlanOf(dir).trechos.map(({ id }) => id), [1, 3]);
+  narrarTudo(dir);
+  narracao(dir);
+  assert.deepEqual(pendingPlanOf(dir).trechos, []);
+});
+
+test('a stretch of 700 characters or more is listed in the plan with the same text the stage shows, never cut or changed', () => {
+  const paragraph = unpunctuatedParagraph(1500);
+  const { dir, trechos } = plannedStretches(paragraph);
+  assert.ok(trechos.length > 1);
+  assert.deepEqual(pendingPlanOf(dir).trechos.map(({ id, arquivo, texto }) => ({ id, arquivo, texto })), trechos.map(({ id, arquivo, texto }) => ({ id, arquivo, texto })));
+  assert.equal(pendingPlanOf(dir).trechos.map(({ texto }) => texto).join(' '), paragraph);
+});
+
 test('the stage refuses outside Narração, without a voice, without a script and in a Gravado Projeto, changing nothing', () => {
   const refusal = (dir) => narracao(dir).out;
   assert.deepEqual(refusal(videoNarrando({ status: 'Roteiro' })), {

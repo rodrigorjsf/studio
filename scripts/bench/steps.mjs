@@ -235,6 +235,28 @@ export const STEPS = [
       return { durationSeconds: answer.durationSeconds, chunks: answer.chunks };
     },
   },
+  {
+    id: 'narracao-do-roteiro',
+    needs: ['free-voice', 'speech'],
+    async prepare(ctx) {
+      const { narracao } = await ctx.fixtures.support();
+      const dir = narracao.videoNarrando({
+        roteiro: `# Capítulo\n\n${(await ctx.fixtures.scripts()).master}\n`,
+        voz: { provedor: 'kokoro', voz: 'pm_alex', estilo: '' },
+      });
+      return { dir, folder: path.join(narracao.pastaDoVideo(dir), 'narracao'), projeto: narracao.PROJETO, video: narracao.VIDEO };
+    },
+    command: (ctx, {
+      dir, folder, projeto, video,
+    }) => ({
+      argv: [ctx.node, path.join(ctx.repoRoot, 'scripts', 'bench', 'narrar-roteiro.mjs'), ctx.dataFolder, ctx.fixtures.cli, dir, projeto, video, folder],
+    }),
+    after(ctx, run) {
+      const answer = parsedAnswer(run);
+      if (answer.calls === undefined) throw new Error(`the Narração did not finish: ${refusalOf(answer)}`);
+      return { stretches: answer.stretches, calls: answer.calls, durationSeconds: answer.durationSeconds };
+    },
+  },
 ];
 
 export const STEP_IDS = STEPS.map(({ id }) => id);
