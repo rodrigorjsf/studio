@@ -13,9 +13,9 @@ const voice = { provider: stage.voz.provedor, voice: stage.voz.voz, folder };
 const pending = stage.trechos.filter(({ narrado }) => !narrado);
 
 const services = await openServices(dataFolder);
-const batches = (await services.tools()).find(({ name }) => name === 'narrate').inputSchema.properties.pendentes !== undefined;
+const offersPendentes = (await services.tools()).find(({ name }) => name === 'narrate').inputSchema.properties.pendentes !== undefined;
 const answers = [];
-if (batches) {
+if (offersPendentes) {
   answers.push(await services.call('narrate', { ...voice, pendentes: true }));
 } else {
   for (const { texto, arquivo } of pending) answers.push(await services.call('narrate', { ...voice, text: texto, fileName: path.posix.basename(arquivo) }));

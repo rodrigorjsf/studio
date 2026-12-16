@@ -24,7 +24,8 @@ const MILLISECONDS = 1000;
 const roundedSeconds = (seconds) => Math.round(seconds * MILLISECONDS) / MILLISECONDS;
 const obsoleteTimingsFile = (folder, fileName) => path.join(folder, `${fileName.slice(0, -'.wav'.length)}${OBSOLETE_TIMINGS_SUFFIX}`);
 
-const lockRecords = (folder) => [path.join(folder, path.basename(NARRACAO_REGISTRO)), path.join(folder, ...NARRACAO_REGISTRO.split('/'))];
+const candidatesOf = (folder, layoutPath) => [path.join(folder, path.basename(layoutPath)), path.join(folder, ...layoutPath.split('/'))];
+const lockRecords = (folder) => candidatesOf(folder, NARRACAO_REGISTRO);
 const holdsLockedNarration = (folder) => lockRecords(folder).some((record) => typeof readJson(record)?.aprovadoEm === 'string');
 
 const lockedRefusal = () => new Refusal('locked', 'The Narração in this folder is locked: only the stretches she reopened with reabrir-trechos are narrated again, and nothing else in it changes.');
@@ -59,7 +60,7 @@ function requestOf(args) {
 }
 
 function pendingPlanOf(folder) {
-  const file = [path.join(folder, path.basename(NARRACAO_PENDENTES)), path.join(folder, ...NARRACAO_PENDENTES.split('/'))].find((candidate) => fs.existsSync(candidate));
+  const file = candidatesOf(folder, NARRACAO_PENDENTES).find((candidate) => fs.existsSync(candidate));
   const stretches = file ? plannedStretchesOf(readJson(file)) : null;
   if (!stretches) throw new Refusal('no-plan', 'There is no readable list of the stretches to narrate in this folder: run narracao for the Vídeo, which writes it into the Vídeo\'s narracao folder, then call narrate with pendentes again.');
   return { file, folder: path.dirname(file), stretches };
