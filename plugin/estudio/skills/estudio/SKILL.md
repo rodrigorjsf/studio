@@ -70,7 +70,7 @@ Do not read the installer's output, and do not mention the installer to her, whi
 
 To check:
 
-1. Read the output (`Read` on its path).
+1. Read the output (`Read` on its path), with no line of text before it: she reads every line you write, and a note to yourself such as "now I check the installer" is never for her.
 2. A line that starts with `installer-exit=` means the installer ended.
    - `installer-exit=0`: it prepared everything. Run the computer check again (`tools` now holds the studio's own programs and `missing` is empty) and go on. When `remotion` is still in `missing` and the folder is an Estúdio now (`tudo` leaves Remotion for the end and, in a folder that was not an Estúdio yet, says "Remotion: fica para quando esta pasta virar o seu Estúdio."), run the `remotion` step alone, as below, without asking again.
    - Any other number: it failed. Pass on its plain message (the last lines before `installer-exit=`), say nothing she already has was lost, and offer to try again. If the failure is a download ("Não consegui baixar…") and the internet works, her Claude cloud workspace may be blocking the address: only then give her the allowlist guidance in [getting-started.md](references/getting-started.md#if-a-preparação-download-is-blocked), the whole host list in one message (never before a download has failed). A downloaded model file that fails its check is deleted and reported by the installer itself. On her "sim" to trying again, start `tudo` again as above (it answers with a new output path: keep that one): files already downloaded and verified are kept, a file cut halfway continues from where it stopped (the installer says `continuando … de onde parou`), and only the rest is fetched.

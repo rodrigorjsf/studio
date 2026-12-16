@@ -27,6 +27,13 @@ const noticeOf = (seconds, call) => ({
   type: 'attachment', uuid: `event-${sequence += 1}`, timestamp: at(seconds),
   attachment: { type: 'queued_command', prompt: `<task-notification>\n<tool-use-id>${call.message.content[0].id}</tool-use-id>\n<status>completed</status>\n</task-notification>` },
 });
+const wakingNoticeOf = (seconds, call) => {
+  const notice = `<task-notification>\n<tool-use-id>${call.message.content[0].id}</tool-use-id>\n<status>completed</status>\n</task-notification>`;
+  return [
+    { type: 'queue-operation', operation: 'enqueue', timestamp: at(seconds), content: notice },
+    { type: 'user', uuid: `event-${sequence += 1}`, timestamp: at(seconds), message: { role: 'user', content: notice } },
+  ];
+};
 const bashOf = (seconds, messageId, command, extra = {}) => callOf(seconds, messageId, 'Bash', { command, ...extra });
 const skillOf = (seconds, messageId, skill) => callOf(seconds, messageId, 'Skill', { skill });
 
@@ -114,4 +121,28 @@ test('a journey that never started the installer in the background reports no in
   assert.deepEqual(report.installers, []);
   assert.deepEqual(report.startedBeforeTheFirstInstallerEnded, []);
   assert.equal(report.firstIngest, null);
+});
+
+test('an installer that ended while the Diretor had ended its turn to wait is read from the notice that woke it', () => {
+  const report = measured(journeyOf(() => {
+    const installer = bashOf(0, 'm1', INSTALLER, { run_in_background: true });
+    const read = callOf(100, 'm2', 'Read', { file_path: '/output' });
+    const sentence = {
+      type: 'assistant', uuid: `event-${sequence += 1}`, timestamp: at(104),
+      message: { id: 'm3', role: 'assistant', content: [{ type: 'text', text: 'Falta só terminar de preparar o seu computador.' }] },
+    };
+    const readOutput = bashOf(310, 'm4', 'tail -n 15 "/output"');
+    const ingest = bashOf(320, 'm5', `${ESTUDIO} ingerir "." "P" "V" "/ffmpeg" "/ffprobe" "/python" "/modelos"`);
+    return [
+      installer, resultOf(1, installer),
+      read, resultOf(101, read, 'baixando…'), sentence,
+      ...wakingNoticeOf(300, installer),
+      readOutput, resultOf(311, readOutput, 'Computador preparado para editar vídeos.\ninstaller-exit=0'),
+      ingest, resultOf(400, ingest),
+    ];
+  }));
+
+  assert.deepEqual(report.installers, [{ startedAtMs: 0, endedAtMs: 300000, durationMs: 300000, exitCode: 0 }]);
+  assert.equal(report.firstIngest.atMs, 320000);
+  assert.equal(report.firstIngest.afterEveryInstallerEnded, true);
 });

@@ -33,9 +33,15 @@ function personaOf(file) {
 
 export const textOf = (content) => (typeof content === 'string' ? content : content.filter((block) => block.type === 'text').map((block) => block.text).join('\n'));
 
+function queuedNoticeOf(entry) {
+  if (entry.type === 'attachment' && entry.attachment?.type === 'queued_command') return entry.attachment.prompt;
+  if (entry.type === 'queue-operation' && entry.operation === 'enqueue') return entry.content;
+  return undefined;
+}
+
 function noticeOf(entry) {
-  const prompt = entry.attachment?.type === 'queued_command' ? entry.attachment.prompt : undefined;
-  return typeof prompt === 'string' && prompt.includes('<task-notification>') ? NOTICE_TOOL_USE_ID.exec(prompt)?.[1] : undefined;
+  const notice = queuedNoticeOf(entry);
+  return typeof notice === 'string' && notice.includes('<task-notification>') ? NOTICE_TOOL_USE_ID.exec(notice)?.[1] : undefined;
 }
 
 export function readConversation(evidenceFolder) {
@@ -52,7 +58,7 @@ export function readConversation(evidenceFolder) {
     for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
       if (!line) continue;
       const entry = JSON.parse(line);
-      const finishedCall = entry.type === 'attachment' && entry.timestamp ? noticeOf(entry) : undefined;
+      const finishedCall = entry.timestamp ? noticeOf(entry) : undefined;
       if (finishedCall) finishedAt.set(finishedCall, Math.max(finishedAt.get(finishedCall) ?? 0, Date.parse(entry.timestamp)));
       if ((entry.type !== 'assistant' && entry.type !== 'user') || !entry.uuid || !entry.timestamp || seen.has(entry.uuid)) continue;
       seen.add(entry.uuid);

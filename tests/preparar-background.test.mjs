@@ -47,6 +47,10 @@ test('the Diretor checks on the installer right before a step that needs a tool 
   assert.match(checkingOnIt(), /Never start a second installer/);
 });
 
+test('the check itself is silent: the Diretor writes her nothing before it reads the output', () => {
+  assert.match(checkingOnIt(), /with no line of text before it/);
+});
+
 test('a check that finds the installer still running writes her one sentence about what she waits for and ends the turn, with no command that waits', () => {
   assert.match(stillRunning(), /one short pt-BR sentence/);
   assert.match(stillRunning(), /what she waits for/);
