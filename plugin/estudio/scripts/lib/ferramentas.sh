@@ -44,6 +44,9 @@ VOSK_MODEL_NAME=vosk-model-small-pt-0.3
 VOSK_MODEL_DIR="$DATA_DIR/modelos/$VOSK_MODEL_NAME"
 VOSK_PARTIAL_DIR="$DATA_DIR/partial/local-listener"
 
+FACE_DETECTOR_DIR="$DATA_DIR/modelos/rosto"
+FACE_DETECTOR_PARTIAL_DIR="$DATA_DIR/partial/face-detector"
+
 # works <program> <args…>: the program exists and runs successfully.
 works() {
   [ -n "$1" ] && [ -x "$1" ] && "$@" >/dev/null 2>&1
@@ -140,6 +143,15 @@ find_vosk() {
   vosk_of_probed_python
 }
 
+face_runtime_of_probed_python() {
+  if probed_python_has faceRuntime; then echo "$PYTHON_FOUND"; fi
+}
+
+find_face_runtime() {
+  probe_python
+  face_runtime_of_probed_python
+}
+
 TEMPLATE_PACKAGE="$SCRIPT_DIR/../template/package.json"
 PINNED_PACKAGES="remotion @remotion/cli typescript"
 
@@ -172,12 +184,14 @@ model_files() { source_files "$1" speech-model; }
 kokoro_files() { source_files "$1" kokoro-voice; }
 piper_voice_files() { source_files "$1" local-voice; }
 vosk_files() { source_files "$1" local-listener; }
+face_detector_files() { source_files "$1" face-detector; }
 
 # model_state: ok | missing. Missing when the manifest lists no file or any listed file is
 # absent from the model folder. Presence only: hashing 1.6 GB at every session start is too slow;
 # instalar.sh verifies the sha256 of every file when it downloads or re-runs.
 model_state() { files_state "$(model_files "$MODEL_MANIFEST")" "$MODEL_DIR"; }
 vosk_model_state() { files_state "$(vosk_files "$MODEL_MANIFEST")" "$VOSK_MODEL_DIR"; }
+face_detector_model_state() { files_state "$(face_detector_files "$MODEL_MANIFEST")" "$FACE_DETECTOR_DIR"; }
 
 files_state() {
   list=$1

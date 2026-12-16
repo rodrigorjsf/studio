@@ -47,7 +47,7 @@ export function writeFiles(folder, names) {
   }
 }
 
-export function preparedComputer({ card = false, packages = ['fasterWhisper', 'vosk', 'nvidia'] } = {}) {
+export function preparedComputer({ card = false, packages = ['fasterWhisper', 'vosk', 'nvidia', 'faceRuntime'] } = {}) {
   const root = tempRoot();
   const bin = sandboxBin(root, ['stat']);
   const data = path.join(root, 'plugin data');
@@ -68,6 +68,7 @@ export function preparedComputer({ card = false, packages = ['fasterWhisper', 'v
   pythonStandIn(programs.python, { installed: packages, files: packageFiles, log });
   writeFiles(path.join(data, 'modelos', 'large-v3-turbo'), filesOf('speech-model'));
   writeFiles(path.join(data, 'modelos', 'vosk-model-small-pt-0.3'), filesOf('local-listener'));
+  writeFiles(path.join(data, 'modelos', 'rosto'), filesOf('face-detector'));
   if (card) countingStub(path.join(bin, 'nvidia-smi'), log, 'echo "GPU 0: NVIDIA GeForce RTX 3060"');
   const estudio = estudioFolder(root, { remotion: true });
   const env = { PATH: bin, HOME: path.join(root, 'home') };

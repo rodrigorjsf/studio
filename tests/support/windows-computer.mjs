@@ -26,7 +26,7 @@ export function windowsPythonStandIn(program, mirror, packageFiles = [], report 
   fs.mkdirSync(path.dirname(program), { recursive: true });
   if (!fs.existsSync(program)) fs.copyFileSync(systemProgram('more.com'), program);
   fs.writeFileSync(path.join(mirror, 'scripts', 'verificar-python.py'), JSON.stringify({
-    fasterWhisper: true, vosk: true, nvidiaLibraries: true, files: packageFiles.map(windows), ...report,
+    fasterWhisper: true, vosk: true, nvidiaLibraries: true, faceRuntime: true, files: packageFiles.map(windows), ...report,
   }));
 }
 
@@ -62,6 +62,7 @@ export function windowsComputer() {
   setPythonReport({});
   writeFiles(path.join(data, 'modelos', 'large-v3-turbo'), filesOf('speech-model'));
   writeFiles(path.join(data, 'modelos', 'vosk-model-small-pt-0.3'), filesOf('local-listener'));
+  writeFiles(path.join(data, 'modelos', 'rosto'), filesOf('face-detector'));
   const estudio = estudioFolder(root, { remotion: true });
 
   const script = (folder, name) => windows(path.join(folder, 'scripts', name));

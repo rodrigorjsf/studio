@@ -39,7 +39,7 @@ function portableRuntimes(data) {
   stub(path.join(data, 'runtime', 'node', 'bin', 'node'), 'echo v22.23.3');
   stub(path.join(data, 'runtime', 'ffmpeg', 'ffmpeg'), 'echo "ffmpeg version 9.0"');
   stub(path.join(data, 'runtime', 'ffmpeg', 'ffprobe'), 'echo "ffprobe version 9.0"');
-  pythonStandIn(path.join(data, 'runtime', 'python', 'bin', 'python'), { installed: ['fasterWhisper', 'vosk', 'nvidia'] });
+  pythonStandIn(path.join(data, 'runtime', 'python', 'bin', 'python'), { installed: ['fasterWhisper', 'vosk', 'nvidia', 'faceRuntime'] });
   stub(path.join(data, 'runtime', 'python', 'bin', 'yt-dlp'), 'echo 2026.11.23');
 }
 
@@ -58,6 +58,26 @@ const LISTENER_FILES = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'vendor.
 const onDisk = (names) => names.map((name) => path.join(...name.split('/')));
 const listenerContent = (name) => `listener bytes of ${name}\n`;
 
+const FACE_FOLDER = ['modelos', 'rosto'];
+const FACE_PARTIAL_FOLDER = ['partial', 'face-detector'];
+const FACE_FILES = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8'))
+  .sources.find((source) => source.id === 'face-detector').files.map((file) => file.name);
+const faceDetectorContent = (name) => `face detector bytes of ${name}\n`;
+
+function faceDetectorFixture(root, { wrongSha = [], urlOf = (file) => pathToFileURL(file).href } = {}) {
+  const upstream = path.join(root, 'face detector fixtures');
+  fs.mkdirSync(upstream);
+  const files = FACE_FILES.map((name) => {
+    fs.writeFileSync(path.join(upstream, name), faceDetectorContent(name));
+    return {
+      name,
+      sha256: wrongSha.includes(name) ? sha256('something else') : sha256(faceDetectorContent(name)),
+      url: urlOf(path.join(upstream, name)),
+    };
+  });
+  return { upstream, files };
+}
+
 function listenerFixture(root, { wrongSha = [], urlOf = (file) => pathToFileURL(file).href } = {}) {
   const upstream = path.join(root, 'listener fixtures');
   fs.mkdirSync(upstream);
@@ -72,7 +92,7 @@ function listenerFixture(root, { wrongSha = [], urlOf = (file) => pathToFileURL(
   return { upstream, files };
 }
 
-function modelFixture(root, { wrongSha = [], wrongListenerSha = [] } = {}) {
+function modelFixture(root, { wrongSha = [], wrongListenerSha = [], wrongFaceSha = [] } = {}) {
   const upstream = path.join(root, 'mirror fixtures');
   fs.mkdirSync(upstream);
   const files = MODEL_FILES.map((name) => {
@@ -81,11 +101,23 @@ function modelFixture(root, { wrongSha = [], wrongListenerSha = [] } = {}) {
     return { name, sha256: wrongSha.includes(name) ? sha256('something else') : sha256(content), url: pathToFileURL(path.join(upstream, name)).href };
   });
   const listener = listenerFixture(root, { wrongSha: wrongListenerSha });
+  const faceDetector = faceDetectorFixture(root, { wrongSha: wrongFaceSha });
   const manifest = path.join(root, 'manifesto-teste.json');
   fs.writeFileSync(manifest, JSON.stringify({
-    sources: [{ id: 'speech-model', mode: 'mirrored', files }, { id: 'local-listener', mode: 'mirrored', files: listener.files }],
+    sources: [
+      { id: 'speech-model', mode: 'mirrored', files },
+      { id: 'local-listener', mode: 'mirrored', files: listener.files },
+      { id: 'face-detector', mode: 'mirrored', files: faceDetector.files },
+    ],
   }, null, 2));
-  return { manifest, upstream, files, listener };
+  return { manifest, upstream, files, listener, faceDetector };
+}
+
+function preparedFaceDetector(data) {
+  const folder = path.join(data, ...FACE_FOLDER);
+  fs.mkdirSync(folder, { recursive: true });
+  for (const name of FACE_FILES) fs.writeFileSync(path.join(folder, name), faceDetectorContent(name));
+  return folder;
 }
 
 function preparedListener(data) {
@@ -144,7 +176,7 @@ test('on a fresh computer the check reports every missing tool and installs noth
   const r = run(verificar, ['--json', m.data, m.estudio], m.env);
   assert.equal(r.code, 0, r.err);
   const out = json(r);
-  assert.deepEqual(out.missing, ['node', 'ffmpeg', 'ffprobe', 'python', 'speech-model', 'vosk', 'remotion']);
+  assert.deepEqual(out.missing, ['node', 'ffmpeg', 'ffprobe', 'python', 'speech-model', 'vosk', 'face-detector', 'remotion']);
   assert.deepEqual(out.tools, { node: null, ffmpeg: null, ffprobe: null, python: null, ytdlp: null });
   assert.equal(out.remotion, 'missing');
   assert.deepEqual(listFiles(m.data), []);
@@ -157,6 +189,7 @@ test('portable runtimes in the plugin data folder count as installed, and nothin
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const out = json(run(verificar, ['--json', m.data, estudio], m.env));
   assert.deepEqual(out.missing, []);
@@ -175,7 +208,7 @@ test('tools already on the computer are used, and a Python without faster-whispe
   stub(path.join(m.bin, 'ffprobe'), 'echo ffprobe');
   pythonStandIn(path.join(m.bin, 'python3'));
   const out = json(run(verificar, ['--json', m.data, m.estudio], m.env));
-  assert.deepEqual(out.missing, ['node', 'python', 'speech-model', 'vosk', 'remotion'], 'the local services server needs the portable Node');
+  assert.deepEqual(out.missing, ['node', 'python', 'speech-model', 'vosk', 'face-detector', 'remotion'], 'the local services server needs the portable Node');
   assert.equal(out.tools.node, path.join(m.bin, 'node'));
   assert.equal(out.tools.python, null);
 });
@@ -201,6 +234,7 @@ test('a folder that is not an Estúdio yet does not report the Remotion dependen
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   const plain = path.join(m.root, 'Pasta qualquer');
   fs.mkdirSync(plain);
   const out = json(run(verificar, ['--json', m.data, plain], m.env));
@@ -212,6 +246,7 @@ test('the check reports the speech model as missing when any of its files is abs
   const m = freshMachine();
   portableRuntimes(m.data);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const check = () => json(run(verificar, ['--json', m.data, estudio], m.env));
   assert.deepEqual(check().missing, ['speech-model'], 'no model folder at all');
@@ -247,7 +282,7 @@ test('the session-start hook reports what is missing, in words the model can act
   const m = freshMachine();
   const r = runHook(m.data, { ...m.env, CLAUDE_PROJECT_DIR: m.estudio }, m.root);
   assert.equal(r.code, 0, r.err);
-  for (const tool of ['node', 'ffmpeg', 'ffprobe', 'python', 'speech-model', 'vosk', 'remotion']) assert.match(r.out, new RegExp(tool));
+  for (const tool of ['node', 'ffmpeg', 'ffprobe', 'python', 'speech-model', 'vosk', 'face-detector', 'remotion']) assert.match(r.out, new RegExp(tool));
   assert.doesNotMatch(r.out, /yt-dlp/);
   assert.match(r.out, /nothing was installed/i);
   assert.doesNotMatch(r.out, JARGON);
@@ -260,6 +295,7 @@ test('the session-start hook stays silent when nothing is missing', () => {
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const r = runHook(m.data, { ...m.env, CLAUDE_PROJECT_DIR: estudio }, m.root);
   assert.equal(r.code, 0, r.err);
@@ -271,6 +307,7 @@ function preparedMachine() {
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   return m;
 }
 
@@ -348,6 +385,7 @@ test('re-running the installer on a prepared computer downloads nothing and says
   const fixture = modelFixture(m.root);
   preparedModel(m.data, fixture.upstream);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const before = listFiles(m.data);
   const r = run(instalar, ['tudo', m.data, estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
@@ -601,7 +639,7 @@ function nvidiaCard(bin, { opens = true } = {}) {
 
 function privatePythonWithFasterWhisper(data) {
   const python = path.join(data, 'runtime', 'python', 'bin', 'python');
-  pythonStandIn(python, { installed: ['fasterWhisper', 'vosk'] });
+  pythonStandIn(python, { installed: ['fasterWhisper', 'vosk', 'faceRuntime'] });
   return pythonMarker(python, 'nvidia');
 }
 
@@ -622,6 +660,7 @@ test('on a computer with an NVIDIA card the check asks for the graphics-card lib
   privatePythonWithFasterWhisper(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const withoutCard = json(run(verificar, ['--json', m.data, estudio], m.env));
   assert.deepEqual({ missing: withoutCard.missing, speechGpu: withoutCard.speechGpu }, { missing: [], speechGpu: 'none' });
@@ -1146,6 +1185,7 @@ test('the check does not ask for the offline voice, which only a channel without
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
 
   const out = json(run(verificar, ['--json', m.data, estudio], m.env));
@@ -1155,8 +1195,8 @@ test('the check does not ask for the offline voice, which only a channel without
 
 const PYTHON_THAT_TRACKS_PACKAGES = pythonStandInScript();
 
-function pythonThatTracksPackages(data, { fasterWhisper = true, vosk = false } = {}) {
-  pythonStandIn(path.join(data, 'runtime', 'python', 'bin', 'python'), { installed: [...(fasterWhisper ? ['fasterWhisper'] : []), ...(vosk ? ['vosk'] : [])] });
+function pythonThatTracksPackages(data, { fasterWhisper = true, vosk = false, faceRuntime = true } = {}) {
+  pythonStandIn(path.join(data, 'runtime', 'python', 'bin', 'python'), { installed: [...(fasterWhisper ? ['fasterWhisper'] : []), ...(vosk ? ['vosk'] : []), ...(faceRuntime ? ['faceRuntime'] : [])] });
 }
 
 function uvThatInstallsPackages(data, { failOn = null } = {}) {
@@ -1178,7 +1218,8 @@ case "$1" in
       case "$argument" in */python) bin=$(dirname "$argument") ;; esac
     done
     case "$*" in *faster-whisper*) : > "$bin/faster-whisper-installed" ;; esac
-    case "$*" in *vosk==*) : > "$bin/vosk-installed" ;; esac ;;
+    case "$*" in *vosk==*) : > "$bin/vosk-installed" ;; esac
+    case "$*" in *onnxruntime==*) : > "$bin/face-runtime-installed" ;; esac ;;
 esac`);
   return () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []);
 }
@@ -1295,6 +1336,7 @@ test('the check lists vosk in missing when the package or any model file is abse
   const m = freshMachine();
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
+  preparedFaceDetector(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const check = () => json(run(verificar, ['--json', m.data, estudio], m.env)).missing;
   assert.deepEqual(check(), ['vosk'], 'no model folder at all');
@@ -1312,6 +1354,158 @@ test('the check lists vosk in missing when the package or any model file is abse
   assert.deepEqual(check(), ['vosk'], 'the model is there but the package is not');
   pythonThatTracksPackages(m.data, { fasterWhisper: true, vosk: true });
   assert.deepEqual(check(), []);
+});
+
+test('the rosto step installs the runtime of the face detector into the private Python, then the model and its licence checked against their sha256, and a re-run is a no-op', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data, { faceRuntime: false });
+  const uvCalls = uvThatInstallsPackages(m.data);
+  const fixture = modelFixture(m.root);
+  const env = { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest };
+
+  const first = run(instalar, ['rosto', m.data, m.estudio], env);
+
+  assert.equal(first.code, 0, first.out + first.err);
+  assert.match(first.out, /Detector de rosto, o programa: pronto\./);
+  assert.match(first.out, /Modelo do detector de rosto: pronto\./);
+  assert.doesNotMatch(first.out + first.err, JARGON);
+  const install = uvCalls().find((call) => call.startsWith('pip '));
+  assert.match(install, /onnxruntime==\d+\.\d+\.\d+/);
+  assert.match(install, / numpy( |$)/);
+  assert.ok(install.includes(`UV_CACHE_DIR=${path.join(m.data, 'cache', 'uv')}`));
+  assert.deepEqual(listFiles(path.join(m.data, ...FACE_FOLDER)), [...FACE_FILES].sort());
+  for (const name of FACE_FILES) assert.equal(fs.readFileSync(path.join(m.data, ...FACE_FOLDER, name), 'utf8'), faceDetectorContent(name));
+  assert.equal(fs.existsSync(path.join(m.data, 'modelos', 'large-v3-turbo')), false, 'the speech model is not part of this step');
+  assert.equal(fs.existsSync(path.join(m.data, 'partial')), false);
+  assert.equal(fs.existsSync(path.join(m.data, 'tmp')), false);
+  assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).missing.includes('face-detector'), false);
+
+  const callsBefore = uvCalls().length;
+  const filesBefore = listFiles(m.data);
+  const again = run(instalar, ['rosto', m.data, m.estudio], env);
+  assert.equal(again.code, 0, again.out + again.err);
+  assert.match(again.out, /Detector de rosto, o programa: já estava pronto\./);
+  assert.match(again.out, /Modelo do detector de rosto: já estava pronto\./);
+  assert.doesNotMatch(again.out, /baixando/);
+  assert.equal(uvCalls().length, callsBefore);
+  assert.deepEqual(listFiles(m.data), filesBefore);
+});
+
+test('the rosto step on a computer without the private Python makes it with faster-whisper first, so one Python holds every package', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  const uvCalls = uvThatInstallsPackages(m.data);
+
+  const r = run(instalar, ['rosto', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: modelFixture(m.root).manifest });
+
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(uvCalls().filter((call) => call.startsWith('venv ')).length, 1);
+  const installs = uvCalls().filter((call) => call.startsWith('pip '));
+  assert.equal(installs.length, 2);
+  assert.match(installs[0], /faster-whisper==/);
+  assert.match(installs[1], /onnxruntime==/);
+  assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).missing.includes('face-detector'), false);
+});
+
+test('a face detector file with the wrong sha256 is deleted and reported, and the rosto step fails', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data);
+  uvThatInstallsPackages(m.data);
+  const fixture = modelFixture(m.root, { wrongFaceSha: ['LICENSE'] });
+
+  const r = run(instalar, ['rosto', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
+
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out + r.err, /LICENSE.*corrompido.*apagado/);
+  assert.doesNotMatch(r.out + r.err, JARGON);
+  assert.equal(fs.existsSync(path.join(m.data, ...FACE_FOLDER, 'LICENSE')), false);
+  assert.equal(fs.existsSync(path.join(m.data, 'tmp')), false);
+  assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).missing.includes('face-detector'), true);
+});
+
+test('a face detector file cut halfway is continued by the next run', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data);
+  uvThatInstallsPackages(m.data);
+  const fixture = modelFixture(m.root);
+  const model = FACE_FILES[0];
+  const whole = fs.readFileSync(path.join(fixture.faceDetector.upstream, model));
+  fs.mkdirSync(path.join(m.data, ...FACE_PARTIAL_FOLDER), { recursive: true });
+  fs.writeFileSync(path.join(m.data, ...FACE_PARTIAL_FOLDER, model), whole.subarray(0, 5));
+
+  const r = run(instalar, ['rosto', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
+
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, new RegExp(`continuando ${model.replaceAll('.', '\\.')} de onde parou`));
+  assert.deepEqual(fs.readFileSync(path.join(m.data, ...FACE_FOLDER, model)), whole);
+  assert.equal(fs.existsSync(path.join(m.data, 'partial')), false);
+});
+
+test('the rosto step says plainly when the runtime cannot be installed, and fetches no model file without it', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data, { faceRuntime: false });
+  uvThatInstallsPackages(m.data, { failOn: 'onnxruntime' });
+
+  const r = run(instalar, ['rosto', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: modelFixture(m.root).manifest });
+
+  assert.equal(r.code, 1);
+  assert.match(r.out, /Não consegui baixar o programa do detector de rosto/);
+  assert.doesNotMatch(r.out, JARGON);
+  assert.equal(fs.existsSync(path.join(m.data, ...FACE_FOLDER)), false);
+  assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).missing.includes('face-detector'), true);
+});
+
+test('the check lists face-detector in missing when the runtime or any file of the model is absent, and not when both are there', () => {
+  const m = freshMachine();
+  portableRuntimes(m.data);
+  preparedModel(m.data, modelFixture(m.root).upstream);
+  preparedListener(m.data);
+  const estudio = estudioFolder(tempRoot(), { remotion: true });
+  const check = () => json(run(verificar, ['--json', m.data, estudio], m.env)).missing;
+  assert.deepEqual(check(), ['face-detector'], 'no model folder at all');
+
+  const folder = preparedFaceDetector(m.data);
+  assert.deepEqual(check(), []);
+  for (const name of FACE_FILES) {
+    const file = path.join(folder, name);
+    fs.renameSync(file, `${file}.parked`);
+    assert.deepEqual(check(), ['face-detector'], `${name} absent`);
+    fs.renameSync(`${file}.parked`, file);
+  }
+
+  pythonThatTracksPackages(m.data, { fasterWhisper: true, vosk: true, faceRuntime: false });
+  assert.deepEqual(check(), ['face-detector'], 'the model is there but the runtime is not');
+  pythonThatTracksPackages(m.data, { fasterWhisper: true, vosk: true, faceRuntime: true });
+  assert.deepEqual(check(), []);
+});
+
+test('the tudo step installs the face detector after the second listener and before Remotion, and the check then finds nothing missing', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data, { vosk: true, faceRuntime: false });
+  uvThatInstallsPackages(m.data);
+  const fixture = modelFixture(m.root);
+  preparedModel(m.data, fixture.upstream);
+  preparedListener(m.data);
+  const estudio = estudioFolder(tempRoot(), { remotion: true });
+
+  const r = run(instalar, ['tudo', m.data, estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
+
+  assert.equal(r.code, 0, r.out + r.err);
+  const order = ['Segundo ouvinte (Vosk), o programa', 'Detector de rosto, o programa: pronto.', 'Modelo do detector de rosto: pronto.', 'Remotion: já estava pronto.', 'Computador preparado'];
+  const positions = order.map((fragment) => r.out.indexOf(fragment));
+  assert.ok(positions.every((position) => position >= 0), `every line is there: ${positions}`);
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'in that order');
+  assert.deepEqual(json(run(verificar, ['--json', m.data, estudio], m.env)).missing, []);
 });
 
 const needsPython = spawnSync('/bin/sh', ['-c', 'command -v python3']).status === 0 ? {} : { skip: 'no Python 3 on this computer' };
@@ -1606,7 +1800,7 @@ test('a real install puts everything in the plugin data folder, the check then f
 
   const again = run(instalar, ['tudo', data, estudio], env);
   assert.equal(again.code, 0, again.out + again.err);
-  assert.equal((again.out.match(/já estava pronto/g) ?? []).length, 8);
+  assert.equal((again.out.match(/já estava pronto/g) ?? []).length, 10);
 });
 
 // The Windows twins (instalar.ps1, verificar.ps1), driven through WSL interop with a
@@ -1638,7 +1832,7 @@ test('on Windows a real install fills the plugin data folder, the check finds no
 
   const again = install();
   assert.equal(again.status, 0, again.stdout + again.stderr);
-  assert.equal((again.stdout.match(/já estava pronto/g) ?? []).length, 8);
+  assert.equal((again.stdout.match(/já estava pronto/g) ?? []).length, 10);
 });
 
 test('on Windows the modelo step fills the models folder from local fixtures, the check agrees, a wrong sha256 is deleted, a re-run downloads nothing and a file cut halfway is continued', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {
@@ -1818,6 +2012,77 @@ test('on Windows the vosk step fills the model folder, nested files included, fr
   const continued = install();
   assert.equal(continued.status, 0, continued.stdout + continued.stderr);
   assert.match(continued.stdout, /continuando ivector\/final\.ie de onde parou/);
+  assert.deepEqual(fs.readFileSync(cutFile), resumed);
+  assert.equal(fs.existsSync(path.join(data, 'partial')), false);
+});
+
+test('on Windows the rosto step fills the face detector folder from local fixtures, the check agrees, a wrong sha256 is deleted, a missing runtime fails plainly, a re-run downloads nothing and a file cut halfway is continued', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {
+  const winTemp = windowsPowerShell('[IO.Path]::GetTempPath()').stdout.trim();
+  const root = `${winTemp}estúdio rosto ${process.pid}`;
+  const rootWsl = wslPath(root);
+  fs.mkdirSync(rootWsl, { recursive: true });
+  tempRoots.push(rootWsl);
+  const winUrl = (linuxPath) => encodeURI(`file:///${winPath(linuxPath).replaceAll('\\', '/')}`);
+
+  const { upstream, files } = faceDetectorFixture(rootWsl, { wrongSha: ['LICENSE'], urlOf: winUrl });
+  const manifestPath = path.join(rootWsl, 'manifesto.json');
+  const writeManifest = () => fs.writeFileSync(manifestPath, JSON.stringify({ sources: [{ id: 'face-detector', files }, { id: 'speech-model', files: [] }] }));
+  writeManifest();
+  const data = path.join(rootWsl, 'dados do plugin');
+  const scripts = path.join(data, 'runtime', 'python', 'Scripts');
+  fs.mkdirSync(scripts, { recursive: true });
+  fs.mkdirSync(path.join(data, 'runtime', 'uv'), { recursive: true });
+  const attribExe = windowsPowerShell('"$env:SystemRoot\\System32\\attrib.exe"').stdout.trim();
+  fs.copyFileSync(wslPath(attribExe), path.join(data, 'runtime', 'uv', 'uv.exe'));
+  const mirror = pluginMirror(rootWsl);
+  const python = path.join(scripts, 'python.exe');
+  windowsPythonStandIn(python, mirror, [], { faceRuntime: false });
+  const script = (name) => winPath(path.join(mirror, 'scripts', name));
+  const withManifest = `$env:ESTUDIO_MODEL_MANIFEST = '${winPath(manifestPath)}';`;
+  const install = () => windowsPowerShell(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('instalar.ps1')}' -Step rosto -DataDir '${winPath(data)}'; exit $LASTEXITCODE`);
+  const check = () => JSON.parse(windowsPowerShell(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('verificar.ps1')}' -Json -DataDir '${winPath(data)}' -Estudio '${winPath(rootWsl)}'`).stdout).missing;
+  const folder = path.join(data, ...FACE_FOLDER);
+  const cutFile = path.join(folder, FACE_FILES[0]);
+
+  assert.ok(check().includes('face-detector'), 'neither the runtime nor the model is there yet');
+  const withoutRuntime = install();
+  assert.equal(withoutRuntime.status, 1, withoutRuntime.stdout + withoutRuntime.stderr);
+  assert.match(withoutRuntime.stdout, /Não consegui fazer o programa do detector de rosto funcionar/);
+  assert.equal(fs.existsSync(folder), false, 'no model file is fetched without the runtime');
+
+  windowsPythonStandIn(python, mirror, [], { faceRuntime: true });
+  assert.ok(check().includes('face-detector'), 'the runtime is there, the model is not');
+  const bad = install();
+  assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+  assert.match(bad.stdout, /LICENSE.*corrompido.*apagado/);
+  assert.equal(fs.existsSync(path.join(folder, 'LICENSE')), false, 'the bad file is not kept');
+  assert.ok(check().includes('face-detector'));
+
+  files.find((file) => file.name === 'LICENSE').sha256 = sha256(faceDetectorContent('LICENSE'));
+  writeManifest();
+  const good = install();
+  assert.equal(good.status, 0, good.stdout + good.stderr);
+  assert.match(good.stdout, /Detector de rosto, o programa: já estava pronto\./);
+  assert.match(good.stdout, /Modelo do detector de rosto: pronto\./);
+  assert.deepEqual(listFiles(folder), [...FACE_FILES].sort());
+  assert.equal(check().includes('face-detector'), false);
+
+  const again = install();
+  assert.equal(again.status, 0, again.stdout + again.stderr);
+  assert.match(again.stdout, /Modelo do detector de rosto: já estava pronto/);
+  assert.doesNotMatch(again.stdout, /baixando/);
+
+  fs.rmSync(cutFile);
+  const upstreamBytes = fs.readFileSync(path.join(upstream, FACE_FILES[0]));
+  const marker = Buffer.alloc(8, 'R');
+  const resumed = Buffer.concat([marker, upstreamBytes.subarray(marker.length)]);
+  fs.mkdirSync(path.join(data, ...FACE_PARTIAL_FOLDER), { recursive: true });
+  fs.writeFileSync(path.join(data, ...FACE_PARTIAL_FOLDER, FACE_FILES[0]), marker);
+  files.find((file) => file.name === FACE_FILES[0]).sha256 = sha256(resumed);
+  writeManifest();
+  const continued = install();
+  assert.equal(continued.status, 0, continued.stdout + continued.stderr);
+  assert.match(continued.stdout, new RegExp(`continuando ${FACE_FILES[0].replaceAll('.', '\\.')} de onde parou`));
   assert.deepEqual(fs.readFileSync(cutFile), resumed);
   assert.equal(fs.existsSync(path.join(data, 'partial')), false);
 });

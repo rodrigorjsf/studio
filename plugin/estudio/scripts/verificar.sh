@@ -46,6 +46,8 @@ YTDLP=$(locate_ytdlp)
 MODEL=$(model_state)
 VOSK=$(vosk_of_probed_python)
 VOSK_MODEL=$(vosk_model_state)
+FACE_RUNTIME=$(face_runtime_of_probed_python)
+FACE_MODEL=$(face_detector_model_state)
 REMOTION=$(pinned_packages_state "$ESTUDIO")
 if has_nvidia_gpu; then SPEECH_GPU=$(speech_gpu_of_probed_python); else SPEECH_GPU=none; fi
 
@@ -57,6 +59,7 @@ MISSING=
 [ "$MODEL" = missing ] && MISSING="$MISSING speech-model"
 [ -n "$PYTHON" ] && [ "$SPEECH_GPU" = missing ] && MISSING="$MISSING speech-gpu"
 if [ -z "$VOSK" ] || [ "$VOSK_MODEL" = missing ]; then MISSING="$MISSING vosk"; fi
+if [ -z "$FACE_RUNTIME" ] || [ "$FACE_MODEL" = missing ]; then MISSING="$MISSING face-detector"; fi
 case "$REMOTION" in missing | outdated) MISSING="$MISSING remotion" ;; esac
 
 json_text() {
@@ -90,6 +93,11 @@ END
     if [ -n "$name" ]; then set -- "$@" "$VOSK_MODEL_DIR/$name"; fi
   done <<END
 $(vosk_files "$MODEL_MANIFEST")
+END
+  while read -r name _; do
+    if [ -n "$name" ]; then set -- "$@" "$FACE_DETECTOR_DIR/$name"; fi
+  done <<END
+$(face_detector_files "$MODEL_MANIFEST")
 END
   NVIDIA_SMI=$(on_path nvidia-smi)
   if [ -n "$NVIDIA_SMI" ]; then set -- "$@" "$NVIDIA_SMI"; fi

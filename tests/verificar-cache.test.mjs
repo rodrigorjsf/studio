@@ -110,7 +110,7 @@ test('an Estúdio created after a check is seen by the next one', () => {
 });
 
 test('an NVIDIA card that appears after a check is seen by the next one', () => {
-  const machine = preparedComputer({ packages: ['fasterWhisper', 'vosk'] });
+  const machine = preparedComputer({ packages: ['fasterWhisper', 'vosk', 'faceRuntime'] });
   assert.equal(machine.check().speechGpu, 'none');
 
   countingStub(path.join(machine.bin, 'nvidia-smi'), machine.log, 'echo "GPU 0: NVIDIA GeForce RTX 3060"');
@@ -192,7 +192,7 @@ test('a plugin data folder that cannot hold a cache never makes the check fail',
 });
 
 const READY_STEPS = ['node', 'ffmpeg', 'python', 'ytdlp', 'remotion'];
-const FAILING_STEPS = ['modelo', 'vosk', 'voz', 'tudo'];
+const FAILING_STEPS = ['modelo', 'vosk', 'rosto', 'voz', 'tudo'];
 
 for (const [step, code] of [...READY_STEPS.map((name) => [name, 0]), ...FAILING_STEPS.map((name) => [name, 1])]) {
   test(`the ${step} step clears the cache when it ends with exit ${code}`, () => {
@@ -325,4 +325,23 @@ test('the Python probe answers one JSON and reports a package that prints while 
   const answer = JSON.parse(probe.stdout);
   assert.deepEqual([answer.fasterWhisper, answer.vosk, answer.nvidiaLibraries], [true, true, false]);
   assert.deepEqual(answer.files, [path.join(packages, 'faster_whisper', '__init__.py'), path.join(packages, 'vosk', '__init__.py')]);
+});
+
+test('the Python probe reports the runtime of the face detector only when onnxruntime and numpy are both installed', needsPython, () => {
+  const root = tempRoot();
+  const packages = path.join(root, 'site');
+  for (const name of ['faster_whisper', 'onnxruntime']) {
+    fs.mkdirSync(path.join(packages, name), { recursive: true });
+    fs.writeFileSync(path.join(packages, name, '__init__.py'), '');
+  }
+  const probe = () => JSON.parse(spawnSync(python3, [path.join(pluginRoot, 'scripts', 'verificar-python.py')], { encoding: 'utf8', env: { ...process.env, PYTHONPATH: packages } }).stdout);
+
+  assert.equal(probe().faceRuntime, false, 'numpy is missing');
+
+  fs.mkdirSync(path.join(packages, 'numpy'));
+  fs.writeFileSync(path.join(packages, 'numpy', '__init__.py'), '');
+  const answer = probe();
+
+  assert.equal(answer.faceRuntime, true);
+  assert.deepEqual(answer.files, ['faster_whisper', 'onnxruntime', 'numpy'].map((name) => path.join(packages, name, '__init__.py')));
 });

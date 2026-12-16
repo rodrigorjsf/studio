@@ -34,6 +34,7 @@ $tools = [ordered]@{
 }
 $model = ModelState
 $vosk = if ((VoskOf $probe) -and (VoskModelState) -eq 'ok') { 'ok' } else { 'missing' }
+$faceDetector = if ((FaceRuntimeOf $probe) -and (FaceDetectorModelState) -eq 'ok') { 'ok' } else { 'missing' }
 $remotion = PinnedPackagesState $Estudio
 $speechGpu = if (HasNvidiaGpu) { SpeechGpuOf $probe } else { 'none' }
 $missing = New-Object System.Collections.Generic.List[string]
@@ -44,6 +45,7 @@ foreach ($name in @('node', 'ffmpeg', 'ffprobe', 'python')) {
 if ($model -eq 'missing') { $missing.Add('speech-model') }
 if ($tools.python -and $speechGpu -eq 'missing') { $missing.Add('speech-gpu') }
 if ($vosk -eq 'missing') { $missing.Add('vosk') }
+if ($faceDetector -eq 'missing') { $missing.Add('face-detector') }
 if ($remotion -in @('missing', 'outdated')) { $missing.Add('remotion') }
 
 $result = [ordered]@{ os = 'windows'; missing = [string[]]$missing.ToArray(); tools = $tools; remotion = $remotion; speechGpu = $speechGpu } |
@@ -58,6 +60,7 @@ if ($missing.Count -eq 0) {
   $paths = @($PortableNode, $tools.ffmpeg, $tools.ffprobe, $tools.python, $ModelManifest, $TemplatePackage) + @($probe.Report.files)
   $paths += @(ModelFiles | ForEach-Object { Join-Path $ModelDir $_.name })
   $paths += @(VoskFiles | ForEach-Object { Join-Path $VoskModelDir $_.name })
+  $paths += @(FaceDetectorFiles | ForEach-Object { Join-Path $FaceDetectorDir $_.name })
   $nvidiaSmi = OnPath 'nvidia-smi'
   if ($nvidiaSmi) { $paths += $nvidiaSmi }
   $absentFile = $null

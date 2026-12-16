@@ -40,6 +40,9 @@ $VoskModelName = 'vosk-model-small-pt-0.3'
 $VoskModelDir = Join-Path $DataDir "modelos\$VoskModelName"
 $VoskPartialDir = Join-Path $DataDir 'partial\local-listener'
 
+$FaceDetectorDir = Join-Path $DataDir 'modelos\rosto'
+$FaceDetectorPartialDir = Join-Path $DataDir 'partial\face-detector'
+
 # The program exists and runs successfully.
 function Works([string]$Program, [string[]]$Arguments) {
   if (-not $Program -or -not (Test-Path -LiteralPath $Program -PathType Leaf)) { return $false }
@@ -117,6 +120,12 @@ function VoskOf($Probe) {
 
 function FindVosk { VoskOf (ProbePython) }
 
+function FaceRuntimeOf($Probe) {
+  if ($Probe.Report -and $Probe.Report.faceRuntime -eq $true) { $Probe.Program }
+}
+
+function FindFaceRuntime { FaceRuntimeOf (ProbePython) }
+
 $TemplatePackage = Join-Path $PSScriptRoot '..\..\template\package.json'
 $PinnedPackages = @('remotion', '@remotion/cli', 'typescript')
 
@@ -153,12 +162,14 @@ function SourceFiles([string]$Id) {
 function ModelFiles { SourceFiles 'speech-model' }
 function KokoroFiles { SourceFiles 'kokoro-voice' }
 function VoskFiles { SourceFiles 'local-listener' }
+function FaceDetectorFiles { SourceFiles 'face-detector' }
 
 # ok | missing. Missing when the manifest lists no file or any listed file is absent from the
 # model folder. Presence only: hashing 1.6 GB at every session start is too slow; instalar.ps1
 # verifies the sha256 of every file when it downloads or re-runs.
 function ModelState { FilesState @(ModelFiles) $ModelDir }
 function VoskModelState { FilesState @(VoskFiles) $VoskModelDir }
+function FaceDetectorModelState { FilesState @(FaceDetectorFiles) $FaceDetectorDir }
 
 function FilesState($Files, [string]$Dir) {
   $Files = @($Files | Where-Object { $_ })

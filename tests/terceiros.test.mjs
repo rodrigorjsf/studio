@@ -385,3 +385,45 @@ test('no distilled reference is a wholesale copy of an upstream rule', needsRule
     }
   }
 });
+
+const FACE_DETECTOR_FILES = ['face_detection_yunet_2026may.onnx', 'LICENSE'];
+const faceDetector = manifest.sources.find((s) => s.id === 'face-detector');
+
+test('the face-detector source is a pinned mirror: upstream commit, MIT licence, the YuNet model and the licence text checksummed on a Release', () => {
+  assert.ok(faceDetector, 'vendor.json has a face-detector source');
+  assert.equal(faceDetector.mode, 'mirrored');
+  assert.equal(faceDetector.owner, 'opencv');
+  assert.equal(faceDetector.repo, 'opencv_zoo');
+  assert.equal(faceDetector.license, 'MIT');
+  assert.match(faceDetector.sha, /^[0-9a-f]{40}$/);
+  assert.deepEqual(faceDetector.files.map((f) => f.name), FACE_DETECTOR_FILES);
+  for (const file of faceDetector.files) {
+    assert.match(file.sha256, /^[0-9a-f]{64}$/, `${file.name}: sha256`);
+    assert.equal(file.url, `https://github.com/rodrigorjsf/studio/releases/download/${faceDetector.mirror.releaseTag}/${file.name}`, `${file.name}: Release URL`);
+  }
+});
+
+test('the face-detector source keeps the shape the POSIX installer parses, between the remotion-skill and kokoro-voice sources', () => {
+  const ids = manifest.sources.map((s) => s.id);
+  assert.ok(ids.indexOf('remotion-skill') < ids.indexOf('face-detector') && ids.indexOf('face-detector') < ids.indexOf('kokoro-voice'));
+  const text = fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8').replace(/\r\n/g, '\n');
+  const section = text.slice(text.indexOf('"id": "face-detector"'), text.indexOf('"id": "kokoro-voice"'));
+  const objects = section.match(/\{[^{}]*"name"[^{}]*\}/g) ?? [];
+  assert.equal(objects.length, FACE_DETECTOR_FILES.length);
+  for (const object of objects) assert.match(object, /"name": "[\w.-]+",\s*"sha256": "[0-9a-f]{64}",\s*"url": "[^"\s]+"/);
+});
+
+test('the third-party notice carries the face detector as MIT, mirrored and not bundled, with the licence text the Release carries byte for byte', () => {
+  const notice = fs.readFileSync(path.join(pluginRoot, 'THIRD_PARTY.md'), 'utf8').replaceAll('\r\n', '\n');
+  const section = notice.slice(notice.indexOf('## 9. Face detector'));
+  assert.match(section, /YuNet/);
+  assert.match(section, /Copyright \(c\) 2020 Shiqi Yu/);
+  assert.ok(section.includes(faceDetector.sha), 'names the pinned upstream commit');
+  assert.ok(section.includes(faceDetector.mirror.releaseTag), 'names the Release');
+  assert.match(section, /nothing is bundled/i);
+  const block = /```text\n(MIT License\n[\s\S]*?)\n```/.exec(section)?.[1];
+  assert.ok(block, 'the MIT text is in the notice');
+  assert.equal(createHash('sha256').update(block).digest('hex'), faceDetector.files.find((f) => f.name === 'LICENSE').sha256, 'the text is the one the Release carries');
+  const sections = [...notice.matchAll(/^## (\d+)\. /gm)].map((match) => Number(match[1]));
+  assert.deepEqual(sections, sections.map((_, index) => index + 1));
+});

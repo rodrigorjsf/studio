@@ -31,8 +31,8 @@ param(
 $ProgressPreference = 'SilentlyContinue' # the progress bar slows downloads tenfold
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-if ($Step -notin @('node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'vosk', 'voz', 'remotion', 'tudo') -or -not $DataDir) {
-  [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|ytdlp|modelo|vosk|voz|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
+if ($Step -notin @('node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'vosk', 'rosto', 'voz', 'remotion', 'tudo') -or -not $DataDir) {
+  [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|ytdlp|modelo|vosk|rosto|voz|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
   exit 2
 }
 . (Join-Path $PSScriptRoot 'lib\ferramentas.ps1')
@@ -51,6 +51,8 @@ $EspeakngLoaderVersion = '0.2.4'
 $KokoroRuntimeMegabytes = 60
 $KokoroFilesMegabytes = 326
 $KokoroRequirements = @("onnxruntime==$OnnxruntimeVersion", 'numpy', "phonemizer==$PhonemizerVersion", "espeakng-loader==$EspeakngLoaderVersion")
+$FaceRuntimeMegabytes = 40
+$FaceRuntimeRequirements = @("onnxruntime==$OnnxruntimeVersion", 'numpy')
 $VoskVersion = '0.3.44'
 $CublasVersion = '12.9.2.10'
 $CudnnVersion = '9.28.1.4'
@@ -333,6 +335,19 @@ function InstallVosk {
   InstallFiles (VoskFiles) $VoskModelDir $VoskPartialDir 'Modelo do segundo ouvinte' 'Modelo do segundo ouvinte (em português, baixado uma só vez): baixando cerca de 32 MB…' 'do modelo do segundo ouvinte'
 }
 
+function InstallFaceDetector {
+  if (-not (FindPython)) { InstallPython }
+  if (FindFaceRuntime) { 'Detector de rosto, o programa: já estava pronto.' }
+  else {
+    "Detector de rosto (mede onde fica o seu rosto em cada imagem), o programa: baixando cerca de $FaceRuntimeMegabytes MB…"
+    InstallIntoPrivatePython $FaceRuntimeRequirements
+    if ($LASTEXITCODE -ne 0) { Fail 'baixar o programa do detector de rosto' }
+    if (-not (FindFaceRuntime)) { Fail 'fazer o programa do detector de rosto funcionar' }
+    'Detector de rosto, o programa: pronto.'
+  }
+  InstallFiles (FaceDetectorFiles) $FaceDetectorDir $FaceDetectorPartialDir 'Modelo do detector de rosto' 'Modelo do detector de rosto (baixado uma só vez): baixando menos de 1 MB…' 'do modelo do detector de rosto'
+}
+
 function AnnounceVoiceDownload {
   $megabytes = 0
   if (-not (FindKokoroRuntime $KokoroRequirements)) { $megabytes += $KokoroRuntimeMegabytes }
@@ -414,6 +429,7 @@ try {
     'ytdlp' { InstallYtdlp }
     'modelo' { InstallModel }
     'vosk' { InstallVosk }
+    'rosto' { InstallFaceDetector }
     'voz' { InstallVoice }
     'remotion' { InstallRemotion }
     'tudo' {
@@ -424,6 +440,7 @@ try {
       InstallYtdlp
       InstallModel
       InstallVosk
+      InstallFaceDetector
       InstallRemotion
       'Computador preparado para editar vídeos.'
     }

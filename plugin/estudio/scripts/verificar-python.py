@@ -59,12 +59,14 @@ def probe(modules, distributions, must_load=False):
 faster_whisper, faster_whisper_files = probe(["faster_whisper"], ["faster-whisper"])
 vosk, vosk_files = probe(["vosk"], ["vosk"], must_load=True)
 nvidia, nvidia_files = probe(["nvidia.cublas", "nvidia.cudnn"], ["nvidia-cublas-cu12", "nvidia-cudnn-cu12"])
+face_runtime, face_runtime_files = probe(["onnxruntime", "numpy"], ["onnxruntime", "numpy"])
 
 report = {
     "fasterWhisper": faster_whisper,
     "vosk": vosk,
     "nvidiaLibraries": nvidia,
-    "files": [file for file in faster_whisper_files + vosk_files + nvidia_files if file],
+    "faceRuntime": face_runtime,
+    "files": [file for file in faster_whisper_files + vosk_files + nvidia_files + face_runtime_files if file],
 }
 json.dump(report, report_stream, indent=0, ensure_ascii=False)
 report_stream.write("\n")

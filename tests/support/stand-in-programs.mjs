@@ -31,10 +31,10 @@ export function stub(file, script) {
   fs.chmodSync(file, 0o755);
 }
 
-const MARKERS = { fasterWhisper: 'faster-whisper-installed', vosk: 'vosk-installed', nvidia: 'nvidia-installed' };
+const MARKERS = { fasterWhisper: 'faster-whisper-installed', vosk: 'vosk-installed', nvidia: 'nvidia-installed', faceRuntime: 'face-runtime-installed' };
 
 const pythonProbeAnswer = `reported() { if [ -f "$here/$1" ]; then echo true; else echo false; fi; }
-printf '{\\n"fasterWhisper": %s,\\n"vosk": %s,\\n"nvidiaLibraries": %s,\\n"files": [\\n' "$(reported ${MARKERS.fasterWhisper})" "$(reported ${MARKERS.vosk})" "$(reported ${MARKERS.nvidia})"
+printf '{\\n"fasterWhisper": %s,\\n"vosk": %s,\\n"nvidiaLibraries": %s,\\n"faceRuntime": %s,\\n"files": [\\n' "$(reported ${MARKERS.fasterWhisper})" "$(reported ${MARKERS.vosk})" "$(reported ${MARKERS.nvidia})" "$(reported ${MARKERS.faceRuntime})"
 sed 's/.*/"&"/;$!s/$/,/' "$here/probe-files" 2>/dev/null
 printf ']\\n}\\n'`;
 

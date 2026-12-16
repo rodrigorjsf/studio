@@ -33,8 +33,8 @@ case "$(uname -s)" in
 esac
 
 case "$STEP" in
-  node | ffmpeg | python | ytdlp | modelo | vosk | voz | remotion | tudo) ;;
-  *) echo "uso: instalar.sh <node|ffmpeg|python|ytdlp|modelo|vosk|voz|remotion|tudo> \"<pasta de dados>\" [\"<pasta do Estúdio>\"]" >&2; exit 2 ;;
+  node | ffmpeg | python | ytdlp | modelo | vosk | rosto | voz | remotion | tudo) ;;
+  *) echo "uso: instalar.sh <node|ffmpeg|python|ytdlp|modelo|vosk|rosto|voz|remotion|tudo> \"<pasta de dados>\" [\"<pasta do Estúdio>\"]" >&2; exit 2 ;;
 esac
 if [ -z "$DATA_DIR" ]; then echo "uso: falta a pasta de dados do plugin" >&2; exit 2; fi
 # Absolute, so the paths still resolve after the Remotion step changes folder.
@@ -56,6 +56,7 @@ PHONEMIZER_VERSION=3.6.0
 ESPEAKNG_LOADER_VERSION=0.2.4
 KOKORO_RUNTIME_MB=60
 KOKORO_FILES_MB=326
+FACE_RUNTIME_MB=40
 PIPER_VERSION=1.8.0
 PIPER_ENGINE_MB=50
 PIPER_VOICE_MB=65
@@ -67,6 +68,7 @@ FFMPEG_BRANCH=9.1
 
 if [ "$SYSTEM" = Darwin ]; then ONNXRUNTIME_REQUIREMENT="onnxruntime==$ONNXRUNTIME_MAC_VERSION"; else ONNXRUNTIME_REQUIREMENT="onnxruntime==$ONNXRUNTIME_VERSION"; fi
 KOKORO_REQUIREMENTS="$ONNXRUNTIME_REQUIREMENT numpy phonemizer==$PHONEMIZER_VERSION espeakng-loader==$ESPEAKNG_LOADER_VERSION"
+FACE_RUNTIME_REQUIREMENTS="$ONNXRUNTIME_REQUIREMENT numpy"
 
 case "$(uname -m)" in
   arm64 | aarch64) ARM=1 ;;
@@ -308,6 +310,19 @@ install_vosk() {
     "Modelo do segundo ouvinte (em português, baixado uma só vez): baixando cerca de 32 MB…" "do modelo do segundo ouvinte"
 }
 
+install_face_detector() {
+  [ -n "$(find_python)" ] || install_python
+  if [ -n "$(find_face_runtime)" ]; then echo "Detector de rosto, o programa: já estava pronto."
+  else
+    echo "Detector de rosto (mede onde fica o seu rosto em cada imagem), o programa: baixando cerca de $FACE_RUNTIME_MB MB…"
+    install_into_private_python $FACE_RUNTIME_REQUIREMENTS || fail "baixar o programa do detector de rosto"
+    [ -n "$(find_face_runtime)" ] || fail "fazer o programa do detector de rosto funcionar"
+    echo "Detector de rosto, o programa: pronto."
+  fi
+  install_files "$(face_detector_files "$MODEL_MANIFEST")" "$FACE_DETECTOR_DIR" "$FACE_DETECTOR_PARTIAL_DIR" "Modelo do detector de rosto" \
+    "Modelo do detector de rosto (baixado uma só vez): baixando menos de 1 MB…" "do modelo do detector de rosto"
+}
+
 announce_voice_download() {
   megabytes=0
   [ -n "$(find_kokoro_runtime $KOKORO_REQUIREMENTS)" ] || megabytes=$((megabytes + KOKORO_RUNTIME_MB))
@@ -399,6 +414,7 @@ case "$STEP" in
     install_ytdlp
     install_model
     install_vosk
+    install_face_detector
     install_remotion
     echo "Computador preparado para editar vídeos."
     ;;
@@ -408,6 +424,7 @@ case "$STEP" in
   ytdlp) install_ytdlp ;;
   modelo) install_model ;;
   vosk) install_vosk ;;
+  rosto) install_face_detector ;;
   voz) install_voice ;;
   remotion) install_remotion ;;
 esac
