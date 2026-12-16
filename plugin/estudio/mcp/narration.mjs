@@ -73,23 +73,37 @@ function take(spoken, chunk, part, pauseSeconds) {
   spoken.characters += [...chunk].length;
 }
 
+function speakerOf(request, access) {
+  const voice = VOICES[request.provider];
+  if (voice.open) return voice.open({ ...access, voice: request.voice });
+  return {
+    synthesize: ({ text }) => voice.synthesize({
+      serviceId: request.provider, ...access, text, voice: request.voice, style: request.style,
+    }),
+    close: async () => {},
+  };
+}
+
 async function synthesizeChunks(chunks, request, access, today) {
   const spoken = { clips: [], completed: 0, sampleRate: null, frames: 0, characters: 0 };
-  for (const chunk of chunks) {
-    try {
-      const part = await VOICES[request.provider].synthesize({
-        serviceId: request.provider, ...access, text: chunk, voice: request.voice, style: request.style,
-      });
-      if (spoken.sampleRate !== null && part.sampleRate !== spoken.sampleRate) {
-        throw new Refusal('unexpected', `${labelOf(request.provider)} changed the sample rate between parts of the narration.`);
+  const speaker = speakerOf(request, access);
+  try {
+    for (const chunk of chunks) {
+      try {
+        const part = await speaker.synthesize({ text: chunk });
+        if (spoken.sampleRate !== null && part.sampleRate !== spoken.sampleRate) {
+          throw new Refusal('unexpected', `${labelOf(request.provider)} changed the sample rate between parts of the narration.`);
+        }
+        take(spoken, chunk, part, VOICES[request.provider].pauseSeconds ?? 0);
+      } catch (error) {
+        if (error instanceof Refusal && spoken.completed > 0) {
+          error.details = { ...error.details, completedChunks: spoken.completed, totalChunks: chunks.length, cost: costOf(request, spoken, today) };
+        }
+        throw error;
       }
-      take(spoken, chunk, part, VOICES[request.provider].pauseSeconds ?? 0);
-    } catch (error) {
-      if (error instanceof Refusal && spoken.completed > 0) {
-        error.details = { ...error.details, completedChunks: spoken.completed, totalChunks: chunks.length, cost: costOf(request, spoken, today) };
-      }
-      throw error;
     }
+  } finally {
+    await speaker.close();
   }
   return spoken;
 }

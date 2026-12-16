@@ -6,9 +6,15 @@ import { fileURLToPath } from 'node:url';
 
 const server = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'plugin', 'estudio', 'mcp', 'server.mjs');
 const [dataFolder, folder, fileName, textFile] = process.argv.slice(2);
+const STATED_COMPUTER = ['ESTUDIO_PHYSICAL_CORES', 'ESTUDIO_PROCESSADORES'];
 
 const child = spawn(process.execPath, [server], {
-  env: { PATH: process.env.PATH, CLAUDE_PLUGIN_DATA: dataFolder, HOME: process.env.HOME ?? '' },
+  env: {
+    PATH: process.env.PATH,
+    CLAUDE_PLUGIN_DATA: dataFolder,
+    HOME: process.env.HOME ?? '',
+    ...Object.fromEntries(STATED_COMPUTER.filter((name) => process.env[name]).map((name) => [name, process.env[name]])),
+  },
   stdio: ['pipe', 'pipe', 'inherit'],
 });
 const waiting = new Map();

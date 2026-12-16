@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
 import {
-  freeRamMbOf, freeVramMbOf, physicalCoresOf, processorsOf,
+  freeRamMbOf, freeVramMbOf, inferenceThreadsOf, physicalCoresOf, processorsOf,
 } from '../plugin/estudio/scripts/lib/hardware.mjs';
 
 const BYTES_PER_MB = 1024 * 1024;
@@ -199,4 +199,19 @@ test('the processors are what the computer lets this program run on, unless a te
   const { host } = computer({ platform: 'linux', parallelism: 12 });
   assert.equal(processorsOf(NO_OVERRIDES, host), 12);
   assert.equal(processorsOf({ ESTUDIO_PROCESSADORES: '4' }, host), 4);
+});
+
+test('the speech model runs one thread for each physical core, not for each hyperthread', () => {
+  const { host } = computer({ platform: 'linux', parallelism: 12, files: { '/proc/cpuinfo': cpuinfoOf({ cores: 6, threadsPerCore: 2 }) } });
+
+  assert.equal(inferenceThreadsOf(NO_OVERRIDES, host), 6);
+  assert.equal(inferenceThreadsOf({ ESTUDIO_PROCESSADORES: '32' }, host), 6);
+  assert.equal(inferenceThreadsOf({ ESTUDIO_PHYSICAL_CORES: '3', ESTUDIO_PROCESSADORES: '32' }, host), 3);
+});
+
+test('the speech model falls back to the logical processors when the physical cores are unknown', () => {
+  const { host } = computer({ platform: 'linux', parallelism: 8, files: { '/proc/cpuinfo': cpuinfoWithoutTopology(8) } });
+
+  assert.equal(inferenceThreadsOf(NO_OVERRIDES, host), 8);
+  assert.equal(inferenceThreadsOf({ ESTUDIO_PROCESSADORES: '5' }, host), 5);
 });

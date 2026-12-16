@@ -54,6 +54,8 @@ const PHYSICAL_CORES_OF = {
 
 export const physicalCoresOf = (environment = process.env, host = realHost) => wholeNumberOf(environment.ESTUDIO_PHYSICAL_CORES, { minimum: 1 }) ?? PHYSICAL_CORES_OF[host.platform]?.(host) ?? null;
 
+export const inferenceThreadsOf = (environment = process.env, host = realHost) => physicalCoresOf(environment, host) ?? processorsOf(environment, host);
+
 function linuxFreeRamMb(host) {
   const availableKb = /^MemAvailable:\s*(\d+)\s*kB/m.exec(host.readText('/proc/meminfo') ?? '')?.[1];
   return availableKb === undefined ? null : Math.floor(Number(availableKb) / 1024);

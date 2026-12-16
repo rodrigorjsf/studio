@@ -10,7 +10,8 @@ import { BAKE_OFF_SCRIPT, wordErrorRate } from './support/bake-off-script.mjs';
 import { callTool, openSession, serverFile } from './support/mcp-session.mjs';
 import { readWavFile, scriptOf } from './support/fake-voices.mjs';
 import {
-  KOKORO_MODEL_TOKENS, KOKORO_SAMPLE_RATE, KOKORO_TONE_HERTZ, KOKORO_VOICE, STAND_IN_ESPEAK_DATA, STAND_IN_ESPEAK_LIBRARY, installKokoroVoice,
+  KOKORO_MODEL_TOKENS, KOKORO_SAMPLE_RATE, KOKORO_TONE_HERTZ, KOKORO_VOICE, STAND_IN_ESPEAK_DATA, STAND_IN_ESPEAK_LIBRARY, STATUS_NOTHING_TO_SAY,
+  STATUS_SPOKEN, STATUS_TOO_MANY_PHONEMES, framesOf, installKokoroVoice,
 } from './support/kokoro-voice.mjs';
 import { PROJETO, VIDEO, pastaDoVideo, videoNarrando } from './support/narracao.mjs';
 import { cleanup, run } from './support/narrado.mjs';
@@ -103,23 +104,52 @@ test('the chunks are joined with 0.35 s of silence and nothing else between them
   }
 });
 
-test('the model, the voice vector and one thread per logical processor are passed to every speech run', async () => {
+test('the model, the voice vector and one thread per physical core are passed to the one model load, whatever the logical processors', async () => {
   const installation = installKokoroVoice();
 
-  await narrateFree(installation, { text: scriptOf(20) }, { ESTUDIO_PROCESSADORES: '6' });
+  await narrateFree(installation, { text: scriptOf(20) }, { ESTUDIO_PHYSICAL_CORES: '3', ESTUDIO_PROCESSADORES: '6' });
 
-  const runs = installation.speechRuns();
-  assert.ok(runs.length >= 2);
-  runs.forEach(({ args }) => assert.deepEqual(args, ['--modelo', installation.modelFile, '--vetor', installation.vectorFile, '--threads', '6']));
+  const loads = installation.modelLoads();
+  assert.equal(loads.length, 1);
+  assert.deepEqual(loads[0].args, ['--modelo', installation.modelFile, '--vetor', installation.vectorFile, '--threads', '3']);
 });
 
-test('with no processor count stated, the threads are the computer\'s logical processors', async () => {
+test('with no core count stated, the threads are the computer\'s cores, never fewer than one nor more than its logical processors', async () => {
   const installation = installKokoroVoice();
 
   await narrateFree(installation);
 
-  const [run] = installation.speechRuns();
-  assert.equal(run.args[run.args.indexOf('--threads') + 1], String(os.availableParallelism()));
+  const [load] = installation.modelLoads();
+  const threads = Number(load.args[load.args.indexOf('--threads') + 1]);
+  assert.ok(Number.isInteger(threads) && threads >= 1 && threads <= os.availableParallelism(), `${threads} threads`);
+});
+
+test('a script of many chunks loads the model once and asks for the espeak files once, and every chunk is spoken by that one process', async () => {
+  const installation = installKokoroVoice();
+
+  const { result } = await narrateFree(installation, { text: scriptOf(40) });
+
+  const { chunks } = narrationOf(result);
+  assert.ok(chunks >= 5);
+  assert.equal(installation.modelLoads().length, 1);
+  assert.equal(installation.pathRuns().length, 1);
+  assert.equal(installation.phonemizeRuns().length, chunks);
+  assert.equal(installation.speechRuns().length, chunks);
+});
+
+test('each narrate call loads the model for itself', async () => {
+  const installation = installKokoroVoice();
+  const { server } = await openSession(installation.environment);
+
+  for (const text of [scriptOf(10), scriptOf(10)]) {
+    const result = await callTool(server, 'narrate', {
+      provider: 'kokoro', voice: KOKORO_VOICE, text, folder: newTemporaryFolder('estudio-video-'),
+    });
+    assert.notEqual(result.isError, true);
+  }
+
+  assert.equal(installation.modelLoads().length, 2);
+  assert.equal(installation.pathRuns().length, 2);
 });
 
 test('the phonemizer is the separate program, given the chunk on its input, the espeak files the Python found and UTF-8 mode', async () => {
@@ -169,7 +199,7 @@ test('a chunk whose phonemes the model runner refuses as too many is split at se
   assert.notEqual(result.isError, true);
   assert.equal(chunks, 1);
   assert.equal(whole, script);
-  assert.deepEqual(installation.speechRuns().map((run) => run.exitCode), [4, 0, 0]);
+  assert.deepEqual(installation.speechRuns().map((run) => run.status), [4, 0, 0]);
   assert.equal(pieces.length, 2);
   assert.equal(pieces.join(' '), script);
   assert.deepEqual(heard, pieces);
@@ -322,22 +352,8 @@ for (const [program, name, answersPaths] of [['the phonemizer', 'phonemize', fal
 
 test('a later chunk that fails reports what the finished chunks used and writes nothing', async () => {
   const installation = installKokoroVoice();
-  const python = installation.executable('python');
-  const counter = path.join(installation.data, 'runs');
-  fs.writeFileSync(python, `#!${process.execPath}
-const fs = require('node:fs');
-if (process.argv[3] === 'caminhos-do-espeak') {
-  process.stdout.write('{"library":"a","data":"b"}');
-  process.exit(0);
-}
-fs.readFileSync(0);
-const runs = fs.existsSync(${JSON.stringify(counter)}) ? Number(fs.readFileSync(${JSON.stringify(counter)}, 'utf8')) : 0;
-fs.writeFileSync(${JSON.stringify(counter)}, String(runs + 1));
-if (runs >= 1) process.exit(1);
-process.stdout.write(Buffer.alloc(48000));
-`, { mode: 0o755 });
 
-  const { result, folder } = await narrateFree(installation, { text: scriptOf(40) });
+  const { result, folder } = await narrateFree(installation, { text: scriptOf(40) }, { STAND_IN_PYTHON_DIES_AFTER: '1' });
 
   assert.equal(result.isError, true);
   assert.equal(result.structuredContent.completedChunks, 1);
@@ -424,20 +440,30 @@ test('the bake-off script narrated stretch by stretch by the free voice is match
 
 const synthesizer = fileURLToPath(new URL('../plugin/estudio/scripts/sintetizar-kokoro.py', import.meta.url));
 
-function speakPhonemes(count) {
-  return spawnSync(realFiles[0], [
-    synthesizer, 'falar', '--modelo', realFiles[2], '--vetor', realFiles[3], '--threads', String(os.availableParallelism()),
+function speakPhonemeLines(lines, threads = os.availableParallelism()) {
+  const run = spawnSync(realFiles[0], [
+    synthesizer, 'falar', '--modelo', realFiles[2], '--vetor', realFiles[3], '--threads', String(threads),
   ], {
-    input: 'a'.repeat(count), env: { ...process.env, PYTHONUTF8: '1' }, maxBuffer: SPEECH_BUFFER_BYTES,
+    input: lines.map((line) => `${line}\n`).join(''), env: { ...process.env, PYTHONUTF8: '1' }, maxBuffer: SPEECH_BUFFER_BYTES,
   });
+  return { run, frames: framesOf(run.stdout) };
 }
 
-test('the installed model runner speaks 510 phonemes and refuses 511 instead of cutting the last one', needsRealVoice ?? {}, () => {
-  const atTheLimit = speakPhonemes(KOKORO_MODEL_TOKENS);
-  const overTheLimit = speakPhonemes(KOKORO_MODEL_TOKENS + 1);
+test('the installed model runner speaks 510 phonemes and refuses 511 instead of cutting the last one, and goes on speaking after the refusal', needsRealVoice ?? {}, () => {
+  const { run, frames } = speakPhonemeLines(['a'.repeat(KOKORO_MODEL_TOKENS), 'a'.repeat(KOKORO_MODEL_TOKENS + 1), 'a'.repeat(KOKORO_MODEL_TOKENS)]);
 
-  assert.equal(atTheLimit.status, 0, atTheLimit.stderr.toString());
-  assert.ok(atTheLimit.stdout.length > KOKORO_SAMPLE_RATE);
-  assert.notEqual(overTheLimit.status, 0);
-  assert.equal(overTheLimit.stdout.length, 0);
+  assert.equal(run.status, 0, run.stderr.toString());
+  assert.deepEqual(frames.map((frame) => frame.status), [STATUS_SPOKEN, STATUS_TOO_MANY_PHONEMES, STATUS_SPOKEN]);
+  assert.ok(frames[0].audio.length > 2 * KOKORO_SAMPLE_RATE);
+  assert.equal(frames[1].audio.length, 0);
+  assert.ok(frames[2].audio.length > 2 * KOKORO_SAMPLE_RATE);
+});
+
+test('the installed model runner answers a line it knows no phoneme of as nothing to say, and speaks the line after it', needsRealVoice ?? {}, () => {
+  const { run, frames } = speakPhonemeLines(['\u0001\u0002', 'a']);
+
+  assert.equal(run.status, 0, run.stderr.toString());
+  assert.deepEqual(frames.map((frame) => frame.status), [STATUS_NOTHING_TO_SAY, STATUS_SPOKEN]);
+  assert.equal(frames[0].audio.length, 0);
+  assert.ok(frames[1].audio.length > 0);
 });
