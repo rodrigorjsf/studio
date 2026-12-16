@@ -28,6 +28,7 @@ const candidatesOf = (folder, layoutPath) => [path.join(folder, path.basename(la
 const lockRecords = (folder) => candidatesOf(folder, NARRACAO_REGISTRO);
 const holdsLockedNarration = (folder) => lockRecords(folder).some((record) => typeof readJson(record)?.aprovadoEm === 'string');
 
+const staleListRefusal = () => new Refusal('locked', 'The list of pending stretches names a stretch that is not reopened: run narracao again, then call narrate with pendentes.');
 const lockedRefusal = () => new Refusal('locked', 'The Narração in this folder is locked: only the stretches she reopened with reabrir-trechos are narrated again, and nothing else in it changes.');
 
 function reopeningOf(folder) {
@@ -76,7 +77,7 @@ function batchRequestOf(args) {
   const locked = holdsLockedNarration(folder);
   if (locked && !reopeningOf(folder)) throw lockedRefusal();
   const plan = pendingPlanOf(folder);
-  if (locked && plan.stretches.some((stretch) => !reopenedFor(folder, fileNameOf(stretch)))) throw lockedRefusal();
+  if (locked && plan.stretches.some((stretch) => !reopenedFor(folder, fileNameOf(stretch)))) throw staleListRefusal();
   return { ...request, folder, plan };
 }
 

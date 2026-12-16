@@ -241,6 +241,27 @@ test('a Narração she reopened is narrated again by the batch only for the stre
   assert.equal(stageOf(dir).reaberta.trechos[0].narradoDeNovo, true);
 });
 
+test('a list of pending stretches written before the lock, naming a stretch she did not reopen, is refused with locked and a message that says to run narracao again', { skip: !hasShell && 'needs /bin/sh to stand in for the computer\'s Python' }, async () => {
+  const speech = speechStandIn();
+  after(speech.remove);
+  const dir = videoNarrando({ voz: voiceOf(GOOGLE) });
+  assert.equal(stageOf(dir).pendentes, 3);
+  narrarTudo(dir);
+  run('montar-narracao', dir, PROJETO, VIDEO);
+  assert.equal(speech.align(dir, heardByStretch()).pronto, true);
+  assert.equal(run('aprovar-narracao', dir, PROJETO, VIDEO).out.approved, true);
+  assert.equal(run('reabrir-trechos', dir, PROJETO, VIDEO, JSON.stringify({ trechos: [2], pedido: 'Regrave o trecho 2.' })).out.reopened, true);
+  const provider = await providerVoicing(GOOGLE, KEY);
+  const batch = await openBatch(GOOGLE, provider);
+
+  const refused = await batch(dir);
+
+  assert.equal(refused.isError, true);
+  assert.equal(refused.structuredContent.reason, 'locked');
+  assert.match(refused.structuredContent.message, /names a stretch that is not reopened: run narracao again, then call narrate with pendentes/);
+  assert.deepEqual(provider.requests, []);
+});
+
 test('the free voice loads its model once for the whole batch, asks for the espeak files once, and speaks every stretch in that one process', async () => {
   const installation = installKokoroVoice();
   const dir = videoNarrando({ voz: { provedor: 'kokoro', voz: KOKORO_VOICE, estilo: '' } });
