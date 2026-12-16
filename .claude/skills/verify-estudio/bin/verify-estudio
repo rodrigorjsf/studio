@@ -27,7 +27,7 @@ Usage (run from anywhere; <run> is the id `launch` prints):
   verify-estudio stream <run> <inbox> [--new] [--timeout <s>]
                                                 one long `claude -p --input-format stream-json` session
                                                 that sends each message file of <inbox> (01.txt, 02.txt,
-                                                ..., END.txt closes it) when the Diretor ends its turn,
+                                                ..., END.txt closes stdin) when the Diretor ends its turn,
                                                 so a message can reach her while a background command runs
   verify-estudio estado <run> [<label>]         read-only second view (estudio.mjs estado)
   verify-estudio evidence <run>                 copy renders, Pacotes, Estúdio docs, ffprobe
