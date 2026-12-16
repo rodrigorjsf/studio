@@ -39,21 +39,64 @@ If `missing` is empty, go on to reading the Estúdio. Otherwise ask the preparat
 
 Ask **one** question (`AskUserQuestion` when available), in these words: **"Posso preparar seu computador para editar vídeos? (~2 GB, ~15 min, grátis)"**. In one or two plain pt-BR sentences, say what it means: you download, once, the programs the studio uses and the speech model that transcribes her voice (about 2 GB in all) into a folder reserved for the studio (not her Estúdio, where her videos live); it needs no password and opens no window; after this, transcribing a video needs no internet and never stops to ask for anything; if she ever removes the studio, everything goes with it. Offer "sim" and "agora não". When `remotion` is `outdated` and nothing else is in `missing`, ask instead **"Posso atualizar o Remotion e o TypeScript do seu Estúdio? (~250 MB, ~5 min, grátis)"** and say in one or two plain pt-BR sentences that her Estúdio uses an older version of the editing program (Remotion), without the fixes long videos need, or of the program that checks its code (TypeScript), which the studio now runs several times faster; that the update changes only the Remotion and TypeScript versions of her Estúdio and downloads the new ones into it; and that her videos and files stay exactly as they are.
 
-- **On "sim"**, run the installer once per missing item, in this order, with a 10-minute timeout per step: `node`, then `ffmpeg` (covers `ffmpeg` and `ffprobe`), then `python` (also for `speech-gpu`: on a computer with an NVIDIA card the step adds the card's libraries for the speech model, about 1.3 GB, once; if they fail to download it says the transcription stays on the processor and still succeeds), then `ytdlp` (the program that downloads the reference videos she pastes for a channel's template: whenever `tools.ytdlp` is `null`), then `modelo` (the speech model: `speech-model` in `missing`; about 1.6 GB, so tell her it takes a few minutes and relay its progress lines), then `vosk` (the second listener that checks each image of a Narrado video against its word: `vosk` in `missing`; about 40 MB, and it first makes the Python complete when `python` was not there), then `rosto` (the face detector that measures where her face is in every image of a recording: `face-detector` in `missing`; about 40 MB, and it first makes the Python complete when `python` was not there), then `remotion`. When `remotion` is `outdated`, run the `remotion` step too: it sets `remotion`, every `@remotion/*` dependency and `typescript` of her Estúdio to the plugin's exact versions, touches nothing else of hers, and installs them. Skip the steps that are not missing. If a `modelo`, `vosk` or `rosto` step times out, run it again: files already downloaded and verified are kept, a file cut halfway continues from where it stopped (the step says `continuando … de onde parou`), and only the rest is fetched. While a file downloads, the step prints how many MB have arrived every 15 seconds. On macOS or Linux:
+- **On "sim"**, start the installer **once, in the background**, and go on with the session without waiting for it. The `tudo` step prepares everything that is missing in one run: `node`, `ffmpeg` (it covers `ffprobe`), `python` (on a computer with an NVIDIA card it adds the card's libraries for the speech model, about 1.3 GB, once; if they fail to download it says the transcription stays on the processor and still succeeds), `ytdlp` (the program that downloads the reference videos she pastes for a channel's template), `modelo` (the speech model, about 1.6 GB), `vosk` (the second listener that checks each image of a Narrado video against its word), `rosto` (the face detector that measures where her face is in every image of a recording) and, in a folder that is already an Estúdio, `remotion`. It downloads up to three things at a time, so it takes about 5 to 8 minutes on a good connection and longer on a slow one, and what is already ready answers "já estava pronto". Start it also when `tools.ytdlp` is `null` and nothing else is in `missing`, since the check never lists `yt-dlp`. Call Bash with `run_in_background` set to `true`. (The second question, the Remotion and TypeScript update, has no conversation to overlap: on her "sim" to it, run the `remotion` step alone, as [below](#running-one-step-alone).) On macOS or Linux:
 
   ```bash
-  sh "${CLAUDE_PLUGIN_ROOT}/scripts/instalar.sh" <step> "${CLAUDE_PLUGIN_DATA}" "."
+  sh "${CLAUDE_PLUGIN_ROOT}/scripts/instalar.sh" tudo "${CLAUDE_PLUGIN_DATA}" "."; echo "installer-exit=$?"
   ```
 
   On Windows:
 
   ```bash
-  powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/instalar.ps1" -Step <step> -DataDir "${CLAUDE_PLUGIN_DATA}" -Estudio "."
+  powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/instalar.ps1" -Step tudo -DataDir "${CLAUDE_PLUGIN_DATA}" -Estudio "."; echo "installer-exit=$?"
   ```
 
-  Before each step, tell her in one short sentence what is being prepared (for an `outdated` Remotion or TypeScript: that you are updating the Remotion and TypeScript of her Estúdio, and that her videos and files stay as they are), then relay the script's own pt-BR lines (it names each program in plain words and ends with "pronto" or "já estava pronto"). If a step fails, pass on its plain message, say nothing she already has was lost, and offer to try again later. If the failure is a download ("Não consegui baixar…") and the internet works, her Claude cloud workspace may be blocking the address: only then give her the allowlist guidance in [getting-started.md](references/getting-started.md#if-a-preparação-download-is-blocked), the whole host list in one message (never before a download has failed). A downloaded model file that fails its check is deleted and reported by the script itself; running the step again fetches it afresh. After the last step, run the check again. `remotion` is missing or outdated only in a folder that is already an Estúdio: when you create her Estúdio later in this session and she already said "sim", run the `remotion` step right after creating it, without asking again.
+  The call answers at once with the path of the file where the harness writes the installer's output; "the output" below is that file, so keep its path for the rest of the session. Tell her in one short sentence that her computer is being prepared in the background while the two of you talk, and go on with [reading the Estúdio](#then-read-the-estúdio) and everything after it: the Perfil and the Projeto come next, and she never waits for the installer to answer them. The installer's lines are plain pt-BR (it names each program in plain words and ends each with "pronto" or "já estava pronto"), the lines of the three downloads interleave, each whole, and while a file downloads it prints how many MB have arrived every 15 seconds. When everything is ready the output ends with "Computador preparado para editar vídeos." and `installer-exit=0`; any other number after `installer-exit=` means it failed. The harness may tell you that the background command ended: that is not a check, so go on with what you were doing and read the output at the next check (when the notice finds you waiting for her answer, say your last question again in one line).
 - **On "agora não"**, tell her in one sentence that everything else keeps working and that she can say "prepara meu computador" whenever she wants. Editing a Vídeo needs the preparation, so offer it again when she gets there, and at the next session.
 - **Never** install anything without her "sim", never suggest installing a program by hand, and never name a package manager, a terminal or an admin password to her.
+
+#### Checking on the installer
+
+Do not read the installer's output, and do not mention the installer to her, while the conversation goes on (unless she asks how it is going): check on it **right before a step that needs a tool it prepares**, and only then. These are the steps:
+
+- **Reading the Estúdio when `tools.node` is `null`**, a computer with no Node of its own: the studio's own Node is the first thing the installer fetches (about 50 MB). Wait for the line of the output that starts with `Node: ` ("Node: pronto." or "Node: já estava pronto."; the line that says it is downloading does not start that way), or for `installer-exit=` when the Node failed, then run the computer check again and use the new `tools.node`:
+
+  ```bash
+  timeout 90 bash -c 'until grep -qE "^(Node: |installer-exit=)" "<the output>"; do sleep 3; done'
+  ```
+
+  Run it again while it ends by the timeout (exit 124), and tell her in one short sentence that you are finishing the preparation of her computer.
+- **Any other step that runs a program the installer prepares**: the ingest of a recording (the speech model, the face detector, Python, ffmpeg), the template step of a Projeto (ffmpeg, Python, yt-dlp, the speech model), the free voice's download, a transcription, a render, anything with Remotion. Check before the step's first command, and before you hand the step to a persona.
+
+To check:
+
+1. Read the output (`Read` on its path).
+2. A line that starts with `installer-exit=` means the installer ended.
+   - `installer-exit=0`: it prepared everything. Run the computer check again (`tools` now holds the studio's own programs and `missing` is empty) and go on. When `remotion` is still in `missing` and the folder is an Estúdio now (`tudo` leaves Remotion for the end and, in a folder that was not an Estúdio yet, says "Remotion: fica para quando esta pasta virar o seu Estúdio."), run the `remotion` step alone, as below, without asking again.
+   - Any other number: it failed. Pass on its plain message (the last lines before `installer-exit=`), say nothing she already has was lost, and offer to try again. If the failure is a download ("Não consegui baixar…") and the internet works, her Claude cloud workspace may be blocking the address: only then give her the allowlist guidance in [getting-started.md](references/getting-started.md#if-a-preparação-download-is-blocked), the whole host list in one message (never before a download has failed). A downloaded model file that fails its check is deleted and reported by the installer itself. On her "sim" to trying again, start `tudo` again as above (it answers with a new output path: keep that one): files already downloaded and verified are kept, a file cut halfway continues from where it stopped (the installer says `continuando … de onde parou`), and only the rest is fetched.
+3. No such line: the installer is still running. Tell her in one short sentence what she waits for, and wait for it to end, as many times as the timeout takes, then read the output again:
+
+   ```bash
+   timeout 90 bash -c 'until grep -q "^installer-exit=" "<the output>"; do sleep 3; done'
+   ```
+
+Never start a second installer while one runs, and never ask her anything about it.
+
+#### Running one step alone
+
+One step runs alone, in the foreground and with a 10-minute timeout, in two cases: the `remotion` step of the second question above (an `outdated` Remotion or TypeScript, where nothing else is missing), and the `remotion` step after the check on the installer found `remotion` still in `missing` in an Estúdio she created after the installer passed it by. **Never while the background installer runs**: two installers on the plugin data folder delete each other's temporary downloads, so check on the installer first and go on only when it ended. On macOS or Linux:
+
+```bash
+sh "${CLAUDE_PLUGIN_ROOT}/scripts/instalar.sh" <step> "${CLAUDE_PLUGIN_DATA}" "."
+```
+
+On Windows:
+
+```bash
+powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/instalar.ps1" -Step <step> -DataDir "${CLAUDE_PLUGIN_DATA}" -Estudio "."
+```
+
+The `remotion` step sets `remotion`, every `@remotion/*` dependency and `typescript` of her Estúdio to the plugin's exact versions, touches nothing else of hers, and installs them. Before it, tell her in one short sentence that you are updating the Remotion and TypeScript of her Estúdio (an `outdated` one) or preparing its editing program (a new one), and that her videos and files stay as they are; then relay the script's own pt-BR lines (it ends with "pronto" or "já estava pronto"). If it fails, pass on its plain message, say nothing she already has was lost, and offer to try again later; if it times out, run it again, since what is already downloaded is kept. After it, run the computer check again.
 
 ### Then, read the Estúdio
 
@@ -63,7 +106,7 @@ Read where the Estúdio stands. The folder she opened in Claude is her **Estúdi
 "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" estado "."
 ```
 
-If `tools.node` is `null` (she said "agora não" and there is no Node yet), you cannot read the Estúdio: say so in one plain sentence and continue with the level question.
+If `tools.node` is `null` while the installer runs in the background, wait for its Node as [Checking on the installer](#checking-on-the-installer) says and read the Estúdio then. If it is `null` because she said "agora não" and there is no Node yet, you cannot read the Estúdio: say so in one plain sentence and continue with the level question.
 
 It prints JSON. **This output is your only source for the Estúdio's state**: do not list or open the folder's files yourself to work out what exists or where a Vídeo stopped. The fields you use:
 
@@ -113,7 +156,7 @@ In your first reply after the Estúdio is ready (unless she already stated the l
    - Nível 2 → [level-2-higgsfield.md](references/level-2-higgsfield.md) and [editorial-direction.md](references/editorial-direction.md).
    - Both levels, before watching her video → [watching-a-video.md](references/watching-a-video.md).
    - **Any Remotion work** (programming scenes, captions, fonts, transitions, stills, renders) → the [Remotion rules](references/remotion/index.md): open the index and read the file for each topic you touch, before writing code. They are written for the Remotion version the Estúdio pins; [remotion-manual.md](references/remotion-manual.md) is the beginner's tour.
-3. **Check the prerequisites.** The computer check at the start of the session covers Node, Python with faster-whisper, the speech model, ffmpeg/ffprobe and the Remotion dependencies; if anything is still missing, offer [the preparation question](#the-preparation-question) again before editing. For Nível 2, check whether the Higgsfield tools answer (call `balance`). [getting-started.md](references/getting-started.md) describes the tools. Never ask her to install anything by hand.
+3. **Check the prerequisites.** The computer check at the start of the session covers Node, Python with faster-whisper, the speech model, ffmpeg/ffprobe and the Remotion dependencies; if anything is still missing, offer [the preparation question](#the-preparation-question) again before editing, unless this session's installer is still running: that is not a refusal, so [check on it](#checking-on-the-installer) before the first step that needs a tool. For Nível 2, check whether the Higgsfield tools answer (call `balance`). [getting-started.md](references/getting-started.md) describes the tools. Never ask her to install anything by hand.
 4. Ask which Vídeo to edit, naming the Projetos and Vídeos from `estado` and suggesting its `nextStep`. A new recording starts a new Vídeo in the [novo-video skill](../novo-video/SKILL.md).
 5. Present the **menu** below briefly and ask for her guidance on that video.
 
