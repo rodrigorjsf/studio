@@ -13,3 +13,13 @@ export function remotionCliStillCommand(estudio, still, output, ...flags) {
     ...props, ...inline, `--frame=${still.quadro}`, ...flags,
   ].join(' ');
 }
+
+export function remotionCliRenderCommand(estudio, video, output, ...flags) {
+  const props = video.propsArquivo ? [`--props="${video.propsArquivo}"`] : [];
+  const inline = video.props ? [`--props='${JSON.stringify(video.props).replaceAll("'", "'\\''")}'`] : [];
+  const frames = video.intervalo ? [`--frames=${video.intervalo[0]}-${video.intervalo[1]}`] : [];
+  return [
+    `cd "${estudio}" && "${process.execPath}" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts ${video.composicao} "${output}"`,
+    ...props, ...inline, ...(video.mudo ? ['--muted'] : []), ...frames, `--codec=${video.codec}`, ...flags,
+  ].join(' ');
+}

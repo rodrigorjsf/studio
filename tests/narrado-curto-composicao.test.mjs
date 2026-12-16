@@ -1,11 +1,10 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import path from 'node:path';
 import { cleanup } from './support/narrado.mjs';
+import { drawStill } from './support/comandos.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
-import { needsRender, pixelsNear, pngSize, remotionCli } from './support/tools.mjs';
+import { needsRender, pixelsNear, pngSize } from './support/tools.mjs';
 
 export const resourceClasses = ['render'];
 
@@ -33,10 +32,9 @@ const stills = {};
 
 async function still(estudio, label, frame, props = {}) {
   const out = path.join(estudio, 'saida', `${label}.png`);
-  await promisify(execFile)(process.execPath, [
-    remotionCli, 'still', 'src/index.ts', 'NarradoCurto', out, '--log=error', `--frame=${frame}`,
-    `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null, ...props })}`,
-  ], { cwd: estudio, maxBuffer: 64 * 1024 * 1024 });
+  await drawStill(estudio, {
+    composicao: 'NarradoCurto', quadro: frame, destino: out, props: { projeto: PROJETO, video: VIDEO, formato: null, ...props },
+  });
   stills[label] = out;
 }
 

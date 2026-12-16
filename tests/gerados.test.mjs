@@ -1,17 +1,11 @@
-// Seam 2 — the Remotion template, for Nível 2's generated assets (ticket #15). Scaffolds a real
-// Estúdio with `criar`, puts her recording in as a Vídeo's Master and a generated image and clip
-// into the Vídeo's `gerados/` folder, then writes and registers a Vídeo composition built on
-// <Edicao> with <Gerado>, as the Motion designer does, and renders it through the Remotion CLI.
-// Asserts only on the rendered files: the generated image reaches the frame (its pixel color), and
-// a generated clip's own sound never reaches the edit (her audio plays once, as loud as recorded).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync, execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { runBatch } from './support/comandos.mjs';
 
 export const resourceClasses = ['render'];
 
@@ -114,14 +108,20 @@ before(async () => {
   const registrado = fs.readFileSync(rootTsx, 'utf8').replace(/\r?\n {2}<\/>\r?\n\);\s*$/, `\n${REGISTRO}\n`);
   fs.writeFileSync(rootTsx, `import {BrollGerado} from './videos/teste-gerado/BrollGerado';\n${registrado}`);
 
-  const props = (arquivo) => `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, master: novo.original, duracao: 2, arquivo })}`;
+  const props = (arquivo) => ({
+    projeto: PROJETO, video: VIDEO, master: novo.original, duracao: 2, arquivo,
+  });
   still = path.join(root, 'still.png');
   edicao = path.join(root, 'edicao.mp4');
-  const remotion = (...args) => promisify(execFile)(process.execPath, [remotionCli, ...args, '--log=error'], { cwd: estudio, maxBuffer: 64 * 1024 * 1024 });
-  await Promise.all([
-    remotion('still', 'src/index.ts', 'BrollGerado', still, '--frame=15', props('gerados/01_fundo.png')),
-    remotion('render', 'src/index.ts', 'BrollGerado', edicao, props('gerados/02_broll.mp4')),
-  ]);
+  await runBatch(estudio, {
+    quadros: [{
+      arquivo: 'still.png', destino: still, composicao: 'BrollGerado', quadro: 15, props: props('gerados/01_fundo.png'),
+    }],
+    videos: [{
+      arquivo: 'edicao.mp4', destino: edicao, composicao: 'BrollGerado', props: props('gerados/02_broll.mp4'), codec: 'h264',
+    }],
+    codificacao: { aceleracao: 'disable', bitrate: '8M', narrado: false },
+  });
 });
 
 after(() => {

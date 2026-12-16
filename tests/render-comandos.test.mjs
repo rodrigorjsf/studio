@@ -16,7 +16,6 @@ after(cleanup);
 const PROJETO = 'Minha Empresa';
 const VIDEO = 'Dica rápida';
 const COMPOSICAO = 'minha-empresa-dica-rapida';
-const REMOTION = '"node_modules/@remotion/cli/remotion-cli.js"';
 const RENDER_DRIVER = path.join(pluginRoot, 'scripts', 'render-driver.mjs');
 
 function gravadoComRemotion({ behaviour = 'opens', kit } = {}) {
@@ -38,26 +37,39 @@ function comandos(dir, request, {
   return runWithEnv({ ESTUDIO_PROCESSADORES: processors, ESTUDIO_FREE_RAM_MB: freeRamMb }, 'comandos-de-render', dir, projeto, video, JSON.stringify(request)).out;
 }
 
-const renderCommand = (dir, composition, output, ...flags) => `cd "${dir}" && "${process.execPath}" ${REMOTION} render src/index.ts ${composition} "${output}" ${flags.join(' ')}`;
-const registrarRender = (dir, versao) => `"${process.execPath}" "${cli}" registrar-render "${dir}" "${PROJETO}" "${VIDEO}" "${versao}" "${COMPOSICAO}"`;
+const driverCommandStart = (dir) => `cd "${dir}" && "${process.execPath}" "${RENDER_DRIVER}" --lote=`;
+const GRAVADO_ENCODING = { aceleracao: 'if-possible', bitrate: '8M', narrado: false };
+const versionRecord = (versao) => ({
+  projeto: PROJETO, video: VIDEO, versao, composicao: COMPOSICAO,
+});
+const mp4Item = (video, folder, name, props = {}) => ({
+  arquivo: `${folder}/${name}`, destino: path.join(video, ...folder.split('/'), name), composicao: COMPOSICAO, ...props, codec: 'h264',
+});
 
-test('the full render of a Gravado version carries the encoder this computer opens, the bitrate and the concurrency of its processors and free RAM', needsShebangScripts, () => {
+test('the full render of a Gravado version is answered as one command that renders it with the encoder this computer opens and the bitrate, and then records its edit fingerprint', needsShebangScripts, () => {
   const { dir, video } = gravadoComRemotion({ behaviour: 'opens' });
   const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' });
   assert.equal(answer.answered, true, JSON.stringify(answer));
-  assert.deepEqual(answer.versao, {
-    formato: '9:16',
-    arquivo: 'revisao/v01/Dica rápida 9x16.mp4',
-    comando: `${renderCommand(dir, COMPOSICAO, path.join(video, 'revisao', 'v01', 'Dica rápida 9x16.mp4'), '--codec=h264', '--rspack', '--hardware-acceleration=if-possible', '--video-bitrate=8M', `--concurrency=${TARGET_CONCURRENCY}`)} && ${registrarRender(dir, 'v01')}`,
+  assert.deepEqual(answer.versao, { formato: '9:16', arquivo: 'revisao/v01/Dica rápida 9x16.mp4' });
+  assert.deepEqual(answer.arquivos, ['revisao/v01/Dica rápida 9x16.mp4']);
+  assert.equal(answer.aceleracao.flag, '--hardware-acceleration=if-possible');
+  assert.equal(answer.concorrencia, TARGET_CONCURRENCY);
+  assert.ok(answer.comando.startsWith(driverCommandStart(dir)), answer.comando);
+  assert.deepEqual(batchOf(answer.comando), {
+    estudio: dir,
+    videos: [mp4Item(video, 'revisao/v01', 'Dica rápida 9x16.mp4')],
+    codificacao: GRAVADO_ENCODING,
+    registro: versionRecord('v01'),
   });
+  assert.equal(JSON.stringify(answer).includes('remotion-cli'), false);
 });
 
-test('on a computer where NVENC does not open, every render command says the hardware acceleration is disabled', needsShebangScripts, () => {
-  const { dir, video } = gravadoComRemotion({ behaviour: 'fails' });
+test('on a computer where NVENC does not open, the one command says the hardware acceleration is disabled', needsShebangScripts, () => {
+  const { dir } = gravadoComRemotion({ behaviour: 'fails' });
   const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' });
   assert.equal(answer.aceleracao.flag, '--hardware-acceleration=disable');
   assert.equal(answer.aceleracao.motivo, 'nvenc-did-not-open');
-  assert.equal(answer.versao.comando, `${renderCommand(dir, COMPOSICAO, path.join(video, 'revisao', 'v01', 'Dica rápida 9x16.mp4'), '--codec=h264', '--rspack', '--hardware-acceleration=disable', '--video-bitrate=8M', `--concurrency=${TARGET_CONCURRENCY}`)} && ${registrarRender(dir, 'v01')}`);
+  assert.deepEqual(batchOf(answer.comando).codificacao, { ...GRAVADO_ENCODING, aceleracao: 'disable' });
 });
 
 const SIZED_COMPUTERS = [
@@ -74,11 +86,10 @@ const SIZED_COMPUTERS = [
 ];
 
 for (const [label, processors, freeRam, concurrency] of SIZED_COMPUTERS) {
-  test(`a computer with ${label} renders with --concurrency=${concurrency}`, needsShebangScripts, () => {
+  test(`a computer with ${label} renders with a concurrency of ${concurrency}`, needsShebangScripts, () => {
     const { dir } = gravadoComRemotion();
     const answer = comandos(dir, { composicao: COMPOSICAO, versao: 'v01' }, { processors, freeRamMb: freeRam });
     assert.equal(answer.concorrencia, concurrency);
-    assert.ok(answer.versao.comando.includes(` --concurrency=${concurrency} && `), answer.versao.comando);
   });
 }
 
@@ -123,19 +134,36 @@ test('without a processor count or a free RAM of its own, the concurrency is a w
 
 const FORMATS_OF_THE_KIT = { entregaveis: { formatos: ['9:16', '16:9', '1:1'], overlays: true } };
 
-test('the Entrega answers one render per Formato the Kit lists, each with the same flags, and the overlay the Kit asks for', needsShebangScripts, () => {
+test('the Entrega answers one command that renders each Formato the Kit lists with the same encoding, and the overlay the Kit asks for', needsShebangScripts, () => {
   const { dir, video } = gravadoComRemotion({ kit: FORMATS_OF_THE_KIT });
   const answer = comandos(dir, { composicao: COMPOSICAO, entrega: true });
-  const flags = ['--rspack', '--hardware-acceleration=if-possible', '--video-bitrate=8M', `--concurrency=${TARGET_CONCURRENCY}`];
-  const output = (name) => path.join(video, 'entrega', name);
   assert.deepEqual(answer.entrega, [
-    { formato: '9:16', arquivo: 'entrega/Dica rápida 9x16.mp4', comando: renderCommand(dir, COMPOSICAO, output('Dica rápida 9x16.mp4'), '--codec=h264', ...flags) },
-    { formato: '16:9', arquivo: 'entrega/Dica rápida 16x9.mp4', comando: renderCommand(dir, COMPOSICAO, output('Dica rápida 16x9.mp4'), '--props=\'{"formato":"16:9"}\'', '--codec=h264', ...flags) },
-    { formato: '1:1', arquivo: 'entrega/Dica rápida 1x1.mp4', comando: renderCommand(dir, COMPOSICAO, output('Dica rápida 1x1.mp4'), '--props=\'{"formato":"1:1"}\'', '--codec=h264', ...flags) },
+    { formato: '9:16', arquivo: 'entrega/Dica rápida 9x16.mp4' },
+    { formato: '16:9', arquivo: 'entrega/Dica rápida 16x9.mp4' },
+    { formato: '1:1', arquivo: 'entrega/Dica rápida 1x1.mp4' },
   ]);
-  assert.deepEqual(answer.sobreposicao, {
-    arquivo: 'entrega/Dica rápida sobreposição.mov',
-    comando: renderCommand(dir, COMPOSICAO, output('Dica rápida sobreposição.mov'), '--props=\'{"sobreposicao":true}\'', '--codec=prores', '--prores-profile=4444', '--pixel-format=yuva444p10le', '--image-format=png', '--muted', ...flags),
+  assert.deepEqual(answer.sobreposicao, { arquivo: 'entrega/Dica rápida sobreposição.mov' });
+  assert.deepEqual(answer.arquivos, ['entrega/Dica rápida 9x16.mp4', 'entrega/Dica rápida 16x9.mp4', 'entrega/Dica rápida 1x1.mp4', 'entrega/Dica rápida sobreposição.mov']);
+  assert.ok(answer.comando.startsWith(driverCommandStart(dir)), answer.comando);
+  assert.deepEqual(batchOf(answer.comando), {
+    estudio: dir,
+    videos: [
+      mp4Item(video, 'entrega', 'Dica rápida 9x16.mp4'),
+      mp4Item(video, 'entrega', 'Dica rápida 16x9.mp4', { props: { formato: '16:9' } }),
+      mp4Item(video, 'entrega', 'Dica rápida 1x1.mp4', { props: { formato: '1:1' } }),
+      {
+        arquivo: 'entrega/Dica rápida sobreposição.mov',
+        destino: path.join(video, 'entrega', 'Dica rápida sobreposição.mov'),
+        composicao: COMPOSICAO,
+        props: { sobreposicao: true },
+        codec: 'prores',
+        mudo: true,
+        perfilProres: '4444',
+        formatoPixel: 'yuva444p10le',
+        formatoImagem: 'png',
+      },
+    ],
+    codificacao: GRAVADO_ENCODING,
   });
 });
 
@@ -153,16 +181,14 @@ test('a Formato or an overlay she asked for this Vídeo only is added to what th
   assert.equal(answer.sobreposicao.arquivo, 'entrega/Dica rápida sobreposição.mov');
 });
 
-const driverCommandStart = (dir) => `cd "${dir}" && "${process.execPath}" "${RENDER_DRIVER}" --lote=`;
-
-test('the stills of a Gravado composition are answered as one command that draws all of them, each at its frame, and none of the render flags', needsShebangScripts, () => {
+test('the stills of a Gravado composition are answered as one command that draws all of them, each at its frame, and nothing to encode', needsShebangScripts, () => {
   const { dir, video } = gravadoComRemotion();
   const stills = [{ arquivo: 'revisao/v01/01-abertura.png', quadro: 45 }, { arquivo: 'revisao/v01/02-numero.png', quadro: 120 }, { arquivo: 'revisao/v01/ajustes/03-chamada.png', quadro: 880 }];
   const answer = comandos(dir, { composicao: COMPOSICAO, quadros: stills });
   assert.equal(answer.answered, true, JSON.stringify(answer));
-  assert.deepEqual(answer.quadros.arquivos, stills.map(({ arquivo }) => arquivo));
-  assert.ok(answer.quadros.comando.startsWith(driverCommandStart(dir)), answer.quadros.comando);
-  assert.deepEqual(batchOf(answer.quadros.comando), {
+  assert.deepEqual(answer.arquivos, stills.map(({ arquivo }) => arquivo));
+  assert.ok(answer.comando.startsWith(driverCommandStart(dir)), answer.comando);
+  assert.deepEqual(batchOf(answer.comando), {
     estudio: dir,
     quadros: stills.map(({ arquivo, quadro }) => ({
       arquivo, destino: path.join(video, ...arquivo.split('/')), composicao: COMPOSICAO, quadro,
@@ -170,6 +196,7 @@ test('the stills of a Gravado composition are answered as one command that draws
   });
   assert.equal('aceleracao' in answer, false);
   assert.equal('concorrencia' in answer, false);
+  assert.equal('codificacao' in batchOf(answer.comando), false);
   assert.equal(JSON.stringify(answer).includes('remotion-cli'), false);
 });
 
@@ -177,10 +204,10 @@ test('a style frame names its own composition and carries its props, an apostrop
   const { dir, video } = gravadoComRemotion();
   const props = { projeto: PROJETO, video: VIDEO, formato: null, titulo: "O que ninguém te diz d'água" };
   const answer = comandos(dir, { quadros: [{ arquivo: 'quadros/A.png', quadro: 24, composicao: 'QuadroDeEstilo', props }] });
-  assert.deepEqual(batchOf(answer.quadros.comando).quadros, [{
+  assert.deepEqual(batchOf(answer.comando).quadros, [{
     arquivo: 'quadros/A.png', destino: path.join(video, 'quadros', 'A.png'), composicao: 'QuadroDeEstilo', quadro: 24, props,
   }]);
-  assert.ok(answer.quadros.comando.includes("d'\\''água"), answer.quadros.comando);
+  assert.ok(answer.comando.includes("d'\\''água"), answer.comando);
 });
 
 test('stills of different compositions and props travel in one command, each with its own', needsShebangScripts, () => {
@@ -190,7 +217,7 @@ test('stills of different compositions and props travel in one command, each wit
     composicao: COMPOSICAO,
     quadros: [{ arquivo: 'quadros/A.png', quadro: 1 }, { arquivo: 'quadros/B.png', quadro: 2, composicao: 'QuadroDeEstilo', props }],
   });
-  assert.deepEqual(batchOf(answer.quadros.comando).quadros.map(({ composicao, props: carried }) => [composicao, carried ?? null]), [[COMPOSICAO, null], ['QuadroDeEstilo', props]]);
+  assert.deepEqual(batchOf(answer.comando).quadros.map(({ composicao, props: carried }) => [composicao, carried ?? null]), [[COMPOSICAO, null], ['QuadroDeEstilo', props]]);
 });
 
 for (const [label, request, reason] of [
@@ -248,7 +275,7 @@ const FOUR_SECOND_SHOTS = [
   { tipo: 'arquivo', inicio: 2, fim: 4, visual: 'foto azul', fonte: 'wikimedia-commons', busca: 'azul', ativo: 'ativos/azul.png', gatilho: { indice: 4, palavra: 'palavra4' } },
 ];
 const fourSecondVideo = () => videoComRender({ duracao: 4, cenas: FOUR_SECOND_SHOTS });
-const propsOf = (projeto, video) => `--props='${JSON.stringify({ projeto, video, formato: null })}'`;
+const propsOf = (projeto, video) => ({ projeto, video, formato: null });
 function planejandoComRemotion() {
   const planned = videoPlanejando();
   installRemotionCliStandIn(planned.dir);
@@ -259,19 +286,38 @@ const acceleratedBy = (dir) => run('aceleracao', dir).out.flag;
 const mix = (dir, video) => run('mixar-audio', dir, CANAL, video, tools.ffmpeg, tools.ffprobe).out;
 const planParts = (dir, video, quadrosPorParte) => run('partes-do-render', dir, CANAL, video, tools.ffmpeg, tools.ffprobe, JSON.stringify({ quadrosPorParte })).out;
 
-test('a long Narrado Vídeo answers one muted render per part of its part plan, in its frame range, with the same flags', needsFfmpeg, () => {
+const partItem = (video, number, intervalo, composicao = 'NarradoLongo', projeto = CANAL, name = LONGO) => ({
+  arquivo: `construcao/partes/parte-0${number}.mp4`,
+  destino: path.join(video, 'construcao', 'partes', `parte-0${number}.mp4`),
+  composicao,
+  props: propsOf(projeto, name),
+  codec: 'h264',
+  mudo: true,
+  intervalo,
+  parte: number,
+});
+
+test('a long Narrado Vídeo answers one command that renders every part of its part plan, muted and in its frame range, with the same encoding', needsFfmpeg, () => {
   const { dir, video } = fourSecondVideo();
   assert.equal(mix(dir, LONGO).mixed, true);
   const planned = planParts(dir, LONGO, 60);
   assert.equal(planned.partes.length, 2, JSON.stringify(planned));
   const answer = askNarrado(dir, { partes: true });
   assert.equal(answer.answered, true, JSON.stringify(answer));
-  const flags = ['--rspack', acceleratedBy(dir), '--video-bitrate=8M', `--concurrency=${TARGET_CONCURRENCY}`];
-  const partCommand = (name, frames) => `cd "${dir}" && "${process.execPath}" ${REMOTION} render src/index.ts NarradoLongo "${path.join(video, 'construcao', 'partes', name)}" ${propsOf(CANAL, LONGO)} --muted --frames=${frames} --codec=h264 ${flags.join(' ')}`;
   assert.deepEqual(answer.partes, [
-    { n: 1, arquivo: 'construcao/partes/parte-01.mp4', comando: partCommand('parte-01.mp4', '0-59') },
-    { n: 2, arquivo: 'construcao/partes/parte-02.mp4', comando: partCommand('parte-02.mp4', '60-119') },
+    { n: 1, arquivo: 'construcao/partes/parte-01.mp4' },
+    { n: 2, arquivo: 'construcao/partes/parte-02.mp4' },
   ]);
+  assert.deepEqual(answer.arquivos, ['construcao/partes/parte-01.mp4', 'construcao/partes/parte-02.mp4']);
+  assert.equal(answer.aceleracao.flag, acceleratedBy(dir));
+  assert.equal(answer.concorrencia, TARGET_CONCURRENCY);
+  assert.ok(answer.comando.startsWith(driverCommandStart(dir)), answer.comando);
+  assert.deepEqual(batchOf(answer.comando), {
+    estudio: dir,
+    videos: [partItem(video, 1, [0, 59]), partItem(video, 2, [60, 119])],
+    codificacao: { aceleracao: answer.aceleracao.aceleracao, bitrate: '8M', narrado: true },
+  });
+  assert.equal(JSON.stringify(answer).includes('remotion-cli'), false);
 });
 
 const MEASURED_PART_PEAK_RAM_MB = {
@@ -303,26 +349,29 @@ test('a Short answers its parts for the vertical composition', needsFfmpeg, () =
   assert.equal(planParts(dir, SHORT, 1000).planned, true);
   const answer = askNarrado(dir, { partes: true }, SHORT);
   assert.equal(answer.partes.length, 2, JSON.stringify(answer));
-  assert.equal(answer.partes[0].comando, `cd "${dir}" && "${process.execPath}" ${REMOTION} render src/index.ts NarradoCurto "${path.join(video, 'construcao', 'partes', 'parte-01.mp4')}" ${propsOf(CANAL, SHORT)} --muted --frames=0-999 --codec=h264 --rspack ${acceleratedBy(dir)} --video-bitrate=8M --concurrency=${TARGET_CONCURRENCY}`);
-  assert.match(answer.partes[1].comando, /--frames=1000-1664 /);
+  const { videos } = batchOf(answer.comando);
+  assert.deepEqual(videos, [
+    partItem(video, 1, [0, 999], 'NarradoCurto', CANAL, SHORT),
+    partItem(video, 2, [1000, 1664], 'NarradoCurto', CANAL, SHORT),
+  ]);
 });
 
 test('the key stills of a Short are drawn by the vertical composition and those of a long Vídeo by the long one', needsFfmpeg, () => {
   const { dir, video } = curtoEmConstrucao();
   const still = { arquivo: 'quadros/A.png', quadro: 60 };
   const short = askNarrado(dir, { quadros: [still] }, SHORT);
-  assert.deepEqual(batchOf(short.quadros.comando).quadros, [{
+  assert.deepEqual(batchOf(short.comando).quadros, [{
     arquivo: 'quadros/A.png', destino: path.join(video, '..', SHORT, 'quadros', 'A.png'), composicao: 'NarradoCurto', quadro: 60, props: { projeto: CANAL, video: SHORT, formato: null },
   }]);
   const long = askNarrado(dir, { quadros: [still] });
-  assert.deepEqual(batchOf(long.quadros.comando).quadros.map(({ composicao }) => composicao), ['NarradoLongo']);
+  assert.deepEqual(batchOf(long.comando).quadros.map(({ composicao }) => composicao), ['NarradoLongo']);
 });
 
 test('a Narrado still can add props of its own to the ones the composition always gets', () => {
   const { dir } = planejandoComRemotion();
   const cenas = [{ tipo: 'cartao', inicio: 0, fim: 2, texto: 'Dia 1' }];
   const answer = askNarrado(dir, { quadros: [{ arquivo: 'quadros/A.png', quadro: 12, props: { cenas } }] });
-  assert.deepEqual(batchOf(answer.quadros.comando).quadros[0].props, { projeto: CANAL, video: LONGO, formato: null, cenas });
+  assert.deepEqual(batchOf(answer.comando).quadros[0].props, { projeto: CANAL, video: LONGO, formato: null, cenas });
 });
 
 test('parts are not answered before the Vídeo has a part plan', () => {
@@ -352,4 +401,36 @@ test('a Narrado Vídeo has no Entrega render to answer: its Entrega is a copy of
   const answer = askNarrado(dir, { entrega: true });
   assert.deepEqual([answer.answered, answer.reason], [false, 'narrado-delivery-is-a-copy']);
   assert.ok(answer.message.length > 0, JSON.stringify(answer));
+});
+
+test('the stills and the version of a Gravado Vídeo are answered as one command: the stills first, then the version and its fingerprint', needsShebangScripts, () => {
+  const { dir, video } = gravadoComRemotion();
+  const answer = comandos(dir, { composicao: COMPOSICAO, quadros: [{ arquivo: 'revisao/v01/01-abertura.png', quadro: 45 }], versao: 'v01' });
+  assert.equal(answer.answered, true, JSON.stringify(answer));
+  assert.deepEqual(answer.arquivos, ['revisao/v01/01-abertura.png', 'revisao/v01/Dica rápida 9x16.mp4']);
+  assert.deepEqual(batchOf(answer.comando), {
+    estudio: dir,
+    quadros: [{
+      arquivo: 'revisao/v01/01-abertura.png', destino: path.join(video, 'revisao', 'v01', '01-abertura.png'), composicao: COMPOSICAO, quadro: 45,
+    }],
+    registro: versionRecord('v01'),
+    videos: [mp4Item(video, 'revisao/v01', 'Dica rápida 9x16.mp4')],
+    codificacao: GRAVADO_ENCODING,
+  });
+});
+
+test('the stills and the parts of a Narrado Vídeo are answered as one command', needsFfmpeg, () => {
+  const { dir } = fourSecondVideo();
+  assert.equal(mix(dir, LONGO).mixed, true);
+  assert.equal(planParts(dir, LONGO, 60).planned, true);
+  const answer = askNarrado(dir, { quadros: [{ arquivo: 'quadros/A.png', quadro: 12 }], partes: true });
+  assert.deepEqual(answer.arquivos, ['quadros/A.png', 'construcao/partes/parte-01.mp4', 'construcao/partes/parte-02.mp4']);
+  const batch = batchOf(answer.comando);
+  assert.deepEqual([batch.quadros.length, batch.videos.length], [1, 2]);
+});
+
+test('a request for stills alone answers a batch that holds no encoding', needsShebangScripts, () => {
+  const { dir } = gravadoComRemotion();
+  const answer = comandos(dir, { composicao: COMPOSICAO, quadros: [{ arquivo: 'revisao/v01/a.png', quadro: 1 }] });
+  assert.deepEqual(Object.keys(batchOf(answer.comando)), ['estudio', 'quadros']);
 });

@@ -2,158 +2,132 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { filesUnder } from './pastas.mjs';
+import {
+  bundleFolderOf, ensureBundle, keepRecentBundles, linkPublicFolder, markBundleInUse,
+} from './render-bundle.mjs';
+import { concurrencyOfThisComputer } from './render-concurrency.mjs';
 
-const BUNDLE_FOLDER = '.bundles';
-const BUNDLE_FORMAT = 1;
-const KEY_LENGTH = 16;
-const SOURCE_FOLDER = 'src';
-const ENTRY_POINT = path.join(SOURCE_FOLDER, 'index.ts');
-const CODE_FILES = ['package.json', 'tsconfig.json', 'remotion.config.ts'];
-const BUNDLER_PACKAGES = ['@remotion/bundler', '@remotion/renderer', '@rspack/core'];
-const PUBLIC_FOLDER = 'projetos';
-const BUNDLED_PAGE = 'index.html';
-const NO_PUBLIC_FOLDER = 'sem-pasta-publica';
-const STAGING_PREFIX = '.montando';
 const LOG_LEVEL = 'error';
 const STILL_FORMAT = 'png';
 const INTERRUPTED_BATCH_FILE = 'lote-interrompido.json';
 const REMOTION_CLI_PACKAGE = path.join('node_modules', '@remotion', 'cli', 'package.json');
+const CODECS = ['h264', 'prores'];
+const ACCELERATIONS = ['if-possible', 'disable', 'required'];
+const FRAME_RANGE_LENGTH = 2;
 
 const messageOf = (error) => (error instanceof Error ? error.message : String(error));
 const nowMs = () => Number(process.hrtime.bigint() / 1_000_000n);
-
-function installedVersion(estudio, name) {
-  const manifest = path.join(estudio, 'node_modules', ...name.split('/'), 'package.json');
-  return fs.existsSync(manifest) ? JSON.parse(fs.readFileSync(manifest, 'utf8')).version ?? 'unversioned' : 'absent';
-}
-
-function declaredDependencies(estudio) {
-  const manifest = path.join(estudio, 'package.json');
-  return fs.existsSync(manifest) ? Object.keys(JSON.parse(fs.readFileSync(manifest, 'utf8')).dependencies ?? {}) : [];
-}
-
-function bundleKeyOf(estudio) {
-  const sourceFiles = filesUnder(estudio, SOURCE_FOLDER);
-  const codeFiles = [...sourceFiles, ...CODE_FILES.filter((file) => fs.existsSync(path.join(estudio, file)))];
-  const hash = createHash('sha256');
-  hash.update(`bundle format ${BUNDLE_FORMAT}\n`);
-  codeFiles.forEach((file) => {
-    hash.update(`file ${file}\n`);
-    hash.update(fs.readFileSync(path.join(estudio, file)));
-    hash.update('\n');
-  });
-  [...new Set([...declaredDependencies(estudio), ...BUNDLER_PACKAGES])].sort().forEach((name) => {
-    hash.update(`dependency ${name} ${installedVersion(estudio, name)}\n`);
-  });
-  return hash.digest('hex').slice(0, KEY_LENGTH);
-}
+const isWholeNumber = (value) => Number.isInteger(value) && value >= 0;
+const definedOnly = (entries) => Object.fromEntries(Object.entries(entries).filter(([, value]) => value !== undefined));
 
 function loadRemotion(estudio) {
   const fromTheEstudiosRemotion = createRequire(path.join(estudio, REMOTION_CLI_PACKAGE));
   const { bundle } = fromTheEstudiosRemotion('@remotion/bundler');
   const {
-    openBrowser, selectComposition, renderStill,
+    openBrowser, selectComposition, renderStill, renderMedia,
   } = fromTheEstudiosRemotion('@remotion/renderer');
   return {
-    bundle, openBrowser, selectComposition, renderStill,
+    bundle, openBrowser, selectComposition, renderStill, renderMedia,
   };
 }
 
-const isBundled = (directory) => fs.existsSync(path.join(directory, BUNDLED_PAGE));
-
-async function ensureBundle({ estudio, remotion }) {
-  const key = bundleKeyOf(estudio);
-  const cache = path.join(estudio, BUNDLE_FOLDER);
-  const directory = path.join(cache, key);
-  if (isBundled(directory)) return { directory, key, reused: true };
-  fs.mkdirSync(cache, { recursive: true });
-  const staging = path.join(cache, `${STAGING_PREFIX}-${key}-${process.pid}`);
-  fs.rmSync(staging, { recursive: true, force: true });
-  try {
-    await remotion.bundle({
-      entryPoint: path.join(estudio, ENTRY_POINT),
-      rootDir: estudio,
-      outDir: staging,
-      rspack: true,
-      enableCaching: false,
-      publicDir: path.join(cache, NO_PUBLIC_FOLDER),
-    });
-    fs.renameSync(staging, directory);
-  } catch (error) {
-    fs.rmSync(staging, { recursive: true, force: true });
-    if (!isBundled(directory)) throw error;
-    return { directory, key, reused: true };
-  }
-  return { directory, key, reused: false };
-}
-
-const pointsAt = (link, target) => {
-  try {
-    return path.resolve(fs.readlinkSync(link)) === path.resolve(target);
-  } catch {
-    return false;
-  }
-};
-
-function linkPublicFolder({ estudio, directory }) {
-  const target = path.join(estudio, PUBLIC_FOLDER);
-  const link = path.join(directory, 'public');
-  if (pointsAt(link, target)) return;
-  fs.rmSync(link, { force: true });
-  try {
-    fs.symlinkSync(target, link, 'junction');
-  } catch (error) {
-    if (!pointsAt(link, target)) throw error;
-  }
-}
-
-const propsOf = (still) => (still.propsArquivo ? JSON.parse(fs.readFileSync(still.propsArquivo, 'utf8')) : still.props ?? {});
+const propsOf = (item) => (item.propsArquivo ? JSON.parse(fs.readFileSync(item.propsArquivo, 'utf8')) : item.props ?? {});
 
 function stillProblem(still) {
   if (typeof still?.arquivo !== 'string' || typeof still.destino !== 'string') return 'every still needs its arquivo and its destino';
   if (typeof still.composicao !== 'string') return `the still ${still.arquivo} needs its composicao`;
-  if (!Number.isInteger(still.quadro) || still.quadro < 0) return `the still ${still.arquivo} needs its quadro, a whole frame number`;
+  if (!isWholeNumber(still.quadro)) return `the still ${still.arquivo} needs its quadro, a whole frame number`;
+  return null;
+}
+
+function videoProblem(video) {
+  if (typeof video?.arquivo !== 'string' || typeof video.destino !== 'string') return 'every render needs its arquivo and its destino';
+  if (typeof video.composicao !== 'string') return `the render ${video.arquivo} needs its composicao`;
+  if (!CODECS.includes(video.codec)) return `the render ${video.arquivo} needs its codec, one of ${CODECS.join(', ')}`;
+  const range = video.intervalo;
+  if (range !== undefined && !(Array.isArray(range) && range.length === FRAME_RANGE_LENGTH && range.every(isWholeNumber))) {
+    return `the render ${video.arquivo} needs its intervalo as two whole frame numbers`;
+  }
+  return null;
+}
+
+function copyProblem(copy) {
+  const complete = ['arquivo', 'de', 'destino'].every((key) => typeof copy?.[key] === 'string');
+  return complete ? null : 'every copy needs its arquivo, its de and its destino';
+}
+
+function encodingProblem(encoding) {
+  if (!ACCELERATIONS.includes(encoding?.aceleracao)) return `the renders need codificacao.aceleracao, one of ${ACCELERATIONS.join(', ')}`;
+  if (typeof encoding.bitrate !== 'string') return 'the renders need codificacao.bitrate';
+  if (typeof encoding.narrado !== 'boolean') return 'the renders need codificacao.narrado, true or false';
+  return null;
+}
+
+function recordProblem(registro) {
+  const complete = ['projeto', 'video', 'versao', 'composicao'].every((key) => typeof registro?.[key] === 'string');
+  return complete ? null : 'the registro needs its projeto, video, versao and composicao';
+}
+
+function listProblem(batch, key, problemOf) {
+  if (batch[key] === undefined) return null;
+  if (!Array.isArray(batch[key])) return `${key} must be a list`;
+  return batch[key].map(problemOf).find(Boolean) ?? null;
+}
+
+function batchProblem(batch) {
+  if (typeof batch?.estudio !== 'string') return 'the batch needs the Estúdio folder as estudio';
+  const listed = [['quadros', stillProblem], ['videos', videoProblem], ['copias', copyProblem]];
+  const problem = listed.map(([key, problemOf]) => listProblem(batch, key, problemOf)).find(Boolean);
+  if (problem) return problem;
+  if (listed.every(([key]) => (batch[key] ?? []).length === 0)) return 'the batch needs stills, renders or copies';
+  if ((batch.videos ?? []).length > 0 && encodingProblem(batch.codificacao)) return encodingProblem(batch.codificacao);
+  if (batch.registro !== undefined && recordProblem(batch.registro)) return recordProblem(batch.registro);
   return null;
 }
 
 function parseBatch(argv) {
   const flag = argv.find((argument) => argument.startsWith('--lote='));
-  if (!flag) return { problem: 'pass the batch of stills as --lote=<json>' };
+  if (!flag) return { problem: 'pass the batch as --lote=<json>' };
   let batch;
   try {
     batch = JSON.parse(flag.slice('--lote='.length));
   } catch {
     return { problem: 'the batch is not JSON' };
   }
-  if (typeof batch?.estudio !== 'string') return { problem: 'the batch needs the Estúdio folder as estudio' };
-  if (!Array.isArray(batch.quadros) || batch.quadros.length === 0) return { problem: 'the batch needs a list of quadros' };
-  const problem = batch.quadros.map(stillProblem).find(Boolean);
-  return problem ? { problem } : { batch };
+  const problem = batchProblem(batch);
+  if (problem) return { problem };
+  return {
+    batch: {
+      ...batch, quadros: batch.quadros ?? [], videos: batch.videos ?? [], copias: batch.copias ?? [],
+    },
+  };
 }
 
 class StepFailure extends Error {
-  constructor(stage, cause, still = null) {
+  constructor(stage, cause, item = null) {
     super(messageOf(cause));
     this.stage = stage;
-    this.still = still;
+    this.item = item;
   }
 }
 
-async function inStage(stage, still, work) {
+async function inStage(stage, item, work) {
   try {
     return await work();
   } catch (error) {
-    throw new StepFailure(stage, error, still);
+    throw new StepFailure(stage, error, item);
   }
 }
 
+const placeOf = (item) => definedOnly({
+  arquivo: item.arquivo, composicao: item.composicao, quadro: item.quadro, parte: item.parte,
+});
+
 function failureLine(error) {
   if (!(error instanceof StepFailure)) return { evento: 'falha', etapa: 'driver', erro: messageOf(error) };
-  const { stage, still, message } = error;
-  const where = still ? { arquivo: still.arquivo, composicao: still.composicao, quadro: still.quadro } : {};
+  const { stage, item, message } = error;
   return {
-    evento: 'falha', etapa: stage, ...where, erro: message,
+    evento: 'falha', etapa: stage, ...(item ? placeOf(item) : {}), erro: message,
   };
 }
 
@@ -162,6 +136,8 @@ async function prepareBundle({ estudio, remotion, emit }) {
   const bundle = await inStage('bundle', null, async () => {
     const made = await ensureBundle({ estudio, remotion });
     linkPublicFolder({ estudio, directory: made.directory });
+    markBundleInUse(made.directory);
+    keepRecentBundles({ cache: bundleFolderOf(estudio), inUse: made.directory });
     return made;
   });
   emit({
@@ -170,14 +146,14 @@ async function prepareBundle({ estudio, remotion, emit }) {
   return bundle;
 }
 
-const batchIdOf = (stills) => createHash('sha256').update(JSON.stringify(stills)).digest('hex');
+const batchIdOf = (batch) => createHash('sha256').update(JSON.stringify([batch.quadros, batch.videos, batch.codificacao ?? null])).digest('hex');
 
-function drawnStill(still) {
-  const { size, mtimeMs } = fs.statSync(still.destino);
-  return { destino: still.destino, size, mtimeMs };
+function drawnFile(item) {
+  const { size, mtimeMs } = fs.statSync(item.destino);
+  return { destino: item.destino, size, mtimeMs };
 }
 
-function stillsDrawnBefore(bundle, batchId) {
+function filesDrawnBefore(bundle, batchId) {
   try {
     const kept = JSON.parse(fs.readFileSync(path.join(bundle.directory, INTERRUPTED_BATCH_FILE), 'utf8'));
     return kept.lote === batchId ? new Map(kept.feitos.map((drawn) => [drawn.destino, drawn])) : new Map();
@@ -186,9 +162,9 @@ function stillsDrawnBefore(bundle, batchId) {
   }
 }
 
-function isStillAsDrawn(still, before) {
+function isAsDrawn(item, before) {
   try {
-    const { size, mtimeMs } = fs.statSync(still.destino);
+    const { size, mtimeMs } = fs.statSync(item.destino);
     return before !== undefined && before.size === size && before.mtimeMs === mtimeMs;
   } catch {
     return false;
@@ -205,74 +181,146 @@ function keepInterruptedBatch({ bundle, batchId, drawn }) {
   }
 }
 
-function stillDrawer({
-  bundle, browser, remotion, emit, before,
+function itemDrawer({
+  bundle, browser, remotion, emit, before, encoding, concurrency,
 }) {
   const compositions = new Map();
-  const compositionOf = async (still, inputProps) => {
-    const selection = `${still.composicao}\n${JSON.stringify(inputProps)}`;
+  const compositionOf = async (item, inputProps) => {
+    const selection = `${item.composicao}\n${JSON.stringify(inputProps)}`;
     if (!compositions.has(selection)) {
       compositions.set(selection, await remotion.selectComposition({
-        serveUrl: bundle.directory, id: still.composicao, inputProps, puppeteerInstance: browser, logLevel: LOG_LEVEL,
+        serveUrl: bundle.directory, id: item.composicao, inputProps, puppeteerInstance: browser, logLevel: LOG_LEVEL,
       }));
     }
     return compositions.get(selection);
   };
-  const announce = (still, started, extra = {}) => emit({
-    evento: 'quadro', arquivo: still.arquivo, composicao: still.composicao, quadro: still.quadro, ms: nowMs() - started, ...extra,
-  });
-  return async (still) => {
+  const drawn = (event, stage, drawing) => async (item) => {
     const started = nowMs();
-    if (isStillAsDrawn(still, before.get(still.destino))) {
-      announce(still, started, { retomado: true });
-      return drawnStill(still);
-    }
-    const inputProps = await inStage('composicao', still, async () => propsOf(still));
-    const composition = await inStage('composicao', still, () => compositionOf(still, inputProps));
-    await inStage('quadro', still, async () => {
-      fs.mkdirSync(path.dirname(still.destino), { recursive: true });
-      await remotion.renderStill({
-        composition,
-        serveUrl: bundle.directory,
-        output: still.destino,
-        frame: still.quadro,
-        inputProps,
-        imageFormat: STILL_FORMAT,
-        overwrite: true,
-        puppeteerInstance: browser,
-        logLevel: LOG_LEVEL,
-      });
+    const announce = (extra = {}) => emit({
+      evento: event, ...placeOf(item), ms: nowMs() - started, ...extra,
     });
-    announce(still, started);
-    return drawnStill(still);
+    if (isAsDrawn(item, before.get(item.destino))) {
+      announce({ retomado: true });
+      return drawnFile(item);
+    }
+    const inputProps = await inStage('composicao', item, async () => propsOf(item));
+    const composition = await inStage('composicao', item, () => compositionOf(item, inputProps));
+    await inStage(stage, item, async () => {
+      fs.mkdirSync(path.dirname(item.destino), { recursive: true });
+      await drawing({ item, composition, inputProps });
+    });
+    announce();
+    return drawnFile(item);
   };
+  const drawStill = ({ item, composition, inputProps }) => remotion.renderStill({
+    composition,
+    serveUrl: bundle.directory,
+    output: item.destino,
+    frame: item.quadro,
+    inputProps,
+    imageFormat: STILL_FORMAT,
+    overwrite: true,
+    puppeteerInstance: browser,
+    logLevel: LOG_LEVEL,
+  });
+  const drawVideo = ({ item, composition, inputProps }) => remotion.renderMedia(definedOnly({
+    composition,
+    serveUrl: bundle.directory,
+    outputLocation: item.destino,
+    codec: item.codec,
+    inputProps,
+    frameRange: item.intervalo,
+    muted: item.mudo === true,
+    concurrency,
+    videoBitrate: encoding?.bitrate,
+    hardwareAcceleration: encoding?.aceleracao,
+    pixelFormat: item.formatoPixel,
+    proResProfile: item.perfilProres,
+    imageFormat: item.formatoImagem,
+    overwrite: true,
+    puppeteerInstance: browser,
+    logLevel: LOG_LEVEL,
+  }));
+  return { still: drawn('quadro', 'quadro', drawStill), video: drawn('render', 'render', drawVideo) };
 }
 
-async function renderStills({
-  estudio, stills, remotion, emit,
-}) {
-  const started = nowMs();
-  const batchId = batchIdOf(stills);
-  const drawn = [];
-  let bundle = null;
-  let browser = null;
-  emit({ evento: 'lote', quadros: stills.length });
-  try {
-    bundle = await prepareBundle({ estudio, remotion, emit });
-    browser = await inStage('navegador', null, () => remotion.openBrowser('chrome', { logLevel: LOG_LEVEL }));
-    const draw = stillDrawer({
-      bundle, browser, remotion, emit, before: stillsDrawnBefore(bundle, batchId),
+async function copyFiles({ copias, emit }) {
+  for (const copy of copias) {
+    const started = nowMs();
+    await inStage('copia', copy, async () => {
+      fs.mkdirSync(path.dirname(copy.destino), { recursive: true });
+      fs.copyFileSync(copy.de, copy.destino);
     });
-    for (const still of stills) drawn.push(await draw(still));
+    emit({ evento: 'copia', arquivo: copy.arquivo, ms: nowMs() - started });
+  }
+}
+
+async function recordVersion({ batch, emit }) {
+  const { registro } = batch;
+  const answer = await inStage('registro', null, async () => {
+    const { registrarRender } = await import('./fingerprint.mjs');
+    return registrarRender(batch.estudio, registro.projeto, registro.video, registro.versao, registro.composicao);
+  });
+  emit({ evento: 'registro', ...answer });
+}
+
+async function drawItems({
+  batch, remotion, emit, concurrency,
+}) {
+  const batchId = batchIdOf(batch);
+  const drawn = [];
+  let browser = null;
+  try {
+    const bundle = await prepareBundle({ estudio: batch.estudio, remotion, emit });
+    browser = await inStage('navegador', null, () => remotion.openBrowser('chrome', { logLevel: LOG_LEVEL }));
+    const draw = itemDrawer({
+      bundle, browser, remotion, emit, before: filesDrawnBefore(bundle, batchId), encoding: batch.codificacao, concurrency,
+    });
+    const keep = (file) => {
+      drawn.push(file);
+      keepInterruptedBatch({ bundle, batchId, drawn });
+    };
+    for (const still of batch.quadros) keep(await draw.still(still));
+    for (const video of batch.videos) keep(await draw.video(video));
     fs.rmSync(path.join(bundle.directory, INTERRUPTED_BATCH_FILE), { force: true });
-    emit({ evento: 'fim', quadros: stills.length, ms: nowMs() - started });
-    return true;
-  } catch (error) {
-    if (bundle) keepInterruptedBatch({ bundle, batchId, drawn });
-    emit(failureLine(error));
-    return false;
   } finally {
     await browser?.close({ silent: true }).catch(() => {});
+  }
+}
+
+async function runBatch({ batch, remotion, emit }) {
+  const started = nowMs();
+  const concurrency = batch.videos.length > 0 ? concurrencyOfThisComputer({ narrado: batch.codificacao.narrado }) : undefined;
+  emit({
+    evento: 'lote',
+    quadros: batch.quadros.length,
+    videos: batch.videos.length,
+    copias: batch.copias.length,
+    ...(concurrency === undefined ? {} : { concorrencia: concurrency }),
+  });
+  try {
+    await copyFiles({ copias: batch.copias, emit });
+    if (batch.quadros.length + batch.videos.length > 0) await drawItems({ batch, remotion, emit, concurrency });
+    if (batch.registro) await recordVersion({ batch, emit });
+    emit({
+      evento: 'fim', quadros: batch.quadros.length, videos: batch.videos.length, copias: batch.copias.length, ms: nowMs() - started,
+    });
+    return true;
+  } catch (error) {
+    emit(failureLine(error));
+    return false;
+  }
+}
+
+function loadRemotionFor(batch, emit) {
+  if (batch.quadros.length + batch.videos.length === 0) return { remotion: null };
+  try {
+    return { remotion: loadRemotion(batch.estudio) };
+  } catch (error) {
+    emit({
+      evento: 'falha', etapa: 'remotion', erro: `the Estúdio's Remotion has no @remotion/renderer or @remotion/bundler to draw with (${messageOf(error)}): run the Preparação`,
+    });
+    return { remotion: null, failed: true };
   }
 }
 
@@ -282,17 +330,8 @@ export async function runDriver(argv, emit) {
     emit({ evento: 'falha', etapa: 'lote', erro: problem });
     return 1;
   }
-  let remotion;
-  try {
-    remotion = loadRemotion(batch.estudio);
-  } catch (error) {
-    emit({
-      evento: 'falha', etapa: 'remotion', erro: `the Estúdio's Remotion has no @remotion/renderer or @remotion/bundler to draw with (${messageOf(error)}): run the Preparação`,
-    });
-    return 1;
-  }
+  const { remotion, failed } = loadRemotionFor(batch, emit);
+  if (failed) return 1;
   process.chdir(batch.estudio);
-  return (await renderStills({
-    estudio: batch.estudio, stills: batch.quadros, remotion, emit,
-  })) ? 0 : 1;
+  return (await runBatch({ batch, remotion, emit })) ? 0 : 1;
 }

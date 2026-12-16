@@ -246,13 +246,19 @@ export class Fixtures {
     const frames = Array.from({ length: STILL_COUNT }, (_, index) => Math.floor((index * this.masterSeconds * FPS) / STILL_COUNT));
     const quadros = frames.map((quadro, index) => ({ arquivo: `revisao/v01/${String(index + 1).padStart(2, '0')}-quadro.png`, quadro }));
     const answer = await this.renderAnswer(dir, GRAVADO.projeto, GRAVADO.video, { composicao: GRAVADO.slug, quadros });
-    return { commands: [answer.quadros.comando], stills: answer.quadros.arquivos.length };
+    return { commands: [answer.comando], stills: answer.arquivos.length };
   }
 
   async gravadoVersion() {
     const { dir, folder } = await this.gravado();
     const answer = await this.renderAnswer(dir, GRAVADO.projeto, GRAVADO.video, { composicao: GRAVADO.slug, versao: 'v01' });
-    return { command: answer.versao.comando, relative: answer.versao.arquivo, file: path.join(folder, ...answer.versao.arquivo.split('/')) };
+    return { command: answer.comando, relative: answer.versao.arquivo, file: path.join(folder, ...answer.versao.arquivo.split('/')) };
+  }
+
+  async gravadoDelivery() {
+    const { dir } = await this.gravado();
+    const answer = await this.renderAnswer(dir, GRAVADO.projeto, GRAVADO.video, { composicao: GRAVADO.slug, entrega: { formatos: ['16:9'], sobreposicao: true } });
+    return { command: answer.comando, files: answer.arquivos };
   }
 
   async ensureGravadoRender() {
@@ -324,10 +330,10 @@ export class Fixtures {
     return planned;
   }
 
-  async narradoPartCommands() {
+  async narradoPartsCommand() {
     const { dir, projeto, videoName } = await this.narrado();
     const answer = await this.renderAnswer(dir, projeto, videoName, { partes: true });
-    return answer.partes.map(({ comando }) => comando);
+    return { command: answer.comando, parts: answer.partes.length };
   }
 
   async narradoFile(relative) {
@@ -345,7 +351,7 @@ export class Fixtures {
     const destination = await this.narradoFile(NARRADO_DESTINO);
     if (fs.existsSync(destination)) return destination;
     await this.readyNarradoParts();
-    await this.shell((await this.narradoPartCommands()).join('\n'));
+    await this.shell((await this.narradoPartsCommand()).command);
     const joined = await this.narradoCli('juntar-render', NARRADO_DESTINO, this.tools.ffmpeg, this.tools.ffprobe);
     assert.equal(joined.joined, true, JSON.stringify(joined));
     return destination;

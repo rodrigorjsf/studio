@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { askRenderCommands, runAnswered } from './support/comandos.mjs';
+import { askRenderCommands, runAnswered, runBatch } from './support/comandos.mjs';
 import { PROJETO as CANAL, VIDEO as LONGO } from './support/construcao.mjs';
 import { SHORT, curtoEmConstrucao } from './support/curto.mjs';
-import { batchOf, remotionCliStillCommand } from './support/render-batch.mjs';
+import { batchOf, remotionCliRenderCommand, remotionCliStillCommand } from './support/render-batch.mjs';
 import {
   cleanup, gravadoAprovado, repoRoot, run,
 } from './support/narrado.mjs';
@@ -81,7 +81,7 @@ function rawPixelsOf(file) {
 function askedStill({ dir, cases }, composition, label = 'driver') {
   const { projeto, video, quadro, props } = cases[composition];
   const arquivo = `quadros/${composition}-${label}.png`;
-  const answered = askRenderCommands(dir, projeto, video, { quadros: [{ arquivo, quadro, composicao: composition, props }] }).quadros;
+  const answered = askRenderCommands(dir, projeto, video, { quadros: [{ arquivo, quadro, composicao: composition, props }] });
   const [still] = batchOf(answered.comando).quadros;
   return { answered, still };
 }
@@ -114,7 +114,7 @@ for (const composition of Object.keys(stillsOfEveryComposition(''))) {
 
 async function drivenBundle(label) {
   const { answered, still } = askedStill(fixture, 'MinimalSuico', label);
-  const { stdout } = await runAnswered(answered);
+  const { stdout } = await runAnswered(answered, { seed: false });
   const events = stdout.trim().split('\n').map((line) => JSON.parse(line));
   return { bundle: events.find(({ evento }) => evento === 'bundle'), still };
 }
@@ -134,4 +134,37 @@ test('a second batch of the render driver reuses the bundle of an unchanged temp
   assert.notEqual(third.bundle.chave, first.bundle.chave);
   assert.ok(fs.existsSync(path.join(fixture.dir, '.bundles', first.bundle.chave, 'index.html')));
   assert.ok(rawPixelsOf(first.still.destino).equals(rawPixelsOf(third.still.destino)));
+});
+
+const rawVideoOf = (file) => {
+  const decoded = spawnSync(tools.ffmpeg, ['-v', 'error', '-i', file, '-an', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { encoding: 'buffer', maxBuffer: 512 * 1024 * 1024 });
+  assert.equal(decoded.status, 0, String(decoded.stderr));
+  return decoded.stdout;
+};
+
+async function sameFramesAsTheCli(answer, video, reference) {
+  const { codificacao } = batchOf(answer.comando);
+  await runBatch(fixture.dir, { videos: [video], codificacao });
+  const flags = [BUNDLER_FLAG, answer.aceleracao.flag, '--video-bitrate=8M', `--concurrency=${answer.concorrencia}`];
+  await runAnswered({ comando: remotionCliRenderCommand(fixture.dir, video, reference, ...flags) });
+  const [driven, referenced] = [video.destino, reference].map(rawVideoOf);
+  assert.ok(driven.length > 0);
+  assert.ok(driven.equals(referenced), `${video.composicao} differs between the render driver and the Remotion CLI`);
+}
+
+test('a part of a Short rendered by the render driver holds the same frames as the Remotion CLI renders with the same options', needsRender, async () => {
+  const { dir } = fixture;
+  assert.equal(run('mixar-audio', dir, CANAL, SHORT, tools.ffmpeg, tools.ffprobe).out.mixed, true);
+  const planned = run('partes-do-render', dir, CANAL, SHORT, tools.ffmpeg, tools.ffprobe, JSON.stringify({ quadrosPorParte: 30 })).out;
+  assert.equal(planned.planned, true, JSON.stringify(planned));
+  const answer = askRenderCommands(dir, CANAL, SHORT, { partes: true });
+  const [part] = batchOf(answer.comando).videos;
+  await sameFramesAsTheCli(answer, part, path.join(path.dirname(part.destino), 'referencia-cli.mp4'));
+});
+
+test('a version of a Gravado Vídeo rendered by the render driver holds the same frames as the Remotion CLI renders with the same options', needsRender, async () => {
+  const { dir, cases } = fixture;
+  const answer = askRenderCommands(dir, EMPRESA, DICA, { composicao: 'EdicaoComLegendas', versao: 'v01' });
+  const [version] = batchOf(answer.comando).videos;
+  await sameFramesAsTheCli(answer, { ...version, props: cases.EdicaoComLegendas.props }, path.join(path.dirname(version.destino), 'referencia-cli.mp4'));
 });

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readLogLines } from './log-lines.mjs';
+import { installRemotionApiStandIn } from './remotion-api-stand-in.mjs';
 
 export const needsShebangScripts = process.platform === 'win32' ? { skip: 'the stand-in ffmpeg is a script with a shebang' } : {};
 
@@ -10,7 +11,7 @@ export function installRemotionCliStandIn(root) {
   fs.writeFileSync(path.join(cli, 'remotion-cli.js'), '');
 }
 
-export function installRemotionStandIn(root, { behaviour = 'opens' } = {}) {
+export function installRemotionStandIn(root, { behaviour = 'opens', renders = false } = {}) {
   installRemotionCliStandIn(root);
   const bin = path.join(root, 'node_modules', '@remotion', 'compositor-stand-in');
   fs.mkdirSync(bin, { recursive: true });
@@ -39,5 +40,8 @@ exports.RenderInternals = {
 };
 `);
   const calls = () => readLogLines(log);
-  return { root, bin, calls };
+  const remotion = renders ? installRemotionApiStandIn(root, { binaries: bin }) : null;
+  return {
+    root, bin, calls, remotion,
+  };
 }

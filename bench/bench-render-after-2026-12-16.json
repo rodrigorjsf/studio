@@ -1,0 +1,155 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-12-16T03:23:05.570Z",
+  "commit": {
+    "sha": "820a500068e9ab8bcdbcfc04c7939766c16db9db",
+    "dirty": true
+  },
+  "mode": "gpu",
+  "machine": {
+    "os": "linux",
+    "arch": "x64",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "wsl": true,
+    "node": "v26.13.1",
+    "cpu": {
+      "model": "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz",
+      "logical": 12,
+      "physical": 6
+    },
+    "ramMb": 7943,
+    "gpu": {
+      "name": "NVIDIA GeForce RTX 3060",
+      "vramMb": 12288,
+      "driver": "621.01"
+    }
+  },
+  "measurement": {
+    "wallMs": "monotonic clock from the start of the step to the exit of its last process",
+    "cpuMs": "user plus system time of every process the step started and waited for, read from the shell builtin times",
+    "peakRamMb": "highest sum of the resident set sizes of the step's process tree, sampled every 150 ms",
+    "peakVramMb": "highest NVIDIA memory.used above its value before the step, sampled every 400 ms; null without a card or on a CPU-only run"
+  },
+  "fixtures": {
+    "speech": "voice",
+    "masterSeconds": 60,
+    "narradoSeconds": null,
+    "masterSha256": "41a8847c5ac854f404dba81abe395e3d3a87c34d311984753d27c1768d6a1771",
+    "narradoSpeechSha256": "fb1f2d32a310c1e3aaf49f2de9b09d646b44f404480470b0164d53156e341fb4"
+  },
+  "steps": [
+    {
+      "id": "render-da-versao",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 63532,
+        "cpuMs": 168980,
+        "peakRamMb": 2822,
+        "peakVramMb": 243
+      },
+      "wallSpread": 0.007,
+      "runs": [
+        {
+          "wallMs": 63645,
+          "cpuMs": 169610,
+          "peakRamMb": 3069,
+          "peakVramMb": 243
+        },
+        {
+          "wallMs": 63203,
+          "cpuMs": 168640,
+          "peakRamMb": 2822,
+          "peakVramMb": 243
+        },
+        {
+          "wallMs": 63532,
+          "cpuMs": 168980,
+          "peakRamMb": 2792,
+          "peakVramMb": 243
+        }
+      ],
+      "detail": {
+        "file": "revisao/v01/Dica rápida 9x16.mp4",
+        "bytes": 63492418
+      }
+    },
+    {
+      "id": "entrega-gravado",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 178355,
+        "cpuMs": 933930,
+        "peakRamMb": 2805,
+        "peakVramMb": 243
+      },
+      "wallSpread": 0.003,
+      "runs": [
+        {
+          "wallMs": 178217,
+          "cpuMs": 928460,
+          "peakRamMb": 2805,
+          "peakVramMb": 243
+        },
+        {
+          "wallMs": 178822,
+          "cpuMs": 937140,
+          "peakRamMb": 2797,
+          "peakVramMb": 243
+        },
+        {
+          "wallMs": 178355,
+          "cpuMs": 933930,
+          "peakRamMb": 2912,
+          "peakVramMb": 243
+        }
+      ],
+      "detail": {
+        "files": 3,
+        "bytes": 253920024
+      }
+    },
+    {
+      "id": "narrado-partes",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 13540,
+        "cpuMs": 32010,
+        "peakRamMb": 1382,
+        "peakVramMb": 211
+      },
+      "wallSpread": 0.05,
+      "runs": [
+        {
+          "wallMs": 14205,
+          "cpuMs": 33010,
+          "peakRamMb": 1647,
+          "peakVramMb": 269
+        },
+        {
+          "wallMs": 13540,
+          "cpuMs": 31150,
+          "peakRamMb": 1368,
+          "peakVramMb": 211
+        },
+        {
+          "wallMs": 13525,
+          "cpuMs": 32010,
+          "peakRamMb": 1382,
+          "peakVramMb": 211
+        }
+      ],
+      "detail": {
+        "parts": 3
+      }
+    }
+  ]
+}

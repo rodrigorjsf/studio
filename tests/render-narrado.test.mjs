@@ -112,7 +112,7 @@ let rendered;
 before(async () => {
   if (needsRender.skip) return;
   const prepared = readyToRender();
-  await Promise.all(askRenderCommands(prepared.dir, PROJETO, VIDEO, { partes: true }).partes.map(runAnswered));
+  await runAnswered(askRenderCommands(prepared.dir, PROJETO, VIDEO, { partes: true }));
   const chunkPackets = partFilesOf(prepared).flatMap((arquivo) => videoPackets(inVideo(prepared.video, arquivo)));
   rendered = {
     ...prepared, chunkPackets, joined: join(prepared.dir), file: inVideo(prepared.video, DESTINO),
@@ -322,7 +322,7 @@ test('a whole Narrado build, cards and photos rendered in one chunk, passes the 
   const planned = run('partes-do-render', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe).out;
   assert.equal(planned.planned, true, JSON.stringify(planned));
   assert.equal(planned.partes.length, 1);
-  await Promise.all(askRenderCommands(dir, PROJETO, VIDEO, { partes: true }).partes.map(runAnswered));
+  await runAnswered(askRenderCommands(dir, PROJETO, VIDEO, { partes: true }));
   assert.equal(join(dir).joined, true);
   const judged = run('qc', dir, PROJETO, VIDEO, DESTINO, tools.ffmpeg, tools.ffprobe).out;
   assert.equal(judged.passed, true, JSON.stringify(judged.problemas));

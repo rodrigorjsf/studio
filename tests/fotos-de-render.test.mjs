@@ -24,7 +24,6 @@ after(cleanup);
 const COPY_NAME = /^construcao\/fotos\/[0-9a-f]{16}-(\d+)x(\d+)\.(jpg|png)$/;
 const needsStandIn = needsShebangScripts.skip ? needsShebangScripts : needsFfmpeg;
 const SHOT_FRAMES = SHOT_SECONDS * 30;
-const PROPS_FLAG = /--props=(?:"([^"]+)"|'([^']+)')/;
 const inVideo = (video, relative) => path.join(video, ...relative.split('/'));
 const sizeOf = (file) => {
   const [stream] = streamsOf(file, 'width,height');
@@ -81,14 +80,9 @@ test('a photo is copied once per file: a second plan keeps the copy it made, and
 });
 
 const ask = (dir, request) => run('comandos-de-render', dir, PROJETO, VIDEO, JSON.stringify(request)).out;
-const propsOf = (command) => {
-  const [, file, inline] = PROPS_FLAG.exec(command);
-  return JSON.parse(file ? fs.readFileSync(file, 'utf8') : inline);
-};
-const stillPropsOf = (answer) => {
-  const [still] = batchOf(answer.quadros.comando).quadros;
-  return still.propsArquivo ? JSON.parse(fs.readFileSync(still.propsArquivo, 'utf8')) : still.props ?? {};
-};
+const carriedProps = (item) => (item.propsArquivo ? JSON.parse(fs.readFileSync(item.propsArquivo, 'utf8')) : item.props ?? {});
+const partPropsOf = (answer) => carriedProps(batchOf(answer.comando).videos[0]);
+const stillPropsOf = (answer) => carriedProps(batchOf(answer.comando).quadros[0]);
 const STILL = { arquivo: 'quadros/A.png', quadro: 30 };
 
 function twoPhotoVideo() {
@@ -100,7 +94,7 @@ test('the parts of a plan with a copy are rendered from a props file that draws 
   const [copy] = planParts(dir).fotos;
   const answer = ask(dir, { partes: true });
   assert.equal(answer.answered, true, JSON.stringify(answer));
-  const props = propsOf(answer.partes[0].comando);
+  const props = partPropsOf(answer);
   const plano = JSON.parse(fs.readFileSync(inVideo(video, 'plano.json'), 'utf8'));
   assert.deepEqual([props.projeto, props.video, props.formato], [PROJETO, VIDEO, null]);
   assert.deepEqual(props.cenas, [{ ...plano.cenas[0], ativo: copy.arquivo }, plano.cenas[1]]);
@@ -141,7 +135,7 @@ test('a copy the new plan no longer needs is discarded with it', needsFfmpeg, ()
   assert.equal(replanned.planned, true, JSON.stringify(replanned));
   assert.deepEqual(replanned.fotos, []);
   assert.deepEqual(copiesOf(video), []);
-  assert.deepEqual(propsOf(ask(dir, { partes: true }).partes[0].comando), { projeto: PROJETO, video: VIDEO, formato: null });
+  assert.deepEqual(partPropsOf(ask(dir, { partes: true })), { projeto: PROJETO, video: VIDEO, formato: null });
 });
 
 for (const [label, photo, framing, expected] of [
@@ -211,7 +205,7 @@ function psnrBetween(first, second) {
 
 async function stillAt(dir, video, label) {
   const arquivo = `quadros/${label}.png`;
-  await runAnswered(askRenderCommands(dir, PROJETO, VIDEO, { quadros: [{ arquivo, quadro: LAST_FRAME_OF_FIRST_SHOT }] }).quadros);
+  await runAnswered(askRenderCommands(dir, PROJETO, VIDEO, { quadros: [{ arquivo, quadro: LAST_FRAME_OF_FIRST_SHOT }] }));
   return inVideo(video, arquivo);
 }
 
@@ -232,7 +226,7 @@ test('the parts of a plan with a copy are rendered from the copy and joined into
   const { dir, video } = videoWithPhotos([{ name: 'grande.jpg', size: '6000x4000' }, { name: 'pequena.jpg', size: '1600x1066' }]);
   const [copy] = planParts(dir).fotos;
   solidImage(inVideo(video, copy.arquivo), RED, `${copy.largura}x${copy.altura}`);
-  await Promise.all(askRenderCommands(dir, PROJETO, VIDEO, { partes: true }).partes.map(runAnswered));
+  await runAnswered(askRenderCommands(dir, PROJETO, VIDEO, { partes: true }));
   const joined = run('juntar-render', dir, PROJETO, VIDEO, 'revisao/v01/Pompeia 16x9.mp4', tools.ffmpeg, tools.ffprobe).out;
   assert.equal(joined.joined, true, JSON.stringify(joined));
   const picture = inVideo(video, 'revisao/v01/Pompeia 16x9.mp4');

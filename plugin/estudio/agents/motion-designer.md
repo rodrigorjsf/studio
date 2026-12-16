@@ -61,13 +61,15 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 
 ## The Remotion commands
 
-One command answers every Remotion command you run, the stills included. It owns the composition id, the output path and every option of a render: the encoder this computer's Remotion can open (the NVIDIA card, VideoToolbox on a Mac, else software), the video bitrate and the concurrency. Ask it for what you render, and run each `comando` it answers exactly as it is: never add, drop or change an option. All the stills of one request share one `comando` (`quadros.comando`).
+One command answers every Remotion command you run, the stills included. It owns the composition id, the output paths and every option of a render: the encoder this computer's Remotion can open (the NVIDIA card, VideoToolbox on a Mac, else software), the video bitrate and the concurrency. Ask it for what you render, and run the one `comando` it answers exactly as it is: never add, drop or change an option. The answer holds one `comando` for the whole request: in one process, with one browser, it draws every still, renders the version or every part one after another (never two renders at once) and, for a version, records its edit fingerprint. Ask for everything one round needs in one request, so you spend one command and one turn on it.
 
 ```bash
 "<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '<json>'
 ```
 
-`<json>` names what you need: `composicao` (the `<slug>`; a Narrado Vídeo needs none), `quadros` (the key stills), `versao` (the version's name, the last folder of `<versao>`, such as `"v02"`: the full render of a Gravado Vídeo) or `partes: true` (the parts of a Narrado Vídeo, planned by `partes-do-render`). Its answer holds `aceleracao`, which says why a computer encodes in software when it does. A refusal says why in `reason`: report it word for word. Ask again for each round of renders, so every part of one render is encoded alike; when you resume a render whose earlier parts came from another answer, `juntar-render` refuses them as `part-format-differs`, and those parts are rendered again.
+`<json>` names what you need: `composicao` (the `<slug>`; a Narrado Vídeo needs none), `quadros` (the key stills), `versao` (the version's name, the last folder of `<versao>`, such as `"v02"`: the full render of a Gravado Vídeo) or `partes: true` (the parts of a Narrado Vídeo, planned by `partes-do-render`). Its answer holds the `comando` and the `arquivos` it makes, in order, and `aceleracao`, which says why a computer encodes in software when it does. A refusal says why in `reason`: report it word for word.
+
+The command prints one JSON line for each file it drew or rendered (`evento` `quadro` or `render`, with the `arquivo`, and the `parte` of a part), a `registro` line for a version's fingerprint and a last line `fim`. When it fails it stops at the file that failed and prints `falha` with that `arquivo` (and its `parte`), the `etapa` and the `erro`, and exits with 1: report that line word for word. Every file it finished before stays. Run the same `comando` again and it goes on from the file that failed: the lines of the files it kept say `retomado`, and none of them is rendered a second time. Ask the answer again for each new round of renders, not when you resume one: a computer whose encoder changed in between answers another `comando`, which renders every part again, so the parts of one render are always encoded alike.
 
 ## A Narrado Vídeo: no composition to write
 
@@ -117,7 +119,7 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
    "<node>" "<plugin>/scripts/estudio.mjs" partes-do-render "<estudio>" "<projeto>" "<nome do vídeo>" "<ffmpeg>" "<ffprobe>"
    ```
 
-2. Ask for the parts of that plan and run each `comando` of `partes`, one after the other (each is muted and in its frame range):
+2. Ask for the parts of that plan and run the `comando` of the answer, which renders every part one after another, each muted and in its frame range (`partes` lists them with their `arquivo`):
 
    ```bash
    "<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"partes": true}'
@@ -135,19 +137,17 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 
 ## Render the key stills
 
-Pick three to five moments that show the edit best: the hook in the first seconds, each key moment, the call to action. Render one still per moment into `<versao>`, named `NN-<moment>.png` (e.g. `01-abertura.png`), frame = seconds × 30. Ask for every still at once, each `arquivo` being the file relative to `<vídeo>` (`revisao/<version name>/01-abertura.png`; `revisao/<version name>/ajustes/…` for the small fixes of an approval), and run the one `comando` of `quadros`, a single command that draws every still of the request in one go:
+Pick three to five moments that show the edit best: the hook in the first seconds, each key moment, the call to action. Render one still per moment into `<versao>`, named `NN-<moment>.png` (e.g. `01-abertura.png`), frame = seconds × 30. Ask for every still at once, each `arquivo` being the file relative to `<vídeo>` (`revisao/<version name>/01-abertura.png`; `revisao/<version name>/ajustes/…` for the small fixes of an approval), and run the `comando` of the answer, which draws every still of the request in one go. Add the version's `versao` to the same request when you render it in the same round:
 
 ```bash
 "<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"composicao": "<slug>", "quadros": [{"arquivo": "revisao/<version name>/01-abertura.png", "quadro": <frame>}]}'
 ```
 
-The command prints one JSON line for each still it drew (`evento` `quadro`, with the `arquivo`) and a last line `fim`. When it fails it stops at the still that failed, prints `falha` with that still's `arquivo` and the `erro`, and exits with 1: the stills drawn before it stay. Report that line word for word.
-
 Look at every still: her face free (eyes, mouth, outline), text inside the Área livre, Prints whole, the Kit's colors and fonts, no black border. Fix and render again what fails.
 
 ## Render the version in full
 
-The QC técnico checks every version before she sees its stills, on the whole edit. Render it in full into `<versao>`, in the Kit's Formato (`9x16` unless the Kit says otherwise), with no `--frames` and no speed change. Ask for `versao` and run the `comando` of the answer's `versao`. It renders the version and then records the version's edit fingerprint (the composition and its code, its props, the Kit, the fonts and the assets it draws), which lets the Entrega copy this render when she approves it as it is: run it as it is, and render a version with no other command. The answer it prints last says whether the fingerprint was recorded (`registered`); a refusal there leaves the render as it is and only means the Entrega renders again:
+The QC técnico checks every version before she sees its stills, on the whole edit. Render it in full into `<versao>`, in the Kit's Formato (`9x16` unless the Kit says otherwise), with no `--frames` and no speed change. Ask for `versao` and run the `comando` of the answer. It renders the version and then records the version's edit fingerprint (the composition and its code, its props, the Kit, the fonts and the assets it draws), which lets the Entrega copy this render when she approves it as it is: run it as it is, and render a version with no other command. Its `registro` line says whether the fingerprint was recorded (`registered`); a refusal there leaves the render as it is and only means the Entrega renders again:
 
 ```bash
 "<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"composicao": "<slug>", "versao": "<version name>"}'

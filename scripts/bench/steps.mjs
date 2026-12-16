@@ -142,6 +142,18 @@ export const STEPS = [
     after: (ctx, run, version) => ({ file: version.relative, bytes: fs.statSync(version.file).size }),
   },
   {
+    id: 'entrega-gravado',
+    needs: RENDERED,
+    async prepare(ctx) {
+      const delivery = await ctx.fixtures.gravadoDelivery();
+      const { folder } = await ctx.fixtures.gravado();
+      fs.rmSync(path.join(folder, 'entrega'), { recursive: true, force: true });
+      return { ...delivery, folder };
+    },
+    command: (ctx, { command }) => ({ argv: shellScript([command]) }),
+    after: (ctx, run, { files, folder }) => ({ files: files.length, bytes: files.reduce((total, file) => total + fs.statSync(path.join(folder, ...file.split('/'))).size, 0) }),
+  },
+  {
     id: 'mixar-audio',
     needs: RENDERED,
     async prepare(ctx) {
@@ -164,17 +176,17 @@ export const STEPS = [
     needs: RENDERED,
     async prepare(ctx) {
       await ctx.fixtures.readyNarradoParts();
-      return ctx.fixtures.narradoPartCommands();
+      return ctx.fixtures.narradoPartsCommand();
     },
-    command: (ctx, commands) => ({ argv: shellScript(commands) }),
-    after: (ctx, run, commands) => ({ parts: commands.length }),
+    command: (ctx, { command }) => ({ argv: shellScript([command]) }),
+    after: (ctx, run, { parts }) => ({ parts }),
   },
   {
     id: 'narrado-juntar',
     needs: RENDERED,
     async prepare(ctx) {
       await ctx.fixtures.readyNarradoParts();
-      await ctx.fixtures.shell((await ctx.fixtures.narradoPartCommands()).join('\n'));
+      await ctx.fixtures.shell((await ctx.fixtures.narradoPartsCommand()).command);
       fs.rmSync(await ctx.fixtures.narradoFile(NARRADO_DESTINO), { force: true });
     },
     async command(ctx) {

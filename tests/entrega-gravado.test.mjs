@@ -8,6 +8,7 @@ import {
 } from './support/narrado.mjs';
 import { sha256Of } from '../plugin/estudio/mcp/file-hash.mjs';
 import { askRenderCommands, runAnswered } from './support/comandos.mjs';
+import { batchOf } from './support/render-batch.mjs';
 import { writeFile } from './support/folha.mjs';
 import { installRemotionStandIn, needsShebangScripts } from './support/remotion-stand-in.mjs';
 import { ffmpeg, needsFfmpeg, tools } from './support/tools.mjs';
@@ -69,7 +70,7 @@ const unanimously = { vereditos: { 'qc-tecnico': APPROVED, 'guardiao-da-marca': 
 
 function gravadoComVersao({ decisao = { decisao: 'aprovar' }, realMedia = false, decide = true, record = true } = {}) {
   const dir = estudio();
-  installRemotionStandIn(dir);
+  installRemotionStandIn(dir, { renders: true });
   gravadoAprovado(dir, PROJETO);
   writeEstudioSources(dir);
   writeKitAssets(dir);
@@ -99,17 +100,21 @@ function registrarRender(dir, versao = 'v01', composicao = COMPOSICAO) {
   return run('registrar-render', dir, PROJETO, VIDEO, versao, composicao).out;
 }
 
-const kitFormatEntry = (dir, entrega = true) => askRenderCommands(dir, PROJETO, VIDEO, { composicao: COMPOSICAO, entrega }).entrega[0];
+const askEntrega = (dir, entrega = true) => askRenderCommands(dir, PROJETO, VIDEO, { composicao: COMPOSICAO, entrega });
+const kitFormatEntry = (dir, entrega = true) => askEntrega(dir, entrega).entrega[0];
+const renderedFiles = (answer) => batchOf(answer.comando).videos.map(({ arquivo }) => arquivo);
 
 const isCopy = (entry) => 'copia' in entry;
 
 test('a version she approved as it was is answered as a copy: the Entrega holds the same bytes and carries the version\'s Pacote', withMedia, async () => {
   const { dir, video } = gravadoComVersao({ realMedia: true });
-  const entry = kitFormatEntry(dir);
+  const answer = askEntrega(dir);
+  const [entry] = answer.entrega;
   assert.deepEqual(entry.copia, { de: VERSION_RENDER, versao: 'v01' });
   assert.equal(entry.arquivo, ENTREGA_RENDER);
-  assert.equal(entry.comando.includes('remotion-cli'), false, entry.comando);
-  await runAnswered(entry);
+  assert.deepEqual(batchOf(answer.comando).copias, [{ arquivo: ENTREGA_RENDER, de: path.join(video, ...VERSION_RENDER.split('/')), destino: path.join(video, ...ENTREGA_RENDER.split('/')) }]);
+  assert.equal('videos' in batchOf(answer.comando), false);
+  await runAnswered(answer);
   assert.equal(sha256Of(path.join(video, ...ENTREGA_RENDER.split('/'))), sha256Of(path.join(video, ...VERSION_RENDER.split('/'))));
   const delivered = run('entregar', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe).out;
   assert.equal(delivered.delivered, true, JSON.stringify(delivered));
@@ -124,7 +129,7 @@ test('a version she approved as it was is answered as a copy: the Entrega holds 
 
 test('a copy that differs by one byte from the version is not delivered until it is proved', withMedia, async () => {
   const { dir, video } = gravadoComVersao({ realMedia: true });
-  await runAnswered(kitFormatEntry(dir));
+  await runAnswered(askEntrega(dir));
   const delivered = path.join(video, ...ENTREGA_RENDER.split('/'));
   const bytes = fs.readFileSync(delivered);
   bytes[bytes.indexOf(Buffer.from('Lavf')) + 4] += 1;
@@ -135,17 +140,18 @@ test('a copy that differs by one byte from the version is not delivered until it
 
 test('approving with small changes renders the Entrega again, and says why', needsShebangScripts, () => {
   const { dir } = gravadoComVersao({ decisao: { decisao: 'aprovar-com-ajustes', notas: ['Trocar "vc" por "você" na legenda'] } });
-  const entry = kitFormatEntry(dir);
+  const answer = askEntrega(dir);
+  const [entry] = answer.entrega;
   assert.equal(isCopy(entry), false);
   assert.equal(entry.motivo, 'approved-with-adjustments');
-  assert.match(entry.comando, / render src\/index\.ts minha-empresa-dica-rapida /);
+  assert.deepEqual(renderedFiles(answer), [ENTREGA_RENDER]);
 });
 
 test('a version she has not decided on yet, or sent back for changes, is answered as a render with no reason', needsShebangScripts, () => {
   const pending = gravadoComVersao({ decide: false });
-  assert.deepEqual(Object.keys(kitFormatEntry(pending.dir)), ['formato', 'arquivo', 'comando']);
+  assert.deepEqual(Object.keys(kitFormatEntry(pending.dir)), ['formato', 'arquivo']);
   const sentBack = gravadoComVersao({ decisao: { decisao: 'pedir-mudancas', notas: ['Legenda maior'] } });
-  assert.deepEqual(Object.keys(kitFormatEntry(sentBack.dir)), ['formato', 'arquivo', 'comando']);
+  assert.deepEqual(Object.keys(kitFormatEntry(sentBack.dir)), ['formato', 'arquivo']);
 });
 
 test('a Vídeo with no approved version is answered with the render it always had', needsShebangScripts, () => {
@@ -155,7 +161,7 @@ test('a Vídeo with no approved version is answered with the render it always ha
   writeEstudioSources(dir);
   const root = keepForCleanup(fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio gravado ')));
   assert.equal(run('novo-video', dir, PROJETO, VIDEO, recordingOf(root, { realMedia: false })).out.created, true);
-  assert.deepEqual(Object.keys(kitFormatEntry(dir)), ['formato', 'arquivo', 'comando']);
+  assert.deepEqual(Object.keys(kitFormatEntry(dir)), ['formato', 'arquivo']);
 });
 
 const SECOND_FORMAT_AND_OVERLAY = { entregaveis: { formatos: ['9:16', '16:9'], overlays: true } };
@@ -167,7 +173,7 @@ test('the other Formatos and the overlay are rendered as today beside the copy',
   const answer = askRenderCommands(dir, PROJETO, VIDEO, { composicao: COMPOSICAO, entrega: true });
   assert.equal(answer.entrega[0].motivo, 'edit-changed');
   assert.equal(isCopy(answer.entrega[1]), false);
-  assert.equal(answer.sobreposicao.comando.includes(' render src/index.ts '), true);
+  assert.deepEqual(batchOf(answer.comando).videos.map(({ arquivo, codec }) => [arquivo, codec]), [[ENTREGA_RENDER, 'h264'], [`entrega/${VIDEO} 16x9.mp4`, 'h264'], [`entrega/${VIDEO} sobreposição.mov`, 'prores']]);
 });
 
 test('a Kit change her Vídeo does not follow leaves the copy; the Vídeo following the new Kit renders again', needsShebangScripts, () => {
@@ -257,12 +263,35 @@ test('the fingerprint is kept in the version folder with the render it was taken
   assert.deepEqual(kept.partes, again.fingerprint);
 });
 
-test('the answered version command renders and then records the fingerprint, in one command', needsShebangScripts, () => {
-  const { dir } = gravadoComVersao();
-  const { versao } = askRenderCommands(dir, PROJETO, VIDEO, { composicao: COMPOSICAO, versao: 'v01' });
-  const [render, record] = versao.comando.split(' && ').slice(1);
-  assert.match(render, /remotion-cli\.js" render src\/index\.ts minha-empresa-dica-rapida /);
-  assert.match(record, new RegExp(`estudio\\.mjs" registrar-render "${dir.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" "${PROJETO}" "${VIDEO}" "v01" "${COMPOSICAO}"$`));
+const eventsOf = ({ stdout }) => stdout.trim().split('\n').map((line) => JSON.parse(line));
+
+test('the answered version command renders the version and then records its edit fingerprint, in one command', needsShebangScripts, async () => {
+  const { dir, video } = gravadoComVersao({ record: false });
+  const answer = askRenderCommands(dir, PROJETO, VIDEO, { composicao: COMPOSICAO, versao: 'v01' });
+
+  const events = eventsOf(await runAnswered(answer));
+
+  assert.deepEqual(events.map(({ evento }) => evento), ['lote', 'bundle', 'render', 'registro', 'fim']);
+  const rendered = path.join(video, ...VERSION_RENDER.split('/'));
+  assert.equal(fs.readFileSync(rendered, 'utf8'), `render of ${COMPOSICAO} frames null`);
+  const [recorded] = events.filter(({ evento }) => evento === 'registro');
+  assert.deepEqual([recorded.registered, recorded.versao, recorded.arquivo], [true, 'v01', VERSION_RENDER]);
+  const kept = JSON.parse(fs.readFileSync(path.join(video, 'revisao', 'v01', 'impressao-da-edicao.json'), 'utf8'));
+  assert.equal(kept.render.sha256, sha256Of(rendered));
+});
+
+test('one command copies the version she approved as it was and renders the other Formato and the overlay beside the copy', needsShebangScripts, async () => {
+  const { dir, video } = gravadoComVersao();
+  const answer = askEntrega(dir, { formatos: ['16:9'], sobreposicao: true });
+  assert.equal(isCopy(answer.entrega[0]), true);
+
+  const events = eventsOf(await runAnswered(answer));
+
+  assert.deepEqual(events.map(({ evento }) => evento), ['lote', 'copia', 'bundle', 'render', 'render', 'fim']);
+  const delivered = (name) => path.join(video, 'entrega', name);
+  assert.equal(sha256Of(delivered(`${VIDEO} 9x16.mp4`)), sha256Of(path.join(video, ...VERSION_RENDER.split('/'))));
+  assert.equal(fs.readFileSync(delivered(`${VIDEO} 16x9.mp4`), 'utf8'), `render of ${COMPOSICAO} frames null`);
+  assert.ok(fs.existsSync(delivered(`${VIDEO} sobreposição.mov`)));
 });
 
 for (const [label, args, reason] of [

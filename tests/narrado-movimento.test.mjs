@@ -1,13 +1,13 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile, spawnSync } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cleanup } from './support/narrado.mjs';
+import { drawStill } from './support/comandos.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
 import {
-  ffmpeg, needsRender, pixelsNear, remotionCli, solidImage, tools,
+  ffmpeg, needsRender, pixelsNear, solidImage, tools,
 } from './support/tools.mjs';
 
 export const resourceClasses = ['render'];
@@ -49,12 +49,14 @@ async function still(label, seconds, {
 }) {
   const { dir } = estudio();
   const out = path.join(dir, 'saida', `${label}.png`);
-  await promisify(execFile)(process.execPath, [
-    remotionCli, 'still', 'src/index.ts', composicao, out, '--log=error', `--frame=${Math.round(seconds * FRAME_RATE)}`,
-    `--props=${JSON.stringify({
+  await drawStill(dir, {
+    composicao,
+    quadro: Math.round(seconds * FRAME_RATE),
+    destino: out,
+    props: {
       projeto: PROJETO, video: VIDEO, formato: null, duracao, cenas, legenda, enquadramento,
-    })}`,
-  ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+    },
+  });
   return out;
 }
 
@@ -90,10 +92,9 @@ test('a Kit transition that names a dissolve anywhere, as "corte seco e fusão l
   const { dir, video } = videoComRender({ kit: { ...KIT, movimento: { transicao: 'corte seco e fusão lenta', entradaMs: 1000 } } });
   solidImage(path.join(video, 'ativos', 'verde.png'), GREEN);
   const out = path.join(dir, 'saida', 'fusao-no-meio.png');
-  await promisify(execFile)(process.execPath, [
-    remotionCli, 'still', 'src/index.ts', 'NarradoLongo', out, '--log=error', `--frame=${2.5 * FRAME_RATE}`,
-    `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null, legenda: [] })}`,
-  ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  await drawStill(dir, {
+    composicao: 'NarradoLongo', quadro: 2.5 * FRAME_RATE, destino: out, props: { projeto: PROJETO, video: VIDEO, formato: null, legenda: [] },
+  });
   const corner = { x: 0, y: 0, width: 200, height: 100 };
   assert.equal(pixelsNear(out, FUNDO, { region: corner }), 0, 'the card is not fading in over the photo');
 });

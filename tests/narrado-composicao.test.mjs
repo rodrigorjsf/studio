@@ -1,13 +1,12 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cleanup } from './support/narrado.mjs';
+import { drawStill } from './support/comandos.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
 import {
-  ffmpeg, needsRender, pixelsNear, pngSize, remotionCli, solidImage,
+  ffmpeg, needsRender, pixelsNear, pngSize, solidImage,
 } from './support/tools.mjs';
 
 export const resourceClasses = ['render'];
@@ -27,10 +26,9 @@ const stills = {};
 
 async function still(label, frame, props = {}) {
   const out = path.join(estudio, 'saida', `${label}.png`);
-  await promisify(execFile)(process.execPath, [
-    remotionCli, 'still', 'src/index.ts', 'NarradoLongo', out, '--log=error', `--frame=${frame}`,
-    `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null, ...props })}`,
-  ], { cwd: estudio, maxBuffer: 64 * 1024 * 1024 });
+  await drawStill(estudio, {
+    composicao: 'NarradoLongo', quadro: frame, destino: out, props: { projeto: PROJETO, video: VIDEO, formato: null, ...props },
+  });
   stills[label] = out;
 }
 
@@ -64,10 +62,9 @@ test('a card is drawn with the Kit: its background, its title color and its acce
 
 async function stillIn(dir, label, frame) {
   const out = path.join(dir, 'saida', `${label}.png`);
-  await promisify(execFile)(process.execPath, [
-    remotionCli, 'still', 'src/index.ts', 'NarradoLongo', out, '--log=error', `--frame=${frame}`,
-    `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null, legenda: [] })}`,
-  ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  await drawStill(dir, {
+    composicao: 'NarradoLongo', quadro: frame, destino: out, props: { projeto: PROJETO, video: VIDEO, formato: null, legenda: [] },
+  });
   return out;
 }
 
@@ -127,10 +124,9 @@ test('the captions of the Kit are burned over the shot, in its caption color, an
 
 test('a shot whose file is not there yet stops the render and says which shot', needsRender, async () => {
   const { dir } = videoComRender({ cenas: [{ tipo: 'arquivo', inicio: 0, fim: 6, visual: 'foto sem arquivo', fonte: 'wikimedia-commons', busca: 'x', gatilho: { indice: 0, palavra: 'palavra0' } }] });
-  const rendering = promisify(execFile)(process.execPath, [
-    remotionCli, 'still', 'src/index.ts', 'NarradoLongo', path.join(dir, 'saida', 'falha.png'), '--log=error', '--frame=10',
-    `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null })}`,
-  ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  const rendering = drawStill(dir, {
+    composicao: 'NarradoLongo', quadro: 10, destino: path.join(dir, 'saida', 'falha.png'), props: { projeto: PROJETO, video: VIDEO, formato: null },
+  });
   await assert.rejects(rendering, (error) => /A cena 1 \(arquivo, 0 s\) ainda não tem o ativo/.test(`${error.stdout}${error.stderr}`));
 });
 
@@ -142,9 +138,8 @@ test('a clip shorter than its shot holds its last frame until the shot ends', ne
   fs.mkdirSync(path.join(video, 'gerados'), { recursive: true });
   ffmpeg('-f', 'lavfi', '-i', `color=c=0x${GREEN.slice(1)}:s=1920x1080:r=30:d=1`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(video, 'gerados', 'clipe.mp4'));
   const out = path.join(dir, 'saida', 'depois-do-clipe.png');
-  await promisify(execFile)(process.execPath, [
-    remotionCli, 'still', 'src/index.ts', 'NarradoLongo', out, '--log=error', `--frame=${4 * FRAME_RATE}`,
-    `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null })}`,
-  ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  await drawStill(dir, {
+    composicao: 'NarradoLongo', quadro: 4 * FRAME_RATE, destino: out, props: { projeto: PROJETO, video: VIDEO, formato: null },
+  });
   assert.equal(pixelsNear(out, GREEN, { region: { x: 560, y: 200, width: 800, height: 400 } }), 800 * 400);
 });
