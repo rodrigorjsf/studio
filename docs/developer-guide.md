@@ -207,6 +207,7 @@ The gate's own timings are kept the same way: `node scripts/bench.mjs gate --out
 | [bench-scheduler-before-2026-12-16.json](../bench/bench-scheduler-before-2026-12-16.json), [bench-scheduler-after-2026-12-16.json](../bench/bench-scheduler-after-2026-12-16.json) | `node scripts/test-env.mjs run -- node scripts/bench.mjs run --only prova-gravado,prova-narrado --wait-quiet-seconds 600` with the card, `--repeat 3` on the base commit `b38b9b2` and `--repeat 5` on the branch of ticket #134 on top of it, before its review fixes, which change no step (both `dirty`: the work was not committed when they ran), one run after the other with the computer quiet before every run; the steps of [The scheduler of the Prova](#the-scheduler-of-the-prova) |
 | [bench-speech-before-2026-12-16.json](../bench/bench-speech-before-2026-12-16.json), [bench-speech-after-2026-12-16.json](../bench/bench-speech-after-2026-12-16.json) | `node scripts/test-env.mjs run -- node scripts/bench.mjs run --only transcricao-placa,transcricao-placa-longa,prova-gravado,prova-narrado --repeat 3 --wait-quiet-seconds 600` on the base commit `550042d` and, a few minutes later, on the same tree with ticket #135's `transcrever.py` (both `dirty`: the work was not committed yet); the speech model decoding one window at a time and in batches, see [the batched speech model](#the-batched-speech-model) |
 | [bench-scheduler-floor-before-2026-12-16.json](../bench/bench-scheduler-floor-before-2026-12-16.json), [bench-scheduler-floor-after-2026-12-16.json](../bench/bench-scheduler-floor-after-2026-12-16.json) | the same two steps with `ESTUDIO_PROCESSADORES=8 taskset -c 0-7 node scripts/test-env.mjs run -- node scripts/bench.mjs run --cpu-only --only prova-gravado,prova-narrado --repeat 2 --wait-quiet-seconds 600`, a floor profile emulated on the same computer (the card hidden, the process pinned to the 8 logical processors of 4 cores; the `machine` of the files still says 6 physical cores, which `/proc/cpuinfo` reports) on a scratch copy of the base commit (the `commit` names the scratch repository) and on the branch |
+| [bench-hwdecode-2026-12-16.json](../bench/bench-hwdecode-2026-12-16.json) | the measurement of [Hardware decoding is not adopted](#hardware-decoding-is-not-adopted) at commit `c92a34b`, not a `bench.mjs` run (`compare` does not read it): every run of the picture pass of `qc` and `prova` with the processor and with `-hwaccel cuda` (also `h264_cuvid`, and `d3d11va` on Windows) on the benchmark's renders, on the WSL2 slice, on the same computer's native Windows and on 4 cores and 8 threads, `qc` and `prova` run through the CLI with the same ffmpeg script, the decode alone, and the identity of the measures between modes; the Mac is not measured (issue #212) |
 
 The fixtures are the free voice's narration of the bake-off script (sha256 of the Master `41a8847c5ac854f404dba81abe395e3d3a87c34d311984753d27c1768d6a1771`, of the Narrado narration `fb1f2d32a310c1e3aaf49f2de9b09d646b44f404480470b0164d53156e341fb4`), a 60 s Gravado Master and a Narrado Vídeo of about 16 s in three parts. Seconds, median of 3 runs; RAM is the peak sum of the resident sizes of the step's process tree and VRAM the peak above the card's use before the step, both in MB; `cli-estado` is ten calls and `verificacao-do-computador` five, so their seconds are totals:
 
@@ -475,6 +476,61 @@ Greedy passes it on the card (sequential: word error rates at or below the beam'
 | `prova-narrado` | 4.35 s | 4.16 s (same, within the spread) | 2.20, 2.20 GB |
 
 The CPU time of the long transcription halves (18.97 to 9.04 s) and the RAM does not move. The two steps of the Prova do not gain because their speech model hears a render of 16 to 60 s, a window or two, and finishes beside the measuring passes that take longer. The sweep that fixed 16 as the most windows (an 8-minute recording, one process for each batch size, sequential 19.2 s): 2 windows 9.8 s, 4 8.4 s, 8 7.6 s, 16 7.3 s, 24 6.9 s, and 128, 416, 960, 1,825 and 2,209 MB of VRAM above the sequential decode's; the gain after 8 is the preprocessing, not the decode.
+
+## Hardware decoding is not adopted
+
+Spec #120, ticket #136. The spec's hypothesis was that the fused measurement decode of [the picture pass](#the-picture-pass-of-qc-and-prova) would run faster on the card's video decoder (`cuda` on an NVIDIA card, `videotoolbox` on a Mac), to be adopted only where the benchmark shows a gain on the target profile. It does not: decoding on the processor is faster for every render of the benchmark, on Linux inside WSL2 and on native Windows, in the picture pass alone and in `qc` and `prova` as a whole, and every measurement is the same either way. No code carries a hardware decoder. The Mac's number is not measured; it is issue #212.
+
+**How it was measured.** The picture pass of `plugin/estudio/scripts/lib/medidas.mjs` with `-hwaccel cuda` put before its `-i`, against the pass as it is, on the three files the benchmark's `qc` and `prova` steps read: the Narrado render (16 s, 1920 by 1080, H.264 Main), where the pass is the fused graph that also finds the cuts and the 32 by 32 gray frames; and the Gravado version render and the Master (60 s, 1080 by 1920, H.264), where the pass is the two detectors. The fused graph on the Gravado render is a fourth row, the fused graph on a long render. Nothing in the repository was changed to measure: `estudio.mjs qc` and `prova` take the `<ffmpeg>` to run as an argument, so a script put in its place adds the option to the one call that has a `-filter_complex`, which is the picture pass (the audio pass has none), and the measuring ran the real `measuresOf` and the real CLI through it:
+
+```sh
+#!/bin/bash
+for arg in "$@"; do
+  if [ "$arg" = -filter_complex ]; then set -- "${@:1:3}" -hwaccel cuda "${@:4}"; break; fi
+done
+exec <ffmpeg> "$@"
+```
+
+The modes ran in turn, rotated at every repeat, with `medidas/` and `prova/` removed before each run, with no other program running (the load average was 0.24 and the card at 0% before the first run), and in no row of the tables below do the runs of the two modes overlap. The measures are the same as the processor's in every run: the whole answer of `measuresOf` with the sha256 of the gray frames (WSL2), the black and frozen stretches, the cuts and the gray frames (Windows), and the JSON of `qc` and `prova` with the fields that hold a time left out (in situ). Every run is in [bench-hwdecode-2026-12-16.json](../bench/bench-hwdecode-2026-12-16.json), taken at commit `c92a34b`.
+
+**The picture pass alone**, on the WSL2 slice of the [Baselines](#baselines) (RTX 3060, 6 cores shown as 12 threads, 7.9 GB), `measuresOf` through the script, ffmpeg's wall and CPU time of the picture pass, median of 7 runs:
+
+| Render, pass | Processor | `-hwaccel cuda` | Wall, CPU change |
+|---|---|---|---|
+| Narrado, 16 s, fused | 0.72 s, CPU 3.46 s | 1.23 s, CPU 2.05 s | +71%, -41% |
+| Gravado render, 60 s, detectors | 1.97 s, CPU 11.50 s | 3.51 s, CPU 4.01 s | +78%, -65% |
+| Gravado render, 60 s, fused | 2.67 s, CPU 12.75 s | 3.65 s, CPU 7.56 s | +37%, -41% |
+| Master, 60 s, detectors | 1.87 s, CPU 9.44 s | 3.47 s, CPU 3.96 s | +86%, -58% |
+
+`-c:v h264_cuvid`, which names the card's decoder as the decoder, measured the same as `-hwaccel cuda` (1.20, 3.75, 3.74 and 3.72 s in the rows above).
+
+On the native Windows host of the same computer (8 cores, 16 threads, 15.9 GB, the same card; the `ffmpeg.exe` the Preparação installs, the same graphs run as ffmpeg commands, because the benchmark does not run on native Windows; median of 5 runs), where `d3d11va` is the decoder every Windows graphics card offers:
+
+| Render, pass | Processor | `-hwaccel cuda` | `-hwaccel d3d11va` |
+|---|---|---|---|
+| Narrado, 16 s, fused | 0.56 s, CPU 4.19 s | 0.92 s (+64%), CPU 1.94 s | 1.29 s (+130%), CPU 3.39 s |
+| Gravado render, 60 s, detectors | 1.54 s, CPU 13.77 s | 2.61 s (+69%), CPU 2.02 s | 3.59 s (+133%), CPU 5.22 s |
+| Gravado render, 60 s, fused | 1.95 s, CPU 14.70 s | 2.65 s (+36%), CPU 7.70 s | 3.62 s (+86%), CPU 11.31 s |
+| Master, 60 s, detectors | 1.40 s, CPU 11.22 s | 2.63 s (+88%), CPU 2.09 s | 3.58 s (+156%), CPU 5.03 s |
+
+**`qc` and `prova` as a whole**, the CLI through the script on the WSL2 slice with the card, median of 5 runs, the same verdicts (`passed`, `aprovado`, no inconclusive check) and the same answers either way. In `prova` the processor is shared with the speech model's own work and Vosk, and the hardware decode still lost:
+
+| Command | Processor | `-hwaccel cuda` |
+|---|---|---|
+| `qc` of the Gravado render | 5.39 s | 8.43 s (+56%) |
+| `prova` of the Gravado render | 6.76 s | 10.43 s (+54%) |
+| `qc` of the Narrado render | 1.00 s | 1.55 s (+55%) |
+| `prova` of the Narrado render | 4.15 s | 5.23 s (+26%) |
+
+The processor time that the card saves (41 to 85% of the pass) buys no wall time in any of the four commands.
+
+**Why.** Decoding alone (`-i <Gravado render> -an -f null -`, no filter) of the 60 s render, on the WSL2 slice, takes 1.41 s on the processor (CPU 10.5 s on 12 threads), 3.49 s on the card with the frames handed back to memory, which the detectors, the scene score and the scale need because none of them has a CUDA version (0.7 s of user time and 2.2 s of system time), and 2.60 s with the frames left on the card. The card gets through the 1,800 frames at about 690 a second there, against about 1,270 for the processor, and the copy back costs another 0.9 s. On native Windows the whole pass takes 2.6 s on the card and 1.4 to 1.5 s on the processor. Why the card's decoder stops at that rate was not investigated (**hypothesis:** the one video decoder of the card, and how ffmpeg's `cuda` decoder feeds it).
+
+The floor profile's processors, with the card still visible to ffmpeg (`taskset -c 0-7`, 4 cores and 8 threads, median of 5 runs), keep the result: the fused pass of the Narrado render 0.84 s against 1.22 s, the detectors on the Gravado render 2.12 s against 3.47 s.
+
+**Not measured: the Mac.** The spec asks for the `macos-15` number too. The job runs `node scripts/bench.mjs run --cpu-only` and no step of it times a hardware decoder, its workflow is not on the default branch, and a macOS-only change ships only with a green run of that job ([ADR 0019](adr/0019-hardware-profiles-and-sizes-read-at-run-time.md)), so `videotoolbox` is neither measured nor adopted: a Mac decodes the measurements on the processor, as every computer does. The NVIDIA result does not predict the Mac's (Apple silicon shares its memory, so the copy back that cost 0.9 s may not exist, and the runner's 3 cores decode slower than 12 threads); [#212](https://github.com/rodrigorjsf/studio/issues/212) asks for the measurement and carries the method above.
+
+Reopen the decision if a computer with a card is found where the processor's pass is slower than the card's, if a newer ffmpeg or driver changes the card's rate, or if #212 shows a Mac gains: repeat the measurement with the script above, which `qc` and `prova` take as their `<ffmpeg>`.
 
 ## Reference journey
 

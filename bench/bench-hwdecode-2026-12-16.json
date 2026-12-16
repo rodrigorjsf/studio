@@ -1,0 +1,1068 @@
+{
+  "ticket": "#136",
+  "spec": "#120",
+  "measuredOn": "2026-12-16",
+  "commit": "c92a34b312e8485a2ca72d5a5a16cf3944b9d4bf",
+  "question": "does hardware decoding of the picture pass of qc and prova (ffmpeg -hwaccel cuda in front of -i) gain over the processor on the target profile",
+  "verdict": "not adopted: decoding on the processor is faster on every render and every machine measured, and the measures are identical either way",
+  "renders": {
+    "narrado": {
+      "sha256": "5ebefa396cfc3d28d963280bba92168bfd667007277f5de6757104b9f44f504d",
+      "codec": "h264 Main yuv420p",
+      "size": "1920x1080",
+      "seconds": 16,
+      "picturePass": "fused: detectors, cuts, 32 by 32 gray frames"
+    },
+    "gravado": {
+      "sha256": "26578def3c2aed96c9316533da2be12fc4874d9d1c5f41ddd9f47d74c3dc53e6",
+      "codec": "h264 Main yuv420p",
+      "size": "1080x1920",
+      "seconds": 60,
+      "picturePass": "detectors; also measured with the fused graph"
+    },
+    "master": {
+      "sha256": "41a8847c5ac854f404dba81abe395e3d3a87c34d311984753d27c1768d6a1771",
+      "codec": "h264 High yuv420p",
+      "size": "1080x1920",
+      "seconds": 60,
+      "picturePass": "detectors"
+    }
+  },
+  "wsl2": {
+    "machine": {
+      "os": "linux",
+      "arch": "x64",
+      "kernel": "6.18.58.1-microsoft-standard-WSL2",
+      "wsl": true,
+      "node": "v26.13.1",
+      "cpu": {
+        "model": "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz",
+        "logical": 12,
+        "physical": 6
+      },
+      "ramMb": 7943,
+      "gpu": {
+        "name": "NVIDIA GeForce RTX 3060",
+        "vramMb": 12288,
+        "driver": "621.01"
+      }
+    },
+    "method": "measuresOf of plugin/estudio/scripts/lib/medidas.mjs with an ffmpeg wrapper that puts the hardware option before -i of the picture pass and logs /usr/bin/time; 7 runs of each mode, rotated; medidas/ removed before each run",
+    "modes": {
+      "cpu": "",
+      "cuda": "-hwaccel cuda",
+      "cuvid": "-c:v h264_cuvid"
+    },
+    "picturePass": [
+      {
+        "case": "narrado-fused",
+        "mode": "cpu",
+        "pictureWallSeconds": {
+          "median": 0.72,
+          "runs": [
+            0.74,
+            0.74,
+            0.72,
+            0.71,
+            0.75,
+            0.7,
+            0.72
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 3.46,
+          "runs": [
+            3.46,
+            3.4699999999999998,
+            3.46,
+            3.46,
+            3.56,
+            3.4499999999999997,
+            3.44
+          ]
+        },
+        "pictureRssMb": 153,
+        "measuresOfWallSeconds": 0.96,
+        "sameMeasuresAsProcessor": true
+      },
+      {
+        "case": "narrado-fused",
+        "mode": "cuda",
+        "pictureWallSeconds": {
+          "median": 1.23,
+          "runs": [
+            1.26,
+            1.2,
+            1.21,
+            1.22,
+            1.23,
+            1.24,
+            1.23
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 2.05,
+          "runs": [
+            2.0700000000000003,
+            2.04,
+            2.04,
+            2.05,
+            2.04,
+            2.24,
+            2.06
+          ]
+        },
+        "pictureRssMb": 228,
+        "measuresOfWallSeconds": 1.47,
+        "sameMeasuresAsProcessor": true
+      },
+      {
+        "case": "narrado-fused",
+        "mode": "cuvid",
+        "pictureWallSeconds": {
+          "median": 1.2,
+          "runs": [
+            1.2,
+            1.22,
+            1.23,
+            1.18,
+            1.2,
+            1.25,
+            1.19
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 2.06,
+          "runs": [
+            2.07,
+            2.22,
+            2.03,
+            2.05,
+            2.12,
+            2.06,
+            2.0300000000000002
+          ]
+        },
+        "pictureRssMb": 174,
+        "measuresOfWallSeconds": 1.44,
+        "sameMeasuresAsProcessor": true
+      },
+      {
+        "case": "gravado-detectors",
+        "mode": "cpu",
+        "pictureWallSeconds": {
+          "median": 1.97,
+          "runs": [
+            2.08,
+            1.96,
+            1.93,
+            1.97,
+            2,
+            1.97,
+            1.99
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 11.5,
+          "runs": [
+            11.42,
+            11.5,
+            11.59,
+            11.51,
+            11.52,
+            11.370000000000001,
+            11.399999999999999
+          ]
+        },
+        "pictureRssMb": 148,
+        "measuresOfWallSeconds": 2.65,
+        "sameMeasuresAsProcessor": true
+      },
+      {
+        "case": "gravado-detectors",
+        "mode": "cuda",
+        "pictureWallSeconds": {
+          "median": 3.51,
+          "runs": [
+            3.52,
+            3.47,
+            3.51,
+            3.53,
+            3.46,
+            3.53,
+            3.51
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 4.01,
+          "runs": [
+            4.1,
+            4.01,
+            3.9699999999999998,
+            4.02,
+            4,
+            4.01,
+            3.97
+          ]
+        },
+        "pictureRssMb": 198,
+        "measuresOfWallSeconds": 4.2,
+        "sameMeasuresAsProcessor": true
+      },
+      {
+        "case": "gravado-detectors",
+        "mode": "cuvid",
+        "pictureWallSeconds": {
+          "median": 3.75,
+          "runs": [
+            3.75,
+            3.66,
+            3.77,
+            3.71,
+            3.73,
+            3.76,
+            3.78
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 4.14,
+          "runs": [
+            4.13,
+            4.29,
+            4.15,
+            4.13,
+            4.18,
+            4.140000000000001,
+            4.12
+          ]
+        },
+        "pictureRssMb": 151,
+        "measuresOfWallSeconds": 4.43,
+        "sameMeasuresAsProcessor": true
+      },
+      {
+        "case": "gravado-fused",
+        "mode": "cpu",
+        "pictureWallSeconds": {
+          "median": 2.67,
+          "runs": [
+            2.69,
+            2.73,
+            2.67,
+            2.67,
+            2.69,
+            2.65,
+            2.63
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 12.75,
+          "runs": [
+            12.77,
+            12.83,
+            12.74,
+            12.71,
+            12.75,
+            12.729999999999999,
+            12.879999999999999
+          ]
+        },
+        "pictureRssMb": 152,
+        "measuresOfWallSeconds": 3.38,
+        "sameMeasuresAsProcessor": true
+      },
+      {
+        "case": "gravado-fused",
+        "mode": "cuda",
+        "pictureWallSeconds": {
+          "median": 3.65,
+          "runs": [
+            3.65,
+            3.63,
+            3.69,
+            3.65,
+            3.63,
+            3.62,
+            3.65
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 7.56,
+          "runs": [
+            7.52,
+            7.550000000000001,
+            7.720000000000001,
+            7.57,
+            7.5600000000000005,
+            7.67,
+            7.5600000000000005
+          ]
+        },
+        "pictureRssMb": 222,
+        "measuresOfWallSeconds": 4.34,
+        "sameMeasuresAsProcessor": true
+      },
+      {
+        "case": "gravado-fused",
+        "mode": "cuvid",
+        "pictureWallSeconds": {
+          "median": 3.74,
+          "runs": [
+            3.77,
+            3.77,
+            3.8,
+            3.73,
+            3.73,
+            3.72,
+            3.74
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 7.94,
+          "runs": [
+            7.94,
+            8.03,
+            7.88,
+            7.87,
+            8.04,
+            7.949999999999999,
+            7.9399999999999995
+          ]
+        },
+        "pictureRssMb": 174,
+        "measuresOfWallSeconds": 4.45,
+        "sameMeasuresAsProcessor": true
+      },
+      {
+        "case": "master-detectors",
+        "mode": "cpu",
+        "pictureWallSeconds": {
+          "median": 1.87,
+          "runs": [
+            1.87,
+            1.84,
+            1.82,
+            1.88,
+            1.91,
+            1.82,
+            1.87
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 9.44,
+          "runs": [
+            9.42,
+            9.459999999999999,
+            9.49,
+            9.46,
+            9.440000000000001,
+            9.4,
+            9.41
+          ]
+        },
+        "pictureRssMb": 146,
+        "measuresOfWallSeconds": 2.51,
+        "sameMeasuresAsProcessor": true
+      },
+      {
+        "case": "master-detectors",
+        "mode": "cuda",
+        "pictureWallSeconds": {
+          "median": 3.47,
+          "runs": [
+            3.48,
+            3.45,
+            3.47,
+            3.47,
+            3.51,
+            3.48,
+            3.47
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 3.96,
+          "runs": [
+            3.98,
+            3.9400000000000004,
+            3.95,
+            3.97,
+            3.9800000000000004,
+            3.96,
+            3.95
+          ]
+        },
+        "pictureRssMb": 199,
+        "measuresOfWallSeconds": 4.12,
+        "sameMeasuresAsProcessor": true
+      },
+      {
+        "case": "master-detectors",
+        "mode": "cuvid",
+        "pictureWallSeconds": {
+          "median": 3.72,
+          "runs": [
+            3.7,
+            3.72,
+            3.72,
+            3.7,
+            3.75,
+            3.69,
+            3.75
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 4.15,
+          "runs": [
+            4.109999999999999,
+            4.17,
+            4.15,
+            4.09,
+            4.16,
+            4.15,
+            4.14
+          ]
+        },
+        "pictureRssMb": 151,
+        "measuresOfWallSeconds": 4.36,
+        "sameMeasuresAsProcessor": true
+      }
+    ]
+  },
+  "wsl2FourCoresEightThreads": {
+    "method": "the same, 5 runs, with taskset -c 0-7 (the processors of the floor profile, with the card visible)",
+    "picturePass": [
+      {
+        "case": "narrado-fused",
+        "mode": "cpu",
+        "pictureWallSeconds": {
+          "median": 0.84,
+          "runs": [
+            0.84,
+            0.84,
+            0.79,
+            0.87,
+            0.8
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 2.98,
+          "runs": [
+            2.97,
+            3.02,
+            2.98,
+            2.96,
+            3
+          ]
+        },
+        "pictureRssMb": 125,
+        "measuresOfWallSeconds": 1.08,
+        "sameMeasuresAsProcessor": true
+      },
+      {
+        "case": "narrado-fused",
+        "mode": "cuda",
+        "pictureWallSeconds": {
+          "median": 1.22,
+          "runs": [
+            1.28,
+            1.2,
+            1.22,
+            1.2,
+            1.27
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 1.97,
+          "runs": [
+            2.08,
+            1.95,
+            1.95,
+            1.97,
+            2.05
+          ]
+        },
+        "pictureRssMb": 207,
+        "measuresOfWallSeconds": 1.46,
+        "sameMeasuresAsProcessor": true
+      },
+      {
+        "case": "gravado-detectors",
+        "mode": "cpu",
+        "pictureWallSeconds": {
+          "median": 2.12,
+          "runs": [
+            2.12,
+            2.09,
+            2.05,
+            2.17,
+            2.13
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 9.8,
+          "runs": [
+            9.690000000000001,
+            9.75,
+            9.81,
+            10.229999999999999,
+            9.8
+          ]
+        },
+        "pictureRssMb": 122,
+        "measuresOfWallSeconds": 2.81,
+        "sameMeasuresAsProcessor": true
+      },
+      {
+        "case": "gravado-detectors",
+        "mode": "cuda",
+        "pictureWallSeconds": {
+          "median": 3.47,
+          "runs": [
+            3.48,
+            3.41,
+            3.47,
+            3.43,
+            3.47
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 3.86,
+          "runs": [
+            3.9299999999999997,
+            3.8099999999999996,
+            3.8600000000000003,
+            3.86,
+            3.9000000000000004
+          ]
+        },
+        "pictureRssMb": 184,
+        "measuresOfWallSeconds": 4.15,
+        "sameMeasuresAsProcessor": true
+      }
+    ]
+  },
+  "windowsNative": {
+    "machine": {
+      "cpu": "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz",
+      "cores": 8,
+      "logical": 16,
+      "ramGb": 15.9,
+      "gpu": "NVIDIA GeForce RTX 3060"
+    },
+    "method": "the plugin data folder's ffmpeg.exe on the same renders and the same filter graphs of the picture pass, with Start-Process; wall from the process, CPU from TotalProcessorTime; 5 runs of each mode, rotated",
+    "modes": {
+      "cpu": "",
+      "cuda": "-hwaccel cuda",
+      "d3d11va": "-hwaccel d3d11va"
+    },
+    "picturePass": [
+      {
+        "case": "narrado-fused",
+        "mode": "cpu",
+        "pictureWallSeconds": {
+          "median": 0.56,
+          "runs": [
+            0.562,
+            0.564,
+            0.598,
+            0.562,
+            0.557
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 4.19,
+          "runs": [
+            4.188,
+            4.781,
+            4.359,
+            4.016,
+            4.156
+          ]
+        }
+      },
+      {
+        "case": "narrado-fused",
+        "mode": "cuda",
+        "pictureWallSeconds": {
+          "median": 0.92,
+          "runs": [
+            0.979,
+            0.922,
+            0.926,
+            0.902,
+            0.901
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 1.94,
+          "runs": [
+            1.875,
+            1.938,
+            2.297,
+            2.406,
+            1.891
+          ]
+        }
+      },
+      {
+        "case": "narrado-fused",
+        "mode": "d3d11va",
+        "pictureWallSeconds": {
+          "median": 1.29,
+          "runs": [
+            1.288,
+            1.29,
+            1.291,
+            1.285,
+            1.276
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 3.39,
+          "runs": [
+            3.266,
+            3.391,
+            3.734,
+            3.531,
+            3.328
+          ]
+        }
+      },
+      {
+        "case": "gravado-detectors",
+        "mode": "cpu",
+        "pictureWallSeconds": {
+          "median": 1.55,
+          "runs": [
+            1.55,
+            1.686,
+            1.545,
+            1.536,
+            1.529
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 13.77,
+          "runs": [
+            13.766,
+            13.375,
+            14.438,
+            13.688,
+            13.969
+          ]
+        }
+      },
+      {
+        "case": "gravado-detectors",
+        "mode": "cuda",
+        "pictureWallSeconds": {
+          "median": 2.61,
+          "runs": [
+            2.622,
+            2.608,
+            2.619,
+            2.589,
+            2.567
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 2.02,
+          "runs": [
+            2.203,
+            1.391,
+            2.625,
+            2.016,
+            1.203
+          ]
+        }
+      },
+      {
+        "case": "gravado-detectors",
+        "mode": "d3d11va",
+        "pictureWallSeconds": {
+          "median": 3.59,
+          "runs": [
+            3.59,
+            3.593,
+            3.586,
+            3.562,
+            3.563
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 5.22,
+          "runs": [
+            5.219,
+            5.141,
+            5.25,
+            5.359,
+            5.172
+          ]
+        }
+      },
+      {
+        "case": "gravado-fused",
+        "mode": "cpu",
+        "pictureWallSeconds": {
+          "median": 1.95,
+          "runs": [
+            1.953,
+            2.031,
+            2.124,
+            1.862,
+            1.908
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 14.7,
+          "runs": [
+            14.75,
+            14.422,
+            14.844,
+            14.703,
+            14.219
+          ]
+        }
+      },
+      {
+        "case": "gravado-fused",
+        "mode": "cuda",
+        "pictureWallSeconds": {
+          "median": 2.65,
+          "runs": [
+            2.646,
+            2.66,
+            2.666,
+            2.621,
+            2.59
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 7.7,
+          "runs": [
+            6.234,
+            8.984,
+            7.703,
+            10.5,
+            7.594
+          ]
+        }
+      },
+      {
+        "case": "gravado-fused",
+        "mode": "d3d11va",
+        "pictureWallSeconds": {
+          "median": 3.62,
+          "runs": [
+            3.617,
+            3.631,
+            3.628,
+            3.593,
+            3.583
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 11.31,
+          "runs": [
+            11.328,
+            11.312,
+            11.422,
+            10.391,
+            10.562
+          ]
+        }
+      },
+      {
+        "case": "master-detectors",
+        "mode": "cpu",
+        "pictureWallSeconds": {
+          "median": 1.4,
+          "runs": [
+            1.399,
+            1.442,
+            1.392,
+            1.39,
+            1.398
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 11.22,
+          "runs": [
+            11.219,
+            12.328,
+            11.125,
+            11.156,
+            11.562
+          ]
+        }
+      },
+      {
+        "case": "master-detectors",
+        "mode": "cuda",
+        "pictureWallSeconds": {
+          "median": 2.63,
+          "runs": [
+            2.631,
+            2.674,
+            2.634,
+            2.604,
+            2.652
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 2.09,
+          "runs": [
+            2.328,
+            2.188,
+            2.094,
+            1.688,
+            1.984
+          ]
+        }
+      },
+      {
+        "case": "master-detectors",
+        "mode": "d3d11va",
+        "pictureWallSeconds": {
+          "median": 3.58,
+          "runs": [
+            3.595,
+            3.58,
+            3.606,
+            3.562,
+            3.571
+          ]
+        },
+        "pictureCpuSeconds": {
+          "median": 5.03,
+          "runs": [
+            5.469,
+            4.609,
+            5.031,
+            5.062,
+            4.781
+          ]
+        }
+      }
+    ],
+    "identity": [
+      {
+        "case": "narrado-fused",
+        "distinctMeasureAndGrayHashesAcrossModes": 1
+      },
+      {
+        "case": "gravado-detectors",
+        "distinctMeasureAndGrayHashesAcrossModes": 1
+      },
+      {
+        "case": "gravado-fused",
+        "distinctMeasureAndGrayHashesAcrossModes": 1
+      },
+      {
+        "case": "master-detectors",
+        "distinctMeasureAndGrayHashesAcrossModes": 1
+      }
+    ]
+  },
+  "inSituWsl2": {
+    "method": "estudio.mjs qc and prova on the benchmark renders, the ffmpeg argument a wrapper; 5 runs of each mode, rotated; medidas/ and prova/ removed before each run",
+    "commands": [
+      {
+        "command": "qc-gravado",
+        "mode": "cpu",
+        "wallSeconds": {
+          "median": 5.4,
+          "runs": [
+            5.476,
+            5.335,
+            5.296,
+            5.475,
+            5.395
+          ]
+        },
+        "verdict": true
+      },
+      {
+        "command": "qc-gravado",
+        "mode": "cuda",
+        "wallSeconds": {
+          "median": 8.43,
+          "runs": [
+            8.427,
+            8.428,
+            8.365,
+            8.497,
+            8.549
+          ]
+        },
+        "verdict": true
+      },
+      {
+        "command": "prova-gravado",
+        "mode": "cpu",
+        "wallSeconds": {
+          "median": 6.77,
+          "runs": [
+            7.071,
+            6.78,
+            6.765,
+            6.751,
+            6.643
+          ]
+        },
+        "verdict": "aprovado"
+      },
+      {
+        "command": "prova-gravado",
+        "mode": "cuda",
+        "wallSeconds": {
+          "median": 10.43,
+          "runs": [
+            10.386,
+            10.425,
+            10.535,
+            10.782,
+            10.345
+          ]
+        },
+        "verdict": "aprovado"
+      },
+      {
+        "command": "qc-narrado",
+        "mode": "cpu",
+        "wallSeconds": {
+          "median": 1,
+          "runs": [
+            0.989,
+            1.001,
+            1.075,
+            0.993,
+            1.009
+          ]
+        },
+        "verdict": true
+      },
+      {
+        "command": "qc-narrado",
+        "mode": "cuda",
+        "wallSeconds": {
+          "median": 1.55,
+          "runs": [
+            1.519,
+            1.547,
+            1.588,
+            1.546,
+            1.488
+          ]
+        },
+        "verdict": true
+      },
+      {
+        "command": "prova-narrado",
+        "mode": "cpu",
+        "wallSeconds": {
+          "median": 4.15,
+          "runs": [
+            4.158,
+            4.146,
+            4.112,
+            4.377,
+            3.88
+          ]
+        },
+        "verdict": "aprovado"
+      },
+      {
+        "command": "prova-narrado",
+        "mode": "cuda",
+        "wallSeconds": {
+          "median": 5.23,
+          "runs": [
+            5.244,
+            5.226,
+            5.21,
+            5.232,
+            5.328
+          ]
+        },
+        "verdict": "aprovado"
+      }
+    ],
+    "identity": [
+      {
+        "command": "qc-gravado",
+        "distinctAnswersAcrossBothModes": 1
+      },
+      {
+        "command": "prova-gravado",
+        "distinctAnswersAcrossBothModes": 1
+      },
+      {
+        "command": "qc-narrado",
+        "distinctAnswersAcrossBothModes": 1
+      },
+      {
+        "command": "prova-narrado",
+        "distinctAnswersAcrossBothModes": 1
+      }
+    ]
+  },
+  "decodeOnlyWsl2": {
+    "method": "ffmpeg -i <gravado render> -an -f null -, three runs each (user and sys in seconds)",
+    "processor": [
+      {
+        "wall": 1.45,
+        "user": 10.52,
+        "sys": 0.94
+      },
+      {
+        "wall": 1.37,
+        "user": 10.61,
+        "sys": 0.69
+      },
+      {
+        "wall": 1.41,
+        "user": 10.42,
+        "sys": 0.68
+      }
+    ],
+    "cudaDownloadedToMemory": [
+      {
+        "wall": 3.59,
+        "user": 0.76,
+        "sys": 2.2
+      },
+      {
+        "wall": 3.49,
+        "user": 0.69,
+        "sys": 2.23
+      },
+      {
+        "wall": 3.48,
+        "user": 0.66,
+        "sys": 2.23
+      }
+    ],
+    "cudaFramesLeftOnTheCard": [
+      {
+        "wall": 2.59,
+        "user": 0.35,
+        "sys": 0.7
+      },
+      {
+        "wall": 2.6,
+        "user": 0.33,
+        "sys": 0.75
+      },
+      {
+        "wall": 2.6,
+        "user": 0.28,
+        "sys": 0.71
+      }
+    ]
+  },
+  "macos": {
+    "measured": false,
+    "reason": "no Mac here and macos.yml is not on the default branch; videotoolbox is not measured"
+  }
+}
