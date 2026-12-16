@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { sha256Of } from '../../mcp/file-hash.mjs';
+import { NARRADO_FPS } from './entradas.mjs';
 import { directoriesIn, foldersNamedIn } from './pastas.mjs';
 import { isObject, nowOf, readJson } from './valores.mjs';
 import { runTool } from './programa.mjs';
@@ -12,6 +14,9 @@ const STORE_SEARCH_DEPTH = 2;
 const BLACK_MIN_SECONDS = 0.5;
 const FROZEN_MIN_SECONDS = 2;
 const SILENCE_FLOOR_DB = -50;
+const CUT_SCORE = 0.1;
+export const GRAY_SIDE = 32;
+const GRAY_FRAMES_NAME = 'cinza.gz';
 export const SILENCE_MIN_SECONDS = 3;
 const SPEECH_SAMPLE_RATE = 16000;
 const BUFFER_BYTES = 64 * 1024 * 1024;
@@ -89,14 +94,39 @@ function statisticAfterOverall(log, label) {
   return Number(found[1]);
 }
 
-function pictureOf(ffmpeg, file, media) {
-  const graph = `[0:v:0]blackdetect=d=${BLACK_MIN_SECONDS}:pix_th=0.10,freezedetect=n=-60dB:d=${FROZEN_MIN_SECONDS}[v]`;
-  const run = runTool(ffmpeg, ['-hide_banner', '-nostats', '-i', file, '-an', '-filter_complex', graph, '-map', '[v]', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
+const cutsIn = (log) => [...log.matchAll(/pts_time:(-?[\d.]+)\s+lavfi\.scene_score=([\d.]+)/g)]
+  .map(([, time, score]) => ({ tempo: Number(time), pontuacao: Number(score) }));
+
+const rawGrayFramesOf = (grayFrames) => `${grayFrames}.bruto`;
+
+function keepGrayFrames(grayFrames) {
+  const raw = rawGrayFramesOf(grayFrames);
+  try {
+    fs.writeFileSync(grayFrames, zlib.gzipSync(fs.readFileSync(raw), { level: zlib.constants.Z_BEST_SPEED }));
+    return true;
+  } catch {
+    fs.rmSync(grayFrames, { force: true });
+    return false;
+  } finally {
+    fs.rmSync(raw, { force: true });
+  }
+}
+
+function pictureOf(ffmpeg, file, media, grayFrames) {
+  const detectors = `blackdetect=d=${BLACK_MIN_SECONDS}:pix_th=0.10,freezedetect=n=-60dB:d=${FROZEN_MIN_SECONDS}`;
+  const graph = grayFrames
+    ? `[0:v:0]split=3[detect][cuts][gray];[detect]${detectors}[v];[cuts]select='gt(scene,${CUT_SCORE})',metadata=print:file=-,nullsink;[gray]fps=${NARRADO_FPS},scale=${GRAY_SIDE}:${GRAY_SIDE}:flags=area,format=gray[small]`
+    : `[0:v:0]${detectors}[v]`;
+  const outputs = grayFrames
+    ? ['-map', '[v]', '-f', 'null', '-', '-map', '[small]', '-f', 'rawvideo', rawGrayFramesOf(grayFrames)]
+    : ['-map', '[v]', '-f', 'null', '-'];
+  const run = runTool(ffmpeg, ['-hide_banner', '-nostats', '-y', '-i', file, '-an', '-filter_complex', graph, ...outputs], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
   if (run.status !== 0) return null;
-  return {
+  const picture = {
     pretos: stretches(run.stderr, 'black_start', 'black_end', media.duracao),
     congelados: stretches(run.stderr, 'lavfi.freezedetect.freeze_start', 'lavfi.freezedetect.freeze_end', media.duracao),
   };
+  return grayFrames && keepGrayFrames(grayFrames) ? { ...picture, cortes: cutsIn(run.stdout) } : picture;
 }
 
 function audioOf(ffmpeg, file, media, speechCopy) {
@@ -119,22 +149,29 @@ function audioOf(ffmpeg, file, media, speechCopy) {
   };
 }
 
-function keptMeasures(folder, sha256) {
+function keptMeasures(folder, sha256, changes) {
   const entry = readJson(path.join(folder, ENTRY));
   const valid = isObject(entry) && entry.schemaVersion === SCHEMA_VERSION && entry.sha256 === sha256
     && isObject(entry.media) && isObject(entry.audio) && (entry.picture === null || isObject(entry.picture));
   if (!valid) return null;
   const speechCopy = typeof entry.speechCopy === 'string' ? path.join(folder, entry.speechCopy) : null;
   if (speechCopy && !fs.existsSync(speechCopy)) return null;
+  const grayFrames = typeof entry.grayFrames === 'string' ? path.join(folder, entry.grayFrames) : null;
+  const keptGrayFrames = grayFrames && fs.existsSync(grayFrames) ? grayFrames : null;
+  if (changes && entry.picture && !(Array.isArray(entry.picture.cortes) && keptGrayFrames)) return null;
   return {
-    sha256, media: entry.media, picture: entry.picture, audio: entry.audio, speechCopy,
+    sha256, media: entry.media, picture: entry.picture, audio: entry.audio, speechCopy, grayFrames: keptGrayFrames,
   };
 }
 
 function keep(folder, measures) {
-  const { speechCopy, ...rest } = measures;
+  const { speechCopy, grayFrames, ...rest } = measures;
   const entry = {
-    schemaVersion: SCHEMA_VERSION, ...rest, speechCopy: speechCopy ? path.basename(speechCopy) : null, medidoEm: nowOf().toISOString(),
+    schemaVersion: SCHEMA_VERSION,
+    ...rest,
+    speechCopy: speechCopy ? path.basename(speechCopy) : null,
+    grayFrames: grayFrames ? path.basename(grayFrames) : null,
+    medidoEm: nowOf().toISOString(),
   };
   try {
     fs.mkdirSync(folder, { recursive: true });
@@ -156,31 +193,45 @@ function speechCopyOf(folder, file, media) {
   return path.join(folder, speechCopyNameOf(file));
 }
 
+function grayFramesOf(folder, media, changes) {
+  const file = path.join(folder, GRAY_FRAMES_NAME);
+  fs.rmSync(file, { force: true });
+  if (!changes || !media.hasPicture) return null;
+  try {
+    fs.mkdirSync(folder, { recursive: true });
+  } catch {
+    return null;
+  }
+  return file;
+}
+
 const storeFoldersIn = (videoDir) => foldersNamedIn(videoDir, STORE, STORE_SEARCH_DEPTH)
   .flatMap(directoriesIn)
   .sort();
 
 function measuresCopiedInto(folder, file, measures) {
-  const speechCopy = measures.speechCopy && path.join(folder, speechCopyNameOf(file));
-  if (speechCopy) {
-    try {
-      fs.mkdirSync(folder, { recursive: true });
-      fs.copyFileSync(measures.speechCopy, speechCopy, fs.constants.COPYFILE_FICLONE);
-    } catch {
-      fs.rmSync(speechCopy, { force: true });
-      return null;
-    }
+  const own = {
+    ...measures,
+    speechCopy: measures.speechCopy && path.join(folder, speechCopyNameOf(file)),
+    grayFrames: measures.grayFrames && path.join(folder, GRAY_FRAMES_NAME),
+  };
+  const copies = [[measures.speechCopy, own.speechCopy], [measures.grayFrames, own.grayFrames]].filter(([from]) => from);
+  try {
+    if (copies.length > 0) fs.mkdirSync(folder, { recursive: true });
+    for (const [from, to] of copies) fs.copyFileSync(from, to, fs.constants.COPYFILE_FICLONE);
+  } catch {
+    for (const [, to] of copies) fs.rmSync(to, { force: true });
+    return null;
   }
-  const own = { ...measures, speechCopy };
   keep(folder, own);
   return own;
 }
 
 function measuresKeptElsewhere({
-  videoDir, sha256, folder, file,
+  videoDir, sha256, folder, file, changes,
 }) {
   for (const other of storeFoldersIn(videoDir).filter((candidate) => candidate !== folder)) {
-    const kept = keptMeasures(other, sha256);
+    const kept = keptMeasures(other, sha256, changes);
     const own = kept && measuresCopiedInto(folder, file, kept);
     if (own) return own;
   }
@@ -188,23 +239,29 @@ function measuresKeptElsewhere({
 }
 
 export function measuresOf({
-  ffmpeg, ffprobe, file, videoDir = null,
+  ffmpeg, ffprobe, file, videoDir = null, changes = false,
 }) {
   if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return null;
   const sha256 = sha256Of(file);
   const folder = path.join(path.dirname(file), STORE, path.basename(file));
-  const kept = keptMeasures(folder, sha256) ?? (videoDir && measuresKeptElsewhere({
-    videoDir, sha256, folder, file,
+  const kept = keptMeasures(folder, sha256, changes) ?? (videoDir && measuresKeptElsewhere({
+    videoDir, sha256, folder, file, changes,
   }));
   if (kept) return kept;
   const media = mediaOf(ffprobe, file);
   if (!media) return null;
-  const picture = media.hasPicture ? pictureOf(ffmpeg, file, media) : null;
+  const grayFramesFile = grayFramesOf(folder, media, changes);
+  const picture = media.hasPicture ? pictureOf(ffmpeg, file, media, grayFramesFile) : null;
   const speechCopyFile = speechCopyOf(folder, file, media);
   const audio = audioOf(ffmpeg, file, media, speechCopyFile);
   if (!audio || (media.hasPicture && !picture)) return null;
   const measures = {
-    sha256, media, picture, audio, speechCopy: speechCopyFile && fs.existsSync(speechCopyFile) ? speechCopyFile : null,
+    sha256,
+    media,
+    picture,
+    audio,
+    speechCopy: speechCopyFile && fs.existsSync(speechCopyFile) ? speechCopyFile : null,
+    grayFrames: picture?.cortes ? grayFramesFile : null,
   };
   keep(folder, measures);
   return measures;

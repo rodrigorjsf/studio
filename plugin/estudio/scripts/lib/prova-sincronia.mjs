@@ -1,4 +1,6 @@
+import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { alignmentOps, tokensOf } from './alinhamento.mjs';
 import { NARRADO_FPS, arrivalsOf } from './entradas.mjs';
 import { isNumber } from './gatilho.mjs';
@@ -7,12 +9,11 @@ import { kitOfVideo } from './kit.mjs';
 import {
   ENQUADRAMENTO, PALAVRAS, PLANO, SINCRONIA_DA_PROVA,
 } from './layout.mjs';
-import { roundMs } from './medidas.mjs';
+import { GRAY_SIDE, roundMs } from './medidas.mjs';
 import { inconclusive } from './pacote.mjs';
 import { ONE_FRAME, START_WINDOW_AFTER_WORD } from './plano-narrado.mjs';
 import { speechLanguageOf, transcribeIndependently } from './referencia.mjs';
 import { readJson } from './valores.mjs';
-import { runTool } from './programa.mjs';
 
 const INSTRUMENT = 'vosk';
 const LANGUAGE = 'pt';
@@ -20,10 +21,7 @@ const NEIGHBOUR_SECONDS = 3;
 const MIN_WORD_LETTERS = 3;
 const CLOCK_TOLERANCE_SECONDS = 0.5;
 const CUT_SEARCH_SECONDS = 2;
-const CUT_SCORE = 0.1;
 const SHOWN_PROBLEMS = 3;
-const BUFFER_BYTES = 256 * 1024 * 1024;
-const DISSOLVE_SIDE = 32;
 const DISSOLVE_SCORE = 0.05;
 
 const median = (values) => {
@@ -46,27 +44,20 @@ function insertsOf(dir) {
     .filter(({ inicio, indice }) => isNumber(inicio) && inicio >= 0 && Number.isInteger(indice));
 }
 
-function pictureCuts(ffmpeg, renderFile) {
-  const run = runTool(ffmpeg, [
-    '-hide_banner', '-nostats', '-i', renderFile, '-an', '-vf', `select='gt(scene,${CUT_SCORE})',metadata=print:file=-`, '-f', 'null', '-',
-  ], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
-  if (run.status !== 0) return null;
-  return [...run.stdout.matchAll(/pts_time:(-?[\d.]+)\s+lavfi\.scene_score=([\d.]+)/g)]
-    .map(([, time, score]) => ({ tempo: Number(time), pontuacao: Number(score) }));
-}
-
-function grayFrames(ffmpeg, renderFile) {
-  const run = runTool(ffmpeg, [
-    '-v', 'error', '-i', renderFile, '-an', '-vf', `fps=${NARRADO_FPS},scale=${DISSOLVE_SIDE}:${DISSOLVE_SIDE}:flags=area,format=gray`, '-f', 'rawvideo', '-',
-  ], { maxBuffer: BUFFER_BYTES });
-  return run.status === 0 ? run.stdout : null;
+function grayFramesIn(file) {
+  if (!file) return null;
+  try {
+    return zlib.gunzipSync(fs.readFileSync(file));
+  } catch {
+    return null;
+  }
 }
 
 const ARRIVAL_SHARE = 0.15;
 const GRAIN_FACTOR = 2;
 
 const frameChange = (frames, from, to) => {
-  const area = DISSOLVE_SIDE * DISSOLVE_SIDE;
+  const area = GRAY_SIDE * GRAY_SIDE;
   let total = 0;
   for (let pixel = 0; pixel < area; pixel += 1) total += Math.abs(frames[from * area + pixel] - frames[to * area + pixel]);
   return total / (area * 255);
@@ -90,7 +81,7 @@ function arrivalStart(frames, peak, pontuacao, span, count) {
 // Where a gradual arrival of `span` frames starts: the frames whose picture differs most from the
 // one `span` frames later, each moved to the arrival's first changed frame.
 export function gradualStarts(frames, span) {
-  const count = Math.floor(frames.length / (DISSOLVE_SIDE * DISSOLVE_SIDE));
+  const count = Math.floor(frames.length / (GRAY_SIDE * GRAY_SIDE));
   const change = Array.from({ length: Math.max(0, count - span) }, (_, frame) => frameChange(frames, frame, frame + span));
   return change
     .map((pontuacao, frame) => ({ frame, pontuacao }))
@@ -101,13 +92,13 @@ export function gradualStarts(frames, span) {
 
 // The changes of picture, measured for each kind of arrival the inserts use: a hard cut by the
 // scene score, a gradual arrival by the change over its own length.
-function changesBySpan(ffmpeg, renderFile, inserts) {
+function changesBySpan(measures, inserts) {
   const spans = [...new Set(inserts.map(({ quadros }) => quadros))];
-  const frames = spans.some((span) => span > 0) ? grayFrames(ffmpeg, renderFile) : null;
+  const frames = spans.some((span) => span > 0) ? grayFramesIn(measures?.grayFrames) : null;
   if (spans.some((span) => span > 0) && !frames) return null;
   const changes = new Map();
   for (const span of spans) {
-    const found = span > 0 ? gradualStarts(frames, span) : pictureCuts(ffmpeg, renderFile);
+    const found = span > 0 ? gradualStarts(frames, span) : measures?.picture?.cortes;
     if (!found) return null;
     changes.set(span, found);
   }
@@ -228,7 +219,7 @@ export function secondListener({
 }
 
 export function syncEntry({
-  tools, dir, renderFile, hearSecond,
+  dir, measures, hearSecond,
 }) {
   const inserts = insertsOf(dir);
   if (inserts.length === 0) return inconclusive('sync', 'the Plano has no insert on a word of the Narração (a scene with a gatilho) to hold against the render');
@@ -239,7 +230,7 @@ export function syncEntry({
   const offsets = clockOffsets(palavras, heard.words);
   if (!offsets) return inconclusive('sync', 'the transcripts are too long to compare word by word');
   const insertsAfterStart = inserts.filter(({ inicio }) => inicio > 0);
-  const changes = changesBySpan(tools.ffmpeg, renderFile, insertsAfterStart);
+  const changes = changesBySpan(measures, insertsAfterStart);
   if (!changes) return inconclusive('sync', 'ffmpeg could not look for the changes of picture of the render');
   const appearances = cutsAssigned(insertsAfterStart, changes);
   const insercoes = inserts.map((insert) => judgeInsert(insert, {

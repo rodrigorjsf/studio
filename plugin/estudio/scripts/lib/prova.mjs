@@ -57,7 +57,7 @@ async function runChecks({
   const speech = speechEntry({
     python: tools.python, modelos, tipo, dir, renderFile, pacoteFolder, hearSecond,
   });
-  const sync = tipo === 'narrado' ? [hearSecond ? syncEntry({ tools, dir, renderFile, hearSecond }) : inconclusive('sync', MEASURING_TOOLS_MISSING)] : [];
+  const sync = tipo === 'narrado' ? [hearSecond ? syncEntry({ dir, measures, hearSecond }) : inconclusive('sync', MEASURING_TOOLS_MISSING)] : [];
   return { checks: [...entries, frames, speech, ...sync], audio, folhaDeContato: frames.folhaDeContato ?? null };
 }
 
@@ -76,7 +76,7 @@ export async function prova(folder, projetoNome, videoNome, renderPath, ffmpeg, 
     python: works(python, '--version') ? python : null,
   };
   const measures = tools.ffmpeg && tools.ffprobe ? measuresOf({
-    ffmpeg: tools.ffmpeg, ffprobe: tools.ffprobe, file: located.file, videoDir: dir,
+    ffmpeg: tools.ffmpeg, ffprobe: tools.ffprobe, file: located.file, videoDir: dir, changes: tipo === 'narrado',
   }) : null;
   const media = measures ? pictureMedia(measures.media) : (tools.ffprobe ? probe(tools.ffprobe, located.file) : null);
   if (tools.ffprobe && !media) return refuse('probe-failed', { render: located.file });
