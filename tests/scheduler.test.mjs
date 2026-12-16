@@ -8,12 +8,11 @@ import {
 import {
   intervalsOf, mostAtOnce, namedIn, overlap, timedStepCommand,
 } from './support/step-log.mjs';
+import { FLOOR, TARGET } from './support/profiles.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 
 const STEP_MS = 400;
 
-const TARGET = { ESTUDIO_PROCESSADORES: '16', ESTUDIO_FREE_RAM_MB: '12000', ESTUDIO_FREE_VRAM_MB: '8000' };
-const FLOOR = { ESTUDIO_PROCESSADORES: '8', ESTUDIO_FREE_RAM_MB: '3500', ESTUDIO_FREE_VRAM_MB: 'none' };
 
 function standInProgram(log, name, holdMs = STEP_MS) {
   return () => new Promise((resolve, reject) => {

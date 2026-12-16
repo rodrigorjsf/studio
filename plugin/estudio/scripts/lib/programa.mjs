@@ -71,19 +71,9 @@ export function works(program, flag) {
   return false;
 }
 
-export function outputOf(program, args, { env, timeoutMs } = {}) {
-  return new Promise((resolve) => {
-    const child = spawn(program, args, {
-      env, stdio: ['ignore', 'pipe', 'ignore'], timeout: timeoutMs, killSignal: 'SIGKILL', windowsHide: true,
-    });
-    const chunks = [];
-    child.stdout.on('data', (chunk) => chunks.push(chunk));
-    child.once('error', (error) => {
-      if (SPAWN_ERRORS_OF_A_BROKEN_TOOL.has(error.code)) forgetComputerCheck(program);
-      resolve({ code: null, stdout: Buffer.concat(chunks) });
-    });
-    child.once('close', (code) => resolve({ code, stdout: Buffer.concat(chunks) }));
-  });
+export async function outputOf(program, args, { env, timeoutMs } = {}) {
+  const { status, stdout } = await runToolAsync(program, args, { env, timeout: timeoutMs });
+  return { code: status, stdout };
 }
 
 export const scaledTimeLimitMs = ({ baseMs, msPerSecond, maxMs }, seconds) => Math.min(maxMs, baseMs + Math.ceil(seconds) * msPerSecond);

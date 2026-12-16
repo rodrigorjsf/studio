@@ -10,6 +10,7 @@ import {
 import {
   intervalsOf, mostAtOnce, namedIn, overlap, timedStepProgram, timedStepScript,
 } from './support/step-log.mjs';
+import { FLOOR, TARGET } from './support/profiles.mjs';
 import { ffmpeg, needsFfmpeg, tools } from './support/tools.mjs';
 
 const SECONDS = 12;
@@ -23,8 +24,6 @@ const FFMPEG_HOLD_MS = 150;
 const SPEECH_HOLD_MS = 2000;
 const VOSK_HOLD_MS = 300;
 
-const TARGET = { ESTUDIO_PROCESSADORES: '16', ESTUDIO_FREE_RAM_MB: '12000', ESTUDIO_FREE_VRAM_MB: '8000' };
-const FLOOR = { ESTUDIO_PROCESSADORES: '8', ESTUDIO_FREE_RAM_MB: '3500', ESTUDIO_FREE_VRAM_MB: 'none' };
 
 let root;
 let dir;
@@ -52,7 +51,7 @@ function script(file, body) {
   return file;
 }
 
-function standInProgram(name, holdMs, words) {
+function standInCommandLine(name, holdMs, words) {
   const copyWords = path.join(root, 'copy-words.sh');
   return `exec "${process.execPath}" "${timedStepProgram}" "${log}" ${name} ${holdMs} -- /bin/sh "${copyWords}" "$3" "${root}/heard/${words}-$stem.json"`;
 }
@@ -76,9 +75,9 @@ case "$1" in
   --version) echo "Python 3.12" ;;
   *transcrever-vosk.py)
     if [ -f "${root}/vosk-missing" ]; then echo "vosk is not installed" >&2; exit 3; fi
-    ${standInProgram('vosk', VOSK_HOLD_MS, 'vosk')} ;;
+    ${standInCommandLine('vosk', VOSK_HOLD_MS, 'vosk')} ;;
   *transcrever.py)
-    ${standInProgram('speech', SPEECH_HOLD_MS, 'whisper')} ;;
+    ${standInCommandLine('speech', SPEECH_HOLD_MS, 'whisper')} ;;
 esac
 `);
   ffmpegStandIn = script(path.join(root, 'ffmpeg'), timedStepScript({

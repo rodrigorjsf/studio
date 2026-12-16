@@ -15,7 +15,10 @@ const SPEECH_MODEL_VRAM_MB = 2400;
 const AT_A_TIME_ON_THE_CARD = 1;
 const AT_A_TIME_ON_THE_DISK = 1;
 
-export const STEP_RAM_MB = { ffmpeg: 200, vosk: 250, speechModel: 2400 };
+const SPEECH_MODEL_RAM_MB = 2400;
+
+export const FFMPEG_STEP = { resource: HEAVY_CPU, ramMb: 200 };
+export const VOSK_STEP = { resource: HEAVY_CPU, ramMb: 250, priority: URGENT };
 
 export function profileOf(environment = process.env, host = realHost) {
   return {
@@ -32,6 +35,7 @@ export function createScheduler({ processors, freeRamMb, freeVramMb }) {
     [DISK]: AT_A_TIME_ON_THE_DISK,
   };
   const ramBudgetMb = freeRamMb - HEADROOM_MB;
+  const speechResource = freeVramMb !== null && freeVramMb >= SPEECH_MODEL_VRAM_MB ? CARD : HEAVY_CPU;
   const running = new Set();
   const waiting = [];
 
@@ -62,7 +66,8 @@ export function createScheduler({ processors, freeRamMb, freeVramMb }) {
   return {
     capacity,
     ramBudgetMb,
-    speechResource: freeVramMb !== null && freeVramMb >= SPEECH_MODEL_VRAM_MB ? CARD : HEAVY_CPU,
+    speechResource,
+    speechStep: { resource: speechResource, ramMb: SPEECH_MODEL_RAM_MB, priority: URGENT },
     run({ resource, ramMb = 0, priority = 0 }, work) {
       if (!RESOURCES.includes(resource)) throw new Error(`unknown resource "${resource}"`);
       return new Promise((resolve, reject) => {

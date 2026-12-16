@@ -30,7 +30,7 @@ const EDICAO_FPS = 30;
 const CANVASES = ['1080x1920', '1920x1080', '1080x1080'];
 const LOUDNESS_TOLERANCE_LU = 1.5;
 
-export const pictureMedia = (media) => (media?.hasPicture ? media : null);
+const pictureMedia = (media) => (media?.hasPicture ? media : null);
 
 export const probe = (ffprobe, file) => pictureMedia(mediaOf(ffprobe, file));
 

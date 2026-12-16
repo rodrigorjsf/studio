@@ -32,7 +32,7 @@ async function referenceMeasures({
   return measures?.audio ?? null;
 }
 
-function audioChecks({
+function audioEntriesOf({
   tools, tipo, measures, reference, media,
 }) {
   if (!tools.ffmpeg || !tools.ffprobe) return { entries: AUDIO_CHECKS.map((check) => inconclusive(check, MEASURING_TOOLS_MISSING)), audio: null };
@@ -41,13 +41,13 @@ function audioChecks({
   return { entries: audioEntries(audio, reference, media.duracao, (WORDING[tipo] ?? WORDING.gravado).source), audio };
 }
 
-async function audioChecksOf({
+async function measuredAudioChecks({
   scheduler, tools, tipo, dir, record, measuring, media,
 }) {
   const reference = tools.ffmpeg && tools.ffprobe ? referenceMeasures({
     scheduler, tools, dir, record, tipo,
   }) : null;
-  return audioChecks({
+  return audioEntriesOf({
     tools, tipo, measures: await measuring, reference: await reference, media,
   });
 }
@@ -66,7 +66,7 @@ async function runChecks({
     scheduler, tools, modelos, dir, media, measuring, pacoteFolder,
   }) : null;
   const [{ entries, audio }, frames, speech, ...sync] = await Promise.all([
-    audioChecksOf({
+    measuredAudioChecks({
       scheduler, tools, tipo, dir, record, measuring, media,
     }),
     measurable ? frameEntry({

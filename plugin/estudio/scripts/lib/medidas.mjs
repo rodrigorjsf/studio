@@ -6,7 +6,7 @@ import { NARRADO_FPS } from './entradas.mjs';
 import { directoriesIn, foldersNamedIn } from './pastas.mjs';
 import { isObject, nowOf, readJson } from './valores.mjs';
 import { runTool, runToolAsync } from './programa.mjs';
-import { HEAVY_CPU, STEP_RAM_MB } from './scheduler.mjs';
+import { FFMPEG_STEP } from './scheduler.mjs';
 
 const SCHEMA_VERSION = 1;
 const STORE = 'medidas';
@@ -299,7 +299,7 @@ export function measuresOf({
 }
 
 const scheduledMeasuredBy = (scheduler, ffmpeg, job) => (job.args
-  ? scheduler.run({ resource: HEAVY_CPU, ramMb: STEP_RAM_MB.ffmpeg }, () => runToolAsync(ffmpeg, job.args, MEASURING_OPTIONS)).then(job.read)
+  ? scheduler.run(FFMPEG_STEP, () => runToolAsync(ffmpeg, job.args, MEASURING_OPTIONS)).then(job.read)
   : Promise.resolve(job.read()));
 
 export async function scheduledMeasuresOf({

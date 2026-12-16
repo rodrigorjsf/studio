@@ -8,7 +8,7 @@ import { inconclusive, insideVideo } from './pacote.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
 import { roundMs } from './medidas.mjs';
 import { outputOf, runToolAsync } from './programa.mjs';
-import { DISK, HEAVY_CPU, STEP_RAM_MB } from './scheduler.mjs';
+import { DISK, FFMPEG_STEP } from './scheduler.mjs';
 import { readJson } from './valores.mjs';
 
 const VIEWING_LONG_SIDE = 960;
@@ -55,7 +55,7 @@ async function extractFrame({
 }) {
   const { width, height } = viewingSize(media);
   const graph = `[0:v:0]scale=${width}:${height},split[viewing][probe];[probe]scale=${SAMPLE_SIDE}:${SAMPLE_SIDE},format=gray[sample]`;
-  const extracted = await scheduler.run({ resource: HEAVY_CPU, ramMb: STEP_RAM_MB.ffmpeg }, () => outputOf(ffmpeg, [
+  const extracted = await scheduler.run(FFMPEG_STEP, () => outputOf(ffmpeg, [
     '-v', 'error', '-y', '-ss', String(tempo), '-i', renderFile, '-an', '-filter_complex', graph,
     '-map', '[viewing]', '-frames:v', '1', file,
     '-map', '[sample]', '-frames:v', '1', '-f', 'rawvideo', '-',
@@ -166,7 +166,7 @@ async function lookOf(scheduler, ffmpeg, file, size, {
   const picture = tom ? `${mixerOf(pictureMatrix(tom))},` : '';
   const graph = `format=rgb24,${picture}${framingGraph(size, framing, background)},format=rgb24`;
   const { width, height } = size;
-  const run = await scheduler.run({ resource: HEAVY_CPU, ramMb: STEP_RAM_MB.ffmpeg }, () => runToolAsync(
+  const run = await scheduler.run(FFMPEG_STEP, () => runToolAsync(
     ffmpeg,
     ['-v', 'error', '-i', file, '-vf', graph, '-frames:v', '1', '-f', 'rawvideo', '-'],
     { maxBuffer: BUFFER_BYTES },

@@ -6,9 +6,7 @@ import { kitOfVideo } from './kit.mjs';
 import { measure } from './qc.mjs';
 import { readJson } from './valores.mjs';
 import { runTool, runToolAsync } from './programa.mjs';
-import {
-  HEAVY_CPU, STEP_RAM_MB, URGENT,
-} from './scheduler.mjs';
+import { VOSK_STEP } from './scheduler.mjs';
 
 const SCRIPTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TRANSCRIBER = path.join(SCRIPTS, 'transcrever.py');
@@ -85,16 +83,16 @@ function transcriberArguments(transcriber, { files, modelos, idioma }) {
   ];
 }
 
-function transcriptionOf(r, files) {
-  if (r.status === EXIT_MODEL_NOT_PREPARED) return { reason: 'speech-model-missing', message: tail(r.stderr) };
-  if (r.error || r.status !== 0) return { reason: 'transcription-failed', message: tail(r.error?.message ?? r.stderr) };
+function transcriptionOf(run, files) {
+  if (run.status === EXIT_MODEL_NOT_PREPARED) return { reason: 'speech-model-missing', message: tail(run.stderr) };
+  if (run.error || run.status !== 0) return { reason: 'transcription-failed', message: tail(run.error?.message ?? run.stderr) };
   const heard = [];
   for (const { video, folder } of files) {
     const { words, problem } = heardWordsIn(folder);
     if (problem) return { reason: 'transcription-failed', message: `${WORDS_FILE} of ${path.basename(video)} ${problem}` };
     heard.push(words);
   }
-  return { heard, ...deviceOf(r.stdout) };
+  return { heard, ...deviceOf(run.stdout) };
 }
 
 function transcribeFilesWith(transcriber, options) {
@@ -119,9 +117,9 @@ export const transcribeEach = (options) => transcribeFilesWith(TRANSCRIBER, opti
 
 export const transcribeIndependently = (options) => transcribeWith(INDEPENDENT_TRANSCRIBER, options);
 
-export const transcribeScheduled = (options) => transcribeScheduledWith(TRANSCRIBER, { resource: options.scheduler.speechResource, ramMb: STEP_RAM_MB.speechModel, priority: URGENT }, options);
+export const transcribeScheduled = (options) => transcribeScheduledWith(TRANSCRIBER, options.scheduler.speechStep, options);
 
-export const transcribeIndependentlyScheduled = (options) => transcribeScheduledWith(INDEPENDENT_TRANSCRIBER, { resource: HEAVY_CPU, ramMb: STEP_RAM_MB.vosk, priority: URGENT }, options);
+export const transcribeIndependentlyScheduled = (options) => transcribeScheduledWith(INDEPENDENT_TRANSCRIBER, VOSK_STEP, options);
 
 export function sampleFrames({ python, ffmpeg, ffprobe, video, folder }) {
   const r = runTool(python, [
