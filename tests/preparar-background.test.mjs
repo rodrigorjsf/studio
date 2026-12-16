@@ -20,6 +20,7 @@ function between(text, start, end) {
 
 const onSim = () => between(estudio, '- **On "sim"**', '- **On "agora não"**');
 const checkingOnIt = () => between(estudio, '#### Checking on the installer', '\n### ');
+const stillRunning = () => between(estudio, '3. No such line: the installer is still running', '\nNever start a second installer');
 
 test('on her yes the Diretor starts the installer once, in the background, with the tudo step on both systems', () => {
   assert.match(onSim(), /run_in_background/);
@@ -31,7 +32,7 @@ test('on her yes the Diretor starts the installer once, in the background, with 
 
 test('the installer ends its output with a line that carries its exit code, so a check can tell a running installer from a finished one', () => {
   assert.match(onSim(), /echo "installer-exit=\$\?"/);
-  assert.match(checkingOnIt(), /\^installer-exit=/);
+  assert.match(checkingOnIt(), /A line that starts with `installer-exit=`/);
 });
 
 test('the Diretor goes on to the Estúdio, the Perfil and the Projeto without waiting for the installer', () => {
@@ -39,12 +40,30 @@ test('the Diretor goes on to the Estúdio, the Perfil and the Projeto without wa
   assert.match(onSim(), /\(#then-read-the-estúdio\)/);
 });
 
-test('the Diretor checks on the installer right before a step that needs a tool, waits there while it runs and reports a failure with the installer\'s own message', () => {
+test('the Diretor checks on the installer right before a step that needs a tool and reports a failure with the installer\'s own message', () => {
   assert.match(checkingOnIt(), /right before a step that needs a tool/);
-  assert.match(checkingOnIt(), /until grep -q/);
   assert.match(checkingOnIt(), /Não consegui baixar/);
   assert.match(checkingOnIt(), /if-a-preparação-download-is-blocked/);
   assert.match(checkingOnIt(), /Never start a second installer/);
+});
+
+test('a check that finds the installer still running writes her one sentence about what she waits for and ends the turn, with no command that waits', () => {
+  assert.match(stillRunning(), /one short pt-BR sentence/);
+  assert.match(stillRunning(), /what she waits for/);
+  assert.match(stillRunning(), /end your turn on that sentence/i);
+  assert.match(stillRunning(), /no tool call after it/i);
+  assert.match(stillRunning(), /wakes you/);
+  assert.doesNotMatch(stillRunning(), /until grep/);
+  assert.doesNotMatch(checkingOnIt(), /until grep -q "\^installer-exit="/);
+});
+
+test('the notice that the background command ended is the check of a Diretor that ended its turn to wait for it, and no check otherwise', () => {
+  assert.match(onSim(), /ended your turn to wait/);
+  assert.match(stillRunning(), /that notice is your check/);
+});
+
+test('if she writes while the Diretor waits for the installer, it answers her and ends the turn on a sentence again when the step still needs the installer', () => {
+  assert.match(stillRunning(), /If she writes first, answer her/);
 });
 
 test('reading the Estúdio on a computer with no Node of its own waits only for the Node line of the installer', () => {
@@ -78,14 +97,28 @@ function lineMatches({ extended, pattern }, line) {
 }
 
 test('the waits match the lines the installer prints when its Node is ready and when it ended, and not the line that says it is downloading', () => {
-  const [nodeWait, endWait] = waitPatternsOf(checkingOnIt());
-  assert.ok(nodeWait && endWait, 'the checking section holds two waits');
+  const waits = waitPatternsOf(checkingOnIt());
+  assert.equal(waits.length, 1, 'the only wait that is a command is the one for the Node');
+  const [nodeWait] = waits;
   for (const line of ['Node: pronto.', 'Node: já estava pronto.', 'installer-exit=0', 'installer-exit=1']) {
     assert.ok(lineMatches(nodeWait, line), `the Node wait ends on "${line}"`);
   }
   assert.ok(!lineMatches(nodeWait, 'Node (o programa que monta as animações): baixando cerca de 50 MB…'));
   assert.ok(!lineMatches(nodeWait, 'ffmpeg: pronto.'));
-  assert.ok(lineMatches(endWait, 'installer-exit=1'));
-  assert.ok(!lineMatches(endWait, 'Computador preparado para editar vídeos.'));
-  assert.ok(!lineMatches(endWait, 'Node: pronto.'));
+  assert.ok(!lineMatches(nodeWait, 'Computador preparado para editar vídeos.'));
+});
+
+test('every skill step that waits for the installer says to end the turn on a sentence when it still runs', () => {
+  const novoVideo = skillText('novo-video');
+  const novoProjeto = skillText('novo-projeto');
+  const places = [
+    between(novoVideo, '## 1. Where things stand', '## Narrado Projeto'),
+    between(novoVideo, '## 3. The ingest, while she answers', 'Give it, in its prompt'),
+    between(novoProjeto, 'The step needs the programs from the computer check', '**1. Measure each link.**'),
+    between(novoProjeto, '**The free voice.**', '**2. Write the excerpt.**'),
+  ];
+  for (const place of places) {
+    assert.match(place, /end your turn on one sentence/);
+    assert.doesNotMatch(place, /wait there while it runs/);
+  }
 });
