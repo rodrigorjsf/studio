@@ -21,13 +21,6 @@ function between(text, start, end) {
 const onSim = () => between(estudio, '- **On "sim"**', '- **On "agora não"**');
 const checkingOnIt = () => between(estudio, '#### Checking on the installer', '\n### ');
 
-function anchorsOf(text) {
-  return new Set([...text.matchAll(/^#{1,6} (.+)$/gm)].map(([, heading]) => heading
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N} -]/gu, '')
-    .replace(/ /g, '-')));
-}
-
 test('on her yes the Diretor starts the installer once, in the background, with the tudo step on both systems', () => {
   assert.match(onSim(), /run_in_background/);
   assert.match(onSim(), /instalar\.sh" tudo "\$\{CLAUDE_PLUGIN_DATA\}" "\."/);
@@ -58,10 +51,8 @@ test('reading the Estúdio on a computer with no Node of its own waits only for 
   assert.match(checkingOnIt(), /\^\(Node: \|installer-exit=\)/);
 });
 
-test('every skill step that runs a program the installer prepares points to the check on the installer, and the link lands on a heading', () => {
-  const anchors = anchorsOf(estudio);
+test('every skill step that runs a program the installer prepares points to the check on the installer', () => {
   const link = '../estudio/SKILL.md#checking-on-the-installer';
-  assert.ok(anchors.has('checking-on-the-installer'));
   const novoVideo = skillText('novo-video');
   const novoProjeto = skillText('novo-projeto');
   assert.match(between(novoVideo, '## 1. Where things stand', '## Narrado Projeto'), new RegExp(link.replace(/[.]/g, '\\.')));

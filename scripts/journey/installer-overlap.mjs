@@ -1,9 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { studioCommandPattern } from './commands.mjs';
-import { readConversation } from './transcripts.mjs';
+import { MAIN_THREAD, readConversation, textOf, walk } from './transcripts.mjs';
 
-const MAIN_THREAD = 'main';
 const INSTALLER_START = /instalar\.(sh|ps1)"?\s+(-Step\s+)?tudo(\s|"|;|$)/;
 const EXIT_LINE = /installer-exit=(\d+)/;
 const CHECK_MARKER = 'installer-exit=';
@@ -22,13 +21,6 @@ const CONVERSATION_STEPS = [
 const startsInstaller = (call) => call.name === 'Bash' && call.input?.run_in_background === true && INSTALLER_START.test(commandOf(call));
 const checksInstaller = (call) => call.name === 'Bash' && commandOf(call).includes(CHECK_MARKER) && !INSTALLER_START.test(commandOf(call));
 const isIngest = runsStudioCommand('ingerir');
-
-const walk = (folder) => fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
-  const full = path.join(folder, entry.name);
-  return entry.isDirectory() ? walk(full) : [full];
-});
-
-const textOf = (content) => (typeof content === 'string' ? content : content.map((block) => block.text ?? '').join('\n'));
 
 function exitLinesOf(evidenceFolder) {
   const lines = [];

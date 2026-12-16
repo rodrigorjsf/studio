@@ -3,7 +3,7 @@ import path from 'node:path';
 
 const TURN_STARTED = /^turn (\d+): (\S+) started$/;
 const TURN_ENDED = /^turn (\d+): (\S+) exit \d+$/;
-const MAIN_THREAD = 'main';
+export const MAIN_THREAD = 'main';
 const NOTICE_TOOL_USE_ID = /<tool-use-id>([^<]+)<\/tool-use-id>/;
 
 export function readTurns(evidenceFolder) {
@@ -18,7 +18,7 @@ export function readTurns(evidenceFolder) {
   return turns.sort((a, b) => a[0] - b[0]);
 }
 
-const walk = (folder) => fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+export const walk = (folder) => fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
   const full = path.join(folder, entry.name);
   return entry.isDirectory() ? walk(full) : [full];
 });
@@ -31,7 +31,7 @@ function personaOf(file) {
   return { agentType: meta.agentType ?? 'unknown', description: meta.description ?? '' };
 }
 
-const textOf = (content) => (typeof content === 'string' ? content : content.filter((block) => block.type === 'text').map((block) => block.text).join('\n'));
+export const textOf = (content) => (typeof content === 'string' ? content : content.filter((block) => block.type === 'text').map((block) => block.text).join('\n'));
 
 function noticeOf(entry) {
   const prompt = entry.attachment?.type === 'queued_command' ? entry.attachment.prompt : undefined;
