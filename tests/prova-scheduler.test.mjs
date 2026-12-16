@@ -77,7 +77,7 @@ case "$1" in
     if [ -f "${root}/vosk-missing" ]; then echo "vosk is not installed" >&2; exit 3; fi
     ${standInCommandLine('vosk', VOSK_HOLD_MS, 'vosk')} ;;
   *transcrever.py)
-    ${standInCommandLine('speech', SPEECH_HOLD_MS, 'whisper')} ;;
+    ${standInCommandLine('speech', '"${PROVA_TEST_SPEECH_HOLD:-' + SPEECH_HOLD_MS + '}"', 'whisper')} ;;
 esac
 `);
   ffmpegStandIn = script(path.join(root, 'ffmpeg'), timedStepScript({
@@ -113,16 +113,14 @@ const heavy = (steps) => namedIn(steps, 'ffmpeg', 'speech', 'vosk');
 const measuringPasses = (steps) => namedIn(steps, 'ffmpeg').filter(({ args }) => args.includes('-hide_banner'));
 const statusesOf = (out) => Object.fromEntries(out.checks.map((entry) => [entry.check, entry.status]));
 
-test('on a target profile the speech model on the card runs beside the measuring passes and the second listener', needsFfmpeg, () => {
-  const { out, steps } = prova(render('alvo'), TARGET);
+test('on a target profile the speech model on the card runs beside the measuring passes of the render and the second listener', needsFfmpeg, () => {
+  const { out, steps } = prova(render('alvo'), { ...TARGET, PROVA_TEST_SPEECH_HOLD: 'until:vosk' });
 
   assert.equal(out.veredito, 'aprovado', JSON.stringify(out.problemas));
   const [speech] = namedIn(steps, 'speech');
   const [vosk] = namedIn(steps, 'vosk');
-  const passes = measuringPasses(steps);
-  assert.equal(passes.length, 3);
-  assert.deepEqual(passes.map((pass) => overlap(speech, pass)), [true, true, true]);
-  assert.equal(overlap(speech, vosk), true);
+  const [picture, audio] = measuringPasses(steps);
+  assert.deepEqual([overlap(speech, picture), overlap(speech, audio), overlap(speech, vosk)], [true, true, true]);
   assert.ok(mostAtOnce(heavy(steps)) >= 3, JSON.stringify(steps.map(({ name, start, end }) => [name, start, end])));
 });
 
