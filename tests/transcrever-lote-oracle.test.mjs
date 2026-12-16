@@ -50,7 +50,7 @@ function hear(file, name, extra) {
   return { summary: JSON.parse(run.stdout), words: JSON.parse(fs.readFileSync(path.join(out, 'palavras.json'), 'utf8')) };
 }
 
-function readOneAfterTheOther(files) {
+function joinedWav(files) {
   const wavs = files.map((file, index) => {
     const wav = path.join(root, `parte ${index}.wav`);
     const made = spawnSync(tools.ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-i', file, '-ar', String(SAMPLE_RATE), '-ac', '1', wav], { encoding: 'utf8' });
@@ -75,7 +75,7 @@ async function benchmarkNarration() {
 test('on the card the batched speech model hears the benchmark narration, the spike takes and a recording of ingest length as the sequential model does: no more word errors, at most 0.07, with word starts within 20 ms at the median and 60 ms at p95', { skip: reasonToSkip() ?? false, timeout: 30 * 60 * 1000 }, async (t) => {
   const narration = await benchmarkNarration();
   const singles = [{ name: 'the benchmark narration', file: narration }, ...takes];
-  const ingestLength = { name: 'the four read one after another', file: readOneAfterTheOther([...takes.map(({ file }) => file), narration]) };
+  const ingestLength = { name: 'the four read one after another', file: joinedWav([...takes.map(({ file }) => file), narration]) };
   const audios = [...singles, ingestLength];
   const ingestReads = singles.length;
 

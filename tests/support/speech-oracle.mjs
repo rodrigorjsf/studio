@@ -17,7 +17,7 @@ function comparableStarts(words) {
     .filter(({ token }) => token !== undefined);
 }
 
-function longestCommonRun(first, second) {
+function commonWordPairs(first, second) {
   const table = Array.from({ length: first.length + 1 }, () => new Array(second.length + 1).fill(0));
   for (let row = first.length - 1; row >= 0; row -= 1) {
     for (let column = second.length - 1; column >= 0; column -= 1) {
@@ -41,7 +41,7 @@ function longestCommonRun(first, second) {
 }
 
 export function startDifferencesMs(sequentialWords, otherWords) {
-  return longestCommonRun(comparableStarts(sequentialWords), comparableStarts(otherWords))
+  return commonWordPairs(comparableStarts(sequentialWords), comparableStarts(otherWords))
     .map(([sequential, other]) => Math.abs(Math.round(sequential.start * MS_PER_SECOND) - Math.round(other.start * MS_PER_SECOND)));
 }
 

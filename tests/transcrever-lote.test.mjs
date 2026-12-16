@@ -79,30 +79,27 @@ test('on the processor the speech model is never batched, whatever the card woul
   assert.deepEqual(engine.decodes(), [{ mode: 'sequential' }]);
 });
 
-test('the free memory is read from nvidia-smi when nothing states it', needsPython, () => {
-  const bin = path.join(root, 'programas');
+function hearWithNvidiaSmi(name, script) {
+  const bin = path.join(root, `programas ${name}`);
   fs.mkdirSync(bin, { recursive: true });
-  const asked = path.join(bin, 'perguntas.txt');
-  fs.writeFileSync(path.join(bin, 'nvidia-smi'), `#!/bin/sh\necho "$@" >> "${asked}"\necho 5000\n`, { mode: 0o755 });
-  const engine = speechEngineStandIn(root, 'motor nvidia-smi', { card: true, processors: 12 });
-  const { models, clip, out } = preparedSpeechModel(root, 'modelo nvidia-smi');
+  fs.writeFileSync(path.join(bin, 'nvidia-smi'), script(path.join(bin, 'perguntas.txt')), { mode: 0o755 });
+  const engine = speechEngineStandIn(root, `motor ${name}`, { card: true, processors: 12 });
+  const { models, clip, out } = preparedSpeechModel(root, `modelo ${name}`);
   const { ESTUDIO_FREE_VRAM_MB: _stated, ...environment } = engine.env;
   const run = spawnSync(anyPython, [transcrever, clip, out, '--modelos', models], { encoding: 'utf8', env: { ...environment, PATH: `${bin}:${process.env.PATH}` } });
   assert.equal(run.status, 0, run.stderr);
-  assert.equal(JSON.parse(run.stdout).lote, 13);
+  return { engine, summary: JSON.parse(run.stdout), asked: path.join(bin, 'perguntas.txt') };
+}
+
+test('the free memory is read from nvidia-smi when nothing states it', needsPython, () => {
+  const { summary, asked } = hearWithNvidiaSmi('nvidia-smi', (log) => `#!/bin/sh\necho "$@" >> "${log}"\necho 5000\n`);
+  assert.equal(summary.lote, 13);
   assert.match(fs.readFileSync(asked, 'utf8'), /memory\.free/);
 });
 
 test('a card whose memory nvidia-smi cannot tell is decoded one window at a time', needsPython, () => {
-  const bin = path.join(root, 'programas que falham');
-  fs.mkdirSync(bin, { recursive: true });
-  fs.writeFileSync(path.join(bin, 'nvidia-smi'), '#!/bin/sh\necho "NVIDIA-SMI has failed" >&2\nexit 9\n', { mode: 0o755 });
-  const engine = speechEngineStandIn(root, 'motor nvidia-smi quebrado', { card: true, processors: 12 });
-  const { models, clip, out } = preparedSpeechModel(root, 'modelo nvidia-smi quebrado');
-  const { ESTUDIO_FREE_VRAM_MB: _stated, ...environment } = engine.env;
-  const run = spawnSync(anyPython, [transcrever, clip, out, '--modelos', models], { encoding: 'utf8', env: { ...environment, PATH: `${bin}:${process.env.PATH}` } });
-  assert.equal(run.status, 0, run.stderr);
-  assert.equal('lote' in JSON.parse(run.stdout), false);
+  const { engine, summary } = hearWithNvidiaSmi('nvidia-smi quebrado', () => '#!/bin/sh\necho "NVIDIA-SMI has failed" >&2\nexit 9\n');
+  assert.equal('lote' in summary, false);
   assert.deepEqual(engine.decodes(), [{ mode: 'sequential' }]);
 });
 

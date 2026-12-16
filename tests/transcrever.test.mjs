@@ -342,10 +342,19 @@ function narrateAgainAlike(dir, id) {
   fs.renameSync(again, stretch);
 }
 
-function alignOnTheProcessor(dir) {
-  const aligned = runWithEnv({ CUDA_VISIBLE_DEVICES: '-1' }, 'alinhar-narracao', dir, PROJETO, VIDEO, tools.python, process.env.ESTUDIO_MODELOS);
+const placesToAlign = [
+  { place: 'on the processor', environment: { CUDA_VISIBLE_DEVICES: '-1' }, device: 'cpu', needs: needsSpikeSynthesizer },
+  {
+    place: 'on the card one window at a time', environment: { ESTUDIO_FREE_VRAM_MB: 'none' }, device: 'cuda', needs: needsNvidiaReady.skip ? needsNvidiaReady : needsSpikeSynthesizer,
+  },
+  { place: 'on the card in batches', environment: {}, device: 'cuda', needs: needsNvidiaReady.skip ? needsNvidiaReady : needsSpikeSynthesizer },
+];
+
+function alignWith({ environment, device }, dir) {
+  const aligned = runWithEnv(environment, 'alinhar-narracao', dir, PROJETO, VIDEO, tools.python, process.env.ESTUDIO_MODELOS);
   assert.equal(aligned.out.aligned, true);
   assert.equal(aligned.out.pronto, true);
+  assert.equal(aligned.out.dispositivo, device);
   return JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8')).palavras;
 }
 
@@ -355,8 +364,8 @@ function startErrorsOf(palavras, voice, reading, moment) {
   return startErrors(timed, reading.boundaries);
 }
 
-for (const { voice, median, p90 } of spikeVoices) {
-  test(`spike #58's reading by ${voice}, cut into the stretches the studio plans, is first aligned with the whole track's timings, and after one stretch is narrated again keeps the spike's bounds or the whole track's`, needsSpikeSynthesizer, (t) => {
+for (const place of placesToAlign) for (const { voice, median, p90 } of spikeVoices) {
+  test(`${place.place}, spike #58's reading by ${voice}, cut into the stretches the studio plans, is first aligned with the whole track's timings, and after one stretch is narrated again keeps the spike's bounds or the whole track's`, place.needs, (t) => {
     const reading = spikeTake(voice);
     if (reading.unreachable) return t.skip(reading.unreachable);
     const dir = videoNarrando({ roteiro: `# Pompeia\n\n${fs.readFileSync(path.join(spikeFolder, 'roteiro.txt'), 'utf8').trim()}\n` });
@@ -365,15 +374,15 @@ for (const { voice, median, p90 } of spikeVoices) {
     cutIntoStretches(reading, stretches, dir);
     assert.equal(run('montar-narracao', dir, PROJETO, VIDEO).out.assembled, true);
 
-    const firstAligned = alignOnTheProcessor(dir);
+    const firstAligned = alignWith(place, dir);
     fs.rmSync(narracaoFile(dir, 'fala'), { recursive: true });
-    assert.deepEqual(firstAligned, alignOnTheProcessor(dir), 'a first alignment is the whole track heard once');
+    assert.deepEqual(firstAligned, alignWith(place, dir), 'a first alignment is the whole track heard once');
 
     narrateAgainAlike(dir, 2);
     assert.equal(run('montar-narracao', dir, PROJETO, VIDEO).out.assembled, true);
-    const fixed = startErrorsOf(alignOnTheProcessor(dir), voice, reading, 'after stretch 2 narrated again');
+    const fixed = startErrorsOf(alignWith(place, dir), voice, reading, 'after stretch 2 narrated again');
     fs.rmSync(narracaoFile(dir, 'fala'), { recursive: true });
-    const whole = startErrorsOf(alignOnTheProcessor(dir), voice, reading, 'the same narration heard whole');
+    const whole = startErrorsOf(alignWith(place, dir), voice, reading, 'the same narration heard whole');
     t.diagnostic(`after stretch 2 narrated again: median ${fixed.median_s} s, p90 ${fixed.p90_s} s; the same narration heard whole: median ${whole.median_s} s, p90 ${whole.p90_s} s`);
     const bound = (spike, heardWhole) => Math.max(spike, heardWhole) + TAKE_TO_TAKE_SECONDS + WHISPER_TIMESTAMP_STEP_SECONDS;
     assert.ok(fixed.median_s <= bound(median, whole.median_s), `median start error ${fixed.median_s} s against the spike's ${median} s and the whole track's ${whole.median_s} s`);
