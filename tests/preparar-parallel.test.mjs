@@ -361,5 +361,6 @@ test('on Windows a download that arrives corrupted is reported as today and the 
     assert.ok(r.out.includes('Modelo do detector de rosto: pronto.'), r.out);
     assert.equal(r.out.includes('Computador preparado'), false);
     assert.equal(fs.existsSync(path.join(computer.data, 'modelos', 'vosk-model-small-pt-0.3', ...damaged.split('/'))), false, 'the damaged file is not kept');
+    assert.equal(fs.existsSync(path.join(computer.data, 'tmp')), false, 'no temporary download is left');
   });
 });

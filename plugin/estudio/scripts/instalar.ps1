@@ -486,7 +486,10 @@ function InstallEverything {
   } finally { $jobs | Remove-Job -Force -ErrorAction SilentlyContinue }
   $answered = @($jobs | Where-Object { $exitCodes.ContainsKey($_.Id) }).Count
   if ($answered -lt $jobs.Count) { Fail 'preparar o computador' }
-  if (@($jobs | Where-Object { $exitCodes[$_.Id] -ne 0 }).Count -gt 0) { exit 1 }
+  if (@($jobs | Where-Object { $exitCodes[$_.Id] -ne 0 }).Count -gt 0) {
+    Remove-Item -LiteralPath $Tmp -Recurse -Force -ErrorAction SilentlyContinue
+    exit 1
+  }
 }
 
 try {

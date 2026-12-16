@@ -1,0 +1,74 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-12-16T13:32:57.799Z",
+  "commit": {
+    "sha": "6460d9244319f72d54131743f75c8a0ce0ba4148",
+    "dirty": false
+  },
+  "mode": "gpu",
+  "machine": {
+    "os": "linux",
+    "arch": "x64",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "wsl": true,
+    "node": "v26.13.1",
+    "cpu": {
+      "model": "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz",
+      "logical": 12,
+      "physical": 6
+    },
+    "ramMb": 7943,
+    "gpu": {
+      "name": "NVIDIA GeForce RTX 3060",
+      "vramMb": 12288,
+      "driver": "621.01"
+    }
+  },
+  "measurement": {
+    "wallMs": "monotonic clock from the start of the step to the exit of its last process",
+    "cpuMs": "user plus system time of every process the step started and waited for, read from the shell builtin times",
+    "peakRamMb": "highest sum of the resident set sizes of the step's process tree, sampled every 150 ms",
+    "peakVramMb": "highest NVIDIA memory.used above its value before the step, sampled every 400 ms; null without a card or on a CPU-only run"
+  },
+  "fixtures": {
+    "speech": "voice",
+    "masterSeconds": 60,
+    "narradoSeconds": null,
+    "masterSha256": null,
+    "narradoSpeechSha256": null
+  },
+  "steps": [
+    {
+      "id": "preparacao-completa",
+      "status": "measured",
+      "repeats": 2,
+      "iterations": 1,
+      "busyBefore": 0.01,
+      "measures": {
+        "wallMs": 408509,
+        "cpuMs": 62770,
+        "peakRamMb": 352,
+        "peakVramMb": 7
+      },
+      "wallSpread": 0.102,
+      "runs": [
+        {
+          "wallMs": 387731,
+          "cpuMs": 61860,
+          "peakRamMb": 365,
+          "peakVramMb": 4
+        },
+        {
+          "wallMs": 429286,
+          "cpuMs": 63680,
+          "peakRamMb": 339,
+          "peakVramMb": 9
+        }
+      ],
+      "detail": {
+        "missing": [],
+        "downloadedMb": 5440
+      }
+    }
+  ]
+}
