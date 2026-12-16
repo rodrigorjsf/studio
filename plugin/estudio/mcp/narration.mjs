@@ -52,6 +52,7 @@ function speechRequestOf(args) {
 function requestOf(args) {
   const request = speechRequestOf(args);
   const { text, folder } = args;
+  if (text === undefined) throw refuseInput('Give the text to narrate, or pass pendentes: true to narrate the stretches narracao listed.');
   if (typeof text !== 'string' || text.trim() === '') throw refuseInput('There is no text to narrate.');
   requireVideoFolder(folder);
   const fileName = args.fileName ?? DEFAULT_FILE_NAME;
