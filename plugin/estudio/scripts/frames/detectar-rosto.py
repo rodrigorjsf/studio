@@ -16,6 +16,14 @@ from pathlib import Path
 
 from runtime import configure_stdio
 
+try:
+    import numpy
+    import onnxruntime
+    MISSING_PACKAGE = None
+except ImportError as error:
+    numpy = onnxruntime = None
+    MISSING_PACKAGE = error.name
+
 MODEL_FOLDER = "rosto"
 MODEL_FILE = "face_detection_yunet_2026may.onnx"
 EXIT_NOT_PREPARED = 3
@@ -28,6 +36,7 @@ LOW_CONFIDENCE = 0.85
 OVERLAP_LIMIT = 0.3
 INFERENCE_THREADS = 2
 HEAD_GROWTH = {"sides": 0.14, "top": 0.23, "bottom": 0.06}
+THUMBNAIL_WIDTH = 200
 JPEG_HEADER_BYTES = 65536
 JPEG_SIZE_MARKERS = frozenset(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
 MEASUREMENTS_FILE = "medicoes.json"
@@ -59,11 +68,8 @@ def not_prepared(reason: str) -> None:
 def open_session(model: Path):
     if not model.is_file():
         not_prepared(f"falta {model}")
-    try:
-        import numpy
-        import onnxruntime
-    except ImportError as error:
-        not_prepared(f"falta o pacote {error.name}")
+    if MISSING_PACKAGE:
+        not_prepared(f"falta o pacote {MISSING_PACKAGE}")
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = min(INFERENCE_THREADS, os.cpu_count() or 1)
     return onnxruntime.InferenceSession(str(model), options, providers=["CPUExecutionProvider"])
@@ -95,8 +101,6 @@ def frame_files(samples_file: Path, samples: dict) -> list[Path]:
 
 
 def decoded_frames(ffmpeg: str, files: list[Path], width: int, height: int):
-    import numpy
-
     with tempfile.TemporaryDirectory(prefix="detectar-rosto-") as folder:
         listing = Path(folder) / "quadros.txt"
         listing.write_text("".join("file '" + str(file).replace("'", "'\\''") + "'\n" for file in files),
@@ -107,23 +111,22 @@ def decoded_frames(ffmpeg: str, files: list[Path], width: int, height: int):
         process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         size = width * height * 3
         count = 0
-        while True:
-            raw = process.stdout.read(size)
-            if len(raw) < size:
-                break
-            count += 1
-            yield numpy.frombuffer(raw, numpy.uint8).reshape(height, width, 3)
-        process.stdout.close()
-        errors = process.stderr.read().decode("utf-8", errors="replace").strip()
-        process.stderr.close()
-        process.wait()
+        try:
+            while len(raw := process.stdout.read(size)) == size:
+                count += 1
+                yield numpy.frombuffer(raw, numpy.uint8).reshape(height, width, 3)
+        finally:
+            process.stdout.close()
+            if process.poll() is None:
+                process.kill()
+            errors = process.stderr.read().decode("utf-8", errors="replace").strip()
+            process.stderr.close()
+            process.wait()
     if process.returncode != 0 or count != len(files):
         raise SystemExit(f"ffmpeg decoded {count} of {len(files)} frames: {errors[-1500:]}")
 
 
 def shrink(image, width: int, height: int):
-    import numpy
-
     rows = numpy.linspace(0, image.shape[0], height + 1).astype(int)
     columns = numpy.linspace(0, image.shape[1], width + 1).astype(int)
     by_row = numpy.add.reduceat(image, rows[:-1], axis=0, dtype=numpy.float32) / numpy.diff(rows)[:, None, None]
@@ -132,8 +135,6 @@ def shrink(image, width: int, height: int):
 
 
 def candidates(session, image) -> tuple[list[tuple[float, float, float, float, float]], float]:
-    import numpy
-
     height = -(-image.shape[0] // STRIDE_MULTIPLE) * STRIDE_MULTIPLE
     width = -(-image.shape[1] // STRIDE_MULTIPLE) * STRIDE_MULTIPLE
     padded = numpy.zeros((height, width, 3), numpy.uint8)
@@ -255,8 +256,6 @@ def frames_per_sheet(count: int, cell_aspect: float, width_cap: int) -> int:
 
 
 def build_sheet(thumbnails, entries, union: dict | None, review: set[int]):
-    import numpy
-
     cell_aspect = thumbnails[0].shape[0] / thumbnails[0].shape[1]
     columns, cell_width = sheet_layout(len(thumbnails), cell_aspect, thumbnails[0].shape[1])
     cell_height = int(cell_width * cell_aspect)
@@ -320,13 +319,13 @@ def main() -> None:
     source_width, source_height = sizes.pop()
     factor = min(1.0, FIRST_LONG_SIDE / max(source_width, source_height))
     width, height = max(1, round(source_width * factor)), max(1, round(source_height * factor))
-    cell_width = min(width, SHEET_LONG_SIDE)
-    thumbnail_size = (cell_width, max(1, round(height * cell_width / width)))
+    thumbnail_width = min(width, THUMBNAIL_WIDTH)
+    thumbnail_size = (thumbnail_width, max(1, round(height * thumbnail_width / width)))
 
     entries, thumbnails = [], []
-    for index, (frame, image) in enumerate(zip(samples["frames"], decoded_frames(args.ffmpeg, files, width, height))):
+    for index, image in enumerate(decoded_frames(args.ffmpeg, files, width, height)):
         box, confidence, reason = measure_frame(session, image)
-        seconds = frame["timestamp_seconds"]
+        seconds = samples["frames"][index]["timestamp_seconds"]
         entries.append({"index": index, "t": seconds, "rosto": box, "confianca": round(confidence, 3),
                         "motivo": reason, "quadro": str(files[index]), "label": time_label(seconds)})
         thumbnails.append(shrink(image, *thumbnail_size) if thumbnail_size[0] < width else image.copy())

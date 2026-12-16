@@ -48,12 +48,14 @@ function ingestWithContactSheet() {
   const sheet = readOf(32, 'm4', `${VIDEO}/frames/zona-do-rosto/folha-de-contato.jpg`);
   const flagged = readOf(34, 'm5', `${VIDEO}/frames/zona-do-rosto/frame_0007.jpg`);
   const closing = bashOf(40, 'm6', '"/node" "/plugin/scripts/estudio.mjs" zona-do-rosto "." "P" "V"');
+  const overviewDuringTheStep = readOf(36, 'm7', `${VIDEO}/frames/visao-geral/frame_0002.jpg`);
   return [
     overview, resultOf(2, overview),
     readOf(10, 'm2', `${VIDEO}/frames/visao-geral/frame_0001.jpg`),
     detector, resultOf(31, detector),
     sheet, resultOf(33, sheet),
     flagged, resultOf(35, flagged),
+    overviewDuringTheStep, resultOf(37, overviewDuringTheStep),
     closing, resultOf(41, closing),
   ];
 }
@@ -62,10 +64,11 @@ test('the face step of the Assistente de edição is counted from its first own 
   const [step] = measured(journeyOf('estudio:assistente-de-edicao', ingestWithContactSheet));
 
   assert.equal(step.found, true);
-  assert.equal(step.wallMs, 11000, 'from the detector command at 30 s to the answer of zona-do-rosto at 41 s');
-  assert.equal(step.imageReads, 2, 'the contact sheet and the one frame to review, not the overview frame');
+  assert.equal(step.windowMs, 11000, 'from the detector command at 30 s to the answer of zona-do-rosto at 41 s');
+  assert.equal(step.imageReads, 2, 'the contact sheet and the one frame to review, not the overview frames');
+  assert.equal(step.commandMs, 2000, 'the detector and zona-do-rosto, one second each');
   assert.equal(step.sheetReads, 1);
-  assert.equal(step.toolCalls, 4);
+  assert.equal(step.toolCalls, 4, 'an overview frame read in the middle of the step is not the step');
   assert.equal(step.modelTurns, 4);
 });
 
@@ -79,7 +82,7 @@ test('a persona that reads every frame is counted by its image reads, wherever i
 
   assert.equal(step.imageReads, 6);
   assert.equal(step.sheetReads, 0);
-  assert.equal(step.wallMs, 15000);
+  assert.equal(step.windowMs, 15000);
 });
 
 test('a persona of another kind, and an ingest that never reached zona-do-rosto, give no face step', () => {
