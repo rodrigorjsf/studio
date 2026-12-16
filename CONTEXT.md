@@ -237,7 +237,7 @@ The live page on the Criadora's own computer that shows each persona as a charac
 _Avoid_: dashboard, escritório, pixel-agents
 
 **Preparação**:
-The one-time download, after the Criadora agrees, of everything editing needs on her computer, including the speech model; afterwards, editing never reaches the network for tools or models.
+The one-time download, after the Criadora agrees, of everything editing needs on her computer, including the speech model, started in the background so the Perfil and the Projeto go on while it runs; afterwards, editing never reaches the network for tools or models.
 _Avoid_: setup, install (for the whole step), onboarding
 
 ## Relationships
