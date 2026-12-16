@@ -6,6 +6,7 @@ import path from 'node:path';
 import { askRenderCommands, runAnswered } from './support/comandos.mjs';
 import { PROJETO as CANAL, VIDEO as LONGO } from './support/construcao.mjs';
 import { SHORT, curtoEmConstrucao } from './support/curto.mjs';
+import { batchOf, remotionCliStillCommand } from './support/render-batch.mjs';
 import {
   cleanup, gravadoAprovado, repoRoot, run,
 } from './support/narrado.mjs';
@@ -20,7 +21,7 @@ after(cleanup);
 const EMPRESA = 'Minha Empresa';
 const DICA = 'Dica rápida';
 const MASTER_SECONDS = 2;
-const BUNDLER_FLAG = ' --rspack';
+const BUNDLER_FLAG = '--rspack';
 const KIT_FONT = 'kit/fontes/Quadrada.ttf';
 const KIT_LOGO = 'kit/logo.png';
 const FONT_FIXTURE = path.join(repoRoot, 'tests', 'fixtures', 'fontes', 'Quadrada.ttf');
@@ -77,12 +78,18 @@ function rawPixelsOf(file) {
   return decoded.stdout;
 }
 
-function answeredStill({ dir, cases }, composition, variant) {
+function askedStill({ dir, cases }, composition, label = 'driver') {
   const { projeto, video, quadro, props } = cases[composition];
-  const arquivo = `quadros/${composition}-${variant}.png`;
-  const [answered] = askRenderCommands(dir, projeto, video, { quadros: [{ arquivo, quadro, composicao: composition, props }] }).quadros;
-  return { ...answered, file: path.join(dir, 'projetos', projeto, 'videos', video, ...arquivo.split('/')) };
+  const arquivo = `quadros/${composition}-${label}.png`;
+  const answered = askRenderCommands(dir, projeto, video, { quadros: [{ arquivo, quadro, composicao: composition, props }] }).quadros;
+  const [still] = batchOf(answered.comando).quadros;
+  return { answered, still };
 }
+
+const referenceStill = (dir, still, variant, ...flags) => {
+  const output = still.destino.replace('-driver.png', `-${variant}.png`);
+  return { output, comando: remotionCliStillCommand(dir, still, output, ...flags) };
+};
 
 test('the compositions this file draws are the ones the template registers', () => {
   const registered = [...fs.readFileSync(ROOT_FILE, 'utf8').matchAll(/<Composition\s+id="([^"]+)"/g)].map(([, id]) => id);
@@ -90,15 +97,41 @@ test('the compositions this file draws are the ones the template registers', () 
 });
 
 for (const composition of Object.keys(stillsOfEveryComposition(''))) {
-  test(`${composition} draws the same pixels with the faster bundler as with webpack`, needsRender, async () => {
-    const withRspack = answeredStill(fixture, composition, 'rspack');
+  test(`${composition} draws the same pixels with the render driver, with the Remotion CLI on the faster bundler and with webpack`, needsRender, async () => {
+    const { answered, still } = askedStill(fixture, composition);
+    await runAnswered(answered);
+    const withRspack = referenceStill(fixture.dir, still, 'rspack', BUNDLER_FLAG);
+    const withWebpack = referenceStill(fixture.dir, still, 'webpack');
     assert.ok(withRspack.comando.endsWith(BUNDLER_FLAG), withRspack.comando);
-    const withWebpack = answeredStill(fixture, composition, 'webpack');
-    const webpackCommand = withWebpack.comando.replace(BUNDLER_FLAG, '');
-    assert.notEqual(webpackCommand, withWebpack.comando);
-    await Promise.all([withRspack, { ...withWebpack, comando: webpackCommand }].map(runAnswered));
-    const [rspackPixels, webpackPixels] = [withRspack, withWebpack].map(({ file }) => rawPixelsOf(file));
-    assert.ok(rspackPixels.length > 0);
+    assert.equal(withWebpack.comando.includes(BUNDLER_FLAG), false, withWebpack.comando);
+    await Promise.all([withRspack, withWebpack].map(runAnswered));
+    const [drivenPixels, rspackPixels, webpackPixels] = [still.destino, withRspack.output, withWebpack.output].map(rawPixelsOf);
+    assert.ok(drivenPixels.length > 0);
+    assert.ok(drivenPixels.equals(rspackPixels), `${composition} differs between the render driver and the Remotion CLI`);
     assert.ok(rspackPixels.equals(webpackPixels), `${composition} differs between rspack and webpack`);
   });
 }
+
+async function drivenBundle(label) {
+  const { answered, still } = askedStill(fixture, 'MinimalSuico', label);
+  const { stdout } = await runAnswered(answered);
+  const events = stdout.trim().split('\n').map((line) => JSON.parse(line));
+  return { bundle: events.find(({ evento }) => evento === 'bundle'), still };
+}
+
+test('a second batch of the render driver reuses the bundle of an unchanged template, and a changed template file makes a new bundle that draws the same pixels', needsRender, async () => {
+  const first = await drivenBundle('primeiro');
+  const second = await drivenBundle('segundo');
+  assert.equal(second.bundle.reaproveitado, true);
+  assert.equal(second.bundle.chave, first.bundle.chave);
+
+  const entryPoint = path.join(fixture.dir, 'src', 'index.ts');
+  const original = fs.readFileSync(entryPoint);
+  fs.appendFileSync(entryPoint, '\n');
+  const third = await drivenBundle('terceiro').finally(() => fs.writeFileSync(entryPoint, original));
+
+  assert.equal(third.bundle.reaproveitado, false);
+  assert.notEqual(third.bundle.chave, first.bundle.chave);
+  assert.ok(fs.existsSync(path.join(fixture.dir, '.bundles', first.bundle.chave, 'index.html')));
+  assert.ok(rawPixelsOf(first.still.destino).equals(rawPixelsOf(third.still.destino)));
+});

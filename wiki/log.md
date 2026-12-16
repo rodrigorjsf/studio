@@ -507,3 +507,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-15] update | disk policy: the parts are deleted after a verified join, and arquivar reports the bytes of old version renders (spec #120, ticket #130)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/render-narrado.mjs, plugin/estudio/scripts/lib/arquivar.mjs, plugin/estudio/skills/edicao/SKILL.md, tests/render-narrado.test.mjs, tests/arquivar.test.mjs, tests/audio-narrado.test.mjs.
+
+## [2026-12-15] update | the stills of a Vídeo are drawn by a render driver in one process from a bundle kept in the Estúdio, and comandos-de-render answers one command for all of them (spec #120, ticket #131)
+Updated concepts/plugin-architecture.md, overview.md; evidence: docs/adr/0021-stills-are-drawn-by-a-render-driver-from-a-bundle-kept-in-the-estudio.md, plugin/estudio/scripts/render-driver.mjs, plugin/estudio/scripts/lib/render-driver.mjs, plugin/estudio/scripts/lib/render-comandos.mjs, plugin/estudio/agents/motion-designer.md, plugin/estudio/agents/diretor-de-arte.md, tests/render-driver.test.mjs, tests/rspack.test.mjs, bench/bench-stills-after-2026-12-15.json, docs/developer-guide.md.

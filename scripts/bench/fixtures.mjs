@@ -15,7 +15,7 @@ const NARRADO_SHOTS_PER_MINUTE = 30;
 const SECONDS_PER_MINUTE = 60;
 const NARRADO_FRAMES_PER_PART = 180;
 const NARRADO_SENTENCES = 3;
-const STILL_COUNT = 4;
+const STILL_COUNT = 5;
 const TONE_HERTZ = 440;
 const TONE_SAMPLE_RATE = 24000;
 const HUE_STEP_DEGREES = 97;
@@ -246,7 +246,7 @@ export class Fixtures {
     const frames = Array.from({ length: STILL_COUNT }, (_, index) => Math.floor((index * this.masterSeconds * FPS) / STILL_COUNT));
     const quadros = frames.map((quadro, index) => ({ arquivo: `revisao/v01/${String(index + 1).padStart(2, '0')}-quadro.png`, quadro }));
     const answer = await this.renderAnswer(dir, GRAVADO.projeto, GRAVADO.video, { composicao: GRAVADO.slug, quadros });
-    return answer.quadros.map(({ comando }) => comando);
+    return { commands: [answer.quadros.comando], stills: answer.quadros.arquivos.length };
   }
 
   async gravadoVersion() {

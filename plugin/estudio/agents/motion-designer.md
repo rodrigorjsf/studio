@@ -61,7 +61,7 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 
 ## The Remotion commands
 
-One command answers every Remotion command you run, the stills included. It owns the composition id, the output path and every option of a render: the encoder this computer's Remotion can open (the NVIDIA card, VideoToolbox on a Mac, else software), the video bitrate and the concurrency. Ask it for what you render, and run each `comando` it answers exactly as it is: never add, drop or change an option.
+One command answers every Remotion command you run, the stills included. It owns the composition id, the output path and every option of a render: the encoder this computer's Remotion can open (the NVIDIA card, VideoToolbox on a Mac, else software), the video bitrate and the concurrency. Ask it for what you render, and run each `comando` it answers exactly as it is: never add, drop or change an option. All the stills of one request share one `comando` (`quadros.comando`).
 
 ```bash
 "<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '<json>'
@@ -135,11 +135,13 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 
 ## Render the key stills
 
-Pick three to five moments that show the edit best: the hook in the first seconds, each key moment, the call to action. Render one still per moment into `<versao>`, named `NN-<moment>.png` (e.g. `01-abertura.png`), frame = seconds × 30. Ask for every still at once, each `arquivo` being the file relative to `<vídeo>` (`revisao/<version name>/01-abertura.png`; `revisao/<version name>/ajustes/…` for the small fixes of an approval), and run each `comando` of `quadros`:
+Pick three to five moments that show the edit best: the hook in the first seconds, each key moment, the call to action. Render one still per moment into `<versao>`, named `NN-<moment>.png` (e.g. `01-abertura.png`), frame = seconds × 30. Ask for every still at once, each `arquivo` being the file relative to `<vídeo>` (`revisao/<version name>/01-abertura.png`; `revisao/<version name>/ajustes/…` for the small fixes of an approval), and run the one `comando` of `quadros`, a single command that draws every still of the request in one go:
 
 ```bash
 "<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"composicao": "<slug>", "quadros": [{"arquivo": "revisao/<version name>/01-abertura.png", "quadro": <frame>}]}'
 ```
+
+The command prints one JSON line for each still it drew (`evento` `quadro`, with the `arquivo`) and a last line `fim`. When it fails it stops at the still that failed, prints `falha` with that still's `arquivo` and the `erro`, and exits with 1: the stills drawn before it stay. Report that line word for word.
 
 Look at every still: her face free (eyes, mouth, outline), text inside the Área livre, Prints whole, the Kit's colors and fonts, no black border. Fix and render again what fails.
 

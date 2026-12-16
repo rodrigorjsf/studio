@@ -20,6 +20,7 @@ const REMOTION_CLI_FILE = 'node_modules/@remotion/cli/remotion-cli.js';
 const REMOTION_CLI = `"${REMOTION_CLI_FILE}"`;
 const BUNDLER = '--rspack';
 const ESTUDIO_CLI = fileURLToPath(new URL('../estudio.mjs', import.meta.url));
+const RENDER_DRIVER = fileURLToPath(new URL('../render-driver.mjs', import.meta.url));
 const VIDEO_BITRATE = '--video-bitrate=8M';
 const PROCESSORS_PER_CONCURRENCY = 4;
 const MIN_CONCURRENCY_BY_PROCESSORS = 2;
@@ -99,18 +100,35 @@ const renderFlagsOf = (folder, environment, narrado) => {
   return { aceleracao, concorrencia, flags: [BUNDLER, aceleracao.flag, VIDEO_BITRATE, `--concurrency=${concorrencia}`] };
 };
 
-function stillCommands({ folder, dir, projeto, video, narrado, composition }, stills, plan) {
-  const baseProps = narrado ? narradoProps(projeto, video) : {};
-  const propsFile = renderPropsFileOf(dir, plan);
-  return stills.map((still) => {
-    const props = { ...baseProps, ...still.props };
-    const fromCopies = narrado && !still.props && propsFile && (still.composicao ?? composition) === plan.composicao;
-    const propsFlags = fromCopies || Object.keys(props).length > 0 ? [fromCopies ? propsFileFlag(propsFile) : propsFlag(props)] : [];
-    return {
-      arquivo: still.arquivo,
-      comando: remotionCommand(folder, 'still', still.composicao ?? composition, videoPath(dir, still.arquivo), [...propsFlags, `--frame=${still.quadro}`, BUNDLER]),
-    };
-  });
+const propsEntryOf = (props, propsFile) => {
+  if (propsFile) return { propsArquivo: propsFile };
+  return Object.keys(props).length > 0 ? { props } : {};
+};
+
+function stillEntry({
+  dir, narrado, composition, baseProps, propsFile, plan,
+}, still) {
+  const fromCopies = narrado && !still.props && propsFile && (still.composicao ?? composition) === plan.composicao;
+  return {
+    arquivo: still.arquivo,
+    destino: videoPath(dir, still.arquivo),
+    composicao: still.composicao ?? composition,
+    quadro: still.quadro,
+    ...propsEntryOf({ ...baseProps, ...still.props }, fromCopies ? propsFile : null),
+  };
+}
+
+function stillsCommand({
+  folder, dir, projeto, video, narrado, composition,
+}, stills, plan) {
+  const context = {
+    dir, narrado, composition, plan, baseProps: narrado ? narradoProps(projeto, video) : {}, propsFile: renderPropsFileOf(dir, plan),
+  };
+  const batch = { estudio: folder, quadros: stills.map((still) => stillEntry(context, still)) };
+  return {
+    comando: `cd ${doubleQuoted(folder)} && ${doubleQuoted(process.execPath)} ${doubleQuoted(RENDER_DRIVER)} --lote=${singleQuoted(JSON.stringify(batch))}`,
+    arquivos: stills.map(({ arquivo }) => arquivo),
+  };
 }
 
 function partCommands({ folder, dir, projeto, video }, plan, flags) {
@@ -196,7 +214,7 @@ export function comandosDeRender(folder, projetoNome, videoNome, requestText, { 
   const { flags, ...flagAnswer } = rendersVideo ? renderFlagsOf(folder, environment, narrado) : { flags: [] };
   Object.assign(answer, flagAnswer);
   const { plan, reason } = narrado && (request.partes || request.quadros) ? currentPartsPlan(dir) : {};
-  if (request.quadros) answer.quadros = stillCommands(context, request.quadros, plan);
+  if (request.quadros) answer.quadros = stillsCommand(context, request.quadros, plan);
   if (request.partes) {
     if (reason) return refuse(reason);
     answer.partes = partCommands(context, plan, flags);

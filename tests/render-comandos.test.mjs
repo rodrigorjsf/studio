@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  addVideo, cleanup, cli, estudio, gravadoAprovado, run, runWithEnv,
+  addVideo, cleanup, cli, estudio, gravadoAprovado, pluginRoot, run, runWithEnv,
 } from './support/narrado.mjs';
 import { PROJETO as CANAL, VIDEO as LONGO, videoComRender, videoPlanejando } from './support/construcao.mjs';
 import { SHORT, curtoEmConstrucao } from './support/curto.mjs';
+import { batchOf } from './support/render-batch.mjs';
 import { installRemotionCliStandIn, installRemotionStandIn, needsShebangScripts } from './support/remotion-stand-in.mjs';
 import { needsFfmpeg, tools } from './support/tools.mjs';
 
@@ -16,6 +17,7 @@ const PROJETO = 'Minha Empresa';
 const VIDEO = 'Dica rápida';
 const COMPOSICAO = 'minha-empresa-dica-rapida';
 const REMOTION = '"node_modules/@remotion/cli/remotion-cli.js"';
+const RENDER_DRIVER = path.join(pluginRoot, 'scripts', 'render-driver.mjs');
 
 function gravadoComRemotion({ behaviour = 'opens', kit } = {}) {
   const dir = estudio();
@@ -151,21 +153,44 @@ test('a Formato or an overlay she asked for this Vídeo only is added to what th
   assert.equal(answer.sobreposicao.arquivo, 'entrega/Dica rápida sobreposição.mov');
 });
 
-test('a still of a Gravado composition is answered with its frame and the bundler, and none of the render flags', needsShebangScripts, () => {
+const stillsCommand = (dir) => `cd "${dir}" && "${process.execPath}" "${RENDER_DRIVER}" --lote=`;
+
+test('the stills of a Gravado composition are answered as one command that draws all of them, each at its frame, and none of the render flags', needsShebangScripts, () => {
   const { dir, video } = gravadoComRemotion();
-  const answer = comandos(dir, { composicao: COMPOSICAO, quadros: [{ arquivo: 'revisao/v01/01-abertura.png', quadro: 45 }] });
-  assert.deepEqual(answer.quadros, [{
-    arquivo: 'revisao/v01/01-abertura.png',
-    comando: `cd "${dir}" && "${process.execPath}" ${REMOTION} still src/index.ts ${COMPOSICAO} "${path.join(video, 'revisao', 'v01', '01-abertura.png')}" --frame=45 --rspack`,
-  }]);
+  const stills = [{ arquivo: 'revisao/v01/01-abertura.png', quadro: 45 }, { arquivo: 'revisao/v01/02-numero.png', quadro: 120 }, { arquivo: 'revisao/v01/ajustes/03-chamada.png', quadro: 880 }];
+  const answer = comandos(dir, { composicao: COMPOSICAO, quadros: stills });
+  assert.equal(answer.answered, true, JSON.stringify(answer));
+  assert.deepEqual(answer.quadros.arquivos, stills.map(({ arquivo }) => arquivo));
+  assert.ok(answer.quadros.comando.startsWith(stillsCommand(dir)), answer.quadros.comando);
+  assert.deepEqual(batchOf(answer.quadros.comando), {
+    estudio: dir,
+    quadros: stills.map(({ arquivo, quadro }) => ({
+      arquivo, destino: path.join(video, ...arquivo.split('/')), composicao: COMPOSICAO, quadro,
+    })),
+  });
   assert.equal('aceleracao' in answer, false);
+  assert.equal('concorrencia' in answer, false);
+  assert.equal(JSON.stringify(answer).includes('remotion-cli'), false);
 });
 
 test('a style frame names its own composition and carries its props, an apostrophe in them included', needsShebangScripts, () => {
   const { dir, video } = gravadoComRemotion();
   const props = { projeto: PROJETO, video: VIDEO, formato: null, titulo: "O que ninguém te diz d'água" };
   const answer = comandos(dir, { quadros: [{ arquivo: 'quadros/A.png', quadro: 24, composicao: 'QuadroDeEstilo', props }] });
-  assert.equal(answer.quadros[0].comando, `cd "${dir}" && "${process.execPath}" ${REMOTION} still src/index.ts QuadroDeEstilo "${path.join(video, 'quadros', 'A.png')}" --props='${JSON.stringify(props).replaceAll("'", "'\\''")}' --frame=24 --rspack`);
+  assert.deepEqual(batchOf(answer.quadros.comando).quadros, [{
+    arquivo: 'quadros/A.png', destino: path.join(video, 'quadros', 'A.png'), composicao: 'QuadroDeEstilo', quadro: 24, props,
+  }]);
+  assert.ok(answer.quadros.comando.includes("d'\\''água"), answer.quadros.comando);
+});
+
+test('stills of different compositions and props travel in one command, each with its own', needsShebangScripts, () => {
+  const { dir } = gravadoComRemotion();
+  const props = { projeto: PROJETO, video: VIDEO, formato: null, titulo: 'A' };
+  const answer = comandos(dir, {
+    composicao: COMPOSICAO,
+    quadros: [{ arquivo: 'quadros/A.png', quadro: 1 }, { arquivo: 'quadros/B.png', quadro: 2, composicao: 'QuadroDeEstilo', props }],
+  });
+  assert.deepEqual(batchOf(answer.quadros.comando).quadros.map(({ composicao, props: carried }) => [composicao, carried ?? null]), [[COMPOSICAO, null], ['QuadroDeEstilo', props]]);
 });
 
 for (const [label, request, reason] of [
@@ -286,16 +311,18 @@ test('the key stills of a Short are drawn by the vertical composition and those 
   const { dir, video } = curtoEmConstrucao();
   const still = { arquivo: 'quadros/A.png', quadro: 60 };
   const short = askNarrado(dir, { quadros: [still] }, SHORT);
-  assert.equal(short.quadros[0].comando, `cd "${dir}" && "${process.execPath}" ${REMOTION} still src/index.ts NarradoCurto "${path.join(video, '..', SHORT, 'quadros', 'A.png')}" ${propsOf(CANAL, SHORT)} --frame=60 --rspack`);
+  assert.deepEqual(batchOf(short.quadros.comando).quadros, [{
+    arquivo: 'quadros/A.png', destino: path.join(video, '..', SHORT, 'quadros', 'A.png'), composicao: 'NarradoCurto', quadro: 60, props: { projeto: CANAL, video: SHORT, formato: null },
+  }]);
   const long = askNarrado(dir, { quadros: [still] });
-  assert.match(long.quadros[0].comando, / still src\/index\.ts NarradoLongo /);
+  assert.deepEqual(batchOf(long.quadros.comando).quadros.map(({ composicao }) => composicao), ['NarradoLongo']);
 });
 
 test('a Narrado still can add props of its own to the ones the composition always gets', () => {
   const { dir } = planejandoComRemotion();
   const cenas = [{ tipo: 'cartao', inicio: 0, fim: 2, texto: 'Dia 1' }];
   const answer = askNarrado(dir, { quadros: [{ arquivo: 'quadros/A.png', quadro: 12, props: { cenas } }] });
-  assert.ok(answer.quadros[0].comando.includes(`--props='${JSON.stringify({ projeto: CANAL, video: LONGO, formato: null, cenas })}'`), answer.quadros[0].comando);
+  assert.deepEqual(batchOf(answer.quadros.comando).quadros[0].props, { projeto: CANAL, video: LONGO, formato: null, cenas });
 });
 
 test('parts are not answered before the Vídeo has a part plan', () => {

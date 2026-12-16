@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { askRenderCommands, runAnswered } from './support/comandos.mjs';
+import { batchOf, propsOfStill } from './support/render-batch.mjs';
 import { cleanup, run } from './support/narrado.mjs';
 import { PROJETO, VIDEO } from './support/construcao.mjs';
 import { needsShebangScripts } from './support/remotion-stand-in.mjs';
@@ -84,6 +85,7 @@ const propsOf = (command) => {
   const [, file, inline] = PROPS_FLAG.exec(command);
   return JSON.parse(file ? fs.readFileSync(file, 'utf8') : inline);
 };
+const stillPropsOf = (answer) => propsOfStill(batchOf(answer.quadros.comando).quadros[0]);
 const STILL = { arquivo: 'quadros/A.png', quadro: 30 };
 
 function twoPhotoVideo() {
@@ -104,14 +106,14 @@ test('the parts of a plan with a copy are rendered from a props file that draws 
 test('a still is drawn from the copy once the plan made one, and from the original before and when it asks for props of its own', needsFfmpeg, () => {
   const { dir, video } = twoPhotoVideo();
   const plano = JSON.parse(fs.readFileSync(inVideo(video, 'plano.json'), 'utf8'));
-  const drawnBefore = propsOf(ask(dir, { quadros: [STILL] }).quadros[0].comando);
+  const drawnBefore = stillPropsOf(ask(dir, { quadros: [STILL] }));
   assert.deepEqual(drawnBefore, { projeto: PROJETO, video: VIDEO, formato: null });
 
   const [copy] = planParts(dir).fotos;
-  const drawnAfter = propsOf(ask(dir, { quadros: [STILL] }).quadros[0].comando);
+  const drawnAfter = stillPropsOf(ask(dir, { quadros: [STILL] }));
   assert.deepEqual(drawnAfter.cenas.map(({ ativo }) => ativo), [copy.arquivo, plano.cenas[1].ativo]);
 
-  const own = propsOf(ask(dir, { quadros: [{ ...STILL, props: { legenda: [] } }] }).quadros[0].comando);
+  const own = stillPropsOf(ask(dir, { quadros: [{ ...STILL, props: { legenda: [] } }] }));
   assert.deepEqual(own, { projeto: PROJETO, video: VIDEO, formato: null, legenda: [] });
 });
 
@@ -121,7 +123,7 @@ test('a photo replaced after the plan makes the plan stale and its still is draw
   fs.appendFileSync(inVideo(video, 'ativos/grande.jpg'), 'outra foto');
   const parts = ask(dir, { partes: true });
   assert.deepEqual([parts.answered, parts.reason], [false, 'stale-partes']);
-  assert.deepEqual(propsOf(ask(dir, { quadros: [STILL] }).quadros[0].comando), { projeto: PROJETO, video: VIDEO, formato: null });
+  assert.deepEqual(stillPropsOf(ask(dir, { quadros: [STILL] })), { projeto: PROJETO, video: VIDEO, formato: null });
 });
 
 test('a copy the new plan no longer needs is discarded with it', needsFfmpeg, () => {
@@ -205,9 +207,9 @@ function psnrBetween(first, second) {
 }
 
 async function stillAt(dir, video, label) {
-  const [answered] = askRenderCommands(dir, PROJETO, VIDEO, { quadros: [{ arquivo: `quadros/${label}.png`, quadro: LAST_FRAME_OF_FIRST_SHOT }] }).quadros;
-  await runAnswered(answered);
-  return inVideo(video, answered.arquivo);
+  const arquivo = `quadros/${label}.png`;
+  await runAnswered(askRenderCommands(dir, PROJETO, VIDEO, { quadros: [{ arquivo, quadro: LAST_FRAME_OF_FIRST_SHOT }] }).quadros);
+  return inVideo(video, arquivo);
 }
 
 test('a still at the deepest zoom drawn from the copy matches the one drawn from the original within 38 dB PSNR, and is drawn from the copy', needsRender, async () => {

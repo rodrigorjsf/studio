@@ -131,8 +131,8 @@ export const STEPS = [
     id: 'quadros-da-versao',
     needs: RENDERED,
     prepare: (ctx) => ctx.fixtures.gravadoStills(),
-    command: (ctx, commands) => ({ argv: shellScript(commands) }),
-    after: (ctx, run, commands) => ({ stills: commands.length }),
+    command: (ctx, { commands }) => ({ argv: shellScript(commands) }),
+    after: (ctx, run, { stills }) => ({ stills }),
   },
   {
     id: 'render-da-versao',
