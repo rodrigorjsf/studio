@@ -18,7 +18,7 @@ import { transcribeIndependently } from '../plugin/estudio/scripts/lib/referenci
 import { curlConfigRoutingEveryDownloadTo, opensslAvailable, selfSignedCertificate, serverThatDropsTheFirstDownload } from './support/dropping-server.mjs';
 import { assetOf } from './support/release-assets.mjs';
 import { asInstalled } from './support/mcp-session.mjs';
-import { estudioFolder, OLD_REMOTION, REMOTION_PIN, TYPESCRIPT_PIN } from './support/computer.mjs';
+import { estudioFolder, filesOf, OLD_REMOTION, REMOTION_PIN, TYPESCRIPT_PIN } from './support/computer.mjs';
 import {
   hasWindows, linux as wslPath, pluginMirror, windows as winPath, windowsPythonStandIn,
 } from './support/windows-computer.mjs';
@@ -60,36 +60,31 @@ const listenerContent = (name) => `listener bytes of ${name}\n`;
 
 const FACE_FOLDER = ['modelos', 'rosto'];
 const FACE_PARTIAL_FOLDER = ['partial', 'face-detector'];
-const FACE_FILES = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8'))
-  .sources.find((source) => source.id === 'face-detector').files.map((file) => file.name);
+const FACE_FILES = filesOf('face-detector');
 const faceDetectorContent = (name) => `face detector bytes of ${name}\n`;
 
-function faceDetectorFixture(root, { wrongSha = [], urlOf = (file) => pathToFileURL(file).href } = {}) {
-  const upstream = path.join(root, 'face detector fixtures');
+const fileUrl = (file) => pathToFileURL(file).href;
+
+function mirrorFixture(root, { folder, names, contentOf, wrongSha, urlOf }) {
+  const upstream = path.join(root, folder);
   fs.mkdirSync(upstream);
-  const files = FACE_FILES.map((name) => {
-    fs.writeFileSync(path.join(upstream, name), faceDetectorContent(name));
+  const files = names.map((name) => {
+    fs.writeFileSync(path.join(upstream, assetOf(name)), contentOf(name));
     return {
       name,
-      sha256: wrongSha.includes(name) ? sha256('something else') : sha256(faceDetectorContent(name)),
-      url: urlOf(path.join(upstream, name)),
+      sha256: wrongSha.includes(name) ? sha256('something else') : sha256(contentOf(name)),
+      url: urlOf(path.join(upstream, assetOf(name))),
     };
   });
   return { upstream, files };
 }
 
-function listenerFixture(root, { wrongSha = [], urlOf = (file) => pathToFileURL(file).href } = {}) {
-  const upstream = path.join(root, 'listener fixtures');
-  fs.mkdirSync(upstream);
-  const files = LISTENER_FILES.map((name) => {
-    fs.writeFileSync(path.join(upstream, assetOf(name)), listenerContent(name));
-    return {
-      name,
-      sha256: wrongSha.includes(name) ? sha256('something else') : sha256(listenerContent(name)),
-      url: urlOf(path.join(upstream, assetOf(name))),
-    };
-  });
-  return { upstream, files };
+function faceDetectorFixture(root, { wrongSha = [], urlOf = fileUrl } = {}) {
+  return mirrorFixture(root, { folder: 'face detector fixtures', names: FACE_FILES, contentOf: faceDetectorContent, wrongSha, urlOf });
+}
+
+function listenerFixture(root, { wrongSha = [], urlOf = fileUrl } = {}) {
+  return mirrorFixture(root, { folder: 'listener fixtures', names: LISTENER_FILES, contentOf: listenerContent, wrongSha, urlOf });
 }
 
 function modelFixture(root, { wrongSha = [], wrongListenerSha = [], wrongFaceSha = [] } = {}) {
