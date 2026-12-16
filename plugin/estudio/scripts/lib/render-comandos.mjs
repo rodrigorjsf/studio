@@ -70,10 +70,10 @@ function stillProblem(still) {
   return null;
 }
 
-const encodingOf = (folder, environment, narrado) => {
+const renderSettingsOf = (folder, environment, narrado) => {
   const aceleracao = remotionAcceleration(folder);
   const concorrencia = concurrencyOfThisComputer({ narrado, environment });
-  return { aceleracao, concorrencia, codificacao: { aceleracao: aceleracao.aceleracao, bitrate: VIDEO_BITRATE, narrado } };
+  return { answered: { aceleracao, concorrencia }, codificacao: { aceleracao: aceleracao.aceleracao, bitrate: VIDEO_BITRATE, narrado } };
 };
 
 const propsEntryOf = (props, propsFile) => {
@@ -143,16 +143,10 @@ function deliveryOf({
     const outcome = approvalOutcome({ folder, dir, video, record, kit, composition });
     answer.entrega = formatos.map((formato) => {
       const { item, ...entry } = mp4Of(formato, ENTREGA);
-      if (formato !== kit.formato || !outcome) {
-        answer.videos.push(item);
-        return entry;
-      }
-      if (!outcome.copia) {
-        answer.videos.push(item);
-        return { ...entry, ...outcome };
-      }
-      answer.copias.push({ arquivo: entry.arquivo, de: videoPath(dir, outcome.copia.de), destino: item.destino });
-      return { ...entry, ...outcome };
+      const decided = formato === kit.formato ? outcome : null;
+      if (decided?.copia) answer.copias.push({ arquivo: entry.arquivo, de: videoPath(dir, decided.copia.de), destino: item.destino });
+      else answer.videos.push(item);
+      return { ...entry, ...decided };
     });
     if (wanted.sobreposicao ?? kit.entregaveis?.overlays === true) {
       const arquivo = `${ENTREGA}/${video} sobreposição.mov`;
@@ -166,6 +160,41 @@ function deliveryOf({
 }
 
 const driverCommand = (folder, batch) => `cd ${doubleQuoted(folder)} && ${doubleQuoted(process.execPath)} ${doubleQuoted(RENDER_DRIVER)} --lote=${singleQuoted(JSON.stringify(batch))}`;
+
+function answerOf(context, request, environment) {
+  const {
+    folder, dir, projeto, video, narrado, composition,
+  } = context;
+  const wantsDelivery = 'versao' in request || 'entrega' in request;
+  const rendersVideo = wantsDelivery || request.partes;
+  const { answered: settingsAnswer, codificacao } = rendersVideo ? renderSettingsOf(folder, environment, narrado) : {};
+  const answer = { answered: true, projeto, video, ...settingsAnswer };
+  const { plan, reason } = narrado && (request.partes || request.quadros) ? currentPartsPlan(dir) : {};
+  const batch = { estudio: folder };
+  const copies = [];
+  const videos = [];
+  if (request.quadros) batch.quadros = stillsOf(context, request.quadros, plan);
+  if (request.partes) {
+    if (reason) return { refusal: reason };
+    const parts = partsOf(context, plan);
+    answer.partes = parts.map(({ parte, arquivo }) => ({ n: parte, arquivo }));
+    videos.push(...parts);
+  }
+  if (wantsDelivery) {
+    const kit = kitOfVideo(dir);
+    if (!isObject(kit)) return { refusal: 'no-kit' };
+    const { videos: delivered, copias, ...descriptors } = deliveryOf(context, kit, request);
+    Object.assign(answer, descriptors);
+    videos.push(...delivered);
+    copies.push(...copias);
+    if (request.versao) batch.registro = { projeto, video, versao: request.versao, composicao: composition };
+  }
+  if (videos.length > 0) Object.assign(batch, { videos, codificacao });
+  if (copies.length > 0) batch.copias = copies;
+  answer.comando = driverCommand(folder, batch);
+  answer.arquivos = [...copies, ...(batch.quadros ?? []), ...videos].map(({ arquivo }) => arquivo);
+  return { answer };
+}
 
 export function comandosDeRender(folder, projetoNome, videoNome, requestText, { environment = process.env } = {}) {
   const { value: request, problem } = parseJsonObject(requestText, `what to ask for (${ASKS.join(', ')})`);
@@ -187,37 +216,9 @@ export function comandosDeRender(folder, projetoNome, videoNome, requestText, { 
   const stillWithoutComposition = request.quadros?.some((still) => !still.composicao);
   if (!narrado && !composition && (wantsDelivery || stillWithoutComposition)) return refuse('needs-composicao');
   if (!fs.existsSync(path.join(folder, REMOTION_CLI_FILE))) return refuse('no-remotion');
-
   const context = {
     folder, dir, projeto, video, narrado, composition, record,
   };
-  const answer = { answered: true, projeto, video };
-  const rendersVideo = wantsDelivery || request.partes;
-  const { codificacao, ...encoding } = rendersVideo ? encodingOf(folder, environment, narrado) : {};
-  Object.assign(answer, encoding);
-  const { plan, reason } = narrado && (request.partes || request.quadros) ? currentPartsPlan(dir) : {};
-  const batch = { estudio: folder };
-  const copies = [];
-  const videos = [];
-  if (request.quadros) batch.quadros = stillsOf(context, request.quadros, plan);
-  if (request.partes) {
-    if (reason) return refuse(reason);
-    const parts = partsOf(context, plan);
-    answer.partes = parts.map(({ parte, arquivo }) => ({ n: parte, arquivo }));
-    videos.push(...parts);
-  }
-  if (wantsDelivery) {
-    const kit = kitOfVideo(dir);
-    if (!isObject(kit)) return refuse('no-kit');
-    const { videos: delivered, copias, ...descriptors } = deliveryOf(context, kit, request);
-    Object.assign(answer, descriptors);
-    videos.push(...delivered);
-    copies.push(...copias);
-    if (request.versao) batch.registro = { projeto, video, versao: request.versao, composicao: composition };
-  }
-  if (videos.length > 0) Object.assign(batch, { videos, codificacao });
-  if (copies.length > 0) batch.copias = copies;
-  answer.comando = driverCommand(folder, batch);
-  answer.arquivos = [...copies, ...(batch.quadros ?? []), ...videos].map(({ arquivo }) => arquivo);
-  return answer;
+  const { answer, refusal: reason } = answerOf(context, request, environment);
+  return reason ? refuse(reason) : answer;
 }

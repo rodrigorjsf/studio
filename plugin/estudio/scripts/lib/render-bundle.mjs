@@ -48,13 +48,26 @@ export const bundleFolderOf = (estudio) => path.join(estudio, BUNDLE_FOLDER);
 
 export const isBundled = (directory) => fs.existsSync(path.join(directory, BUNDLED_PAGE));
 
+export const stagingFolderOf = (cache, key) => path.join(cache, `${STAGING_PREFIX}-${key}-${process.pid}`);
+
+export function moveIntoPlace({ staging, directory }) {
+  try {
+    fs.renameSync(staging, directory);
+    return true;
+  } catch (error) {
+    fs.rmSync(staging, { recursive: true, force: true });
+    if (!isBundled(directory)) throw error;
+    return false;
+  }
+}
+
 export async function ensureBundle({ estudio, remotion }) {
   const key = bundleKeyOf(estudio);
   const cache = bundleFolderOf(estudio);
   const directory = path.join(cache, key);
   if (isBundled(directory)) return { directory, key, reused: true };
   fs.mkdirSync(cache, { recursive: true });
-  const staging = path.join(cache, `${STAGING_PREFIX}-${key}-${process.pid}`);
+  const staging = stagingFolderOf(cache, key);
   fs.rmSync(staging, { recursive: true, force: true });
   try {
     await remotion.bundle({
@@ -65,13 +78,12 @@ export async function ensureBundle({ estudio, remotion }) {
       enableCaching: false,
       publicDir: path.join(cache, NO_PUBLIC_FOLDER),
     });
-    fs.renameSync(staging, directory);
   } catch (error) {
     fs.rmSync(staging, { recursive: true, force: true });
     if (!isBundled(directory)) throw error;
     return { directory, key, reused: true };
   }
-  return { directory, key, reused: false };
+  return { directory, key, reused: !moveIntoPlace({ staging, directory }) };
 }
 
 const pointsAt = (link, target) => {

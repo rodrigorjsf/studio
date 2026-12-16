@@ -3,14 +3,13 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  bundleFolderOf, bundleKeyOf, ensureBundle, isBundled, keepRecentBundles, markBundleInUse,
+  bundleFolderOf, bundleKeyOf, ensureBundle, isBundled, keepRecentBundles, markBundleInUse, moveIntoPlace, stagingFolderOf,
 } from '../../plugin/estudio/scripts/lib/render-bundle.mjs';
 import { repoRoot } from './narrado.mjs';
 
 const WAIT_MS = 250;
 const GIVE_UP_AFTER_MS = 15 * 60 * 1000;
 const STALE_LOCK_MS = 10 * 60 * 1000;
-const STAGING_PREFIX = '.montando';
 const BUILDING_PREFIX = '.constroi';
 
 export function storeFolder(environment = process.env) {
@@ -39,16 +38,11 @@ function bundlerOf(estudio) {
 }
 
 function copyInto(source, target, key) {
-  const staging = path.join(path.dirname(target), `${STAGING_PREFIX}-${key}-${process.pid}`);
+  const staging = stagingFolderOf(path.dirname(target), key);
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.rmSync(staging, { recursive: true, force: true });
   fs.cpSync(source, staging, { recursive: true });
-  try {
-    fs.renameSync(staging, target);
-  } catch (error) {
-    fs.rmSync(staging, { recursive: true, force: true });
-    if (!isBundled(target)) throw error;
-  }
+  moveIntoPlace({ staging, directory: target });
 }
 
 const lockIsStale = (lock) => Date.now() - (fs.statSync(lock, { throwIfNoEntry: false })?.mtimeMs ?? 0) > STALE_LOCK_MS;

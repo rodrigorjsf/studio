@@ -194,7 +194,7 @@ function itemDrawer({
     }
     return compositions.get(selection);
   };
-  const drawn = (event, stage, drawing) => async (item) => {
+  const drawerOf = (event, stage, drawing) => async (item) => {
     const started = nowMs();
     const announce = (extra = {}) => emit({
       evento: event, ...placeOf(item), ms: nowMs() - started, ...extra,
@@ -241,7 +241,7 @@ function itemDrawer({
     puppeteerInstance: browser,
     logLevel: LOG_LEVEL,
   }));
-  return { still: drawn('quadro', 'quadro', drawStill), video: drawn('render', 'render', drawVideo) };
+  return { still: drawerOf('quadro', 'quadro', drawStill), video: drawerOf('render', 'render', drawVideo) };
 }
 
 async function copyFiles({ copias, emit }) {
