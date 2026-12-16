@@ -112,14 +112,17 @@ function keepGrayFrames(grayFrames) {
   }
 }
 
+const DETECTORS = `blackdetect=d=${BLACK_MIN_SECONDS}:pix_th=0.10,freezedetect=n=-60dB:d=${FROZEN_MIN_SECONDS}`;
+
+const DETECTING_PASS = { graph: `[0:v:0]${DETECTORS}[v]`, outputs: ['-map', '[v]', '-f', 'null', '-'] };
+
+const detectingAndChangesPass = (grayFrames) => ({
+  graph: `[0:v:0]split=3[detect][cuts][gray];[detect]${DETECTORS}[v];[cuts]select='gt(scene,${CUT_SCORE})',metadata=print:file=-,nullsink;[gray]fps=${NARRADO_FPS},scale=${GRAY_SIDE}:${GRAY_SIDE}:flags=area,format=gray[small]`,
+  outputs: ['-map', '[v]', '-f', 'null', '-', '-map', '[small]', '-f', 'rawvideo', rawGrayFramesOf(grayFrames)],
+});
+
 function pictureOf(ffmpeg, file, media, grayFrames) {
-  const detectors = `blackdetect=d=${BLACK_MIN_SECONDS}:pix_th=0.10,freezedetect=n=-60dB:d=${FROZEN_MIN_SECONDS}`;
-  const graph = grayFrames
-    ? `[0:v:0]split=3[detect][cuts][gray];[detect]${detectors}[v];[cuts]select='gt(scene,${CUT_SCORE})',metadata=print:file=-,nullsink;[gray]fps=${NARRADO_FPS},scale=${GRAY_SIDE}:${GRAY_SIDE}:flags=area,format=gray[small]`
-    : `[0:v:0]${detectors}[v]`;
-  const outputs = grayFrames
-    ? ['-map', '[v]', '-f', 'null', '-', '-map', '[small]', '-f', 'rawvideo', rawGrayFramesOf(grayFrames)]
-    : ['-map', '[v]', '-f', 'null', '-'];
+  const { graph, outputs } = grayFrames ? detectingAndChangesPass(grayFrames) : DETECTING_PASS;
   const run = runTool(ffmpeg, ['-hide_banner', '-nostats', '-y', '-i', file, '-an', '-filter_complex', graph, ...outputs], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
   if (run.status !== 0) return null;
   const picture = {
@@ -149,7 +152,7 @@ function audioOf(ffmpeg, file, media, speechCopy) {
   };
 }
 
-function keptMeasures(folder, sha256, changes) {
+function keptMeasures(folder, sha256, withPictureChanges) {
   const entry = readJson(path.join(folder, ENTRY));
   const valid = isObject(entry) && entry.schemaVersion === SCHEMA_VERSION && entry.sha256 === sha256
     && isObject(entry.media) && isObject(entry.audio) && (entry.picture === null || isObject(entry.picture));
@@ -158,7 +161,7 @@ function keptMeasures(folder, sha256, changes) {
   if (speechCopy && !fs.existsSync(speechCopy)) return null;
   const grayFrames = typeof entry.grayFrames === 'string' ? path.join(folder, entry.grayFrames) : null;
   const keptGrayFrames = grayFrames && fs.existsSync(grayFrames) ? grayFrames : null;
-  if (changes && entry.picture && !(Array.isArray(entry.picture.cortes) && keptGrayFrames)) return null;
+  if (withPictureChanges && entry.picture && !(Array.isArray(entry.picture.cortes) && keptGrayFrames)) return null;
   return {
     sha256, media: entry.media, picture: entry.picture, audio: entry.audio, speechCopy, grayFrames: keptGrayFrames,
   };
@@ -193,10 +196,10 @@ function speechCopyOf(folder, file, media) {
   return path.join(folder, speechCopyNameOf(file));
 }
 
-function grayFramesOf(folder, media, changes) {
+function freshGrayFramesFile(folder, media, withPictureChanges) {
   const file = path.join(folder, GRAY_FRAMES_NAME);
   fs.rmSync(file, { force: true });
-  if (!changes || !media.hasPicture) return null;
+  if (!withPictureChanges || !media.hasPicture) return null;
   try {
     fs.mkdirSync(folder, { recursive: true });
   } catch {
@@ -228,10 +231,10 @@ function measuresCopiedInto(folder, file, measures) {
 }
 
 function measuresKeptElsewhere({
-  videoDir, sha256, folder, file, changes,
+  videoDir, sha256, folder, file, withPictureChanges,
 }) {
   for (const other of storeFoldersIn(videoDir).filter((candidate) => candidate !== folder)) {
-    const kept = keptMeasures(other, sha256, changes);
+    const kept = keptMeasures(other, sha256, withPictureChanges);
     const own = kept && measuresCopiedInto(folder, file, kept);
     if (own) return own;
   }
@@ -239,18 +242,18 @@ function measuresKeptElsewhere({
 }
 
 export function measuresOf({
-  ffmpeg, ffprobe, file, videoDir = null, changes = false,
+  ffmpeg, ffprobe, file, videoDir = null, withPictureChanges = false,
 }) {
   if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return null;
   const sha256 = sha256Of(file);
   const folder = path.join(path.dirname(file), STORE, path.basename(file));
-  const kept = keptMeasures(folder, sha256, changes) ?? (videoDir && measuresKeptElsewhere({
-    videoDir, sha256, folder, file, changes,
+  const kept = keptMeasures(folder, sha256, withPictureChanges) ?? (videoDir && measuresKeptElsewhere({
+    videoDir, sha256, folder, file, withPictureChanges,
   }));
   if (kept) return kept;
   const media = mediaOf(ffprobe, file);
   if (!media) return null;
-  const grayFramesFile = grayFramesOf(folder, media, changes);
+  const grayFramesFile = freshGrayFramesFile(folder, media, withPictureChanges);
   const picture = media.hasPicture ? pictureOf(ffmpeg, file, media, grayFramesFile) : null;
   const speechCopyFile = speechCopyOf(folder, file, media);
   const audio = audioOf(ffmpeg, file, media, speechCopyFile);
