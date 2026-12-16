@@ -243,7 +243,7 @@ export function currentPartsPlan(dir) {
   return current ? { plan } : { reason: 'stale-partes' };
 }
 
-function deleted(file) {
+function tryDelete(file) {
   try {
     fs.rmSync(file, { force: true });
     return true;
@@ -252,7 +252,7 @@ function deleted(file) {
   }
 }
 
-const deleteParts = (dir, plan) => plan.partes.filter(({ arquivo }) => deleted(videoPath(dir, arquivo))).length;
+const countDeletedParts = (dir, plan) => plan.partes.filter(({ arquivo }) => tryDelete(videoPath(dir, arquivo))).length;
 
 export function juntarRender(folder, projetoNome, videoNome, destino, ffmpeg, ffprobe) {
   const context = buildContext(folder, projetoNome, videoNome);
@@ -285,7 +285,7 @@ export function juntarRender(folder, projetoNome, videoNome, destino, ffmpeg, ff
     fs.rmSync(target, { force: true });
     return refuse('drift', { problemas: measured.problems, deriva: measured.deriva ?? null });
   }
-  const partesApagadas = deleteParts(dir, plan);
+  const partesApagadas = countDeletedParts(dir, plan);
   return {
     joined: true,
     projeto,
