@@ -153,7 +153,7 @@ test('a Formato or an overlay she asked for this Vídeo only is added to what th
   assert.equal(answer.sobreposicao.arquivo, 'entrega/Dica rápida sobreposição.mov');
 });
 
-const stillsCommand = (dir) => `cd "${dir}" && "${process.execPath}" "${RENDER_DRIVER}" --lote=`;
+const driverCommandStart = (dir) => `cd "${dir}" && "${process.execPath}" "${RENDER_DRIVER}" --lote=`;
 
 test('the stills of a Gravado composition are answered as one command that draws all of them, each at its frame, and none of the render flags', needsShebangScripts, () => {
   const { dir, video } = gravadoComRemotion();
@@ -161,7 +161,7 @@ test('the stills of a Gravado composition are answered as one command that draws
   const answer = comandos(dir, { composicao: COMPOSICAO, quadros: stills });
   assert.equal(answer.answered, true, JSON.stringify(answer));
   assert.deepEqual(answer.quadros.arquivos, stills.map(({ arquivo }) => arquivo));
-  assert.ok(answer.quadros.comando.startsWith(stillsCommand(dir)), answer.quadros.comando);
+  assert.ok(answer.quadros.comando.startsWith(driverCommandStart(dir)), answer.quadros.comando);
   assert.deepEqual(batchOf(answer.quadros.comando), {
     estudio: dir,
     quadros: stills.map(({ arquivo, quadro }) => ({

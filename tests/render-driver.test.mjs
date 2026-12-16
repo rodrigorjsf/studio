@@ -188,6 +188,58 @@ test('a still that fails stops the batch with one failure line that names it, an
   assert.deepEqual(remotion.calls('close').length, 1);
 });
 
+const FAIL_AT_SECOND = { ESTUDIO_STAND_IN_FAIL_FRAME: '20' };
+const threeStills = (video) => [stillOf(video, '01-abertura', 10), stillOf(video, '02-numero', 20), stillOf(video, '03-chamada', 30)];
+const framesDrawn = (remotion) => remotion.calls('renderStill').map(({ frame }) => frame);
+
+test('a batch run again after it failed does not draw the stills it already drew', () => {
+  const { estudio, video, remotion } = driverEstudio();
+  const first = drive(estudio, threeStills(video), { environment: FAIL_AT_SECOND });
+  const drawnFile = path.join(video, 'revisao', 'v01', '01-abertura.png');
+  const drawnAt = fs.statSync(drawnFile).mtimeMs;
+
+  const second = drive(estudio, threeStills(video));
+
+  assert.equal(first.code, 1);
+  assert.equal(second.code, 0, second.stderr);
+  assert.deepEqual(eventsNamed(second, 'quadro').map(({ arquivo, retomado }) => [arquivo, retomado ?? false]), [['revisao/v01/01-abertura.png', true], ['revisao/v01/02-numero.png', false], ['revisao/v01/03-chamada.png', false]]);
+  assert.deepEqual(framesDrawn(remotion), [10, 20, 20, 30]);
+  assert.equal(fs.statSync(drawnFile).mtimeMs, drawnAt);
+  assert.equal(eventsNamed(second, 'fim')[0].quadros, 3);
+});
+
+test('a batch run again after it succeeded draws every still again', () => {
+  const { estudio, video, remotion } = driverEstudio();
+  drive(estudio, threeStills(video), { environment: FAIL_AT_SECOND });
+  drive(estudio, threeStills(video));
+
+  const third = drive(estudio, threeStills(video));
+
+  assert.deepEqual(eventsNamed(third, 'quadro').map(({ retomado }) => retomado ?? false), [false, false, false]);
+  assert.deepEqual(framesDrawn(remotion), [10, 20, 20, 30, 10, 20, 30]);
+});
+
+test('a different batch after a failure draws all its stills', () => {
+  const { estudio, video, remotion } = driverEstudio();
+  drive(estudio, threeStills(video), { environment: FAIL_AT_SECOND });
+
+  const other = drive(estudio, [stillOf(video, '01-abertura', 10), stillOf(video, '02-numero', 21)]);
+
+  assert.deepEqual(eventsNamed(other, 'quadro').map(({ retomado }) => retomado ?? false), [false, false]);
+  assert.deepEqual(framesDrawn(remotion), [10, 20, 10, 21]);
+});
+
+test('a still whose file changed after the failed batch is drawn again', () => {
+  const { estudio, video, remotion } = driverEstudio();
+  drive(estudio, threeStills(video), { environment: FAIL_AT_SECOND });
+  fs.writeFileSync(path.join(video, 'revisao', 'v01', '01-abertura.png'), 'she replaced it by hand');
+
+  const second = drive(estudio, threeStills(video));
+
+  assert.deepEqual(eventsNamed(second, 'quadro').map(({ retomado }) => retomado ?? false), [false, false, false]);
+  assert.deepEqual(framesDrawn(remotion), [10, 20, 10, 20, 30]);
+});
+
 test('a props file that is gone fails the batch at the still that needs it, in the composition step', () => {
   const { estudio, video, remotion } = driverEstudio();
 

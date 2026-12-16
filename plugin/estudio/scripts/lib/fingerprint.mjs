@@ -7,6 +7,7 @@ import { kitFileOfVideo, kitOfVideo } from './kit.mjs';
 import {
   compositionIdProblem, EDIT_FINGERPRINT, KIT_ASSETS, renderFileOf, REVISAO, versionNameProblem,
 } from './layout.mjs';
+import { filesUnder } from './pastas.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 import { isObject, nowOf, readJson } from './valores.mjs';
 
@@ -21,18 +22,6 @@ const digestOf = (entries) => crypto.createHash('sha256').update(JSON.stringify(
 const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true;
 const absolute = (root, relative) => path.join(root, ...relative.split('/'));
 const staysInside = (relative) => typeof relative === 'string' && relative !== '' && !path.isAbsolute(relative) && !relative.includes('\\') && !relative.split('/').includes('..');
-
-function filesUnder(root, relativeFolder) {
-  const folder = absolute(root, relativeFolder);
-  if (!fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return [];
-  return fs.readdirSync(folder, { withFileTypes: true })
-    .flatMap((entry) => {
-      const relative = `${relativeFolder}/${entry.name}`;
-      if (entry.isDirectory()) return filesUnder(root, relative);
-      return entry.isFile() ? [relative] : [];
-    })
-    .sort();
-}
 
 const hashedFile = (root, relative) => [relative, staysInside(relative) && isFile(absolute(root, relative)) ? sha256Of(absolute(root, relative)) : null];
 

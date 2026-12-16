@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { askRenderCommands, runAnswered } from './support/comandos.mjs';
-import { batchOf, propsOfStill } from './support/render-batch.mjs';
+import { batchOf } from './support/render-batch.mjs';
 import { cleanup, run } from './support/narrado.mjs';
 import { PROJETO, VIDEO } from './support/construcao.mjs';
 import { needsShebangScripts } from './support/remotion-stand-in.mjs';
@@ -85,7 +85,10 @@ const propsOf = (command) => {
   const [, file, inline] = PROPS_FLAG.exec(command);
   return JSON.parse(file ? fs.readFileSync(file, 'utf8') : inline);
 };
-const stillPropsOf = (answer) => propsOfStill(batchOf(answer.quadros.comando).quadros[0]);
+const stillPropsOf = (answer) => {
+  const [still] = batchOf(answer.quadros.comando).quadros;
+  return still.propsArquivo ? JSON.parse(fs.readFileSync(still.propsArquivo, 'utf8')) : still.props ?? {};
+};
 const STILL = { arquivo: 'quadros/A.png', quadro: 30 };
 
 function twoPhotoVideo() {

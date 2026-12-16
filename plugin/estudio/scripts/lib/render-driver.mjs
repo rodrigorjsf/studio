@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { filesUnder } from './pastas.mjs';
 
 const BUNDLE_FOLDER = '.bundles';
 const BUNDLE_FORMAT = 1;
@@ -16,18 +17,11 @@ const NO_PUBLIC_FOLDER = 'sem-pasta-publica';
 const STAGING_PREFIX = '.montando';
 const LOG_LEVEL = 'error';
 const STILL_FORMAT = 'png';
+const INTERRUPTED_BATCH_FILE = 'lote-interrompido.json';
 const REMOTION_CLI_PACKAGE = path.join('node_modules', '@remotion', 'cli', 'package.json');
 
-const sortedByName = (entries) => [...entries].sort((a, b) => (a.name < b.name ? -1 : 1));
 const messageOf = (error) => (error instanceof Error ? error.message : String(error));
 const nowMs = () => Number(process.hrtime.bigint() / 1_000_000n);
-
-function filesUnder(root, folder) {
-  return sortedByName(fs.readdirSync(path.join(root, folder), { withFileTypes: true })).flatMap((entry) => {
-    const relative = `${folder}/${entry.name}`;
-    return fs.statSync(path.join(root, relative)).isDirectory() ? filesUnder(root, relative) : [relative];
-  });
-}
 
 function installedVersion(estudio, name) {
   const manifest = path.join(estudio, 'node_modules', ...name.split('/'), 'package.json');
@@ -40,7 +34,7 @@ function declaredDependencies(estudio) {
 }
 
 function bundleKeyOf(estudio) {
-  const sourceFiles = fs.existsSync(path.join(estudio, SOURCE_FOLDER)) ? filesUnder(estudio, SOURCE_FOLDER) : [];
+  const sourceFiles = filesUnder(estudio, SOURCE_FOLDER);
   const codeFiles = [...sourceFiles, ...CODE_FILES.filter((file) => fs.existsSync(path.join(estudio, file)))];
   const hash = createHash('sha256');
   hash.update(`bundle format ${BUNDLE_FORMAT}\n`);
@@ -176,8 +170,43 @@ async function prepareBundle({ estudio, remotion, emit }) {
   return bundle;
 }
 
+const batchIdOf = (stills) => createHash('sha256').update(JSON.stringify(stills)).digest('hex');
+
+function drawnStill(still) {
+  const { size, mtimeMs } = fs.statSync(still.destino);
+  return { destino: still.destino, size, mtimeMs };
+}
+
+function stillsDrawnBefore(bundle, batchId) {
+  try {
+    const kept = JSON.parse(fs.readFileSync(path.join(bundle.directory, INTERRUPTED_BATCH_FILE), 'utf8'));
+    return kept.lote === batchId ? new Map(kept.feitos.map((drawn) => [drawn.destino, drawn])) : new Map();
+  } catch {
+    return new Map();
+  }
+}
+
+function isStillAsDrawn(still, before) {
+  try {
+    const { size, mtimeMs } = fs.statSync(still.destino);
+    return before !== undefined && before.size === size && before.mtimeMs === mtimeMs;
+  } catch {
+    return false;
+  }
+}
+
+function keepInterruptedBatch({ bundle, batchId, drawn }) {
+  const file = path.join(bundle.directory, INTERRUPTED_BATCH_FILE);
+  try {
+    if (drawn.length === 0) fs.rmSync(file, { force: true });
+    else fs.writeFileSync(file, JSON.stringify({ lote: batchId, feitos: drawn }));
+  } catch {
+    return;
+  }
+}
+
 function stillDrawer({
-  bundle, browser, remotion, emit,
+  bundle, browser, remotion, emit, before,
 }) {
   const compositions = new Map();
   const compositionOf = async (still, inputProps) => {
@@ -189,10 +218,17 @@ function stillDrawer({
     }
     return compositions.get(selection);
   };
+  const announce = (still, started, extra = {}) => emit({
+    evento: 'quadro', arquivo: still.arquivo, composicao: still.composicao, quadro: still.quadro, ms: nowMs() - started, ...extra,
+  });
   return async (still) => {
+    const started = nowMs();
+    if (isStillAsDrawn(still, before.get(still.destino))) {
+      announce(still, started, { retomado: true });
+      return drawnStill(still);
+    }
     const inputProps = await inStage('composicao', still, async () => propsOf(still));
     const composition = await inStage('composicao', still, () => compositionOf(still, inputProps));
-    const started = nowMs();
     await inStage('quadro', still, async () => {
       fs.mkdirSync(path.dirname(still.destino), { recursive: true });
       await remotion.renderStill({
@@ -207,9 +243,8 @@ function stillDrawer({
         logLevel: LOG_LEVEL,
       });
     });
-    emit({
-      evento: 'quadro', arquivo: still.arquivo, composicao: still.composicao, quadro: still.quadro, ms: nowMs() - started,
-    });
+    announce(still, started);
+    return drawnStill(still);
   };
 }
 
@@ -217,18 +252,23 @@ async function renderStills({
   estudio, stills, remotion, emit,
 }) {
   const started = nowMs();
+  const batchId = batchIdOf(stills);
+  const drawn = [];
+  let bundle = null;
   let browser = null;
   emit({ evento: 'lote', quadros: stills.length });
   try {
-    const bundle = await prepareBundle({ estudio, remotion, emit });
+    bundle = await prepareBundle({ estudio, remotion, emit });
     browser = await inStage('navegador', null, () => remotion.openBrowser('chrome', { logLevel: LOG_LEVEL }));
     const draw = stillDrawer({
-      bundle, browser, remotion, emit,
+      bundle, browser, remotion, emit, before: stillsDrawnBefore(bundle, batchId),
     });
-    for (const still of stills) await draw(still);
+    for (const still of stills) drawn.push(await draw(still));
+    fs.rmSync(path.join(bundle.directory, INTERRUPTED_BATCH_FILE), { force: true });
     emit({ evento: 'fim', quadros: stills.length, ms: nowMs() - started });
     return true;
   } catch (error) {
+    if (bundle) keepInterruptedBatch({ bundle, batchId, drawn });
     emit(failureLine(error));
     return false;
   } finally {
