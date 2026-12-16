@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { runGit } from './support/git.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const testEnv = path.join(repoRoot, 'scripts', 'test-env.mjs');
@@ -21,10 +22,7 @@ function tempRoot() {
   return root;
 }
 
-function git(cwd, ...args) {
-  const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, env: cleanEnv, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-}
+const git = (cwd, ...args) => runGit(cwd, cleanEnv, ...args);
 
 const STAND_IN_INSTALLER = `#!/bin/sh
 echo "$1 $2" >> "$2/installer.log"

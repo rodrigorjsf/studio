@@ -2,8 +2,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import assert from 'node:assert/strict';
 import { pluginRoot } from './computer.mjs';
+import { runGit, withoutGitVariables } from './git.mjs';
 import { stub } from './stand-in-programs.mjs';
 import { newTemporaryFolder } from './temporary-folder.mjs';
 
@@ -15,15 +15,12 @@ export const SKIP = process.platform === 'win32' ? 'the helper is a bash script'
   : ['bash', 'jq', 'git'].filter(lacks).map((program) => `needs ${program}`).join(', ') || false;
 
 const PROVIDER_KEYS = ['GEMINI_API_KEY', 'GOOGLE_TTS_API_KEY', 'AZURE_SPEECH_KEY', 'AZURE_SPEECH_REGION', 'ELEVENLABS_API_KEY', 'ANTHROPIC_API_KEY'];
-const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_') && !PROVIDER_KEYS.includes(key)));
+const cleanEnv = Object.fromEntries(Object.entries(withoutGitVariables(process.env)).filter(([key]) => !PROVIDER_KEYS.includes(key)));
 
 const UNSET_OPTIONS = PROVIDER_KEYS.slice(0, 5).map((name) => `  ❯ ${name} (not set)`).join('\n');
 export const ALL_OPTIONS_UNSET = `cat <<'OPTIONS'\n${UNSET_OPTIONS}\nOPTIONS`;
 
-const git = (cwd, ...args) => {
-  const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, env: cleanEnv, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-};
+const git = (cwd, ...args) => runGit(cwd, cleanEnv, ...args);
 
 export const write = (file, text) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -78,6 +75,7 @@ export function helperRun({ seeded, machine = null, plugin = pluginRoot, estudio
     evidence,
     sandbox,
     doctor: () => runHelper('doctor', run),
+    turn: (...options) => runHelper('turn', run, ...options),
     stream: (inbox, ...options) => runHelper('stream', run, inbox, ...options),
   };
 }

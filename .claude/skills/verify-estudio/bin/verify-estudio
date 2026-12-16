@@ -250,11 +250,10 @@ cmd_turn() {
   if [ "$rc" = 0 ] && [ -n "$sid" ]; then echo "$sid" > "$EVIDENCE/session"; fi
   copy_transcripts
   echo "--- turn $n summary"
-  jq -r '"session \(.session_id)  cost $\(.total_cost_usd)  turns \(.num_turns)  is_error \(.is_error)  denials \(.permission_denials|length)"' "$base.json" 2>/dev/null
-  jq -r '.permission_denials[]? | "DENIED \(.tool_name) \(.tool_input|tostring|.[0:200])"' "$base.json" 2>/dev/null
+  summarize_result "$base.json"
   echo "--- Diretor said (every result event of the turn):"; jq -r 'select(.type=="result") | .result // empty' "$base.jsonl" 2>/dev/null
   [ "$rc" = 0 ] || { echo "turn $n FAILED (exit $rc; 124 = timeout). stderr: $base.stderr"; return 1; }
-  [ "$(jq '.permission_denials|length' "$base.json" 2>/dev/null || echo 1)" = 0 ] || { echo "turn $n had permission denials: the drive is not trustworthy until they are understood"; return 3; }
+  denial_free "$base.json" || { echo "turn $n had permission denials: the drive is not trustworthy until they are understood"; return 3; }
 }
 
 cmd_stream() {
@@ -291,9 +290,9 @@ cmd_stream() {
     [ -f "$result" ] || continue
     n=$(basename "$result" .json)
     [ "$((10#$n))" -ge "$((10#$first))" ] || continue
-    jq -r '"turn '"$n"': session \(.session_id)  cost $\(.total_cost_usd)  turns \(.num_turns)  is_error \(.is_error)  denials \(.permission_denials|length)"' "$result" 2>/dev/null
-    jq -r '.permission_denials[]? | "DENIED \(.tool_name) \(.tool_input|tostring|.[0:200])"' "$result" 2>/dev/null
-    [ "$(jq '.permission_denials|length' "$result" 2>/dev/null || echo 1)" = 0 ] || denied=1
+    echo "--- turn $n summary"
+    summarize_result "$result"
+    denial_free "$result" || denied=1
     sid=$(jq -r '.session_id // empty' "$result" 2>/dev/null)
   done
   if [ "$rc" = 0 ] && [ -n "${sid:-}" ]; then echo "$sid" > "$EVIDENCE/session"; fi
@@ -301,6 +300,13 @@ cmd_stream() {
   [ "$rc" = 0 ] || { echo "stream FAILED (exit $rc; 124 = timeout). stderr: $EVIDENCE/turns/stream-$first.stderr"; return 1; }
   [ $denied = 0 ] || { echo "the stream had permission denials: the drive is not trustworthy until they are understood"; return 3; }
 }
+
+summarize_result() {
+  jq -r '"session \(.session_id)  cost $\(.total_cost_usd)  turns \(.num_turns)  is_error \(.is_error)  denials \(.permission_denials|length)"' "$1" 2>/dev/null
+  jq -r '.permission_denials[]? | "DENIED \(.tool_name) \(.tool_input|tostring|.[0:200])"' "$1" 2>/dev/null
+}
+
+denial_free() { [ "$(jq '.permission_denials|length' "$1" 2>/dev/null || echo 1)" = 0 ]; }
 
 copy_transcripts() {
   [ -d "$CONFIG/projects" ] && cp -a "$CONFIG/projects/." "$EVIDENCE/transcripts/" 2>/dev/null
