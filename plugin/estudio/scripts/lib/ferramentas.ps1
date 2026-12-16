@@ -176,13 +176,14 @@ $CheckCache = Join-Path $DataDir 'cache\computer-check.txt'
 function ForgetComputerCheck { Remove-Item -LiteralPath $CheckCache -Force -ErrorAction SilentlyContinue }
 
 function FileStats([string[]]$Paths) {
-  foreach ($path in $Paths) {
+  $stats = foreach ($path in $Paths) {
     $file = [IO.FileInfo]::new($path)
     if ($file.Exists) { $size = $file.Length; $modified = $file.LastWriteTimeUtc }
     elseif ([IO.Directory]::Exists($path)) { $size = 0; $modified = [IO.Directory]::GetLastWriteTimeUtc($path) }
     else { return $null }
     "$size $([DateTimeOffset]::new($modified).ToUnixTimeSeconds()) $path"
   }
+  $stats
 }
 
 function CheckInputs([string]$Folder) {

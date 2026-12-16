@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
+import os
 import sys
 
 sys.dont_write_bytecode = True
+
+report_stream = os.fdopen(os.dup(1), "w", encoding="utf-8")
+os.dup2(2, 1)
 
 import importlib.util
 import json
@@ -62,7 +66,6 @@ report = {
     "nvidiaLibraries": nvidia,
     "files": [file for file in faster_whisper_files + vosk_files + nvidia_files if file],
 }
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8")
-json.dump(report, sys.stdout, indent=0, ensure_ascii=False)
-sys.stdout.write("\n")
+json.dump(report, report_stream, indent=0, ensure_ascii=False)
+report_stream.write("\n")
+report_stream.flush()

@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { countingStub, sandboxBin, tempRoot } from './support/stand-in-programs.mjs';
 import {
-  changeFile, countOf, estudioFolder, olderVersions, preparedComputer, verificar,
+  changeFile, countOf, estudioFolder, olderVersions, pluginRoot, preparedComputer, verificar,
 } from './support/computer.mjs';
 import { hasWindows, windows, windowsComputer } from './support/windows-computer.mjs';
 
@@ -307,4 +307,22 @@ test('on Windows a step that fails clears the cache when it ends', windowsReady,
 
   assert.equal(result.status, 1, result.stdout + result.stderr);
   assert.equal(fs.existsSync(computer.cache), false);
+});
+
+const python3 = spawnSync('/bin/sh', ['-c', 'command -v python3'], { encoding: 'utf8' }).stdout.trim();
+const needsPython = python3 ? {} : { skip: 'no Python 3 on this computer' };
+
+test('the Python probe answers one JSON and reports a package that prints while it loads', needsPython, () => {
+  const root = tempRoot();
+  const packages = path.join(root, 'site');
+  for (const name of ['faster_whisper', 'vosk']) fs.mkdirSync(path.join(packages, name), { recursive: true });
+  fs.writeFileSync(path.join(packages, 'faster_whisper', '__init__.py'), '');
+  fs.writeFileSync(path.join(packages, 'vosk', '__init__.py'), 'import os, sys\nprint("vosk says hello")\nos.write(1, b"so does its native library\\n")\n');
+
+  const probe = spawnSync(python3, [path.join(pluginRoot, 'scripts', 'verificar-python.py')], { encoding: 'utf8', env: { ...process.env, PYTHONPATH: packages } });
+
+  assert.equal(probe.status, 0, probe.stderr);
+  const answer = JSON.parse(probe.stdout);
+  assert.deepEqual([answer.fasterWhisper, answer.vosk, answer.nvidiaLibraries], [true, true, false]);
+  assert.deepEqual(answer.files, [path.join(packages, 'faster_whisper', '__init__.py'), path.join(packages, 'vosk', '__init__.py')]);
 });
