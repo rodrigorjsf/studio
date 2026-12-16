@@ -5,7 +5,8 @@ import { sha256Of } from '../../mcp/file-hash.mjs';
 import { NARRADO_FPS } from './entradas.mjs';
 import { directoriesIn, foldersNamedIn } from './pastas.mjs';
 import { isObject, nowOf, readJson } from './valores.mjs';
-import { runTool } from './programa.mjs';
+import { runTool, runToolAsync } from './programa.mjs';
+import { HEAVY_CPU, STEP_RAM_MB } from './scheduler.mjs';
 
 const SCHEMA_VERSION = 1;
 const STORE = 'medidas';
@@ -121,34 +122,44 @@ const detectingAndChangesPass = (grayFrames) => ({
   outputs: ['-map', '[v]', '-f', 'null', '-', '-map', '[small]', '-f', 'rawvideo', rawGrayFramesOf(grayFrames)],
 });
 
-function pictureOf(ffmpeg, file, media, grayFrames) {
+const MEASURING_OPTIONS = { encoding: 'utf8', maxBuffer: BUFFER_BYTES };
+
+function pictureJob(file, media, grayFrames) {
   const { graph, outputs } = grayFrames ? detectingAndChangesPass(grayFrames) : DETECTING_PASS;
-  const run = runTool(ffmpeg, ['-hide_banner', '-nostats', '-y', '-i', file, '-an', '-filter_complex', graph, ...outputs], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
-  if (run.status !== 0) return null;
-  const picture = {
-    pretos: stretches(run.stderr, 'black_start', 'black_end', media.duracao),
-    congelados: stretches(run.stderr, 'lavfi.freezedetect.freeze_start', 'lavfi.freezedetect.freeze_end', media.duracao),
+  return {
+    args: ['-hide_banner', '-nostats', '-y', '-i', file, '-an', '-filter_complex', graph, ...outputs],
+    read(run) {
+      if (run.status !== 0) return null;
+      const picture = {
+        pretos: stretches(run.stderr, 'black_start', 'black_end', media.duracao),
+        congelados: stretches(run.stderr, 'lavfi.freezedetect.freeze_start', 'lavfi.freezedetect.freeze_end', media.duracao),
+      };
+      return grayFrames && keepGrayFrames(grayFrames) ? { ...picture, cortes: cutsIn(run.stdout) } : picture;
+    },
   };
-  return grayFrames && keepGrayFrames(grayFrames) ? { ...picture, cortes: cutsIn(run.stdout) } : picture;
 }
 
-function audioOf(ffmpeg, file, media, speechCopy) {
-  if (media.faixasDeAudio === 0) return { semAudio: true };
+function audioJob(file, media, speechCopy) {
+  if (media.faixasDeAudio === 0) return { args: null, read: () => ({ semAudio: true }) };
   const upmix = media.canaisDeAudio === 1 ? 'pan=stereo|c0=c0|c1=c0,' : '';
   const graph = `${upmix}silencedetect=n=${SILENCE_FLOOR_DB}dB:d=${SILENCE_MIN_SECONDS},astats,ebur128=peak=true`;
   const copyOutput = speechCopy
     ? ['-map', '0:a:0', '-vn', '-ac', '1', '-ar', String(SPEECH_SAMPLE_RATE), '-c:a', 'pcm_s16le', '-f', 'wav', speechCopy]
     : [];
-  const run = runTool(ffmpeg, ['-hide_banner', '-nostats', '-y', '-i', file, '-vn', '-map', '0:a:0', '-af', graph, '-f', 'null', '-', ...copyOutput], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
-  if (run.status !== 0) return null;
-  const log = run.stderr;
-  const summary = log.slice(log.lastIndexOf('Summary:'));
   return {
-    loudnessIntegrado: summaryLevel(summary, 'I'),
-    truePeak: summaryLevel(summary, 'Peak'),
-    picoDeAmostra: statisticAfterOverall(log, 'Peak level dB'),
-    fatorDeAchatamento: statisticAfterOverall(log, 'Flat factor'),
-    silencios: stretches(log, 'silence_start', 'silence_end', media.duracao),
+    args: ['-hide_banner', '-nostats', '-y', '-i', file, '-vn', '-map', '0:a:0', '-af', graph, '-f', 'null', '-', ...copyOutput],
+    read(run) {
+      if (run.status !== 0) return null;
+      const log = run.stderr;
+      const summary = log.slice(log.lastIndexOf('Summary:'));
+      return {
+        loudnessIntegrado: summaryLevel(summary, 'I'),
+        truePeak: summaryLevel(summary, 'Peak'),
+        picoDeAmostra: statisticAfterOverall(log, 'Peak level dB'),
+        fatorDeAchatamento: statisticAfterOverall(log, 'Flat factor'),
+        silencios: stretches(log, 'silence_start', 'silence_end', media.duracao),
+      };
+    },
   };
 }
 
@@ -241,31 +252,66 @@ function measuresKeptElsewhere({
   return null;
 }
 
-export function measuresOf({
-  ffmpeg, ffprobe, file, videoDir = null, withPictureChanges = false,
+function plannedMeasures({
+  ffprobe, file, videoDir, withPictureChanges,
 }) {
-  if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return null;
+  if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return { done: null };
   const sha256 = sha256Of(file);
   const folder = path.join(path.dirname(file), STORE, path.basename(file));
   const kept = keptMeasures(folder, sha256, withPictureChanges) ?? (videoDir && measuresKeptElsewhere({
     videoDir, sha256, folder, file, withPictureChanges,
   }));
-  if (kept) return kept;
+  if (kept) return { done: kept };
   const media = mediaOf(ffprobe, file);
-  if (!media) return null;
+  if (!media) return { done: null };
   const grayFramesFile = freshGrayFramesFile(folder, media, withPictureChanges);
-  const picture = media.hasPicture ? pictureOf(ffmpeg, file, media, grayFramesFile) : null;
   const speechCopyFile = speechCopyOf(folder, file, media);
-  const audio = audioOf(ffmpeg, file, media, speechCopyFile);
-  if (!audio || (media.hasPicture && !picture)) return null;
-  const measures = {
-    sha256,
-    media,
-    picture,
-    audio,
-    speechCopy: speechCopyFile && fs.existsSync(speechCopyFile) ? speechCopyFile : null,
-    grayFrames: picture?.cortes ? grayFramesFile : null,
+  return {
+    picture: media.hasPicture ? pictureJob(file, media, grayFramesFile) : null,
+    audio: audioJob(file, media, speechCopyFile),
+    finish(picture, audio) {
+      if (!audio || (media.hasPicture && !picture)) return null;
+      const measures = {
+        sha256,
+        media,
+        picture,
+        audio,
+        speechCopy: speechCopyFile && fs.existsSync(speechCopyFile) ? speechCopyFile : null,
+        grayFrames: picture?.cortes ? grayFramesFile : null,
+      };
+      keep(folder, measures);
+      return measures;
+    },
   };
-  keep(folder, measures);
-  return measures;
+}
+
+const measuredBy = (ffmpeg, job) => (job.args ? job.read(runTool(ffmpeg, job.args, MEASURING_OPTIONS)) : job.read());
+
+export function measuresOf({
+  ffmpeg, ffprobe, file, videoDir = null, withPictureChanges = false,
+}) {
+  const plan = plannedMeasures({
+    ffprobe, file, videoDir, withPictureChanges,
+  });
+  if ('done' in plan) return plan.done;
+  const picture = plan.picture && measuredBy(ffmpeg, plan.picture);
+  return plan.finish(picture, measuredBy(ffmpeg, plan.audio));
+}
+
+const scheduledMeasuredBy = (scheduler, ffmpeg, job) => (job.args
+  ? scheduler.run({ resource: HEAVY_CPU, ramMb: STEP_RAM_MB.ffmpeg }, () => runToolAsync(ffmpeg, job.args, MEASURING_OPTIONS)).then(job.read)
+  : Promise.resolve(job.read()));
+
+export async function scheduledMeasuresOf({
+  scheduler, ffmpeg, ffprobe, file, videoDir = null, withPictureChanges = false,
+}) {
+  const plan = plannedMeasures({
+    ffprobe, file, videoDir, withPictureChanges,
+  });
+  if ('done' in plan) return plan.done;
+  const [picture, audio] = await Promise.all([
+    plan.picture && scheduledMeasuredBy(scheduler, ffmpeg, plan.picture),
+    scheduledMeasuredBy(scheduler, ffmpeg, plan.audio),
+  ]);
+  return plan.finish(picture, audio);
 }

@@ -12,7 +12,7 @@ import {
 import { GRAY_SIDE, roundMs } from './medidas.mjs';
 import { inconclusive } from './pacote.mjs';
 import { ONE_FRAME, START_WINDOW_AFTER_WORD } from './plano-narrado.mjs';
-import { speechLanguageOf, transcribeIndependently } from './referencia.mjs';
+import { speechLanguageOf, transcribeIndependentlyScheduled } from './referencia.mjs';
 import { readJson } from './valores.mjs';
 
 const INSTRUMENT = 'vosk';
@@ -197,17 +197,18 @@ function verdictOf(insercoes) {
 // clock from it, and the speech check asks it about a run of words the speech model did not hear.
 // Its words are on the render's clock.
 export function secondListener({
-  tools, modelos, dir, media, measures, pacoteFolder,
+  scheduler, tools, modelos, dir, media, measuring, pacoteFolder,
 }) {
   let heard;
-  const hear = () => {
+  const hear = async () => {
     if (!tools.python) return { reason: 'needs the computer\'s Python with Vosk, the second instrument, which the computer check did not find' };
     const language = speechLanguageOf(dir);
     if (language !== LANGUAGE) return { reason: `the second instrument has a Portuguese model only, and this Vídeo's language is "${language}"` };
     if (!media || media.faixasDeAudio === 0) return { reason: 'the render has no audio track to hear the words in' };
+    const measures = await measuring;
     if (!measures?.speechCopy) return { reason: 'ffmpeg could not extract the render\'s audio' };
-    const listened = transcribeIndependently({
-      python: tools.python, video: measures.speechCopy, folder: path.join(dir, ...pacoteFolder.split('/'), SINCRONIA_DA_PROVA), modelos, idioma: LANGUAGE,
+    const listened = await transcribeIndependentlyScheduled({
+      scheduler, python: tools.python, video: measures.speechCopy, folder: path.join(dir, ...pacoteFolder.split('/'), SINCRONIA_DA_PROVA), modelos, idioma: LANGUAGE,
     });
     if (listened.reason) return { reason: `the second instrument could not listen to the render (${listened.reason}): ${listened.message}` };
     return { words: listened.words.map((word) => ({ ...word, s: word.s + media.audioStart, e: word.e + media.audioStart })) };
@@ -218,19 +219,19 @@ export function secondListener({
   };
 }
 
-export function syncEntry({
-  dir, measures, hearSecond,
+export async function syncEntry({
+  dir, measuring, hearSecond,
 }) {
   const inserts = insertsOf(dir);
   if (inserts.length === 0) return inconclusive('sync', 'the Plano has no insert on a word of the Narração (a scene with a gatilho) to hold against the render');
   const palavras = readJson(path.join(dir, PALAVRAS));
   if (palavras === undefined || transcriptProblem(palavras)) return inconclusive('sync', `the Narração has no usable word list (${PALAVRAS}) to hold the inserts against`);
-  const heard = hearSecond();
+  const heard = await hearSecond();
   if (heard.reason) return inconclusive('sync', heard.reason);
   const offsets = clockOffsets(palavras, heard.words);
   if (!offsets) return inconclusive('sync', 'the transcripts are too long to compare word by word');
   const insertsAfterStart = inserts.filter(({ inicio }) => inicio > 0);
-  const changes = changesBySpan(measures, insertsAfterStart);
+  const changes = changesBySpan(await measuring, insertsAfterStart);
   if (!changes) return inconclusive('sync', 'ffmpeg could not look for the changes of picture of the render');
   const appearances = cutsAssigned(insertsAfterStart, changes);
   const insercoes = inserts.map((insert) => judgeInsert(insert, {

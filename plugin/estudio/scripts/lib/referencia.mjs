@@ -5,7 +5,10 @@ import { transcriptProblem } from './ingest.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { measure } from './qc.mjs';
 import { readJson } from './valores.mjs';
-import { runTool } from './programa.mjs';
+import { runTool, runToolAsync } from './programa.mjs';
+import {
+  HEAVY_CPU, STEP_RAM_MB, URGENT,
+} from './scheduler.mjs';
 
 const SCRIPTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TRANSCRIBER = path.join(SCRIPTS, 'transcrever.py');
@@ -72,13 +75,17 @@ export function heardWordsIn(folder) {
   return { words, problem: transcriptProblem(words) };
 }
 
-function transcribeFilesWith(transcriber, { python, files, modelos, idioma }) {
+const TRANSCRIPTION_OPTIONS = { encoding: 'utf8', timeout: TRANSCRIPTION_TIMEOUT_MS, maxBuffer: BUFFER_BYTES };
+
+function transcriberArguments(transcriber, { files, modelos, idioma }) {
   const [first, ...others] = files;
-  const args = [
+  return [
     transcriber, first.video, first.folder, '--modelos', modelos, '--idioma', idioma,
     ...others.flatMap(({ video, folder }) => ['--outro-video', video, folder]),
   ];
-  const r = runTool(python, args, { encoding: 'utf8', timeout: TRANSCRIPTION_TIMEOUT_MS, maxBuffer: BUFFER_BYTES });
+}
+
+function transcriptionOf(r, files) {
   if (r.status === EXIT_MODEL_NOT_PREPARED) return { reason: 'speech-model-missing', message: tail(r.stderr) };
   if (r.error || r.status !== 0) return { reason: 'transcription-failed', message: tail(r.error?.message ?? r.stderr) };
   const heard = [];
@@ -90,9 +97,20 @@ function transcribeFilesWith(transcriber, { python, files, modelos, idioma }) {
   return { heard, ...deviceOf(r.stdout) };
 }
 
+function transcribeFilesWith(transcriber, options) {
+  return transcriptionOf(runTool(options.python, transcriberArguments(transcriber, options), TRANSCRIPTION_OPTIONS), options.files);
+}
+
+const ofOneFile = ({ heard, ...rest }) => (heard ? { words: heard[0], ...rest } : rest);
+
 function transcribeWith(transcriber, { video, folder, ...options }) {
-  const { heard, ...rest } = transcribeFilesWith(transcriber, { ...options, files: [{ video, folder }] });
-  return heard ? { words: heard[0], ...rest } : rest;
+  return ofOneFile(transcribeFilesWith(transcriber, { ...options, files: [{ video, folder }] }));
+}
+
+async function transcribeScheduledWith(transcriber, step, { scheduler, video, folder, ...options }) {
+  const files = [{ video, folder }];
+  const run = await scheduler.run(step, () => runToolAsync(options.python, transcriberArguments(transcriber, { ...options, files }), TRANSCRIPTION_OPTIONS));
+  return ofOneFile(transcriptionOf(run, files));
 }
 
 export const transcribe = (options) => transcribeWith(TRANSCRIBER, options);
@@ -100,6 +118,10 @@ export const transcribe = (options) => transcribeWith(TRANSCRIBER, options);
 export const transcribeEach = (options) => transcribeFilesWith(TRANSCRIBER, options);
 
 export const transcribeIndependently = (options) => transcribeWith(INDEPENDENT_TRANSCRIBER, options);
+
+export const transcribeScheduled = (options) => transcribeScheduledWith(TRANSCRIBER, { resource: options.scheduler.speechResource, ramMb: STEP_RAM_MB.speechModel, priority: URGENT }, options);
+
+export const transcribeIndependentlyScheduled = (options) => transcribeScheduledWith(INDEPENDENT_TRANSCRIBER, { resource: HEAVY_CPU, ramMb: STEP_RAM_MB.vosk, priority: URGENT }, options);
 
 export function sampleFrames({ python, ffmpeg, ffprobe, video, folder }) {
   const r = runTool(python, [

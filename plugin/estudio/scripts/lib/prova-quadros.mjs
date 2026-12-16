@@ -7,7 +7,8 @@ import {
 import { inconclusive, insideVideo } from './pacote.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
 import { roundMs } from './medidas.mjs';
-import { outputOf, runTool } from './programa.mjs';
+import { outputOf, runToolAsync } from './programa.mjs';
+import { DISK, HEAVY_CPU, STEP_RAM_MB } from './scheduler.mjs';
 import { readJson } from './valores.mjs';
 
 const VIEWING_LONG_SIDE = 960;
@@ -17,7 +18,6 @@ const SHEET_COLUMNS = 6;
 const SHEET_TILE_HEIGHT = 360;
 const SHEET_GAP = 6;
 const BUFFER_BYTES = 16 * 1024 * 1024;
-const FRAME_POOL = 5;
 const LOOK_WIDTH = 32;
 const SHOWS_ANOTHER_BY = 0.06;
 const DISTINGUISHABLE_BY = 0.05;
@@ -50,31 +50,19 @@ function viewingSize(media) {
   return { width: evenSide(media.largura * factor), height: evenSide(media.altura * factor) };
 }
 
-async function extractFrame({ ffmpeg, renderFile, media, tempo, file }) {
+async function extractFrame({
+  scheduler, ffmpeg, renderFile, media, tempo, file,
+}) {
   const { width, height } = viewingSize(media);
   const graph = `[0:v:0]scale=${width}:${height},split[viewing][probe];[probe]scale=${SAMPLE_SIDE}:${SAMPLE_SIDE},format=gray[sample]`;
-  const extracted = await outputOf(ffmpeg, [
+  const extracted = await scheduler.run({ resource: HEAVY_CPU, ramMb: STEP_RAM_MB.ffmpeg }, () => outputOf(ffmpeg, [
     '-v', 'error', '-y', '-ss', String(tempo), '-i', renderFile, '-an', '-filter_complex', graph,
     '-map', '[viewing]', '-frames:v', '1', file,
     '-map', '[sample]', '-frames:v', '1', '-f', 'rawvideo', '-',
-  ]);
+  ]));
   const sample = extracted.code === 0 ? extracted.stdout : null;
   if (!sample || sample.length !== SAMPLE_SIDE * SAMPLE_SIDE || !fs.existsSync(file)) return { problem: 'could not be extracted' };
   return deviationOf([...sample]) < BLANK_DEVIATION ? { problem: 'is a blank frame' } : {};
-}
-
-async function mapInPool(items, size, work) {
-  const results = new Array(items.length);
-  let next = 0;
-  const worker = async () => {
-    while (next < items.length) {
-      const index = next;
-      next += 1;
-      results[index] = await work(items[index]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker));
-  return results;
 }
 
 const lookSizeOf = (media) => ({ width: LOOK_WIDTH, height: Math.max(2, Math.round((LOOK_WIDTH * media.altura) / media.largura)) });
@@ -172,13 +160,17 @@ function framingOf(dir) {
   };
 }
 
-function lookOf(ffmpeg, file, size, {
+async function lookOf(scheduler, ffmpeg, file, size, {
   framing = {}, background = '#000000', accent = '#000000', tom = null, escurecer = 0,
 } = {}) {
   const picture = tom ? `${mixerOf(pictureMatrix(tom))},` : '';
   const graph = `format=rgb24,${picture}${framingGraph(size, framing, background)},format=rgb24`;
   const { width, height } = size;
-  const run = runTool(ffmpeg, ['-v', 'error', '-i', file, '-vf', graph, '-frames:v', '1', '-f', 'rawvideo', '-'], { maxBuffer: BUFFER_BYTES });
+  const run = await scheduler.run({ resource: HEAVY_CPU, ramMb: STEP_RAM_MB.ffmpeg }, () => runToolAsync(
+    ffmpeg,
+    ['-v', 'error', '-i', file, '-vf', graph, '-frames:v', '1', '-f', 'rawvideo', '-'],
+    { maxBuffer: BUFFER_BYTES },
+  ));
   if (run.status !== 0 || run.stdout.length !== width * height * 3) return null;
   return graded(run.stdout, size, {
     tom, escurecer, background, accent,
@@ -191,7 +183,9 @@ function distance(left, right) {
   return total / (left.length * 255);
 }
 
-function shownPictureProblems({ ffmpeg, dir, media, folder, entries }) {
+async function shownPictureProblems({
+  scheduler, ffmpeg, dir, media, folder, entries,
+}) {
   const size = lookSizeOf(media);
   const framed = framingOf(dir);
   const looks = new Map();
@@ -201,38 +195,43 @@ function shownPictureProblems({ ffmpeg, dir, media, folder, entries }) {
     const key = JSON.stringify([ativo, framing]);
     if (!looks.has(key)) {
       const file = isInsideVideo(ativo) && IMAGE_FILE.test(ativo) ? path.join(dir, ...ativo.split('/')) : null;
-      looks.set(key, file && fs.existsSync(file) ? lookOf(ffmpeg, file, size, framing) : null);
+      looks.set(key, file && fs.existsSync(file) ? lookOf(scheduler, ffmpeg, file, size, framing) : null);
     }
     return looks.get(key);
   };
-  const stills = entries.filter(({ scene }) => scene.detalhes.ativo && lookOfShot(scene));
+  const ownLooks = await Promise.all(entries.map(({ scene }) => scene.detalhes.ativo && lookOfShot(scene)));
+  const stills = entries.map((entry, index) => ({ ...entry, own: ownLooks[index] })).filter(({ own }) => own);
   const shotOfAsset = new Map();
-  stills.forEach(({ scene }) => { if (!shotOfAsset.has(scene.detalhes.ativo)) shotOfAsset.set(scene.detalhes.ativo, scene); });
-  return stills.flatMap(({ scene, quadro }) => {
-    const own = lookOfShot(scene);
-    const shown = lookOf(ffmpeg, path.join(folder, frameName(scene.cena)), size);
+  stills.forEach(({ scene, own }) => { if (!shotOfAsset.has(scene.detalhes.ativo)) shotOfAsset.set(scene.detalhes.ativo, { scene, own }); });
+  const shownLooks = await Promise.all(stills.map(({ scene }) => lookOf(scheduler, ffmpeg, path.join(folder, frameName(scene.cena)), size)));
+  return stills.flatMap(({
+    scene, quadro, own,
+  }, index) => {
+    const shown = shownLooks[index];
     if (!shown) return [];
     const ownDistance = distance(shown, own);
     const rivals = [...shotOfAsset.values()]
-      .filter((other) => other.detalhes.ativo !== scene.detalhes.ativo && distance(own, lookOfShot(other)) >= DISTINGUISHABLE_BY)
-      .map((other) => ({ owner: other, shownDistance: distance(shown, lookOfShot(other)) }));
+      .filter((other) => other.scene.detalhes.ativo !== scene.detalhes.ativo && distance(own, other.own) >= DISTINGUISHABLE_BY)
+      .map((other) => ({ owner: other.scene, shownDistance: distance(shown, other.own) }));
     const closest = rivals.sort((first, second) => first.shownDistance - second.shownDistance)[0];
     if (!closest || ownDistance - closest.shownDistance <= SHOWS_ANOTHER_BY) return [];
     return [`${describe(quadro)} shows the picture of scene ${closest.owner.cena} (${closest.owner.detalhes.ativo}), not its own (${scene.detalhes.ativo})`];
   });
 }
 
-function contactSheet({ ffmpeg, folder, files }) {
+async function contactSheet({
+  scheduler, ffmpeg, folder, files,
+}) {
   const list = path.join(folder, 'folha.txt');
   const toSlashes = (file) => file.split(path.sep).join('/').replaceAll("'", "'\\''");
   fs.writeFileSync(list, files.map((file) => `file '${toSlashes(file)}'\nduration 1\n`).join(''));
   const columns = Math.min(files.length, SHEET_COLUMNS);
   const rows = Math.ceil(files.length / columns);
   const sheet = path.join(folder, FOLHA_DE_CONTATO);
-  const run = runTool(ffmpeg, [
+  const run = await scheduler.run({ resource: DISK }, () => runToolAsync(ffmpeg, [
     '-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', list,
     '-vf', `scale=-2:${SHEET_TILE_HEIGHT},tile=${columns}x${rows}:padding=${SHEET_GAP}:margin=${SHEET_GAP}`, '-frames:v', '1', sheet,
-  ], { maxBuffer: BUFFER_BYTES });
+  ], { maxBuffer: BUFFER_BYTES }));
   fs.rmSync(list, { force: true });
   return run.status === 0 && fs.existsSync(sheet) ? sheet : null;
 }
@@ -250,12 +249,12 @@ function shotsOf({ scenes, folder, media }) {
 }
 
 async function extractedShots({
-  shots, ffmpeg, renderFile, media,
+  scheduler, shots, ffmpeg, renderFile, media,
 }) {
   const reached = shots.filter((shot) => shot.reached);
-  const extractions = await mapInPool(reached, FRAME_POOL, ({ quadro, file }) => extractFrame({
-    ffmpeg, renderFile, media, tempo: quadro.tempo, file,
-  }));
+  const extractions = await Promise.all(reached.map(({ quadro, file }) => extractFrame({
+    scheduler, ffmpeg, renderFile, media, tempo: quadro.tempo, file,
+  })));
   const extractionOf = new Map(reached.map((shot, index) => [shot, extractions[index]]));
   return shots.map((shot) => ({ ...shot, extraction: extractionOf.get(shot) }));
 }
@@ -278,7 +277,7 @@ function judgedShots({ shots, media, pacoteFolder }) {
 }
 
 export async function frameEntry({
-  ffmpeg, renderFile, media, dir, pacoteFolder, tipo,
+  scheduler, ffmpeg, renderFile, media, dir, pacoteFolder, tipo,
 }) {
   const scenes = planoScenes(dir, tipo === 'narrado');
   if (scenes.length === 0) return inconclusive('frames', 'the Vídeo has no Plano with scenes (plano.json) to hold the frames against');
@@ -286,15 +285,19 @@ export async function frameEntry({
   fs.rmSync(folder, { recursive: true, force: true });
   fs.mkdirSync(folder, { recursive: true });
   const shots = await extractedShots({
-    shots: shotsOf({ scenes, folder, media }), ffmpeg, renderFile, media,
+    scheduler, shots: shotsOf({ scenes, folder, media }), ffmpeg, renderFile, media,
   });
   const { problems, goodFrames } = judgedShots({ shots, media, pacoteFolder });
-  if (tipo === 'narrado') problems.push(...shownPictureProblems({
-    ffmpeg, dir, media, folder, entries: goodFrames,
-  }));
+  if (tipo === 'narrado') {
+    problems.push(...await shownPictureProblems({
+      scheduler, ffmpeg, dir, media, folder, entries: goodFrames,
+    }));
+  }
   const quadros = shots.map(({ quadro }) => quadro);
   const files = quadros.filter(({ arquivo }) => arquivo).map(({ cena }) => path.join(folder, frameName(cena)));
-  const sheet = files.length > 0 ? contactSheet({ ffmpeg, folder: path.join(folder, '..'), files }) : null;
+  const sheet = files.length > 0 ? await contactSheet({
+    scheduler, ffmpeg, folder: path.join(folder, '..'), files,
+  }) : null;
   return {
     check: 'frames',
     status: problems.length > 0 ? 'failed' : 'passed',

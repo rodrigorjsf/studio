@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import {
-  canalAprovado, cleanup as cleanupNarrado, estudio as estudioVazio, gravadoAprovado, pluginRoot, run,
+  canalAprovado, cleanup as cleanupNarrado, estudio as estudioVazio, gravadoAprovado, pluginRoot, run, runWithEnv,
 } from './support/narrado.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -108,8 +108,10 @@ function renderIn(video, nome, ...extra) {
 const render = (nome, ...extra) => renderIn(videoDir, nome, ...extra);
 
 const modelos = () => path.join(root, 'modelos');
-const prova = (relativo, { dir = estudio, ffmpegPath = tools.ffmpeg, ffprobePath = tools.ffprobe, pythonPath = python } = {}) => run(
-  'prova', dir, PROJETO, VIDEO, relativo, ffmpegPath, ffprobePath, pythonPath, modelos()).out;
+const prova = (relativo, {
+  dir = estudio, ffmpegPath = tools.ffmpeg, ffprobePath = tools.ffprobe, pythonPath = python, environment = {},
+} = {}) => runWithEnv(
+  environment, 'prova', dir, PROJETO, VIDEO, relativo, ffmpegPath, ffprobePath, pythonPath, modelos()).out;
 const byCheck = (out) => Object.fromEntries(out.checks.map((entry) => [entry.check, entry]));
 const failed = (out) => out.checks.filter((entry) => entry.status === 'failed').map((entry) => entry.check);
 
@@ -182,7 +184,6 @@ test('one frame per Plano scene is extracted at viewing size and gathered in a c
   assert.ok(sheetWidth > 3 * 100 && sheetHeight > 200, `${sheetWidth}x${sheetHeight}`);
 });
 
-const FRAME_POOL = 5;
 const TEN_SCENES = Array.from({ length: 10 }, (_, index) => ({
   tipo: 'broll', inicio: index * 0.6, fim: (index + 1) * 0.6, visual: `Cena ${index + 1}`,
 }));
@@ -220,20 +221,33 @@ process.exit(status);
 
 const peakOverlap = (intervals) => Math.max(...intervals.map(({ start }) => intervals.filter((other) => other.start <= start && start < other.end).length));
 
-test('the frames of many scenes are pulled by a small pool of ffmpeg processes at once, so the step takes about the time of its longest batch, not the sum', needs, () => {
+test('the frames of many scenes are pulled two at a time on a computer that can run two heavy steps, so the step takes about half the sum of its extractions', needs, () => {
   const { dir, video } = estudioCom(mestre, spoken(SPEECH, SECONDS));
   fs.writeFileSync(path.join(video, 'plano.json'), JSON.stringify({ schemaVersion: 1, cenas: TEN_SCENES }));
   const sleeping = seekingFfmpeg({ delayMs: 600 });
-  const out = prova(renderIn(video, 'dez-cenas.mp4'), { dir, ffmpegPath: sleeping.program, pythonPath: '' });
+  const out = prova(renderIn(video, 'dez-cenas.mp4'), {
+    dir, ffmpegPath: sleeping.program, pythonPath: '', environment: { ESTUDIO_PROCESSADORES: '8', ESTUDIO_FREE_RAM_MB: '8000' },
+  });
   assert.equal(byCheck(out).frames.status, 'passed', JSON.stringify(byCheck(out).frames));
   assert.equal(byCheck(out).frames.quadros.length, 10);
   const seeks = sleeping.seeks();
   assert.equal(seeks.length, 10);
   const summed = seeks.reduce((total, { start, end }) => total + (end - start), 0);
   const step = Math.max(...seeks.map(({ end }) => end)) - Math.min(...seeks.map(({ start }) => start));
-  assert.ok(step < summed / 2, `the frame step took ${step} ms, the extractions took ${summed} ms in all`);
-  assert.ok(peakOverlap(seeks) > 1, 'no two extractions ran at the same time');
-  assert.ok(peakOverlap(seeks) <= FRAME_POOL, `${peakOverlap(seeks)} extractions ran at the same time`);
+  assert.ok(step < 0.65 * summed, `the frame step took ${step} ms, the extractions took ${summed} ms in all`);
+  assert.equal(peakOverlap(seeks), 2);
+});
+
+test('the frames of many scenes are pulled one at a time on a computer with fewer than eight logical processors', needs, () => {
+  const { dir, video } = estudioCom(mestre, spoken(SPEECH, SECONDS));
+  fs.writeFileSync(path.join(video, 'plano.json'), JSON.stringify({ schemaVersion: 1, cenas: TEN_SCENES }));
+  const sleeping = seekingFfmpeg({ delayMs: 100 });
+  const out = prova(renderIn(video, 'dez-cenas-lento.mp4'), {
+    dir, ffmpegPath: sleeping.program, pythonPath: '', environment: { ESTUDIO_PROCESSADORES: '4', ESTUDIO_FREE_RAM_MB: '8000' },
+  });
+  assert.equal(byCheck(out).frames.status, 'passed', JSON.stringify(byCheck(out).frames));
+  assert.equal(sleeping.seeks().length, 10);
+  assert.equal(peakOverlap(sleeping.seeks()), 1);
 });
 
 test('each frame is what a plain ffmpeg seek gives at its scene’s middle at viewing size, byte for byte, and the contact sheet keeps the scenes in order', needs, () => {

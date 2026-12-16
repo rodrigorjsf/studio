@@ -26,6 +26,44 @@ export function runTool(program, args, options) {
   return result;
 }
 
+export function runToolAsync(program, args, {
+  encoding, maxBuffer = Infinity, timeout, env, cwd,
+} = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(program, args, {
+      env, cwd, stdio: ['ignore', 'pipe', 'pipe'], timeout, killSignal: 'SIGKILL', windowsHide: true,
+    });
+    const chunks = { stdout: [], stderr: [] };
+    let received = 0;
+    let overflowed = false;
+    const collect = (stream) => (chunk) => {
+      chunks[stream].push(chunk);
+      received += chunk.length;
+      if (received > maxBuffer && !overflowed) {
+        overflowed = true;
+        child.kill('SIGKILL');
+      }
+    };
+    const textOf = (stream) => (encoding ? Buffer.concat(chunks[stream]).toString(encoding) : Buffer.concat(chunks[stream]));
+    let answered = false;
+    const answer = ({ status, signal, error }) => {
+      if (answered) return;
+      answered = true;
+      const result = {
+        status, signal, error, stdout: textOf('stdout'), stderr: textOf('stderr'),
+      };
+      if (isBroken(result)) forgetComputerCheck(program);
+      resolve(result);
+    };
+    child.stdout.on('data', collect('stdout'));
+    child.stderr.on('data', collect('stderr'));
+    child.once('error', (error) => answer({ status: null, signal: null, error }));
+    child.once('close', (status, signal) => answer({
+      status, signal, error: overflowed ? Object.assign(new Error(`${program} ENOBUFS`), { code: 'ENOBUFS' }) : undefined,
+    }));
+  });
+}
+
 export function works(program, flag) {
   if (typeof program !== 'string' || program === '') return false;
   if (spawnSync(program, [flag], { stdio: 'ignore' }).status === 0) return true;
