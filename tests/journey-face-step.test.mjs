@@ -5,25 +5,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
+import { bashOf, readOf, resultOf } from './support/transcript-events.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const faceStep = path.join(repoRoot, 'scripts', 'journey-face-step.mjs');
 
-const START = Date.parse('2026-12-01T10:00:00Z');
-const at = (seconds) => new Date(START + seconds * 1000).toISOString();
 const VIDEO = '/tmp/sandbox/Meu Estúdio/projetos/P/videos/V';
-
-let sequence = 0;
-const assistantCall = (seconds, messageId, name, input) => ({
-  type: 'assistant', uuid: `event-${sequence += 1}`, timestamp: at(seconds),
-  message: { id: messageId, role: 'assistant', content: [{ type: 'tool_use', id: `call-${sequence}`, name, input }] },
-});
-const resultOf = (seconds, call) => ({
-  type: 'user', uuid: `event-${sequence += 1}`, timestamp: at(seconds),
-  message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call.message.content[0].id, content: 'ok' }] },
-});
-const readOf = (seconds, messageId, file) => assistantCall(seconds, messageId, 'Read', { file_path: file });
-const bashOf = (seconds, messageId, command) => assistantCall(seconds, messageId, 'Bash', { command });
 
 function journeyOf(agentType, build) {
   const root = newTemporaryFolder('estudio-face-step-');

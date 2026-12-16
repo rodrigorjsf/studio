@@ -5,38 +5,28 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
+import {
+  at, bashOf, nextUuid, readOf, resultOf, skillOf, toolUseIdOf,
+} from './support/transcript-events.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const overlap = path.join(repoRoot, 'scripts', 'journey-installer-overlap.mjs');
 
-const START = Date.parse('2026-12-01T10:00:00Z');
-const at = (seconds) => new Date(START + seconds * 1000).toISOString();
 const INSTALLER = 'sh "/plugin/scripts/instalar.sh" tudo "/data" "."; echo "installer-exit=$?"';
 const ESTUDIO = '"/node" "/plugin/scripts/estudio.mjs"';
 
-let sequence = 0;
-const callOf = (seconds, messageId, name, input) => ({
-  type: 'assistant', uuid: `event-${sequence += 1}`, timestamp: at(seconds),
-  message: { id: messageId, role: 'assistant', content: [{ type: 'tool_use', id: `call-${sequence}`, name, input }] },
-});
-const resultOf = (seconds, call, text = 'ok') => ({
-  type: 'user', uuid: `event-${sequence += 1}`, timestamp: at(seconds),
-  message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: call.message.content[0].id, content: text }] },
-});
-const notificationOf = (call) => `<task-notification>\n<tool-use-id>${call.message.content[0].id}</tool-use-id>\n<status>completed</status>\n</task-notification>`;
+const notificationOf = (call) => `<task-notification>\n<tool-use-id>${toolUseIdOf(call)}</tool-use-id>\n<status>completed</status>\n</task-notification>`;
 const noticeOf = (seconds, call) => ({
-  type: 'attachment', uuid: `event-${sequence += 1}`, timestamp: at(seconds),
+  type: 'attachment', uuid: nextUuid(), timestamp: at(seconds),
   attachment: { type: 'queued_command', prompt: notificationOf(call) },
 });
 const wakingNoticeOf = (seconds, call) => {
   const notice = notificationOf(call);
   return [
     { type: 'queue-operation', operation: 'enqueue', timestamp: at(seconds), content: notice },
-    { type: 'user', uuid: `event-${sequence += 1}`, timestamp: at(seconds), message: { role: 'user', content: notice } },
+    { type: 'user', uuid: nextUuid(), timestamp: at(seconds), message: { role: 'user', content: notice } },
   ];
 };
-const bashOf = (seconds, messageId, command, extra = {}) => callOf(seconds, messageId, 'Bash', { command, ...extra });
-const skillOf = (seconds, messageId, skill) => callOf(seconds, messageId, 'Skill', { skill });
 
 function journeyOf(build) {
   const root = newTemporaryFolder('estudio-installer-overlap-');
@@ -97,7 +87,7 @@ test('an ingest that starts while the installer still runs is reported as not wa
 test('a failed installer keeps its exit code and a second installer started after it is waited for too', () => {
   const report = measured(journeyOf(() => {
     const first = bashOf(0, 'm1', INSTALLER, { run_in_background: true });
-    const read = callOf(80, 'm2', 'Read', { file_path: '/output' });
+    const read = readOf(80, 'm2', '/output');
     const second = bashOf(100, 'm3', INSTALLER, { run_in_background: true });
     const ingest = bashOf(130, 'm4', `${ESTUDIO} ingerir "." "P" "V" "/ffmpeg" "/ffprobe" "/python" "/modelos"`);
     return [
@@ -127,9 +117,9 @@ test('a journey that never started the installer in the background reports no in
 test('an installer that ended while the Diretor had ended its turn to wait is read from the notice that woke it', () => {
   const report = measured(journeyOf(() => {
     const installer = bashOf(0, 'm1', INSTALLER, { run_in_background: true });
-    const read = callOf(100, 'm2', 'Read', { file_path: '/output' });
+    const read = readOf(100, 'm2', '/output');
     const sentence = {
-      type: 'assistant', uuid: `event-${sequence += 1}`, timestamp: at(104),
+      type: 'assistant', uuid: nextUuid(), timestamp: at(104),
       message: { id: 'm3', role: 'assistant', content: [{ type: 'text', text: 'Falta só terminar de preparar o seu computador.' }] },
     };
     const readOutput = bashOf(310, 'm4', 'tail -n 15 "/output"');

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { at, localTimeAt, nextUuid } from './support/transcript-events.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const journeyTiming = path.join(repoRoot, 'scripts', 'journey-timing.mjs');
@@ -12,13 +13,7 @@ const journeyTiming = path.join(repoRoot, 'scripts', 'journey-timing.mjs');
 const roots = [];
 after(() => roots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 
-const START = Date.parse('2026-12-01T10:00:00Z');
 const SECOND = 1000;
-const at = (seconds) => new Date(START + seconds * SECOND).toISOString();
-const localTime = (seconds) => new Date(START + seconds * SECOND - 3 * 3600 * SECOND).toISOString().replace(/\.\d+Z$/, '-03:00');
-
-let sequence = 0;
-const nextUuid = () => `event-${sequence += 1}`;
 const toolUse = (id, name, input) => ({ type: 'tool_use', id, name, input });
 const assistant = (seconds, messageId, ...blocks) => ({
   type: 'assistant', uuid: nextUuid(), timestamp: at(seconds), message: { id: messageId, role: 'assistant', content: blocks },
@@ -44,7 +39,7 @@ function evidenceFolder({ turns, main, subagents = {}, subagentMeta = {} }) {
   roots.push(root);
   const log = turns.flatMap(([from, to], index) => {
     const number = String(index + 1).padStart(2, '0');
-    return [`turn ${number}: ${localTime(from)} started`, `turn ${number}: ${localTime(to)} exit 0`];
+    return [`turn ${number}: ${localTimeAt(from)} started`, `turn ${number}: ${localTimeAt(to)} exit 0`];
   });
   fs.writeFileSync(path.join(root, 'turns.log'), `${log.join('\n')}\n`);
   const session = path.join(root, 'transcripts', 'sandbox-folder', 'session-1');
