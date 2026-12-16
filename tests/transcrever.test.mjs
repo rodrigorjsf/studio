@@ -352,9 +352,10 @@ const placesToAlign = [
 
 function alignWith({ environment, device }, dir) {
   const aligned = runWithEnv(environment, 'alinhar-narracao', dir, PROJETO, VIDEO, tools.python, process.env.ESTUDIO_MODELOS);
-  assert.equal(aligned.out.aligned, true);
-  assert.equal(aligned.out.pronto, true);
-  assert.equal(aligned.out.dispositivo, device);
+  const answer = `alinhar-narracao answered ${JSON.stringify(aligned.out)}`;
+  assert.equal(aligned.out.aligned, true, answer);
+  assert.equal(aligned.out.pronto, true, answer);
+  assert.equal(aligned.out.dispositivo, device, answer);
   return JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8')).palavras;
 }
 
