@@ -181,13 +181,9 @@ export class Fixtures {
     const { narrado } = await this.support();
     const recording = await this.faceMasterFile();
     const dir = narrado.estudio();
-    narrado.gravadoAprovado(dir, GRAVADO.projeto);
-    const created = narrado.run('novo-video', dir, GRAVADO.projeto, GRAVADO.video, recording).out;
-    assert.equal(created.created, true, JSON.stringify(created));
-    const projeto = path.join(dir, 'projetos', GRAVADO.projeto);
-    const folder = path.join(projeto, 'videos', GRAVADO.video);
+    const { created, folder } = narrado.gravadoWithVideo(dir, recording, GRAVADO);
     return {
-      dir, folder, master: path.join(folder, ...created.original.split('/')), kit: path.join(projeto, 'kit.json'),
+      dir, folder, master: path.join(folder, ...created.original.split('/')), kit: path.join(dir, 'projetos', GRAVADO.projeto, 'kit.json'),
     };
   }
 
@@ -246,11 +242,8 @@ export class Fixtures {
       const master = await this.masterFile();
       const words = await this.masterWords();
       const dir = construcao.estudioComTemplate();
-      narrado.gravadoAprovado(dir, GRAVADO.projeto);
-      const created = narrado.run('novo-video', dir, GRAVADO.projeto, GRAVADO.video, master).out;
-      assert.equal(created.created, true, JSON.stringify(created));
+      const { created, folder } = narrado.gravadoWithVideo(dir, master, GRAVADO);
       assert.equal(narrado.run('registrar-video', dir, GRAVADO.projeto, GRAVADO.video, '{"nivel": 1, "status": "Construção"}').out.recorded, true);
-      const folder = path.join(dir, 'projetos', GRAVADO.projeto, 'videos', GRAVADO.video);
       fs.mkdirSync(path.join(folder, 'transcricao'), { recursive: true });
       fs.writeFileSync(path.join(folder, 'transcricao', 'palavras.json'), `${JSON.stringify(words)}\n`);
       const sceneCount = Math.floor(this.masterSeconds / GRAVADO_SCENE_SECONDS);

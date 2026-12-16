@@ -155,6 +155,19 @@ test('a step that cannot write what it measured is reported like a failed step a
   assert.equal(out.passos.deteccao.done, true);
 });
 
+test('a Vídeo whose Master is no longer a file is refused and nothing runs', () => {
+  const standIns = ingestStandIns();
+  const { dir, folder } = gravadoWithRecording(standIns);
+  fs.rmSync(path.join(folder, 'original', path.basename(standIns.recording)));
+
+  const { out } = runWithEnv(TARGET, 'ingerir', dir, PROJETO, VIDEO, standIns.ffmpeg, standIns.ffprobe, standIns.python, standIns.modelos);
+
+  assert.deepEqual(out, {
+    ingested: false, reason: 'master-not-found', projeto: PROJETO, video: VIDEO,
+  });
+  assert.equal(standIns.steps().length, 0);
+});
+
 test('a Projeto or a Vídeo that is not there and a Narrado Vídeo are refused as the other commands refuse them', () => {
   const standIns = ingestStandIns();
   const { dir } = gravadoWithRecording(standIns);

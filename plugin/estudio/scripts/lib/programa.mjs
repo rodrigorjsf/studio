@@ -6,6 +6,11 @@ const COMPUTER_CHECK_CACHE = path.join('cache', 'computer-check.txt');
 const SPAWN_ERRORS_OF_A_BROKEN_TOOL = new Set(['ENOENT', 'EACCES', 'ENOEXEC', 'EPERM', 'ENOTDIR', 'EISDIR']);
 const EXIT_STATUSES_OF_A_BROKEN_TOOL = new Set([126, 127]);
 
+export const EXIT_NOT_PREPARED = 3;
+export const TRANSCRIPTION_TIMEOUT_MS = 90 * 60 * 1000;
+
+export const tail = (text, length = 600) => String(text ?? '').trim().slice(-length);
+
 export function forgetComputerCheck(program) {
   if (typeof program !== 'string' || !path.isAbsolute(program)) return;
   for (let folder = path.dirname(program); ; folder = path.dirname(folder)) {

@@ -5,7 +5,9 @@ import { transcriptProblem } from './ingest.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { measure } from './qc.mjs';
 import { readJson } from './valores.mjs';
-import { runTool, runToolAsync } from './programa.mjs';
+import {
+  EXIT_NOT_PREPARED, TRANSCRIPTION_TIMEOUT_MS, runTool, runToolAsync, tail,
+} from './programa.mjs';
 import { VOSK_STEP } from './scheduler.mjs';
 
 const SCRIPTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -13,7 +15,6 @@ const TRANSCRIBER = path.join(SCRIPTS, 'transcrever.py');
 const INDEPENDENT_TRANSCRIBER = path.join(SCRIPTS, 'transcrever-vosk.py');
 const SAMPLER = path.join(SCRIPTS, 'frames', 'amostrar.py');
 
-const EXIT_MODEL_NOT_PREPARED = 3;
 const DEFAULT_LANGUAGE = 'pt';
 const SCENE_THRESHOLD = 0.3;
 const SAME_SHOT_SECONDS = 1.5;
@@ -23,7 +24,6 @@ const OVERVIEW_FRAMES = 30;
 const FRAME_WIDTH = 384;
 const BUFFER_BYTES = 256 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 30 * 60 * 1000;
-const TRANSCRIPTION_TIMEOUT_MS = 90 * 60 * 1000;
 
 export const VIDEO_STEM = 'video';
 export const TRANSCRIPTION_FOLDER = 'transcricao';
@@ -31,7 +31,6 @@ export const FRAMES_FOLDER = 'quadros';
 export const WORDS_FILE = 'palavras.json';
 export const TRANSCRIPT_FILE = 'transcript.md';
 
-const tail = (text, length = 600) => String(text ?? '').trim().slice(-length);
 const lastLine = (text) => String(text ?? '').trim().split('\n').at(-1) ?? '';
 const deviceOf = (stdout) => {
   try {
@@ -84,7 +83,7 @@ function transcriberArguments(transcriber, { files, modelos, idioma }) {
 }
 
 function transcriptionOf(run, files) {
-  if (run.status === EXIT_MODEL_NOT_PREPARED) return { reason: 'speech-model-missing', message: tail(run.stderr) };
+  if (run.status === EXIT_NOT_PREPARED) return { reason: 'speech-model-missing', message: tail(run.stderr) };
   if (run.error || run.status !== 0) return { reason: 'transcription-failed', message: tail(run.error?.message ?? run.stderr) };
   const heard = [];
   for (const { video, folder } of files) {

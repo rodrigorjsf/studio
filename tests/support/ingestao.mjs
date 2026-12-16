@@ -1,8 +1,7 @@
-import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { estudio, gravadoAprovado, run } from './narrado.mjs';
+import { estudio, gravadoWithVideo } from './narrado.mjs';
 import { intervalsOf, timedStepProgram } from './step-log.mjs';
 import { newTemporaryFolder } from './temporary-folder.mjs';
 
@@ -42,9 +41,6 @@ export function ingestStandIns() {
 
 export function gravadoWithRecording({ recording }) {
   const dir = estudio();
-  gravadoAprovado(dir, PROJETO);
-  const created = run('novo-video', dir, PROJETO, VIDEO, recording).out;
-  assert.equal(created.created, true, JSON.stringify(created));
-  const folder = path.join(dir, 'projetos', PROJETO, 'videos', VIDEO);
-  return { dir, folder, original: created.original };
+  const { folder } = gravadoWithVideo(dir, recording, { projeto: PROJETO, video: VIDEO });
+  return { dir, folder };
 }
