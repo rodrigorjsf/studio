@@ -87,6 +87,10 @@ stop_downloads() {
 trap 'stop_downloads; rm -rf "$TMP"; forget_computer_check' EXIT
 trap 'exit 1' INT TERM HUP
 PROGRESS_SECONDS=${ESTUDIO_PROGRESS_SECONDS:-15}
+NPM_ATTEMPTS=3
+NPM_PAUSE_SECONDS=${ESTUDIO_NPM_PAUSE_SECONDS:-20}
+NPM_FETCH_RETRIES=6
+NPM_FETCH_TIMEOUT_MS=600000
 
 fail() {
   echo "Não consegui $1. Confira a internet e tente de novo: o que já estava pronto continua pronto."
@@ -404,6 +408,29 @@ install_voice() {
   if [ "$SYSTEM" = Darwin ]; then install_piper; else remove_retired_piper; fi
 }
 
+npm_install_once() {
+  (
+    cd "$ESTUDIO" || exit 1
+    export PATH="$NODE_DIR:$PATH"
+    export npm_config_cache="$DATA_DIR/cache/npm"
+    export npm_config_update_notifier=false npm_config_fund=false npm_config_audit=false
+    export npm_config_fetch_retries="$NPM_FETCH_RETRIES" npm_config_fetch_timeout="$NPM_FETCH_TIMEOUT_MS"
+    if [ -f "$NPM_CLI" ]; then "$NODE" "$NPM_CLI" install --loglevel=error >/dev/null
+    else npm install --loglevel=error >/dev/null
+    fi
+  )
+}
+
+npm_install_with_retries() {
+  npm_attempt=1
+  until npm_install_once; do
+    [ "$npm_attempt" -lt "$NPM_ATTEMPTS" ] || return 1
+    npm_attempt=$((npm_attempt + 1))
+    echo "Remotion: a internet falhou; esperando um pouco para tentar de novo (tentativa $npm_attempt de $NPM_ATTEMPTS)…"
+    sleep "$NPM_PAUSE_SECONDS"
+  done
+}
+
 install_remotion() {
   case "$(pinned_packages_state "$ESTUDIO")" in
     ok) echo "Remotion: já estava pronto."; return ;;
@@ -418,15 +445,7 @@ install_remotion() {
   echo "Remotion (o editor de animações), dentro da pasta do Estúdio: baixando cerca de 250 MB…"
   NODE_DIR=$(dirname "$NODE")
   NPM_CLI="$NODE_DIR/../lib/node_modules/npm/bin/npm-cli.js"
-  (
-    cd "$ESTUDIO" || exit 1
-    export PATH="$NODE_DIR:$PATH"
-    export npm_config_cache="$DATA_DIR/cache/npm"
-    export npm_config_update_notifier=false npm_config_fund=false npm_config_audit=false
-    if [ -f "$NPM_CLI" ]; then "$NODE" "$NPM_CLI" install --loglevel=error >/dev/null
-    else npm install --loglevel=error >/dev/null
-    fi
-  ) || fail "baixar o Remotion"
+  npm_install_with_retries || fail "baixar o Remotion"
   [ "$(pinned_packages_state "$ESTUDIO")" = ok ] || fail "fazer o Remotion funcionar"
   echo "Remotion: pronto."
 }

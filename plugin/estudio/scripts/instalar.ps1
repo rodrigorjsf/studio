@@ -64,6 +64,10 @@ $Arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'
 
 $Tmp = if ($Lane) { Join-Path $DataDir "tmp\$Lane" } else { Join-Path $DataDir 'tmp' }
 $ProgressSeconds = if ($env:ESTUDIO_PROGRESS_SECONDS) { [int]$env:ESTUDIO_PROGRESS_SECONDS } else { 15 }
+$NpmAttempts = 3
+$NpmPauseSeconds = if ($env:ESTUDIO_NPM_PAUSE_SECONDS) { [int]$env:ESTUDIO_NPM_PAUSE_SECONDS } else { 20 }
+$NpmFetchRetries = '6'
+$NpmFetchTimeoutMs = '600000'
 
 function Fail([string]$What) {
   "Não consegui $What. Confira a internet e tente de novo: o que já estava pronto continua pronto."
@@ -407,6 +411,15 @@ function InstallVoice {
   RemoveRetiredPiper
 }
 
+function NpmInstall([string]$Node, [string]$NpmCli) {
+  Push-Location -LiteralPath $Estudio
+  try {
+    if (Test-Path -LiteralPath $NpmCli) { & $Node $NpmCli install --loglevel=error 2>&1 | Out-Null }
+    else { & npm install --loglevel=error 2>&1 | Out-Null }
+    $LASTEXITCODE -eq 0
+  } catch { $false } finally { Pop-Location }
+}
+
 function InstallRemotion {
   switch (PinnedPackagesState $Estudio) {
     'ok' { 'Remotion: já estava pronto.'; return }
@@ -428,12 +441,17 @@ function InstallRemotion {
   $env:npm_config_update_notifier = 'false'
   $env:npm_config_fund = 'false'
   $env:npm_config_audit = 'false'
-  Push-Location -LiteralPath $Estudio
-  try {
-    if (Test-Path -LiteralPath $npmCli) { & $node $npmCli install --loglevel=error 2>&1 | Out-Null }
-    else { & npm install --loglevel=error 2>&1 | Out-Null }
-    $ok = $LASTEXITCODE -eq 0
-  } catch { $ok = $false } finally { Pop-Location }
+  $env:npm_config_fetch_retries = $NpmFetchRetries
+  $env:npm_config_fetch_timeout = $NpmFetchTimeoutMs
+  $ok = $false
+  foreach ($attempt in 1..$NpmAttempts) {
+    if ($attempt -gt 1) {
+      "Remotion: a internet falhou; esperando um pouco para tentar de novo (tentativa $attempt de $NpmAttempts)…"
+      Start-Sleep -Seconds $NpmPauseSeconds
+    }
+    $ok = NpmInstall $node $npmCli
+    if ($ok) { break }
+  }
   if (-not $ok) { Fail 'baixar o Remotion' }
   if ((PinnedPackagesState $Estudio) -ne 'ok') { Fail 'fazer o Remotion funcionar' }
   'Remotion: pronto.'
