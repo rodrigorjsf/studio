@@ -54,6 +54,13 @@ A step that did not finish names its `reason`:
 - `transcription-failed`, `sampling-failed`, `detection-failed`: the step stopped with the `message`. Report that message and do not try another tool.
 - `no-samples`: the detector had no face-zone frames because `zonaDoRosto` did not finish; report that step's `message`.
 
+When `ingested` is `false` with a `reason` and no `passos`, nothing ran. Stop and report the `reason` (and its `message`, when there is one) to the Diretor, who fixes the Vídeo before asking for the ingest again:
+
+- `master-not-found`: the Vídeo's Master is not a file any more; the `message` names the path the Vídeo records. Report it so the Diretor asks her for the recording again.
+- `unknown-projeto`, `unknown-video`: the Projeto or the Vídeo you were given is not in the Estúdio. Report the names you used, so the Diretor checks them.
+- `narrado-has-no-recording`: the Vídeo is Narrado and has no recording to ingest. Report it; the Diretor should not have asked for an ingest.
+- `invalid-document`: the Vídeo's document cannot be read; the `message` says why. Report that message.
+
 A failed step does not undo the others: go on with the steps below for everything that finished, and say in your report which step failed, its exact `message` and what is already written. Run `zona-do-rosto` only when `deteccao` finished.
 
 ### 2. Watch the video (overview)

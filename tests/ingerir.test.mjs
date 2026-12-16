@@ -163,7 +163,11 @@ test('a Vídeo whose Master is no longer a file is refused and nothing runs', ()
   const { out } = runWithEnv(TARGET, 'ingerir', dir, PROJETO, VIDEO, standIns.ffmpeg, standIns.ffprobe, standIns.python, standIns.modelos);
 
   assert.deepEqual(out, {
-    ingested: false, reason: 'master-not-found', projeto: PROJETO, video: VIDEO,
+    ingested: false,
+    reason: 'master-not-found',
+    projeto: PROJETO,
+    video: VIDEO,
+    message: `the Vídeo's Master is not a file any more: original/${path.basename(standIns.recording)}`,
   });
   assert.equal(standIns.steps().length, 0);
 });

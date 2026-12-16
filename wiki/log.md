@@ -558,3 +558,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 
 ## [2026-12-16] update | the verify-estudio first-session feature file describes the Diretor that writes the Criadora one pt-BR sentence and ends its turn until the harness's notice wakes it, with the Node's wait as the one wait command left, and the recipe says that `END.txt` closes stdin while the stream session ends only when the Diretor's work and its personas ended, so a journey that stops early at the ingest runs `verify-estudio evidence` and then `cleanup` (spec #120, ticket #218)
 Updated overview.md; evidence: .claude/skills/verify-estudio/SKILL.md, .claude/skills/verify-estudio/features/estudio-preparacao-perfil.md, .claude/skills/verify-estudio/bin/verify-estudio
+
+## [2026-12-16] update | `ingerir`'s `master-not-found` refusal carries a `message` naming the Master path, the Assistente de edição's persona lists the five refusals that come before any step with what to report, and the scheduler, not `ingerir`, keeps the face detector apart from the speech model on the processor (spec #120, review round 1)
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/ingerir.mjs, plugin/estudio/scripts/lib/scheduler.mjs, plugin/estudio/agents/assistente-de-edicao.md, tests/ingerir.test.mjs, tests/scheduler.test.mjs

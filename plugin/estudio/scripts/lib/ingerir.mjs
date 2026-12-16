@@ -48,7 +48,11 @@ export async function ingerir(folder, projetoNome, videoNome, ffmpeg, ffprobe, p
   const { record, refusal: unreadable } = readVideoRecord({ dir, projeto, video });
   if (unreadable) return { ingested: false, ...unreadable };
   const master = typeof record.master === 'string' ? path.join(dir, record.master) : null;
-  if (!master || !fs.statSync(master, { throwIfNoEntry: false })?.isFile()) return { ingested: false, reason: 'master-not-found', projeto, video };
+  if (!master || !fs.statSync(master, { throwIfNoEntry: false })?.isFile()) {
+    return {
+      ingested: false, reason: 'master-not-found', projeto, video, message: `the Vídeo's Master is not a file any more: ${record.master ?? 'none is recorded'}`,
+    };
+  }
   for (const frames of [FRAMES_VISAO_GERAL, FRAMES_ROSTO]) fs.mkdirSync(path.join(dir, frames), { recursive: true });
 
   const scheduler = schedulerOfThisComputer();
