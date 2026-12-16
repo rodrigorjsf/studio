@@ -148,17 +148,18 @@ test('a file in her projetos folder is not part of the bundle: the bundle serves
   assert.ok(remotion.calls('renderStill').every(({ publicLink }) => path.resolve(publicLink) === path.join(estudio, 'projetos')));
 });
 
-test('a bundle that travels with a copied Estúdio serves the projetos folder of the folder it is used from', () => {
-  const { estudio, video, remotion } = driverEstudio();
-  drive(estudio, [stillOf(video, 'a', 0)]);
-  const copied = path.join(path.dirname(estudio), 'Estúdio copiado');
+test('a bundle that travels to another Estúdio folder serves the projetos folder of the folder it is used from', () => {
+  const first = driverEstudio();
+  drive(first.estudio, [stillOf(first.video, 'a', 0)]);
+  const second = driverEstudio();
 
-  fs.cpSync(estudio, copied, { recursive: true, verbatimSymlinks: true });
-  const run = drive(copied, [stillOf(path.join(copied, 'projetos', 'Minha Empresa', 'videos', 'Dica rápida'), 'b', 0)]);
+  fs.renameSync(path.join(first.estudio, BUNDLE_FOLDER), path.join(second.estudio, BUNDLE_FOLDER));
+  const run = drive(second.estudio, [stillOf(second.video, 'b', 0)]);
 
   assert.equal(run.code, 0, run.stderr);
   assert.equal(eventsNamed(run, 'bundle')[0].reaproveitado, true);
-  assert.equal(path.resolve(remotion.calls('renderStill').at(-1).publicLink), path.join(copied, 'projetos'));
+  assert.equal(second.remotion.calls('bundle').length, 0);
+  assert.equal(path.resolve(second.remotion.calls('renderStill').at(-1).publicLink), path.join(second.estudio, 'projetos'));
 });
 
 test('the bundler gets the Estúdio entry point, the faster bundler and no public folder to copy', () => {

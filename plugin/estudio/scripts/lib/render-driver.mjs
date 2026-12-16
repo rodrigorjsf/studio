@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-export const BUNDLE_FOLDER = '.bundles';
+const BUNDLE_FOLDER = '.bundles';
 const BUNDLE_FORMAT = 1;
 const KEY_LENGTH = 16;
 const SOURCE_FOLDER = 'src';
@@ -39,7 +39,7 @@ function declaredDependencies(estudio) {
   return fs.existsSync(manifest) ? Object.keys(JSON.parse(fs.readFileSync(manifest, 'utf8')).dependencies ?? {}) : [];
 }
 
-export function bundleKeyOf(estudio) {
+function bundleKeyOf(estudio) {
   const sourceFiles = fs.existsSync(path.join(estudio, SOURCE_FOLDER)) ? filesUnder(estudio, SOURCE_FOLDER) : [];
   const codeFiles = [...sourceFiles, ...CODE_FILES.filter((file) => fs.existsSync(path.join(estudio, file)))];
   const hash = createHash('sha256');
@@ -55,7 +55,7 @@ export function bundleKeyOf(estudio) {
   return hash.digest('hex').slice(0, KEY_LENGTH);
 }
 
-export function loadRemotion(estudio) {
+function loadRemotion(estudio) {
   const fromTheEstudiosRemotion = createRequire(path.join(estudio, REMOTION_CLI_PACKAGE));
   const { bundle } = fromTheEstudiosRemotion('@remotion/bundler');
   const {
@@ -68,7 +68,7 @@ export function loadRemotion(estudio) {
 
 const isBundled = (directory) => fs.existsSync(path.join(directory, BUNDLED_PAGE));
 
-export async function ensureBundle({ estudio, remotion }) {
+async function ensureBundle({ estudio, remotion }) {
   const key = bundleKeyOf(estudio);
   const cache = path.join(estudio, BUNDLE_FOLDER);
   const directory = path.join(cache, key);
@@ -102,7 +102,7 @@ const pointsAt = (link, target) => {
   }
 };
 
-export function linkPublicFolder({ estudio, directory }) {
+function linkPublicFolder({ estudio, directory }) {
   const target = path.join(estudio, PUBLIC_FOLDER);
   const link = path.join(directory, 'public');
   if (pointsAt(link, target)) return;
@@ -123,7 +123,7 @@ function stillProblem(still) {
   return null;
 }
 
-export function parseBatch(argv) {
+function parseBatch(argv) {
   const flag = argv.find((argument) => argument.startsWith('--lote='));
   if (!flag) return { problem: 'pass the batch of stills as --lote=<json>' };
   let batch;
@@ -138,7 +138,7 @@ export function parseBatch(argv) {
   return problem ? { problem } : { batch };
 }
 
-export async function renderStills({ estudio, stills, remotion, emit }) {
+async function renderStills({ estudio, stills, remotion, emit }) {
   const started = nowMs();
   let stage = 'bundle';
   let current = null;
