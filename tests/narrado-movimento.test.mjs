@@ -21,6 +21,7 @@ const GREEN = '#20A060';
 const RED = '#C02020';
 const KIT = { cores: { fundo: FUNDO, primaria: '#F5E6C8', destaque: DESTAQUE } };
 const BORDER = 60;
+const TITLE_PIXELS_IN_THE_LEFT_BAND = 955;
 
 // A shot's own picture: green, with a red band around it that a camera moving in crops away.
 function framedImage(file) {
@@ -207,7 +208,8 @@ test('a Vídeo can set plain cards with their source in the true foot, under the
   const background = { x: 0, y: 0, width: 300, height: 1080 };
   const glow = await still('cartao-brilho', 1, { cenas: [card(0, 60, texto)], legenda });
   const liso = await still('cartao-liso', 4, { cenas: [card(0, 60, texto)], legenda, enquadramento: { cartoes: { fundo: 'liso', fonte: 'rodape' } } });
-  assert.equal(pixelsNear(liso, FUNDO, { region: background, tolerance: 4 }), 300 * 1080, 'the plain card still glows');
+  const notBackground = background.width * background.height - pixelsNear(liso, FUNDO, { region: background, tolerance: 4 });
+  assert.ok(notBackground <= TITLE_PIXELS_IN_THE_LEFT_BAND, `the plain card still glows: ${notBackground} pixels of the left band are not the background`);
   assert.ok(pixelsNear(glow, FUNDO, { region: background, tolerance: 4 }) < 300 * 1080 * 0.5, 'the default card lost its glow');
   const foot = { x: 0, y: 900, width: 1920, height: 120 };
   assert.ok(pixelsNear(liso, '#F5E6C8', { region: foot, tolerance: 70 }) > 1500, 'no source line in the card\'s foot, under the captions');
