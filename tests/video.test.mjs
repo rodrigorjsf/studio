@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { detectFaces, headBoxIn, needsFaceDetector, portrait } from './support/face-detector.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -310,6 +311,24 @@ test('zona-do-rosto joins the face measured on every frame of the whole clip int
   assert.ok(!Number.isNaN(Date.parse(stored.medidoEm)));
 });
 
+test('zona-do-rosto takes the measurements of the face detector unchanged, with their confidence and the frames she corrected', () => {
+  const { root, dir } = estudio();
+  run('novo-video', dir, 'Minha Empresa', 'Dica rápida', gravacao(root));
+  medir(dir, 'Dica rápida', amostras(4.2, [0, 1, 2, 3, 4]), [
+    { t: 0, rosto: { x: 0.35, y: 0.2, largura: 0.3, altura: 0.2 }, confianca: 0.93 },
+    { t: 1, rosto: { x: 0.4, y: 0.22, largura: 0.3, altura: 0.2 }, confianca: 0.91 },
+    { t: 2, rosto: { x: 0.5, y: 0.25, largura: 0.3, altura: 0.21 }, confianca: 0.62, revisado: true },
+    { t: 3, rosto: null, confianca: 0.04 },
+    { t: 4, rosto: { x: 0.45, y: 0.2, largura: 0.3, altura: 0.2 }, confianca: 0.94 },
+  ]);
+
+  const { out } = run('zona-do-rosto', dir, 'Minha Empresa', 'Dica rápida');
+  assert.equal(out.measured, true);
+  assert.deepEqual(out.zona, { x: 0.3, y: 0.15, largura: 0.55, altura: 0.36 });
+  assert.equal(out.quadros, 5);
+  assert.equal(out.quadrosComRosto, 4);
+});
+
 test('zona-do-rosto refuses a measurement that does not cover the whole clip, frame by frame', () => {
   const { root, dir } = estudio();
   run('novo-video', dir, 'Minha Empresa', 'Dica rápida', gravacao(root));
@@ -384,4 +403,34 @@ test('a real face-zone run of the sampler, saved as the Assistente de edição d
   assert.equal(out.measured, true, JSON.stringify(out));
   assert.equal(out.quadros, frames.length);
   assert.deepEqual(out.zona, { x: 0.25, y: 0.05, largura: 0.5, altura: 0.35 });
+});
+
+test('a face-zone run of the sampler, measured by the face detector, is accepted by zona-do-rosto and keeps her face free', needsFaceDetector, () => {
+  const { root, dir } = estudio();
+  const clip = path.join(root, 'Downloads', 'Gravação com rosto.mp4');
+  fs.mkdirSync(path.dirname(clip), { recursive: true });
+  const placement = { width: 300, left: 30, top: 40 };
+  const made = spawnSync(tools.ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-loop', '1', '-framerate', '25', '-t', '3.5', '-i', portrait,
+    '-vf', `scale=${placement.width}:-2,pad=360:640:${placement.left}:${placement.top}:gray`, '-pix_fmt', 'yuv420p', clip], { encoding: 'utf8' });
+  assert.equal(made.status, 0, made.stderr);
+  const { original } = run('novo-video', dir, 'Minha Empresa', 'Com rosto', clip).out;
+
+  const video = videoDir(dir, 'Minha Empresa', 'Com rosto');
+  const faces = path.join(video, 'frames', 'zona-do-rosto');
+  const sampled = spawnSync(tools.python, [path.join(pluginRoot, 'scripts', 'frames', 'amostrar.py'), path.join(video, ...original.split('/')), faces,
+    '--modo', 'zona-do-rosto', '--ffmpeg', tools.ffmpeg, '--ffprobe', tools.ffprobe], { encoding: 'utf8' });
+  assert.equal(sampled.status, 0, sampled.stderr);
+  fs.writeFileSync(path.join(faces, 'amostras.json'), sampled.stdout);
+  const detected = detectFaces(path.join(faces, 'amostras.json'));
+  assert.deepEqual(detected.revisar, []);
+
+  const { out } = run('zona-do-rosto', dir, 'Minha Empresa', 'Com rosto');
+  assert.equal(out.measured, true, JSON.stringify(out));
+  assert.equal(out.quadros, detected.quadros);
+  assert.equal(out.quadrosComRosto, detected.quadros);
+  const head = headBoxIn(placement, { width: 360, height: 640 });
+  const margin = out.margem;
+  assert.ok(Math.abs(out.zona.x - (head.x - margin)) <= 0.04 && Math.abs(out.zona.y - Math.max(0, head.y - margin)) <= 0.04, JSON.stringify(out.zona));
+  assert.ok(Math.abs(out.zona.x + out.zona.largura - (head.x + head.largura + margin)) <= 0.04, JSON.stringify(out.zona));
+  assert.ok(Math.abs(out.zona.y + out.zona.altura - (head.y + head.altura + margin)) <= 0.04, JSON.stringify(out.zona));
 });
