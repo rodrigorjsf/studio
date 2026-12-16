@@ -198,6 +198,7 @@ The gate's own timings are kept the same way: `node scripts/bench.mjs gate --out
 | [bench-gpu-2026-12-15.json](../bench/bench-gpu-2026-12-15.json) | `node scripts/test-env.mjs run -- node scripts/bench.mjs run --repeat 3 --wait-quiet-seconds 900` (commit `23a6e23`): the 14 steps with the card, each the median of 3 runs, with the three runs and the spread of their wall time |
 | [bench-cpu-only-2026-12-15.json](../bench/bench-cpu-only-2026-12-15.json) | the same with `--cpu-only` (commit `94340ee`): the card is hidden from every program (`CUDA_VISIBLE_DEVICES=-1`), so the speech model runs on the processor, Remotion encodes with libx264 and no graphics memory is measured; `transcricao-placa` is skipped with its reason |
 | [gate-baseline-2026-12-15.json](../bench/gate-baseline-2026-12-15.json) | `node scripts/bench.mjs gate` (commit `2856278`): every `tests/**/*.test.mjs` file through `scripts/test-each.mjs`, with each file's seconds and counts, the totals, the machine and the commit |
+| [bench-computer-check-2026-12-15.json](../bench/bench-computer-check-2026-12-15.json) | `node scripts/bench.mjs run --only verificacao-do-computador --repeat 7 --wait-quiet-seconds 300` (commit `84acf14`): the `verificacao-do-computador` step of the [computer check](#the-computer-check) with its cache, five checks in a row from an empty cache, the median of 7 runs; the same step on the base plugin took 456 ms per check, against 52 ms here |
 
 The fixtures are the free voice's narration of the bake-off script (sha256 of the Master `41a8847c5ac854f404dba81abe395e3d3a87c34d311984753d27c1768d6a1771`, of the Narrado narration `fb1f2d32a310c1e3aaf49f2de9b09d646b44f404480470b0164d53156e341fb4`), a 60 s Gravado Master and a Narrado Vídeo of about 16 s in three parts. Seconds, median of 3 runs; RAM is the peak sum of the resident sizes of the step's process tree and VRAM the peak above the card's use before the step, both in MB; `cli-estado` is ten calls and `verificacao-do-computador` five, so their seconds are totals:
 
@@ -281,9 +282,9 @@ The benchmark's `verificacao-do-computador` step runs `verificar.sh --json` five
 
 | | Base | New |
 |---|---|---|
-| Wall time per check, five in a row | 468 ms | 50 ms (−89%) |
-| CPU time per check | 438 ms | 44 ms (−90%) |
-| Peak RAM | 39 MB | 8 MB |
+| Wall time per check, five in a row | 456 ms | 52 ms (−89%) |
+| CPU time per check | 426 ms | 44 ms (−90%) |
+| Peak RAM | 36 MB | 7 MB |
 | One full check (median of 15) | 454.7 ms | 219.1 ms (−52%) |
 | One check from the cache (median of 15) | 459.1 ms | 7.9 ms (−98%) |
 
