@@ -55,7 +55,7 @@ lines.on('line', (heard) => {
     process.stderr.write(process.env.STAND_IN_PYTHON_FAILS ?? 'died');
     process.exit(1);
   }
-  const status = Number(process.env.STAND_IN_PYTHON_EXIT ?? ([...heard].length > modelTokens ? ${STATUS_TOO_MANY_PHONEMES} : ${STATUS_SPOKEN}));
+  const status = Number(process.env.STAND_IN_FRAME_STATUS ?? ([...heard].length > modelTokens ? ${STATUS_TOO_MANY_PHONEMES} : ${STATUS_SPOKEN}));
   record({ program: 'python', command: 'fonemas', heard, status });
   answered += 1;
   process.stdout.write(frameOf(status, status === ${STATUS_SPOKEN} ? tone : Buffer.alloc(0)));

@@ -1,7 +1,4 @@
-import { spawn } from 'node:child_process';
-import { couldNotNarrate } from './keyless-program.mjs';
-import { Refusal } from './refusal.mjs';
-import { withoutKeys } from './services.mjs';
+import { couldNotNarrate, spawnKeylessProgram, tookTooLong } from './keyless-program.mjs';
 
 export const STATUS_SPOKEN = 0;
 export const STATUS_NOTHING_TO_SAY = 3;
@@ -15,10 +12,7 @@ const CLOSE_GRACE_MS = 3000;
 export function startModelRunner(program, args, {
   label, environment, extraEnvironment = {}, timeoutMs,
 }) {
-  const child = spawn(program, args, {
-    env: { ...withoutKeys(environment), ...extraEnvironment },
-    stdio: ['pipe', 'pipe', 'ignore'],
-  });
+  const child = spawnKeylessProgram(program, args, { environment, extraEnvironment });
   let received = Buffer.alloc(0);
   let waiting = null;
   let finished = false;
@@ -64,7 +58,7 @@ export function startModelRunner(program, args, {
     }
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
-      settle(new Refusal('unexpected', `${label} took too long and was stopped. Try again, with a shorter text.`));
+      settle(tookTooLong(label));
     }, timeoutMs);
     waiting = { resolve, reject, timer };
     child.stdin.write(`${phonemes}\n`);

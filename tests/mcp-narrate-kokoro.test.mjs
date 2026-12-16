@@ -322,7 +322,7 @@ test('a text the phonemizer finds nothing to say in is refused and nothing is wr
 test('a text the model runner finds no phoneme it knows in is refused as nothing to say, without sending her to the voz step', async () => {
   const installation = installKokoroVoice();
 
-  const { result, folder } = await narrateFree(installation, {}, { STAND_IN_PYTHON_EXIT: '3' });
+  const { result, folder } = await narrateFree(installation, {}, { STAND_IN_FRAME_STATUS: '3' });
 
   assert.equal(result.isError, true);
   assert.match(result.content[0].text, /nothing to say/);

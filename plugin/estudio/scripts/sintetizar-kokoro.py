@@ -15,7 +15,7 @@ SPEED = 1.0
 PCM_PEAK = 32767
 STATUS_SPOKEN = 0
 STATUS_NOTHING_TO_SAY = 3
-STATUS_TOO_MANY_TOKENS = 4
+STATUS_TOO_MANY_PHONEMES = 4
 FRAME_HEADER = struct.Struct("<II")
 
 
@@ -34,7 +34,7 @@ def say(session, vocabulary, styles, phonemes: str) -> tuple[int, bytes]:
         return STATUS_NOTHING_TO_SAY, b""
     if len(tokens) > len(styles):
         print(f"{len(tokens)} fonemas passam dos {len(styles)} que o modelo aceita: o texto precisa ser dividido antes", file=sys.stderr)
-        return STATUS_TOO_MANY_TOKENS, b""
+        return STATUS_TOO_MANY_PHONEMES, b""
     waveform = session.run(None, {
         "input_ids": numpy.array([[BOUNDARY_TOKEN, *tokens, BOUNDARY_TOKEN]], dtype=numpy.int64),
         "style": styles[len(tokens) - 1],
@@ -44,7 +44,7 @@ def say(session, vocabulary, styles, phonemes: str) -> tuple[int, bytes]:
     return STATUS_SPOKEN, samples.tobytes()
 
 
-def speak(model: Path, vector: Path, threads: int) -> None:
+def serve_phoneme_lines(model: Path, vector: Path, threads: int) -> None:
     import numpy
     import onnxruntime
 
@@ -71,7 +71,7 @@ def main() -> None:
     if arguments.command == "caminhos-do-espeak":
         print_espeak_paths()
     else:
-        speak(arguments.modelo, arguments.vetor, arguments.threads)
+        serve_phoneme_lines(arguments.modelo, arguments.vetor, arguments.threads)
 
 
 main()
