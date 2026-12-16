@@ -188,6 +188,19 @@ test('a still that fails stops the batch with one failure line that names it, an
   assert.deepEqual(remotion.calls('close').length, 1);
 });
 
+test('a props file that is gone fails the batch at the still that needs it, in the composition step', () => {
+  const { estudio, video, remotion } = driverEstudio();
+
+  const run = drive(estudio, [stillOf(video, 'a', 1), stillOf(video, 'b', 2, { propsArquivo: path.join(video, 'construcao', 'sumiu.json') })]);
+
+  assert.equal(run.code, 1);
+  assert.deepEqual(run.events.map(({ evento }) => evento), ['lote', 'bundle', 'quadro', 'falha']);
+  const [failure] = eventsNamed(run, 'falha');
+  assert.deepEqual([failure.etapa, failure.arquivo, failure.quadro], ['composicao', 'revisao/v01/b.png', 2]);
+  assert.match(failure.erro, /sumiu\.json/);
+  assert.equal(remotion.calls('renderStill').length, 1);
+});
+
 test('stdout holds only JSON lines: what Remotion prints goes to stderr', () => {
   const { estudio, video } = driverEstudio();
 

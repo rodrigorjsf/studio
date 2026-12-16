@@ -138,37 +138,65 @@ function parseBatch(argv) {
   return problem ? { problem } : { batch };
 }
 
-async function renderStills({ estudio, stills, remotion, emit }) {
-  const started = nowMs();
-  let stage = 'bundle';
-  let current = null;
-  let browser = null;
-  emit({ evento: 'lote', quadros: stills.length });
+class StepFailure extends Error {
+  constructor(stage, cause, still = null) {
+    super(messageOf(cause));
+    this.stage = stage;
+    this.still = still;
+  }
+}
+
+async function inStage(stage, still, work) {
   try {
-    const bundleStarted = nowMs();
-    const bundle = await ensureBundle({ estudio, remotion });
-    linkPublicFolder({ estudio, directory: bundle.directory });
-    emit({
-      evento: 'bundle', chave: bundle.key, reaproveitado: bundle.reused, ms: nowMs() - bundleStarted,
-    });
-    stage = 'navegador';
-    browser = await remotion.openBrowser('chrome', { logLevel: LOG_LEVEL });
-    const compositions = new Map();
-    for (const still of stills) {
-      current = still;
-      stage = 'composicao';
-      const inputProps = propsOf(still);
-      const selection = `${still.composicao}\n${JSON.stringify(inputProps)}`;
-      if (!compositions.has(selection)) {
-        compositions.set(selection, await remotion.selectComposition({
-          serveUrl: bundle.directory, id: still.composicao, inputProps, puppeteerInstance: browser, logLevel: LOG_LEVEL,
-        }));
-      }
-      stage = 'quadro';
-      const stillStarted = nowMs();
+    return await work();
+  } catch (error) {
+    throw new StepFailure(stage, error, still);
+  }
+}
+
+function failureLine(error) {
+  if (!(error instanceof StepFailure)) return { evento: 'falha', etapa: 'driver', erro: messageOf(error) };
+  const { stage, still, message } = error;
+  const where = still ? { arquivo: still.arquivo, composicao: still.composicao, quadro: still.quadro } : {};
+  return {
+    evento: 'falha', etapa: stage, ...where, erro: message,
+  };
+}
+
+async function prepareBundle({ estudio, remotion, emit }) {
+  const started = nowMs();
+  const bundle = await inStage('bundle', null, async () => {
+    const made = await ensureBundle({ estudio, remotion });
+    linkPublicFolder({ estudio, directory: made.directory });
+    return made;
+  });
+  emit({
+    evento: 'bundle', chave: bundle.key, reaproveitado: bundle.reused, ms: nowMs() - started,
+  });
+  return bundle;
+}
+
+function stillDrawer({
+  bundle, browser, remotion, emit,
+}) {
+  const compositions = new Map();
+  const compositionOf = async (still, inputProps) => {
+    const selection = `${still.composicao}\n${JSON.stringify(inputProps)}`;
+    if (!compositions.has(selection)) {
+      compositions.set(selection, await remotion.selectComposition({
+        serveUrl: bundle.directory, id: still.composicao, inputProps, puppeteerInstance: browser, logLevel: LOG_LEVEL,
+      }));
+    }
+    return compositions.get(selection);
+  };
+  return async (still) => {
+    const inputProps = await inStage('composicao', still, async () => propsOf(still));
+    const composition = await inStage('composicao', still, () => compositionOf(still, inputProps));
+    const started = nowMs();
+    await inStage('quadro', still, async () => {
       fs.mkdirSync(path.dirname(still.destino), { recursive: true });
       await remotion.renderStill({
-        composition: compositions.get(selection),
+        composition,
         serveUrl: bundle.directory,
         output: still.destino,
         frame: still.quadro,
@@ -178,19 +206,30 @@ async function renderStills({ estudio, stills, remotion, emit }) {
         puppeteerInstance: browser,
         logLevel: LOG_LEVEL,
       });
-      emit({
-        evento: 'quadro', arquivo: still.arquivo, composicao: still.composicao, quadro: still.quadro, ms: nowMs() - stillStarted,
-      });
-    }
+    });
+    emit({
+      evento: 'quadro', arquivo: still.arquivo, composicao: still.composicao, quadro: still.quadro, ms: nowMs() - started,
+    });
+  };
+}
+
+async function renderStills({
+  estudio, stills, remotion, emit,
+}) {
+  const started = nowMs();
+  let browser = null;
+  emit({ evento: 'lote', quadros: stills.length });
+  try {
+    const bundle = await prepareBundle({ estudio, remotion, emit });
+    browser = await inStage('navegador', null, () => remotion.openBrowser('chrome', { logLevel: LOG_LEVEL }));
+    const draw = stillDrawer({
+      bundle, browser, remotion, emit,
+    });
+    for (const still of stills) await draw(still);
     emit({ evento: 'fim', quadros: stills.length, ms: nowMs() - started });
     return true;
   } catch (error) {
-    const where = stage === 'composicao' || stage === 'quadro'
-      ? { arquivo: current.arquivo, composicao: current.composicao, quadro: current.quadro }
-      : {};
-    emit({
-      evento: 'falha', etapa: stage, ...where, erro: messageOf(error),
-    });
+    emit(failureLine(error));
     return false;
   } finally {
     await browser?.close({ silent: true }).catch(() => {});
