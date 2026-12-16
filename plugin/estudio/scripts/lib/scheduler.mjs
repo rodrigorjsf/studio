@@ -67,7 +67,6 @@ export function createScheduler({ processors, freeRamMb, freeVramMb }) {
 
   return {
     capacity,
-    ramBudgetMb,
     speechResource,
     speechStep: {
       resource: speechResource, ramMb: SPEECH_MODEL_RAM_MB, priority: URGENT, speech: true,
