@@ -1609,6 +1609,8 @@ for (const [name, version] of Object.entries({ ...devDependencies, ...dependenci
 }
 `;
 
+const loggedNpmCalls = (log) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+
 function withNpmStandIn(m) {
   const nodeHome = path.join(m.data, 'runtime', 'node');
   const node = path.join(nodeHome, 'bin', 'node');
@@ -1619,8 +1621,7 @@ function withNpmStandIn(m) {
   fs.mkdirSync(path.dirname(npmCli), { recursive: true });
   fs.writeFileSync(npmCli, NPM_STUB);
   const npmLog = path.join(m.root, 'npm-calls.jsonl');
-  const calls = () => (fs.existsSync(npmLog) ? fs.readFileSync(npmLog, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
-  return { ...m, calls, env: { ...m.env, NPM_STUB_LOG: npmLog } };
+  return { ...m, calls: () => loggedNpmCalls(npmLog), env: { ...m.env, NPM_STUB_LOG: npmLog } };
 }
 
 const remotionInstaller = () => withNpmStandIn(freshMachine());
@@ -1770,7 +1771,23 @@ test('the remotion step stops, plainly and without touching the file, when the E
 const NPM_DEFAULT_FETCH_RETRIES = 2;
 const NPM_DEFAULT_FETCH_TIMEOUT_MS = 300_000;
 const ATTEMPTS_AT_MOST = 3;
+const PAUSE_SHORTFALL_TOLERANCE_MS = 100;
 const REMOTION_DOWNLOAD_FAILED = 'Não consegui baixar o Remotion. Confira a internet e tente de novo: o que já estava pronto continua pronto.';
+
+function assertMorePatientThanNpmDefaults(calls) {
+  for (const call of calls) {
+    assert.ok(Number(call.fetchRetries) > NPM_DEFAULT_FETCH_RETRIES, `fetch retries ${call.fetchRetries}`);
+    assert.ok(Number(call.fetchTimeout) > NPM_DEFAULT_FETCH_TIMEOUT_MS, `fetch timeout ${call.fetchTimeout}`);
+  }
+}
+
+function assertPausedBetween(calls, pauseSeconds) {
+  assert.equal(calls.length, ATTEMPTS_AT_MOST);
+  for (let i = 1; i < calls.length; i += 1) {
+    const gap = calls[i].at - calls[i - 1].at;
+    assert.ok(gap >= pauseSeconds * 1000 - PAUSE_SHORTFALL_TOLERANCE_MS, `attempt ${i + 1} came ${gap} ms after the one before`);
+  }
+}
 
 function computerReadyExceptRemotion() {
   const m = freshMachine();
@@ -1808,10 +1825,7 @@ for (const step of ['remotion', 'tudo']) {
     assert.equal(r.code, 0, `${r.out}${r.err}`);
     const calls = m.calls();
     assert.equal(calls.length, 2);
-    for (const call of calls) {
-      assert.ok(Number(call.fetchRetries) > NPM_DEFAULT_FETCH_RETRIES, `fetch retries ${call.fetchRetries}`);
-      assert.ok(Number(call.fetchTimeout) > NPM_DEFAULT_FETCH_TIMEOUT_MS, `fetch timeout ${call.fetchTimeout}`);
-    }
+    assertMorePatientThanNpmDefaults(calls);
   });
 
   test(`the ${step} step gives up after ${ATTEMPTS_AT_MOST} npm installs when the registry keeps timing out, with the same failure message`, () => {
@@ -1827,9 +1841,7 @@ for (const step of ['remotion', 'tudo']) {
 test('the remotion step waits between npm installs, as long as ESTUDIO_NPM_PAUSE_SECONDS says', () => {
   const { m, r } = installRemotionWhileTheRegistryTimesOut('remotion', { timeouts: 99, pauseSeconds: 1 });
   assert.equal(r.code, 1, `${r.out}${r.err}`);
-  const times = m.calls().map((call) => call.at);
-  assert.equal(times.length, ATTEMPTS_AT_MOST);
-  for (let i = 1; i < times.length; i += 1) assert.ok(times[i] - times[i - 1] >= 900, `attempt ${i + 1} came ${times[i] - times[i - 1]} ms after the one before`);
+  assertPausedBetween(m.calls(), 1);
 });
 
 test('the Diretor names the outdated Remotion state and routes it to the remotion step, announced in one sentence before it runs', () => {
@@ -2226,8 +2238,6 @@ function windowsNpmStandIn(data) {
   return true;
 }
 
-const windowsCalls = (log) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
-
 test('on Windows the remotion step sets every Remotion dependency to the template pin and changes nothing else, then installs, and the check agrees', onlyWithWindows, (t) => {
   const root = windowsScratch('remotion instalar');
   const data = path.join(root, 'dados do plugin');
@@ -2243,7 +2253,7 @@ test('on Windows the remotion step sets every Remotion dependency to the templat
   const after = filesOutsideNodeModules(estudio);
   assert.equal(after['package.json'].replaceAll('\r\n', '\n'), withTemplatePin(OLD_ESTUDIO_MANIFEST));
   assert.deepEqual({ ...after, 'package.json': null }, { ...before, 'package.json': null });
-  const [call] = windowsCalls(npmLog);
+  const [call] = loggedNpmCalls(npmLog);
   assert.equal(call.args[0], 'install');
   assert.equal(call.dependencies.remotion, REMOTION_PIN);
   assert.equal(call.devDependencies.typescript, TYPESCRIPT_PIN);
@@ -2278,7 +2288,7 @@ function installRemotionOnWindowsWhileTheRegistryTimesOut(step, { timeouts, paus
   const manifest = manifestOfTheStandInFiles(computer.root);
   const environment = `$env:NPM_STUB_LOG = '${winPath(npmLog)}'; $env:NPM_STUB_FAILURES = '${timeouts}'; $env:ESTUDIO_NPM_PAUSE_SECONDS = '${pauseSeconds}'; $env:ESTUDIO_MODEL_MANIFEST = '${winPath(manifest)}';`;
   const r = computer.install(step, estudio, environment);
-  return { computer, estudio, r, calls: windowsCalls(npmLog) };
+  return { computer, estudio, r, calls: loggedNpmCalls(npmLog) };
 }
 
 for (const step of ['remotion', 'tudo']) {
@@ -2292,10 +2302,7 @@ for (const step of ['remotion', 'tudo']) {
     assert.equal(r.stdout.includes(REMOTION_DOWNLOAD_FAILED), false);
     if (step === 'tudo') assert.equal(r.stdout.trimEnd().split(/\r?\n/).at(-1), 'Computador preparado para editar vídeos.');
     assert.equal(calls.length, 2);
-    for (const call of calls) {
-      assert.ok(Number(call.fetchRetries) > NPM_DEFAULT_FETCH_RETRIES, `fetch retries ${call.fetchRetries}`);
-      assert.ok(Number(call.fetchTimeout) > NPM_DEFAULT_FETCH_TIMEOUT_MS, `fetch timeout ${call.fetchTimeout}`);
-    }
+    assertMorePatientThanNpmDefaults(calls);
     assert.equal(computer.check(estudio).remotion, 'ok');
   });
 
@@ -2315,9 +2322,7 @@ test('on Windows the remotion step waits between npm installs, as long as ESTUDI
   const installed = installRemotionOnWindowsWhileTheRegistryTimesOut('remotion', { timeouts: 99, pauseSeconds: 1 });
   if (!installed) return t.skip('no Node on the Windows PATH to stand in for the portable Node');
   assert.equal(installed.r.status, 1, `${installed.r.stdout}${installed.r.stderr}`);
-  const times = installed.calls.map((call) => call.at);
-  assert.equal(times.length, ATTEMPTS_AT_MOST);
-  for (let i = 1; i < times.length; i += 1) assert.ok(times[i] - times[i - 1] >= 900, `attempt ${i + 1} came ${times[i] - times[i - 1]} ms after the one before`);
+  assertPausedBetween(installed.calls, 1);
 });
 
 const windowsPowerShellAsync = (command, timeout = 300_000) => spawnCollected('powershell.exe', ['-NoProfile', '-Command', command], { timeout });
