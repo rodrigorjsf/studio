@@ -93,3 +93,9 @@ test('a persona of another kind, and an ingest that never reached zona-do-rosto,
   const [unfinished] = measured(journeyOf('estudio:assistente-de-edicao', () => [readOf(5, 'm1', `${VIDEO}/frames/zona-do-rosto/frame_0001.jpg`)]));
   assert.equal(unfinished.found, false);
 });
+
+test('a folder with no transcripts folder is refused in one line that says it is not an evidence folder', () => {
+  const r = spawnSync(process.execPath, [faceStep, newTemporaryFolder('estudio-face-step-')], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^journey-face-step: .* is not a verify-estudio evidence folder: it has no transcripts folder\n$/);
+});

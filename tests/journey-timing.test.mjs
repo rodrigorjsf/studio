@@ -286,3 +286,15 @@ test('a journey kind it does not know is refused with the known ones', () => {
   assert.notEqual(run.status, 0);
   assert.match(run.stderr, /gravado, narrado/);
 });
+
+test('a folder that is not a verify-estudio evidence folder is refused in one line that names what is missing', () => {
+  const missing = timing(path.join(os.tmpdir(), 'estudio-journey-no-such-folder'));
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /^journey-timing: .*estudio-journey-no-such-folder is not a verify-estudio evidence folder: it has no turns\.log\n$/);
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-journey-'));
+  roots.push(root);
+  fs.writeFileSync(path.join(root, 'turns.log'), '');
+  const noTranscripts = timing(root);
+  assert.equal(noTranscripts.status, 2);
+  assert.match(noTranscripts.stderr, /^journey-timing: .* is not a verify-estudio evidence folder: it has no transcripts folder\n$/);
+});

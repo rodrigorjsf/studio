@@ -137,3 +137,9 @@ test('an installer that ended while the Diretor had ended its turn to wait is re
   assert.equal(report.firstIngest.atMs, 320000);
   assert.equal(report.firstIngest.afterEveryInstallerEnded, true);
 });
+
+test('a folder with no transcripts folder is refused in one line that says it is not an evidence folder', () => {
+  const r = spawnSync(process.execPath, [overlap, newTemporaryFolder('estudio-installer-overlap-')], { encoding: 'utf8' });
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /^journey-installer-overlap: .* is not a verify-estudio evidence folder: it has no transcripts folder\n$/);
+});
