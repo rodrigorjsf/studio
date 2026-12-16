@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { BASIC_UTILITIES } from '../lib/installer-programs.mjs';
 import { measureCommand } from './measure.mjs';
 
 const MAX_BUFFER = 256 * 1024 * 1024;
@@ -23,10 +24,7 @@ const HUE_STEP_DEGREES = 97;
 const GRAVADO_SCENE_SECONDS = 5;
 const FULL_TURN_DEGREES = 360;
 const PINNED_PACKAGES = ['remotion', '@remotion/cli', 'typescript'];
-const INSTALLER_UTILITIES = [
-  'sh', 'uname', 'sed', 'dirname', 'cat', 'mkdir', 'rm', 'rmdir', 'mv', 'chmod', 'ls', 'tar', 'tr', 'head', 'sha256sum', 'shasum', 'sleep',
-  'curl', 'gzip', 'xz', 'unzip', 'find', 'grep', 'basename', 'env', 'readlink', 'cp', 'ln', 'nvidia-smi',
-];
+const INSTALLER_UTILITIES = [...BASIC_UTILITIES, 'curl', 'gzip', 'xz', 'unzip', 'find', 'grep', 'basename', 'env', 'readlink', 'cp', 'ln', 'nvidia-smi'];
 
 export const GRAVADO = { projeto: 'Minha Empresa', video: 'Dica rápida', slug: 'minha-empresa-dica-rapida' };
 export const NARRADO_DESTINO = 'revisao/v01/Pompeia 16x9.mp4';

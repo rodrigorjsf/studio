@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after } from 'node:test';
+import { BASIC_UTILITIES } from '../../scripts/lib/installer-programs.mjs';
 
 export const tempRoots = [];
 after(() => tempRoots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
@@ -13,7 +14,6 @@ export function tempRoot() {
   return root;
 }
 
-const BASIC_UTILITIES = ['sh', 'uname', 'sed', 'dirname', 'cat', 'mkdir', 'rm', 'rmdir', 'mv', 'chmod', 'ls', 'tar', 'tr', 'head', 'sha256sum', 'shasum', 'sleep'];
 
 export function sandboxBin(root, extraUtilities = []) {
   const bin = path.join(root, 'bin');

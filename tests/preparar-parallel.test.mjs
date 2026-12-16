@@ -102,16 +102,20 @@ async function withServer(computer, { served, matching }, body, options = {}) {
   }
 }
 
-function startInstaller(computer, args, extraEnvironment = {}) {
-  const child = spawn('/bin/sh', [instalar, ...args], { env: { ...computer.env, ...extraEnvironment } });
+function collected(child) {
   let out = '';
   let err = '';
   child.stdout.setEncoding('utf8').on('data', (part) => { out += part; });
   child.stderr.setEncoding('utf8').on('data', (part) => { err += part; });
+  return new Promise((resolve) => { child.once('close', (code) => resolve({ code, out, err })); });
+}
+
+function startInstaller(computer, args, extraEnvironment = {}) {
+  const child = spawn('/bin/sh', [instalar, ...args], { env: { ...computer.env, ...extraEnvironment } });
   return {
     child,
     exited: new Promise((resolve) => { child.once('exit', resolve); }),
-    finished: new Promise((resolve) => { child.once('close', (code) => resolve({ code, out, err })); }),
+    finished: collected(child),
   };
 }
 
@@ -298,12 +302,7 @@ const windowsTools = hasWindows ? {} : { skip: 'powershell.exe not available' };
 function windowsInstall(computer, manifest) {
   const script = winPath(path.join(computer.mirror, 'scripts', 'instalar.ps1'));
   const command = `$env:ESTUDIO_MODEL_MANIFEST = '${winPath(manifest)}'; & powershell -NoProfile -ExecutionPolicy Bypass -File '${script}' -Step tudo -DataDir '${winPath(computer.data)}' -Estudio '${winPath(computer.estudio)}'; exit $LASTEXITCODE`;
-  const child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command]);
-  let out = '';
-  let err = '';
-  child.stdout.setEncoding('utf8').on('data', (part) => { out += part; });
-  child.stderr.setEncoding('utf8').on('data', (part) => { err += part; });
-  return new Promise((resolve) => { child.once('close', (code) => resolve({ code, out, err })); });
+  return collected(spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', command]));
 }
 
 function computerWithoutModels() {
@@ -325,8 +324,13 @@ async function withWindowsServer(computer, options, body) {
   }
 }
 
-test('on Windows the tudo step downloads in three PowerShell jobs, never more than three downloads at once, and the check then finds nothing missing', windowsTools, async () => {
+test('on Windows the tudo step downloads in three PowerShell jobs, never more than three downloads at once, continues a file cut halfway, and the check then finds nothing missing', windowsTools, async () => {
   const computer = computerWithoutModels();
+  const whole = contentOf('speech-model', 'model.bin');
+  const half = Math.floor(whole.length / 2);
+  const kept = path.join(computer.data, 'partial', 'speech-model', 'model.bin');
+  fs.mkdirSync(path.dirname(kept), { recursive: true });
+  fs.writeFileSync(kept, whole.subarray(0, half));
 
   await withWindowsServer(computer, {}, async (server, manifest) => {
     const r = await windowsInstall(computer, manifest);
@@ -336,6 +340,8 @@ test('on Windows the tudo step downloads in three PowerShell jobs, never more th
     assert.ok(server.peak() <= AT_MOST, `${server.peak()} downloads at once`);
     for (const line of ['Modelo de fala: pronto.', 'Modelo do segundo ouvinte: pronto.', 'Modelo do detector de rosto: pronto.', 'Remotion: já estava pronto.']) assert.ok(r.out.includes(line), `${line}\n${r.out}`);
     assert.equal(r.out.trimEnd().split(/\r?\n/).at(-1), 'Computador preparado para editar vídeos.');
+    assert.match(r.out, /continuando model\.bin de onde parou/);
+    assert.deepEqual(server.requests.filter((request) => request.name === 'model.bin').map((request) => request.range), [`bytes=${half}-`]);
     assert.deepEqual(computer.check().missing, []);
     for (const name of MODEL_FILES) assert.deepEqual(fs.readFileSync(path.join(computer.data, 'modelos', 'large-v3-turbo', ...name.split('/'))), contentOf('speech-model', name), name);
     assert.equal(fs.existsSync(path.join(computer.data, 'tmp')), false, 'no temporary download is left');
@@ -345,6 +351,22 @@ test('on Windows the tudo step downloads in three PowerShell jobs, never more th
     const again = await windowsInstall(computer, manifest);
     assert.equal(again.code, 0, again.out + again.err);
     assert.equal(server.requests.length, requestsSoFar, 'a prepared computer downloads nothing');
+  });
+});
+
+test('on Windows a program that does not come out of its install is reported as today and the other jobs still finish', windowsTools, async () => {
+  const computer = computerWithoutModels();
+  computer.setPythonReport({ vosk: false });
+
+  await withWindowsServer(computer, {}, async (server, manifest) => {
+    const r = await windowsInstall(computer, manifest);
+
+    assert.equal(r.code, 1, r.out + r.err);
+    assert.ok(r.out.includes('Não consegui fazer o programa do segundo ouvinte funcionar. Confira a internet e tente de novo: o que já estava pronto continua pronto.'), r.out);
+    assert.ok(r.out.includes('Modelo de fala: pronto.'), r.out);
+    assert.ok(r.out.includes('Modelo do segundo ouvinte: pronto.'), r.out);
+    assert.equal(r.out.includes('Modelo do detector de rosto: pronto.'), false, 'what follows the failed step in its lane is not started');
+    assert.equal(r.out.includes('Computador preparado'), false);
   });
 });
 

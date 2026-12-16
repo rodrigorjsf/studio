@@ -80,11 +80,11 @@ TMP="$DATA_DIR/tmp"
 # Ctrl-C: stop it with the script, or it would keep writing into a file the next run continues.
 CURL_PID=
 LANE_PIDS=
-stop_download() {
+stop_downloads() {
   if [ -n "$CURL_PID" ]; then kill "$CURL_PID" 2>/dev/null; fi
   if [ -n "$LANE_PIDS" ]; then kill $LANE_PIDS 2>/dev/null; fi
 }
-trap 'stop_download; rm -rf "$TMP"; forget_computer_check' EXIT
+trap 'stop_downloads; rm -rf "$TMP"; forget_computer_check' EXIT
 trap 'exit 1' INT TERM HUP
 PROGRESS_SECONDS=${ESTUDIO_PROGRESS_SECONDS:-15}
 
@@ -455,7 +455,7 @@ start_lane() {
   (
     LANE_PIDS= CURL_PID=
     TMP="$TMP/$1"
-    trap stop_download EXIT
+    trap stop_downloads EXIT
     trap 'exit 1' INT TERM HUP
     "lane_$1"
   ) &
