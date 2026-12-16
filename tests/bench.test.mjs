@@ -211,6 +211,15 @@ test('a step whose tool is missing is reported as skipped with its reason, with 
   }
 });
 
+test('the full Preparação downloads for real, so it is skipped unless the network tests are asked for, and says how to ask', () => {
+  const { code, result } = runBench(['--only', 'preparacao-completa'], { ESTUDIO_DADOS: emptyDataFolder(), ESTUDIO_TESTE_REDE: '' });
+
+  assert.equal(code, 0);
+  assertRunShape(result);
+  assert.deepEqual(result.steps.map((step) => [step.id, step.status]), [['preparacao-completa', 'skipped']]);
+  assert.match(result.steps[0].reason, /ESTUDIO_TESTE_REDE=1/);
+});
+
 test('a measured step carries the four measures, the machine profile and what the benchmark measured', () => {
   const { code, result } = runBench(['--only', 'cli-estado,verificacao-do-computador', '--wait-quiet-seconds', '1'], { ESTUDIO_DADOS: emptyDataFolder() });
 

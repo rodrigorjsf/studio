@@ -24,6 +24,7 @@ export function discoverTools({ repoRoot, dataFolder }) {
 }
 
 const REQUIREMENTS = {
+  network: (ctx) => (ctx.network ? null : 'set ESTUDIO_TESTE_REDE=1: this step downloads the whole Preparação, about 3 GB, from the real hosts'),
   ffmpeg: (ctx) => (ctx.tools.ffmpeg && ctx.tools.ffprobe ? null : 'ffmpeg and ffprobe are not installed (the computer check found none)'),
   remotion: (ctx) => (ctx.tools.remotion ? null : 'the Remotion dependencies are missing: run `npm ci`, or run through `node scripts/test-env.mjs run -- …` in a git worktree'),
   python: (ctx) => (ctx.tools.python ? null : 'no Python with faster-whisper (the computer check found none)'),

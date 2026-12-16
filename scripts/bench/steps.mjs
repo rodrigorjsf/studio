@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { GRAVADO, NARRADO_DESTINO } from './fixtures.mjs';
@@ -24,6 +25,20 @@ function removeFoldersNamed(root, names) {
   for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
     if (entry.isDirectory() && names.includes(entry.name)) fs.rmSync(path.join(entry.parentPath, entry.name), { recursive: true, force: true });
   }
+}
+
+const KILOBYTES_PER_MEGABYTE = 1024;
+
+function megabytesIn(folder) {
+  const [kilobytes] = spawnSync('du', ['-sk', folder], { encoding: 'utf8' }).stdout.split('\t');
+  return Math.round(Number(kilobytes) / KILOBYTES_PER_MEGABYTE);
+}
+
+function whatIsStillMissing({ data, estudio, bin, home }, ctx) {
+  const check = spawnSync('sh', [path.join(ctx.fixtures.pluginRoot, 'scripts', 'verificar.sh'), '--json', data, estudio], {
+    encoding: 'utf8', env: { PATH: bin, HOME: home },
+  });
+  return JSON.parse(check.stdout).missing;
 }
 
 const shellScript = (commands) => ['sh', '-c', `set -e\n${commands.join('\n')}`];
@@ -255,6 +270,24 @@ export const STEPS = [
       const answer = parsedAnswer(run);
       if (answer.calls === undefined) throw new Error(`the Narração did not finish: ${refusalOf(answer)}`);
       return { stretches: answer.stretches, calls: answer.calls, durationSeconds: answer.durationSeconds };
+    },
+  },
+  {
+    id: 'preparacao-completa',
+    needs: ['network'],
+    prepare: (ctx) => ctx.fixtures.freshComputer(),
+    command: (ctx, {
+      data, estudio, bin, home,
+    }) => ({
+      argv: ['sh', path.join(ctx.fixtures.pluginRoot, 'scripts', 'instalar.sh'), 'tudo', data, estudio],
+      env: { PATH: bin, HOME: home },
+    }),
+    after(ctx, run, computer) {
+      const missing = whatIsStillMissing(computer, ctx);
+      if (missing.length > 0) throw new Error(`the Preparação ended with ${missing.join(', ')} still missing`);
+      const downloadedMb = megabytesIn(computer.folder);
+      fs.rmSync(computer.folder, { recursive: true, force: true });
+      return { missing, downloadedMb };
     },
   },
   {

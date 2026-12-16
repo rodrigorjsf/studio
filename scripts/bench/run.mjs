@@ -126,7 +126,7 @@ export async function runBenchmark(options, log = () => {}) {
     timeoutMs: timeoutSeconds * MS_PER_SECOND,
   });
   const ctx = {
-    repoRoot, dataFolder, tools, fixtures, node, speech, cpuOnly, environment: {}, measuresCard: machine.gpu !== null && !cpuOnly, timeoutMs: timeoutSeconds * MS_PER_SECOND, waitQuietMs: waitQuietSeconds * MS_PER_SECOND,
+    repoRoot, dataFolder, tools, fixtures, node, speech, cpuOnly, environment: {}, network: environment.ESTUDIO_TESTE_REDE === '1', measuresCard: machine.gpu !== null && !cpuOnly, timeoutMs: timeoutSeconds * MS_PER_SECOND, waitQuietMs: waitQuietSeconds * MS_PER_SECOND,
   };
   const startedAt = new Date().toISOString();
   const steps = [];

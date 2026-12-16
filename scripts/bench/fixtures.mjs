@@ -23,6 +23,10 @@ const HUE_STEP_DEGREES = 97;
 const GRAVADO_SCENE_SECONDS = 5;
 const FULL_TURN_DEGREES = 360;
 const PINNED_PACKAGES = ['remotion', '@remotion/cli', 'typescript'];
+const INSTALLER_UTILITIES = [
+  'sh', 'uname', 'sed', 'dirname', 'cat', 'mkdir', 'rm', 'rmdir', 'mv', 'chmod', 'ls', 'tar', 'tr', 'head', 'sha256sum', 'shasum', 'sleep',
+  'curl', 'gzip', 'xz', 'unzip', 'find', 'grep', 'basename', 'env', 'readlink', 'cp', 'ln', 'nvidia-smi',
+];
 
 export const GRAVADO = { projeto: 'Minha Empresa', video: 'Dica rápida', slug: 'minha-empresa-dica-rapida' };
 export const NARRADO_DESTINO = 'revisao/v01/Pompeia 16x9.mp4';
@@ -217,6 +221,21 @@ export class Fixtures {
     fs.mkdirSync(dir);
     this.cliJson('criar', dir);
     return dir;
+  }
+
+  freshComputer() {
+    const folder = fs.mkdtempSync(path.join(this.workFolder, 'preparacao-'));
+    const [estudio, bin, home] = ['Meu Estúdio', 'bin', 'home'].map((name) => path.join(folder, name));
+    for (const directory of [estudio, bin, home]) fs.mkdirSync(directory);
+    fs.writeFileSync(path.join(estudio, 'estudio.json'), '{"schemaVersion": 1}\n');
+    fs.copyFileSync(path.join(this.pluginRoot, 'template', 'package.json'), path.join(estudio, 'package.json'));
+    for (const name of INSTALLER_UTILITIES) {
+      const found = spawnSync('sh', ['-c', `command -v ${name}`], { encoding: 'utf8' }).stdout.trim();
+      if (found) fs.symlinkSync(found, path.join(bin, name));
+    }
+    return {
+      folder, data: path.join(folder, 'dados do plugin'), estudio, bin, home,
+    };
   }
 
   bareEstudio() {
