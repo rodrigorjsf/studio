@@ -86,6 +86,7 @@ Each column is one session, so the figures are orders of magnitude and not a dis
 
 - **Faces other than this one.** The calibration of the head and the 0.85 limit rest on one person, one photograph and a drift: a talking face with turning, a beard, glasses, a hand in front of the mouth or a poster behind her are not measured. The first real recordings should be added to the agreement with the script above and `HEAD_GROWTH` read again.
 - **A small face.** A head under about 14 pixels of a 512-wide frame is not found, and a frame of a recording where she stands far from the camera comes back all `sem-rosto`; the Assistente then reads every frame, which is today's cost and no worse.
+- **Windows and macOS.** The detector was run on Linux only, and the macOS job skips its tests until the `rosto` step is in `scripts/test-env.mjs prepare` (issue #213).
 - **The fixtures' known boxes** are the head of the portrait drawn by hand once (x 150 to 487 and y 50 to 528 of 610 by 803 pixels) and moved and scaled by exact arithmetic; the real-tool test accepts 0.04 of the frame on each edge, under the 0.05 margin. They share the portrait with the agreement above.
 
 Builds on [0004](0004-installer-without-admin-rights.md), [0006](0006-speech-model-mirrored-and-fetched-in-preparacao.md) and [0013](0013-free-offline-voice-is-kokoro-on-onnxruntime.md).
