@@ -71,5 +71,5 @@ export function readConversation(evidenceFolder) {
     if (resultAt.has(id) && atMs > resultAt.get(id)) resultAt.set(id, atMs);
   }
   events.sort((a, b) => a.atMs - b.atMs);
-  return { events, calls, resultAt, personas };
+  return { events, calls, resultAt, personas, finishedAt };
 }

@@ -65,7 +65,7 @@ Do not read the installer's output, and do not mention the installer to her, whi
   timeout 90 bash -c 'until grep -qE "^(Node: |installer-exit=)" "<the output>"; do sleep 3; done'
   ```
 
-  Run it again while it ends by the timeout (exit 124), and tell her in one short sentence that you are finishing the preparation of her computer.
+  Write her one short pt-BR sentence first, saying that you are finishing the preparation of her computer, then run it, and run it again while it ends by the timeout (exit 124).
 - **Any other step that runs a program the installer prepares**: the ingest of a recording (the speech model, the face detector, Python, ffmpeg), the template step of a Projeto (ffmpeg, Python, yt-dlp, the speech model), the free voice's download, a transcription, a render, anything with Remotion. Check before the step's first command, and before you hand the step to a persona.
 
 To check:
@@ -74,7 +74,7 @@ To check:
 2. A line that starts with `installer-exit=` means the installer ended.
    - `installer-exit=0`: it prepared everything. Run the computer check again (`tools` now holds the studio's own programs and `missing` is empty) and go on. When `remotion` is still in `missing` and the folder is an Estúdio now (`tudo` leaves Remotion for the end and, in a folder that was not an Estúdio yet, says "Remotion: fica para quando esta pasta virar o seu Estúdio."), run the `remotion` step alone, as below, without asking again.
    - Any other number: it failed. Pass on its plain message (the last lines before `installer-exit=`), say nothing she already has was lost, and offer to try again. If the failure is a download ("Não consegui baixar…") and the internet works, her Claude cloud workspace may be blocking the address: only then give her the allowlist guidance in [getting-started.md](references/getting-started.md#if-a-preparação-download-is-blocked), the whole host list in one message (never before a download has failed). A downloaded model file that fails its check is deleted and reported by the installer itself. On her "sim" to trying again, start `tudo` again as above (it answers with a new output path: keep that one): files already downloaded and verified are kept, a file cut halfway continues from where it stopped (the installer says `continuando … de onde parou`), and only the rest is fetched.
-3. No such line: the installer is still running. Tell her in one short sentence what she waits for, and wait for it to end, as many times as the timeout takes, then read the output again:
+3. No such line: the installer is still running. First write her one short pt-BR sentence, as a message before the wait, saying what she waits for (so that she is never left in silence while a command runs), then wait for it to end, as many times as the timeout takes, and read the output again:
 
    ```bash
    timeout 90 bash -c 'until grep -q "^installer-exit=" "<the output>"; do sleep 3; done'
