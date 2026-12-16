@@ -13,12 +13,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { editarKit, LOCKED, merge } from './editar.mjs';
-import { DELIVERED_STATUSES } from './estado.mjs';
-import { APRENDIZADOS } from './layout.mjs';
+import { DELIVERED_STATUSES, nfc, versions } from './estado.mjs';
+import { APRENDIZADOS, REVISAO } from './layout.mjs';
 import { locate } from './revisao.mjs';
 import { updateVideoRecord } from './video.mjs';
 import { isObject, parseJson } from './valores.mjs';
 
+
+const RENDER_FILE = /\.mp4$/i;
+
+function earlierRenders(dir) {
+  const arquivos = versions(dir).slice(0, -1).flatMap((version) => {
+    const folder = path.join(dir, REVISAO, version);
+    return fs.readdirSync(folder, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && RENDER_FILE.test(entry.name))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((entry) => ({ arquivo: nfc(`${REVISAO}/${version}/${entry.name}`), bytes: fs.statSync(path.join(folder, entry.name)).size }));
+  });
+  return { bytes: arquivos.reduce((total, { bytes }) => total + bytes, 0), arquivos };
+}
 
 function learningProblem(item, i) {
   const where = `aprendizados[${i}]`;
@@ -67,6 +80,14 @@ export function arquivar(folder, projetoNome, videoNome, inputText) {
   });
   if (!data) return { archived: false, reason: 'invalid-document', projeto, video, message };
   return {
-    archived: true, projeto, video, status: data.status, arquivadoEm, aplicados: aprovados.length, kitEditado: kitAprovadoEm !== null, kitAprovadoEm,
+    archived: true,
+    projeto,
+    video,
+    status: data.status,
+    arquivadoEm,
+    aplicados: aprovados.length,
+    kitEditado: kitAprovadoEm !== null,
+    kitAprovadoEm,
+    rendersAnteriores: earlierRenders(dir),
   };
 }

@@ -504,3 +504,6 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: docs/adr/0020-no
 
 ## [2026-12-15] update | the computer check is cached, answers its Python probes from one process and no longer runs yt-dlp (spec #120, ticket #129)
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/verificar.sh, plugin/estudio/scripts/verificar.ps1, plugin/estudio/scripts/verificar-python.py, plugin/estudio/scripts/lib/ferramentas.sh, plugin/estudio/scripts/lib/ferramentas.ps1, plugin/estudio/scripts/lib/programa.mjs, tests/verificar-cache.test.mjs, docs/developer-guide.md.
+
+## [2026-12-15] update | disk policy: the parts are deleted after a verified join, and arquivar reports the bytes of old version renders (spec #120, ticket #130)
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/render-narrado.mjs, plugin/estudio/scripts/lib/arquivar.mjs, plugin/estudio/skills/edicao/SKILL.md, tests/render-narrado.test.mjs, tests/arquivar.test.mjs, tests/audio-narrado.test.mjs.

@@ -243,6 +243,17 @@ export function currentPartsPlan(dir) {
   return current ? { plan } : { reason: 'stale-partes' };
 }
 
+function deleted(file) {
+  try {
+    fs.rmSync(file, { force: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const deleteParts = (dir, plan) => plan.partes.filter(({ arquivo }) => deleted(videoPath(dir, arquivo))).length;
+
 export function juntarRender(folder, projetoNome, videoNome, destino, ffmpeg, ffprobe) {
   const context = buildContext(folder, projetoNome, videoNome);
   if (context.refusal) return { joined: false, ...context.refusal };
@@ -274,6 +285,7 @@ export function juntarRender(folder, projetoNome, videoNome, destino, ffmpeg, ff
     fs.rmSync(target, { force: true });
     return refuse('drift', { problemas: measured.problems, deriva: measured.deriva ?? null });
   }
+  const partesApagadas = deleteParts(dir, plan);
   return {
     joined: true,
     projeto,
@@ -284,5 +296,6 @@ export function juntarRender(folder, projetoNome, videoNome, destino, ffmpeg, ff
     duracaoImagemSeg: measured.duracaoImagemSeg,
     duracaoAudioSeg: measured.duracaoAudioSeg,
     deriva: measured.deriva,
+    partesApagadas,
   };
 }

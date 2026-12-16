@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { filesUnder } from './support/files-under.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = path.join(repoRoot, 'plugin', 'estudio', 'scripts', 'estudio.mjs');
@@ -51,6 +52,21 @@ const videoDir = (dir, nome = VIDEO) => path.join(projetoDir(dir), 'videos', nom
 const kitDe = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 const statusDe = (dir, nome = VIDEO) => run('estado', dir).out.projetos[0].videos.find((v) => v.id === nome).status;
 
+const RENDER = `${VIDEO} 9x16.mp4`;
+
+function withVersions(dir, renderSizes) {
+  for (const [version, bytes] of Object.entries(renderSizes)) {
+    const folder = path.join(videoDir(dir), 'revisao', version);
+    fs.mkdirSync(path.join(folder, 'prova', RENDER), { recursive: true });
+    fs.mkdirSync(path.join(folder, 'ajustes'), { recursive: true });
+    fs.writeFileSync(path.join(folder, RENDER), Buffer.alloc(bytes, 1));
+    fs.writeFileSync(path.join(folder, '01-abertura.png'), Buffer.alloc(300, 2));
+    fs.writeFileSync(path.join(folder, 'ajustes', '01-abertura.png'), Buffer.alloc(200, 3));
+    fs.writeFileSync(path.join(folder, 'decisao.json'), '{"decisao": "pedir-mudancas"}\n');
+    fs.writeFileSync(path.join(folder, 'prova', RENDER, 'pacote.json'), Buffer.alloc(500, 4));
+  }
+}
+
 const LEGENDA = { descricao: 'Ela prefere duas palavras por vez na legenda.', kit: { legendas: { palavrasPorVez: 2 } }, aprovado: true };
 const FAZER = { descricao: 'Abrir sempre com o número em destaque.', kit: { fazer: ['abrir com o número em destaque'] }, aprovado: false };
 
@@ -75,6 +91,29 @@ test('only the learnings she approved reach the Kit; the Vídeo is archived with
   assert.equal(statusDe(dir), 'Arquivado');
   assert.match(fs.readFileSync(path.join(videoDir(dir), 'video.md'), 'utf8'), /^arquivadoEm: \d{4}-/m);
   assert.deepEqual(run('estado', dir).out.errors, []);
+});
+
+test('the answer holds the bytes of the renders of the versions before the delivered one, and nothing of hers is deleted', () => {
+  const dir = estudio();
+  withVersions(dir, { v01: 1000, v02: 2500, v03: 4000 });
+  const before = filesUnder(videoDir(dir));
+  const { out } = run('arquivar', dir, PROJETO, VIDEO, '{"aprendizados": []}');
+  assert.equal(out.archived, true);
+  assert.deepEqual(out.rendersAnteriores, {
+    bytes: 3500,
+    arquivos: [{ arquivo: `revisao/v01/${RENDER}`, bytes: 1000 }, { arquivo: `revisao/v02/${RENDER}`, bytes: 2500 }],
+  });
+  assert.deepEqual(filesUnder(videoDir(dir)), [...before, 'aprendizados.json'].sort());
+  assert.equal(fs.statSync(path.join(videoDir(dir), 'revisao', 'v01', RENDER)).size, 1000);
+  assert.equal(fs.statSync(path.join(videoDir(dir), 'revisao', 'v03', RENDER)).size, 4000);
+});
+
+test('a Vídeo with a single version, or with none, holds no old renders', () => {
+  const single = estudio();
+  withVersions(single, { v01: 1000 });
+  assert.deepEqual(run('arquivar', single, PROJETO, VIDEO, '{"aprendizados": []}').out.rendersAnteriores, { bytes: 0, arquivos: [] });
+  const none = estudio();
+  assert.deepEqual(run('arquivar', none, PROJETO, VIDEO, '{"aprendizados": []}').out.rendersAnteriores, { bytes: 0, arquivos: [] });
 });
 
 test('estado lists a delivered Vídeo until its Kit learnings are answered, whatever else is in progress', () => {

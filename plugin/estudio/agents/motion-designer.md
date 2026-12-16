@@ -131,7 +131,7 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
    "<node>" "<plugin>/scripts/estudio.mjs" juntar-render "<estudio>" "<projeto>" "<nome do vídeo>" "<versao relative to the Vídeo>/<nome do vídeo> 16x9.mp4" "<ffmpeg>" "<ffprobe>"
    ```
 
-   `reason` `missing-parts`, `part-frames-mismatch`, `part-has-audio` or `part-format-differs` names the parts (`partes`) to render again; `drift` means the picture and the sound are not on one clock: report it. A part that is only missing or wrong is rendered again, once, before you report.
+   `reason` `missing-parts`, `part-frames-mismatch`, `part-has-audio` or `part-format-differs` names the parts (`partes`) to render again; `drift` means the picture and the sound are not on one clock: report it. A part that is only missing or wrong is rendered again, once, before you report. A verified join deletes the parts (`partesApagadas` in its answer): a second `juntar-render` of the same plan answers `missing-parts` for all of them, and you render them again.
 
 ## Render the key stills
 

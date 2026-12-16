@@ -6,6 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { cleanup, keepForCleanup, run } from './support/narrado.mjs';
 import { askRenderCommands, runAnswered } from './support/comandos.mjs';
+import { filesUnder } from './support/files-under.mjs';
+import { lateAudioFfmpeg } from './support/late-audio-ffmpeg.mjs';
 import { loggingFfmpeg } from './support/ffmpeg-log.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
 import { toneSamples } from './support/narracao.mjs';
@@ -61,10 +63,8 @@ function failingFfmpeg(message) {
   return program;
 }
 
-const filesUnder = (folder) => fs.readdirSync(folder, { recursive: true })
-  .filter((entry) => fs.statSync(path.join(folder, entry)).isFile())
-  .map((entry) => entry.split(path.sep).join('/'))
-  .sort();
+const partFilesOf = (prepared) => prepared.planned.partes.map(({ arquivo }) => arquivo);
+const filesAfterJoin = (prepared, filesBefore) => [...filesBefore.filter((name) => !partFilesOf(prepared).includes(name)), DESTINO].sort();
 
 function readyToRender(options) {
   const prepared = fixture(options);
@@ -113,7 +113,10 @@ before(async () => {
   if (needsRender.skip) return;
   const prepared = readyToRender();
   await Promise.all(askRenderCommands(prepared.dir, PROJETO, VIDEO, { partes: true }).partes.map(runAnswered));
-  rendered = { ...prepared, joined: join(prepared.dir), file: inVideo(prepared.video, DESTINO) };
+  const chunkPackets = partFilesOf(prepared).flatMap((arquivo) => videoPackets(inVideo(prepared.video, arquivo)));
+  rendered = {
+    ...prepared, chunkPackets, joined: join(prepared.dir), file: inVideo(prepared.video, DESTINO),
+  };
 });
 
 test('muted chunks joined with the pre-mixed audio keep the picture and the sound on one clock at the chunk boundary', needsRender, () => {
@@ -131,9 +134,8 @@ test('muted chunks joined with the pre-mixed audio keep the picture and the soun
 
 test('the picture is never re-encoded: the joined file holds the packets of the chunks, one after the other', needsRender, () => {
   const joinedPackets = videoPackets(rendered.file);
-  const chunkPackets = rendered.planned.partes.flatMap(({ arquivo }) => videoPackets(inVideo(rendered.video, arquivo)));
-  assert.equal(joinedPackets.length, chunkPackets.length);
-  chunkPackets.forEach((chunkPacket, index) => {
+  assert.equal(joinedPackets.length, rendered.chunkPackets.length);
+  rendered.chunkPackets.forEach((chunkPacket, index) => {
     const packet = joinedPackets[index];
     assert.equal(packet.key, chunkPacket.key, `frame ${index}`);
     if (!chunkPacket.key) assert.equal(packet.hash, chunkPacket.hash, `frame ${index} was re-encoded`);
@@ -164,7 +166,7 @@ test('the chunks and the mixed audio are joined by one ffmpeg command that write
   const calls = stand.joinCalls();
   assert.equal(calls.length, 1);
   assert.ok(calls[0].endsWith(` ${file}`), calls[0]);
-  assert.deepEqual(filesUnder(prepared.video), [...filesBefore, DESTINO].sort());
+  assert.deepEqual(filesUnder(prepared.video), filesAfterJoin(prepared, filesBefore));
   assert.deepEqual(streamsOf(file, 'codec_type,codec_name').map((stream) => stream.codec_type).sort(), ['audio', 'video']);
 });
 
@@ -190,6 +192,38 @@ test('an ffmpeg that fails while joining leaves no joined file and no scratch fi
   const filesBefore = filesUnder(prepared.video);
   const out = joinWith(failingFfmpeg('no space left'), prepared.dir);
   assert.deepEqual([out.joined, out.reason, out.message], [false, 'join-failed', 'no space left']);
+  assert.deepEqual(filesUnder(prepared.video), filesBefore);
+});
+
+test('the chunks are deleted once the join is verified, and nothing else of the Vídeo changes', needsFfmpeg, () => {
+  const prepared = readyToRender();
+  fakeParts(prepared);
+  const filesBefore = filesUnder(prepared.video);
+  const out = join(prepared.dir);
+  assert.equal(out.joined, true, JSON.stringify(out));
+  assert.equal(out.partesApagadas, 2);
+  assert.deepEqual(filesUnder(prepared.video), filesAfterJoin(prepared, filesBefore));
+});
+
+test('with the chunks deleted the plan still stands: they are rendered again and joined to another file', needsFfmpeg, () => {
+  const prepared = readyToRender();
+  fakeParts(prepared);
+  assert.equal(join(prepared.dir).joined, true);
+  const another = 'revisao/v02/Pompeia 16x9.mp4';
+  const refused = join(prepared.dir, another);
+  assert.deepEqual([refused.joined, refused.reason, refused.partes], [false, 'missing-parts', [1, 2]]);
+  fakeParts(prepared);
+  assert.equal(join(prepared.dir, another).joined, true);
+});
+
+test('a join whose audio is off the picture is refused and deleted, and every chunk stays for the next try', needsFfmpeg, () => {
+  const prepared = readyToRender();
+  fakeParts(prepared);
+  const filesBefore = filesUnder(prepared.video);
+  const out = joinWith(lateAudioFfmpeg(standInFolder(), 0.5), prepared.dir);
+  assert.equal(out.reason, 'drift', JSON.stringify(out));
+  assert.equal(out.joined, false);
+  assert.equal('partesApagadas' in out, false);
   assert.deepEqual(filesUnder(prepared.video), filesBefore);
 });
 
