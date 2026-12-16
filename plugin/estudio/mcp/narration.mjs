@@ -170,6 +170,11 @@ async function narrateOne(args, environment) {
 
 const stretchesLeft = (stretches) => stretches.map(({ id, arquivo }) => ({ id, arquivo }));
 
+const stoppedNote = (narrated, left) => {
+  const done = narrated.length === 0 ? 'none' : narrated.map(({ id, cost }) => `${id} (${cost.usd} USD)`).join(', ');
+  return `The batch stopped after ${narrated.length} of ${narrated.length + left.length} stretches. Narrated: ${done}. Still to narrate: ${left.map(({ id }) => id).join(', ')}. Call narrate with pendentes again to go on from stretch ${left[0].id}.`;
+};
+
 const batchCost = (narrated) => ({
   usd: dollars(narrated.reduce((sum, { cost }) => sum + cost.usd, 0)),
   basis: 'The sum of the costs of the stretches narrated in this call.',
@@ -191,7 +196,11 @@ async function narrateBatch(args, environment) {
           const result = await narrateText(request, speaker, { text: stretch.texto, folder: plan.folder, fileName: fileNameOf(stretch) }, today);
           narrated.push({ id: stretch.id, arquivo: stretch.arquivo, ...result });
         } catch (error) {
-          if (error instanceof Refusal) error.details = { ...error.details, narrados: narrated, restantes: stretchesLeft(plan.stretches.slice(index)) };
+          if (error instanceof Refusal) {
+            const left = stretchesLeft(plan.stretches.slice(index));
+            error.message = `${error.message} ${stoppedNote(narrated, left)}`;
+            error.details = { ...error.details, narrados: narrated, restantes: left };
+          }
           throw error;
         }
         writeAtomically(plan.file, pendingPlanText(plan.stretches.slice(index + 1)), 'the list of pending stretches');

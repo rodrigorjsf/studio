@@ -124,6 +124,7 @@ test('a failure midway stops the batch: the stretches already narrated stay, the
   assert.deepEqual(failed.structuredContent.narrados.map(({ id }) => id), [1]);
   assert.equal(failed.structuredContent.narrados[0].cost.usd, 0.00267);
   assert.deepEqual(failed.structuredContent.restantes, [{ id: 2, arquivo: 'narracao/trecho-002.wav' }, { id: 3, arquivo: 'narracao/trecho-003.wav' }]);
+  assert.match(failed.content[0].text, /Narrated: 1 \(0\.00267 USD\)\. Still to narrate: 2, 3\. Call narrate with pendentes again/);
   assert.deepEqual(provider.heardTexts, STRETCH_TEXTS.slice(0, 2));
   assert.deepEqual(filesIn(dir), ['pendentes.json', 'trecho-001.wav']);
   const stage = stageOf(dir);
