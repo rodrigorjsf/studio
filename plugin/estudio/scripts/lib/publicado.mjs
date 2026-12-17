@@ -4,7 +4,7 @@ import { nfc, subfolders } from './estado.mjs';
 import { evidenceOf, validationOf } from './evidencia.mjs';
 import { PROJETOS, VIDEOS, VIDEO_DOC } from './layout.mjs';
 import {
-  isMarkName, MARK_RULE, MARKS, PERFORMANCE_RECORD,
+  dismissedMarksOf, isMarkName, MARK_RULE, marksIn, PERFORMANCE_RECORD,
 } from './registro.mjs';
 import { isHttpUrl, isIsoDate, isLine, isObject, parseJson } from './valores.mjs';
 import {
@@ -55,9 +55,6 @@ export function publicar(folder, projetoNome, videoNome, inputText) {
 const performanceOf = (data) => Object.fromEntries(PERFORMANCE_RECORD.map(([key]) => [key, data[key] ?? null]));
 
 const DISMISSAL_INPUT = 'dispensar';
-const marksIn = (list) => MARKS.map(({ name }) => name).filter((name) => list.includes(name));
-const dismissedMarksOf = (data) => marksIn(Array.isArray(data.lembretesDispensados) ? data.lembretesDispensados : []);
-
 const dismissalProblem = (value) => (Array.isArray(value) && value.length > 0 && value.every(isMarkName)
   ? null
   : `${DISMISSAL_INPUT} must be a list with at least one mark, each ${MARK_RULE}`);

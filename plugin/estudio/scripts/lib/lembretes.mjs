@@ -1,4 +1,4 @@
-import { MARKS } from './registro.mjs';
+import { dismissedMarksOf, MARKS } from './registro.mjs';
 import { isIsoDate } from './valores.mjs';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -10,8 +10,7 @@ export function dueMarkOf(status, data, now) {
   const days = Math.floor((now.getTime() - Date.parse(data.publicadoEm)) / DAY_MS);
   const mark = MARKS.findLast((candidate) => days >= candidate.days);
   if (!mark || data[mark.views] != null) return null;
-  const dismissed = Array.isArray(data.lembretesDispensados) ? data.lembretesDispensados : [];
-  return dismissed.includes(mark.name) ? null : mark.name;
+  return dismissedMarksOf(data).includes(mark.name) ? null : mark.name;
 }
 
 export function remindersOf(projeto, due) {

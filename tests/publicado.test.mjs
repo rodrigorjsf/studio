@@ -4,16 +4,15 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  canalAprovado, cleanup, cli, estudio, gravadoAprovado, projetoDir, run,
+  canalAprovado, cleanup, cli, projetoDir, run,
 } from './support/narrado.mjs';
+import { gravadoComVideo, json, URL_DO_VIDEO } from './support/publicado.mjs';
 
 after(cleanup);
 
 const NARRADO = 'Minutos Finais';
 const GRAVADO = 'Minha Empresa';
-const URL_DO_VIDEO = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
 
-const json = (value) => JSON.stringify(value);
 const statusOf = (dir, projeto, video) => run('estado', dir).out.projetos.find((p) => p.id === projeto).videos.find((v) => v.id === video).status;
 const record = (dir, projeto, video, fields) => assert.equal(run('registrar-video', dir, projeto, video, json(fields)).out.recorded, true);
 
@@ -21,16 +20,6 @@ function narradoComVideo(video, status) {
   const dir = canalAprovado(NARRADO);
   assert.equal(run('novo-video', dir, NARRADO, video).out.created, true);
   record(dir, NARRADO, video, { status });
-  return dir;
-}
-
-function gravadoComVideo(video, status) {
-  const dir = estudio();
-  gravadoAprovado(dir, GRAVADO);
-  const recording = path.join(path.dirname(dir), 'gravação.mp4');
-  fs.writeFileSync(recording, 'vídeo gravado pela Criadora');
-  assert.equal(run('novo-video', dir, GRAVADO, video, recording).out.created, true);
-  record(dir, GRAVADO, video, { status });
   return dir;
 }
 

@@ -3,18 +3,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  canalAprovado, cleanup, estudio, gravadoAprovado, pluginRoot, projetoDir, run, runWithEnv,
+  canalAprovado, cleanup, pluginRoot, projetoDir, run, runWithEnv,
 } from './support/narrado.mjs';
+import { gravadoComVideo, json, URL_DO_VIDEO } from './support/publicado.mjs';
 
 after(cleanup);
 
 const NARRADO = 'Minutos Finais';
-const GRAVADO = 'Minha Empresa';
-const URL_DO_VIDEO = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
 const PUBLISHED_ON = '2026-12-01';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const json = (value) => JSON.stringify(value);
 const daysAfter = (days, from = PUBLISHED_ON) => new Date(Date.parse(from) + days * DAY_MS).toISOString().slice(0, 10);
 const estadoAt = (dir, days) => runWithEnv({ ESTUDIO_NOW: daysAfter(days) }, 'estado', dir).out;
 const dueAt = (dir, days) => estadoAt(dir, days).lembretesDeNumeros;
@@ -153,13 +151,8 @@ test('a Publicado Vídeo whose publication date was lost is reported as an error
 });
 
 test('a Gravado Vídeo is never due, however long ago it was published', () => {
-  const dir = estudio();
-  gravadoAprovado(dir, GRAVADO);
-  const recording = path.join(path.dirname(dir), 'gravação.mp4');
-  fs.writeFileSync(recording, 'vídeo gravado pela Criadora');
-  assert.equal(run('novo-video', dir, GRAVADO, 'Dica rápida', recording).out.created, true);
-  assert.equal(run('registrar-video', dir, GRAVADO, 'Dica rápida', json({ status: 'Entregue' })).out.recorded, true);
-  assert.equal(run('publicar', dir, GRAVADO, 'Dica rápida', json({ url: URL_DO_VIDEO, publicadoEm: PUBLISHED_ON })).out.published, true);
+  const dir = gravadoComVideo('Dica rápida', 'Entregue');
+  assert.equal(run('publicar', dir, 'Minha Empresa', 'Dica rápida', json({ url: URL_DO_VIDEO, publicadoEm: PUBLISHED_ON })).out.published, true);
   assert.deepEqual(dueAt(dir, 40), []);
 });
 

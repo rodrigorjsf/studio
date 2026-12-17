@@ -19,6 +19,8 @@ export const MARKS = [
   { name: '28dias', days: 28, views: 'visualizacoes28dias' },
 ];
 export const isMarkName = (v) => MARKS.some(({ name }) => name === v);
+export const marksIn = (list) => MARKS.map(({ name }) => name).filter((name) => list.includes(name));
+export const dismissedMarksOf = (data) => marksIn(Array.isArray(data.lembretesDispensados) ? data.lembretesDispensados : []);
 export const MARK_RULE = `must be one of ${MARKS.map(({ name }) => name).join(', ')}`;
 
 export const DISMISSAL_RECORD = [
