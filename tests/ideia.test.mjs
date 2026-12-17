@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  canalAprovado, cleanup, estudio, gravadoAprovado, pluginRoot, projetoDir, run,
+  canalAprovado, cleanup, estudio, gravadoAprovado, projetoDir, run,
 } from './support/narrado.mjs';
 import { pluginText, sectionOf } from './support/shipped.mjs';
 
@@ -604,8 +604,6 @@ for (const autonomia of ['baixa', 'média']) {
   });
 }
 
-const skillText = (name) => fs.readFileSync(path.join(pluginRoot, 'skills', name, 'SKILL.md'), 'utf8').replaceAll('\r\n', '\n');
-
 test('the novo-video skill names the commands of the Ideia stage, and the entry skill sends a Vídeo in Ideia there', () => {
   const ideia = ideiaSection();
   const usage = run('sem-comando', estudio()).out.error;
@@ -613,7 +611,7 @@ test('the novo-video skill names the commands of the Ideia stage, and the entry 
     assert.ok(ideia.includes(`estudio.mjs" ${command} `), `the Ideia section never runs ${command}`);
     assert.ok(usage.includes(`${command} `), `the CLI does not offer ${command}`);
   }
-  assert.ok(skillText('estudio').includes('novo-video/SKILL.md#ideia-the-outliers-and-the-topic'));
+  assert.ok(pluginText('skills', 'estudio', 'SKILL.md').includes('novo-video/SKILL.md#ideia-the-outliers-and-the-topic'));
 });
 
 test('the Ideia section reads the Print, then counts her confirmation of what was read, before the brainstorm checks the history and the Gate runs', () => {
@@ -623,7 +621,7 @@ test('the Ideia section reads the Print, then counts her confirmation of what wa
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
 });
 
-const ideiaSection = () => sectionOf(skillText('novo-video'), 'Ideia: the outliers and the topic');
+const ideiaSection = () => sectionOf(pluginText('skills', 'novo-video', 'SKILL.md'), 'Ideia: the outliers and the topic');
 
 test('the Ideia section reads the subscribers, asks for the volume and the competition and confirms them with her before escolher-tema takes them', () => {
   const ideia = ideiaSection();
