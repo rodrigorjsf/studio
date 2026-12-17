@@ -13,9 +13,9 @@ const record = (event, extra = {}) => fs.appendFileSync(log, `${JSON.stringify({
   event, name, at: Date.now(), ...extra,
 })}\n`);
 
-const hasStarted = (other) => fs.readFileSync(log, 'utf8').split('\n').filter(Boolean)
+const startOf = (other) => fs.readFileSync(log, 'utf8').split('\n').filter(Boolean)
   .map((line) => JSON.parse(line))
-  .some(({ event, name: started }) => event === 'start' && started === other);
+  .find(({ event, name: started }) => event === 'start' && started === other);
 
 async function holdOn() {
   if (!hold.startsWith(UNTIL_PREFIX)) {
@@ -23,7 +23,13 @@ async function holdOn() {
     return;
   }
   const waitedFor = hold.slice(UNTIL_PREFIX.length);
-  for (const giveUpAt = Date.now() + LONGEST_WAIT_MS; !hasStarted(waitedFor) && Date.now() < giveUpAt;) await pause(POLL_MS);
+  const giveUpAt = Date.now() + LONGEST_WAIT_MS;
+  let started = startOf(waitedFor);
+  while (!started && Date.now() < giveUpAt) {
+    await pause(POLL_MS);
+    started = startOf(waitedFor);
+  }
+  while (started && Date.now() <= started.at) await pause(1);
 }
 
 record('start', { arguments: program.slice(1) });
