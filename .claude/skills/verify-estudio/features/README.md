@@ -37,6 +37,6 @@ Status after run `20261201-134834` and run `t124-gravado-b`: first session, Narr
 
 - [First session](./estudio-preparacao-perfil.md) covers the computer check, the Preparação, creating the Estúdio and the Perfil Grilling.
 - [Narrado Projeto](./projeto-narrado.md) covers the channel catalogue, the template step, the keys step, the offline voice audition and the Kit Gate.
-- [Narrado script and Narração](./narrado-roteiro-narracao.md) covers Ideia (outliers, brainstorm, topic Gate), Pesquisa (Dossiê), Roteiro with the Verificador de fatos, and the Narração with its lock.
-- [Narrado Plano to Entrega](./narrado-plano-render-entrega.md) covers the shot list and its Críticos, sourcing free-licence assets, the render, the Pacote de provas, her review and the Entrega requirements.
+- [Narrado script and Narração](./narrado-roteiro-narracao.md) covers Ideia (outliers, brainstorm with niche class and Validação do tema, topic Gate), Pesquisa (Dossiê), Roteiro with the Verificador de fatos and the Crítico de roteiro, and the Narração with its lock.
+- [Narrado Plano to Entrega](./narrado-plano-render-entrega.md) covers the shot list and its Críticos, sourcing free-licence assets, the render, the Pacote de provas, her review, the Entrega requirements, and after publishing the reminder to paste a Vídeo's numbers, the comparison with the channel's mediana, the Hipótese de desempenho and the next brainstorm reading it.
 - [Gravado Vídeo](./video-gravado.md) covers a recorded Vídeo from the Original to the delivered vertical MP4.
