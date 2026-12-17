@@ -1,6 +1,6 @@
 import { nfc } from './estado.mjs';
 import {
-  derivedFieldProblem, evidenceFromInput, evidenceProblem, recordFieldsOf, validationOf,
+  EVIDENCE_FIELDS, evidenceInput, isEvidenceKey, validationOf,
 } from './evidencia.mjs';
 import { historico } from './publicado.mjs';
 import { isNichoClass, NICHO_RULE } from './registro.mjs';
@@ -14,7 +14,7 @@ const SMALL_WORDS = new Set([
   'the', 'of', 'and', 'in', 'on', 'an',
 ]);
 
-const CHOICE_FIELDS = ['tema', 'foco', 'fontes', 'nicho', 'nichoMotivo', 'outlier', 'volume', 'concorrencia', 'mesmoAssim', 'nichoConfirmado'];
+const CHOICE_FIELDS = ['tema', 'foco', 'fontes', 'nicho', 'nichoMotivo', 'mesmoAssim', 'nichoConfirmado'];
 const MIN_SOURCES = 2;
 const ADDRESS = /https?:\/\/\S+/;
 
@@ -51,10 +51,8 @@ export function conferirTemas(folder, projetoNome, temasText) {
 }
 
 function choiceProblem(input) {
-  const derived = derivedFieldProblem(input);
-  if (derived) return derived;
-  const other = Object.keys(input).find((key) => !CHOICE_FIELDS.includes(key));
-  if (other) return `${other} cannot be recorded here (${CHOICE_FIELDS.join(', ')})`;
+  const other = Object.keys(input).find((key) => !CHOICE_FIELDS.includes(key) && !isEvidenceKey(key));
+  if (other) return `${other} cannot be recorded here (${[...CHOICE_FIELDS, ...EVIDENCE_FIELDS].join(', ')})`;
   if (!isLine(input.tema)) return 'tema must be one line of text, the topic she chose';
   if (!isLine(input.foco)) return 'foco must be one line of text, the angle of the topic';
   if (!Array.isArray(input.fontes) || !input.fontes.every(isLine)) return 'fontes must be a list of one-line sources';
@@ -62,7 +60,7 @@ function choiceProblem(input) {
   if (!isLine(input.nichoMotivo)) return 'nichoMotivo must be one line of text, the reason for the niche class';
   if ('mesmoAssim' in input && typeof input.mesmoAssim !== 'boolean') return 'mesmoAssim must be true or false';
   if ('nichoConfirmado' in input && typeof input.nichoConfirmado !== 'boolean') return 'nichoConfirmado must be true or false';
-  return evidenceProblem(input);
+  return evidenceInput(input).problem ?? null;
 }
 
 function sourceAddresses(fontes) {
@@ -107,9 +105,9 @@ export function escolherTema(folder, projetoNome, videoNome, choiceText) {
   const {
     tema, foco, fontes, nicho, nichoMotivo,
   } = input;
-  const evidence = evidenceFromInput(input);
+  const { evidence, recordFields } = evidenceInput(input);
   const moved = registrarVideo(folder, projetoNome, videoNome, JSON.stringify({
-    status: 'Pesquisa', gate: null, tema, foco, fontes, nicho, nichoMotivo, ...recordFieldsOf(evidence), somar: { gates: 1 },
+    status: 'Pesquisa', gate: null, tema, foco, fontes, nicho, nichoMotivo, ...recordFields, somar: { gates: 1 },
   }));
   if (!moved.recorded) {
     const { recorded, ...failure } = moved;

@@ -36,11 +36,12 @@ function outlierProblem(outlier) {
   return null;
 }
 
-export const derivedFieldProblem = (input) => ('validacao' in input
-  ? 'validacao is derived by the command from the evidence (outlier, volume, concorrencia) and is never an input'
-  : null);
+export const EVIDENCE_FIELDS = PIECES;
 
-export function evidenceProblem(input) {
+export const isEvidenceKey = (key) => key === 'validacao' || PIECES.includes(key);
+
+function evidenceProblem(input) {
+  if ('validacao' in input) return 'validacao is derived by the command from the evidence (outlier, volume, concorrencia) and is never an input';
   if ('outlier' in input) {
     const problem = outlierProblem(input.outlier);
     if (problem) return problem;
@@ -52,14 +53,21 @@ export function evidenceProblem(input) {
   return null;
 }
 
-export const evidenceFromInput = ({ outlier, volume, concorrencia }) => ({
+const evidenceFromInput = ({ outlier, volume, concorrencia }) => ({
   outlier: outlier === undefined ? null : Object.fromEntries(Object.keys(OUTLIER_FIELDS).map((name) => [name, outlier[name] ?? null])),
   volume: volume ?? null,
   concorrencia: concorrencia ?? null,
 });
 
-export const recordFieldsOf = ({ outlier, volume, concorrencia }) => ({
+const recordFieldsOf = ({ outlier, volume, concorrencia }) => ({
   ...Object.fromEntries(Object.entries(OUTLIER_FIELDS).map(([name, key]) => [key, outlier?.[name] ?? null])),
   volume,
   concorrencia,
 });
+
+export function evidenceInput(input) {
+  const problem = evidenceProblem(input);
+  if (problem) return { problem };
+  const evidence = evidenceFromInput(input);
+  return { evidence, recordFields: recordFieldsOf(evidence) };
+}
