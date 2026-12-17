@@ -1,27 +1,26 @@
 import { measureOf } from './comparacao.mjs';
-import { HYPOTHESIS_ANSWER_RULE, isHypothesisAnswer } from './registro.mjs';
+import { CORRECTED_ANSWER, HYPOTHESIS_ANSWER_RULE, isHypothesisAnswer } from './registro.mjs';
 import {
   isLine, isObject, parseJson,
 } from './valores.mjs';
 import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
 
 const INPUTS = ['hipotese', 'resposta', 'correcao'];
-const CORRECTED = 'corrigida';
 
 const isBlank = (value) => value == null || (typeof value === 'string' && value.trim() === '');
 
 export function hypothesisOf(record) {
   if (!measureOf(record) || !isLine(record.hipotese) || !isHypothesisAnswer(record.hipoteseResposta)) return null;
-  const corrected = record.hipoteseResposta === CORRECTED;
+  const corrected = record.hipoteseResposta === CORRECTED_ANSWER;
   if (corrected && !isLine(record.hipoteseCorrecao)) return null;
   return { texto: record.hipotese, resposta: record.hipoteseResposta, correcao: corrected ? record.hipoteseCorrecao : null };
 }
 
 function correctionProblem(input) {
-  const corrected = input.resposta === CORRECTED;
+  const corrected = input.resposta === CORRECTED_ANSWER;
   if (corrected && isBlank(input.correcao)) return { reason: 'no-correction', message: 'a corrected hypothesis keeps her words: correcao is one line of what she said' };
   if (corrected && !isLine(input.correcao)) return { reason: 'invalid-input', message: 'correcao must be one line of text, her words' };
-  if (!corrected && !isBlank(input.correcao)) return { reason: 'invalid-input', message: `correcao is recorded only with the answer ${CORRECTED}` };
+  if (!corrected && !isBlank(input.correcao)) return { reason: 'invalid-input', message: `correcao is recorded only with the answer ${CORRECTED_ANSWER}` };
   return null;
 }
 

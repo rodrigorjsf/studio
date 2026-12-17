@@ -14,7 +14,8 @@ export const PERFORMANCE_RECORD = [
   ['ctr', isPercentage, 'must be a percentage, 0 to 100'],
 ];
 
-export const HYPOTHESIS_ANSWERS = ['confirmada', 'corrigida', 'rejeitada'];
+export const CORRECTED_ANSWER = 'corrigida';
+export const HYPOTHESIS_ANSWERS = ['confirmada', CORRECTED_ANSWER, 'rejeitada'];
 export const isHypothesisAnswer = (v) => HYPOTHESIS_ANSWERS.includes(v);
 export const HYPOTHESIS_ANSWER_RULE = `must be one of ${HYPOTHESIS_ANSWERS.join(', ')}`;
 
