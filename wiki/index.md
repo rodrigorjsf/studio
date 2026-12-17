@@ -31,7 +31,7 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 
 ## Concepts
 
-- [Approval gate](concepts/approval-gate.md) — one gate primitive: maker, internal critic, consolidated notes, decision, round counter; review Rodadas in versioned folders; credit Gate and ~20% stop (updated 2026-12-14)
+- [Approval gate](concepts/approval-gate.md) — one gate primitive: maker, internal critic, consolidated notes, decision, round counter; review Rodadas in versioned folders; credit Gate and ~20% stop, the script Gate held by the Verificador's recorded verdict (updated 2026-12-17)
 - [Brand kit per front](concepts/brand-kit-per-front.md) — persisted, enforced identity per Projeto, built as projetos/<projeto>/kit.json, with the Narrado channel block (updated 2026-11-30)
 - [Canal dark production](concepts/canal-dark-production.md) — faceless long-form mode: measured template, added stages, policy as pipeline checks, open questions; not built (updated 2026-12-14)
 - [Caderno](concepts/caderno.md) — two-layer memory of Elogios, Queixas, Soluções, built in ticket #40; Diretor sole writer via the `caderno` command; issue drafts published only on her consent, built in ticket #43 (updated 2026-09-30)

@@ -1,0 +1,1 @@
+export const VERIFICADOR_MAX_REJEICOES = 3;

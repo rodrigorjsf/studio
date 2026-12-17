@@ -19,14 +19,14 @@ Each stop runs through one command, which records it, counts it and lists it in 
 |---|---|---|
 | The topic (Ideia), when its niche class is `dentro` or `borda` | `tema` | Pick your recommendation from the shortlist; add `"escolha": {tema, foco, fontes, nicho, nichoMotivo}` as `escolher-tema` takes it, with the evidence she confirmed (`outlier`, `volume`, `concorrencia`) when there is any. A topic whose Validação do tema is `parcial` or `sem validação` is chosen all the same: the validation warns and never blocks. |
 | The Verificador's doubts | `decisao` | Take the answer the sources support best, change the script, record one `decisao` per doubt. |
-| The script and Dossiê | `roteiro` | Once the Verificador says `aprovado`. |
+| The script and Dossiê | `roteiro` | Once the Verificador's `aprovado` on this exact text is recorded with `registrar-veredito`. |
 | The Narração | `narracao` | Once its alignment is `pronto`; tell her where `narracao.wav` is. |
 | The Plano and Quadros | `plano-e-quadros`, or `plano` then `quadros` | The recommended direction and Quadro. |
 | The cost in dollars | `custo` | Within the Kit's ceilings only; add `"custoEstimado"` to replace the Plano's. |
 | The internal review's escalation | `escalada` | Follow the Críticos' recommended direction, once per version. |
 | Any other question a skill would ask her (a Short's script and voice cost, a pace, reopening a locked stretch, a taste call) | `decisao` | Choose the recommended option. |
 
-Never ask her these with a typed approval sentence. A refusal hands the stop back to her, as the skill describes: `over-budget` and `no-ceiling` (the cost passes the Kit's ceiling, or the Kit has none), `already-decided` (the version escalated a second time: open her review and name the open point), `not-eligible` (her Autonomia is not `alta`), `outside-niche` (the topic is `fora`, see below).
+Never ask her these with a typed approval sentence. A refusal hands the stop back to her, as the skill describes: `over-budget` and `no-ceiling` (the cost passes the Kit's ceiling, or the Kit has none), `already-decided` (the version escalated a second time: open her review and name the open point), `not-eligible` (her Autonomia is not `alta`), `outside-niche` (the topic is `fora`, see below). The script's `roteiro` stop refuses `no-verdict`, `verdict-outdated`, `verdict-rejected` and `verdict-doubts` at any Autonomia: those go back to the Verificador, not to her ([novo-video](../../novo-video/SKILL.md#pesquisa-and-roteiro-the-dossiê-and-the-script)).
 
 ## What stays hers at any Autonomia
 

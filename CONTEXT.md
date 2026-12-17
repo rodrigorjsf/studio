@@ -27,7 +27,7 @@ A persona that approves or rejects another persona's output and never edits it; 
 _Avoid_: reviewer (when the Criadora's review is meant), checker
 
 **Verificador de fatos**:
-The Crítico that holds a script against its Dossiê de fontes and rejects any factual claim without enough sources, before anything is narrated.
+The Crítico that holds a script against its Dossiê de fontes and rejects any factual claim without enough sources, before anything is narrated. Its verdict is recorded against the exact script and Dossiê it judged, and the studio approves the script only with that approval of the current text.
 _Avoid_: fact-checker (in chat), revisor, pesquisador
 
 **Crítico de roteiro**:

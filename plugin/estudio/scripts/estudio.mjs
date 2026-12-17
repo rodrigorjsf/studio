@@ -63,6 +63,7 @@ const COMMANDS = {
   'escolher-voz': { load: () => import('./lib/voz.mjs'), exportName: 'escolherVoz', args: ['"<projeto>"', "'<json>'"] },
   dossie: { load: () => import('./lib/dossie.mjs'), exportName: 'dossie', args: ['"<projeto>"', '"<vídeo>"'] },
   'aprovar-roteiro': { load: () => import('./lib/dossie.mjs'), exportName: 'aprovarRoteiro', args: ['"<projeto>"', '"<vídeo>"'] },
+  'registrar-veredito': { load: () => import('./lib/veredito.mjs'), exportName: 'registrarVeredito', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   narracao: { load: () => import('./lib/narracao.mjs'), exportName: 'narracao', args: ['"<projeto>"', '"<vídeo>"'] },
   'montar-narracao': { load: () => import('./lib/narracao.mjs'), exportName: 'montarNarracao', args: ['"<projeto>"', '"<vídeo>"'] },
   'alinhar-narracao': { load: () => import('./lib/narracao-alinhar.mjs'), exportName: 'alinharNarracao', args: ['"<projeto>"', '"<vídeo>"', '"<python>"', '"<modelos>"'] },
