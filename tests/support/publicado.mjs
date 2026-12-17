@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { estudio, gravadoAprovado, run } from './narrado.mjs';
+import { estudio, gravadoAprovado, projetoDir, run } from './narrado.mjs';
 
 export const json = (value) => JSON.stringify(value);
 export const URL_DO_VIDEO = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+
+export const videoDoc = (dir, video, projeto = 'Minutos Finais') => path.join(projetoDir(dir, projeto), 'videos', video, 'video.md');
 
 export const historyOf = (dir, projeto = 'Minutos Finais') => run('historico', dir, projeto).out;
 
