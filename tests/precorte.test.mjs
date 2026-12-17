@@ -14,14 +14,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { h264Encoder } from '../plugin/estudio/scripts/lib/codificador.mjs';
+import { encodeCallsLoggedIn, encodersOf, nvencSessionsTakenFfmpegScript } from './support/nvenc-sessions-taken.mjs';
+import { needsFfmpeg as needsTools, tools } from './support/tools.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
 const cli = path.join(pluginRoot, 'scripts', 'estudio.mjs');
-
-const check = spawnSync('/bin/sh', [path.join(pluginRoot, 'scripts', 'verificar.sh'), '--json', process.env.ESTUDIO_DADOS ?? '', '.'], { encoding: 'utf8' });
-const { tools } = JSON.parse(check.stdout || '{"tools":{}}');
-const needsTools = tools.ffmpeg && tools.ffprobe ? {} : { skip: 'no provisioned ffmpeg (set ESTUDIO_DADOS to an installed plugin data folder)' };
 
 const tempRoots = [];
 after(() => tempRoots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
@@ -182,6 +180,27 @@ test('precorte writes a new Master from the kept segments and leaves the Origina
   const transcript = fs.readFileSync(path.join(video, 'transcricao', 'transcript.md'), 'utf8');
   assert.deepEqual(transcript.split('\n').filter((line) => line.startsWith('[')), ['[00:00.200] um', '[00:01.200] dois']);
   assert.deepEqual(run('estado', dir).out.errors, []);
+});
+
+test('a pre-cut whose NVENC encode fails after the card opened is encoded again with libx264, and the answer names libx264', needsTools, () => {
+  const { dir, video } = estudioComVideo(clip);
+  transcricao(video, FALA);
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio nvenc ocupado '));
+  tempRoots.push(folder);
+  const log = path.join(folder, 'ffmpeg.log');
+  const ffmpeg = path.join(folder, 'ffmpeg');
+  fs.writeFileSync(ffmpeg, nvencSessionsTakenFfmpegScript(log), { mode: 0o755 });
+
+  const { code, out } = run('precorte', dir, 'Minha Empresa', 'Dica rápida', MANTER, ffmpeg, tools.ffprobe);
+
+  assert.equal(code, 0);
+  assert.equal(out.cut, true, JSON.stringify(out));
+  assert.equal(out.codificador, 'libx264');
+  const made = probe(path.join(video, 'master', 'Gravação de terça.mp4'));
+  assert.ok(Math.abs(made.duration - 2) <= 0.04 + 0.01, `new Master lasts ${made.duration} s`);
+  assert.deepEqual(made.streams, ['audio', 'video']);
+  assert.deepEqual(encodersOf(encodeCallsLoggedIn(log, '-filter_complex')), ['h264_nvenc', 'libx264']);
+  assert.equal(masterField(video), 'master/Gravação de terça.mp4');
 });
 
 test('precorte never cuts a word in half, and then writes nothing', needsTools, () => {

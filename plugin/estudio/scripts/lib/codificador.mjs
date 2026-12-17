@@ -32,8 +32,10 @@ export function h264Encoder(ffmpeg) {
   return chosenByFfmpeg.get(ffmpeg);
 }
 
-export const h264CappedArgs = (ffmpeg, { ceiling, buffer }) => [
-  ...(h264Encoder(ffmpeg).codificador === NVENC.codificador ? NVENC_CAPPED : X264_CAPPED),
+export const h264Attempts = (ffmpeg) => (h264Encoder(ffmpeg) === NVENC ? [NVENC, X264] : [X264]);
+
+export const h264CappedArgs = ({ codificador }, { ceiling, buffer }) => [
+  ...(codificador === NVENC.codificador ? NVENC_CAPPED : X264_CAPPED),
   '-maxrate', ceiling, '-bufsize', buffer,
 ];
 
