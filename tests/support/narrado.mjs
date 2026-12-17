@@ -73,6 +73,13 @@ export function gravadoAprovado(dir, nome = 'Minha Empresa') {
   assert.equal(run('aprovar-kit', dir, nome).out.approved, true);
 }
 
+export function gravadoWithVideo(dir, recording, { projeto = 'Minha Empresa', video = 'Dica rápida' } = {}) {
+  gravadoAprovado(dir, projeto);
+  const created = run('novo-video', dir, projeto, video, recording).out;
+  assert.equal(created.created, true, JSON.stringify(created));
+  return { created, folder: path.join(projetoDir(dir, projeto), 'videos', video) };
+}
+
 export function addVideo(dir, projeto, video, status) {
   const folder = path.join(projetoDir(dir, projeto), 'videos', video);
   fs.mkdirSync(folder, { recursive: true });

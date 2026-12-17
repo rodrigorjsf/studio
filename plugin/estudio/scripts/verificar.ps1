@@ -17,31 +17,58 @@ param(
 if (-not $DataDir) { $DataDir = Join-Path $env:TEMP 'estudio-no-data' }
 . (Join-Path $PSScriptRoot 'lib\ferramentas.ps1')
 
+$estudioFolder = try { (Resolve-Path -LiteralPath $Estudio -ErrorAction Stop).ProviderPath } catch { $Estudio }
+$cached = CachedComputerCheck $estudioFolder
+if ($cached) {
+  if ($Json) { $cached }
+  exit 0
+}
+
+$probe = ProbePython
 $tools = [ordered]@{
   node = FindNode
   ffmpeg = FindFfmpeg
   ffprobe = FindFfprobe
-  python = FindPython
-  ytdlp = FindYtdlp
+  python = $probe.Program
+  ytdlp = LocateYtdlp
 }
 $model = ModelState
-$vosk = if ((FindVosk) -and (VoskModelState) -eq 'ok') { 'ok' } else { 'missing' }
-$remotion = RemotionState $Estudio
-$speechGpu = SpeechGpuState
+$vosk = if ((VoskOf $probe) -and (VoskModelState) -eq 'ok') { 'ok' } else { 'missing' }
+$faceDetector = if ((FaceRuntimeOf $probe) -and (FaceDetectorModelState) -eq 'ok') { 'ok' } else { 'missing' }
+$remotion = PinnedPackagesState $Estudio
+$speechGpu = if (HasNvidiaGpu) { SpeechGpuOf $probe } else { 'none' }
 $missing = New-Object System.Collections.Generic.List[string]
-foreach ($name in $tools.Keys) {
-  $absent = if ($name -eq 'node') { -not (PortableNodeWorks) } else { -not $tools[$name] }
-  if ($absent) { $missing.Add($(if ($name -eq 'ytdlp') { 'yt-dlp' } else { $name })) }
+foreach ($name in @('node', 'ffmpeg', 'ffprobe', 'python')) {
+  $absent = if ($name -eq 'node') { $tools.node -ne $PortableNode } else { -not $tools[$name] }
+  if ($absent) { $missing.Add($name) }
 }
 if ($model -eq 'missing') { $missing.Add('speech-model') }
 if ($tools.python -and $speechGpu -eq 'missing') { $missing.Add('speech-gpu') }
 if ($vosk -eq 'missing') { $missing.Add('vosk') }
+if ($faceDetector -eq 'missing') { $missing.Add('face-detector') }
 if ($remotion -in @('missing', 'outdated')) { $missing.Add('remotion') }
 
+$result = [ordered]@{ os = 'windows'; missing = [string[]]$missing.ToArray(); tools = $tools; remotion = $remotion; speechGpu = $speechGpu } |
+  ConvertTo-Json -Compress -Depth 3
 if ($Json) {
-  [ordered]@{ os = 'windows'; missing = [string[]]$missing.ToArray(); tools = $tools; remotion = $remotion; speechGpu = $speechGpu } |
-    ConvertTo-Json -Compress -Depth 3
+  $result
 } elseif ($missing.Count -gt 0) {
   "Estúdio setup check (nothing was installed): missing $($missing -join ' '). Before editing, the estudio skill asks the Criadora its one preparation question; never install anything without her yes."
+}
+
+if ($missing.Count -eq 0) {
+  $paths = @($PortableNode, $tools.ffmpeg, $tools.ffprobe, $tools.python, $ModelManifest, $TemplatePackage) + @($probe.Report.files)
+  $paths += @(ModelFiles | ForEach-Object { Join-Path $ModelDir $_.name })
+  $paths += @(VoskFiles | ForEach-Object { Join-Path $VoskModelDir $_.name })
+  $paths += @(FaceDetectorFiles | ForEach-Object { Join-Path $FaceDetectorDir $_.name })
+  $nvidiaSmi = OnPath 'nvidia-smi'
+  if ($nvidiaSmi) { $paths += $nvidiaSmi }
+  $absentFile = $null
+  if ($remotion -eq 'not-an-estudio') { $absentFile = Join-Path $estudioFolder 'estudio.json' }
+  else {
+    $paths += Join-Path $estudioFolder 'estudio.json'
+    foreach ($package in $PinnedPackages) { $paths += Join-Path $estudioFolder ('node_modules\' + $package.Replace('/', '\') + '\package.json') }
+  }
+  RememberComputerCheck $estudioFolder $result $absentFile ([string[]]$paths)
 }
 exit 0

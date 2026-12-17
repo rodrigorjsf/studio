@@ -31,7 +31,7 @@ Read `<vídeo>/plano.json`, `<vídeo>/zona-do-rosto.json` (`zona`, `duracao`), `
 
 ## Render each Quadro
 
-The Estúdio's template has the composition `QuadroDeEstilo`: her Master full frame at that moment, the direction's text in the Kit's title font and colors, and the caption in the Kit's style. One command answers the still commands, which run from `<estudio>` (the Estúdio's own Remotion): ask for one still per label, with the frame number = `tempo` × 30 and `arquivo` the file relative to `<vídeo>`, and run each `comando` of `quadros` exactly as the answer gives it. A refusal says why in `reason`: report it.
+The Estúdio's template has the composition `QuadroDeEstilo`: her Master full frame at that moment, the direction's text in the Kit's title font and colors, and the caption in the Kit's style. One command answers the render command, which runs from `<estudio>` (the Estúdio's own Remotion): ask for one still per label, with the frame number = `tempo` × 30 and `arquivo` the file relative to `<vídeo>`, and run the `comando` of the answer exactly as it gives it: it draws every Quadro in one go. A refusal says why in `reason`: report it. The command prints a JSON line for each Quadro it drew (`evento` `quadro`, with the `arquivo`) and a last line `fim`; when it fails it stops at the Quadro that failed, prints `falha` with that `arquivo` and the `erro`, and exits with 1: report that line word for word.
 
 ```bash
 "<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"quadros": [{"arquivo": "quadros/A.png", "quadro": <tempo × 30>, "composicao": "QuadroDeEstilo", "props": {…}}]}'

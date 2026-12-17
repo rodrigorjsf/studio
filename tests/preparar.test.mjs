@@ -7,18 +7,22 @@
 // The speech model step (ticket #32) is driven with a manifest override
 // (ESTUDIO_MODEL_MANIFEST) whose files are small fixtures served through file:// URLs, so no
 // network is needed. The real download (about 2 GB) runs only with ESTUDIO_TESTE_REDE=1.
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { transcribeIndependently } from '../plugin/estudio/scripts/lib/referencia.mjs';
 import { curlConfigRoutingEveryDownloadTo, opensslAvailable, selfSignedCertificate, serverThatDropsTheFirstDownload } from './support/dropping-server.mjs';
 import { assetOf } from './support/release-assets.mjs';
 import { asInstalled } from './support/mcp-session.mjs';
+import { estudioFolder, filesOf, OLD_REMOTION, REMOTION_PIN, TYPESCRIPT_PIN } from './support/computer.mjs';
+import {
+  hasWindows, linux as wslPath, pluginMirror, windows as winPath, windowsComputer, windowsPythonStandIn,
+} from './support/windows-computer.mjs';
+import { pythonMarker, pythonStandIn, pythonStandInScript, sandboxBin, stub, tempRoot, tempRoots } from './support/stand-in-programs.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -26,45 +30,16 @@ const verificar = path.join(pluginRoot, 'scripts', 'verificar.sh');
 const instalar = path.join(pluginRoot, 'scripts', 'instalar.sh');
 const SH = '/bin/sh';
 
-const tempRoots = [];
-after(() => tempRoots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
-
 // Words the Criadora must never read: she does not know what a terminal or a package
 // manager is, and nothing she is told may send her to one.
 const JARGON = /\b(brew|homebrew|winget|terminal|sudo|admin)\b/i;
-
-// A temp root with spaces and accents, as on the Criadora's Mac.
-function tempRoot() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio preparo '));
-  tempRoots.push(root);
-  return root;
-}
-
-// A bin folder holding only the basic system utilities the scripts may use — no node,
-// python, ffmpeg, curl or package manager — so the machine looks freshly unboxed.
-const BASIC_UTILITIES = ['sh', 'uname', 'sed', 'dirname', 'cat', 'mkdir', 'rm', 'mv', 'chmod', 'ls', 'tar', 'tr', 'head', 'sha256sum', 'shasum', 'sleep'];
-function sandboxBin(root) {
-  const bin = path.join(root, 'bin');
-  fs.mkdirSync(bin);
-  for (const name of BASIC_UTILITIES) {
-    const real = spawnSync('/bin/sh', ['-c', `command -v ${name}`], { encoding: 'utf8' }).stdout.trim();
-    if (real) fs.symlinkSync(real, path.join(bin, name));
-  }
-  return bin;
-}
-
-function stub(file, script) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `#!/bin/sh\n${script}\n`);
-  fs.chmodSync(file, 0o755);
-}
 
 // The layout the installer leaves in the plugin data folder, with stand-in programs.
 function portableRuntimes(data) {
   stub(path.join(data, 'runtime', 'node', 'bin', 'node'), 'echo v22.23.3');
   stub(path.join(data, 'runtime', 'ffmpeg', 'ffmpeg'), 'echo "ffmpeg version 9.0"');
   stub(path.join(data, 'runtime', 'ffmpeg', 'ffprobe'), 'echo "ffprobe version 9.0"');
-  stub(path.join(data, 'runtime', 'python', 'bin', 'python'), 'exit 0');
+  pythonStandIn(path.join(data, 'runtime', 'python', 'bin', 'python'), { installed: ['fasterWhisper', 'vosk', 'nvidia', 'faceRuntime'] });
   stub(path.join(data, 'runtime', 'python', 'bin', 'yt-dlp'), 'echo 2026.11.23');
 }
 
@@ -83,21 +58,36 @@ const LISTENER_FILES = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'vendor.
 const onDisk = (names) => names.map((name) => path.join(...name.split('/')));
 const listenerContent = (name) => `listener bytes of ${name}\n`;
 
-function listenerFixture(root, { wrongSha = [], urlOf = (file) => pathToFileURL(file).href } = {}) {
-  const upstream = path.join(root, 'listener fixtures');
+const FACE_FOLDER = ['modelos', 'rosto'];
+const FACE_PARTIAL_FOLDER = ['partial', 'face-detector'];
+const FACE_FILES = filesOf('face-detector');
+const faceDetectorContent = (name) => `face detector bytes of ${name}\n`;
+
+const fileUrl = (file) => pathToFileURL(file).href;
+
+function mirrorFixture(root, { folder, names, contentOf, wrongSha, urlOf }) {
+  const upstream = path.join(root, folder);
   fs.mkdirSync(upstream);
-  const files = LISTENER_FILES.map((name) => {
-    fs.writeFileSync(path.join(upstream, assetOf(name)), listenerContent(name));
+  const files = names.map((name) => {
+    fs.writeFileSync(path.join(upstream, assetOf(name)), contentOf(name));
     return {
       name,
-      sha256: wrongSha.includes(name) ? sha256('something else') : sha256(listenerContent(name)),
+      sha256: wrongSha.includes(name) ? sha256('something else') : sha256(contentOf(name)),
       url: urlOf(path.join(upstream, assetOf(name))),
     };
   });
   return { upstream, files };
 }
 
-function modelFixture(root, { wrongSha = [], wrongListenerSha = [] } = {}) {
+function faceDetectorFixture(root, { wrongSha = [], urlOf = fileUrl } = {}) {
+  return mirrorFixture(root, { folder: 'face detector fixtures', names: FACE_FILES, contentOf: faceDetectorContent, wrongSha, urlOf });
+}
+
+function listenerFixture(root, { wrongSha = [], urlOf = fileUrl } = {}) {
+  return mirrorFixture(root, { folder: 'listener fixtures', names: LISTENER_FILES, contentOf: listenerContent, wrongSha, urlOf });
+}
+
+function modelFixture(root, { wrongSha = [], wrongListenerSha = [], wrongFaceSha = [] } = {}) {
   const upstream = path.join(root, 'mirror fixtures');
   fs.mkdirSync(upstream);
   const files = MODEL_FILES.map((name) => {
@@ -106,11 +96,23 @@ function modelFixture(root, { wrongSha = [], wrongListenerSha = [] } = {}) {
     return { name, sha256: wrongSha.includes(name) ? sha256('something else') : sha256(content), url: pathToFileURL(path.join(upstream, name)).href };
   });
   const listener = listenerFixture(root, { wrongSha: wrongListenerSha });
+  const faceDetector = faceDetectorFixture(root, { wrongSha: wrongFaceSha });
   const manifest = path.join(root, 'manifesto-teste.json');
   fs.writeFileSync(manifest, JSON.stringify({
-    sources: [{ id: 'speech-model', mode: 'mirrored', files }, { id: 'local-listener', mode: 'mirrored', files: listener.files }],
+    sources: [
+      { id: 'speech-model', mode: 'mirrored', files },
+      { id: 'local-listener', mode: 'mirrored', files: listener.files },
+      { id: 'face-detector', mode: 'mirrored', files: faceDetector.files },
+    ],
   }, null, 2));
-  return { manifest, upstream, files, listener };
+  return { manifest, upstream, files, listener, faceDetector };
+}
+
+function preparedFaceDetector(data) {
+  const folder = path.join(data, ...FACE_FOLDER);
+  fs.mkdirSync(folder, { recursive: true });
+  for (const name of FACE_FILES) fs.writeFileSync(path.join(folder, name), faceDetectorContent(name));
+  return folder;
 }
 
 function preparedListener(data) {
@@ -138,25 +140,7 @@ function withCurl(bin) {
   withProgram(bin, 'curl');
 }
 
-const TEMPLATE_PACKAGE = path.join(pluginRoot, 'template', 'package.json');
-const REMOTION_PIN = JSON.parse(fs.readFileSync(TEMPLATE_PACKAGE, 'utf8')).dependencies.remotion;
-const OLD_REMOTION = '4.0.451';
-
-function installFakeRemotionPackages(dir, versions) {
-  for (const [pkg, version] of Object.entries(versions)) {
-    const pkgDir = path.join(dir, 'node_modules', pkg);
-    fs.mkdirSync(pkgDir, { recursive: true });
-    fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ name: pkg, version }, null, 2));
-  }
-}
-
-function estudioFolder(root, { remotion = false } = {}) {
-  const dir = path.join(root, 'Meu Estúdio de Vídeos');
-  fs.mkdirSync(dir);
-  fs.writeFileSync(path.join(dir, 'estudio.json'), '{"schemaVersion": 1}\n');
-  if (remotion) installFakeRemotionPackages(dir, remotion === true ? { remotion: REMOTION_PIN, '@remotion/cli': REMOTION_PIN } : remotion);
-  return dir;
-}
+const OLD_TYPESCRIPT = '5.9.3';
 
 function listFiles(dir) {
   if (!fs.existsSync(dir)) return [];
@@ -187,7 +171,7 @@ test('on a fresh computer the check reports every missing tool and installs noth
   const r = run(verificar, ['--json', m.data, m.estudio], m.env);
   assert.equal(r.code, 0, r.err);
   const out = json(r);
-  assert.deepEqual(out.missing, ['node', 'ffmpeg', 'ffprobe', 'python', 'yt-dlp', 'speech-model', 'vosk', 'remotion']);
+  assert.deepEqual(out.missing, ['node', 'ffmpeg', 'ffprobe', 'python', 'speech-model', 'vosk', 'face-detector', 'remotion']);
   assert.deepEqual(out.tools, { node: null, ffmpeg: null, ffprobe: null, python: null, ytdlp: null });
   assert.equal(out.remotion, 'missing');
   assert.deepEqual(listFiles(m.data), []);
@@ -200,6 +184,7 @@ test('portable runtimes in the plugin data folder count as installed, and nothin
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const out = json(run(verificar, ['--json', m.data, estudio], m.env));
   assert.deepEqual(out.missing, []);
@@ -216,9 +201,9 @@ test('tools already on the computer are used, and a Python without faster-whispe
   stub(path.join(m.bin, 'node'), 'echo v22.0.0');
   stub(path.join(m.bin, 'ffmpeg'), 'echo ffmpeg');
   stub(path.join(m.bin, 'ffprobe'), 'echo ffprobe');
-  stub(path.join(m.bin, 'python3'), 'exit 1'); // import faster_whisper fails
+  pythonStandIn(path.join(m.bin, 'python3'));
   const out = json(run(verificar, ['--json', m.data, m.estudio], m.env));
-  assert.deepEqual(out.missing, ['node', 'python', 'yt-dlp', 'speech-model', 'vosk', 'remotion'], 'the local services server needs the portable Node');
+  assert.deepEqual(out.missing, ['node', 'python', 'speech-model', 'vosk', 'face-detector', 'remotion'], 'the local services server needs the portable Node');
   assert.equal(out.tools.node, path.join(m.bin, 'node'));
   assert.equal(out.tools.python, null);
 });
@@ -244,6 +229,7 @@ test('a folder that is not an Estúdio yet does not report the Remotion dependen
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   const plain = path.join(m.root, 'Pasta qualquer');
   fs.mkdirSync(plain);
   const out = json(run(verificar, ['--json', m.data, plain], m.env));
@@ -255,6 +241,7 @@ test('the check reports the speech model as missing when any of its files is abs
   const m = freshMachine();
   portableRuntimes(m.data);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const check = () => json(run(verificar, ['--json', m.data, estudio], m.env));
   assert.deepEqual(check().missing, ['speech-model'], 'no model folder at all');
@@ -290,7 +277,8 @@ test('the session-start hook reports what is missing, in words the model can act
   const m = freshMachine();
   const r = runHook(m.data, { ...m.env, CLAUDE_PROJECT_DIR: m.estudio }, m.root);
   assert.equal(r.code, 0, r.err);
-  for (const tool of ['node', 'ffmpeg', 'ffprobe', 'python', 'yt-dlp', 'speech-model', 'vosk', 'remotion']) assert.match(r.out, new RegExp(tool));
+  for (const tool of ['node', 'ffmpeg', 'ffprobe', 'python', 'speech-model', 'vosk', 'face-detector', 'remotion']) assert.match(r.out, new RegExp(tool));
+  assert.doesNotMatch(r.out, /yt-dlp/);
   assert.match(r.out, /nothing was installed/i);
   assert.doesNotMatch(r.out, JARGON);
   assert.deepEqual(listFiles(m.data), []);
@@ -302,6 +290,7 @@ test('the session-start hook stays silent when nothing is missing', () => {
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const r = runHook(m.data, { ...m.env, CLAUDE_PROJECT_DIR: estudio }, m.root);
   assert.equal(r.code, 0, r.err);
@@ -313,6 +302,7 @@ function preparedMachine() {
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   return m;
 }
 
@@ -339,6 +329,25 @@ test('the check reports Remotion as outdated, and lists it in missing, when an i
     assert.equal(out.remotion, 'outdated', name);
     assert.deepEqual(out.missing, ['remotion'], name);
   }
+});
+
+test('the check reports Remotion as outdated, and lists it in missing, when only the TypeScript of the Estúdio is not the template pin', () => {
+  const m = preparedMachine();
+  for (const typescript of [OLD_TYPESCRIPT, '8.0.0']) {
+    const estudio = estudioFolder(tempRoot(), { remotion: { remotion: REMOTION_PIN, '@remotion/cli': REMOTION_PIN, typescript } });
+    const out = json(run(verificar, ['--json', m.data, estudio], m.env));
+    assert.equal(out.remotion, 'outdated', typescript);
+    assert.deepEqual(out.missing, ['remotion'], typescript);
+  }
+});
+
+test('the check reports Remotion as missing when the Estúdio has no TypeScript installed', () => {
+  const m = preparedMachine();
+  const estudio = estudioFolder(tempRoot(), { remotion: true });
+  fs.rmSync(path.join(estudio, 'node_modules', 'typescript'), { recursive: true });
+  const out = json(run(verificar, ['--json', m.data, estudio], m.env));
+  assert.equal(out.remotion, 'missing');
+  assert.deepEqual(out.missing, ['remotion']);
 });
 
 test('the check reads the installed Remotion version from a one-line package.json, and a package without a readable version is outdated', () => {
@@ -371,6 +380,7 @@ test('re-running the installer on a prepared computer downloads nothing and says
   const fixture = modelFixture(m.root);
   preparedModel(m.data, fixture.upstream);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const before = listFiles(m.data);
   const r = run(instalar, ['tudo', m.data, estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
@@ -623,9 +633,9 @@ function nvidiaCard(bin, { opens = true } = {}) {
 }
 
 function privatePythonWithFasterWhisper(data) {
-  const libraries = path.join(data, 'runtime', 'python', 'nvidia-instaladas');
-  stub(path.join(data, 'runtime', 'python', 'bin', 'python'), `case "$*" in *nvidia.cublas*) [ -f "${libraries}" ] ;; *) exit 0 ;; esac`);
-  return libraries;
+  const python = path.join(data, 'runtime', 'python', 'bin', 'python');
+  pythonStandIn(python, { installed: ['fasterWhisper', 'vosk', 'faceRuntime'] });
+  return pythonMarker(python, 'nvidia');
 }
 
 function uvThatInstallsNvidiaLibraries(data, libraries, { failPip = false } = {}) {
@@ -645,6 +655,7 @@ test('on a computer with an NVIDIA card the check asks for the graphics-card lib
   privatePythonWithFasterWhisper(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const withoutCard = json(run(verificar, ['--json', m.data, estudio], m.env));
   assert.deepEqual({ missing: withoutCard.missing, speechGpu: withoutCard.speechGpu }, { missing: [], speechGpu: 'none' });
@@ -1169,6 +1180,7 @@ test('the check does not ask for the offline voice, which only a channel without
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
   preparedListener(m.data);
+  preparedFaceDetector(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
 
   const out = json(run(verificar, ['--json', m.data, estudio], m.env));
@@ -1176,18 +1188,10 @@ test('the check does not ask for the offline voice, which only a channel without
   assert.deepEqual(out.missing, []);
 });
 
-const PYTHON_THAT_TRACKS_PACKAGES = `here=$(dirname "$0")
-case "$*" in
-  *faster_whisper*) [ -f "$here/faster-whisper-installed" ] ;;
-  *"import vosk"*) [ -f "$here/vosk-installed" ] ;;
-  *) true ;;
-esac`;
+const PYTHON_THAT_TRACKS_PACKAGES = pythonStandInScript();
 
-function pythonThatTracksPackages(data, { fasterWhisper = true, vosk = false } = {}) {
-  const bin = path.join(data, 'runtime', 'python', 'bin');
-  stub(path.join(bin, 'python'), PYTHON_THAT_TRACKS_PACKAGES);
-  if (fasterWhisper) fs.writeFileSync(path.join(bin, 'faster-whisper-installed'), '');
-  if (vosk) fs.writeFileSync(path.join(bin, 'vosk-installed'), '');
+function pythonThatTracksPackages(data, { fasterWhisper = true, vosk = false, faceRuntime = true } = {}) {
+  pythonStandIn(path.join(data, 'runtime', 'python', 'bin', 'python'), { installed: [...(fasterWhisper ? ['fasterWhisper'] : []), ...(vosk ? ['vosk'] : []), ...(faceRuntime ? ['faceRuntime'] : [])] });
 }
 
 function uvThatInstallsPackages(data, { failOn = null } = {}) {
@@ -1209,7 +1213,8 @@ case "$1" in
       case "$argument" in */python) bin=$(dirname "$argument") ;; esac
     done
     case "$*" in *faster-whisper*) : > "$bin/faster-whisper-installed" ;; esac
-    case "$*" in *vosk==*) : > "$bin/vosk-installed" ;; esac ;;
+    case "$*" in *vosk==*) : > "$bin/vosk-installed" ;; esac
+    case "$*" in *onnxruntime==*) : > "$bin/face-runtime-installed" ;; esac ;;
 esac`);
   return () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []);
 }
@@ -1326,6 +1331,7 @@ test('the check lists vosk in missing when the package or any model file is abse
   const m = freshMachine();
   portableRuntimes(m.data);
   preparedModel(m.data, modelFixture(m.root).upstream);
+  preparedFaceDetector(m.data);
   const estudio = estudioFolder(tempRoot(), { remotion: true });
   const check = () => json(run(verificar, ['--json', m.data, estudio], m.env)).missing;
   assert.deepEqual(check(), ['vosk'], 'no model folder at all');
@@ -1343,6 +1349,160 @@ test('the check lists vosk in missing when the package or any model file is abse
   assert.deepEqual(check(), ['vosk'], 'the model is there but the package is not');
   pythonThatTracksPackages(m.data, { fasterWhisper: true, vosk: true });
   assert.deepEqual(check(), []);
+});
+
+test('the rosto step installs the runtime of the face detector into the private Python, then the model and its licence checked against their sha256, and a re-run is a no-op', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data, { faceRuntime: false });
+  const uvCalls = uvThatInstallsPackages(m.data);
+  const fixture = modelFixture(m.root);
+  const env = { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest };
+
+  const first = run(instalar, ['rosto', m.data, m.estudio], env);
+
+  assert.equal(first.code, 0, first.out + first.err);
+  assert.match(first.out, /Detector de rosto, o programa: pronto\./);
+  assert.match(first.out, /Modelo do detector de rosto: pronto\./);
+  assert.doesNotMatch(first.out + first.err, JARGON);
+  const install = uvCalls().find((call) => call.startsWith('pip '));
+  assert.match(install, /onnxruntime==\d+\.\d+\.\d+/);
+  assert.match(install, / numpy( |$)/);
+  assert.ok(install.includes(`UV_CACHE_DIR=${path.join(m.data, 'cache', 'uv')}`));
+  assert.deepEqual(listFiles(path.join(m.data, ...FACE_FOLDER)), [...FACE_FILES].sort());
+  for (const name of FACE_FILES) assert.equal(fs.readFileSync(path.join(m.data, ...FACE_FOLDER, name), 'utf8'), faceDetectorContent(name));
+  assert.equal(fs.existsSync(path.join(m.data, 'modelos', 'large-v3-turbo')), false, 'the speech model is not part of this step');
+  assert.equal(fs.existsSync(path.join(m.data, 'partial')), false);
+  assert.equal(fs.existsSync(path.join(m.data, 'tmp')), false);
+  assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).missing.includes('face-detector'), false);
+
+  const callsBefore = uvCalls().length;
+  const filesBefore = listFiles(m.data);
+  const again = run(instalar, ['rosto', m.data, m.estudio], env);
+  assert.equal(again.code, 0, again.out + again.err);
+  assert.match(again.out, /Detector de rosto, o programa: já estava pronto\./);
+  assert.match(again.out, /Modelo do detector de rosto: já estava pronto\./);
+  assert.doesNotMatch(again.out, /baixando/);
+  assert.equal(uvCalls().length, callsBefore);
+  assert.deepEqual(listFiles(m.data), filesBefore);
+});
+
+test('the rosto step on a computer without the private Python makes it with faster-whisper first, so one Python holds every package', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  const uvCalls = uvThatInstallsPackages(m.data);
+
+  const r = run(instalar, ['rosto', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: modelFixture(m.root).manifest });
+
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.equal(uvCalls().filter((call) => call.startsWith('venv ')).length, 1);
+  const installs = uvCalls().filter((call) => call.startsWith('pip '));
+  assert.equal(installs.length, 2);
+  assert.match(installs[0], /faster-whisper==/);
+  assert.match(installs[1], /onnxruntime==/);
+  assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).missing.includes('face-detector'), false);
+});
+
+test('a face detector file with the wrong sha256 is deleted and reported, and the rosto step fails', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data);
+  uvThatInstallsPackages(m.data);
+  const fixture = modelFixture(m.root, { wrongFaceSha: ['LICENSE'] });
+
+  const r = run(instalar, ['rosto', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
+
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out + r.err, /LICENSE.*corrompido.*apagado/);
+  assert.doesNotMatch(r.out + r.err, JARGON);
+  assert.equal(fs.existsSync(path.join(m.data, ...FACE_FOLDER, 'LICENSE')), false);
+  assert.equal(fs.existsSync(path.join(m.data, 'tmp')), false);
+  assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).missing.includes('face-detector'), true);
+});
+
+test('a face detector file cut halfway is continued by the next run', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data);
+  uvThatInstallsPackages(m.data);
+  const fixture = modelFixture(m.root);
+  const model = FACE_FILES[0];
+  const whole = fs.readFileSync(path.join(fixture.faceDetector.upstream, model));
+  fs.mkdirSync(path.join(m.data, ...FACE_PARTIAL_FOLDER), { recursive: true });
+  fs.writeFileSync(path.join(m.data, ...FACE_PARTIAL_FOLDER, model), whole.subarray(0, 5));
+
+  const r = run(instalar, ['rosto', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
+
+  assert.equal(r.code, 0, r.out + r.err);
+  assert.match(r.out, new RegExp(`continuando ${model.replaceAll('.', '\\.')} de onde parou`));
+  assert.deepEqual(fs.readFileSync(path.join(m.data, ...FACE_FOLDER, model)), whole);
+  assert.equal(fs.existsSync(path.join(m.data, 'partial')), false);
+});
+
+test('the rosto step says plainly when the runtime cannot be installed, and fetches no model file without it', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data, { faceRuntime: false });
+  uvThatInstallsPackages(m.data, { failOn: 'onnxruntime' });
+
+  const r = run(instalar, ['rosto', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: modelFixture(m.root).manifest });
+
+  assert.equal(r.code, 1);
+  assert.match(r.out, /Não consegui baixar o programa do detector de rosto/);
+  assert.doesNotMatch(r.out, JARGON);
+  assert.equal(fs.existsSync(path.join(m.data, ...FACE_FOLDER)), false);
+  assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).missing.includes('face-detector'), true);
+});
+
+test('the check lists face-detector in missing when the runtime or any file of the model is absent, and not when both are there', () => {
+  const m = freshMachine();
+  portableRuntimes(m.data);
+  preparedModel(m.data, modelFixture(m.root).upstream);
+  preparedListener(m.data);
+  const estudio = estudioFolder(tempRoot(), { remotion: true });
+  const check = () => json(run(verificar, ['--json', m.data, estudio], m.env)).missing;
+  assert.deepEqual(check(), ['face-detector'], 'no model folder at all');
+
+  const folder = preparedFaceDetector(m.data);
+  assert.deepEqual(check(), []);
+  for (const name of FACE_FILES) {
+    const file = path.join(folder, name);
+    fs.renameSync(file, `${file}.parked`);
+    assert.deepEqual(check(), ['face-detector'], `${name} absent`);
+    fs.renameSync(`${file}.parked`, file);
+  }
+
+  pythonThatTracksPackages(m.data, { fasterWhisper: true, vosk: true, faceRuntime: false });
+  assert.deepEqual(check(), ['face-detector'], 'the model is there but the runtime is not');
+  pythonThatTracksPackages(m.data, { fasterWhisper: true, vosk: true, faceRuntime: true });
+  assert.deepEqual(check(), []);
+});
+
+test('the tudo step installs the face detector after the second listener, Remotion beside them, and the check then finds nothing missing', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data, { vosk: true, faceRuntime: false });
+  uvThatInstallsPackages(m.data);
+  const fixture = modelFixture(m.root);
+  preparedModel(m.data, fixture.upstream);
+  preparedListener(m.data);
+  const estudio = estudioFolder(tempRoot(), { remotion: true });
+
+  const r = run(instalar, ['tudo', m.data, estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: fixture.manifest });
+
+  assert.equal(r.code, 0, r.out + r.err);
+  const order = ['Segundo ouvinte (Vosk), o programa', 'Detector de rosto, o programa: pronto.', 'Modelo do detector de rosto: pronto.'];
+  const positions = order.map((fragment) => r.out.indexOf(fragment));
+  assert.ok(positions.every((position) => position >= 0), `every line is there: ${positions}`);
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'in that order');
+  assert.ok(r.out.includes('Remotion: já estava pronto.'));
+  assert.equal(r.out.trimEnd().split('\n').at(-1), 'Computador preparado para editar vídeos.');
+  assert.deepEqual(json(run(verificar, ['--json', m.data, estudio], m.env)).missing, []);
 });
 
 const needsPython = spawnSync('/bin/sh', ['-c', 'command -v python3']).status === 0 ? {} : { skip: 'no Python 3 on this computer' };
@@ -1428,25 +1588,43 @@ const NPM_STUB = `
 const fs = require('node:fs');
 const path = require('node:path');
 const manifest = JSON.parse(fs.readFileSync('package.json', 'utf8').replace(/^\\uFEFF/, ''));
-fs.appendFileSync(process.env.NPM_STUB_LOG, JSON.stringify({ args: process.argv.slice(2), dependencies: manifest.dependencies }) + '\\n');
-for (const [name, version] of Object.entries(manifest.dependencies)) {
+const { dependencies, devDependencies } = manifest;
+const log = process.env.NPM_STUB_LOG;
+const earlierCalls = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\\n').length : 0;
+fs.appendFileSync(log, JSON.stringify({
+  args: process.argv.slice(2),
+  dependencies,
+  devDependencies,
+  at: Date.now(),
+  fetchRetries: process.env.npm_config_fetch_retries,
+  fetchTimeout: process.env.npm_config_fetch_timeout,
+}) + '\\n');
+if (earlierCalls < Number(process.env.NPM_STUB_FAILURES ?? 0)) {
+  process.stderr.write('npm error code ETIMEDOUT\\nnpm error errno ETIMEDOUT\\n');
+  process.exit(1);
+}
+for (const [name, version] of Object.entries({ ...devDependencies, ...dependencies })) {
   fs.mkdirSync(path.join('node_modules', name), { recursive: true });
   fs.writeFileSync(path.join('node_modules', name, 'package.json'), JSON.stringify({ name, version }));
 }
 `;
 
-function remotionInstaller() {
-  const m = freshMachine();
+const loggedNpmCalls = (log) => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
+
+function withNpmStandIn(m) {
   const nodeHome = path.join(m.data, 'runtime', 'node');
-  fs.mkdirSync(path.join(nodeHome, 'bin'), { recursive: true });
-  fs.symlinkSync(process.execPath, path.join(nodeHome, 'bin', 'node'));
+  const node = path.join(nodeHome, 'bin', 'node');
+  fs.mkdirSync(path.dirname(node), { recursive: true });
+  fs.rmSync(node, { force: true });
+  fs.symlinkSync(process.execPath, node);
   const npmCli = path.join(nodeHome, 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js');
   fs.mkdirSync(path.dirname(npmCli), { recursive: true });
   fs.writeFileSync(npmCli, NPM_STUB);
   const npmLog = path.join(m.root, 'npm-calls.jsonl');
-  const calls = () => (fs.existsSync(npmLog) ? fs.readFileSync(npmLog, 'utf8').trim().split('\n').map((line) => JSON.parse(line)) : []);
-  return { ...m, calls, env: { ...m.env, NPM_STUB_LOG: npmLog } };
+  return { ...m, calls: () => loggedNpmCalls(npmLog), env: { ...m.env, NPM_STUB_LOG: npmLog } };
 }
+
+const remotionInstaller = () => withNpmStandIn(freshMachine());
 
 function estudioWithManifest(root, manifestText, { remotion } = {}) {
   const dir = estudioFolder(root, { remotion });
@@ -1489,7 +1667,9 @@ const OLD_ESTUDIO_MANIFEST = `{
 }
 `;
 
-const withTemplatePin = (text) => text.replaceAll(`"${OLD_REMOTION}"`, `"${REMOTION_PIN}"`);
+const withTemplatePin = (text) => text
+  .replaceAll(`"${OLD_REMOTION}"`, `"${REMOTION_PIN}"`)
+  .replaceAll(`"typescript": "${OLD_TYPESCRIPT}"`, `"typescript": "${TYPESCRIPT_PIN}"`);
 
 test('the remotion step on an outdated Estúdio sets every Remotion dependency to the template pin, changes nothing else, then installs', () => {
   const m = remotionInstaller();
@@ -1497,7 +1677,7 @@ test('the remotion step on an outdated Estúdio sets every Remotion dependency t
   const before = filesOutsideNodeModules(estudio);
   const r = run(instalar, ['remotion', m.data, estudio], m.env);
   assert.equal(r.code, 0, `${r.out}${r.err}`);
-  assert.match(r.out, /versão antiga[\s\S]*agora são as do plugin[\s\S]*Remotion: pronto\./);
+  assert.match(r.out, /versões antigas[\s\S]*agora são as do plugin[\s\S]*TypeScript[\s\S]*agora é a do plugin[\s\S]*Remotion: pronto\./);
   assert.doesNotMatch(r.out + r.err, JARGON);
 
   const after = filesOutsideNodeModules(estudio);
@@ -1511,6 +1691,29 @@ test('the remotion step on an outdated Estúdio sets every Remotion dependency t
     [REMOTION_PIN, REMOTION_PIN, REMOTION_PIN],
     'the pins were rewritten before npm ran',
   );
+  assert.equal(call.devDependencies.typescript, TYPESCRIPT_PIN, 'the TypeScript pin was rewritten before npm ran');
+  assert.equal(json(run(verificar, ['--json', m.data, estudio], m.env)).remotion, 'ok');
+});
+
+test('the remotion step on an Estúdio whose Remotion is current and whose TypeScript is 5.9 aligns only the TypeScript pin, then installs', () => {
+  const m = remotionInstaller();
+  const original = withTemplatePin(OLD_ESTUDIO_MANIFEST).replace(`"typescript": "${TYPESCRIPT_PIN}"`, `"typescript": "${OLD_TYPESCRIPT}"`);
+  const estudio = estudioWithManifest(tempRoot(), original, { remotion: { remotion: REMOTION_PIN, '@remotion/cli': REMOTION_PIN, typescript: OLD_TYPESCRIPT } });
+  assert.equal(json(run(verificar, ['--json', m.data, estudio], m.env)).remotion, 'outdated');
+  const before = filesOutsideNodeModules(estudio);
+  const r = run(instalar, ['remotion', m.data, estudio], m.env);
+  assert.equal(r.code, 0, `${r.out}${r.err}`);
+  assert.match(r.out, /TypeScript[\s\S]*agora é a do plugin[\s\S]*Remotion: pronto\./);
+  assert.doesNotMatch(r.out, /versões do Remotion/);
+  assert.doesNotMatch(r.out + r.err, JARGON);
+
+  const after = filesOutsideNodeModules(estudio);
+  assert.equal(after['package.json'], withTemplatePin(OLD_ESTUDIO_MANIFEST));
+  assert.deepEqual({ ...after, 'package.json': null }, { ...before, 'package.json': null });
+  const [call, ...others] = m.calls();
+  assert.equal(others.length, 0);
+  assert.equal(call.args[0], 'install');
+  assert.equal(call.devDependencies.typescript, TYPESCRIPT_PIN);
   assert.equal(json(run(verificar, ['--json', m.data, estudio], m.env)).remotion, 'ok');
 });
 
@@ -1565,11 +1768,89 @@ test('the remotion step stops, plainly and without touching the file, when the E
   assert.deepEqual(m.calls(), []);
 });
 
+const NPM_DEFAULT_FETCH_RETRIES = 2;
+const NPM_DEFAULT_FETCH_TIMEOUT_MS = 300_000;
+const ATTEMPTS_AT_MOST = 3;
+const PAUSE_SHORTFALL_TOLERANCE_MS = 100;
+const REMOTION_DOWNLOAD_FAILED = 'Não consegui baixar o Remotion. Confira a internet e tente de novo: o que já estava pronto continua pronto.';
+
+function assertMorePatientThanNpmDefaults(calls) {
+  for (const call of calls) {
+    assert.ok(Number(call.fetchRetries) > NPM_DEFAULT_FETCH_RETRIES, `fetch retries ${call.fetchRetries}`);
+    assert.ok(Number(call.fetchTimeout) > NPM_DEFAULT_FETCH_TIMEOUT_MS, `fetch timeout ${call.fetchTimeout}`);
+  }
+}
+
+function assertPausedBetween(calls, pauseSeconds) {
+  assert.equal(calls.length, ATTEMPTS_AT_MOST);
+  for (let i = 1; i < calls.length; i += 1) {
+    const gap = calls[i].at - calls[i - 1].at;
+    assert.ok(gap >= pauseSeconds * 1000 - PAUSE_SHORTFALL_TOLERANCE_MS, `attempt ${i + 1} came ${gap} ms after the one before`);
+  }
+}
+
+function computerReadyExceptRemotion() {
+  const m = freshMachine();
+  portableRuntimes(m.data);
+  const fixture = modelFixture(m.root);
+  preparedModel(m.data, fixture.upstream);
+  preparedListener(m.data);
+  preparedFaceDetector(m.data);
+  return { ...withNpmStandIn(m), manifest: fixture.manifest };
+}
+
+function installRemotionWhileTheRegistryTimesOut(step, { timeouts, pauseSeconds = 0 }) {
+  const m = step === 'tudo' ? computerReadyExceptRemotion() : remotionInstaller();
+  const estudio = estudioWithManifest(tempRoot(), OLD_ESTUDIO_MANIFEST);
+  const environment = { ...m.env, NPM_STUB_FAILURES: String(timeouts), ESTUDIO_NPM_PAUSE_SECONDS: String(pauseSeconds) };
+  if (m.manifest) environment.ESTUDIO_MODEL_MANIFEST = m.manifest;
+  return { m, estudio, r: run(instalar, [step, m.data, estudio], environment) };
+}
+
+for (const step of ['remotion', 'tudo']) {
+  test(`the ${step} step installs Remotion on the second try when the registry times out on the first, and tells her it is trying again`, () => {
+    const { m, estudio, r } = installRemotionWhileTheRegistryTimesOut(step, { timeouts: 1 });
+    assert.equal(r.code, 0, `${r.out}${r.err}`);
+    assert.ok(r.out.includes('Remotion: pronto.'), r.out);
+    assert.match(r.out, /Remotion: a internet falhou; esperando um pouco para tentar de novo \(tentativa 2 de 3\)/);
+    assert.equal(r.out.includes(REMOTION_DOWNLOAD_FAILED), false);
+    assert.doesNotMatch(r.out + r.err.replace(/npm error [^\n]*\n/g, ''), JARGON);
+    if (step === 'tudo') assert.equal(r.out.trimEnd().split('\n').at(-1), 'Computador preparado para editar vídeos.');
+    assert.equal(m.calls().length, 2);
+    assert.equal(json(run(verificar, ['--json', m.data, estudio], m.env)).remotion, 'ok');
+  });
+
+  test(`the ${step} step runs every npm install with more patience for the registry than npm has by default`, () => {
+    const { m, r } = installRemotionWhileTheRegistryTimesOut(step, { timeouts: 1 });
+    assert.equal(r.code, 0, `${r.out}${r.err}`);
+    const calls = m.calls();
+    assert.equal(calls.length, 2);
+    assertMorePatientThanNpmDefaults(calls);
+  });
+
+  test(`the ${step} step gives up after ${ATTEMPTS_AT_MOST} npm installs when the registry keeps timing out, with the same failure message`, () => {
+    const { m, r } = installRemotionWhileTheRegistryTimesOut(step, { timeouts: 99 });
+    assert.equal(r.code, 1, `${r.out}${r.err}`);
+    assert.ok(r.out.includes(REMOTION_DOWNLOAD_FAILED), r.out);
+    assert.equal(r.out.includes('Remotion: pronto.'), false);
+    assert.equal(r.out.includes('Computador preparado'), false);
+    assert.equal(m.calls().length, ATTEMPTS_AT_MOST);
+  });
+}
+
+test('the remotion step waits between npm installs, as long as ESTUDIO_NPM_PAUSE_SECONDS says', () => {
+  const { m, r } = installRemotionWhileTheRegistryTimesOut('remotion', { timeouts: 99, pauseSeconds: 1 });
+  assert.equal(r.code, 1, `${r.out}${r.err}`);
+  assertPausedBetween(m.calls(), 1);
+});
+
 test('the Diretor names the outdated Remotion state and routes it to the remotion step, announced in one sentence before it runs', () => {
   const skill = fs.readFileSync(path.join(pluginRoot, 'skills', 'estudio', 'SKILL.md'), 'utf8').replaceAll('\r\n', '\n');
   const preparation = skill.slice(skill.indexOf('### Then, check the computer'), skill.indexOf('### Then, read the Estúdio'));
   assert.match(preparation, /`outdated`/);
   assert.match(preparation, /`outdated`[^\n]*`remotion` step|`remotion` step[^\n]*`outdated`/);
+  assert.match(preparation, /`outdated`[^\n]*TypeScript/, 'an Estúdio that differs only in TypeScript is told what is being updated');
+  assert.match(preparation, /Posso atualizar o Remotion e o TypeScript do seu Estúdio\?/);
   assert.match(preparation, /one (short )?sentence/i);
 });
 
@@ -1609,17 +1890,14 @@ test('a real install puts everything in the plugin data folder, the check then f
 
   const again = run(instalar, ['tudo', data, estudio], env);
   assert.equal(again.code, 0, again.out + again.err);
-  assert.equal((again.out.match(/já estava pronto/g) ?? []).length, 8);
+  assert.equal((again.out.match(/já estava pronto/g) ?? []).length, 10);
 });
 
 // The Windows twins (instalar.ps1, verificar.ps1), driven through WSL interop with a
 // PATH reduced to Windows itself, so a Node already on the machine is not reused.
-const hasWindows = spawnSync('powershell.exe', ['-NoProfile', '-Command', 'exit 0']).status === 0;
 const windowsNetwork = !network.skip && hasWindows ? {} : { skip: 'needs ESTUDIO_TESTE_REDE=1 and powershell.exe (WSL)' };
 
 const windowsPowerShell = (command, timeout = 300_000) => spawnSync('powershell.exe', ['-NoProfile', '-Command', command], { encoding: 'utf8', timeout });
-const wslPath = (windowsPath) => spawnSync('wslpath', ['-u', windowsPath], { encoding: 'utf8' }).stdout.trim();
-const winPath = (linuxPath) => spawnSync('wslpath', ['-w', linuxPath], { encoding: 'utf8' }).stdout.trim();
 
 test('on Windows a real install fills the plugin data folder, the check finds nothing missing, and a re-run is a no-op', windowsNetwork, () => {
   const ps = (command) => windowsPowerShell(command, 1_800_000);
@@ -1644,7 +1922,7 @@ test('on Windows a real install fills the plugin data folder, the check finds no
 
   const again = install();
   assert.equal(again.status, 0, again.stdout + again.stderr);
-  assert.equal((again.stdout.match(/já estava pronto/g) ?? []).length, 8);
+  assert.equal((again.stdout.match(/já estava pronto/g) ?? []).length, 10);
 });
 
 test('on Windows the modelo step fills the models folder from local fixtures, the check agrees, a wrong sha256 is deleted, a re-run downloads nothing and a file cut halfway is continued', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {
@@ -1783,9 +2061,9 @@ test('on Windows the vosk step fills the model folder, nested files included, fr
   const data = path.join(rootWsl, 'dados do plugin');
   const scripts = path.join(data, 'runtime', 'python', 'Scripts');
   fs.mkdirSync(scripts, { recursive: true });
-  const attribExe = windowsPowerShell('"$env:SystemRoot\\System32\\attrib.exe"').stdout.trim();
-  fs.copyFileSync(wslPath(attribExe), path.join(scripts, 'python.exe'));
-  const script = (name) => winPath(path.join(pluginRoot, 'scripts', name));
+  const mirror = pluginMirror(rootWsl);
+  windowsPythonStandIn(path.join(scripts, 'python.exe'), mirror);
+  const script = (name) => winPath(path.join(mirror, 'scripts', name));
   const withManifest = `$env:ESTUDIO_MODEL_MANIFEST = '${winPath(manifestPath)}';`;
   const install = () => windowsPowerShell(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('instalar.ps1')}' -Step vosk -DataDir '${winPath(data)}'; exit $LASTEXITCODE`);
   const check = () => JSON.parse(windowsPowerShell(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('verificar.ps1')}' -Json -DataDir '${winPath(data)}' -Estudio '${winPath(rootWsl)}'`).stdout).missing;
@@ -1828,6 +2106,77 @@ test('on Windows the vosk step fills the model folder, nested files included, fr
   assert.equal(fs.existsSync(path.join(data, 'partial')), false);
 });
 
+test('on Windows the rosto step fills the face detector folder from local fixtures, the check agrees, a wrong sha256 is deleted, a missing runtime fails plainly, a re-run downloads nothing and a file cut halfway is continued', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {
+  const winTemp = windowsPowerShell('[IO.Path]::GetTempPath()').stdout.trim();
+  const root = `${winTemp}estúdio rosto ${process.pid}`;
+  const rootWsl = wslPath(root);
+  fs.mkdirSync(rootWsl, { recursive: true });
+  tempRoots.push(rootWsl);
+  const winUrl = (linuxPath) => encodeURI(`file:///${winPath(linuxPath).replaceAll('\\', '/')}`);
+
+  const { upstream, files } = faceDetectorFixture(rootWsl, { wrongSha: ['LICENSE'], urlOf: winUrl });
+  const manifestPath = path.join(rootWsl, 'manifesto.json');
+  const writeManifest = () => fs.writeFileSync(manifestPath, JSON.stringify({ sources: [{ id: 'face-detector', files }, { id: 'speech-model', files: [] }] }));
+  writeManifest();
+  const data = path.join(rootWsl, 'dados do plugin');
+  const scripts = path.join(data, 'runtime', 'python', 'Scripts');
+  fs.mkdirSync(scripts, { recursive: true });
+  fs.mkdirSync(path.join(data, 'runtime', 'uv'), { recursive: true });
+  const attribExe = windowsPowerShell('"$env:SystemRoot\\System32\\attrib.exe"').stdout.trim();
+  fs.copyFileSync(wslPath(attribExe), path.join(data, 'runtime', 'uv', 'uv.exe'));
+  const mirror = pluginMirror(rootWsl);
+  const python = path.join(scripts, 'python.exe');
+  windowsPythonStandIn(python, mirror, [], { faceRuntime: false });
+  const script = (name) => winPath(path.join(mirror, 'scripts', name));
+  const withManifest = `$env:ESTUDIO_MODEL_MANIFEST = '${winPath(manifestPath)}';`;
+  const install = () => windowsPowerShell(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('instalar.ps1')}' -Step rosto -DataDir '${winPath(data)}'; exit $LASTEXITCODE`);
+  const check = () => JSON.parse(windowsPowerShell(`${withManifest} powershell -NoProfile -ExecutionPolicy Bypass -File '${script('verificar.ps1')}' -Json -DataDir '${winPath(data)}' -Estudio '${winPath(rootWsl)}'`).stdout).missing;
+  const folder = path.join(data, ...FACE_FOLDER);
+  const cutFile = path.join(folder, FACE_FILES[0]);
+
+  assert.ok(check().includes('face-detector'), 'neither the runtime nor the model is there yet');
+  const withoutRuntime = install();
+  assert.equal(withoutRuntime.status, 1, withoutRuntime.stdout + withoutRuntime.stderr);
+  assert.match(withoutRuntime.stdout, /Não consegui fazer o programa do detector de rosto funcionar/);
+  assert.equal(fs.existsSync(folder), false, 'no model file is fetched without the runtime');
+
+  windowsPythonStandIn(python, mirror, [], { faceRuntime: true });
+  assert.ok(check().includes('face-detector'), 'the runtime is there, the model is not');
+  const bad = install();
+  assert.equal(bad.status, 1, bad.stdout + bad.stderr);
+  assert.match(bad.stdout, /LICENSE.*corrompido.*apagado/);
+  assert.equal(fs.existsSync(path.join(folder, 'LICENSE')), false, 'the bad file is not kept');
+  assert.ok(check().includes('face-detector'));
+
+  files.find((file) => file.name === 'LICENSE').sha256 = sha256(faceDetectorContent('LICENSE'));
+  writeManifest();
+  const good = install();
+  assert.equal(good.status, 0, good.stdout + good.stderr);
+  assert.match(good.stdout, /Detector de rosto, o programa: já estava pronto\./);
+  assert.match(good.stdout, /Modelo do detector de rosto: pronto\./);
+  assert.deepEqual(listFiles(folder), [...FACE_FILES].sort());
+  assert.equal(check().includes('face-detector'), false);
+
+  const again = install();
+  assert.equal(again.status, 0, again.stdout + again.stderr);
+  assert.match(again.stdout, /Modelo do detector de rosto: já estava pronto/);
+  assert.doesNotMatch(again.stdout, /baixando/);
+
+  fs.rmSync(cutFile);
+  const upstreamBytes = fs.readFileSync(path.join(upstream, FACE_FILES[0]));
+  const marker = Buffer.alloc(8, 'R');
+  const resumed = Buffer.concat([marker, upstreamBytes.subarray(marker.length)]);
+  fs.mkdirSync(path.join(data, ...FACE_PARTIAL_FOLDER), { recursive: true });
+  fs.writeFileSync(path.join(data, ...FACE_PARTIAL_FOLDER, FACE_FILES[0]), marker);
+  files.find((file) => file.name === FACE_FILES[0]).sha256 = sha256(resumed);
+  writeManifest();
+  const continued = install();
+  assert.equal(continued.status, 0, continued.stdout + continued.stderr);
+  assert.match(continued.stdout, new RegExp(`continuando ${FACE_FILES[0].replaceAll('.', '\\.')} de onde parou`));
+  assert.deepEqual(fs.readFileSync(cutFile), resumed);
+  assert.equal(fs.existsSync(path.join(data, 'partial')), false);
+});
+
 test('on Windows without Git Bash the same hook command runs in PowerShell and reports what is missing', hasWindows ? {} : { skip: 'powershell.exe not available' }, () => {
   const winRoot = spawnSync('wslpath', ['-w', pluginRoot], { encoding: 'utf8' }).stdout.trim();
   const command = hookCommand(`$env:TEMP\\estúdio sem dados ${process.pid}`).replaceAll(pluginRoot, winRoot);
@@ -1862,6 +2211,7 @@ test('on Windows the check reports Remotion as ok, outdated or missing by the sa
     'remotion older': [{ remotion: OLD_REMOTION, '@remotion/cli': REMOTION_PIN }, 'outdated', true],
     'cli older': [{ remotion: REMOTION_PIN, '@remotion/cli': OLD_REMOTION }, 'outdated', true],
     'both newer': [{ remotion: '4.9.0', '@remotion/cli': '4.9.0' }, 'outdated', true],
+    'typescript older': [{ remotion: REMOTION_PIN, '@remotion/cli': REMOTION_PIN, typescript: OLD_TYPESCRIPT }, 'outdated', true],
     absent: [false, 'missing', true],
   };
   const estudios = Object.values(cases).map(([versions]) => estudioFolder(fs.mkdtempSync(path.join(root, 'caso ')), { remotion: versions }));
@@ -1875,16 +2225,23 @@ test('on Windows the check reports Remotion as ok, outdated or missing by the sa
   assert.equal(outs.at(-1).remotion, 'outdated', 'an installed package without a readable version');
 });
 
-test('on Windows the remotion step sets every Remotion dependency to the template pin and changes nothing else, then installs, and the check agrees', onlyWithWindows, (t) => {
+function windowsNpmStandIn(data) {
   const nodeExe = windowsPowerShell('(Get-Command node.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source').stdout.trim();
-  if (!nodeExe) return t.skip('no Node on the Windows PATH to stand in for the portable Node');
-  const root = windowsScratch('remotion instalar');
-  const data = path.join(root, 'dados do plugin');
+  if (!nodeExe) return false;
   const nodeBin = path.join(data, 'runtime', 'node', 'bin');
   const npmCli = path.join(nodeBin, 'node_modules', 'npm', 'bin', 'npm-cli.js');
   fs.mkdirSync(path.dirname(npmCli), { recursive: true });
-  fs.copyFileSync(wslPath(nodeExe), path.join(nodeBin, 'node.exe'));
+  const portableNode = path.join(nodeBin, 'node.exe');
+  fs.rmSync(portableNode, { force: true });
+  fs.copyFileSync(wslPath(nodeExe), portableNode);
   fs.writeFileSync(npmCli, NPM_STUB);
+  return true;
+}
+
+test('on Windows the remotion step sets every Remotion dependency to the template pin and changes nothing else, then installs, and the check agrees', onlyWithWindows, (t) => {
+  const root = windowsScratch('remotion instalar');
+  const data = path.join(root, 'dados do plugin');
+  if (!windowsNpmStandIn(data)) return t.skip('no Node on the Windows PATH to stand in for the portable Node');
   const estudio = estudioWithManifest(root, OLD_ESTUDIO_MANIFEST, { remotion: { remotion: OLD_REMOTION, '@remotion/cli': OLD_REMOTION } });
   const before = filesOutsideNodeModules(estudio);
   assert.equal(windowsRemotionChecks(data, [estudio])[0].remotion, 'outdated');
@@ -1892,14 +2249,80 @@ test('on Windows the remotion step sets every Remotion dependency to the templat
   const npmLog = path.join(root, 'npm-calls.jsonl');
   const r = windowsPowerShell(`$env:NPM_STUB_LOG = '${winPath(npmLog)}'; powershell -NoProfile -ExecutionPolicy Bypass -File '${windowsScript('instalar.ps1')}' -Step remotion -DataDir '${winPath(data)}' -Estudio '${winPath(estudio)}'; exit $LASTEXITCODE`);
   assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
-  assert.match(r.stdout, /agora são as do plugin[\s\S]*Remotion: pronto\./);
+  assert.match(r.stdout, /agora são as do plugin[\s\S]*TypeScript[\s\S]*agora é a do plugin[\s\S]*Remotion: pronto\./);
   const after = filesOutsideNodeModules(estudio);
   assert.equal(after['package.json'].replaceAll('\r\n', '\n'), withTemplatePin(OLD_ESTUDIO_MANIFEST));
   assert.deepEqual({ ...after, 'package.json': null }, { ...before, 'package.json': null });
-  const [call] = fs.readFileSync(npmLog, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  const [call] = loggedNpmCalls(npmLog);
   assert.equal(call.args[0], 'install');
   assert.equal(call.dependencies.remotion, REMOTION_PIN);
+  assert.equal(call.devDependencies.typescript, TYPESCRIPT_PIN);
   assert.equal(windowsRemotionChecks(data, [estudio])[0].remotion, 'ok');
+});
+
+function manifestOfTheStandInFiles(root) {
+  const manifest = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'vendor.json'), 'utf8'));
+  for (const source of manifest.sources) {
+    for (const file of source.files) Object.assign(file, { sha256: sha256(`bytes of ${file.name}\n`), url: `file:///no/such/folder/${file.name}` });
+  }
+  const file = path.join(root, 'manifesto-dos-arquivos-de-teste.json');
+  fs.writeFileSync(file, JSON.stringify(manifest));
+  return file;
+}
+
+function windowsComputerWhereEveryProgramAnswers() {
+  const computer = windowsComputer();
+  const uv = path.join(computer.data, 'runtime', 'uv', 'uv.exe');
+  fs.mkdirSync(path.dirname(uv), { recursive: true });
+  fs.copyFileSync(computer.programs.node, uv);
+  fs.rmSync(computer.programs.ytdlp, { force: true });
+  fs.copyFileSync(computer.programs.node, computer.programs.ytdlp);
+  return computer;
+}
+
+function installRemotionOnWindowsWhileTheRegistryTimesOut(step, { timeouts, pauseSeconds = 0 }) {
+  const computer = windowsComputerWhereEveryProgramAnswers();
+  if (!windowsNpmStandIn(computer.data)) return null;
+  const estudio = estudioWithManifest(fs.mkdtempSync(path.join(computer.root, 'novo estúdio ')), OLD_ESTUDIO_MANIFEST);
+  const npmLog = path.join(computer.root, 'npm-calls.jsonl');
+  const manifest = manifestOfTheStandInFiles(computer.root);
+  const environment = `$env:NPM_STUB_LOG = '${winPath(npmLog)}'; $env:NPM_STUB_FAILURES = '${timeouts}'; $env:ESTUDIO_NPM_PAUSE_SECONDS = '${pauseSeconds}'; $env:ESTUDIO_MODEL_MANIFEST = '${winPath(manifest)}';`;
+  const r = computer.install(step, estudio, environment);
+  return { computer, estudio, r, calls: loggedNpmCalls(npmLog) };
+}
+
+for (const step of ['remotion', 'tudo']) {
+  test(`on Windows the ${step} step installs Remotion on the second try when the registry times out on the first, with npm told to be more patient than its defaults`, onlyWithWindows, (t) => {
+    const installed = installRemotionOnWindowsWhileTheRegistryTimesOut(step, { timeouts: 1 });
+    if (!installed) return t.skip('no Node on the Windows PATH to stand in for the portable Node');
+    const { computer, estudio, r, calls } = installed;
+    assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+    assert.ok(r.stdout.includes('Remotion: pronto.'), r.stdout);
+    assert.match(r.stdout, /Remotion: a internet falhou; esperando um pouco para tentar de novo \(tentativa 2 de 3\)/);
+    assert.equal(r.stdout.includes(REMOTION_DOWNLOAD_FAILED), false);
+    if (step === 'tudo') assert.equal(r.stdout.trimEnd().split(/\r?\n/).at(-1), 'Computador preparado para editar vídeos.');
+    assert.equal(calls.length, 2);
+    assertMorePatientThanNpmDefaults(calls);
+    assert.equal(computer.check(estudio).remotion, 'ok');
+  });
+
+  test(`on Windows the ${step} step gives up after ${ATTEMPTS_AT_MOST} npm installs when the registry keeps timing out, with the same failure message`, onlyWithWindows, (t) => {
+    const installed = installRemotionOnWindowsWhileTheRegistryTimesOut(step, { timeouts: 99 });
+    if (!installed) return t.skip('no Node on the Windows PATH to stand in for the portable Node');
+    const { r, calls } = installed;
+    assert.equal(r.status, 1, `${r.stdout}${r.stderr}`);
+    assert.ok(r.stdout.includes(REMOTION_DOWNLOAD_FAILED), r.stdout);
+    assert.equal(r.stdout.includes('Remotion: pronto.'), false);
+    assert.equal(r.stdout.includes('Computador preparado'), false);
+    assert.equal(calls.length, ATTEMPTS_AT_MOST);
+  });
+}
+
+test('on Windows the remotion step waits between npm installs, as long as ESTUDIO_NPM_PAUSE_SECONDS says', onlyWithWindows, (t) => {
+  const installed = installRemotionOnWindowsWhileTheRegistryTimesOut('remotion', { timeouts: 99, pauseSeconds: 1 });
+  if (!installed) return t.skip('no Node on the Windows PATH to stand in for the portable Node');
+  assert.equal(installed.r.status, 1, `${installed.r.stdout}${installed.r.stderr}`);
+  assertPausedBetween(installed.calls, 1);
 });
 
 const windowsPowerShellAsync = (command, timeout = 300_000) => spawnCollected('powershell.exe', ['-NoProfile', '-Command', command], { timeout });

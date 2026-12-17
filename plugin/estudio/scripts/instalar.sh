@@ -33,8 +33,8 @@ case "$(uname -s)" in
 esac
 
 case "$STEP" in
-  node | ffmpeg | python | ytdlp | modelo | vosk | voz | remotion | tudo) ;;
-  *) echo "uso: instalar.sh <node|ffmpeg|python|ytdlp|modelo|vosk|voz|remotion|tudo> \"<pasta de dados>\" [\"<pasta do Estúdio>\"]" >&2; exit 2 ;;
+  node | ffmpeg | python | ytdlp | modelo | vosk | rosto | voz | remotion | tudo) ;;
+  *) echo "uso: instalar.sh <node|ffmpeg|python|ytdlp|modelo|vosk|rosto|voz|remotion|tudo> \"<pasta de dados>\" [\"<pasta do Estúdio>\"]" >&2; exit 2 ;;
 esac
 if [ -z "$DATA_DIR" ]; then echo "uso: falta a pasta de dados do plugin" >&2; exit 2; fi
 # Absolute, so the paths still resolve after the Remotion step changes folder.
@@ -56,6 +56,7 @@ PHONEMIZER_VERSION=3.6.0
 ESPEAKNG_LOADER_VERSION=0.2.4
 KOKORO_RUNTIME_MB=60
 KOKORO_FILES_MB=326
+FACE_RUNTIME_MB=40
 PIPER_VERSION=1.8.0
 PIPER_ENGINE_MB=50
 PIPER_VOICE_MB=65
@@ -67,6 +68,7 @@ FFMPEG_BRANCH=9.1
 
 if [ "$SYSTEM" = Darwin ]; then ONNXRUNTIME_REQUIREMENT="onnxruntime==$ONNXRUNTIME_MAC_VERSION"; else ONNXRUNTIME_REQUIREMENT="onnxruntime==$ONNXRUNTIME_VERSION"; fi
 KOKORO_REQUIREMENTS="$ONNXRUNTIME_REQUIREMENT numpy phonemizer==$PHONEMIZER_VERSION espeakng-loader==$ESPEAKNG_LOADER_VERSION"
+FACE_RUNTIME_REQUIREMENTS="$ONNXRUNTIME_REQUIREMENT numpy"
 
 case "$(uname -m)" in
   arm64 | aarch64) ARM=1 ;;
@@ -77,10 +79,18 @@ TMP="$DATA_DIR/tmp"
 # A download runs in the background (so progress can be printed) and a background job ignores
 # Ctrl-C: stop it with the script, or it would keep writing into a file the next run continues.
 CURL_PID=
-stop_download() { if [ -n "$CURL_PID" ]; then kill "$CURL_PID" 2>/dev/null; fi; }
-trap 'stop_download; rm -rf "$TMP"' EXIT
+LANE_PIDS=
+stop_downloads() {
+  if [ -n "$CURL_PID" ]; then kill "$CURL_PID" 2>/dev/null; fi
+  if [ -n "$LANE_PIDS" ]; then kill $LANE_PIDS 2>/dev/null; fi
+}
+trap 'stop_downloads; rm -rf "$TMP"; forget_computer_check' EXIT
 trap 'exit 1' INT TERM HUP
 PROGRESS_SECONDS=${ESTUDIO_PROGRESS_SECONDS:-15}
+NPM_ATTEMPTS=3
+NPM_PAUSE_SECONDS=${ESTUDIO_NPM_PAUSE_SECONDS:-20}
+NPM_FETCH_RETRIES=6
+NPM_FETCH_TIMEOUT_MS=600000
 
 fail() {
   echo "Não consegui $1. Confira a internet e tente de novo: o que já estava pronto continua pronto."
@@ -89,7 +99,12 @@ fail() {
 
 download() { # download <url> <file>
   command -v curl >/dev/null 2>&1 || return 1
-  curl -fL --retry 3 --retry-all-errors --silent --show-error -o "$2" "$1"
+  curl -fL --retry 3 --retry-all-errors --silent --show-error -o "$2" "$1" &
+  CURL_PID=$!
+  wait "$CURL_PID"
+  status=$?
+  CURL_PID=
+  return "$status"
 }
 
 new_tmp() {
@@ -241,7 +256,8 @@ megabytes_of() {
 
 forget_partial() {
   rm -rf "$1"
-  [ -n "$(ls -A "${1%/*}" 2>/dev/null)" ] || rm -rf "${1%/*}"
+  rmdir "${1%/*}" 2>/dev/null
+  return 0
 }
 
 pending_files() {
@@ -261,7 +277,7 @@ install_files() {
   if [ -z "$pending" ]; then echo "$label: já estava pronto."; return; fi
   echo "$intro"
   total=$(printf '%s\n' "$pending" | sed -n '$=')
-  mkdir -p "$dir" "$partial_dir" || fail "preparar $of_what"
+  mkdir -p "$dir" "$partial_dir" || mkdir -p "$dir" "$partial_dir" || fail "preparar $of_what"
   n=0
   while read -r name sha url; do
     [ -n "$name" ] || continue # the here-document ends with an empty line
@@ -295,7 +311,7 @@ install_model() {
     "Modelo de fala (o que entende as suas falas, baixado uma só vez): baixando cerca de 1,6 GB, pode levar alguns minutos…" "do modelo de fala"
 }
 
-install_vosk() {
+install_vosk_runtime() {
   [ -n "$(find_python)" ] || install_python
   if [ -n "$(find_vosk)" ]; then echo "Segundo ouvinte (Vosk), o programa: já estava pronto."
   else
@@ -304,8 +320,37 @@ install_vosk() {
     [ -n "$(find_vosk)" ] || fail "fazer o programa do segundo ouvinte funcionar"
     echo "Segundo ouvinte (Vosk), o programa: pronto."
   fi
+}
+
+install_vosk_model() {
   install_files "$(vosk_files "$MODEL_MANIFEST")" "$VOSK_MODEL_DIR" "$VOSK_PARTIAL_DIR" "Modelo do segundo ouvinte" \
     "Modelo do segundo ouvinte (em português, baixado uma só vez): baixando cerca de 32 MB…" "do modelo do segundo ouvinte"
+}
+
+install_vosk() {
+  install_vosk_runtime
+  install_vosk_model
+}
+
+install_face_runtime() {
+  [ -n "$(find_python)" ] || install_python
+  if [ -n "$(find_face_runtime)" ]; then echo "Detector de rosto, o programa: já estava pronto."
+  else
+    echo "Detector de rosto (mede onde fica o seu rosto em cada imagem), o programa: baixando cerca de $FACE_RUNTIME_MB MB…"
+    install_into_private_python $FACE_RUNTIME_REQUIREMENTS || fail "baixar o programa do detector de rosto"
+    [ -n "$(find_face_runtime)" ] || fail "fazer o programa do detector de rosto funcionar"
+    echo "Detector de rosto, o programa: pronto."
+  fi
+}
+
+install_face_model() {
+  install_files "$(face_detector_files "$MODEL_MANIFEST")" "$FACE_DETECTOR_DIR" "$FACE_DETECTOR_PARTIAL_DIR" "Modelo do detector de rosto" \
+    "Modelo do detector de rosto (baixado uma só vez): baixando menos de 1 MB…" "do modelo do detector de rosto"
+}
+
+install_face_detector() {
+  install_face_runtime
+  install_face_model
 }
 
 announce_voice_download() {
@@ -363,13 +408,36 @@ install_voice() {
   if [ "$SYSTEM" = Darwin ]; then install_piper; else remove_retired_piper; fi
 }
 
+npm_install_once() {
+  (
+    cd "$ESTUDIO" || exit 1
+    export PATH="$NODE_DIR:$PATH"
+    export npm_config_cache="$DATA_DIR/cache/npm"
+    export npm_config_update_notifier=false npm_config_fund=false npm_config_audit=false
+    export npm_config_fetch_retries="$NPM_FETCH_RETRIES" npm_config_fetch_timeout="$NPM_FETCH_TIMEOUT_MS"
+    if [ -f "$NPM_CLI" ]; then "$NODE" "$NPM_CLI" install --loglevel=error >/dev/null
+    else npm install --loglevel=error >/dev/null
+    fi
+  )
+}
+
+npm_install_with_retries() {
+  npm_attempt=1
+  until npm_install_once; do
+    [ "$npm_attempt" -lt "$NPM_ATTEMPTS" ] || return 1
+    npm_attempt=$((npm_attempt + 1))
+    echo "Remotion: a internet falhou; esperando um pouco para tentar de novo (tentativa $npm_attempt de $NPM_ATTEMPTS)…"
+    sleep "$NPM_PAUSE_SECONDS"
+  done
+}
+
 install_remotion() {
-  case "$(remotion_state "$ESTUDIO")" in
+  case "$(pinned_packages_state "$ESTUDIO")" in
     ok) echo "Remotion: já estava pronto."; return ;;
     not-an-estudio)
       if [ "$STEP" = tudo ]; then echo "Remotion: fica para quando esta pasta virar o seu Estúdio."; return; fi
       echo "Remotion: esta pasta ainda não é um Estúdio." >&2; exit 2 ;;
-    outdated) echo "Remotion: este Estúdio usa uma versão antiga, sem as correções para vídeos longos. Atualizando só o Remotion; seus vídeos e arquivos continuam como estão." ;;
+    outdated) echo "Remotion: este Estúdio usa versões antigas dos programas de edição (o Remotion ou o TypeScript, que confere o código das animações). Atualizando só essas versões; seus vídeos e arquivos continuam como estão." ;;
   esac
   NODE=$(find_node)
   [ -n "$NODE" ] || fail "preparar o Remotion, porque o Node ainda não está pronto"
@@ -377,29 +445,53 @@ install_remotion() {
   echo "Remotion (o editor de animações), dentro da pasta do Estúdio: baixando cerca de 250 MB…"
   NODE_DIR=$(dirname "$NODE")
   NPM_CLI="$NODE_DIR/../lib/node_modules/npm/bin/npm-cli.js"
-  (
-    cd "$ESTUDIO" || exit 1
-    export PATH="$NODE_DIR:$PATH"
-    export npm_config_cache="$DATA_DIR/cache/npm"
-    export npm_config_update_notifier=false npm_config_fund=false npm_config_audit=false
-    if [ -f "$NPM_CLI" ]; then "$NODE" "$NPM_CLI" install --loglevel=error >/dev/null
-    else npm install --loglevel=error >/dev/null
-    fi
-  ) || fail "baixar o Remotion"
-  [ "$(remotion_state "$ESTUDIO")" = ok ] || fail "fazer o Remotion funcionar"
+  npm_install_with_retries || fail "baixar o Remotion"
+  [ "$(pinned_packages_state "$ESTUDIO")" = ok ] || fail "fazer o Remotion funcionar"
   echo "Remotion: pronto."
+}
+
+lane_model() {
+  install_model
+}
+
+lane_python() {
+  install_python
+  install_speech_gpu
+  install_ytdlp
+  install_vosk_runtime
+  install_face_runtime
+  install_face_model
+}
+
+lane_tools() {
+  install_node
+  install_ffmpeg
+  install_vosk_model
+  install_remotion
+}
+
+start_lane() {
+  (
+    LANE_PIDS= CURL_PID=
+    TMP="$TMP/$1"
+    trap stop_downloads EXIT
+    trap 'exit 1' INT TERM HUP
+    "lane_$1"
+  ) &
+  LANE_PIDS="$LANE_PIDS $!"
+}
+
+install_everything() {
+  for lane in model python tools; do start_lane "$lane"; done
+  failed=
+  for pid in $LANE_PIDS; do wait "$pid" || failed=1; done
+  LANE_PIDS=
+  [ -z "$failed" ] || exit 1
 }
 
 case "$STEP" in
   tudo)
-    install_node
-    install_ffmpeg
-    install_python
-    install_speech_gpu
-    install_ytdlp
-    install_model
-    install_vosk
-    install_remotion
+    install_everything
     echo "Computador preparado para editar vídeos."
     ;;
   node) install_node ;;
@@ -408,6 +500,7 @@ case "$STEP" in
   ytdlp) install_ytdlp ;;
   modelo) install_model ;;
   vosk) install_vosk ;;
+  rosto) install_face_detector ;;
   voz) install_voice ;;
   remotion) install_remotion ;;
 esac

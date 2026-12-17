@@ -1,0 +1,490 @@
+{
+  "kind": "gravado",
+  "turns": 9,
+  "wallMs": 1591000,
+  "turnOverheadMs": 35050,
+  "commandKinds": [
+    {
+      "kind": "Remotion render and still",
+      "calls": 5,
+      "totalMs": 148247
+    },
+    {
+      "kind": "other commands",
+      "calls": 83,
+      "totalMs": 137555
+    },
+    {
+      "kind": "qc and prova",
+      "calls": 2,
+      "totalMs": 21150
+    },
+    {
+      "kind": "typecheck (tsc)",
+      "calls": 4,
+      "totalMs": 10827
+    },
+    {
+      "kind": "studio commands",
+      "calls": 38,
+      "totalMs": 10119
+    },
+    {
+      "kind": "speech transcription",
+      "calls": 1,
+      "totalMs": 8192
+    }
+  ],
+  "personas": [
+    {
+      "agentType": "estudio:assistente-de-edicao",
+      "description": "Ingest the Titanic Vídeo",
+      "rounds": 1,
+      "wallMs": 102437,
+      "modelMs": 83849,
+      "commandMs": 18588,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 50,
+        "bash": 8,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 42
+      },
+      "modelTurns": 11
+    },
+    {
+      "agentType": "estudio:roteirista-estrategista",
+      "description": "Draft the Titanic Plano",
+      "rounds": 1,
+      "wallMs": 83640,
+      "modelMs": 83008,
+      "commandMs": 632,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 8,
+        "bash": 6,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 2
+      },
+      "modelTurns": 8
+    },
+    {
+      "agentType": "estudio:guardiao-da-marca",
+      "description": "Brand review of the Plano",
+      "rounds": 1,
+      "wallMs": 21771,
+      "modelMs": 21664,
+      "commandMs": 107,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 5,
+        "bash": 2,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 3
+      },
+      "modelTurns": 3
+    },
+    {
+      "agentType": "estudio:revisor-de-plataforma",
+      "description": "Platform review of the Plano",
+      "rounds": 1,
+      "wallMs": 20152,
+      "modelMs": 20152,
+      "commandMs": 0,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 3,
+        "bash": 0,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 3
+      },
+      "modelTurns": 2
+    },
+    {
+      "agentType": "estudio:diretor-de-arte",
+      "description": "Render the Quadros de estilo",
+      "rounds": 2,
+      "wallMs": 269276,
+      "modelMs": 195483,
+      "commandMs": 73793,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 36,
+        "bash": 24,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 12
+      },
+      "modelTurns": 32
+    },
+    {
+      "agentType": "estudio:guardiao-da-marca",
+      "description": "Brand review of the Quadros",
+      "rounds": 1,
+      "wallMs": 141822,
+      "modelMs": 121747,
+      "commandMs": 20075,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 19,
+        "bash": 9,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 10
+      },
+      "modelTurns": 13
+    },
+    {
+      "agentType": "estudio:revisor-de-plataforma",
+      "description": "Platform review of the Quadros",
+      "rounds": 1,
+      "wallMs": 29445,
+      "modelMs": 28953,
+      "commandMs": 492,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 7,
+        "bash": 2,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 5
+      },
+      "modelTurns": 4
+    },
+    {
+      "agentType": "estudio:revisor-de-plataforma",
+      "description": "Platform re-review of Quadros",
+      "rounds": 1,
+      "wallMs": 29317,
+      "modelMs": 29095,
+      "commandMs": 222,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 6,
+        "bash": 2,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 4
+      },
+      "modelTurns": 4
+    },
+    {
+      "agentType": "estudio:guardiao-da-marca",
+      "description": "Brand re-review of Quadros",
+      "rounds": 1,
+      "wallMs": 136220,
+      "modelMs": 116804,
+      "commandMs": 19416,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 11,
+        "bash": 8,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 3
+      },
+      "modelTurns": 9
+    },
+    {
+      "agentType": "estudio:motion-designer",
+      "description": "Build version v01",
+      "rounds": 1,
+      "wallMs": 299948,
+      "modelMs": 181821,
+      "commandMs": 118127,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 25,
+        "bash": 15,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 10
+      },
+      "modelTurns": 18
+    },
+    {
+      "agentType": "estudio:qc-tecnico",
+      "description": "QC and Prova of v01",
+      "rounds": 1,
+      "wallMs": 40053,
+      "modelMs": 18859,
+      "commandMs": 21194,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 8,
+        "bash": 3,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 5
+      },
+      "modelTurns": 5
+    },
+    {
+      "agentType": "estudio:guardiao-da-marca",
+      "description": "Brand review of v01",
+      "rounds": 2,
+      "wallMs": 141448,
+      "modelMs": 123919,
+      "commandMs": 17529,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 24,
+        "bash": 12,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 12
+      },
+      "modelTurns": 16
+    },
+    {
+      "agentType": "estudio:revisor-de-plataforma",
+      "description": "Platform review of v01",
+      "rounds": 2,
+      "wallMs": 36559,
+      "modelMs": 29054,
+      "commandMs": 7505,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 9,
+        "bash": 4,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 5
+      },
+      "modelTurns": 7
+    },
+    {
+      "agentType": "estudio:finalizador",
+      "description": "Render the Entrega",
+      "rounds": 1,
+      "wallMs": 9749,
+      "modelMs": 8404,
+      "commandMs": 1345,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 3,
+        "bash": 3,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 0
+      },
+      "modelTurns": 3
+    },
+    {
+      "agentType": "estudio:social-media",
+      "description": "Write the Texto do post",
+      "rounds": 1,
+      "wallMs": 12797,
+      "modelMs": 12493,
+      "commandMs": 304,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 3,
+        "bash": 2,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 1
+      },
+      "modelTurns": 3
+    },
+    {
+      "agentType": "estudio:revisor-de-plataforma",
+      "description": "Judge the Texto do post",
+      "rounds": 1,
+      "wallMs": 14264,
+      "modelMs": 14100,
+      "commandMs": 164,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 9,
+        "bash": 1,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 8
+      },
+      "modelTurns": 2
+    }
+  ],
+  "phases": [
+    {
+      "phase": "Setup",
+      "wallMs": 134987,
+      "modelMs": 109817,
+      "commandMs": 25170,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 15,
+        "bash": 9,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 6
+      },
+      "modelTurns": 15
+    },
+    {
+      "phase": "Ingest e briefing",
+      "wallMs": 140644,
+      "modelMs": 121474,
+      "commandMs": 19170,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 61,
+        "bash": 13,
+        "mcp": 0,
+        "web": 0,
+        "agent": 1,
+        "other": 47
+      },
+      "modelTurns": 20
+    },
+    {
+      "phase": "Plano",
+      "wallMs": 119169,
+      "modelMs": 118339,
+      "commandMs": 830,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 16,
+        "bash": 8,
+        "mcp": 0,
+        "web": 0,
+        "agent": 3,
+        "other": 5
+      },
+      "modelTurns": 13
+    },
+    {
+      "phase": "Quadros",
+      "wallMs": 628443,
+      "modelMs": 512578,
+      "commandMs": 115865,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 106,
+        "bash": 54,
+        "mcp": 0,
+        "web": 0,
+        "agent": 6,
+        "other": 46
+      },
+      "modelTurns": 86
+    },
+    {
+      "phase": "v01 build",
+      "wallMs": 312520,
+      "modelMs": 194206,
+      "commandMs": 118314,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 27,
+        "bash": 16,
+        "mcp": 0,
+        "web": 0,
+        "agent": 1,
+        "other": 10
+      },
+      "modelTurns": 21
+    },
+    {
+      "phase": "Críticos",
+      "wallMs": 154523,
+      "modelMs": 115702,
+      "commandMs": 38821,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 45,
+        "bash": 20,
+        "mcp": 0,
+        "web": 0,
+        "agent": 3,
+        "other": 22
+      },
+      "modelTurns": 32
+    },
+    {
+      "phase": "Revisão",
+      "wallMs": 17311,
+      "modelMs": 16989,
+      "commandMs": 322,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 2,
+        "bash": 1,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 1
+      },
+      "modelTurns": 3
+    },
+    {
+      "phase": "Entrega",
+      "wallMs": 71034,
+      "modelMs": 68238,
+      "commandMs": 2796,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 22,
+        "bash": 10,
+        "mcp": 0,
+        "web": 0,
+        "agent": 3,
+        "other": 9
+      },
+      "modelTurns": 18
+    },
+    {
+      "phase": "Arquivo",
+      "wallMs": 12369,
+      "modelMs": 11731,
+      "commandMs": 638,
+      "webMs": 0,
+      "toolCalls": {
+        "total": 2,
+        "bash": 2,
+        "mcp": 0,
+        "web": 0,
+        "agent": 0,
+        "other": 0
+      },
+      "modelTurns": 3
+    }
+  ],
+  "total": {
+    "phase": "Total",
+    "wallMs": 1591000,
+    "modelMs": 1269074,
+    "commandMs": 321926,
+    "webMs": 0,
+    "toolCalls": {
+      "total": 296,
+      "bash": 133,
+      "mcp": 0,
+      "web": 0,
+      "agent": 17,
+      "other": 146
+    },
+    "modelTurns": 211
+  }
+}

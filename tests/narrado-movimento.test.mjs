@@ -1,14 +1,16 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile, spawnSync } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cleanup } from './support/narrado.mjs';
+import { drawStill } from './support/comandos.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
 import {
-  ffmpeg, needsRender, pixelsNear, remotionCli, solidImage, tools,
+  ffmpeg, needsRender, pixelsNear, solidImage, tools,
 } from './support/tools.mjs';
+
+export const resourceClasses = ['render'];
 
 after(cleanup);
 
@@ -19,6 +21,7 @@ const GREEN = '#20A060';
 const RED = '#C02020';
 const KIT = { cores: { fundo: FUNDO, primaria: '#F5E6C8', destaque: DESTAQUE } };
 const BORDER = 60;
+const TITLE_PIXELS_IN_THE_LEFT_BAND = 955;
 
 // A shot's own picture: green, with a red band around it that a camera moving in crops away.
 function framedImage(file) {
@@ -47,12 +50,14 @@ async function still(label, seconds, {
 }) {
   const { dir } = estudio();
   const out = path.join(dir, 'saida', `${label}.png`);
-  await promisify(execFile)(process.execPath, [
-    remotionCli, 'still', 'src/index.ts', composicao, out, '--log=error', `--frame=${Math.round(seconds * FRAME_RATE)}`,
-    `--props=${JSON.stringify({
+  await drawStill(dir, {
+    composicao,
+    quadro: Math.round(seconds * FRAME_RATE),
+    destino: out,
+    props: {
       projeto: PROJETO, video: VIDEO, formato: null, duracao, cenas, legenda, enquadramento,
-    })}`,
-  ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+    },
+  });
   return out;
 }
 
@@ -88,10 +93,9 @@ test('a Kit transition that names a dissolve anywhere, as "corte seco e fusão l
   const { dir, video } = videoComRender({ kit: { ...KIT, movimento: { transicao: 'corte seco e fusão lenta', entradaMs: 1000 } } });
   solidImage(path.join(video, 'ativos', 'verde.png'), GREEN);
   const out = path.join(dir, 'saida', 'fusao-no-meio.png');
-  await promisify(execFile)(process.execPath, [
-    remotionCli, 'still', 'src/index.ts', 'NarradoLongo', out, '--log=error', `--frame=${2.5 * FRAME_RATE}`,
-    `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null, legenda: [] })}`,
-  ], { cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  await drawStill(dir, {
+    composicao: 'NarradoLongo', quadro: 2.5 * FRAME_RATE, destino: out, props: { projeto: PROJETO, video: VIDEO, formato: null, legenda: [] },
+  });
   const corner = { x: 0, y: 0, width: 200, height: 100 };
   assert.equal(pixelsNear(out, FUNDO, { region: corner }), 0, 'the card is not fading in over the photo');
 });
@@ -204,7 +208,8 @@ test('a Vídeo can set plain cards with their source in the true foot, under the
   const background = { x: 0, y: 0, width: 300, height: 1080 };
   const glow = await still('cartao-brilho', 1, { cenas: [card(0, 60, texto)], legenda });
   const liso = await still('cartao-liso', 4, { cenas: [card(0, 60, texto)], legenda, enquadramento: { cartoes: { fundo: 'liso', fonte: 'rodape' } } });
-  assert.equal(pixelsNear(liso, FUNDO, { region: background, tolerance: 4 }), 300 * 1080, 'the plain card still glows');
+  const notBackground = background.width * background.height - pixelsNear(liso, FUNDO, { region: background, tolerance: 4 });
+  assert.ok(notBackground <= TITLE_PIXELS_IN_THE_LEFT_BAND, `the plain card still glows: ${notBackground} pixels of the left band are not the background`);
   assert.ok(pixelsNear(glow, FUNDO, { region: background, tolerance: 4 }) < 300 * 1080 * 0.5, 'the default card lost its glow');
   const foot = { x: 0, y: 900, width: 1920, height: 120 };
   assert.ok(pixelsNear(liso, '#F5E6C8', { region: foot, tolerance: 70 }) > 1500, 'no source line in the card\'s foot, under the captions');

@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,13 +5,16 @@ import { transcriptProblem } from './ingest.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { measure } from './qc.mjs';
 import { readJson } from './valores.mjs';
+import {
+  EXIT_NOT_PREPARED, TRANSCRIPTION_TIMEOUT_MS, runTool, runToolAsync, tail,
+} from './programa.mjs';
+import { VOSK_STEP } from './scheduler.mjs';
 
 const SCRIPTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TRANSCRIBER = path.join(SCRIPTS, 'transcrever.py');
 const INDEPENDENT_TRANSCRIBER = path.join(SCRIPTS, 'transcrever-vosk.py');
 const SAMPLER = path.join(SCRIPTS, 'frames', 'amostrar.py');
 
-const EXIT_MODEL_NOT_PREPARED = 3;
 const DEFAULT_LANGUAGE = 'pt';
 const SCENE_THRESHOLD = 0.3;
 const SAME_SHOT_SECONDS = 1.5;
@@ -22,7 +24,6 @@ const OVERVIEW_FRAMES = 30;
 const FRAME_WIDTH = 384;
 const BUFFER_BYTES = 256 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT_MS = 30 * 60 * 1000;
-const TRANSCRIPTION_TIMEOUT_MS = 90 * 60 * 1000;
 
 export const VIDEO_STEM = 'video';
 export const TRANSCRIPTION_FOLDER = 'transcricao';
@@ -30,7 +31,6 @@ export const FRAMES_FOLDER = 'quadros';
 export const WORDS_FILE = 'palavras.json';
 export const TRANSCRIPT_FILE = 'transcript.md';
 
-const tail = (text, length = 600) => String(text ?? '').trim().slice(-length);
 const lastLine = (text) => String(text ?? '').trim().split('\n').at(-1) ?? '';
 const deviceOf = (stdout) => {
   try {
@@ -58,7 +58,7 @@ export function download({ ytdlp, ffmpeg, link, folder }) {
     '--print', '%(title)s',
     '--', link,
   ];
-  const r = spawnSync(ytdlp, args, { encoding: 'utf8', timeout: DOWNLOAD_TIMEOUT_MS, maxBuffer: BUFFER_BYTES });
+  const r = runTool(ytdlp, args, { encoding: 'utf8', timeout: DOWNLOAD_TIMEOUT_MS, maxBuffer: BUFFER_BYTES });
   if (r.error || r.status !== 0) return { message: tail(r.error?.message ?? r.stderr) };
   const name = downloadedVideo(folder);
   if (!name) return { message: 'nothing was downloaded: the video may be live or longer than 3 hours' };
@@ -72,27 +72,42 @@ export function heardWordsIn(folder) {
   return { words, problem: transcriptProblem(words) };
 }
 
-function transcribeFilesWith(transcriber, { python, files, modelos, idioma }) {
+const TRANSCRIPTION_OPTIONS = { encoding: 'utf8', timeout: TRANSCRIPTION_TIMEOUT_MS, maxBuffer: BUFFER_BYTES };
+
+function transcriberArguments(transcriber, { files, modelos, idioma }) {
   const [first, ...others] = files;
-  const args = [
+  return [
     transcriber, first.video, first.folder, '--modelos', modelos, '--idioma', idioma,
     ...others.flatMap(({ video, folder }) => ['--outro-video', video, folder]),
   ];
-  const r = spawnSync(python, args, { encoding: 'utf8', timeout: TRANSCRIPTION_TIMEOUT_MS, maxBuffer: BUFFER_BYTES });
-  if (r.status === EXIT_MODEL_NOT_PREPARED) return { reason: 'speech-model-missing', message: tail(r.stderr) };
-  if (r.error || r.status !== 0) return { reason: 'transcription-failed', message: tail(r.error?.message ?? r.stderr) };
+}
+
+function transcriptionOf(run, files) {
+  if (run.status === EXIT_NOT_PREPARED) return { reason: 'speech-model-missing', message: tail(run.stderr) };
+  if (run.error || run.status !== 0) return { reason: 'transcription-failed', message: tail(run.error?.message ?? run.stderr) };
   const heard = [];
   for (const { video, folder } of files) {
     const { words, problem } = heardWordsIn(folder);
     if (problem) return { reason: 'transcription-failed', message: `${WORDS_FILE} of ${path.basename(video)} ${problem}` };
     heard.push(words);
   }
-  return { heard, ...deviceOf(r.stdout) };
+  return { heard, ...deviceOf(run.stdout) };
 }
 
+function transcribeFilesWith(transcriber, options) {
+  return transcriptionOf(runTool(options.python, transcriberArguments(transcriber, options), TRANSCRIPTION_OPTIONS), options.files);
+}
+
+const ofOneFile = ({ heard, ...rest }) => (heard ? { words: heard[0], ...rest } : rest);
+
 function transcribeWith(transcriber, { video, folder, ...options }) {
-  const { heard, ...rest } = transcribeFilesWith(transcriber, { ...options, files: [{ video, folder }] });
-  return heard ? { words: heard[0], ...rest } : rest;
+  return ofOneFile(transcribeFilesWith(transcriber, { ...options, files: [{ video, folder }] }));
+}
+
+async function transcribeScheduledWith(transcriber, step, { scheduler, video, folder, ...options }) {
+  const files = [{ video, folder }];
+  const run = await scheduler.run(step, () => runToolAsync(options.python, transcriberArguments(transcriber, { ...options, files }), TRANSCRIPTION_OPTIONS));
+  return ofOneFile(transcriptionOf(run, files));
 }
 
 export const transcribe = (options) => transcribeWith(TRANSCRIBER, options);
@@ -101,8 +116,12 @@ export const transcribeEach = (options) => transcribeFilesWith(TRANSCRIBER, opti
 
 export const transcribeIndependently = (options) => transcribeWith(INDEPENDENT_TRANSCRIBER, options);
 
+export const transcribeScheduled = (options) => transcribeScheduledWith(TRANSCRIBER, options.scheduler.speechStep, options);
+
+export const transcribeIndependentlyScheduled = (options) => transcribeScheduledWith(INDEPENDENT_TRANSCRIBER, VOSK_STEP, options);
+
 export function sampleFrames({ python, ffmpeg, ffprobe, video, folder }) {
-  const r = spawnSync(python, [
+  const r = runTool(python, [
     SAMPLER, video, folder, '--modo', 'visao-geral', '--ffmpeg', ffmpeg, '--ffprobe', ffprobe,
     '--max-frames', String(OVERVIEW_FRAMES), '--resolution', String(FRAME_WIDTH),
   ], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
@@ -117,7 +136,7 @@ export function sampleFrames({ python, ffmpeg, ffprobe, video, folder }) {
 }
 
 export function shotCuts(ffmpeg, video) {
-  const r = spawnSync(ffmpeg, [
+  const r = runTool(ffmpeg, [
     '-hide_banner', '-nostats', '-i', video,
     '-vf', `select='gt(scene,${SCENE_THRESHOLD})',showinfo`, '-an', '-f', 'null', '-',
   ], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });

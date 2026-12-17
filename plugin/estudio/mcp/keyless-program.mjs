@@ -9,18 +9,22 @@ export const couldNotNarrate = (label) => new Refusal('unexpected', `${label} co
 
 export const outputWithoutKeys = (program, args, { environment, timeoutMs }) => outputOf(program, args, { env: withoutKeys(environment), timeoutMs });
 
+export const tookTooLong = (label) => new Refusal('unexpected', `${label} took too long and was stopped. Try again, with a shorter text.`);
+
+export const spawnKeylessProgram = (program, args, { environment, extraEnvironment = {} }) => spawn(program, args, {
+  env: { ...withoutKeys(environment), ...extraEnvironment },
+  stdio: ['pipe', 'pipe', 'ignore'],
+});
+
 export function runKeylessProgram(program, args, input, {
-  label, environment, extraEnvironment = {}, timeoutMs, refusalOfExit = () => couldNotNarrate(label),
+  label, environment, extraEnvironment = {}, timeoutMs,
 }) {
   return new Promise((resolve, reject) => {
-    const child = spawn(program, args, {
-      env: { ...withoutKeys(environment), ...extraEnvironment },
-      stdio: ['pipe', 'pipe', 'ignore'],
-    });
+    const child = spawnKeylessProgram(program, args, { environment, extraEnvironment });
     const parts = [];
     const timer = setTimeout(() => {
       child.kill('SIGKILL');
-      reject(new Refusal('unexpected', `${label} took too long and was stopped. Try again, with a shorter text.`));
+      reject(tookTooLong(label));
     }, timeoutMs);
     child.stdout.on('data', (part) => parts.push(part));
     child.stdin.on('error', () => {});
@@ -31,7 +35,7 @@ export function runKeylessProgram(program, args, input, {
     child.once('close', (code) => {
       clearTimeout(timer);
       if (code === 0) resolve(Buffer.concat(parts));
-      else reject(refusalOfExit(code));
+      else reject(couldNotNarrate(label));
     });
     child.stdin.end(input);
   });

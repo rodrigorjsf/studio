@@ -159,8 +159,12 @@ The spoken word, with its exact start time, that makes an insert appear. Nothing
 _Avoid_: cue, keyword, trigger point
 
 **Zona do rosto**:
-The area of the frame where the face moves across the whole Vídeo, measured from real frames; nothing may cover it.
+The area of the frame where the face moves across the whole Vídeo, measured from real frames by a face detector and reviewed by the Assistente de edição; nothing may cover it.
 _Avoid_: face box, safe area (for the face)
+
+**Folha de contato**:
+The one image that shows every frame of the Zona do rosto's measurement with the detector's box, the union of all boxes and a mark on the frames to review; the Assistente de edição reads it instead of the frames.
+_Avoid_: montage, storyboard
 
 **Área livre**:
 The region of a vertical frame not covered by the platform's interface, where all text must sit.
@@ -233,7 +237,7 @@ The live page on the Criadora's own computer that shows each persona as a charac
 _Avoid_: dashboard, escritório, pixel-agents
 
 **Preparação**:
-The one-time download, after the Criadora agrees, of everything editing needs on her computer, including the speech model; afterwards, editing never reaches the network for tools or models.
+The one-time download, after the Criadora agrees, of everything editing needs on her computer, including the speech model, started in the background so the Perfil and the Projeto go on while it runs; afterwards, editing never reaches the network for tools or models.
 _Avoid_: setup, install (for the whole step), onboarding
 
 ## Relationships

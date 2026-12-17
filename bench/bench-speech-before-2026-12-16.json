@@ -1,0 +1,196 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-12-16T08:05:01.646Z",
+  "commit": {
+    "sha": "550042dea60d3375a7df6e551c7d38e001137424",
+    "dirty": true
+  },
+  "mode": "gpu",
+  "machine": {
+    "os": "linux",
+    "arch": "x64",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "wsl": true,
+    "node": "v26.13.1",
+    "cpu": {
+      "model": "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz",
+      "logical": 12,
+      "physical": 6
+    },
+    "ramMb": 7943,
+    "gpu": {
+      "name": "NVIDIA GeForce RTX 3060",
+      "vramMb": 12288,
+      "driver": "621.01"
+    }
+  },
+  "measurement": {
+    "wallMs": "monotonic clock from the start of the step to the exit of its last process",
+    "cpuMs": "user plus system time of every process the step started and waited for, read from the shell builtin times",
+    "peakRamMb": "highest sum of the resident set sizes of the step's process tree, sampled every 150 ms",
+    "peakVramMb": "highest NVIDIA memory.used above its value before the step, sampled every 400 ms; null without a card or on a CPU-only run"
+  },
+  "fixtures": {
+    "speech": "voice",
+    "masterSeconds": 60,
+    "narradoSeconds": null,
+    "masterSha256": "41a8847c5ac854f404dba81abe395e3d3a87c34d311984753d27c1768d6a1771",
+    "narradoSpeechSha256": "fb1f2d32a310c1e3aaf49f2de9b09d646b44f404480470b0164d53156e341fb4"
+  },
+  "steps": [
+    {
+      "id": "transcricao-placa",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 4867,
+        "cpuMs": 6330,
+        "peakRamMb": 1938,
+        "peakVramMb": 2200
+      },
+      "wallSpread": 0.075,
+      "runs": [
+        {
+          "wallMs": 5128,
+          "cpuMs": 6600,
+          "peakRamMb": 1938,
+          "peakVramMb": 2264
+        },
+        {
+          "wallMs": 4867,
+          "cpuMs": 6330,
+          "peakRamMb": 1953,
+          "peakVramMb": 2200
+        },
+        {
+          "wallMs": 4764,
+          "cpuMs": 6200,
+          "peakRamMb": 1888,
+          "peakVramMb": 2200
+        }
+      ],
+      "detail": {
+        "device": "cuda",
+        "words": 145,
+        "durationSeconds": 60.011
+      }
+    },
+    {
+      "id": "transcricao-placa-longa",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 16885,
+        "cpuMs": 18970,
+        "peakRamMb": 1916,
+        "peakVramMb": 2360
+      },
+      "wallSpread": 0.058,
+      "runs": [
+        {
+          "wallMs": 16801,
+          "cpuMs": 18940,
+          "peakRamMb": 1916,
+          "peakVramMb": 2360
+        },
+        {
+          "wallMs": 17776,
+          "cpuMs": 19770,
+          "peakRamMb": 1925,
+          "peakVramMb": 2296
+        },
+        {
+          "wallMs": 16885,
+          "cpuMs": 18970,
+          "peakRamMb": 1895,
+          "peakVramMb": 2360
+        }
+      ],
+      "detail": {
+        "device": "cuda",
+        "words": 600,
+        "durationSeconds": 223.9
+      }
+    },
+    {
+      "id": "prova-gravado",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 6963,
+        "cpuMs": 49920,
+        "peakRamMb": 2291,
+        "peakVramMb": 2264
+      },
+      "wallSpread": 0.027,
+      "runs": [
+        {
+          "wallMs": 6963,
+          "cpuMs": 50010,
+          "peakRamMb": 2290,
+          "peakVramMb": 2264
+        },
+        {
+          "wallMs": 7010,
+          "cpuMs": 49920,
+          "peakRamMb": 2316,
+          "peakVramMb": 2200
+        },
+        {
+          "wallMs": 6821,
+          "cpuMs": 49020,
+          "peakRamMb": 2291,
+          "peakVramMb": 2264
+        }
+      ],
+      "detail": {
+        "verdict": "aprovado",
+        "inconclusive": 0
+      }
+    },
+    {
+      "id": "prova-narrado",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0.01,
+      "measures": {
+        "wallMs": 4352,
+        "cpuMs": 20220,
+        "peakRamMb": 2195,
+        "peakVramMb": 2201
+      },
+      "wallSpread": 0.053,
+      "runs": [
+        {
+          "wallMs": 4570,
+          "cpuMs": 20190,
+          "peakRamMb": 2148,
+          "peakVramMb": 2201
+        },
+        {
+          "wallMs": 4339,
+          "cpuMs": 20220,
+          "peakRamMb": 2200,
+          "peakVramMb": 2201
+        },
+        {
+          "wallMs": 4352,
+          "cpuMs": 20400,
+          "peakRamMb": 2195,
+          "peakVramMb": 2201
+        }
+      ],
+      "detail": {
+        "verdict": "aprovado",
+        "inconclusive": 0
+      }
+    }
+  ]
+}

@@ -25,14 +25,16 @@
 param(
   [string]$Step,
   [string]$DataDir,
-  [string]$Estudio = (Get-Location).Path
+  [string]$Estudio = (Get-Location).Path,
+  [string]$Lane = ''
 )
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $ProgressPreference = 'SilentlyContinue' # the progress bar slows downloads tenfold
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-if ($Step -notin @('node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'vosk', 'voz', 'remotion', 'tudo') -or -not $DataDir) {
-  [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|ytdlp|modelo|vosk|voz|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
+$Lanes = @('model', 'python', 'tools')
+if ($Step -notin @('node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'vosk', 'rosto', 'voz', 'remotion', 'tudo') -or -not $DataDir -or ($Lane -and ($Step -ne 'tudo' -or $Lane -notin $Lanes))) {
+  [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|ytdlp|modelo|vosk|rosto|voz|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
   exit 2
 }
 . (Join-Path $PSScriptRoot 'lib\ferramentas.ps1')
@@ -51,6 +53,8 @@ $EspeakngLoaderVersion = '0.2.4'
 $KokoroRuntimeMegabytes = 60
 $KokoroFilesMegabytes = 326
 $KokoroRequirements = @("onnxruntime==$OnnxruntimeVersion", 'numpy', "phonemizer==$PhonemizerVersion", "espeakng-loader==$EspeakngLoaderVersion")
+$FaceRuntimeMegabytes = 40
+$FaceRuntimeRequirements = @("onnxruntime==$OnnxruntimeVersion", 'numpy')
 $VoskVersion = '0.3.44'
 $CublasVersion = '12.9.2.10'
 $CudnnVersion = '9.28.1.4'
@@ -58,8 +62,12 @@ $NvrtcVersion = '12.9.86'
 $FfmpegBranch = '9.1'
 $Arm = $env:PROCESSOR_ARCHITECTURE -eq 'ARM64'
 
-$Tmp = Join-Path $DataDir 'tmp'
+$Tmp = if ($Lane) { Join-Path $DataDir "tmp\$Lane" } else { Join-Path $DataDir 'tmp' }
 $ProgressSeconds = if ($env:ESTUDIO_PROGRESS_SECONDS) { [int]$env:ESTUDIO_PROGRESS_SECONDS } else { 15 }
+$NpmAttempts = 3
+$NpmPauseSeconds = if ($env:ESTUDIO_NPM_PAUSE_SECONDS) { [int]$env:ESTUDIO_NPM_PAUSE_SECONDS } else { 20 }
+$NpmFetchRetries = '6'
+$NpmFetchTimeoutMs = '600000'
 
 function Fail([string]$What) {
   "Não consegui $What. Confira a internet e tente de novo: o que já estava pronto continua pronto."
@@ -253,10 +261,7 @@ function FetchReleaseFile([string]$Url, [string]$Partial, [bool]$Again = $false)
 
 function ForgetPartial([string]$PartialDir) {
   Remove-Item -LiteralPath $PartialDir -Recurse -Force -ErrorAction SilentlyContinue
-  $partialRoot = Split-Path -Parent $PartialDir
-  if (-not (Get-ChildItem -LiteralPath $partialRoot -Force -ErrorAction SilentlyContinue)) {
-    Remove-Item -LiteralPath $partialRoot -Recurse -Force -ErrorAction SilentlyContinue
-  }
+  try { [IO.Directory]::Delete((Split-Path -Parent $PartialDir)) } catch { $null = $_ }
 }
 
 function FetchWithRetries([string]$Url, [string]$Partial) {
@@ -281,10 +286,13 @@ function InstallFiles($Files, [string]$Dir, [string]$PartialDir, [string]$Label,
   $pending = PendingFiles $Files $Dir
   if ($pending.Count -eq 0) { "${Label}: já estava pronto."; return }
   $Intro
-  try {
-    New-Item -ItemType Directory -Path $Dir -Force | Out-Null
-    New-Item -ItemType Directory -Path $PartialDir -Force | Out-Null
-  } catch { Fail "preparar $OfWhat" }
+  foreach ($attempt in 1..2) {
+    try {
+      New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+      New-Item -ItemType Directory -Path $PartialDir -Force | Out-Null
+      break
+    } catch { if ($attempt -eq 2) { Fail "preparar $OfWhat" } }
+  }
   $n = 0
   foreach ($file in $pending) {
     $n++
@@ -320,7 +328,7 @@ function InstallModel {
   InstallFiles (ModelFiles) $ModelDir $ModelPartialDir 'Modelo de fala' 'Modelo de fala (o que entende as suas falas, baixado uma só vez): baixando cerca de 1,6 GB, pode levar alguns minutos…' 'do modelo de fala'
 }
 
-function InstallVosk {
+function InstallVoskRuntime {
   if (-not (FindPython)) { InstallPython }
   if (FindVosk) { 'Segundo ouvinte (Vosk), o programa: já estava pronto.' }
   else {
@@ -330,7 +338,36 @@ function InstallVosk {
     if (-not (FindVosk)) { Fail 'fazer o programa do segundo ouvinte funcionar' }
     'Segundo ouvinte (Vosk), o programa: pronto.'
   }
+}
+
+function InstallVoskModel {
   InstallFiles (VoskFiles) $VoskModelDir $VoskPartialDir 'Modelo do segundo ouvinte' 'Modelo do segundo ouvinte (em português, baixado uma só vez): baixando cerca de 32 MB…' 'do modelo do segundo ouvinte'
+}
+
+function InstallVosk {
+  InstallVoskRuntime
+  InstallVoskModel
+}
+
+function InstallFaceRuntime {
+  if (-not (FindPython)) { InstallPython }
+  if (FindFaceRuntime) { 'Detector de rosto, o programa: já estava pronto.' }
+  else {
+    "Detector de rosto (mede onde fica o seu rosto em cada imagem), o programa: baixando cerca de $FaceRuntimeMegabytes MB…"
+    InstallIntoPrivatePython $FaceRuntimeRequirements
+    if ($LASTEXITCODE -ne 0) { Fail 'baixar o programa do detector de rosto' }
+    if (-not (FindFaceRuntime)) { Fail 'fazer o programa do detector de rosto funcionar' }
+    'Detector de rosto, o programa: pronto.'
+  }
+}
+
+function InstallFaceModel {
+  InstallFiles (FaceDetectorFiles) $FaceDetectorDir $FaceDetectorPartialDir 'Modelo do detector de rosto' 'Modelo do detector de rosto (baixado uma só vez): baixando menos de 1 MB…' 'do modelo do detector de rosto'
+}
+
+function InstallFaceDetector {
+  InstallFaceRuntime
+  InstallFaceModel
 }
 
 function AnnounceVoiceDownload {
@@ -374,14 +411,23 @@ function InstallVoice {
   RemoveRetiredPiper
 }
 
+function NpmInstall([string]$Node, [string]$NpmCli) {
+  Push-Location -LiteralPath $Estudio
+  try {
+    if (Test-Path -LiteralPath $NpmCli) { & $Node $NpmCli install --loglevel=error 2>&1 | Out-Null }
+    else { & npm install --loglevel=error 2>&1 | Out-Null }
+    $LASTEXITCODE -eq 0
+  } catch { $false } finally { Pop-Location }
+}
+
 function InstallRemotion {
-  switch (RemotionState $Estudio) {
+  switch (PinnedPackagesState $Estudio) {
     'ok' { 'Remotion: já estava pronto.'; return }
     'not-an-estudio' {
       if ($Step -eq 'tudo') { 'Remotion: fica para quando esta pasta virar o seu Estúdio.'; return }
       [Console]::Error.WriteLine('Remotion: esta pasta ainda não é um Estúdio.'); exit 2
     }
-    'outdated' { 'Remotion: este Estúdio usa uma versão antiga, sem as correções para vídeos longos. Atualizando só o Remotion; seus vídeos e arquivos continuam como estão.' }
+    'outdated' { 'Remotion: este Estúdio usa versões antigas dos programas de edição (o Remotion ou o TypeScript, que confere o código das animações). Atualizando só essas versões; seus vídeos e arquivos continuam como estão.' }
   }
   $node = FindNode
   if (-not $node) { Fail 'preparar o Remotion, porque o Node ainda não está pronto' }
@@ -395,37 +441,94 @@ function InstallRemotion {
   $env:npm_config_update_notifier = 'false'
   $env:npm_config_fund = 'false'
   $env:npm_config_audit = 'false'
-  Push-Location -LiteralPath $Estudio
-  try {
-    if (Test-Path -LiteralPath $npmCli) { & $node $npmCli install --loglevel=error 2>&1 | Out-Null }
-    else { & npm install --loglevel=error 2>&1 | Out-Null }
-    $ok = $LASTEXITCODE -eq 0
-  } catch { $ok = $false } finally { Pop-Location }
+  $env:npm_config_fetch_retries = $NpmFetchRetries
+  $env:npm_config_fetch_timeout = $NpmFetchTimeoutMs
+  $ok = $false
+  foreach ($attempt in 1..$NpmAttempts) {
+    if ($attempt -gt 1) {
+      "Remotion: a internet falhou; esperando um pouco para tentar de novo (tentativa $attempt de $NpmAttempts)…"
+      Start-Sleep -Seconds $NpmPauseSeconds
+    }
+    $ok = NpmInstall $node $npmCli
+    if ($ok) { break }
+  }
   if (-not $ok) { Fail 'baixar o Remotion' }
-  if ((RemotionState $Estudio) -ne 'ok') { Fail 'fazer o Remotion funcionar' }
+  if ((PinnedPackagesState $Estudio) -ne 'ok') { Fail 'fazer o Remotion funcionar' }
   'Remotion: pronto.'
 }
 
-switch ($Step) {
-  'node' { InstallNode }
-  'ffmpeg' { InstallFfmpeg }
-  'python' { InstallPython; InstallSpeechGpu }
-  'ytdlp' { InstallYtdlp }
-  'modelo' { InstallModel }
-  'vosk' { InstallVosk }
-  'voz' { InstallVoice }
-  'remotion' { InstallRemotion }
-  'tudo' {
-    InstallNode
-    InstallFfmpeg
-    InstallPython
-    InstallSpeechGpu
-    InstallYtdlp
-    InstallModel
-    InstallVosk
-    InstallRemotion
-    'Computador preparado para editar vídeos.'
+function RunLane([string]$Name) {
+  switch ($Name) {
+    'model' { InstallModel }
+    'python' {
+      InstallPython
+      InstallSpeechGpu
+      InstallYtdlp
+      InstallVoskRuntime
+      InstallFaceRuntime
+      InstallFaceModel
+    }
+    'tools' {
+      InstallNode
+      InstallFfmpeg
+      InstallVoskModel
+      InstallRemotion
+    }
   }
 }
+
+function StartLane([string]$Name) {
+  $absolute = { param($Path) $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Path) }
+  Start-Job -ArgumentList (Get-Process -Id $PID).Path, $PSCommandPath, $Name, (& $absolute $DataDir), (& $absolute $Estudio) -ScriptBlock {
+    param($Program, $Script, $LaneName, $Data, $EstudioFolder)
+    [Console]::OutputEncoding = [Text.Encoding]::UTF8
+    & $Program -NoProfile -ExecutionPolicy Bypass -File $Script -Step tudo -Lane $LaneName -DataDir $Data -Estudio $EstudioFolder 2>&1 | ForEach-Object { "$_" }
+    [pscustomobject]@{ ExitCode = $LASTEXITCODE }
+  }
+}
+
+function InstallEverything {
+  $jobs = @($Lanes | ForEach-Object { StartLane $_ })
+  $exitCodes = @{}
+  try {
+    do {
+      $running = @($jobs | Where-Object { $_.State -eq 'Running' }).Count -gt 0
+      foreach ($job in $jobs) {
+        foreach ($item in @(Receive-Job -Job $job -ErrorAction SilentlyContinue)) {
+          if ($item -is [string]) { [Console]::Out.WriteLine($item) }
+          elseif ($null -ne $item.ExitCode) { $exitCodes[$job.Id] = $item.ExitCode }
+        }
+      }
+      if ($running) { Start-Sleep -Milliseconds 200 }
+    } while ($running)
+  } finally { $jobs | Remove-Job -Force -ErrorAction SilentlyContinue }
+  $answered = @($jobs | Where-Object { $exitCodes.ContainsKey($_.Id) }).Count
+  if ($answered -lt $jobs.Count) { Fail 'preparar o computador' }
+  if (@($jobs | Where-Object { $exitCodes[$_.Id] -ne 0 }).Count -gt 0) {
+    Remove-Item -LiteralPath $Tmp -Recurse -Force -ErrorAction SilentlyContinue
+    exit 1
+  }
+}
+
+try {
+  switch ($Step) {
+    'node' { InstallNode }
+    'ffmpeg' { InstallFfmpeg }
+    'python' { InstallPython; InstallSpeechGpu }
+    'ytdlp' { InstallYtdlp }
+    'modelo' { InstallModel }
+    'vosk' { InstallVosk }
+    'rosto' { InstallFaceDetector }
+    'voz' { InstallVoice }
+    'remotion' { InstallRemotion }
+    'tudo' {
+      if ($Lane) { RunLane $Lane }
+      else {
+        InstallEverything
+        'Computador preparado para editar vídeos.'
+      }
+    }
+  }
+} finally { ForgetComputerCheck }
 Remove-Item -LiteralPath $Tmp -Recurse -Force -ErrorAction SilentlyContinue
 exit 0

@@ -6,7 +6,7 @@ import { transcriptProblem } from './ingest.mjs';
 import { PALAVRAS, TRANSCRICAO_DA_PROVA } from './layout.mjs';
 import { inconclusive } from './pacote.mjs';
 import { WORDING as QC_WORDING } from './qc.mjs';
-import { speechLanguageOf, transcribe } from './referencia.mjs';
+import { speechLanguageOf, transcribeScheduled } from './referencia.mjs';
 import { readJson } from './valores.mjs';
 
 const WORDING = {
@@ -41,16 +41,16 @@ function heardBySecond(reference, secondWords) {
     .map(({ reference: said }) => said.source));
 }
 
-function splitBySecond(runs, reference, hearSecond) {
+async function splitBySecond(runs, reference, hearSecond) {
   if (runs.length === 0 || !hearSecond) return { skipped: runs, confirmed: [] };
-  const second = hearSecond();
+  const second = await hearSecond();
   const heard = second.words ? heardBySecond(reference, second.words) : null;
   if (!heard) return { skipped: runs, confirmed: [] };
   const saidEnough = (run) => run.filter(({ source }) => heard.has(source)).length >= SECOND_HEARD_SHARE * run.length;
   return { skipped: runs.filter((run) => !saidEnough(run)), confirmed: runs.filter(saidEnough) };
 }
 
-function compare(referenceWords, heardWords, wording, hearSecond) {
+async function compare(referenceWords, heardWords, wording, hearSecond) {
   const reference = tokensOf(referenceWords);
   const heard = tokensOf(heardWords);
   if (reference.length === 0) return inconclusive('speech', `${wording.reference} has no words to compare with`);
@@ -59,7 +59,7 @@ function compare(referenceWords, heardWords, wording, hearSecond) {
   const {
     errors, substituted, added, runs, scatteredRate,
   } = speechErrors(ops, wordCount(reference));
-  const { skipped, confirmed } = splitBySecond(runs, reference, hearSecond);
+  const { skipped, confirmed } = await splitBySecond(runs, reference, hearSecond);
   const omitidas = skipped.map(skippedRun);
   const problems = [
     ...omitidas.map(({ texto, palavras, inicio }) => `skips "${texto}" (${palavras} words, from ${inicio} s of ${wording.clock})`),
@@ -79,16 +79,25 @@ function compare(referenceWords, heardWords, wording, hearSecond) {
   };
 }
 
-export function speechEntry({
-  python, modelos, tipo, dir, renderFile, pacoteFolder, hearSecond = null,
+export async function listenToRender({
+  scheduler, python, modelos, tipo, dir, renderFile, pacoteFolder,
 }) {
   const wording = WORDING[tipo] ?? WORDING.gravado;
-  if (!python) return inconclusive('speech', 'needs the computer\'s Python with the speech model, which the computer check did not find');
+  if (!python) return { unfit: inconclusive('speech', 'needs the computer\'s Python with the speech model, which the computer check did not find') };
   const referenceWords = readJson(path.join(dir, PALAVRAS));
-  if (referenceWords === undefined || transcriptProblem(referenceWords)) return inconclusive('speech', wording.unusable);
+  if (referenceWords === undefined || transcriptProblem(referenceWords)) return { unfit: inconclusive('speech', wording.unusable) };
   const folder = path.join(dir, ...pacoteFolder.split('/'), TRANSCRICAO_DA_PROVA);
-  const heard = transcribe({ python, video: renderFile, folder, modelos, idioma: speechLanguageOf(dir) });
+  const heard = await transcribeScheduled({
+    scheduler, python, video: renderFile, folder, modelos, idioma: speechLanguageOf(dir),
+  });
+  return { referenceWords, heard };
+}
+
+export async function speechEntry({ listening, tipo, hearSecond = null }) {
+  const { unfit, referenceWords, heard } = await listening;
+  if (unfit) return unfit;
   if (heard.reason) return inconclusive('speech', `the speech model could not transcribe the render (${heard.reason}): ${heard.message}`);
-  const entry = compare(referenceWords, heard.words, { ...wording, clock: (QC_WORDING[tipo] ?? QC_WORDING.gravado).source }, hearSecond);
+  const wording = WORDING[tipo] ?? WORDING.gravado;
+  const entry = await compare(referenceWords, heard.words, { ...wording, clock: (QC_WORDING[tipo] ?? QC_WORDING.gravado).source }, hearSecond);
   return heard.dispositivo ? { ...entry, dispositivo: heard.dispositivo } : entry;
 }

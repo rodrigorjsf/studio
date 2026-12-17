@@ -1,6 +1,6 @@
 import { post as callProvider } from './provider-call.mjs';
 import { INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
-import { KOKORO_CHUNK_LIMIT, KOKORO_LABEL, KOKORO_PAUSE_SECONDS, synthesizeKokoro } from './kokoro-voice.mjs';
+import { KOKORO_CHUNK_LIMIT, KOKORO_LABEL, KOKORO_PAUSE_SECONDS, openKokoro } from './kokoro-voice.mjs';
 import { PIPER_LABEL, synthesizePiper } from './piper-voice.mjs';
 import { writeNumbersInWords } from '../scripts/lib/numeros-por-extenso.mjs';
 import { Refusal } from './refusal.mjs';
@@ -115,7 +115,7 @@ export const VOICES = {
     limit: KOKORO_CHUNK_LIMIT,
     pauseSeconds: KOKORO_PAUSE_SECONDS,
     prepareText: writeNumbersInWords,
-    synthesize: synthesizeKokoro,
+    open: openKokoro,
   },
   ...(MAC_KEEPS_PIPER ? {
     piper: {

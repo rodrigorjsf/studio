@@ -7,12 +7,13 @@ import {
 } from '../../mcp/wav.mjs';
 import { kitOfVideo } from './kit.mjs';
 import {
-  NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_REGISTRO, PALAVRAS,
+  NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_PENDENTES, NARRACAO_REGISTRO, PALAVRAS,
 } from './layout.mjs';
 import {
   alignmentOf, assemblyProblem, narracaoStage, openedOnFirstWord, videoPath,
 } from './narracao-estagio.mjs';
 import { roundMs } from './medidas.mjs';
+import { pendingPlanText } from './narracao-pendentes.mjs';
 import { closeReopening, fittedNarration, reopenedStretches } from './narracao-reabertura.mjs';
 import { nowOf, readJson } from './valores.mjs';
 import { registrarVideo } from './video.mjs';
@@ -62,6 +63,13 @@ function stretchMap(dir, trechos, clips, sampleRate, pauses) {
   });
 }
 
+function pendingStretches(dir, { locked, reaberta, trechos }) {
+  if (!locked) return trechos.filter(({ arquivo }) => !fs.existsSync(videoPath(dir, arquivo)));
+  return reaberta ? reopenedStretches(dir, reaberta, trechos).filter(({ narradoDeNovo }) => !narradoDeNovo) : null;
+}
+
+const writePendingPlan = (dir, stretches) => fs.writeFileSync(videoPath(dir, NARRACAO_PENDENTES), pendingPlanText(stretches));
+
 const isIntact = (dir, locked) => fs.existsSync(videoPath(dir, NARRACAO_AUDIO)) && sha256Of(videoPath(dir, NARRACAO_AUDIO)) === locked.sha256;
 
 export function narracao(folder, projetoNome, videoNome) {
@@ -76,6 +84,8 @@ export function narracao(folder, projetoNome, videoNome) {
   const listed = trechos.map(({ id, arquivo, texto }) => ({
     id, arquivo, caracteres: [...texto].length, narrado: narrado(arquivo), ...(narrado(arquivo) ? {} : { texto }),
   }));
+  const pending = pendingStretches(dir, { locked, reaberta, trechos });
+  if (pending) writePendingPlan(dir, pending);
   const assembled = assemblyProblem(dir, trechos) === null;
   return {
     checked: true,

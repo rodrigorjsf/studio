@@ -10,6 +10,7 @@ import {
   PROJETO, VIDEO, planoNarrado, videoPlanejando, wordsOf, writePlano,
 } from './support/construcao.mjs';
 import { toneSamples } from './support/narracao.mjs';
+import { loggingFfmpeg } from './support/ffmpeg-log.mjs';
 import {
   ffmpeg, needsFfmpeg, tools,
 } from './support/tools.mjs';
@@ -474,6 +475,72 @@ test('the sync check is inconclusive in a language the second instrument has no 
 
   const noFfmpeg = prova(heard, { ffmpegPath: '' });
   assert.equal(statusesOf(noFfmpeg).sync, 'inconclusive');
+});
+
+const qc = (relative, ffmpegPath = tools.ffmpeg) => run('qc', dir, PROJETO, VIDEO, relative, ffmpegPath, tools.ffprobe).out;
+const MIXED_ARRIVALS = { cenas: { 2: { entrada: 'preto' } } };
+const renderAlone = (name) => render(name, { audio: ['-metadata', `comment=${name}`] });
+const insertStatuses = (out) => byCheck(out).sync.insercoes.map(({ cena, status }) => [cena, status]);
+
+test('qc and then prova read a Narrado render\'s picture once and its audio once, though the sync check needs hard cuts and a gradual arrival', needsFfmpeg, () => {
+  const relative = renderAlone('uma-leitura');
+  const file = path.join(video, ...relative.split('/'));
+  const stand = loggingFfmpeg(root);
+  const out = withFraming(MIXED_ARRIVALS, () => {
+    qc(relative, stand.program);
+    return prova(relative, { ffmpegPath: stand.program });
+  });
+  assert.deepEqual(stand.decodesOf(file), { picture: 1, audio: 1 });
+  assert.deepEqual(insertStatuses(out).filter(([cena]) => cena > 2), [[3, 'no-tempo'], [4, 'no-tempo']], JSON.stringify(byCheck(out).sync.insercoes));
+});
+
+test('prova alone on a Narrado render reads its picture once, and the same prova again reads nothing', needsFfmpeg, () => {
+  const relative = renderAlone('so-a-prova');
+  const file = path.join(video, ...relative.split('/'));
+  const stand = loggingFfmpeg(root);
+  const first = withFraming(MIXED_ARRIVALS, () => prova(relative, { ffmpegPath: stand.program }));
+  assert.deepEqual(stand.decodesOf(file), { picture: 1, audio: 1 });
+  stand.forget();
+  const second = withFraming(MIXED_ARRIVALS, () => prova(relative, { ffmpegPath: stand.program }));
+  assert.deepEqual(stand.decodesOf(file), { picture: 0, audio: 0 });
+  assert.deepEqual(insertStatuses(second), insertStatuses(first));
+});
+
+test('a byte-identical copy of a proved Narrado render is proved without reading its picture or its audio, and keeps the sync verdict', needsFfmpeg, () => {
+  const original = renderAlone('gemea-lida');
+  const twin = 'revisao/v01/gemea-copiada.mp4';
+  fs.copyFileSync(path.join(video, ...original.split('/')), path.join(video, ...twin.split('/')));
+  standIn('gemea-copiada', { whisper: SCRIPT, vosk: shifted(SCRIPT, 0.04) });
+  const stand = loggingFfmpeg(root);
+  const [first, second] = withFraming(MIXED_ARRIVALS, () => [
+    prova(original, { ffmpegPath: stand.program }),
+    prova(twin, { ffmpegPath: stand.program }),
+  ]);
+  assert.deepEqual(stand.decodesOf(path.join(video, ...twin.split('/'))), { picture: 0, audio: 0 });
+  assert.deepEqual(insertStatuses(second), insertStatuses(first));
+});
+
+test('a Narrado render measured before the changes of picture were kept, or whose kept gray frames were deleted, is measured again by prova', needsFfmpeg, () => {
+  const relative = renderAlone('medida-antiga');
+  const file = path.join(video, ...relative.split('/'));
+  const kept = path.join(path.dirname(file), 'medidas', path.basename(file));
+  const stand = loggingFfmpeg(root);
+  const first = prova(relative, { ffmpegPath: stand.program });
+  assert.deepEqual(stand.decodesOf(file), { picture: 1, audio: 1 });
+
+  const record = JSON.parse(fs.readFileSync(path.join(kept, 'medidas.json'), 'utf8'));
+  delete record.picture.cortes;
+  fs.writeFileSync(path.join(kept, 'medidas.json'), JSON.stringify(record));
+  stand.forget();
+  assert.deepEqual(insertStatuses(prova(relative, { ffmpegPath: stand.program })), insertStatuses(first));
+  assert.deepEqual(stand.decodesOf(file), { picture: 1, audio: 1 });
+
+  const grayFrames = fs.readdirSync(kept).filter((name) => name.endsWith('.gz'));
+  assert.equal(grayFrames.length, 1, fs.readdirSync(kept).join(', '));
+  fs.rmSync(path.join(kept, grayFrames[0]));
+  stand.forget();
+  assert.deepEqual(insertStatuses(prova(relative, { ffmpegPath: stand.program })), insertStatuses(first));
+  assert.deepEqual(stand.decodesOf(file), { picture: 1, audio: 1 });
 });
 
 test('a Narrado Vídeo whose Plano has no insert on a word leaves the sync check inconclusive', needsFfmpeg, () => {

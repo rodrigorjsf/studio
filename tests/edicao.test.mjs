@@ -7,6 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { sha256Of } from '../plugin/estudio/mcp/file-hash.mjs';
 import { runAnswered } from './support/comandos.mjs';
+import { batchOf } from './support/render-batch.mjs';
+
+export const resourceClasses = ['render'];
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -93,7 +96,7 @@ before(async () => {
   assert.equal(run('nova-versao', estudio, PROJETO, VIDEO).versao, 'v01');
   const answeredVersion = run('comandos-de-render', estudio, PROJETO, VIDEO, JSON.stringify({ composicao: SLUG, versao: 'v01' }));
   assert.equal(answeredVersion.answered, true, JSON.stringify(answeredVersion));
-  await runAnswered(answeredVersion.versao);
+  await runAnswered(answeredVersion);
   versionRender = path.join(videoFolder, 'revisao', 'v01', 'Dica rápida 9x16.mp4');
   const still = spawnSync(tools.ffmpeg, ['-v', 'error', '-i', versionRender, '-frames:v', '1', path.join(videoFolder, 'revisao', 'v01', '01-abertura.png')], { encoding: 'utf8' });
   assert.equal(still.status, 0, still.stderr);
@@ -110,7 +113,7 @@ before(async () => {
   answeredEntrega = run('comandos-de-render', estudio, PROJETO, VIDEO, JSON.stringify({ composicao: SLUG, entrega: { sobreposicao: true } }));
   assert.equal(answeredEntrega.answered, true, JSON.stringify(answeredEntrega));
   assert.deepEqual([...answeredEntrega.entrega.map(({ arquivo: file }) => file), answeredEntrega.sobreposicao.arquivo], ['entrega/Dica rápida 9x16.mp4', 'entrega/Dica rápida sobreposição.mov']);
-  await Promise.all([...answeredEntrega.entrega, answeredEntrega.sobreposicao].map(runAnswered));
+  await runAnswered(answeredEntrega);
   entregue = run('entregar', estudio, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe);
 });
 
@@ -149,8 +152,9 @@ test('the rendered edit passes the Entrega: the Vídeo is Entregue and the deliv
 test('the Entrega of a version she approved as it was is the version\'s render copied byte for byte, with its Pacote and no second Prova', needs, () => {
   const [mainFormat] = answeredEntrega.entrega;
   assert.deepEqual(mainFormat.copia, { de: 'revisao/v01/Dica rápida 9x16.mp4', versao: 'v01' });
-  assert.equal(mainFormat.comando.includes('remotion-cli'), false, mainFormat.comando);
-  assert.equal(answeredEntrega.sobreposicao.comando.includes(' render src/index.ts '), true);
+  const batch = batchOf(answeredEntrega.comando);
+  assert.deepEqual(batch.copias.map(({ arquivo: file }) => file), ['entrega/Dica rápida 9x16.mp4']);
+  assert.deepEqual(batch.videos.map(({ arquivo: file }) => file), ['entrega/Dica rápida sobreposição.mov']);
   assert.equal(sha256Of(arquivo), sha256Of(versionRender));
   assert.deepEqual(entregue.pacotesHerdados, [{
     arquivo: 'Dica rápida 9x16.mp4',
@@ -167,11 +171,12 @@ test('the Entrega copied from the version passes the technical QC against her Ma
 
 test('a replaced asset makes the answer render the Entrega again, and that render passes the technical QC', needs, async () => {
   fs.writeFileSync(path.join(videoFolder, 'prints', 'referência.png'), 'another Print, replacing hers');
-  const [mainFormat] = run('comandos-de-render', estudio, PROJETO, VIDEO, JSON.stringify({ composicao: SLUG, entrega: true })).entrega;
+  const answered = run('comandos-de-render', estudio, PROJETO, VIDEO, JSON.stringify({ composicao: SLUG, entrega: true }));
+  const [mainFormat] = answered.entrega;
   assert.equal('copia' in mainFormat, false);
   assert.deepEqual([mainFormat.motivo, mainFormat.mudou], ['edit-changed', ['ativos']]);
-  assert.match(mainFormat.comando, / render src\/index\.ts minha-empresa-dica-rapida /);
-  await runAnswered(mainFormat);
+  assert.deepEqual(batchOf(answered.comando).videos.map(({ composicao }) => composicao), [SLUG]);
+  await runAnswered(answered);
   const verdict = run('qc', estudio, PROJETO, VIDEO, 'entrega/Dica rápida 9x16.mp4', tools.ffmpeg, tools.ffprobe);
   assert.equal(verdict.passed, true, JSON.stringify(verdict.problemas));
 });

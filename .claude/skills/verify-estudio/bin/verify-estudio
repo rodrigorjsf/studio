@@ -24,6 +24,11 @@ Usage (run from anywhere; <run> is the id `launch` prints):
   verify-estudio turn <run> [--new] [--timeout <s>] [--prompt-file <f> | -- "<prompt>"]
                                                 one `claude -p` turn as the creator; resumes the
                                                 run's session unless --new
+  verify-estudio stream <run> <inbox> [--new] [--timeout <s>]
+                                                one long `claude -p --input-format stream-json` session
+                                                that sends each message file of <inbox> (01.txt, 02.txt,
+                                                ..., END.txt closes stdin) when the Diretor ends its turn,
+                                                so a message can reach her while a background command runs
   verify-estudio estado <run> [<label>]         read-only second view (estudio.mjs estado)
   verify-estudio evidence <run>                 copy renders, Pacotes, Estúdio docs, ffprobe
   verify-estudio cleanup <run>                  kill what the run started, delete the sandbox,
@@ -36,7 +41,8 @@ Usage (run from anywhere; <run> is the id `launch` prints):
 
 Environment knobs: VERIFY_ESTUDIO_MODEL (default claude-opus-5-5, the model the skills pin),
 VERIFY_ESTUDIO_TOOLS (the --allowedTools list), VERIFY_ESTUDIO_DISALLOWED (default
-empty: headless sessions do not offer AskUserQuestion anyway), VERIFY_ESTUDIO_SANDBOX_ROOT (default ${TMPDIR:-/tmp}; /tmp when that lies inside a git repository).
+empty: headless sessions do not offer AskUserQuestion anyway), VERIFY_ESTUDIO_STREAM_POLL_MS (default 1000: how often
+`stream` looks in its inbox), VERIFY_ESTUDIO_SANDBOX_ROOT (default ${TMPDIR:-/tmp}; /tmp when that lies inside a git repository).
 USAGE
 }
 
@@ -179,7 +185,23 @@ cmd_doctor() {
   data=$(plugin_data)
   [ -n "$data" ] && echo "ok  plugin data folder $data" || echo "--  plugin data folder not created yet (first session creates it)"
   if [ -n "$root" ]; then
-    echo "--  computer check: $(sh "$root/scripts/verificar.sh" --json "${data:-$SANDBOX/none}" "$WORK")"
+    local check missing unprepared
+    check=$(sh "$root/scripts/verificar.sh" --json "${data:-$SANDBOX/none}" "$WORK")
+    echo "--  computer check: $check"
+    if ! missing=$(printf '%s' "$check" | jq -er '.missing | join(", ")' 2>/dev/null); then
+      echo "BAD computer check did not answer JSON with a missing list"; ok=0
+    elif [ -n "$missing" ]; then
+      unprepared=$(printf '%s' "$check" | jq -r '.missing - ["remotion"] | join(", ")')
+      case "$(cat "$EVIDENCE/plugin-data.txt" 2>/dev/null)" in
+        seeded:*)
+          if [ -n "$unprepared" ]; then
+            echo "BAD computer check lists missing: $unprepared; this run was seeded from the prepared test folder, so its sessions start on an unprepared computer (prepare the shared folder and launch a new run, or sh $root/scripts/instalar.sh <step> ${data:-<plugin data folder>} .)"; ok=0
+          else
+            echo "--  computer check lists remotion: the Estúdio's Remotion is installed by the first session's Preparação"
+          fi ;;
+        *) echo "--  computer check lists missing: $missing; expected on a run that starts fresh, the first session's Preparação fills it" ;;
+      esac
+    fi
   fi
   [ -f "$EVIDENCE/session" ] && echo "--  session $(cat "$EVIDENCE/session")"
   local live=0 p
@@ -228,12 +250,63 @@ cmd_turn() {
   if [ "$rc" = 0 ] && [ -n "$sid" ]; then echo "$sid" > "$EVIDENCE/session"; fi
   copy_transcripts
   echo "--- turn $n summary"
-  jq -r '"session \(.session_id)  cost $\(.total_cost_usd)  turns \(.num_turns)  is_error \(.is_error)  denials \(.permission_denials|length)"' "$base.json" 2>/dev/null
-  jq -r '.permission_denials[]? | "DENIED \(.tool_name) \(.tool_input|tostring|.[0:200])"' "$base.json" 2>/dev/null
+  summarize_result "$base.json"
   echo "--- Diretor said (every result event of the turn):"; jq -r 'select(.type=="result") | .result // empty' "$base.jsonl" 2>/dev/null
   [ "$rc" = 0 ] || { echo "turn $n FAILED (exit $rc; 124 = timeout). stderr: $base.stderr"; return 1; }
-  [ "$(jq '.permission_denials|length' "$base.json" 2>/dev/null || echo 1)" = 0 ] || { echo "turn $n had permission denials: the drive is not trustworthy until they are understood"; return 3; }
+  denial_free "$base.json" || { echo "turn $n had permission denials: the drive is not trustworthy until they are understood"; return 3; }
 }
+
+cmd_stream() {
+  need_run "$1"; shift; guard_sandbox
+  local new=0 timeout=7200 inbox=''
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --new) new=1; shift ;;
+      --timeout) timeout=$2; shift 2 ;;
+      -*) die "unknown option $1" ;;
+      *) inbox=$1; shift ;;
+    esac
+  done
+  [ -n "$inbox" ] || die "missing <inbox>"
+  mkdir -p "$inbox"
+  local first; first=$(next_n)
+  local resume=()
+  if [ $new = 0 ] && [ -f "$EVIDENCE/session" ]; then resume=(--resume "$(cat "$EVIDENCE/session")"); fi
+  local dis=(); [ -n "$DISALLOWED" ] && dis=(--disallowedTools "$DISALLOWED")
+  echo "stream from turn $first: $(date -Is) started, inbox $inbox"
+  (
+    cd "$WORK" || exit 1
+    exec setsid with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" PATH="$SANDBOX/bin:$PATH" timeout "$timeout" \
+      node "$SELF_DIR/stream-turns.mjs" "$EVIDENCE" "$inbox" "$((10#$first))" -- \
+      claude -p --model "$MODEL" "${resume[@]}" --permission-mode acceptEdits --allowedTools "$TOOLS" "${dis[@]}" \
+      --input-format stream-json --output-format stream-json --verbose
+  ) > "$EVIDENCE/turns/stream-$first.out" 2> "$EVIDENCE/turns/stream-$first.stderr" &
+  local pid=$!
+  echo "$pid" >> "$EVIDENCE/pids"
+  wait "$pid"; local rc=$?
+  copy_transcripts
+  local result sid denied=0 n
+  for result in "$EVIDENCE/turns"/[0-9]*.json; do
+    [ -f "$result" ] || continue
+    n=$(basename "$result" .json)
+    [ "$((10#$n))" -ge "$((10#$first))" ] || continue
+    echo "--- turn $n summary"
+    summarize_result "$result"
+    denial_free "$result" || denied=1
+    sid=$(jq -r '.session_id // empty' "$result" 2>/dev/null)
+  done
+  if [ "$rc" = 0 ] && [ -n "${sid:-}" ]; then echo "$sid" > "$EVIDENCE/session"; fi
+  echo "stream: $(date -Is) exit $rc"
+  [ "$rc" = 0 ] || { echo "stream FAILED (exit $rc; 124 = timeout). stderr: $EVIDENCE/turns/stream-$first.stderr"; return 1; }
+  [ $denied = 0 ] || { echo "the stream had permission denials: the drive is not trustworthy until they are understood"; return 3; }
+}
+
+summarize_result() {
+  jq -r '"session \(.session_id)  cost $\(.total_cost_usd)  turns \(.num_turns)  is_error \(.is_error)  denials \(.permission_denials|length)"' "$1" 2>/dev/null
+  jq -r '.permission_denials[]? | "DENIED \(.tool_name) \(.tool_input|tostring|.[0:200])"' "$1" 2>/dev/null
+}
+
+denial_free() { [ "$(jq '.permission_denials|length' "$1" 2>/dev/null || echo 1)" = 0 ]; }
 
 copy_transcripts() {
   [ -d "$CONFIG/projects" ] && cp -a "$CONFIG/projects/." "$EVIDENCE/transcripts/" 2>/dev/null
@@ -312,6 +385,7 @@ case "$sub" in
   launch) cmd_launch "$@" ;;
   doctor) cmd_doctor "$@" ;;
   turn) cmd_turn "$@" ;;
+  stream) cmd_stream "$@" ;;
   estado) cmd_estado "$@" ;;
   evidence) cmd_evidence "$@" ;;
   cleanup) cmd_cleanup "$@" ;;

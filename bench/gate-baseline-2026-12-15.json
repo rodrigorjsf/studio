@@ -1,0 +1,911 @@
+{
+  "schemaVersion": 1,
+  "measuredAt": "2026-12-15T11:23:30.593Z",
+  "command": "node scripts/test-each.mjs",
+  "commit": {
+    "sha": "28562784d5101c21ead06107986d8f57e6ef38c0",
+    "dirty": false
+  },
+  "machine": {
+    "os": "linux",
+    "arch": "x64",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "wsl": true,
+    "node": "v26.13.1",
+    "cpu": {
+      "model": "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz",
+      "logical": 12,
+      "physical": 6
+    },
+    "ramMb": 7943,
+    "gpu": {
+      "name": "NVIDIA GeForce RTX 3060",
+      "vramMb": 12288,
+      "driver": "621.01"
+    }
+  },
+  "green": false,
+  "total": {
+    "files": 97,
+    "tests": 1811,
+    "pass": 1802,
+    "fail": 2,
+    "skipped": 7,
+    "seconds": 3073.5
+  },
+  "files": [
+    {
+      "file": "tests/aceleracao.test.mjs",
+      "status": "ok",
+      "seconds": 2.3,
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/amostrar.test.mjs",
+      "status": "ok",
+      "seconds": 2.2,
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/arquivar.test.mjs",
+      "status": "ok",
+      "seconds": 9,
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/audio-narrado.test.mjs",
+      "status": "ok",
+      "seconds": 13.3,
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/autonomia.test.mjs",
+      "status": "ok",
+      "seconds": 11.7,
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/bench.test.mjs",
+      "status": "ok",
+      "seconds": 39.8,
+      "tests": 25,
+      "pass": 25,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/caderno.test.mjs",
+      "status": "ok",
+      "seconds": 12.2,
+      "tests": 20,
+      "pass": 20,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/check-wiki.test.mjs",
+      "status": "ok",
+      "seconds": 0.4,
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/check.test.mjs",
+      "status": "ok",
+      "seconds": 0.4,
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/codificador.test.mjs",
+      "status": "ok",
+      "seconds": 1.9,
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/creditos.test.mjs",
+      "status": "ok",
+      "seconds": 15,
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/curto-render.test.mjs",
+      "status": "ok",
+      "seconds": 33.2,
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/curto.test.mjs",
+      "status": "ok",
+      "seconds": 26.5,
+      "tests": 20,
+      "pass": 20,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/custo.test.mjs",
+      "status": "ok",
+      "seconds": 38.2,
+      "tests": 47,
+      "pass": 47,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/dissecar.test.mjs",
+      "status": "ok",
+      "seconds": 18.8,
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/dossie.test.mjs",
+      "status": "ok",
+      "seconds": 18.4,
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/edicao.test.mjs",
+      "status": "ok",
+      "seconds": 22.8,
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/editar-projeto.test.mjs",
+      "status": "ok",
+      "seconds": 5.7,
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/entradas.test.mjs",
+      "status": "ok",
+      "seconds": 0.1,
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/entrega-gravado.test.mjs",
+      "status": "ok",
+      "seconds": 49.8,
+      "tests": 28,
+      "pass": 28,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/entrega-narrado.test.mjs",
+      "status": "ok",
+      "seconds": 45.5,
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/entrega.test.mjs",
+      "status": "ok",
+      "seconds": 21.3,
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/espelhar-kokoro.test.mjs",
+      "status": "ok",
+      "seconds": 0.6,
+      "tests": 12,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "file": "tests/espelhar-modelo.test.mjs",
+      "status": "ok",
+      "seconds": 0.6,
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/espelhar-vosk.test.mjs",
+      "status": "ok",
+      "seconds": 0.9,
+      "tests": 10,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "file": "tests/estado.test.mjs",
+      "status": "ok",
+      "seconds": 4,
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/flow.test.mjs",
+      "status": "ok",
+      "seconds": 3.8,
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/folha-de-publicacao.test.mjs",
+      "status": "ok",
+      "seconds": 28.8,
+      "tests": 31,
+      "pass": 31,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/fotos-de-render.test.mjs",
+      "status": "ok",
+      "seconds": 68.5,
+      "tests": 20,
+      "pass": 20,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/gerados.test.mjs",
+      "status": "ok",
+      "seconds": 32.6,
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/higgsedit.test.mjs",
+      "status": "ok",
+      "seconds": 19.2,
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/higgsfield-costs.test.mjs",
+      "status": "ok",
+      "seconds": 0.1,
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/ideia.test.mjs",
+      "status": "ok",
+      "seconds": 12.1,
+      "tests": 17,
+      "pass": 17,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/licencas.test.mjs",
+      "status": "ok",
+      "seconds": 28.8,
+      "tests": 48,
+      "pass": 48,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/mcp-generate-image.test.mjs",
+      "status": "ok",
+      "seconds": 5,
+      "tests": 48,
+      "pass": 48,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/mcp-generate-thumbnails.test.mjs",
+      "status": "ok",
+      "seconds": 2.1,
+      "tests": 20,
+      "pass": 20,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/mcp-narrate-kokoro-numbers.test.mjs",
+      "status": "ok",
+      "seconds": 11.6,
+      "tests": 107,
+      "pass": 107,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/mcp-narrate-kokoro.test.mjs",
+      "status": "ok",
+      "seconds": 87.3,
+      "tests": 34,
+      "pass": 34,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/mcp-narrate-piper-mac.test.mjs",
+      "status": "ok",
+      "seconds": 0.6,
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/mcp-narrate-retired.test.mjs",
+      "status": "ok",
+      "seconds": 0.5,
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/mcp-narrate-stretch.test.mjs",
+      "status": "ok",
+      "seconds": 12,
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/mcp-narrate.test.mjs",
+      "status": "ok",
+      "seconds": 12,
+      "tests": 84,
+      "pass": 84,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/mcp-review-video.test.mjs",
+      "status": "ok",
+      "seconds": 34.1,
+      "tests": 100,
+      "pass": 99,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "file": "tests/mcp-server.test.mjs",
+      "status": "ok",
+      "seconds": 4.9,
+      "tests": 33,
+      "pass": 33,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/mcp-voice-bake-off.test.mjs",
+      "status": "ok",
+      "seconds": 1.8,
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/medidas.test.mjs",
+      "status": "ok",
+      "seconds": 24.2,
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/metricas.test.mjs",
+      "status": "ok",
+      "seconds": 0.5,
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/miniatura.test.mjs",
+      "status": "ok",
+      "seconds": 14.3,
+      "tests": 15,
+      "pass": 15,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/modelo.test.mjs",
+      "status": "ok",
+      "seconds": 3.1,
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/narracao-numeros.test.mjs",
+      "status": "ok",
+      "seconds": 2.9,
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/narracao-reabertura.test.mjs",
+      "status": "ok",
+      "seconds": 10.6,
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/narracao.test.mjs",
+      "status": "ok",
+      "seconds": 38,
+      "tests": 36,
+      "pass": 36,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/narrado-composicao.test.mjs",
+      "status": "ok",
+      "seconds": 130.7,
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/narrado-curto-composicao.test.mjs",
+      "status": "fail",
+      "seconds": 41,
+      "tests": 7,
+      "pass": 6,
+      "fail": 1,
+      "skipped": 0
+    },
+    {
+      "file": "tests/narrado-movimento.test.mjs",
+      "status": "fail",
+      "seconds": 575.7,
+      "tests": 20,
+      "pass": 19,
+      "fail": 1,
+      "skipped": 0
+    },
+    {
+      "file": "tests/notion.test.mjs",
+      "status": "ok",
+      "seconds": 11.3,
+      "tests": 14,
+      "pass": 14,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/perfil.test.mjs",
+      "status": "ok",
+      "seconds": 0.8,
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/plano-narrado.test.mjs",
+      "status": "ok",
+      "seconds": 8.8,
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/plano.test.mjs",
+      "status": "ok",
+      "seconds": 11.3,
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/plataformas.test.mjs",
+      "status": "ok",
+      "seconds": 3.4,
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/plugin-structure.test.mjs",
+      "status": "ok",
+      "seconds": 11,
+      "tests": 146,
+      "pass": 146,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/precorte.test.mjs",
+      "status": "ok",
+      "seconds": 6.7,
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/preparar.test.mjs",
+      "status": "ok",
+      "seconds": 124.8,
+      "tests": 72,
+      "pass": 70,
+      "fail": 0,
+      "skipped": 2
+    },
+    {
+      "file": "tests/projeto-narrado.test.mjs",
+      "status": "ok",
+      "seconds": 8.8,
+      "tests": 24,
+      "pass": 24,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/projeto.test.mjs",
+      "status": "ok",
+      "seconds": 5.1,
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/prova-curto.test.mjs",
+      "status": "ok",
+      "seconds": 51.9,
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/prova-narrado.test.mjs",
+      "status": "ok",
+      "seconds": 102.3,
+      "tests": 21,
+      "pass": 21,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/prova-sincronia-fusao.test.mjs",
+      "status": "ok",
+      "seconds": 0.2,
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/prova.test.mjs",
+      "status": "ok",
+      "seconds": 99.8,
+      "tests": 24,
+      "pass": 24,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/publicado.test.mjs",
+      "status": "ok",
+      "seconds": 42.4,
+      "tests": 56,
+      "pass": 56,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/qc-interno.test.mjs",
+      "status": "ok",
+      "seconds": 11.4,
+      "tests": 9,
+      "pass": 9,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/qc-narrado.test.mjs",
+      "status": "ok",
+      "seconds": 39.6,
+      "tests": 8,
+      "pass": 8,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/qc.test.mjs",
+      "status": "ok",
+      "seconds": 24.7,
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/quadro.test.mjs",
+      "status": "ok",
+      "seconds": 21.2,
+      "tests": 2,
+      "pass": 2,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/rascunho-issue.test.mjs",
+      "status": "ok",
+      "seconds": 10.6,
+      "tests": 18,
+      "pass": 18,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/readme-esteira.test.mjs",
+      "status": "ok",
+      "seconds": 0.1,
+      "tests": 5,
+      "pass": 5,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/remotion-pin.test.mjs",
+      "status": "ok",
+      "seconds": 0.1,
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/render-comandos.test.mjs",
+      "status": "ok",
+      "seconds": 27.9,
+      "tests": 35,
+      "pass": 35,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/render-narrado.test.mjs",
+      "status": "ok",
+      "seconds": 73.9,
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/revisao.test.mjs",
+      "status": "ok",
+      "seconds": 12.8,
+      "tests": 12,
+      "pass": 12,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/rspack.test.mjs",
+      "status": "ok",
+      "seconds": 167.6,
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/segunda-opiniao.test.mjs",
+      "status": "ok",
+      "seconds": 30.7,
+      "tests": 28,
+      "pass": 28,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/social-media.test.mjs",
+      "status": "ok",
+      "seconds": 0.1,
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/template-guard.test.mjs",
+      "status": "ok",
+      "seconds": 1.4,
+      "tests": 10,
+      "pass": 10,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/template-names.test.mjs",
+      "status": "ok",
+      "seconds": 3.1,
+      "tests": 35,
+      "pass": 35,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/template.test.mjs",
+      "status": "ok",
+      "seconds": 27,
+      "tests": 4,
+      "pass": 4,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/terceiros.test.mjs",
+      "status": "ok",
+      "seconds": 0.2,
+      "tests": 26,
+      "pass": 25,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "file": "tests/test-each.test.mjs",
+      "status": "ok",
+      "seconds": 1.2,
+      "tests": 3,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/test-env.test.mjs",
+      "status": "ok",
+      "seconds": 0.9,
+      "tests": 7,
+      "pass": 7,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/texto-do-post-revisao.test.mjs",
+      "status": "ok",
+      "seconds": 6.5,
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/texto-do-post.test.mjs",
+      "status": "ok",
+      "seconds": 11.7,
+      "tests": 20,
+      "pass": 20,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/texto-narrado.test.mjs",
+      "status": "ok",
+      "seconds": 0.2,
+      "tests": 6,
+      "pass": 6,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/transcrever-vosk.test.mjs",
+      "status": "ok",
+      "seconds": 0.4,
+      "tests": 4,
+      "pass": 3,
+      "fail": 0,
+      "skipped": 1
+    },
+    {
+      "file": "tests/transcrever.test.mjs",
+      "status": "ok",
+      "seconds": 481.5,
+      "tests": 22,
+      "pass": 22,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/video-narrado.test.mjs",
+      "status": "ok",
+      "seconds": 11.4,
+      "tests": 11,
+      "pass": 11,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/video.test.mjs",
+      "status": "ok",
+      "seconds": 10,
+      "tests": 13,
+      "pass": 13,
+      "fail": 0,
+      "skipped": 0
+    },
+    {
+      "file": "tests/voz-narrado.test.mjs",
+      "status": "ok",
+      "seconds": 7.2,
+      "tests": 16,
+      "pass": 16,
+      "fail": 0,
+      "skipped": 0
+    }
+  ]
+}

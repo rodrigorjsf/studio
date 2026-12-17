@@ -1,19 +1,15 @@
-// Seam 2 — the Remotion template. Scaffolds a real Estúdio with `criar`, drops fixture
-// Kits into its Projetos and renders a still of the Kit-driven composition through the
-// Remotion CLI, exactly as a build would. Asserts only on the PNG it produces: its size
-// (the Formato) and its corner pixel (the Kit's background color) — proof the Kit reaches
-// the frame. `npm run typecheck` (TypeScript plus the split-layout guard) is the other half
-// of this seam and runs on its own.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync, execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { validateKit } from '../plugin/estudio/scripts/lib/kit.mjs';
+import { drawStill } from './support/comandos.mjs';
+
+export const resourceClasses = ['render'];
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = path.join(repoRoot, 'plugin', 'estudio', 'scripts', 'estudio.mjs');
@@ -60,9 +56,9 @@ function addProjeto(name, kitFixture) {
 
 async function still(label, props) {
   const out = path.join(estudio, 'saida', `${label}.png`);
-  await promisify(execFile)(process.execPath, [
-    remotionCli, 'still', 'src/index.ts', COMPOSITION, out, `--props=${JSON.stringify(props)}`, '--frame=20',
-  ], { cwd: estudio, maxBuffer: 64 * 1024 * 1024 });
+  await drawStill(estudio, {
+    composicao: COMPOSITION, quadro: 20, destino: out, props,
+  });
   renders[label] = readPng(out);
 }
 

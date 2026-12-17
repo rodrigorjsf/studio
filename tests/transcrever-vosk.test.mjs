@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+export const resourceClasses = ['fala-cpu'];
+
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const listener = path.join(repoRoot, 'plugin', 'estudio', 'scripts', 'transcrever-vosk.py');
 const MODEL = 'vosk-model-small-pt-0.3';

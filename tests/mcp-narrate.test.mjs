@@ -364,6 +364,17 @@ for (const [name, change] of REFUSED_REQUESTS) {
   });
 }
 
+test('a call with neither a text nor pendentes is refused with a message that names both ways to call narrate', async () => {
+  const provider = await providerVoicing(GOOGLE, GOOD_KEY);
+  const { server } = await openSession(environmentOf(GOOGLE, GOOD_KEY, provider.url));
+
+  const result = await callTool(server, 'narrate', { provider: 'google-tts', voice: GOOGLE.voice, folder: newVideoFolder() });
+
+  assert.equal(refusalOf(result).reason, 'invalid');
+  assert.equal(refusalOf(result).message, 'Give the text to narrate, or pass pendentes: true to narrate the stretches narracao listed.');
+  assert.equal(provider.requests.length, 0);
+});
+
 test('every provider is asked for 24 kHz mono 16-bit audio', async () => {
   const asked = {};
   for (const spec of VOICE_PROVIDERS) {

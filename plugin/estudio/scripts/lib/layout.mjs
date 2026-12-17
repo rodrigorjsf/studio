@@ -83,6 +83,7 @@ export const ORIGINAL = 'original';
 export const PRINTS = 'prints';
 export const PALAVRAS = 'transcricao/palavras.json';
 export const FRAMES_VISAO_GERAL = 'frames/visao-geral';
+export const AMOSTRAS_VISAO_GERAL = 'frames/visao-geral/amostras.json';
 export const FRAMES_ROSTO = 'frames/zona-do-rosto';
 export const AMOSTRAS_ROSTO = 'frames/zona-do-rosto/amostras.json';
 export const MEDICOES_ROSTO = 'frames/zona-do-rosto/medicoes.json';
@@ -136,6 +137,7 @@ export const NARRACAO_MAPA = 'narracao/trechos.json';
 export const NARRACAO_ALINHAMENTO = 'narracao/alinhamento.json';
 export const NARRACAO_FALA = 'narracao/fala';
 export const NARRACAO_REGISTRO = 'narracao/narracao.json';
+export const NARRACAO_PENDENTES = 'narracao/pendentes.json';
 // A locked Narração reopened for a few stretches: the record of her request, and the locked audio,
 // map and stretch files kept as they were, so the correction can be undone byte for byte.
 export const NARRACAO_REABERTURA = 'narracao/reabertura.json';

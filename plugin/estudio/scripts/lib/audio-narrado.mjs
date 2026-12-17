@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
@@ -12,7 +11,7 @@ import { addPlacement, openProjeto } from './licencas.mjs';
 import { measuresOf, roundMs } from './medidas.mjs';
 import { intactLock, videoPath } from './narracao-estagio.mjs';
 import { ONE_FRAME } from './plano-narrado.mjs';
-import { works } from './programa.mjs';
+import { runTool, works } from './programa.mjs';
 import { nowOf, parseSingleInput, readJson } from './valores.mjs';
 
 export const MIX_SAMPLE_RATE = 48000;
@@ -38,7 +37,7 @@ function mixGraph(seconds, withMusic) {
 }
 
 function ffmpegRun(ffmpeg, args) {
-  return spawnSync(ffmpeg, ['-hide_banner', '-nostats', '-y', ...args], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
+  return runTool(ffmpeg, ['-hide_banner', '-nostats', '-y', ...args], { encoding: 'utf8', maxBuffer: BUFFER_BYTES });
 }
 
 function renderRawMix({ ffmpeg, narration, music, seconds, raw }) {

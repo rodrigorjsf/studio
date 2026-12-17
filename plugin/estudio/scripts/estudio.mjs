@@ -13,127 +13,82 @@
 //       Exit 0 with a JSON report; exit 2 with {"error": ...} on a usage error.
 import fs from 'node:fs';
 import path from 'node:path';
-import { arquivar } from './lib/arquivar.mjs';
-import { mixarAudio } from './lib/audio-narrado.mjs';
-import { aprovarAutomatico } from './lib/autonomia.mjs';
-import { caderno } from './lib/caderno.mjs';
-import { criar } from './lib/criar.mjs';
-import { atualizarModelo } from './lib/modelo.mjs';
-import { montarCurto, novoCurto } from './lib/curto.mjs';
-import {
-  aprovarCreditos, aprovarHiggsedit, gastarCreditos, gastarHiggsedit,
-} from './lib/creditos.mjs';
-import { aprovarCusto, custo, gastarCusto } from './lib/custo.mjs';
-import { concluirDissecacao, dissecar } from './lib/dissecar.mjs';
-import { aprovarRoteiro, dossie } from './lib/dossie.mjs';
-import { entregar } from './lib/entrega.mjs';
-import { folhaDePublicacao } from './lib/folha-de-publicacao.mjs';
-import { registrarRender } from './lib/fingerprint.mjs';
-import { folhaDoFlow, ingerirFlow } from './lib/flow.mjs';
-import { miniatura } from './lib/miniatura.mjs';
-import { estado } from './lib/estado.mjs';
-import { atualizarKitVideo, editarKit } from './lib/editar.mjs';
-import { blocoDeCreditos, registrarLicenca } from './lib/licencas.mjs';
-import { receberListaDeArquivo } from './lib/lista-de-arquivo.mjs';
-import { escolherMusica, importarMusica } from './lib/musica.mjs';
-import { aprovarNarracao, montarNarracao, narracao } from './lib/narracao.mjs';
-import { alinharNarracao } from './lib/narracao-alinhar.mjs';
-import { desfazerReabertura, reabrirTrechos } from './lib/narracao-reabertura.mjs';
-import { conferirNotion, resumoNotion, vincularNotion } from './lib/notion.mjs';
-import { aprovarKit, novoProjeto } from './lib/projeto.mjs';
-import { aprovarPlano, plano } from './lib/plano.mjs';
-import { pausas, precorte } from './lib/precorte.mjs';
-import { historico, publicar, registrarDesempenho } from './lib/publicado.mjs';
-import { lerOutliers } from './lib/outliers.mjs';
-import { prova } from './lib/prova.mjs';
-import { comandosDeRender } from './lib/render-comandos.mjs';
-import { juntarRender, partesDoRender } from './lib/render-narrado.mjs';
-import { segundaOpiniao } from './lib/segunda-opiniao.mjs';
-import { remotionAcceleration } from './lib/codificador.mjs';
-import { qc } from './lib/qc.mjs';
-import { qcInterno } from './lib/qc-interno.mjs';
-import { revisarTexto } from './lib/revisar-texto.mjs';
-import { rascunhoIssue } from './lib/rascunho-issue.mjs';
-import { abrirRevisao, decidirRevisao, novaVersao } from './lib/revisao.mjs';
-import { conferirTemas, escolherTema } from './lib/tema.mjs';
-import { textoDoPost } from './lib/texto-do-post.mjs';
-import { novoVideo, registrarVideo, zonaDoRosto } from './lib/video.mjs';
-import { escolherVoz } from './lib/voz.mjs';
 
 // Each subcommand with the arguments it takes after the Estúdio folder.
 const COMMANDS = {
-  estado: { run: estado, args: [] },
-  criar: { run: criar, args: [] },
-  'atualizar-modelo': { run: atualizarModelo, args: [] },
-  'novo-projeto': { run: novoProjeto, args: ['"<projeto>"'], optional: ['"<tipo>"'] },
-  'aprovar-kit': { run: aprovarKit, args: ['"<projeto>"'] },
-  'editar-kit': { run: editarKit, args: ['"<projeto>"', "'<json>'"] },
-  'atualizar-kit-video': { run: atualizarKitVideo, args: ['"<projeto>"', '"<vídeo>"'] },
-  'novo-video': { run: novoVideo, args: ['"<projeto>"', '"<vídeo>"'], optional: ['"<gravação>"'] },
-  'novo-curto': { run: novoCurto, args: ['"<projeto>"', '"<vídeo longo>"', '"<curto>"', "'<json>'"] },
-  'montar-curto': { run: montarCurto, args: ['"<projeto>"', '"<curto>"', '"<python>"', '"<modelos>"'] },
-  'registrar-video': { run: registrarVideo, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  'zona-do-rosto': { run: zonaDoRosto, args: ['"<projeto>"', '"<vídeo>"'] },
-  plano: { run: plano, args: ['"<projeto>"', '"<vídeo>"'] },
-  'aprovar-plano': { run: aprovarPlano, args: ['"<projeto>"', '"<vídeo>"', '"<etapa>"'] },
-  'aprovar-automatico': { run: aprovarAutomatico, args: ['"<projeto>"', '"<vídeo>"', '"<gate>"'], optional: ["'<json>'"] },
-  'vincular-notion': { run: vincularNotion, args: ['"<projeto>"', "'<json>'"] },
-  'resumo-notion': { run: resumoNotion, args: ['"<projeto>"', "'<json>'"] },
-  'conferir-notion': { run: conferirNotion, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  pausas: { run: pausas, args: ['"<projeto>"', '"<vídeo>"', '"<ffprobe>"'] },
-  precorte: { run: precorte, args: ['"<projeto>"', '"<vídeo>"', "'<json>'", '"<ffmpeg>"', '"<ffprobe>"'] },
-  'nova-versao': { run: novaVersao, args: ['"<projeto>"', '"<vídeo>"'] },
-  'abrir-revisao': { run: abrirRevisao, args: ['"<projeto>"', '"<vídeo>"'] },
-  'decidir-revisao': { run: decidirRevisao, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  entregar: { run: entregar, args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'] },
-  caderno: { run: caderno, args: ["'<json>'"] },
-  'rascunho-issue': { run: rascunhoIssue, args: ["'<json>'"] },
-  'texto-do-post': { run: textoDoPost, args: ['"<projeto>"', '"<vídeo>"'] },
-  'folha-de-publicacao': { run: folhaDePublicacao, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  miniatura: { run: miniatura, args: ['"<projeto>"', '"<vídeo>"', "'<json>'", '"<ffmpeg>"', '"<ffprobe>"'] },
-  'revisar-texto': { run: revisarTexto, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  arquivar: { run: arquivar, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  publicar: { run: publicar, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  'registrar-desempenho': { run: registrarDesempenho, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  historico: { run: historico, args: ['"<projeto>"'] },
-  prova: { run: prova, args: ['"<projeto>"', '"<vídeo>"', '"<render>"', '"<ffmpeg>"', '"<ffprobe>"', '"<python>"', '"<modelos>"'] },
-  'segunda-opiniao': { run: segundaOpiniao, args: ['"<projeto>"', '"<vídeo>"', '"<render>"', "'<json>'"] },
-  qc: { run: qc, args: ['"<projeto>"', '"<vídeo>"', '"<render>"', '"<ffmpeg>"', '"<ffprobe>"'] },
-  'qc-interno': { run: qcInterno, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  dissecar: { run: dissecar, args: ['"<projeto>"', "'<json>'", '"<ffmpeg>"', '"<ffprobe>"', '"<python>"', '"<yt-dlp>"', '"<modelos>"'] },
-  'concluir-dissecacao': { run: concluirDissecacao, args: ['"<projeto>"', "'<json>'"] },
-  'ler-outliers': { run: lerOutliers, args: ['"<arquivo>"'] },
-  'conferir-temas': { run: conferirTemas, args: ['"<projeto>"', "'<json>'"] },
-  'escolher-tema': { run: escolherTema, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  'escolher-voz': { run: escolherVoz, args: ['"<projeto>"', "'<json>'"] },
-  dossie: { run: dossie, args: ['"<projeto>"', '"<vídeo>"'] },
-  'aprovar-roteiro': { run: aprovarRoteiro, args: ['"<projeto>"', '"<vídeo>"'] },
-  narracao: { run: narracao, args: ['"<projeto>"', '"<vídeo>"'] },
-  'montar-narracao': { run: montarNarracao, args: ['"<projeto>"', '"<vídeo>"'] },
-  'alinhar-narracao': { run: alinharNarracao, args: ['"<projeto>"', '"<vídeo>"', '"<python>"', '"<modelos>"'] },
-  'aprovar-narracao': { run: aprovarNarracao, args: ['"<projeto>"', '"<vídeo>"'] },
-  'reabrir-trechos': { run: reabrirTrechos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  'desfazer-reabertura': { run: desfazerReabertura, args: ['"<projeto>"', '"<vídeo>"'] },
-  'registrar-licenca': { run: registrarLicenca, args: ['"<projeto>"', "'<json>'"] },
-  'receber-lista-de-arquivo': { run: receberListaDeArquivo, args: ['"<projeto>"', '"<vídeo>"', '"<lista>"', "'<json>'"] },
-  'bloco-de-creditos': { run: blocoDeCreditos, args: ['"<projeto>"', '"<vídeo>"'] },
-  'importar-musica': { run: importarMusica, args: ['"<projeto>"', "'<json>'"] },
-  'escolher-musica': { run: escolherMusica, args: ['"<projeto>"', '"<humor>"'] },
-  'mixar-audio': { run: mixarAudio, args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'], optional: ["'<json>'"] },
-  aceleracao: { run: (folder) => remotionAcceleration(folder), args: [] },
-  'comandos-de-render': { run: comandosDeRender, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  'registrar-render': { run: registrarRender, args: ['"<projeto>"', '"<vídeo>"', '"<versão>"', '"<composição>"'] },
-  'partes-do-render': { run: partesDoRender, args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'], optional: ["'<json>'"] },
-  'juntar-render': { run: juntarRender, args: ['"<projeto>"', '"<vídeo>"', '"<destino>"', '"<ffmpeg>"', '"<ffprobe>"'] },
-  'aprovar-creditos': { run: aprovarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  'gastar-creditos': { run: gastarCreditos, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  'aprovar-custo': { run: aprovarCusto, args: ['"<projeto>"', '"<vídeo>"'], optional: ["'<json>'"] },
-  'folha-do-flow': { run: folhaDoFlow, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  'ingerir-flow': { run: ingerirFlow, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  'gastar-custo': { run: gastarCusto, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  custo: { run: custo, args: ['"<projeto>"'] },
-  'aprovar-higgsedit': { run: aprovarHiggsedit, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
-  'gastar-higgsedit': { run: gastarHiggsedit, args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  estado: { load: () => import('./lib/estado.mjs'), exportName: 'estado', args: [] },
+  criar: { load: () => import('./lib/criar.mjs'), exportName: 'criar', args: [] },
+  'atualizar-modelo': { load: () => import('./lib/modelo.mjs'), exportName: 'atualizarModelo', args: [] },
+  'novo-projeto': { load: () => import('./lib/projeto.mjs'), exportName: 'novoProjeto', args: ['"<projeto>"'], optional: ['"<tipo>"'] },
+  'aprovar-kit': { load: () => import('./lib/projeto.mjs'), exportName: 'aprovarKit', args: ['"<projeto>"'] },
+  'editar-kit': { load: () => import('./lib/editar.mjs'), exportName: 'editarKit', args: ['"<projeto>"', "'<json>'"] },
+  'atualizar-kit-video': { load: () => import('./lib/editar.mjs'), exportName: 'atualizarKitVideo', args: ['"<projeto>"', '"<vídeo>"'] },
+  'novo-video': { load: () => import('./lib/video.mjs'), exportName: 'novoVideo', args: ['"<projeto>"', '"<vídeo>"'], optional: ['"<gravação>"'] },
+  'novo-curto': { load: () => import('./lib/curto.mjs'), exportName: 'novoCurto', args: ['"<projeto>"', '"<vídeo longo>"', '"<curto>"', "'<json>'"] },
+  'montar-curto': { load: () => import('./lib/curto.mjs'), exportName: 'montarCurto', args: ['"<projeto>"', '"<curto>"', '"<python>"', '"<modelos>"'] },
+  'registrar-video': { load: () => import('./lib/video.mjs'), exportName: 'registrarVideo', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'zona-do-rosto': { load: () => import('./lib/video.mjs'), exportName: 'zonaDoRosto', args: ['"<projeto>"', '"<vídeo>"'] },
+  ingerir: { load: () => import('./lib/ingerir.mjs'), exportName: 'ingerir', args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"', '"<python>"', '"<modelos>"'] },
+  plano: { load: () => import('./lib/plano.mjs'), exportName: 'plano', args: ['"<projeto>"', '"<vídeo>"'] },
+  'aprovar-plano': { load: () => import('./lib/plano.mjs'), exportName: 'aprovarPlano', args: ['"<projeto>"', '"<vídeo>"', '"<etapa>"'] },
+  'aprovar-automatico': { load: () => import('./lib/autonomia.mjs'), exportName: 'aprovarAutomatico', args: ['"<projeto>"', '"<vídeo>"', '"<gate>"'], optional: ["'<json>'"] },
+  'vincular-notion': { load: () => import('./lib/notion.mjs'), exportName: 'vincularNotion', args: ['"<projeto>"', "'<json>'"] },
+  'resumo-notion': { load: () => import('./lib/notion.mjs'), exportName: 'resumoNotion', args: ['"<projeto>"', "'<json>'"] },
+  'conferir-notion': { load: () => import('./lib/notion.mjs'), exportName: 'conferirNotion', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  pausas: { load: () => import('./lib/precorte.mjs'), exportName: 'pausas', args: ['"<projeto>"', '"<vídeo>"', '"<ffprobe>"'] },
+  precorte: { load: () => import('./lib/precorte.mjs'), exportName: 'precorte', args: ['"<projeto>"', '"<vídeo>"', "'<json>'", '"<ffmpeg>"', '"<ffprobe>"'] },
+  'nova-versao': { load: () => import('./lib/revisao.mjs'), exportName: 'novaVersao', args: ['"<projeto>"', '"<vídeo>"'] },
+  'abrir-revisao': { load: () => import('./lib/revisao.mjs'), exportName: 'abrirRevisao', args: ['"<projeto>"', '"<vídeo>"'] },
+  'decidir-revisao': { load: () => import('./lib/revisao.mjs'), exportName: 'decidirRevisao', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  entregar: { load: () => import('./lib/entrega.mjs'), exportName: 'entregar', args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'] },
+  caderno: { load: () => import('./lib/caderno.mjs'), exportName: 'caderno', args: ["'<json>'"] },
+  'rascunho-issue': { load: () => import('./lib/rascunho-issue.mjs'), exportName: 'rascunhoIssue', args: ["'<json>'"] },
+  'texto-do-post': { load: () => import('./lib/texto-do-post.mjs'), exportName: 'textoDoPost', args: ['"<projeto>"', '"<vídeo>"'] },
+  'folha-de-publicacao': { load: () => import('./lib/folha-de-publicacao.mjs'), exportName: 'folhaDePublicacao', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  miniatura: { load: () => import('./lib/miniatura.mjs'), exportName: 'miniatura', args: ['"<projeto>"', '"<vídeo>"', "'<json>'", '"<ffmpeg>"', '"<ffprobe>"'] },
+  'revisar-texto': { load: () => import('./lib/revisar-texto.mjs'), exportName: 'revisarTexto', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  arquivar: { load: () => import('./lib/arquivar.mjs'), exportName: 'arquivar', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  publicar: { load: () => import('./lib/publicado.mjs'), exportName: 'publicar', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'registrar-desempenho': { load: () => import('./lib/publicado.mjs'), exportName: 'registrarDesempenho', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  historico: { load: () => import('./lib/publicado.mjs'), exportName: 'historico', args: ['"<projeto>"'] },
+  prova: { load: () => import('./lib/prova.mjs'), exportName: 'prova', args: ['"<projeto>"', '"<vídeo>"', '"<render>"', '"<ffmpeg>"', '"<ffprobe>"', '"<python>"', '"<modelos>"'] },
+  'segunda-opiniao': { load: () => import('./lib/segunda-opiniao.mjs'), exportName: 'segundaOpiniao', args: ['"<projeto>"', '"<vídeo>"', '"<render>"', "'<json>'"] },
+  qc: { load: () => import('./lib/qc.mjs'), exportName: 'qc', args: ['"<projeto>"', '"<vídeo>"', '"<render>"', '"<ffmpeg>"', '"<ffprobe>"'] },
+  'qc-interno': { load: () => import('./lib/qc-interno.mjs'), exportName: 'qcInterno', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  dissecar: { load: () => import('./lib/dissecar.mjs'), exportName: 'dissecar', args: ['"<projeto>"', "'<json>'", '"<ffmpeg>"', '"<ffprobe>"', '"<python>"', '"<yt-dlp>"', '"<modelos>"'] },
+  'concluir-dissecacao': { load: () => import('./lib/dissecar.mjs'), exportName: 'concluirDissecacao', args: ['"<projeto>"', "'<json>'"] },
+  'ler-outliers': { load: () => import('./lib/outliers.mjs'), exportName: 'lerOutliers', args: ['"<arquivo>"'] },
+  'conferir-temas': { load: () => import('./lib/tema.mjs'), exportName: 'conferirTemas', args: ['"<projeto>"', "'<json>'"] },
+  'escolher-tema': { load: () => import('./lib/tema.mjs'), exportName: 'escolherTema', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'escolher-voz': { load: () => import('./lib/voz.mjs'), exportName: 'escolherVoz', args: ['"<projeto>"', "'<json>'"] },
+  dossie: { load: () => import('./lib/dossie.mjs'), exportName: 'dossie', args: ['"<projeto>"', '"<vídeo>"'] },
+  'aprovar-roteiro': { load: () => import('./lib/dossie.mjs'), exportName: 'aprovarRoteiro', args: ['"<projeto>"', '"<vídeo>"'] },
+  narracao: { load: () => import('./lib/narracao.mjs'), exportName: 'narracao', args: ['"<projeto>"', '"<vídeo>"'] },
+  'montar-narracao': { load: () => import('./lib/narracao.mjs'), exportName: 'montarNarracao', args: ['"<projeto>"', '"<vídeo>"'] },
+  'alinhar-narracao': { load: () => import('./lib/narracao-alinhar.mjs'), exportName: 'alinharNarracao', args: ['"<projeto>"', '"<vídeo>"', '"<python>"', '"<modelos>"'] },
+  'aprovar-narracao': { load: () => import('./lib/narracao.mjs'), exportName: 'aprovarNarracao', args: ['"<projeto>"', '"<vídeo>"'] },
+  'reabrir-trechos': { load: () => import('./lib/narracao-reabertura.mjs'), exportName: 'reabrirTrechos', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'desfazer-reabertura': { load: () => import('./lib/narracao-reabertura.mjs'), exportName: 'desfazerReabertura', args: ['"<projeto>"', '"<vídeo>"'] },
+  'registrar-licenca': { load: () => import('./lib/licencas.mjs'), exportName: 'registrarLicenca', args: ['"<projeto>"', "'<json>'"] },
+  'receber-lista-de-arquivo': { load: () => import('./lib/lista-de-arquivo.mjs'), exportName: 'receberListaDeArquivo', args: ['"<projeto>"', '"<vídeo>"', '"<lista>"', "'<json>'"] },
+  'bloco-de-creditos': { load: () => import('./lib/licencas.mjs'), exportName: 'blocoDeCreditos', args: ['"<projeto>"', '"<vídeo>"'] },
+  'importar-musica': { load: () => import('./lib/musica.mjs'), exportName: 'importarMusica', args: ['"<projeto>"', "'<json>'"] },
+  'escolher-musica': { load: () => import('./lib/musica.mjs'), exportName: 'escolherMusica', args: ['"<projeto>"', '"<humor>"'] },
+  'mixar-audio': { load: () => import('./lib/audio-narrado.mjs'), exportName: 'mixarAudio', args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'], optional: ["'<json>'"] },
+  aceleracao: { load: () => import('./lib/codificador.mjs'), exportName: 'remotionAcceleration', args: [] },
+  'comandos-de-render': { load: () => import('./lib/render-comandos.mjs'), exportName: 'comandosDeRender', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'registrar-render': { load: () => import('./lib/fingerprint.mjs'), exportName: 'registrarRender', args: ['"<projeto>"', '"<vídeo>"', '"<versão>"', '"<composição>"'] },
+  'partes-do-render': { load: () => import('./lib/render-narrado.mjs'), exportName: 'partesDoRender', args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'], optional: ["'<json>'"] },
+  'juntar-render': { load: () => import('./lib/render-narrado.mjs'), exportName: 'juntarRender', args: ['"<projeto>"', '"<vídeo>"', '"<destino>"', '"<ffmpeg>"', '"<ffprobe>"'] },
+  'aprovar-creditos': { load: () => import('./lib/creditos.mjs'), exportName: 'aprovarCreditos', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'gastar-creditos': { load: () => import('./lib/creditos.mjs'), exportName: 'gastarCreditos', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'aprovar-custo': { load: () => import('./lib/custo.mjs'), exportName: 'aprovarCusto', args: ['"<projeto>"', '"<vídeo>"'], optional: ["'<json>'"] },
+  'folha-do-flow': { load: () => import('./lib/flow.mjs'), exportName: 'folhaDoFlow', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'ingerir-flow': { load: () => import('./lib/flow.mjs'), exportName: 'ingerirFlow', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'gastar-custo': { load: () => import('./lib/custo.mjs'), exportName: 'gastarCusto', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  custo: { load: () => import('./lib/custo.mjs'), exportName: 'custo', args: ['"<projeto>"'] },
+  'aprovar-higgsedit': { load: () => import('./lib/creditos.mjs'), exportName: 'aprovarHiggsedit', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'gastar-higgsedit': { load: () => import('./lib/creditos.mjs'), exportName: 'gastarHiggsedit', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
 };
 
 function usageError(error) {
@@ -149,6 +104,7 @@ const entry = Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : null;
 const maxArgs = entry ? entry.args.length + (entry.optional?.length ?? 0) : 0;
 const usageText = `usage: estudio.mjs ${usage}`;
 if (!entry || !folder || args.length < entry.args.length || args.length > maxArgs) usageError(usageText);
+const subcommand = (await entry.load())[entry.exportName];
 const target = path.resolve(folder);
 if (!fs.statSync(target, { throwIfNoEntry: false })?.isDirectory()) usageError(`not a folder: ${target}`);
-process.stdout.write(`${JSON.stringify(await entry.run(target, ...args), null, 2)}\n`);
+process.stdout.write(`${JSON.stringify(await subcommand(target, ...args), null, 2)}\n`);

@@ -1,0 +1,572 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-12-15T12:29:23.792Z",
+  "commit": {
+    "sha": "23a6e2371110f4f9619064a8df27cc4b9c7007cd",
+    "dirty": false
+  },
+  "mode": "gpu",
+  "machine": {
+    "os": "linux",
+    "arch": "x64",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "wsl": true,
+    "node": "v26.13.1",
+    "cpu": {
+      "model": "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz",
+      "logical": 12,
+      "physical": 6
+    },
+    "ramMb": 7943,
+    "gpu": {
+      "name": "NVIDIA GeForce RTX 3060",
+      "vramMb": 12288,
+      "driver": "621.01"
+    }
+  },
+  "measurement": {
+    "wallMs": "monotonic clock from the start of the step to the exit of its last process",
+    "cpuMs": "user plus system time of every process the step started and waited for, read from the shell builtin times",
+    "peakRamMb": "highest sum of the resident set sizes of the step's process tree, sampled every 150 ms",
+    "peakVramMb": "highest NVIDIA memory.used above its value before the step, sampled every 400 ms; null without a card or on a CPU-only run"
+  },
+  "fixtures": {
+    "speech": "voice",
+    "masterSeconds": 60,
+    "narradoSeconds": null,
+    "masterSha256": "41a8847c5ac854f404dba81abe395e3d3a87c34d311984753d27c1768d6a1771",
+    "narradoSpeechSha256": "fb1f2d32a310c1e3aaf49f2de9b09d646b44f404480470b0164d53156e341fb4"
+  },
+  "steps": [
+    {
+      "id": "cli-estado",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 10,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 849,
+        "cpuMs": 960,
+        "peakRamMb": 67,
+        "peakVramMb": 0
+      },
+      "wallSpread": 0.038,
+      "runs": [
+        {
+          "wallMs": 841,
+          "cpuMs": 950,
+          "peakRamMb": 66,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 849,
+          "cpuMs": 960,
+          "peakRamMb": 68,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 873,
+          "cpuMs": 990,
+          "peakRamMb": 67,
+          "peakVramMb": 0
+        }
+      ],
+      "detail": {
+        "command": "estado"
+      }
+    },
+    {
+      "id": "verificacao-do-computador",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 5,
+      "busyBefore": 0.01,
+      "measures": {
+        "wallMs": 2234,
+        "cpuMs": 2060,
+        "peakRamMb": 39,
+        "peakVramMb": 0
+      },
+      "wallSpread": 0.009,
+      "runs": [
+        {
+          "wallMs": 2220,
+          "cpuMs": 2060,
+          "peakRamMb": 42,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 2234,
+          "cpuMs": 2070,
+          "peakRamMb": 39,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 2241,
+          "cpuMs": 2060,
+          "peakRamMb": 38,
+          "peakVramMb": 0
+        }
+      ],
+      "detail": {
+        "missing": [
+          "node",
+          "remotion"
+        ]
+      }
+    },
+    {
+      "id": "transcricao-placa",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 4821,
+        "cpuMs": 6320,
+        "peakRamMb": 1922,
+        "peakVramMb": 2261
+      },
+      "wallSpread": 0.304,
+      "runs": [
+        {
+          "wallMs": 6121,
+          "cpuMs": 7650,
+          "peakRamMb": 1925,
+          "peakVramMb": 2261
+        },
+        {
+          "wallMs": 4821,
+          "cpuMs": 6320,
+          "peakRamMb": 1922,
+          "peakVramMb": 2200
+        },
+        {
+          "wallMs": 4657,
+          "cpuMs": 6220,
+          "peakRamMb": 1904,
+          "peakVramMb": 2296
+        }
+      ],
+      "detail": {
+        "device": "cuda",
+        "words": 145,
+        "durationSeconds": 60.011
+      }
+    },
+    {
+      "id": "transcricao-processador",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0.01,
+      "measures": {
+        "wallMs": 15713,
+        "cpuMs": 75930,
+        "peakRamMb": 2335,
+        "peakVramMb": 0
+      },
+      "wallSpread": 0.032,
+      "runs": [
+        {
+          "wallMs": 16217,
+          "cpuMs": 77260,
+          "peakRamMb": 2335,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 15713,
+          "cpuMs": 75930,
+          "peakRamMb": 2335,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 15708,
+          "cpuMs": 75610,
+          "peakRamMb": 2335,
+          "peakVramMb": 0
+        }
+      ],
+      "detail": {
+        "device": "cpu",
+        "words": 144,
+        "durationSeconds": 60.011
+      }
+    },
+    {
+      "id": "quadros-da-versao",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 7452,
+        "cpuMs": 15780,
+        "peakRamMb": 1097,
+        "peakVramMb": 0
+      },
+      "wallSpread": 0.037,
+      "runs": [
+        {
+          "wallMs": 7690,
+          "cpuMs": 16540,
+          "peakRamMb": 1060,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 7414,
+          "cpuMs": 15760,
+          "peakRamMb": 1097,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 7452,
+          "cpuMs": 15780,
+          "peakRamMb": 1106,
+          "peakVramMb": 0
+        }
+      ],
+      "detail": {
+        "stills": 4
+      }
+    },
+    {
+      "id": "render-da-versao",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0.01,
+      "measures": {
+        "wallMs": 67685,
+        "cpuMs": 180230,
+        "peakRamMb": 3165,
+        "peakVramMb": 243
+      },
+      "wallSpread": 0.027,
+      "runs": [
+        {
+          "wallMs": 66434,
+          "cpuMs": 175930,
+          "peakRamMb": 3093,
+          "peakVramMb": 243
+        },
+        {
+          "wallMs": 68228,
+          "cpuMs": 182670,
+          "peakRamMb": 3216,
+          "peakVramMb": 243
+        },
+        {
+          "wallMs": 67685,
+          "cpuMs": 180230,
+          "peakRamMb": 3165,
+          "peakVramMb": 243
+        }
+      ],
+      "detail": {
+        "file": "revisao/v01/Dica rápida 9x16.mp4",
+        "bytes": 63492418
+      }
+    },
+    {
+      "id": "mixar-audio",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 1118,
+        "cpuMs": 1170,
+        "peakRamMb": 149,
+        "peakVramMb": 0
+      },
+      "wallSpread": 0.196,
+      "runs": [
+        {
+          "wallMs": 1327,
+          "cpuMs": 1400,
+          "peakRamMb": 148,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 1108,
+          "cpuMs": 1150,
+          "peakRamMb": 149,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 1118,
+          "cpuMs": 1170,
+          "peakRamMb": 149,
+          "peakVramMb": 0
+        }
+      ],
+      "detail": {
+        "mixed": true
+      }
+    },
+    {
+      "id": "narrado-partes",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 17667,
+        "cpuMs": 39950,
+        "peakRamMb": 1719,
+        "peakVramMb": 211
+      },
+      "wallSpread": 0.009,
+      "runs": [
+        {
+          "wallMs": 17700,
+          "cpuMs": 39950,
+          "peakRamMb": 1715,
+          "peakVramMb": 211
+        },
+        {
+          "wallMs": 17667,
+          "cpuMs": 40770,
+          "peakRamMb": 1727,
+          "peakVramMb": 269
+        },
+        {
+          "wallMs": 17535,
+          "cpuMs": 39540,
+          "peakRamMb": 1719,
+          "peakVramMb": 211
+        }
+      ],
+      "detail": {
+        "parts": 3
+      }
+    },
+    {
+      "id": "narrado-juntar",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0.06,
+      "measures": {
+        "wallMs": 645,
+        "cpuMs": 730,
+        "peakRamMb": 114,
+        "peakVramMb": 0
+      },
+      "wallSpread": 0.766,
+      "runs": [
+        {
+          "wallMs": 1085,
+          "cpuMs": 1260,
+          "peakRamMb": 116,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 591,
+          "cpuMs": 670,
+          "peakRamMb": 111,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 645,
+          "cpuMs": 730,
+          "peakRamMb": 114,
+          "peakVramMb": 0
+        }
+      ],
+      "detail": {
+        "parts": 3,
+        "frames": 480
+      }
+    },
+    {
+      "id": "qc-gravado",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 5541,
+        "cpuMs": 23620,
+        "peakRamMb": 218,
+        "peakVramMb": 0
+      },
+      "wallSpread": 0.039,
+      "runs": [
+        {
+          "wallMs": 5727,
+          "cpuMs": 23620,
+          "peakRamMb": 218,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 5511,
+          "cpuMs": 23620,
+          "peakRamMb": 218,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 5541,
+          "cpuMs": 23810,
+          "peakRamMb": 218,
+          "peakVramMb": 0
+        }
+      ],
+      "detail": {
+        "passed": true
+      }
+    },
+    {
+      "id": "prova-gravado",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0.02,
+      "measures": {
+        "wallMs": 14676,
+        "cpuMs": 47220,
+        "peakRamMb": 2017,
+        "peakVramMb": 2265
+      },
+      "wallSpread": 0.772,
+      "runs": [
+        {
+          "wallMs": 24841,
+          "cpuMs": 55750,
+          "peakRamMb": 2033,
+          "peakVramMb": 2138
+        },
+        {
+          "wallMs": 14676,
+          "cpuMs": 47220,
+          "peakRamMb": 2017,
+          "peakVramMb": 2413
+        },
+        {
+          "wallMs": 13515,
+          "cpuMs": 46570,
+          "peakRamMb": 2011,
+          "peakVramMb": 2265
+        }
+      ],
+      "detail": {
+        "verdict": "aprovado",
+        "inconclusive": 0
+      }
+    },
+    {
+      "id": "qc-narrado",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0.03,
+      "measures": {
+        "wallMs": 901,
+        "cpuMs": 3700,
+        "peakRamMb": 214,
+        "peakVramMb": 0
+      },
+      "wallSpread": 0.186,
+      "runs": [
+        {
+          "wallMs": 896,
+          "cpuMs": 3680,
+          "peakRamMb": 214,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 901,
+          "cpuMs": 3700,
+          "peakRamMb": 214,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 1064,
+          "cpuMs": 3930,
+          "peakRamMb": 214,
+          "peakVramMb": 0
+        }
+      ],
+      "detail": {
+        "passed": true
+      }
+    },
+    {
+      "id": "prova-narrado",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0.05,
+      "measures": {
+        "wallMs": 9073,
+        "cpuMs": 22680,
+        "peakRamMb": 1982,
+        "peakVramMb": 2201
+      },
+      "wallSpread": 0.188,
+      "runs": [
+        {
+          "wallMs": 10044,
+          "cpuMs": 24580,
+          "peakRamMb": 2019,
+          "peakVramMb": 2201
+        },
+        {
+          "wallMs": 8337,
+          "cpuMs": 22070,
+          "peakRamMb": 1982,
+          "peakVramMb": 2199
+        },
+        {
+          "wallMs": 9073,
+          "cpuMs": 22680,
+          "peakRamMb": 1972,
+          "peakVramMb": 2202
+        }
+      ],
+      "detail": {
+        "verdict": "aprovado",
+        "inconclusive": 0
+      }
+    },
+    {
+      "id": "narracao-voz-gratis",
+      "status": "measured",
+      "repeats": 3,
+      "iterations": 1,
+      "busyBefore": 0.1,
+      "measures": {
+        "wallMs": 17594,
+        "cpuMs": 153600,
+        "peakRamMb": 987,
+        "peakVramMb": 0
+      },
+      "wallSpread": 0.628,
+      "runs": [
+        {
+          "wallMs": 27859,
+          "cpuMs": 183200,
+          "peakRamMb": 987,
+          "peakVramMb": 212
+        },
+        {
+          "wallMs": 17594,
+          "cpuMs": 151590,
+          "peakRamMb": 987,
+          "peakVramMb": 0
+        },
+        {
+          "wallMs": 16814,
+          "cpuMs": 153600,
+          "peakRamMb": 987,
+          "peakVramMb": 0
+        }
+      ],
+      "detail": {
+        "durationSeconds": 55.975,
+        "chunks": 3
+      }
+    }
+  ]
+}

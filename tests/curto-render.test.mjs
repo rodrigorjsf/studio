@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cleanup, run } from './support/narrado.mjs';
-import { askRenderCommands, runAnswered } from './support/comandos.mjs';
+import { askRenderCommands, runBatch } from './support/comandos.mjs';
+import { batchOf } from './support/render-batch.mjs';
 import { PROJETO } from './support/construcao.mjs';
 import { SHORT, curtoEmConstrucao } from './support/curto.mjs';
 import {
   needsFfmpeg, needsRender, streamsOf, tools,
 } from './support/tools.mjs';
+
+export const resourceClasses = ['render'];
 
 after(cleanup);
 
@@ -50,9 +53,11 @@ test('a chunk of a Short renders from its own folder in 9:16, muted, as many fra
   assert.equal(planned.planned, true, JSON.stringify(planned));
   const [first] = planned.partes;
   const out = path.join(video, ...first.arquivo.split('/'));
-  const [firstCommand] = askRenderCommands(dir, PROJETO, SHORT, { partes: true }).partes;
-  assert.equal(firstCommand.arquivo, first.arquivo);
-  await runAnswered(firstCommand);
+  const answer = askRenderCommands(dir, PROJETO, SHORT, { partes: true });
+  const { videos, codificacao } = batchOf(answer.comando);
+  assert.deepEqual(answer.partes.map(({ arquivo }) => arquivo), planned.partes.map(({ arquivo }) => arquivo));
+  assert.equal(videos[0].arquivo, first.arquivo);
+  await runBatch(dir, { videos: [videos[0]], codificacao });
   const [picture, ...others] = streamsOf(out);
   assert.deepEqual([picture.codec_type, picture.width, picture.height, Number(picture.nb_frames), others.length], ['video', 1080, 1920, 30, 0]);
 });

@@ -29,6 +29,7 @@ import argparse
 import importlib.util
 import json
 import os
+import subprocess
 from pathlib import Path
 
 DEFAULT_MODEL = "large-v3-turbo"
@@ -43,6 +44,18 @@ DEVICES = [("cuda", "float16"), ("cpu", "int8")]
 NVIDIA_LIBRARY_PACKAGES = ("nvidia.cublas", "nvidia.cudnn")
 FASTER_WHISPER_DEFAULT_THREADS = 4
 LOGICAL_THREADS_PER_CORE = 2
+NO_CARD = "none"
+HIDDEN_FROM_CUDA = "-1"
+NVIDIA_FREE_VRAM_QUERY = ["nvidia-smi", "--query-gpu=memory.free", "--format=csv,noheader,nounits", "-i", "0"]
+PROBE_SECONDS = 10
+SPEECH_MODEL_VRAM_MB = 2400
+VRAM_HEADROOM_MB = 512
+VRAM_PER_BATCHED_WINDOW_MB = 150
+LEAST_BATCH = 2
+MOST_BATCH = 16
+VAD_PAUSE_MS = 500
+SENTENCE_ENDINGS = (".", "!", "?")
+SAMPLING_SEED = 58
 
 
 def mmss(t: float) -> str:
@@ -102,7 +115,51 @@ def processor_threads() -> int:
     return max(FASTER_WHISPER_DEFAULT_THREADS, logical // LOGICAL_THREADS_PER_CORE)
 
 
-def transcribe(videos: list[Path], language: str, folder: Path, prompt: str | None):
+def free_vram_mb() -> int | None:
+    stated = os.environ.get("ESTUDIO_FREE_VRAM_MB", "").strip()
+    if stated == NO_CARD or os.environ.get("CUDA_VISIBLE_DEVICES") == HIDDEN_FROM_CUDA:
+        return None
+    if stated.isdigit():
+        return int(stated)
+    try:
+        answer = subprocess.run(NVIDIA_FREE_VRAM_QUERY, capture_output=True, text=True, timeout=PROBE_SECONDS)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    first = answer.stdout.strip().split("\n")[0].strip() if answer.returncode == 0 else ""
+    return int(first) if first.isdigit() else None
+
+
+def batch_size_for(free_mb: int | None) -> int | None:
+    if free_mb is None:
+        return None
+    windows = (free_mb - SPEECH_MODEL_VRAM_MB - VRAM_HEADROOM_MB) // VRAM_PER_BATCHED_WINDOW_MB
+    return min(MOST_BATCH, windows) if windows >= LEAST_BATCH else None
+
+
+def decoding_modes(device: str, sequential: bool) -> list[int | None]:
+    batch = None if sequential or device != "cuda" else batch_size_for(free_vram_mb())
+    return [batch, None] if batch else [None]
+
+
+def decode_each(model, videos: list[Path], language: str, prompt: str | None, batch: int | None):
+    import ctranslate2
+
+    options = {"language": language, "word_timestamps": True, "vad_filter": True, "initial_prompt": prompt}
+    decoder = model
+    if batch:
+        from faster_whisper import BatchedInferencePipeline
+
+        decoder = BatchedInferencePipeline(model)
+        options = {**options, "batch_size": batch, "vad_parameters": {"min_silence_duration_ms": VAD_PAUSE_MS}}
+    heard = []
+    for video in videos:
+        ctranslate2.set_random_seed(SAMPLING_SEED)
+        segments, info = decoder.transcribe(str(video), **options)
+        heard.append((list(segments), info))
+    return heard
+
+
+def transcribe(videos: list[Path], language: str, folder: Path, prompt: str | None, sequential: bool = False):
     load_nvidia_libraries()
     from faster_whisper import WhisperModel  # imported here: a usage error needs no model
 
@@ -110,18 +167,42 @@ def transcribe(videos: list[Path], language: str, folder: Path, prompt: str | No
     for device, compute in DEVICES:
         threads = processor_threads() if device == "cpu" else None
         options = {"cpu_threads": threads} if threads else {}
+        modes = decoding_modes(device, sequential)
         try:
             model = WhisperModel(str(folder), device=device, compute_type=compute, **options)
-            heard = []
-            for video in videos:
-                segments, info = model.transcribe(
-                    str(video), language=language, word_timestamps=True, vad_filter=True, initial_prompt=prompt)
-                decoded = list(segments)
-                heard.append((decoded, info))
-            return heard, device, threads
+            for batch in modes:
+                try:
+                    return decode_each(model, videos, language, prompt, batch), device, threads, batch
+                except Exception as err:  # noqa: BLE001
+                    if batch is None:
+                        raise
+                    errors.append(f"{device} (batched): {err}")
         except Exception as err:  # noqa: BLE001 — try the next device, report all at the end
             errors.append(f"{device}: {err}")
     raise SystemExit("a transcrição falhou:\n" + "\n".join(errors))
+
+
+def line_of(words) -> tuple[float, str]:
+    return words[0].start, "".join(word.word for word in words).strip()
+
+
+def sentences_of(segments, batched: bool) -> list[tuple[float, str]]:
+    if not batched:
+        return [(segment.start, segment.text.strip()) for segment in segments]
+    sentences = []
+    for segment in segments:
+        if not segment.words:
+            sentences.append((segment.start, segment.text.strip()))
+            continue
+        pending = []
+        for word in segment.words:
+            pending.append(word)
+            if word.word.rstrip().endswith(SENTENCE_ENDINGS):
+                sentences.append(line_of(pending))
+                pending = []
+        if pending:
+            sentences.append(line_of(pending))
+    return sentences
 
 
 def main() -> None:
@@ -132,6 +213,8 @@ def main() -> None:
     ap.add_argument("--idioma", default="pt")
     ap.add_argument("--kit", type=Path)
     ap.add_argument("--modelo", default=DEFAULT_MODEL)
+    ap.add_argument("--sequencial", action="store_true",
+                    help="decode one 30-second window at a time even on a graphics card with room to decode in batches")
     ap.add_argument("--outro-video", nargs=2, action="append", default=[], type=Path, metavar=("VIDEO", "SAIDA"),
                     help="one more video heard by the same load of the model, with its own output folder and summary line")
     args = ap.parse_args()
@@ -147,19 +230,23 @@ def main() -> None:
               file=sys.stderr)
         sys.exit(EXIT_MODEL_NOT_PREPARED)
 
-    heard, device, threads = transcribe([video for video, _ in jobs], args.idioma, folder, glossary_prompt(args.kit))
+    heard, device, threads, batch = transcribe(
+        [video for video, _ in jobs], args.idioma, folder, glossary_prompt(args.kit), args.sequencial)
     for (_, saida), (segments, info) in zip(jobs, heard):
         saida.mkdir(parents=True, exist_ok=True)
         words = [{"w": w.word.strip(), "s": round(w.start, 3), "e": round(w.end, 3)}
                  for segment in segments for w in (segment.words or [])]
         (saida / "palavras.json").write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
         lines = [f"<!-- {args.modelo} | {device} | {info.duration:.3f}s -->"]
-        lines += [f"[{mmss(s.start)}] {s.text.strip()}" for s in segments]
+        sentences = sentences_of(segments, bool(batch))
+        lines += [f"[{mmss(start)}] {text}" for start, text in sentences]
         (saida / "transcript.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-        summary = {"palavras": len(words), "frases": len(segments), "duracao": round(info.duration, 3),
+        summary = {"palavras": len(words), "frases": len(sentences), "duracao": round(info.duration, 3),
                    "modelo": args.modelo, "dispositivo": device}
         if threads:
             summary["threads"] = threads
+        if batch:
+            summary["lote"] = batch
         print(json.dumps({**summary, "saida": str(saida)}, ensure_ascii=False))
 
 

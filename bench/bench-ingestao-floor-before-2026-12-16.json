@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-12-16T12:17:06.836Z",
+  "commit": {
+    "sha": "5ae7ad2b7b96f79ee1b5bc35c672ab09c703e561",
+    "dirty": true
+  },
+  "mode": "cpu-only",
+  "machine": {
+    "os": "linux",
+    "arch": "x64",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "wsl": true,
+    "node": "v26.13.1",
+    "cpu": {
+      "model": "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz",
+      "logical": 8,
+      "physical": 6
+    },
+    "ramMb": 7943,
+    "gpu": {
+      "name": "NVIDIA GeForce RTX 3060",
+      "vramMb": 12288,
+      "driver": "621.01"
+    }
+  },
+  "measurement": {
+    "wallMs": "monotonic clock from the start of the step to the exit of its last process",
+    "cpuMs": "user plus system time of every process the step started and waited for, read from the shell builtin times",
+    "peakRamMb": "highest sum of the resident set sizes of the step's process tree, sampled every 150 ms",
+    "peakVramMb": "highest NVIDIA memory.used above its value before the step, sampled every 400 ms; null without a card or on a CPU-only run"
+  },
+  "fixtures": {
+    "speech": "voice",
+    "masterSeconds": 60,
+    "narradoSeconds": null,
+    "masterSha256": null,
+    "narradoSpeechSha256": null
+  },
+  "steps": [
+    {
+      "id": "ingestao-gravado",
+      "status": "measured",
+      "repeats": 5,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 26356,
+        "cpuMs": 94340,
+        "peakRamMb": 2384,
+        "peakVramMb": null
+      },
+      "wallSpread": 0.014,
+      "runs": [
+        {
+          "wallMs": 26029,
+          "cpuMs": 94700,
+          "peakRamMb": 2385,
+          "peakVramMb": null
+        },
+        {
+          "wallMs": 26362,
+          "cpuMs": 94390,
+          "peakRamMb": 2384,
+          "peakVramMb": null
+        },
+        {
+          "wallMs": 26386,
+          "cpuMs": 94190,
+          "peakRamMb": 2384,
+          "peakVramMb": null
+        },
+        {
+          "wallMs": 26356,
+          "cpuMs": 94340,
+          "peakRamMb": 2384,
+          "peakVramMb": null
+        },
+        {
+          "wallMs": 26198,
+          "cpuMs": 93410,
+          "peakRamMb": 2384,
+          "peakVramMb": null
+        }
+      ],
+      "detail": {
+        "command": "one step at a time",
+        "words": 144,
+        "overviewFrames": 1,
+        "faceFrames": 60,
+        "facesFound": 60
+      }
+    }
+  ]
+}

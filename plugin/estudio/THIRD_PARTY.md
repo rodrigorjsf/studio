@@ -1,7 +1,7 @@
 # Third-party material in the estudio plugin
 
 The plugin depends on no other plugin, marketplace or skill. It carries four pieces derived from
-third-party work, and it fetches the free offline voice with its runtime, on a Mac the Piper voice with its engine, a second listener and, only where an NVIDIA card is present, graphics-card libraries, none of which it carries, listed here with their upstream, the exact commit used, and the license terms.
+third-party work, and it fetches the free offline voice with its runtime, on a Mac the Piper voice with its engine, a second listener, a face detector and, only where an NVIDIA card is present, graphics-card libraries, none of which it carries, listed here with their upstream, the exact commit used, and the license terms.
 The machine-readable list, with the sha256 of every verbatim file, is [vendor.json](vendor.json);
 the repository's tests fail if a verbatim file changes without a matching update there.
 
@@ -1125,3 +1125,40 @@ Public License instead of this License.  But first, please read
 **The engine is not part of this package.** Its GPL code is fetched from PyPI onto the Criadora's own computer and run only as a separate process: the plugin starts the `piper` program, hands it the text on its standard input and reads raw audio from its standard output. No Piper code is imported, linked, copied or redistributed by the plugin, so the plugin keeps its own license. The audio the engine produces is the Criadora's.
 
 **The voice files are redistributed unmodified.** `pt_BR-cadu-medium.onnx`, `pt_BR-cadu-medium.onnx.json` and the voice's `MODEL_CARD` sit on the Release byte for byte, with the `MODEL_CARD` because the voices' own licensing page asks anyone who mirrors a voice to carry it: the `.onnx.json` holds no license or provenance. The `MODEL_CARD` names the dataset license (CC0) and the training base (`rdh`, CC0, trained from scratch). The mirror is no longer refreshed: the Release stays as it was published. CC0 asks for no attribution.
+
+## 9. Face detector: YuNet, mirrored, and the runtime that runs it, fetched (MIT)
+
+| | |
+|---|---|
+| Model | YuNet, `face_detection_yunet_2026may.onnx` (ONNX, 229,738 bytes, dynamic input size), from `models/face_detection_yunet` of https://github.com/opencv/opencv_zoo, a re-export of the YuNet of https://github.com/ShiqiYu/libfacedetection.train (Wu, Peng and Yu, "YuNet: A tiny millisecond-level face detector", Machine Intelligence Research 20(5), 2023) |
+| Pinned commit | `26cc381e4d2594bb9f47a26eb8fd96c94a13660d` |
+| License | **MIT**, Copyright (c) 2020 Shiqi Yu: the `LICENSE` of that directory, which its README says covers every file in it |
+| Mirror | Release `rosto-yunet-2026may-26cc381` of https://github.com/rodrigorjsf/studio |
+| Runtime | `onnxruntime` and `numpy`, the packages of section 7, fetched from PyPI into the plugin data folder's private Python by the same step |
+| In this plugin | nothing is bundled. The Preparação step `rosto` installs the runtime and downloads the model and its licence from the Release into `modelos/rosto/`, checking each sha256 recorded in `vendor.json` (source `face-detector`, mode `mirrored`). |
+
+**The model is redistributed unmodified.** `face_detection_yunet_2026may.onnx` and `LICENSE` sit on the Release byte for byte, so that the Criadora's computer never has to reach the OpenCV zoo or its Git LFS host. The maintainer refreshes the mirror with the repository's `scripts/espelhar-rosto.sh` (not part of this package), which refuses a model whose sha256 is not the pinned one, and a licence text that no longer reads MIT or is not the pinned text. The MIT License, which applies to the model and travels with it as `LICENSE`:
+
+```text
+MIT License
+
+Copyright (c) 2020 Shiqi Yu <shiqi.yu@gmail.com>
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

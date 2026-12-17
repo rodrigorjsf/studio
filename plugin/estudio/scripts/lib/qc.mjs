@@ -30,13 +30,13 @@ const EDICAO_FPS = 30;
 const CANVASES = ['1080x1920', '1920x1080', '1080x1080'];
 const LOUDNESS_TOLERANCE_LU = 1.5;
 
-export const pictureMedia = (media) => (media?.hasPicture ? media : null);
+const pictureMedia = (media) => (media?.hasPicture ? media : null);
 
 export const probe = (ffprobe, file) => pictureMedia(mediaOf(ffprobe, file));
 
-export function measure(ffmpeg, ffprobe, file, videoDir = null) {
+export function measure(ffmpeg, ffprobe, file, videoDir = null, { withPictureChanges = false } = {}) {
   const measures = measuresOf({
-    ffmpeg, ffprobe, file, videoDir,
+    ffmpeg, ffprobe, file, videoDir, withPictureChanges,
   });
   const media = pictureMedia(measures?.media);
   if (!media) return null;
@@ -170,7 +170,7 @@ export function qc(folder, projetoNome, videoNome, renderPath, ffmpeg, ffprobe) 
   if (!fs.existsSync(renderFile)) return refuse('no-render', { render: renderFile });
   const { reference, name: referenceName, refusal: noReference } = referenceOf(ffmpeg, ffprobe, dir, record, tipo);
   if (noReference) return refuse(noReference.reason, noReference);
-  const medido = measure(ffmpeg, ffprobe, renderFile, dir);
+  const medido = measure(ffmpeg, ffprobe, renderFile, dir, { withPictureChanges: tipo === 'narrado' });
   if (!medido) return refuse('probe-failed', { render: renderFile });
   const problemas = renderProblems(medido, reference, tipo);
   return {

@@ -2,10 +2,9 @@
 // Original to make a new Master; the Original is never touched. Off by default — a Criadora who trims her own videos is never
 // second-guessed — so the studio only warns when a Master looks untrimmed (`pausas`), and cuts
 // only what she approved (`precorte`).
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { h264Encoder } from './codificador.mjs';
+import { h264Attempts } from './codificador.mjs';
 import { replaceFrontmatter } from './frontmatter.mjs';
 import { transcriptProblem } from './ingest.mjs';
 import {
@@ -14,6 +13,7 @@ import {
 import { statusNames } from './estado.mjs';
 import { findRecordedVideo, readVideoRecord } from './video.mjs';
 import { parseJson } from './valores.mjs';
+import { runTool } from './programa.mjs';
 
 // A silence at least this long (seconds) before the first word, between two words or after the
 // last one is a long pause; breaths and the pauses of normal speech are shorter.
@@ -79,7 +79,7 @@ function segmentsProblem(approved) {
 
 // Duration, frame rate and audio of the Original, from ffprobe; null when it cannot be read.
 function probe(ffprobe, file) {
-  const r = spawnSync(ffprobe, ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,avg_frame_rate', '-of', 'json', file], { encoding: 'utf8' });
+  const r = runTool(ffprobe, ['-v', 'error', '-show_entries', 'format=duration:stream=codec_type,avg_frame_rate', '-of', 'json', file], { encoding: 'utf8' });
   if (r.status !== 0) return null;
   try {
     const data = JSON.parse(r.stdout);
@@ -102,12 +102,18 @@ function cut(ffmpeg, source, target, segments, audio) {
   ]).flat();
   const inputs = segments.map((_, i) => (audio ? `[v${i}][a${i}]` : `[v${i}]`)).join('');
   const graph = [...parts, `${inputs}concat=n=${segments.length}:v=1:a=${audio ? 1 : 0}[v]${audio ? '[a]' : ''}`].join(';');
-  const r = spawnSync(ffmpeg, [
+  const encodeWith = (encoder) => runTool(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-y', '-i', source, '-filter_complex', graph,
     '-map', '[v]', ...(audio ? ['-map', '[a]', '-c:a', 'aac', '-b:a', '192k'] : []),
-    ...h264Encoder(ffmpeg).args, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', target,
+    ...encoder.args, '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-f', 'mp4', target,
   ], { encoding: 'utf8' });
-  return r.status === 0 ? null : (r.stderr || r.error?.message || 'ffmpeg failed').trim().split('\n').slice(-3).join('\n');
+  let failure;
+  for (const encoder of h264Attempts(ffmpeg)) {
+    const r = encodeWith(encoder);
+    if (r.status === 0) return { codificador: encoder.codificador };
+    failure = (r.stderr || r.error?.message || 'ffmpeg failed').trim().split('\n').slice(-3).join('\n');
+  }
+  return { failure };
 }
 
 // The kept words as transcript sentences: a sentence ends at . ! ? … or where a cut falls.
@@ -159,7 +165,7 @@ export function precorte(folder, projetoNome, videoNome, approvedText, ffmpeg, f
   const master = `${MASTER}/${name}`;
   fs.mkdirSync(path.join(dir, MASTER), { recursive: true });
   const partial = path.join(dir, MASTER, `.${name}.parcial`);
-  const failure = cut(ffmpeg, at(dir, record.original), partial, segments, media.audio);
+  const { codificador, failure } = cut(ffmpeg, at(dir, record.original), partial, segments, media.audio);
   if (failure) {
     fs.rmSync(partial, { force: true });
     return { cut: false, reason: 'ffmpeg-failed', projeto, video, message: failure };
@@ -192,5 +198,5 @@ export function precorte(folder, projetoNome, videoNome, approvedText, ffmpeg, f
   fs.mkdirSync(path.dirname(at(dir, PRECORTE_MAPA)), { recursive: true });
   fs.writeFileSync(at(dir, PRECORTE_MAPA), `${JSON.stringify({ ...report, feitoEm: new Date().toISOString() }, null, 2)}\n`);
   fs.writeFileSync(path.join(dir, VIDEO_DOC), replaceFrontmatter(docText, { ...record, master }));
-  return { cut: true, projeto, video, ...report, codificador: h264Encoder(ffmpeg).codificador, palavras: kept.flat().length, palavrasCortadas: words.length - kept.flat().length };
+  return { cut: true, projeto, video, ...report, codificador, palavras: kept.flat().length, palavrasCortadas: words.length - kept.flat().length };
 }

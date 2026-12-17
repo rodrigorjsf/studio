@@ -22,3 +22,15 @@ export function foldersNamedIn(root, name, depth) {
       .flatMap((child) => foldersNamedIn(child, name, depth - 1)),
   ];
 }
+
+export function filesUnder(root, relativeFolder) {
+  const folder = path.join(root, ...relativeFolder.split('/'));
+  if (!fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return [];
+  return fs.readdirSync(folder, { withFileTypes: true })
+    .flatMap((entry) => {
+      const relative = `${relativeFolder}/${entry.name}`;
+      if (entry.isDirectory()) return filesUnder(root, relative);
+      return entry.isFile() ? [relative] : [];
+    })
+    .sort();
+}

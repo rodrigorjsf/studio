@@ -1,17 +1,14 @@
-// Seam 2 — the Remotion template, for the Quadros de estilo (ticket #10). Scaffolds a real
-// Estúdio with `criar`, puts a recording of a known solid color in as a Vídeo's Master and
-// renders the `QuadroDeEstilo` composition as a still through the Remotion CLI, as the Diretor
-// de arte does. Asserts only on the PNG: its size (the Formato of the Kit the Vídeo follows) and
-// the color at its center — her recording's color, not the Kit's background — proof the Quadro
-// is drawn on a real frame of her video.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync, execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+
+import { drawStill } from './support/comandos.mjs';
+
+export const resourceClasses = ['render'];
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -60,9 +57,9 @@ function size(file) {
 
 async function still(label, props) {
   const out = path.join(estudio, 'saida', `${label}.png`);
-  await promisify(execFile)(process.execPath, [
-    remotionCli, 'still', 'src/index.ts', 'QuadroDeEstilo', out, `--props=${JSON.stringify(props)}`, '--frame=30',
-  ], { cwd: estudio, maxBuffer: 64 * 1024 * 1024 });
+  await drawStill(estudio, {
+    composicao: 'QuadroDeEstilo', quadro: 30, destino: out, props,
+  });
   renders[label] = { ...size(out), centro: pixel(out, size(out).width / 2, size(out).height / 2) };
 }
 

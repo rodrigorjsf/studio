@@ -1,11 +1,12 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import path from 'node:path';
 import { cleanup } from './support/narrado.mjs';
+import { drawStill } from './support/comandos.mjs';
 import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
-import { needsRender, pixelsNear, pngSize, remotionCli } from './support/tools.mjs';
+import { needsRender, pixelsNear, pngSize } from './support/tools.mjs';
+
+export const resourceClasses = ['render'];
 
 after(cleanup);
 
@@ -26,15 +27,16 @@ const SHOTS = [
   { tipo: 'arquivo', inicio: 6, fim: 9, visual: 'foto verde', fonte: 'wikimedia-commons', busca: 'verde', ativo: 'ativos/verde.png', gatilho: { indice: 12, palavra: 'palavra12' } },
 ];
 const INSIDE = { tolerance: 40 };
+const UNDER_THE_AREA = { x: 0, y: 1500, width: FRAME.width, height: 60 };
+const CAPTION_SHADOW_PIXELS_ON_THE_AREA_EDGE = 9;
 
 const stills = {};
 
 async function still(estudio, label, frame, props = {}) {
   const out = path.join(estudio, 'saida', `${label}.png`);
-  await promisify(execFile)(process.execPath, [
-    remotionCli, 'still', 'src/index.ts', 'NarradoCurto', out, '--log=error', `--frame=${frame}`,
-    `--props=${JSON.stringify({ projeto: PROJETO, video: VIDEO, formato: null, ...props })}`,
-  ], { cwd: estudio, maxBuffer: 64 * 1024 * 1024 });
+  await drawStill(estudio, {
+    composicao: 'NarradoCurto', quadro: frame, destino: out, props: { projeto: PROJETO, video: VIDEO, formato: null, ...props },
+  });
   stills[label] = out;
 }
 
@@ -87,7 +89,8 @@ test('a card of a Short is still drawn with the Kit: its background and its acce
 
 test('a shot of a Short fills the whole vertical frame with its file, text or not', needsRender, () => {
   assert.equal(pixelsNear(stills.arquivo, GREEN, { region: TOP_BAND }), TOP_BAND.width * TOP_BAND.height);
-  assert.equal(pixelsNear(stills.arquivo, GREEN, { region: { x: 0, y: 1500, width: FRAME.width, height: 60 } }), FRAME.width * 60);
+  const notGreen = UNDER_THE_AREA.width * UNDER_THE_AREA.height - pixelsNear(stills.arquivo, GREEN, { region: UNDER_THE_AREA });
+  assert.ok(notGreen <= CAPTION_SHADOW_PIXELS_ON_THE_AREA_EDGE, `${notGreen} pixels under the Área livre are not the file's green`);
 });
 
 test('the Kit captions of a Short stay inside the Área livre, whether the Kit puts them at the bottom or at the top', needsRender, () => {

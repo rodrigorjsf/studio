@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { h264CappedArgs } from '../scripts/lib/codificador.mjs';
+import { h264Attempts, h264CappedArgs } from '../scripts/lib/codificador.mjs';
 import { scaledTimeLimitMs } from '../scripts/lib/programa.mjs';
 import { outputWithoutKeys } from './keyless-program.mjs';
 import { ffmpegProgram } from './programs.mjs';
@@ -33,10 +33,10 @@ async function pictureOf(ffprobe, file, environment) {
 const exceedsLimits = ({ width, height }, renderFile, durationSeconds) => Math.min(width, height) > REVIEW_COPY_MAX_SHORT_SIDE
   || (fs.statSync(renderFile).size * 8) / durationSeconds > MAX_BITS_PER_SECOND;
 
-const encodeArgs = (ffmpeg, renderFile, copyFile) => [
+const encodeArgs = (encoder, renderFile, copyFile) => [
   '-hide_banner', '-loglevel', 'error', '-y', '-i', renderFile,
   '-map', '0:v:0', '-map', '0:a:0?', '-vf', SCALE_TO_SHORT_SIDE,
-  ...h264CappedArgs(ffmpeg, { ceiling: VIDEO_CEILING, buffer: VIDEO_BUFFER }), '-pix_fmt', 'yuv420p',
+  ...h264CappedArgs(encoder, { ceiling: VIDEO_CEILING, buffer: VIDEO_BUFFER }), '-pix_fmt', 'yuv420p',
   '-c:a', 'aac', '-b:a', AUDIO_BITRATE, '-movflags', '+faststart', copyFile,
 ];
 
@@ -45,12 +45,12 @@ async function encodedCopy({ ffmpeg, renderFile, durationSeconds, environment })
   const discard = () => fs.rmSync(folder, { recursive: true, force: true });
   const file = path.join(folder, COPY_NAME);
   const timeoutMs = scaledTimeLimitMs(ENCODE_TIME_LIMIT, durationSeconds);
-  const encoded = await outputWithoutKeys(ffmpeg, encodeArgs(ffmpeg, renderFile, file), { environment, timeoutMs });
-  if (encoded.code !== 0 || !fs.existsSync(file)) {
-    discard();
-    throw new Refusal('unexpected', `The studio could not encode the reduced copy of the video that Gemini watches: ffmpeg failed or ran past its time limit of ${Math.ceil(timeoutMs / 60000)} minutes, so nothing was uploaded. Nothing was charged and the Pacote is as it was. Run the Preparação again to repair ffmpeg and ask again, or have a Claude Crítico judge the render instead.`);
+  for (const encoder of h264Attempts(ffmpeg)) {
+    const encoded = await outputWithoutKeys(ffmpeg, encodeArgs(encoder, renderFile, file), { environment, timeoutMs });
+    if (encoded.code === 0 && fs.existsSync(file)) return { file, discard };
   }
-  return { file, discard };
+  discard();
+  throw new Refusal('unexpected', `The studio could not encode the reduced copy of the video that Gemini watches: ffmpeg failed or ran past its time limit of ${Math.ceil(timeoutMs / 60000)} minutes, so nothing was uploaded. Nothing was charged and the Pacote is as it was. Run the Preparação again to repair ffmpeg and ask again, or have a Claude Crítico judge the render instead.`);
 }
 
 export async function reviewCopyOf({ renderFile, durationSeconds, environment }) {

@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 1,
+  "startedAt": "2026-12-16T06:09:39.564Z",
+  "commit": {
+    "sha": "e9bf5596ba43114fda0f476749d6669bb46347bf",
+    "dirty": false
+  },
+  "mode": "cpu-only",
+  "machine": {
+    "os": "linux",
+    "arch": "x64",
+    "kernel": "6.18.58.1-microsoft-standard-WSL2",
+    "wsl": true,
+    "node": "v26.13.1",
+    "cpu": {
+      "model": "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz",
+      "logical": 8,
+      "physical": 6
+    },
+    "ramMb": 7943,
+    "gpu": {
+      "name": "NVIDIA GeForce RTX 3060",
+      "vramMb": 12288,
+      "driver": "621.01"
+    }
+  },
+  "measurement": {
+    "wallMs": "monotonic clock from the start of the step to the exit of its last process",
+    "cpuMs": "user plus system time of every process the step started and waited for, read from the shell builtin times",
+    "peakRamMb": "highest sum of the resident set sizes of the step's process tree, sampled every 150 ms",
+    "peakVramMb": "highest NVIDIA memory.used above its value before the step, sampled every 400 ms; null without a card or on a CPU-only run"
+  },
+  "fixtures": {
+    "speech": "voice",
+    "masterSeconds": 60,
+    "narradoSeconds": null,
+    "masterSha256": "41a8847c5ac854f404dba81abe395e3d3a87c34d311984753d27c1768d6a1771",
+    "narradoSpeechSha256": "fb1f2d32a310c1e3aaf49f2de9b09d646b44f404480470b0164d53156e341fb4"
+  },
+  "steps": [
+    {
+      "id": "prova-gravado",
+      "status": "measured",
+      "repeats": 2,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 27963,
+        "cpuMs": 102360,
+        "peakRamMb": 2401,
+        "peakVramMb": null
+      },
+      "wallSpread": 0.017,
+      "runs": [
+        {
+          "wallMs": 28204,
+          "cpuMs": 102590,
+          "peakRamMb": 2401,
+          "peakVramMb": null
+        },
+        {
+          "wallMs": 27721,
+          "cpuMs": 102130,
+          "peakRamMb": 2401,
+          "peakVramMb": null
+        }
+      ],
+      "detail": {
+        "verdict": "aprovado",
+        "inconclusive": 0
+      }
+    },
+    {
+      "id": "prova-narrado",
+      "status": "measured",
+      "repeats": 2,
+      "iterations": 1,
+      "busyBefore": 0,
+      "measures": {
+        "wallMs": 14418,
+        "cpuMs": 43970,
+        "peakRamMb": 2397,
+        "peakVramMb": null
+      },
+      "wallSpread": 0.027,
+      "runs": [
+        {
+          "wallMs": 14615,
+          "cpuMs": 44020,
+          "peakRamMb": 2397,
+          "peakVramMb": null
+        },
+        {
+          "wallMs": 14220,
+          "cpuMs": 43920,
+          "peakRamMb": 2396,
+          "peakVramMb": null
+        }
+      ],
+      "detail": {
+        "verdict": "aprovado",
+        "inconclusive": 0
+      }
+    }
+  ]
+}

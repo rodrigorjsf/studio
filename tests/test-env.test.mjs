@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { runGit } from './support/git.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const testEnv = path.join(repoRoot, 'scripts', 'test-env.mjs');
@@ -13,7 +14,7 @@ const tempRoots = [];
 after(() => tempRoots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 
 const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')
-  && key !== 'ESTUDIO_DADOS' && key !== 'ESTUDIO_MODELOS' && key !== 'ESTUDIO_TEST_DADOS'));
+  && key !== 'ESTUDIO_DADOS' && key !== 'ESTUDIO_MODELOS' && key !== 'ESTUDIO_VOSK_PYTHON' && key !== 'ESTUDIO_TEST_DADOS'));
 
 function tempRoot() {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio test-env ')));
@@ -21,10 +22,7 @@ function tempRoot() {
   return root;
 }
 
-function git(cwd, ...args) {
-  const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd, env: cleanEnv, encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
-}
+const git = (cwd, ...args) => runGit(cwd, cleanEnv, ...args);
 
 const STAND_IN_INSTALLER = `#!/bin/sh
 echo "$1 $2" >> "$2/installer.log"
@@ -114,6 +112,29 @@ test('prepare runs the plugin\'s installer into the shared folder once per Prepa
   const folder = testEnvIn(main, ['folder'], { dados });
   assert.equal(folder.status, 0);
   assert.equal(folder.stdout.trim(), dados);
+});
+
+const printVoskPython = [process.execPath, '-e', 'console.log(JSON.stringify(process.env.ESTUDIO_VOSK_PYTHON ?? null))'];
+const PYTHON_OF_A_FOLDER = path.join('runtime', 'python', process.platform === 'win32' ? path.join('Scripts', 'python.exe') : path.join('bin', 'python'));
+
+test('a prepared folder that holds its Python hands it to the command as the Python of the Vosk test, and an unprepared one hands none', () => {
+  const { main, dados } = checkout();
+  const python = path.join(dados, PYTHON_OF_A_FOLDER);
+  fs.mkdirSync(path.dirname(python), { recursive: true });
+  fs.writeFileSync(python, '');
+  const vosk = () => JSON.parse(testEnvIn(main, ['run', '--', ...printVoskPython], { dados }).stdout);
+
+  assert.equal(vosk(), null);
+  assert.equal(testEnvIn(main, ['prepare'], { dados }).status, 0);
+
+  assert.equal(vosk(), python);
+});
+
+test('a prepared folder without a Python hands none to the command, so the Vosk test skips instead of failing', () => {
+  const { main, dados } = checkout();
+  assert.equal(testEnvIn(main, ['prepare'], { dados }).status, 0);
+
+  assert.equal(JSON.parse(testEnvIn(main, ['run', '--', ...printVoskPython], { dados }).stdout), null);
 });
 
 test('a failed installer step leaves the folder unprepared and prepare exits non-zero', () => {

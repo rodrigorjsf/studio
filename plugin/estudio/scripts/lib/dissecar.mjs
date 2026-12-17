@@ -130,6 +130,10 @@ export function dissecar(folder, projetoNome, requestText, ffmpeg, ffprobe, pyth
   const { projeto, dir, refusal } = narradoProjeto(folder, projetoNome);
   if (refusal) return { measured: false, ...refusal };
 
+  if (!fs.statSync(ytdlp, { throwIfNoEntry: false })?.isFile()) {
+    return { measured: false, reason: 'ytdlp-missing', projeto: projeto.id, message: 'yt-dlp is not installed on this computer: run the Preparação step ytdlp, then measure the reference again' };
+  }
+
   sweepStaleSessions();
   const { name, session, created, refusal: notOpened } = openSession(request, projeto.id);
   if (notOpened) return { measured: false, ...notOpened };

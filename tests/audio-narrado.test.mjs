@@ -111,6 +111,17 @@ test('without a music track the Narração alone is brought to the target loudne
   assert.ok(Math.abs(loudnessOf(mixedFile(dir)).integrated - TARGET_LUFS) <= 1);
 });
 
+test('the raw mix is a scratch file: neither a finished mix nor one that failed leaves it in the Vídeo folder', needsFfmpeg, () => {
+  const finished = construindo();
+  assert.equal(mix(finished.dir).mixed, true);
+  const silent = videoPlanejando({
+    duracao: SECONDS, samples: new Int16Array(SECONDS * SAMPLE_RATE), sampleRate: SAMPLE_RATE, status: 'Construção',
+    kit: { canal: { template: { planosPorMinuto: 9, loudnessLufs: TARGET_LUFS } } },
+  });
+  assert.equal(mix(silent.dir).reason, 'silent-mix');
+  for (const { video } of [finished, silent]) assert.equal(fs.existsSync(path.join(video, 'construcao', 'audio-bruto.wav')), false);
+});
+
 test('the track is recorded as used in this Vídeo, so its credit reaches the description', needsFfmpeg, () => {
   const { dir } = construindo();
   const track = importTrack(dir);
