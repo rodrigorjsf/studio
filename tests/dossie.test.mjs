@@ -6,7 +6,7 @@ import {
   answerChannel, canalAprovado, canalNarrado, cleanup, gravadoAprovado, projetoDir, readKit, run,
 } from './support/narrado.mjs';
 import {
-  DOSSIE, PROJETO, ROTEIRO, VIDEO, folderOf, fontePrimaria, fonteSecundaria, verificadorAprova, videoComDossie,
+  DOSSIE, PROJETO, ROTEIRO, VIDEO, comAutonomia, documento, folderOf, fontePrimaria, fonteSecundaria, verificadorAprova, videoComDossie,
 } from './support/roteiro.mjs';
 
 after(cleanup);
@@ -234,7 +234,6 @@ test('dossie reports why it cannot read a Vídeo: no Dossiê, one that is not va
   assert.deepEqual(run('dossie', dir, 'Sem Projeto', VIDEO).out, { checked: false, reason: 'unknown-projeto' });
 });
 
-const documento = (dir) => fs.readFileSync(path.join(folderOf(dir), 'video.md'), 'utf8');
 const dossieDe = (dir) => JSON.parse(fs.readFileSync(path.join(folderOf(dir), 'dossie.json'), 'utf8'));
 
 test('approving the script with its Dossiê moves the Vídeo from Roteiro to Narração, closes the Gate and counts it', () => {
@@ -280,11 +279,6 @@ test('the script Gate refuses a Dossiê that is not ready, and a Vídeo that is 
 });
 
 test('with Autonomia alta the Diretor approves the script once the Dossiê is ready, and records it', () => {
-  const comAutonomia = (autonomia, options) => {
-    const dir = videoComDossie(options);
-    fs.writeFileSync(path.join(dir, 'perfil.md'), fs.readFileSync(path.join(dir, 'perfil.md'), 'utf8').replace(/^autonomia: .*$/m, `autonomia: ${autonomia}`));
-    return dir;
-  };
   const media = comAutonomia('média');
   assert.equal(run('aprovar-automatico', media, PROJETO, VIDEO, 'roteiro').out.reason, 'not-eligible');
   assert.match(documento(media), /^status: Roteiro$/m);

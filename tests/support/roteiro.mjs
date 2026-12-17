@@ -61,6 +61,15 @@ export function videoComDossie({ roteiro = ROTEIRO, dossie = DOSSIE, dir = canal
   return dir;
 }
 
+export const documento = (dir) => fs.readFileSync(path.join(folderOf(dir), 'video.md'), 'utf8');
+
+export function comAutonomia(autonomia, options) {
+  const dir = videoComDossie(options);
+  const perfil = path.join(dir, 'perfil.md');
+  fs.writeFileSync(perfil, fs.readFileSync(perfil, 'utf8').replace(/^autonomia: .*$/m, `autonomia: ${autonomia}`));
+  return dir;
+}
+
 export const VERIFICADOR = 'verificador-de-fatos';
 export const CUSTO = { tokens: 18000, segundos: 42 };
 

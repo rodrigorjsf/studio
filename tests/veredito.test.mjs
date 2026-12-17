@@ -7,14 +7,13 @@ import {
 } from './support/narrado.mjs';
 import { videoNarrando } from './support/narracao.mjs';
 import {
-  CUSTO, PROJETO, VERIFICADOR, VIDEO, folderOf, registrarVeredito, turno, videoComDossie,
+  CUSTO, PROJETO, VERIFICADOR, VIDEO, comAutonomia, documento, folderOf, registrarVeredito, turno, videoComDossie,
 } from './support/roteiro.mjs';
 
 after(cleanup);
 
 const registroDe = (dir) => path.join(folderOf(dir), 'roteiro-vereditos.json');
 const turnosDe = (dir) => JSON.parse(fs.readFileSync(registroDe(dir), 'utf8')).turnos;
-const documento = (dir) => fs.readFileSync(path.join(folderOf(dir), 'video.md'), 'utf8');
 
 test('the Verificador de fatos approval is recorded with its cost, counted in the Vídeo, and answers to approve', () => {
   const dir = videoComDossie();
@@ -167,12 +166,6 @@ const dossieFile = (dir) => path.join(folderOf(dir), 'dossie.json');
 const aprovar = (dir) => run('aprovar-roteiro', dir, PROJETO, VIDEO).out;
 const aprovarSozinho = (dir) => run('aprovar-automatico', dir, PROJETO, VIDEO, 'roteiro').out;
 const statusDe = (dir) => /^status: (.*)$/m.exec(documento(dir))[1];
-
-function comAutonomia(autonomia, dir = videoComDossie()) {
-  const perfil = path.join(dir, 'perfil.md');
-  fs.writeFileSync(perfil, fs.readFileSync(perfil, 'utf8').replace(/^autonomia: .*$/m, `autonomia: ${autonomia}`));
-  return dir;
-}
 
 function staysInRoteiro(dir) {
   assert.equal(statusDe(dir), 'Roteiro');
