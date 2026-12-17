@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { GENERATED_FILE, GERADOS, PLANO } from './layout.mjs';
-import { checkedPlano, readPlano } from './plano.mjs';
+import { GENERATED_FILE, GERADOS } from './layout.mjs';
+import { readPlano, receivedPlano, savePlano } from './plano.mjs';
 import { isText, parseJsonObject } from './valores.mjs';
 import { findVideo } from './video.mjs';
 
@@ -64,13 +64,11 @@ export function receberImagensGeradas(folder, projetoNome, videoNome, imagensTex
   const { data, reason } = readPlano(dir);
   if (reason) return refuse(reason);
 
-  const { cenas, escritas, recusas } = receiveAll(parsed.value, { cenas: Array.isArray(data.cenas) ? data.cenas : [], dir });
-  if (recusas.length > 0) return refuse(recusas[0].reason, { ...recusas[0], recusas });
-  const resulting = { ...data, cenas };
-  const check = checkedPlano(found, resulting);
-  if (!check.checked) return refuse(check.reason);
-  if (!check.pronto.plano) return refuse('not-ready', { problemas: check.problemas.plano });
-  if (escritas.length > 0) fs.writeFileSync(path.join(dir, PLANO), `${JSON.stringify(resulting, null, 2)}\n`);
+  const received = receiveAll(parsed.value, { cenas: Array.isArray(data.cenas) ? data.cenas : [], dir });
+  const checked = receivedPlano(found, data, received);
+  if (checked.reason) return refuse(checked.reason, checked.details);
+  const { escritas } = received;
+  if (escritas.length > 0) savePlano(dir, checked.resulting);
   return {
     received: true, projeto, video, escritas,
   };

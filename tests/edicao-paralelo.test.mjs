@@ -14,7 +14,7 @@ const START = '1. **Start the archive search, the AI images and the audio mix to
 const starting = between(narradoBuild, START, '   **The archive search.**');
 const mixItem = between(narradoBuild, '2. **Mix the audio, once.**', '3. **The Motion designer');
 const motionItem = between(narradoBuild, '3. **The Motion designer', '4. **The Críticos');
-const POSITION = (text) => narradoBuild.indexOf(text);
+const positionOf = (text) => narradoBuild.indexOf(text);
 
 const lane = (name) => {
   const start = starting.indexOf(`   - **${name}**`);
@@ -74,7 +74,7 @@ test('the Motion designer starts only when all three are in, and each part that 
   for (const token of ['`receber-lista-de-arquivo`', '`receber-imagens-geradas`', '`mixed: true`', 'skipped']) {
     assert.ok(motionItem.includes(token), `the Motion designer's condition never says ${token}`);
   }
-  assert.ok(POSITION(START) < POSITION('2. **Mix the audio, once.**') && POSITION('2. **Mix the audio, once.**') < POSITION('3. **The Motion designer'), 'the items are out of order');
+  assert.ok(positionOf(START) < positionOf('2. **Mix the audio, once.**') && positionOf('2. **Mix the audio, once.**') < positionOf('3. **The Motion designer'), 'the items are out of order');
   assert.ok(mixItem.includes('started with item 1'), 'the mix is not said to start with the other two');
 });
 

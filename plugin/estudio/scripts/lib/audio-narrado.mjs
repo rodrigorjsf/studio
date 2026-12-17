@@ -173,10 +173,10 @@ export function mixarAudio(folder, projetoNome, videoNome, ffmpeg, ffprobe, requ
   recordMix({
     dir, lock, music, target, duracaoSeg: made.duracaoSeg, sha256: made.sha256,
   });
-  const unplaced = placeMusic({
+  const placementRefusal = placeMusic({
     folder, projetoNome, video, music,
   });
-  if (unplaced) return refuse(unplaced.reason, { message: unplaced.message });
+  if (placementRefusal) return refuse(placementRefusal.reason, { message: placementRefusal.message });
   return {
     mixed: true,
     projeto,

@@ -15,7 +15,7 @@ const CARD_TEXT = 'Pompeia, 79 d.C.';
 const ARCHIVE_SHOT = 1;
 const NO_SOURCE_SHOT = 2;
 const AI_SHOT = 5;
-const GENERATED_FILE = 'gerados/05_porto.jpg';
+const AI_SHOT_FILE = 'gerados/05_porto.jpg';
 
 const planoFile = (video) => path.join(video, 'plano.json');
 const planoOf = (video) => JSON.parse(fs.readFileSync(planoFile(video), 'utf8'));
@@ -46,7 +46,7 @@ function receberLista(prepared) {
   return run('receber-lista-de-arquivo', prepared.dir, PROJETO, VIDEO, listaFile, JSON.stringify({ [NO_SOURCE_SHOT]: CARD_TEXT }));
 }
 
-function receberImagens(prepared, imagens = { [AI_SHOT]: GENERATED_FILE }, { write = true } = {}) {
+function receberImagens(prepared, imagens = { [AI_SHOT]: AI_SHOT_FILE }, { write = true } = {}) {
   if (write) Object.values(imagens).forEach((file) => writeInto(prepared.video, file));
   return run('receber-imagens-geradas', prepared.dir, PROJETO, VIDEO, JSON.stringify(imagens));
 }
@@ -72,7 +72,7 @@ test('the archive files and the generated images, recorded in either order, leav
         { tipo: 'cartao', texto: CARD_TEXT },
       ),
       AI_SHOT,
-      { ativo: GENERATED_FILE },
+      { ativo: AI_SHOT_FILE },
     ),
   };
   assert.deepEqual(planoOf(archiveFirst.video), expected);
@@ -88,9 +88,9 @@ test('receber-imagens-geradas writes only the ativo of each generated shot and n
 
   assert.equal(code, 0);
   assert.deepEqual(out, {
-    received: true, projeto: PROJETO, video: VIDEO, escritas: [{ cena: AI_SHOT, ativo: GENERATED_FILE }],
+    received: true, projeto: PROJETO, video: VIDEO, escritas: [{ cena: AI_SHOT, ativo: AI_SHOT_FILE }],
   });
-  assert.deepEqual(planoOf(prepared.video), { ...prepared.plano, cenas: withShot(prepared.plano.cenas, AI_SHOT, { ativo: GENERATED_FILE }) });
+  assert.deepEqual(planoOf(prepared.video), { ...prepared.plano, cenas: withShot(prepared.plano.cenas, AI_SHOT, { ativo: AI_SHOT_FILE }) });
 });
 
 test('receiving the same images again changes nothing, and a redo under a new name replaces the ativo', () => {
@@ -111,7 +111,7 @@ test('a shot that is not an ia shot is refused, naming it, and nothing is writte
   const prepared = videoComPlano();
   const before = fs.readFileSync(planoFile(prepared.video), 'utf8');
 
-  const { code, out } = receberImagens(prepared, { [AI_SHOT]: GENERATED_FILE, [ARCHIVE_SHOT]: 'gerados/01_porto.jpg' });
+  const { code, out } = receberImagens(prepared, { [AI_SHOT]: AI_SHOT_FILE, [ARCHIVE_SHOT]: 'gerados/01_porto.jpg' });
 
   assert.equal(code, 0);
   assert.equal(out.received, false);
@@ -148,6 +148,6 @@ test('receber-imagens-geradas refuses a Vídeo that does not exist, and one with
   const prepared = videoPlanejando();
 
   assert.equal(run('receber-imagens-geradas', prepared.dir, PROJETO, 'Outro', '{"5": "gerados/05_porto.jpg"}').out.reason, 'unknown-video');
-  writeInto(prepared.video, GENERATED_FILE);
-  assert.equal(run('receber-imagens-geradas', prepared.dir, PROJETO, VIDEO, JSON.stringify({ [AI_SHOT]: GENERATED_FILE })).out.reason, 'no-plano');
+  writeInto(prepared.video, AI_SHOT_FILE);
+  assert.equal(run('receber-imagens-geradas', prepared.dir, PROJETO, VIDEO, JSON.stringify({ [AI_SHOT]: AI_SHOT_FILE })).out.reason, 'no-plano');
 });
