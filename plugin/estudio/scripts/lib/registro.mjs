@@ -1,5 +1,5 @@
 import {
-  isHttpUrl, isIsoDate, isLine, isPercentage, wholeCount,
+  isHttpUrl, isIsoDate, isLine, isPercentage, isPositiveCount, isPositiveNumber, wholeCount,
 } from './valores.mjs';
 
 export const PUBLICATION_RECORD = [
@@ -18,6 +18,15 @@ const NICHO_CLASSES = ['dentro', 'borda', 'fora'];
 export const isNichoClass = (v) => NICHO_CLASSES.includes(v);
 export const NICHO_RULE = `must be one of ${NICHO_CLASSES.join(', ')}`;
 
+export const EVIDENCE_RECORD = [
+  ['outlierTitulo', isLine, 'must be one line of text, the title of the outlier that inspired the topic'],
+  ['outlierCanal', isLine, 'must be one line of text, the channel of the outlier that inspired the topic'],
+  ['outlierMultiplicador', isPositiveNumber, 'must be a number above 0, the multiplier of the outlier, such as 16.5'],
+  ['outlierInscritos', isPositiveCount, 'must be a whole number of subscribers above 0, the size of the channel of the outlier'],
+  ['volume', wholeCount, 'must be a whole number of monthly searches, 0 or more'],
+  ['concorrencia', isPercentage, 'must be a competition score from 0 to 100'],
+];
+
 export const HISTORY_RECORD = [
   ['tema', isLine, 'must be one line of text'],
   ['foco', isLine, 'must be one line of text'],
@@ -26,4 +35,5 @@ export const HISTORY_RECORD = [
   ['titulo', isLine, 'must be one line of text'],
   ['miniatura', isLine, 'must be one line, a path inside the Vídeo folder'],
   ['fontes', (v) => Array.isArray(v) && v.every(isLine), 'must be a list of one-line sources'],
+  ...EVIDENCE_RECORD,
 ];

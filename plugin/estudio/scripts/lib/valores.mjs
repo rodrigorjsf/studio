@@ -12,6 +12,10 @@ export const isIsoDate = (v) => typeof v === 'string' && !Number.isNaN(Date.pars
 
 export const wholeCount = (v) => Number.isInteger(v) && v >= 0;
 
+export const isPositiveCount = (v) => Number.isInteger(v) && v > 0;
+
+export const isPositiveNumber = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
 export const isText = (value) => typeof value === 'string' && value.trim() !== '';
 
 export const nowOf = (environment = process.env) => new Date(environment.ESTUDIO_NOW ?? Date.now());

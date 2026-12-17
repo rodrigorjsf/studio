@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { nfc, subfolders } from './estado.mjs';
+import { evidenceOf, validationOf } from './evidencia.mjs';
 import { PROJETOS, VIDEOS, VIDEO_DOC } from './layout.mjs';
 import { PERFORMANCE_RECORD } from './registro.mjs';
 import { isHttpUrl, isIsoDate, isLine, isObject, parseJson } from './valores.mjs';
@@ -91,6 +92,7 @@ export function historico(folder, projetoNome) {
     const video = nfc(name);
     const { record, refusal: unreadable } = readVideoRecord({ dir: path.join(videosDir, name), projeto: projeto.id, video });
     if (unreadable) return { read: false, ...unreadable };
+    const evidence = evidenceOf(record);
     entries.push({
       video,
       iniciadoEm: record.iniciadoEm,
@@ -100,6 +102,8 @@ export function historico(folder, projetoNome) {
       foco: record.foco ?? null,
       nicho: record.nicho ?? null,
       nichoMotivo: record.nichoMotivo ?? null,
+      ...evidence,
+      ...(record.tema == null ? { validacao: null, faltam: [] } : validationOf(evidence)),
       fontes: record.fontes ?? [],
       titulo: record.titulo ?? null,
       miniatura: record.miniatura ?? null,

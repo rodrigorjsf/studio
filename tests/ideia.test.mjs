@@ -46,8 +46,8 @@ test('a CSV with a header is read by column name, in English or Portuguese, in a
   assert.deepEqual(lerOutliers(english, 'vidiq.csv').out, {
     read: true,
     outliers: [
-      { linha: 2, titulo: 'Pompeia, o último dia', canal: 'Minutos Finais', visualizacoes: 1200000, multiplicador: 16.5, idade: '3 months ago', idadeDias: 90 },
-      { linha: 3, titulo: 'Titanic: a última noite', canal: 'Histórias Sombrias', visualizacoes: 1234567, multiplicador: 9.8, idade: '11 months ago', idadeDias: 330 },
+      { linha: 2, titulo: 'Pompeia, o último dia', canal: 'Minutos Finais', visualizacoes: 1200000, multiplicador: 16.5, idade: '3 months ago', idadeDias: 90, inscritos: 45000 },
+      { linha: 3, titulo: 'Titanic: a última noite', canal: 'Histórias Sombrias', visualizacoes: 1234567, multiplicador: 9.8, idade: '11 months ago', idadeDias: 330, inscritos: 12000 },
     ],
     recusadas: [],
   });
@@ -56,6 +56,58 @@ test('a CSV with a header is read by column name, in English or Portuguese, in a
   assert.deepEqual(lerOutliers(portuguese, 'vidiq-pt.csv').out.outliers, [
     { linha: 2, titulo: 'Chernobyl', canal: 'Canal Cinza', visualizacoes: 2500000, multiplicador: 21, idade: 'há 2 anos', idadeDias: 730 },
   ]);
+});
+
+test('the subscribers column is read by its Portuguese name too, in pasted text with a header, and the size is read as views are', () => {
+  const portuguese = ['Canal;Título;Idade;Visualizações;Multiplicador;Inscritos', 'Canal Cinza;Chernobyl;há 2 anos;2,5 mi;21x;1,2 mil'].join('\n');
+  assert.deepEqual(lerOutliers(portuguese, 'vidiq-pt.csv').out.outliers, [
+    {
+      linha: 2, titulo: 'Chernobyl', canal: 'Canal Cinza', visualizacoes: 2500000, multiplicador: 21, idade: 'há 2 anos', idadeDias: 730, inscritos: 1200,
+    },
+  ]);
+
+  const pasted = [
+    'Título | Canal | Visualizações | Multiplicador | Idade | Número de inscritos',
+    'Pompeia: o último dia | Minutos Finais | 1.2M | 16.5x | 3 months ago | 45K',
+    'O naufrágio do Andrea Doria | Histórias Sombrias | 850K | 8,2x | há 5 meses | 1.234.567 inscritos',
+  ].join('\n');
+  assert.deepEqual(lerOutliers(pasted).out.outliers.map((o) => [o.titulo, o.inscritos]), [
+    ['Pompeia: o último dia', 45000],
+    ['O naufrágio do Andrea Doria', 1234567],
+  ]);
+});
+
+test('a subscribers cell that cannot be read keeps its row without the number, and the answer says which cell and why', () => {
+  const csv = [
+    'Title,Channel,Views,Outlier Score,Published,Subscribers',
+    'Pompeia,Minutos Finais,1M,16.5x,3 months ago,45K',
+    'Chernobyl,Canal Cinza,2M,21x,2 years ago,muitos',
+    'Titanic,Histórias Sombrias,900K,9x,1 year ago,',
+    'Hindenburg,Canal X,700K,7x,1 year ago,0',
+  ].join('\n');
+  const { code, out } = lerOutliers(csv, 'vidiq.csv');
+  assert.equal(code, 0);
+  assert.equal(out.read, true);
+  assert.deepEqual(out.recusadas, []);
+  assert.deepEqual(out.outliers.map((o) => [o.linha, o.titulo, o.inscritos]), [
+    [2, 'Pompeia', 45000],
+    [3, 'Chernobyl', undefined],
+    [4, 'Titanic', undefined],
+    [5, 'Hindenburg', undefined],
+  ]);
+  assert.ok(out.outliers.slice(1).every((o) => !('inscritos' in o)));
+  assert.deepEqual(out.avisos.map((a) => [a.linha, a.campo, a.motivo, a.celula]), [
+    [3, 'inscritos', 'invalid-subscribers', 'muitos'],
+    [4, 'inscritos', 'missing-subscribers', ''],
+    [5, 'inscritos', 'invalid-subscribers', '0'],
+  ]);
+  assert.ok(out.avisos.every((a) => typeof a.mensagem === 'string' && a.mensagem !== ''));
+});
+
+test('a file with no subscribers column answers exactly as before, with no warning', () => {
+  const { out } = lerOutliers('Title,Channel,Views,Outlier Score,Published\nPompeia,Minutos Finais,1M,16.5x,3 months ago');
+  assert.deepEqual(Object.keys(out), ['read', 'outliers', 'recusadas']);
+  assert.ok(out.outliers.every((o) => !('inscritos' in o)));
 });
 
 test('a malformed row is refused with its line and its reason, and the good rows around it are still read', () => {
@@ -168,6 +220,12 @@ const DENTRO = { nicho: 'dentro', nichoMotivo: 'É uma tragédia do século XX, 
 const FORA = { nicho: 'fora', nichoMotivo: 'Renda fixa não é uma tragédia do século XX.' };
 const ESCOLHA = { tema: 'A erupção do Vesúvio em Pompeia', foco: 'As últimas 24 horas dos moradores', fontes: FONTES, ...NICHO };
 
+const OUTLIER = {
+  titulo: 'Pompeia: o último dia', canal: 'Minutos Finais', multiplicador: 16.5, inscritos: 45000,
+};
+const NO_EVIDENCE = { outlier: null, volume: null, concorrencia: null };
+const ALL_MISSING = ['outlier', 'volume', 'concorrencia'];
+
 const documento = (dir, video) => fs.readFileSync(path.join(projetoDir(dir, PROJETO), 'videos', video, 'video.md'), 'utf8');
 const videoEm = (dir, video) => run('estado', dir).out.projetos.find((p) => p.id === PROJETO).videos.find((v) => v.id === video);
 
@@ -183,7 +241,18 @@ test('the topic Gate records the topic, its angle and its sources, closes the Ga
   const { code, out } = run('escolher-tema', dir, PROJETO, 'Pompeia', json(ESCOLHA));
   assert.equal(code, 0);
   assert.deepEqual(out, {
-    chosen: true, projeto: PROJETO, video: 'Pompeia', status: 'Pesquisa', tema: ESCOLHA.tema, foco: ESCOLHA.foco, fontes: FONTES, ...NICHO, gates: 1,
+    chosen: true,
+    projeto: PROJETO,
+    video: 'Pompeia',
+    status: 'Pesquisa',
+    tema: ESCOLHA.tema,
+    foco: ESCOLHA.foco,
+    fontes: FONTES,
+    ...NICHO,
+    ...NO_EVIDENCE,
+    validacao: 'sem validação',
+    faltam: ALL_MISSING,
+    gates: 1,
   });
 
   const state = run('estado', dir).out;
@@ -344,6 +413,128 @@ test('a topic both covered and outside the niche needs both confirmations, and e
   assert.deepEqual([both.chosen, both.status, both.nicho], [true, 'Pesquisa', 'fora']);
 });
 
+test('a topic with no evidence is chosen, and the answer calls it sem validação and says all three pieces are missing', () => {
+  const dir = videoEmIdeia();
+  const out = run('escolher-tema', dir, PROJETO, 'Pompeia', json(ESCOLHA)).out;
+  assert.deepEqual(
+    [out.chosen, out.outlier, out.volume, out.concorrencia, out.validacao, out.faltam],
+    [true, null, null, null, 'sem validação', ALL_MISSING],
+  );
+  const [entry] = run('historico', dir, PROJETO).out.videos;
+  assert.deepEqual(
+    [entry.outlier, entry.volume, entry.concorrencia, entry.validacao, entry.faltam],
+    [null, null, null, 'sem validação', ALL_MISSING],
+  );
+});
+
+for (const [name, evidence, validacao, faltam] of [
+  ['the outlier alone', { outlier: OUTLIER }, 'parcial', ['volume', 'concorrencia']],
+  ['the volume alone', { volume: 12000 }, 'parcial', ['outlier', 'concorrencia']],
+  ['the competition alone', { concorrencia: 35 }, 'parcial', ['outlier', 'volume']],
+  ['the outlier and the volume', { outlier: OUTLIER, volume: 12000 }, 'parcial', ['concorrencia']],
+  ['the volume and the competition', { volume: 0, concorrencia: 0 }, 'parcial', ['outlier']],
+  ['the outlier, the volume and the competition', { outlier: OUTLIER, volume: 12000, concorrencia: 35 }, 'validado', []],
+]) {
+  test(`${name} make a topic ${validacao}, the answer names what is missing and the history keeps both`, () => {
+    const dir = videoEmIdeia();
+    const out = run('escolher-tema', dir, PROJETO, 'Pompeia', json({ ...ESCOLHA, ...evidence })).out;
+    const expected = { ...NO_EVIDENCE, ...evidence };
+    assert.deepEqual(
+      [out.chosen, out.validacao, out.faltam, out.outlier, out.volume, out.concorrencia],
+      [true, validacao, faltam, expected.outlier && { ...OUTLIER }, expected.volume, expected.concorrencia],
+    );
+    const [entry] = run('historico', dir, PROJETO).out.videos;
+    assert.deepEqual(
+      [entry.validacao, entry.faltam, entry.outlier, entry.volume, entry.concorrencia],
+      [validacao, faltam, expected.outlier && { ...OUTLIER }, expected.volume, expected.concorrencia],
+    );
+    assert.deepEqual(run('estado', dir).out.errors, []);
+  });
+}
+
+test('the source outlier keeps its channel size when it is known and reads it as null when it is not', () => {
+  const dir = videoEmIdeia();
+  const { inscritos, ...semInscritos } = OUTLIER;
+  const out = run('escolher-tema', dir, PROJETO, 'Pompeia', json({ ...ESCOLHA, outlier: semInscritos })).out;
+  assert.deepEqual(out.outlier, { ...semInscritos, inscritos: null });
+  assert.deepEqual(run('historico', dir, PROJETO).out.videos[0].outlier, { ...semInscritos, inscritos: null });
+  assert.equal(out.validacao, 'parcial');
+});
+
+test('a Validação do tema is never an input: the command refuses it by name, whatever the level, and changes nothing', () => {
+  const dir = videoEmIdeia();
+  const before = documento(dir, 'Pompeia');
+  for (const validacao of ['validado', 'parcial', 'sem validação', 7, null]) {
+    const out = run('escolher-tema', dir, PROJETO, 'Pompeia', json({ ...ESCOLHA, outlier: OUTLIER, validacao })).out;
+    assert.equal(out.chosen, false, json(validacao));
+    assert.equal(out.reason, 'invalid-input', json(validacao));
+    assert.ok(out.message.includes('validacao'), out.message);
+  }
+  assert.equal(documento(dir, 'Pompeia'), before);
+  assert.equal(videoEm(dir, 'Pompeia').status, 'Ideia');
+});
+
+const BAD_EVIDENCE = [
+  ['a volume that is not a number', { volume: 'alto' }, 'volume'],
+  ['a volume that is not whole', { volume: 1200.5 }, 'volume'],
+  ['a negative volume', { volume: -1 }, 'volume'],
+  ['a null volume', { volume: null }, 'volume'],
+  ['a competition above 100', { concorrencia: 101 }, 'concorrencia'],
+  ['a negative competition', { concorrencia: -3 }, 'concorrencia'],
+  ['a competition that is a word', { concorrencia: 'baixa' }, 'concorrencia'],
+  ['an outlier that is not an object', { outlier: 'Pompeia, 16.5x' }, 'outlier'],
+  ['an outlier with no title', { outlier: { canal: OUTLIER.canal, multiplicador: 16.5 } }, 'outlier.titulo'],
+  ['an outlier with a title on two lines', { outlier: { ...OUTLIER, titulo: 'duas\nlinhas' } }, 'outlier.titulo'],
+  ['an outlier with no channel', { outlier: { titulo: OUTLIER.titulo, multiplicador: 16.5 } }, 'outlier.canal'],
+  ['an outlier with no multiplier', { outlier: { titulo: OUTLIER.titulo, canal: OUTLIER.canal } }, 'outlier.multiplicador'],
+  ['an outlier with a multiplier of zero', { outlier: { ...OUTLIER, multiplicador: 0 } }, 'outlier.multiplicador'],
+  ['an outlier with a multiplier written as text', { outlier: { ...OUTLIER, multiplicador: '16.5x' } }, 'outlier.multiplicador'],
+  ['an outlier whose subscribers are not whole', { outlier: { ...OUTLIER, inscritos: 45.5 } }, 'outlier.inscritos'],
+  ['an outlier whose subscribers are a word', { outlier: { ...OUTLIER, inscritos: 'muitos' } }, 'outlier.inscritos'],
+  ['an outlier whose subscribers are zero', { outlier: { ...OUTLIER, inscritos: 0 } }, 'outlier.inscritos'],
+  ['an outlier with a field of its own that is not one of the four', { outlier: { ...OUTLIER, visualizacoes: 1200000 } }, 'outlier.visualizacoes'],
+];
+
+for (const [name, evidence, field] of BAD_EVIDENCE) {
+  test(`the topic Gate refuses ${name} by its field and changes nothing`, () => {
+    const dir = videoEmIdeia();
+    const before = documento(dir, 'Pompeia');
+    const out = run('escolher-tema', dir, PROJETO, 'Pompeia', json({ ...ESCOLHA, ...evidence })).out;
+    assert.equal(out.chosen, false, json(evidence));
+    assert.equal(out.reason, 'invalid-input', json(evidence));
+    assert.ok(out.message.includes(field), `${field}: ${out.message}`);
+    assert.equal(documento(dir, 'Pompeia'), before);
+    assert.equal(videoEm(dir, 'Pompeia').status, 'Ideia');
+  });
+}
+
+test('a Vídeo sent back to Ideia that chooses again with less evidence keeps none of the earlier evidence', () => {
+  const dir = videoEmIdeia();
+  assert.equal(run('escolher-tema', dir, PROJETO, 'Pompeia', json({ ...ESCOLHA, outlier: OUTLIER, volume: 12000, concorrencia: 35 })).out.validacao, 'validado');
+  run('registrar-video', dir, PROJETO, 'Pompeia', json({ status: 'Ideia' }));
+  const out = run('escolher-tema', dir, PROJETO, 'Pompeia', json({ ...ESCOLHA, volume: 800 })).out;
+  assert.deepEqual([out.validacao, out.faltam, out.outlier, out.volume, out.concorrencia], ['parcial', ['outlier', 'concorrencia'], null, 800, null]);
+  const [entry] = run('historico', dir, PROJETO).out.videos;
+  assert.deepEqual([entry.validacao, entry.outlier, entry.volume, entry.concorrencia], ['parcial', null, 800, null]);
+});
+
+test('with Autonomia alta the Diretor chooses a topic with no validation at all, and one with evidence keeps it', () => {
+  const dir = videoEmIdeia();
+  comAutonomia(dir, 'alta');
+  const semValidacao = aprovarTema(dir, { ...ESCOLHA, ...DENTRO });
+  assert.deepEqual([semValidacao.approved, semValidacao.status, semValidacao.validacao], [true, 'Pesquisa', 'sem validação']);
+
+  const outro = videoEmIdeia('Titanic', dir);
+  const validado = run('aprovar-automatico', dir, PROJETO, 'Titanic', 'tema', json({
+    escolha: {
+      ...ESCOLHA, ...DENTRO, tema: 'O naufrágio do Titanic', outlier: OUTLIER, volume: 12000, concorrencia: 35,
+    },
+    decisao: DECISAO,
+  })).out;
+  assert.deepEqual([validado.approved, validado.validacao, validado.faltam], [true, 'validado', []]);
+  assert.equal(run('historico', outro, PROJETO).out.videos.find((v) => v.video === 'Titanic').volume, 12000);
+});
+
 test('the topic Gate refuses a Vídeo that is not in Ideia, one that does not exist and one of a Gravado Projeto', () => {
   const dir = videoEmIdeia();
   run('registrar-video', dir, PROJETO, 'Pompeia', json({ status: 'Pesquisa' }));
@@ -429,6 +620,29 @@ test('the Ideia section reads the Print, then counts her confirmation of what wa
   const positions = ['Print', 'ler-outliers', '"somar": {"perguntas": 1}', 'conferir-temas', 'escolher-tema'].map((needle) => ideia.indexOf(needle));
   assert.ok(positions.every((position) => position >= 0), `a step is missing from the Ideia section: ${positions}`);
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
+});
+
+const IDEIA_START = '### Ideia: the outliers and the topic\n';
+const ideiaSection = () => skillText('novo-video').split(IDEIA_START)[1]?.split('\n### ')[0] ?? '';
+
+test('the Ideia section reads the subscribers, asks for the volume and the competition and confirms them with her before escolher-tema takes them', () => {
+  const ideia = ideiaSection();
+  for (const word of ['inscritos', 'Inscritos', 'Subscribers', 'avisos', 'volume', 'concorrencia', 'source outlier']) {
+    assert.ok(ideia.includes(word), `the Ideia section never names ${word}`);
+  }
+  const checkHistory = ideia.indexOf('estudio.mjs" conferir-temas');
+  const askDemand = ideia.indexOf('search volume');
+  const choose = ideia.indexOf('estudio.mjs" escolher-tema');
+  assert.ok(checkHistory >= 0 && checkHistory < askDemand && askDemand < choose, `the demand step is out of order: ${[checkHistory, askDemand, choose]}`);
+  assert.ok(ideia.slice(askDemand, choose).includes('"somar": {"perguntas": 1}'), 'the demand she pasted is not confirmed and counted before the Gate');
+});
+
+test('the Ideia section shows the level, what is missing and the outlier with its channel size, derives no level itself and never promises views', () => {
+  const ideia = ideiaSection();
+  for (const word of ['validado', 'parcial', 'sem validação', 'faltam', 'validacao', 'promise of views']) {
+    assert.ok(ideia.includes(word), `the Ideia section never names ${word}`);
+  }
+  assert.ok(ideia.includes('refuses `validacao` as an input'));
 });
 
 const referenceText = (name) => fs.readFileSync(path.join(pluginRoot, 'skills', 'estudio', 'references', name), 'utf8').replaceAll('\r\n', '\n');

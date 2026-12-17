@@ -135,7 +135,7 @@ The Diretor's judgment of a topic against the channel's niche: dentro (the chann
 _Avoid_: tema válido, relevância, score
 
 **Validação do tema**:
-How much evidence of demand a topic carries: validado (its source outlier, search volume and competition), parcial (some of them) or sem validação (none). It warns; it never blocks, and it promises no views.
+How much evidence of demand a topic carries: validado (its source outlier, search volume and competition), parcial (some of them) or sem validação (none). The command derives it from what she pasted and never takes it as an input; the size of the source outlier's channel is shown beside it and is not one of the three. It warns; it never blocks, and it promises no views.
 _Avoid_: score, aprovação do tema (that is the Gate)
 
 **Hipótese de desempenho**:

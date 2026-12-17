@@ -17,7 +17,7 @@ Each stop runs through one command, which records it, counts it and lists it in 
 
 | Stop | `<gate>` | What you do |
 |---|---|---|
-| The topic (Ideia), when its niche class is `dentro` or `borda` | `tema` | Pick your recommendation from the shortlist; add `"escolha": {tema, foco, fontes, nicho, nichoMotivo}` as `escolher-tema` takes it. |
+| The topic (Ideia), when its niche class is `dentro` or `borda` | `tema` | Pick your recommendation from the shortlist; add `"escolha": {tema, foco, fontes, nicho, nichoMotivo}` as `escolher-tema` takes it, with the evidence she confirmed (`outlier`, `volume`, `concorrencia`) when there is any. A topic whose Validação do tema is `parcial` or `sem validação` is chosen all the same: the validation warns and never blocks. |
 | The Verificador's doubts | `decisao` | Take the answer the sources support best, change the script, record one `decisao` per doubt. |
 | The script and Dossiê | `roteiro` | Once the Verificador says `aprovado`. |
 | The Narração | `narracao` | Once its alignment is `pronto`; tell her where `narracao.wav` is. |
