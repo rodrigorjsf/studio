@@ -1,6 +1,6 @@
 import { nfc } from './estado.mjs';
 import { historico } from './publicado.mjs';
-import { NICHO_CLASSES } from './registro.mjs';
+import { isNichoClass, NICHO_RULE } from './registro.mjs';
 import {
   isHttpUrl, isLine, normalizedWords, parseJson, parseJsonObject,
 } from './valores.mjs';
@@ -53,7 +53,7 @@ function choiceProblem(input) {
   if (!isLine(input.tema)) return 'tema must be one line of text, the topic she chose';
   if (!isLine(input.foco)) return 'foco must be one line of text, the angle of the topic';
   if (!Array.isArray(input.fontes) || !input.fontes.every(isLine)) return 'fontes must be a list of one-line sources';
-  if (!NICHO_CLASSES.includes(input.nicho)) return `nicho must be one of ${NICHO_CLASSES.join(', ')}: your judgment of the topic against the channel's niche`;
+  if (!isNichoClass(input.nicho)) return `nicho ${NICHO_RULE}: your judgment of the topic against the channel's niche`;
   if (!isLine(input.nichoMotivo)) return 'nichoMotivo must be one line of text, the reason for the niche class';
   if ('mesmoAssim' in input && typeof input.mesmoAssim !== 'boolean') return 'mesmoAssim must be true or false';
   if ('nichoConfirmado' in input && typeof input.nichoConfirmado !== 'boolean') return 'nichoConfirmado must be true or false';

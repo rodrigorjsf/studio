@@ -164,6 +164,7 @@ const FONTES = [
   'Museu Arqueológico, Pompeia: a última manhã, https://museu.example.net/pompeia/ultima-manha',
 ];
 const NICHO = { nicho: 'borda', nichoMotivo: 'Pompeia é do ano 79, mas é a mesma tragédia contada hora a hora.' };
+const DENTRO = { nicho: 'dentro', nichoMotivo: 'É uma tragédia do século XX, o nicho do canal.' };
 const FORA = { nicho: 'fora', nichoMotivo: 'Renda fixa não é uma tragédia do século XX.' };
 const ESCOLHA = { tema: 'A erupção do Vesúvio em Pompeia', foco: 'As últimas 24 horas dos moradores', fontes: FONTES, ...NICHO };
 
@@ -221,8 +222,7 @@ test('with Autonomia alta the Diretor picks the recommended topic, and the recor
 test('with Autonomia alta a topic inside the niche is approved automatically and its class is kept', () => {
   const dir = videoEmIdeia();
   comAutonomia(dir, 'alta');
-  const dentro = { ...ESCOLHA, nicho: 'dentro', nichoMotivo: 'É uma tragédia do século XX, o nicho do canal.' };
-  const out = aprovarTema(dir, dentro);
+  const out = aprovarTema(dir, { ...ESCOLHA, ...DENTRO });
   assert.deepEqual([out.approved, out.status, out.nicho], [true, 'Pesquisa', 'dentro']);
   assert.equal(run('historico', dir, PROJETO).out.videos[0].nicho, 'dentro');
 });
@@ -297,11 +297,10 @@ test('the topic Gate refuses a topic with no niche class, an unknown class or no
 
 test('a topic inside the niche is chosen with no confirmation, and its class and reason are kept in the history', () => {
   const dir = videoEmIdeia();
-  const dentro = { nicho: 'dentro', nichoMotivo: 'É uma tragédia do século XX, o nicho do canal.' };
-  const out = run('escolher-tema', dir, PROJETO, 'Pompeia', json({ ...ESCOLHA, ...dentro })).out;
-  assert.deepEqual([out.chosen, out.nicho, out.nichoMotivo], [true, dentro.nicho, dentro.nichoMotivo]);
+  const out = run('escolher-tema', dir, PROJETO, 'Pompeia', json({ ...ESCOLHA, ...DENTRO })).out;
+  assert.deepEqual([out.chosen, out.nicho, out.nichoMotivo], [true, DENTRO.nicho, DENTRO.nichoMotivo]);
   const [entry] = run('historico', dir, PROJETO).out.videos;
-  assert.deepEqual([entry.nicho, entry.nichoMotivo], [dentro.nicho, dentro.nichoMotivo]);
+  assert.deepEqual([entry.nicho, entry.nichoMotivo], [DENTRO.nicho, DENTRO.nichoMotivo]);
   assert.deepEqual(run('estado', dir).out.errors, []);
 });
 
@@ -404,7 +403,7 @@ for (const autonomia of ['baixa', 'média']) {
   test(`with Autonomia ${autonomia} the topic Gate stays hers, whatever the niche class`, () => {
     const dir = videoEmIdeia();
     comAutonomia(dir, autonomia);
-    for (const nicho of [{ nicho: 'dentro', nichoMotivo: 'É o nicho do canal.' }, NICHO]) {
+    for (const nicho of [DENTRO, NICHO]) {
       const out = aprovarTema(dir, { ...ESCOLHA, ...nicho });
       assert.equal(out.approved, false);
       assert.equal(out.reason, 'not-eligible');

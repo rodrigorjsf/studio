@@ -14,12 +14,14 @@ export const PERFORMANCE_RECORD = [
   ['ctr', isPercentage, 'must be a percentage, 0 to 100'],
 ];
 
-export const NICHO_CLASSES = ['dentro', 'borda', 'fora'];
+const NICHO_CLASSES = ['dentro', 'borda', 'fora'];
+export const isNichoClass = (v) => NICHO_CLASSES.includes(v);
+export const NICHO_RULE = `must be one of ${NICHO_CLASSES.join(', ')}`;
 
 export const HISTORY_RECORD = [
   ['tema', isLine, 'must be one line of text'],
   ['foco', isLine, 'must be one line of text'],
-  ['nicho', (v) => NICHO_CLASSES.includes(v), `must be one of ${NICHO_CLASSES.join(', ')}`],
+  ['nicho', isNichoClass, NICHO_RULE],
   ['nichoMotivo', isLine, 'must be one line of text'],
   ['titulo', isLine, 'must be one line of text'],
   ['miniatura', isLine, 'must be one line, a path inside the Vídeo folder'],
