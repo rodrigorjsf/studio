@@ -22,6 +22,8 @@ export const nowOf = (environment = process.env) => new Date(environment.ESTUDIO
 
 export const isPercentage = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
 
+export const byName = (a, b) => a.localeCompare(b, 'pt-BR');
+
 export const isLine = (v) => typeof v === 'string' && v.trim() !== '' && !/[\r\n]/.test(v);
 
 export function isHttpUrl(v) {

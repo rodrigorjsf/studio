@@ -19,7 +19,7 @@ import {
   DISMISSAL_RECORD, HISTORY_RECORD, HYPOTHESIS_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD,
 } from './registro.mjs';
 import { dueMarkOf, remindersOf } from './lembretes.mjs';
-import { isIsoDate, isLine, isNonNegativeNumber, nowOf, wholeCount } from './valores.mjs';
+import { byName, isIsoDate, isLine, isNonNegativeNumber, nowOf, wholeCount } from './valores.mjs';
 
 // Files an OS or Claude drops into any folder; they do not make a folder "not empty".
 const IGNORABLE = new Set(['Thumbs.db', 'desktop.ini']);
@@ -132,7 +132,6 @@ export const isFinished = (status) => STATUSES.get(status)?.finished === true;
 // Mac file systems hand back decomposed accents (NFD); report every name composed (NFC)
 // so "Lançamento" is the same string on Mac, Windows and Linux.
 export const nfc = (name) => name.normalize('NFC');
-const byName = (a, b) => a.localeCompare(b, 'pt-BR');
 
 // A folder's subfolders (Projetos, Vídeos), hidden and system ones left out, in pt-BR order.
 export function subfolders(dir) {
