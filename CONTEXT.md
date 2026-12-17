@@ -138,6 +138,10 @@ _Avoid_: tema válido, relevância, score
 How much evidence of demand a topic carries: validado (its source outlier, search volume and competition), parcial (some of them) or sem validação (none). The command derives it from what she pasted and never takes it as an input; the size of the source outlier's channel is shown beside it and is not one of the three. It warns; it never blocks, and it promises no views.
 _Avoid_: score, aprovação do tema (that is the Gate)
 
+**Lembrete de números**:
+The one line, once per session, that a published Narrado Vídeo is due for its views at 7 or 28 days (from 28 days on only the 28-day mark), with a long Vídeo and its Shorts asked for together. She pastes the numbers, leaves it for later or dismisses the mark; dismissing one mark never dismisses the other. It never counts as a Vídeo waiting for her and never changes the next step.
+_Avoid_: alerta, notificação, tarefa
+
 **Hipótese de desempenho**:
 The likely reason a published Vídeo did better or worse than its channel's median, proposed by the Diretor and confirmed or corrected by the Criadora. It stays a hypothesis: the numbers never prove the cause.
 _Avoid_: motivo, causa, aprendizado (that is a Kit learning)

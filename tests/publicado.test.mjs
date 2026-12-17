@@ -199,6 +199,7 @@ test('registrar-desempenho records the views at 7 days, the retention and the CT
     status: 'Publicado',
     url: URL_DO_VIDEO,
     desempenho: { visualizacoes7dias: 12400, visualizacoes28dias: null, retencao: 41.5, ctr: 5.2 },
+    lembretesDispensados: [],
   });
   assert.deepEqual(run('estado', dir).out.errors, []);
 });

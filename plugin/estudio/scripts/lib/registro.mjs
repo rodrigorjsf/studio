@@ -14,6 +14,17 @@ export const PERFORMANCE_RECORD = [
   ['ctr', isPercentage, 'must be a percentage, 0 to 100'],
 ];
 
+export const MARKS = [
+  { name: '7dias', days: 7, views: 'visualizacoes7dias' },
+  { name: '28dias', days: 28, views: 'visualizacoes28dias' },
+];
+export const isMarkName = (v) => MARKS.some(({ name }) => name === v);
+export const MARK_RULE = `must be one of ${MARKS.map(({ name }) => name).join(', ')}`;
+
+export const DISMISSAL_RECORD = [
+  ['lembretesDispensados', (v) => Array.isArray(v) && v.every(isMarkName), `must be a list of marks, each ${MARK_RULE}`],
+];
+
 const NICHO_CLASSES = ['dentro', 'borda', 'fora'];
 export const isNichoClass = (v) => NICHO_CLASSES.includes(v);
 export const NICHO_RULE = `must be one of ${NICHO_CLASSES.join(', ')}`;

@@ -247,6 +247,14 @@ Once she posts a Vídeo, the studio keeps where it went up and, later, how it di
    ```
 
    Views are whole numbers; `retencao` and `ctr` are percentages from 0 to 100. A number she does not give stays as it was, and `null` clears one. It refuses `not-published` (no link yet: ask for it first) and `invalid-input` (name which number is wrong).
+
+   The same command dismisses the reminder of a mark, when she does not want to paste that mark's numbers:
+
+   ```bash
+   "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" registrar-desempenho "." "<projeto>" "<nome do vídeo>" '{"dispensar": ["7dias"]}'
+   ```
+
+   `dispensar` is a list of marks, `7dias` and `28dias`; dismissing one never dismisses the other, and numbers and `dispensar` may come in one call. The answer's `lembretesDispensados` lists every mark dismissed so far. Pasting a mark's views ends its reminder too; the reminders are the `lembretesDeNumeros` of `estado`, which the estudio skill tells her about once per session.
 3. **The history.** `"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" historico "." "<projeto>"` lists every Vídeo of the Projeto, oldest started first: its `status`, `tema`, `foco`, `fontes`, `titulo`, `miniatura` (a path inside the Vídeo's `path` folder), `publicadoEm`, `url` and `desempenho`. A brainstorm reads it to avoid a topic the channel already covered. The topic, focus and sources are recorded with `registrar-video` (`tema`, `foco`, `fontes`), the title and thumbnail the same way (`titulo`, `miniatura`), by the stage that settles each.
 
 ## Rules
