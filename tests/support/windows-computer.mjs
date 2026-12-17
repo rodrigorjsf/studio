@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { firstAnswer } from './first-answer.mjs';
 import { tempRoots } from './stand-in-programs.mjs';
 import { cacheOf, estudioFolder, fakeFasterWhisper, filesOf, pluginRoot, writeFiles } from './computer.mjs';
 
@@ -8,7 +9,12 @@ export const hasWindows = spawnSync('powershell.exe', ['-NoProfile', '-Command',
 
 export const windows = (linuxPath) => spawnSync('wslpath', ['-w', linuxPath], { encoding: 'utf8' }).stdout.trim();
 export const linux = (windowsPath) => spawnSync('wslpath', ['-u', windowsPath], { encoding: 'utf8' }).stdout.trim();
-const systemProgram = (name) => linux(spawnSync('powershell.exe', ['-NoProfile', '-Command', `"$env:SystemRoot\\System32\\${name}"`], { encoding: 'utf8' }).stdout.trim());
+const powershellAnswer = (question) => firstAnswer(() => spawnSync('powershell.exe', ['-NoProfile', '-Command', question], { encoding: 'utf8' }).stdout, { question });
+let systemFolder;
+const systemProgram = (name) => {
+  systemFolder ??= linux(powershellAnswer('"$env:SystemRoot\\System32"'));
+  return path.join(systemFolder, name);
+};
 
 export const powershell = (args, env = '') => spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', `${env} & powershell -NoProfile -ExecutionPolicy Bypass ${args}; exit $LASTEXITCODE`], { encoding: 'utf8' });
 
@@ -33,7 +39,7 @@ export function windowsPythonStandIn(program, mirror, packageFiles = [], report 
 let counter = 0;
 
 export function windowsComputer() {
-  const temp = spawnSync('powershell.exe', ['-NoProfile', '-Command', '[IO.Path]::GetTempPath()'], { encoding: 'utf8' }).stdout.trim();
+  const temp = powershellAnswer('[IO.Path]::GetTempPath()');
   counter += 1;
   const root = linux(`${temp}estúdio verificar ${process.pid} ${counter}`);
   fs.mkdirSync(root, { recursive: true });
