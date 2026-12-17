@@ -1,4 +1,4 @@
-import { measureOf } from './comparacao.mjs';
+import { latestMeasuredMarkOf } from './comparacao.mjs';
 import { CORRECTED_ANSWER, HYPOTHESIS_ANSWER_RULE, isHypothesisAnswer } from './registro.mjs';
 import {
   isLine, isObject, parseJson,
@@ -10,7 +10,7 @@ const INPUTS = ['hipotese', 'resposta', 'correcao'];
 const isBlank = (value) => value == null || (typeof value === 'string' && value.trim() === '');
 
 export function hypothesisOf(record) {
-  if (!measureOf(record) || !isLine(record.hipotese) || !isHypothesisAnswer(record.hipoteseResposta)) return null;
+  if (!latestMeasuredMarkOf(record) || !isLine(record.hipotese) || !isHypothesisAnswer(record.hipoteseResposta)) return null;
   const corrected = record.hipoteseResposta === CORRECTED_ANSWER;
   if (corrected && !isLine(record.hipoteseCorrecao)) return null;
   return { texto: record.hipotese, resposta: record.hipoteseResposta, correcao: corrected ? record.hipoteseCorrecao : null };
@@ -44,7 +44,7 @@ export function registrarHipotese(folder, projetoNome, videoNome, inputText) {
   if (refusal) return { recorded: false, ...refusal };
   const { record, refusal: unreadable } = readVideoRecord({ dir, projeto, video });
   if (unreadable) return { recorded: false, ...unreadable };
-  if (!measureOf(record)) return { recorded: false, reason: 'no-numbers', projeto, video };
+  if (!latestMeasuredMarkOf(record)) return { recorded: false, reason: 'no-numbers', projeto, video };
 
   const { data, message } = updateVideoRecord(dir, (current) => {
     current.hipotese = input.hipotese;

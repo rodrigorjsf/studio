@@ -6,11 +6,11 @@ const RATIO_DECIMALS = 100;
 
 const formatOf = (entry) => (entry.videoLongo === null ? 'longo' : 'curto');
 const viewsOf = (performance, mark) => (wholeCount(performance[mark.views]) ? performance[mark.views] : null);
-export const measureOf = (performance) => MARKS.findLast((mark) => viewsOf(performance, mark) !== null);
+export const latestMeasuredMarkOf = (performance) => MARKS.findLast((mark) => viewsOf(performance, mark) !== null);
 
 function comparisonOf(entry, entries) {
   const formato = formatOf(entry);
-  const mark = measureOf(entry.desempenho);
+  const mark = latestMeasuredMarkOf(entry.desempenho);
   if (!mark) return { comparavel: false, motivo: 'not-measured', medida: null, formato };
   const others = entries
     .filter((other) => other !== entry && formatOf(other) === formato)
@@ -31,7 +31,7 @@ function comparisonOf(entry, entries) {
 export const comparisonsOf = (entries) => entries.map((entry) => comparisonOf(entry, entries));
 
 function weightOf(entries, formato) {
-  const medidos = entries.filter((entry) => formatOf(entry) === formato && measureOf(entry.desempenho)).length;
+  const medidos = entries.filter((entry) => formatOf(entry) === formato && latestMeasuredMarkOf(entry.desempenho)).length;
   return { medidos, podemPesar: medidos >= VIDEOS_MEDIDOS_PARA_PESAR };
 }
 
