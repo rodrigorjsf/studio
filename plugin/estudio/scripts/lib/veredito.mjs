@@ -77,9 +77,7 @@ function readTurns(dir) {
   return { turnos: saved.turnos };
 }
 
-export function verdictRefusal(dir) {
-  const { turnos, problem } = readTurns(dir);
-  if (problem) return { reason: 'invalid-turns', message: problem };
+function verdictRefusal(dir, turnos) {
   const current = fingerprintOf(dir);
   for (const critico of Object.keys(CRITICOS)) {
     const last = turnos.findLast((turn) => turn.critico === critico);
@@ -94,9 +92,13 @@ export function verdictRefusal(dir) {
 
 const openPointReasonsOf = (turn) => (turn?.cedeu === true && turn.veredito === 'reprovado' ? turn.motivos : []);
 
-export function openPointReasons(dir) {
-  const { turnos } = readTurns(dir);
-  return Object.keys(CRITICOS).flatMap((critico) => openPointReasonsOf(turnos?.findLast((turn) => turn.critico === critico)));
+export function scriptJudgement(dir) {
+  const { turnos, problem } = readTurns(dir);
+  if (problem) return { refusal: { reason: 'invalid-turns', message: problem }, pontoEmAberto: [] };
+  return {
+    refusal: verdictRefusal(dir, turnos),
+    pontoEmAberto: Object.keys(CRITICOS).flatMap((critico) => openPointReasonsOf(turnos.findLast((turn) => turn.critico === critico))),
+  };
 }
 
 function nextStep({ veredito, escalado, cedeu }) {

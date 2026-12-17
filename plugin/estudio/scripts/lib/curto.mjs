@@ -26,7 +26,7 @@ import { scriptSentences } from './roteiro.mjs';
 import {
   isLine, isObject, nowOf, parseJsonObject, readJson,
 } from './valores.mjs';
-import { openPointReasons, verdictRefusal } from './veredito.mjs';
+import { scriptJudgement } from './veredito.mjs';
 import {
   createNarradoVideo, findVideo, readVideoRecord,
 } from './video.mjs';
@@ -465,7 +465,8 @@ function montarRoteiroProprio(stage, tools, refuse) {
   const {
     projeto, video, dir, reference, long,
   } = stage;
-  const { reason: unjudged, ...unjudgedDetails } = verdictRefusal(dir) ?? {};
+  const { refusal, pontoEmAberto } = scriptJudgement(dir);
+  const { reason: unjudged, ...unjudgedDetails } = refusal ?? {};
   if (unjudged) return refuse(unjudged, unjudgedDetails);
   const take = ownScriptClip(dir, reference);
   if (take.reason) return refuse(take.reason, take.details);
@@ -490,7 +491,7 @@ function montarRoteiroProprio(stage, tools, refuse) {
     palavras: heard.words.length,
     arquivo: NARRACAO_AUDIO,
     palavrasArquivo: PALAVRAS,
-    pontoEmAberto: openPointReasons(dir),
+    pontoEmAberto,
   };
 }
 

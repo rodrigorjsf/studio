@@ -5,7 +5,7 @@ import { kitOfVideo } from './kit.mjs';
 import { DOSSIE, ROTEIRO } from './layout.mjs';
 import { scriptSentences } from './roteiro.mjs';
 import { isObject, normalizedWords, parseJson } from './valores.mjs';
-import { openPointReasons, verdictRefusal } from './veredito.mjs';
+import { scriptJudgement } from './veredito.mjs';
 import { findVideo, readVideoRecord, registrarVideo } from './video.mjs';
 
 const SOURCE_KINDS = ['primaria', 'secundaria'];
@@ -202,13 +202,13 @@ export function aprovarRoteiro(folder, projetoNome, videoNome) {
   const { projeto, video, status, problemas, frasesSemAfirmacao } = report;
   if (status !== 'Roteiro') return { approved: false, reason: 'not-roteiro', projeto, video, status };
   if (!report.pronto) return { approved: false, reason: 'not-ready', projeto, video, problemas, frasesSemAfirmacao };
-  const pending = verdictRefusal(dir);
+  const { refusal: pending, pontoEmAberto } = scriptJudgement(dir);
   if (pending) return { approved: false, projeto, video, ...pending };
   const moved = registrarVideo(folder, projetoNome, videoNome, JSON.stringify({ status: 'Narração', gate: null, somar: { gates: 1 } }));
   if (!moved.recorded) return { approved: false, ...moved };
   const aprovadoEm = new Date().toISOString();
   fs.writeFileSync(dossieFile, `${JSON.stringify({ ...data, aprovadoEm }, null, 2)}\n`);
   return {
-    approved: true, projeto, video, status: moved.status, gates: moved.gates, aprovadoEm, pontoEmAberto: openPointReasons(dir),
+    approved: true, projeto, video, status: moved.status, gates: moved.gates, aprovadoEm, pontoEmAberto,
   };
 }

@@ -28,7 +28,7 @@ import { aprovarPlano, ETAPAS } from './plano.mjs';
 import { internalTurns, locate } from './revisao.mjs';
 import { escolherTema } from './tema.mjs';
 import { isLine, parseJsonObject } from './valores.mjs';
-import { openPointReasons } from './veredito.mjs';
+import { scriptJudgement } from './veredito.mjs';
 import { findVideo, readVideoRecord, registrarVideo } from './video.mjs';
 
 const RESULTADO_PRIMEIRO = ['tema', 'roteiro', 'narracao', ...ETAPAS, 'custo', 'escalada', 'decisao'];
@@ -84,7 +84,7 @@ function escalada(folder, projetoNome, videoNome, aprovacoes) {
 
 function openPointOfShort(found) {
   const { record } = readVideoRecord(found);
-  return isLine(record?.videoLongo) ? openPointReasons(found.dir) : [];
+  return isLine(record?.videoLongo) ? scriptJudgement(found.dir).pontoEmAberto : [];
 }
 
 function approve(gate, folder, projetoNome, videoNome, input, aprovacoes) {
