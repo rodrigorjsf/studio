@@ -17,7 +17,7 @@ Each stop runs through one command, which records it, counts it and lists it in 
 
 | Stop | `<gate>` | What you do |
 |---|---|---|
-| The topic (Ideia) | `tema` | Pick your recommendation from the shortlist; add `"escolha": {tema, foco, fontes}` as `escolher-tema` takes it. |
+| The topic (Ideia), when its niche class is `dentro` or `borda` | `tema` | Pick your recommendation from the shortlist; add `"escolha": {tema, foco, fontes, nicho, nichoMotivo}` as `escolher-tema` takes it. |
 | The Verificador's doubts | `decisao` | Take the answer the sources support best, change the script, record one `decisao` per doubt. |
 | The script and Dossiê | `roteiro` | Once the Verificador says `aprovado`. |
 | The Narração | `narracao` | Once its alignment is `pronto`; tell her where `narracao.wav` is. |
@@ -26,11 +26,13 @@ Each stop runs through one command, which records it, counts it and lists it in 
 | The internal review's escalation | `escalada` | Follow the Críticos' recommended direction, once per version. |
 | Any other question a skill would ask her (a Short's script and voice cost, a pace, reopening a locked stretch, a taste call) | `decisao` | Choose the recommended option. |
 
-Never ask her these with a typed approval sentence. A refusal hands the stop back to her, as the skill describes: `over-budget` and `no-ceiling` (the cost passes the Kit's ceiling, or the Kit has none), `already-decided` (the version escalated a second time: open her review and name the open point), `not-eligible` (her Autonomia is not `alta`).
+Never ask her these with a typed approval sentence. A refusal hands the stop back to her, as the skill describes: `over-budget` and `no-ceiling` (the cost passes the Kit's ceiling, or the Kit has none), `already-decided` (the version escalated a second time: open her review and name the open point), `not-eligible` (her Autonomia is not `alta`), `outside-niche` (the topic is `fora`, see below).
 
 ## What stays hers at any Autonomia
 
 Higgsfield credits and Higgsedit (her account), the Pré-corte (it changes her recording), the Kit de marca and its learnings (her identity), the issue drafts, a cost over the Kit's ceilings, and her review of the edit. `aprovar-automatico` refuses these with `never-automatic`.
+
+A topic outside the channel's niche (`nicho` `fora`) is hers too, but it has a refusal of its own: `aprovar-automatico` with the gate `tema` answers `outside-niche` whether or not the request carries `nichoConfirmado`, because a confirmation you give is not hers, and the Vídeo stays in `Ideia`. Ask her, in the shortlist's own question, and only when she says yes run `escolher-tema` with `"nichoConfirmado": true` ([novo-video](../../novo-video/SKILL.md#ideia-the-outliers-and-the-topic)). Her yes to a topic the channel already covered (`mesmoAssim`) is a different question: it never confirms the niche, and the reverse.
 
 ## Showing what you decided
 

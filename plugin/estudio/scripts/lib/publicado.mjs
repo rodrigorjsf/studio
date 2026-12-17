@@ -98,6 +98,8 @@ export function historico(folder, projetoNome) {
       videoLongo: isLine(record.videoLongo) ? nfc(record.videoLongo) : null,
       tema: record.tema ?? null,
       foco: record.foco ?? null,
+      nicho: record.nicho ?? null,
+      nichoMotivo: record.nichoMotivo ?? null,
       fontes: record.fontes ?? [],
       titulo: record.titulo ?? null,
       miniatura: record.miniatura ?? null,

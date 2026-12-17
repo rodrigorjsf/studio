@@ -85,7 +85,8 @@ function approve(gate, folder, projetoNome, videoNome, input, aprovacoes) {
   if (ETAPAS.includes(gate)) return aprovarPlano(folder, projetoNome, videoNome, gate);
   switch (gate) {
     case 'tema': {
-      const { chosen, ...rest } = escolherTema(folder, projetoNome, videoNome, JSON.stringify(input.escolha));
+      const { nichoConfirmado, ...withoutHerYes } = input.escolha;
+      const { chosen, ...rest } = escolherTema(folder, projetoNome, videoNome, JSON.stringify(withoutHerYes));
       return { approved: chosen, ...rest };
     }
     case 'roteiro': return aprovarRoteiro(folder, projetoNome, videoNome);

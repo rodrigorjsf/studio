@@ -1,5 +1,6 @@
 import { nfc } from './estado.mjs';
 import { historico } from './publicado.mjs';
+import { NICHO_CLASSES } from './registro.mjs';
 import {
   isHttpUrl, isLine, normalizedWords, parseJson, parseJsonObject,
 } from './valores.mjs';
@@ -10,7 +11,7 @@ const SMALL_WORDS = new Set([
   'the', 'of', 'and', 'in', 'on', 'an',
 ]);
 
-const CHOICE_FIELDS = ['tema', 'foco', 'fontes', 'mesmoAssim'];
+const CHOICE_FIELDS = ['tema', 'foco', 'fontes', 'nicho', 'nichoMotivo', 'mesmoAssim', 'nichoConfirmado'];
 const MIN_SOURCES = 2;
 const ADDRESS = /https?:\/\/\S+/;
 
@@ -52,7 +53,10 @@ function choiceProblem(input) {
   if (!isLine(input.tema)) return 'tema must be one line of text, the topic she chose';
   if (!isLine(input.foco)) return 'foco must be one line of text, the angle of the topic';
   if (!Array.isArray(input.fontes) || !input.fontes.every(isLine)) return 'fontes must be a list of one-line sources';
+  if (!NICHO_CLASSES.includes(input.nicho)) return `nicho must be one of ${NICHO_CLASSES.join(', ')}: your judgment of the topic against the channel's niche`;
+  if (!isLine(input.nichoMotivo)) return 'nichoMotivo must be one line of text, the reason for the niche class';
   if ('mesmoAssim' in input && typeof input.mesmoAssim !== 'boolean') return 'mesmoAssim must be true or false';
+  if ('nichoConfirmado' in input && typeof input.nichoConfirmado !== 'boolean') return 'nichoConfirmado must be true or false';
   return null;
 }
 
@@ -84,14 +88,28 @@ export function escolherTema(folder, projetoNome, videoNome, choiceText) {
   if (!read) return { chosen: false, ...history };
   const repetidos = coveringVideos(input.tema, history.videos.filter((entry) => entry.video !== video));
   if (repetidos.length > 0 && input.mesmoAssim !== true) return { chosen: false, reason: 'topic-covered', projeto, video, repetidos };
+  if (input.nicho === 'fora' && input.nichoConfirmado !== true) {
+    return {
+      chosen: false,
+      reason: 'outside-niche',
+      projeto,
+      video,
+      nichoMotivo: input.nichoMotivo,
+      message: 'the topic is outside the niche of the channel and only she can choose it: ask her, and run it again with nichoConfirmado true only when she says yes',
+    };
+  }
 
-  const { tema, foco, fontes } = input;
+  const {
+    tema, foco, fontes, nicho, nichoMotivo,
+  } = input;
   const moved = registrarVideo(folder, projetoNome, videoNome, JSON.stringify({
-    status: 'Pesquisa', gate: null, tema, foco, fontes, somar: { gates: 1 },
+    status: 'Pesquisa', gate: null, tema, foco, fontes, nicho, nichoMotivo, somar: { gates: 1 },
   }));
   if (!moved.recorded) {
     const { recorded, ...failure } = moved;
     return { chosen: false, ...failure };
   }
-  return { chosen: true, projeto, video, status: moved.status, tema, foco, fontes, gates: moved.gates };
+  return {
+    chosen: true, projeto, video, status: moved.status, tema, foco, fontes, nicho, nichoMotivo, gates: moved.gates,
+  };
 }

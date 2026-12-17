@@ -315,6 +315,16 @@ test('registrar-video records the topic, focus, sources, title and thumbnail of 
   assert.deepEqual(run('estado', dir).out.errors, []);
 });
 
+test('estado reports a niche class a hand edit left unknown, and a Vídeo with no niche reads without an error', () => {
+  const dir = narradoComVideo('Pompeia', 'Pesquisa');
+  assert.deepEqual(run('estado', dir).out.errors, []);
+  const doc = path.join(projetoDir(dir, NARRADO), 'videos', 'Pompeia', 'video.md');
+  fs.writeFileSync(doc, fs.readFileSync(doc, 'utf8').replace('\n---\n#', '\nnicho: perto\n---\n#'));
+  const { errors } = run('estado', dir).out;
+  assert.equal(errors.length, 1);
+  assert.match(errors[0].message, /nicho "perto" must be one of dentro, borda, fora/);
+});
+
 test('registrar-video changes one of those fields without touching the others, and null clears one', () => {
   const dir = narradoComVideo('Pompeia', 'Pesquisa');
   run('registrar-video', dir, NARRADO, 'Pompeia', json({ tema: 'Pompeia', foco: 'O último dia', fontes: ['https://exemplo.com.br/fonte'] }));
@@ -329,6 +339,8 @@ const BAD_HISTORY = [
   ['an empty topic', { tema: '' }],
   ['a topic on two lines', { tema: 'Pompeia\nHerculano' }],
   ['a focus that is not text', { foco: 7 }],
+  ['a niche class that is not dentro, borda or fora', { nicho: 'perto' }],
+  ['a niche reason on two lines', { nichoMotivo: 'É do nicho\ne também não' }],
   ['sources that are not a list', { fontes: 'https://exemplo.com.br/fonte' }],
   ['a source that is empty', { fontes: ['https://exemplo.com.br/fonte', ''] }],
   ['a title on two lines', { titulo: 'Pompeia\n(parte 1)' }],
@@ -353,7 +365,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
   const published = ['---', 'status: Publicado', 'rodada: 3', 'nivel: 1', 'tema: A erupção do Vesúvio', 'foco: As últimas 24 horas', 'fontes:', '  - https://pt.wikipedia.org/wiki/Pompeia', '  - Plínio, o Jovem, Cartas VI.16',
     'titulo: O dia em que Pompeia parou', 'miniatura: entrega/miniatura-a.png', 'url: https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'publicadoEm: 2026-12-01', 'visualizacoes7dias: 12400', 'visualizacoes28dias: 58000', 'retencao: 41.5', 'ctr: 5.2',
     'iniciadoEm: 2026-11-20T10:00:00.000Z', '---', '# Zeta', ''].join('\n');
-  const inProgress = ['---', 'status: Roteiro', 'tema: Chernobyl', 'foco: A decisão do teste', 'iniciadoEm: 2026-11-28T10:00:00.000Z', '---', '# Alfa', ''].join('\n');
+  const inProgress = ['---', 'status: Roteiro', 'tema: Chernobyl', 'foco: A decisão do teste', 'nicho: borda', 'nichoMotivo: Uma tragédia de 1986, no limite do século XX.', 'iniciadoEm: 2026-11-28T10:00:00.000Z', '---', '# Alfa', ''].join('\n');
   const fresh = ['---', 'status: Ideia', 'iniciadoEm: 2026-11-29T10:00:00.000Z', '---', '# Beta', ''].join('\n');
   for (const [video, text] of [['Zeta', published], ['Alfa', inProgress], ['Beta', fresh]]) {
     fs.mkdirSync(videoFolder(dir, NARRADO, video), { recursive: true });
@@ -373,6 +385,8 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         videoLongo: null,
         tema: 'A erupção do Vesúvio',
         foco: 'As últimas 24 horas',
+        nicho: null,
+        nichoMotivo: null,
         fontes: ['https://pt.wikipedia.org/wiki/Pompeia', 'Plínio, o Jovem, Cartas VI.16'],
         titulo: 'O dia em que Pompeia parou',
         miniatura: 'entrega/miniatura-a.png',
@@ -387,6 +401,8 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         videoLongo: null,
         tema: 'Chernobyl',
         foco: 'A decisão do teste',
+        nicho: 'borda',
+        nichoMotivo: 'Uma tragédia de 1986, no limite do século XX.',
         fontes: [],
         titulo: null,
         miniatura: null,
@@ -401,6 +417,8 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         videoLongo: null,
         tema: null,
         foco: null,
+        nicho: null,
+        nichoMotivo: null,
         fontes: [],
         titulo: null,
         miniatura: null,
@@ -432,6 +450,8 @@ test('historico reads what publicar and registrar-desempenho recorded, for a Gra
     videoLongo: null,
     tema: null,
     foco: null,
+    nicho: null,
+    nichoMotivo: null,
     fontes: [],
     titulo: 'Três erros de quem começa',
     miniatura: null,

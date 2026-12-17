@@ -130,6 +130,10 @@ _Avoid_: snapshot, export, cache
 The record of every factual claim a Vídeo's script makes, each with the sources that support it: one primary source, or two independent reliable secondary sources. An encyclopedia or a blog points to sources but never counts as one; where sources disagree, the script says so.
 _Avoid_: research packet, bibliografia, referências
 
+**Classe de nicho**:
+The Diretor's judgment of a topic against the channel's niche: dentro (the channel's subject), borda (it touches the subject from another side) or fora (another subject), with a one-line reason. The command requires the judgment and keeps it; it never decides it. A topic fora goes ahead only with her own confirmation, at any Autonomia, and that confirmation is not the one for a repeated topic.
+_Avoid_: tema válido, relevância, score
+
 **Validação do tema**:
 How much evidence of demand a topic carries: validado (its source outlier, search volume and competition), parcial (some of them) or sem validação (none). It warns; it never blocks, and it promises no views.
 _Avoid_: score, aprovação do tema (that is the Gate)

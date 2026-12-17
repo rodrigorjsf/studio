@@ -47,7 +47,7 @@ Everything written for her recording does not apply to a Narrado Vídeo: the Ori
 
 ### Ideia: the outliers and the topic
 
-The Vídeo starts here, at `Ideia`, and leaves it only when she chooses a topic at a Gate. You brainstorm the topics: you are the **Autor** of the shortlist. She decides. Her channel's niche, sub-niche and language are the Kit's `canal.nicho`, `canal.subnicho` and `canal.idioma`; the channel's history is what `historico` returns for the Projeto (every Vídeo with its `tema`, `foco`, `fontes` and `status`).
+The Vídeo starts here, at `Ideia`, and leaves it only when she chooses a topic at a Gate. You brainstorm the topics: you are the **Autor** of the shortlist. She decides. Her channel's niche, sub-niche and language are the Kit's `canal.nicho`, `canal.subnicho` and `canal.idioma`; the channel's history is what `historico` returns for the Projeto (every Vídeo with its `tema`, `foco`, `nicho`, `fontes` and `status`).
 
 1. **Ask for the outliers.** Ask her, in one question, for what vidIQ shows her as outliers in her niche: a **Print** of its outlier screen (she drags the image into the chat), or the data pasted as text or CSV. "Não tenho" is an answer: go on to step 4 with the niche and the history alone, and say in one line that the suggestions then rest on no outlier.
 2. **Write what you read.** Save the data as a text file in the Vídeo folder, `projetos/<projeto>/videos/<nome do vídeo>/outliers.txt` (`outliers.csv` for a CSV she pasted as it is).
@@ -70,6 +70,7 @@ The Vídeo starts here, at `Ideia`, and leaves it only when she chooses a topic 
 4. **Brainstorm the topics.** Propose five to eight topics that cross what the outliers show works (the subjects and angles of the videos with the highest multipliers, in the niche) with the channel: its niche and sub-niche, its template and its history. Take a subject and an angle from an outlier, never its title, its script or its transcript (a reference video's text is never script text). Each topic has:
    - `tema`: the topic in one line, `foco`: its angle in one line;
    - why it is on the list: the outlier or outliers it learns from, with their multipliers (or "sem outlier" when she gave none);
+   - **the niche class** (`nicho`) and its reason (`nichoMotivo`, one line): your judgment of the topic against the channel's niche and sub-niche, `dentro` (it is the channel's subject), `borda` (it touches the subject from another side) or `fora` (it is another subject). The command cannot judge it by comparing words, so you make the judgment, say it to her and it is kept in the history. A topic is not `dentro` because it would get views: class it by what the channel is about;
    - **sources**: at least two different web addresses, each with its title and publisher, found with web search and opened with a page fetch to confirm they cover the topic. Look for primary sources first. An encyclopedia or a blog only points to sources, so it does not count.
 
    A topic you cannot back with at least two sources opened and read is dropped from the list, and so is a topic too thin for a script of the template's length: she never starts a Vídeo that cannot pass the fact check.
@@ -80,18 +81,19 @@ The Vídeo starts here, at `Ideia`, and leaves it only when she chooses a topic 
    ```
 
    `temas` lists each topic with `repetido` and, when true, `em`: the Vídeos that already cover it (`video`, `status`, `tema`, `foco`). It catches a topic whose words are within an earlier one or the reverse, accents and small words aside; it cannot catch the same story told in other words, so read `historico` yourself and drop a topic that is one the channel already told. Drop each repeated topic from the shortlist and replace it, unless she asks for it.
-6. **The Gate.** Open it with `registrar-video` and `{"gate": "aberto"}`, so `estado` shows her waiting, and show her the shortlist in pt-BR: for each topic its `tema`, its `foco`, the outlier that inspired it and its sources with their addresses. Ask her to choose one (`AskUserQuestion` when available, otherwise text), your recommendation first, and count the question. With Autonomia `alta` you choose instead: run `aprovar-automatico` with the gate `tema` ([autonomia](../estudio/references/autonomia.md)) and go on; its answer is the one in this table. When she chooses, run, with the sources as one line each (`<title>, <publisher>, <address>`):
+6. **The Gate.** Open it with `registrar-video` and `{"gate": "aberto"}`, so `estado` shows her waiting, and show her the shortlist in pt-BR: for each topic its `tema`, its `foco`, whether it is inside, on the edge of or outside the niche and why, the outlier that inspired it and its sources with their addresses. Ask her to choose one (`AskUserQuestion` when available, otherwise text), your recommendation first, and count the question. With Autonomia `alta` you choose instead, among the topics `dentro` or `borda` only: run `aprovar-automatico` with the gate `tema` ([autonomia](../estudio/references/autonomia.md)) and go on; its answer is the one in this table. A topic `fora` is never yours to choose, whatever her Autonomia: when it is the one to take, or the only one left, ask her. When she chooses, run, with the sources as one line each (`<title>, <publisher>, <address>`):
 
    ```bash
-   "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" escolher-tema "." "<projeto>" "<nome do vídeo>" '{"tema": "<tema>", "foco": "<foco>", "fontes": ["<fonte 1>", "<fonte 2>"]}'
+   "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" escolher-tema "." "<projeto>" "<nome do vídeo>" '{"tema": "<tema>", "foco": "<foco>", "fontes": ["<fonte 1>", "<fonte 2>"], "nicho": "<dentro, borda ou fora>", "nichoMotivo": "<uma linha>"}'
    ```
 
    | Result | What to do |
    |---|---|
-   | `chosen: true` | The Vídeo moved to `Pesquisa`, the Gate is closed and counted, and the topic, its angle and its sources are in the channel's history. Tell her in one line and go on with Pesquisa below. |
+   | `chosen: true` | The Vídeo moved to `Pesquisa`, the Gate is closed and counted, and the topic, its angle, its sources and its niche class with the reason are in the channel's history. Tell her in one line and go on with Pesquisa below. |
    | `reason: "topic-covered"` | `repetidos` lists the Vídeos that cover it. Tell her which and ask whether she wants it anyway; only when she says yes, run it again with `"mesmoAssim": true` in the JSON. |
+   | `reason: "outside-niche"` | The topic is `fora` and `nichoMotivo` says why. Tell her it is outside the channel's niche, with that reason, and ask whether she wants it anyway; only when she says yes in her own words, run it again with `"nichoConfirmado": true` in the JSON. Her yes to this never answers `topic-covered` and the reverse: ask each question that applies. Under `alta` the answer to `aprovar-automatico` is the same even with `nichoConfirmado` in the request, because your confirmation is not hers: ask her, then run `escolher-tema` yourself with her yes. |
    | `reason: "not-documented"` | The topic has fewer than two different sources with a web address. Add sources you opened, or drop the topic. |
-   | `reason: "not-ideia"`, `"invalid-input"`, `"unknown-video"` | The Vídeo is not in `Ideia` (`status` says where it is), the JSON broke a rule (`message` says which) or the Vídeo does not exist. |
+   | `reason: "not-ideia"`, `"invalid-input"`, `"unknown-video"` | The Vídeo is not in `Ideia` (`status` says where it is), the JSON broke a rule (`message` says which, such as a `nicho` that is not `dentro`, `borda` or `fora`, or a missing `nichoMotivo`) or the Vídeo does not exist. |
 
    When none of the topics pleases her, ask what she would change, brainstorm again from step 4 and hold the Gate again.
 
