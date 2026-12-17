@@ -60,6 +60,7 @@ const COMMANDS = {
   'concluir-dissecacao': { load: () => import('./lib/dissecar.mjs'), exportName: 'concluirDissecacao', args: ['"<projeto>"', "'<json>'"] },
   'ler-outliers': { load: () => import('./lib/outliers.mjs'), exportName: 'lerOutliers', args: ['"<arquivo>"'] },
   'conferir-temas': { load: () => import('./lib/tema.mjs'), exportName: 'conferirTemas', args: ['"<projeto>"', "'<json>'"] },
+  'conferir-apostas': { load: () => import('./lib/aposta.mjs'), exportName: 'conferirApostas', args: ["'<json>'"] },
   'escolher-tema': { load: () => import('./lib/tema.mjs'), exportName: 'escolherTema', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'escolher-voz': { load: () => import('./lib/voz.mjs'), exportName: 'escolherVoz', args: ['"<projeto>"', "'<json>'"] },
   dossie: { load: () => import('./lib/dossie.mjs'), exportName: 'dossie', args: ['"<projeto>"', '"<vídeo>"'] },

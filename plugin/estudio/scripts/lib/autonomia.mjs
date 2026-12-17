@@ -49,7 +49,7 @@ function readInput(gate, text) {
   }
   if (NEEDS_DECISAO.has(gate) && !input.decisao) return { problem: `${gate} needs decisao: one pt-BR line, what you chose and the alternative` };
   if (gate === 'tema' && (input.escolha === null || typeof input.escolha !== 'object')) {
-    return { problem: 'tema needs escolha: the recommended topic as escolher-tema takes it ({tema, foco, fontes})' };
+    return { problem: 'tema needs escolha: the recommended topic as escolher-tema takes it ({tema, foco, fontes, nicho, nichoMotivo, aposta})' };
   }
   return { input };
 }
