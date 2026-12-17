@@ -270,6 +270,19 @@ test('a Vídeo published before this change counts as soon as its numbers are pa
   assert.equal(historyOf(dir).medicao.longo.medidos, 2);
 });
 
+test('views that are not a whole number of views, written by hand in a document, are left out and estado reports them', () => {
+  const dir = channelWith({
+    Pompeia: { visualizacoes28dias: 600 },
+    A: { visualizacoes28dias: 200 },
+    Damaged: { visualizacoes28dias: 'muitas' },
+    Negative: { visualizacoes28dias: -5 },
+  });
+  assert.deepEqual(comparisonOf(dir, 'Pompeia'), comparison('28dias', 'longo', 200, 1, 3));
+  assert.equal(comparisonOf(dir, 'Damaged').motivo, 'not-measured');
+  assert.equal(historyOf(dir).medicao.longo.medidos, 2);
+  assert.equal(run('estado', dir).out.errors.length, 2);
+});
+
 test('clearing the views of a Vídeo takes it out of the medians again', () => {
   const dir = channelWith({ Pompeia: { visualizacoes28dias: 600 }, A: { visualizacoes28dias: 200 } });
   assert.equal(comparisonOf(dir, 'Pompeia').comparavel, true);

@@ -1,10 +1,12 @@
 import { VIDEOS_MEDIDOS_PARA_PESAR } from './limites.mjs';
 import { MARKS } from './registro.mjs';
+import { wholeCount } from './valores.mjs';
 
 const RATIO_DECIMALS = 100;
 
 const formatOf = (entry) => (entry.videoLongo === null ? 'longo' : 'curto');
-const measureOf = (entry) => MARKS.findLast((mark) => entry.desempenho[mark.views] != null);
+const viewsOf = (entry, mark) => (wholeCount(entry.desempenho[mark.views]) ? entry.desempenho[mark.views] : null);
+const measureOf = (entry) => MARKS.findLast((mark) => viewsOf(entry, mark) !== null);
 
 function medianOf(numbers) {
   const sorted = [...numbers].sort((a, b) => a - b);
@@ -17,8 +19,9 @@ function comparisonOf(entry, entries) {
   const mark = measureOf(entry);
   if (!mark) return { comparavel: false, motivo: 'not-measured', medida: null, formato };
   const others = entries
-    .filter((other) => other !== entry && formatOf(other) === formato && other.desempenho[mark.views] != null)
-    .map((other) => other.desempenho[mark.views]);
+    .filter((other) => other !== entry && formatOf(other) === formato)
+    .map((other) => viewsOf(other, mark))
+    .filter((views) => views !== null);
   if (others.length === 0) return { comparavel: false, motivo: 'no-other-measured-video', medida: mark.name, formato };
   const mediana = medianOf(others);
   return {
@@ -27,7 +30,7 @@ function comparisonOf(entry, entries) {
     formato,
     mediana,
     baseadoEm: others.length,
-    razao: mediana === 0 ? null : Math.round((entry.desempenho[mark.views] / mediana) * RATIO_DECIMALS) / RATIO_DECIMALS,
+    razao: mediana === 0 ? null : Math.round((viewsOf(entry, mark) / mediana) * RATIO_DECIMALS) / RATIO_DECIMALS,
   };
 }
 
