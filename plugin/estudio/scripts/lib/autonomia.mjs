@@ -119,6 +119,7 @@ export function aprovarAutomatico(folder, projetoNome, videoNome, gate, inputTex
   const entrada = { gate, autonomia, em: new Date().toISOString() };
   if (input.decisao) entrada.decisao = input.decisao.trim();
   if (approval.versao) entrada.versao = approval.versao;
+  if (approval.pontoEmAberto?.length > 0) entrada.pontoEmAberto = approval.pontoEmAberto;
   aprovacoes.push(entrada);
   fs.writeFileSync(path.join(dir, APROVACOES_AUTOMATICAS), `${JSON.stringify({ aprovacoes }, null, 2)}\n`);
   const { aprovacoesAutomaticas } = registrarVideo(folder, projetoNome, videoNome, '{"somar": {"aprovacoesAutomaticas": 1}}');

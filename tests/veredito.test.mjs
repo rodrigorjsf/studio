@@ -7,13 +7,11 @@ import {
 } from './support/narrado.mjs';
 import { videoNarrando } from './support/narracao.mjs';
 import {
-  CUSTO, PROJETO, VERIFICADOR, VIDEO, comAutonomia, documento, folderOf, registrarVeredito, turno, videoComDossie,
+  CUSTO, PROJETO, VERIFICADOR, VIDEO, aprovar, aprovarSozinho, comAutonomia, criticoDeRoteiroAprova, criticosAprovam, documento, dossieFile, folderOf,
+  registrarVeredito, registroDe, staysInRoteiro, statusDe, turno, turnosDe, videoComDossie,
 } from './support/roteiro.mjs';
 
 after(cleanup);
-
-const registroDe = (dir) => path.join(folderOf(dir), 'roteiro-vereditos.json');
-const turnosDe = (dir) => JSON.parse(fs.readFileSync(registroDe(dir), 'utf8')).turnos;
 
 test('the Verificador de fatos approval is recorded with its cost, counted in the Vídeo, and answers to approve', () => {
   const dir = videoComDossie();
@@ -28,6 +26,8 @@ test('the Verificador de fatos approval is recorded with its cost, counted in th
     motivos: [],
     rejeicoesSeguidas: 0,
     escalado: false,
+    cedeu: false,
+    pontoEmAberto: [],
     proximo: 'aprovar',
     status: 'Roteiro',
     gate: null,
@@ -162,17 +162,6 @@ test('a damaged record is refused and never rewritten, and a refused turn never 
   assert.deepEqual(turnos.slice(0, 2), JSON.parse(guardado).turnos);
 });
 
-const dossieFile = (dir) => path.join(folderOf(dir), 'dossie.json');
-const aprovar = (dir) => run('aprovar-roteiro', dir, PROJETO, VIDEO).out;
-const aprovarSozinho = (dir) => run('aprovar-automatico', dir, PROJETO, VIDEO, 'roteiro').out;
-const statusDe = (dir) => /^status: (.*)$/m.exec(documento(dir))[1];
-
-function staysInRoteiro(dir) {
-  assert.equal(statusDe(dir), 'Roteiro');
-  assert.equal(JSON.parse(fs.readFileSync(dossieFile(dir), 'utf8')).aprovadoEm, undefined);
-  assert.equal(fs.existsSync(path.join(folderOf(dir), 'aprovacoes-automaticas.json')), false);
-}
-
 test('approval is refused with no verdict, with a rejection and with open doubts, and each leaves the Vídeo in Roteiro', () => {
   const casos = [
     [null, { reason: 'no-verdict', critico: VERIFICADOR }],
@@ -193,6 +182,7 @@ test('the verdict of the latest turn is the one that counts: a rejection after a
   seguir(dir, 'aprovado', 'reprovado');
   assert.equal(aprovar(dir).reason, 'verdict-rejected');
   seguir(dir, 'aprovado');
+  criticoDeRoteiroAprova(dir);
   assert.equal(aprovar(dir).approved, true);
 });
 
@@ -218,30 +208,30 @@ test('a verdict on an older script or an older Dossiê is refused, naming what c
   assert.deepEqual(aprovar(dir).mudou, ['roteiro', 'dossie']);
   staysInRoteiro(dir);
 
-  seguir(dir, 'aprovado');
+  criticosAprovam(dir);
   assert.equal(aprovar(dir).approved, true);
 });
 
 test('a script that only changes its line endings is still the text that was judged', () => {
   const dir = videoComDossie();
-  seguir(dir, 'aprovado');
+  criticosAprovam(dir);
   const roteiro = path.join(folderOf(dir), 'roteiro.md');
   fs.writeFileSync(roteiro, fs.readFileSync(roteiro, 'utf8').replaceAll('\n', '\r\n'));
   assert.equal(aprovar(dir).approved, true);
 });
 
-test('approval goes through with the Verificador approval of the current text under every Autonomia and through the automatic approval', () => {
+test('approval goes through with both Críticos approving the current text under every Autonomia and through the automatic approval', () => {
   for (const autonomia of ['baixa', 'média']) {
     const dir = comAutonomia(autonomia);
     seguir(dir, 'reprovado', 'aprovado');
+    criticoDeRoteiroAprova(dir);
     run('registrar-video', dir, PROJETO, VIDEO, '{"gate": "aberto"}');
     const out = aprovar(dir);
     assert.equal(out.approved, true, `${autonomia} ${JSON.stringify(out)}`);
     assert.deepEqual([out.status, out.gates], ['Narração', 1]);
     assert.equal(statusDe(dir), 'Narração');
   }
-  const alta = comAutonomia('alta');
-  seguir(alta, 'aprovado');
+  const alta = criticosAprovam(comAutonomia('alta'));
   const out = aprovarSozinho(alta);
   assert.deepEqual([out.approved, out.automatica, out.autonomia, out.status], [true, true, 'alta', 'Narração']);
   assert.equal(statusDe(alta), 'Narração');

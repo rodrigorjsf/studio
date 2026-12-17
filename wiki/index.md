@@ -27,13 +27,13 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 
 ## Entities
 
-- [Studio personas](entities/studio-personas.md) — ~15 studio roles in four families and the compressed solo-creator chain; the README section "Quem trabalha em cada etapa" holds the actors and Gates tables (updated 2026-12-14)
+- [Studio personas](entities/studio-personas.md) — ~15 studio roles in four families and the compressed solo-creator chain; the README section "Quem trabalha em cada etapa" holds the actors and Gates tables, the Crítico de roteiro the fifth Crítico (updated 2026-12-17)
 
 ## Concepts
 
-- [Approval gate](concepts/approval-gate.md) — one gate primitive: maker, internal critic, consolidated notes, decision, round counter; review Rodadas in versioned folders; credit Gate and ~20% stop, the script Gate held by the Verificador's recorded verdict (updated 2026-12-17)
+- [Approval gate](concepts/approval-gate.md) — one gate primitive: maker, internal critic, consolidated notes, decision, round counter; review Rodadas in versioned folders; credit Gate and ~20% stop, the script Gate held by the recorded verdicts of the Verificador and of the Crítico de roteiro, who yields after two rejections (updated 2026-12-17)
 - [Brand kit per front](concepts/brand-kit-per-front.md) — persisted, enforced identity per Projeto, built as projetos/<projeto>/kit.json, with the Narrado channel block (updated 2026-11-30)
-- [Canal dark production](concepts/canal-dark-production.md) — faceless long-form mode: measured template, added stages, policy as pipeline checks, open questions; not built (updated 2026-12-14)
+- [Canal dark production](concepts/canal-dark-production.md) — faceless long-form mode: measured template, added stages, policy as pipeline checks, open questions; not built (updated 2026-12-17)
 - [Caderno](concepts/caderno.md) — two-layer memory of Elogios, Queixas, Soluções, built in ticket #40; Diretor sole writer via the `caderno` command; issue drafts published only on her consent, built in ticket #43 (updated 2026-09-30)
 - [Grilling catalogue](concepts/grilling-catalogue.md) — brand vs per-video interview topics translated under locked-final-cut, with the Narrado catalogue (updated 2026-11-30)
 - [Licence ledger](concepts/licence-ledger.md) — per-asset licence record for free media, credits block, usable and excluded sources; built in ticket #63; one place decides whether an entry can be recorded: closed licence list and every URL inside its source, ticket #115 (updated 2026-12-14)

@@ -1,7 +1,7 @@
 ---
 title: Canal dark production
 type: concept
-updated: 2026-12-14
+updated: 2026-12-17
 sources: [../sources/canal-dark-research.md, ../../raw/research/canal-dark/report.md, ../sources/grilling-canal-dark-narrado-2026-11-30.md]
 ---
 
@@ -37,4 +37,4 @@ A canal dark is created as a Narrado Projeto whose Kit holds the channel block (
 
 The open questions were settled in the [Narrado grilling](../sources/grilling-canal-dark-narrado-2026-11-30.md): a canal dark is a **Narrado** Projeto (ADR 0010), scripts rest on a Dossiê de fontes (ADR 0011), every render is watched and heard (ADR 0012), keys enter through the plugin configuration (ADR 0009).
 
-Planned, not built ([2026-12-14 grilling](../sources/grilling-channel-strategy-and-painel-2026-12-14.md)): a niche class and a validation level on each topic, a Crítico de roteiro beside the Verificador de fatos with both verdicts held by code (ADR 0016), and pasted performance read against the channel's own median as hypotheses (ADR 0017).
+Built in spec #175 so far ([2026-12-14 grilling](../sources/grilling-channel-strategy-and-painel-2026-12-14.md)): a niche class and a validation level on each topic (tickets #177 and #178), and both script verdicts held by code, the Verificador de fatos' (ticket #179) and the Crítico de roteiro's beside it (ticket #180, ADR 0016; evidence `plugin/estudio/agents/critico-de-roteiro.md`, `plugin/estudio/scripts/lib/veredito.mjs`). Planned, not built: pasted performance read against the channel's own median as hypotheses (ADR 0017).

@@ -6,7 +6,7 @@ import {
   answerChannel, canalAprovado, canalNarrado, cleanup, gravadoAprovado, projetoDir, readKit, run,
 } from './support/narrado.mjs';
 import {
-  DOSSIE, PROJETO, ROTEIRO, VIDEO, comAutonomia, documento, folderOf, fontePrimaria, fonteSecundaria, verificadorAprova, videoComDossie,
+  DOSSIE, PROJETO, ROTEIRO, VIDEO, comAutonomia, criticosAprovam, documento, folderOf, fontePrimaria, fonteSecundaria, videoComDossie,
 } from './support/roteiro.mjs';
 
 after(cleanup);
@@ -237,7 +237,7 @@ test('dossie reports why it cannot read a Vídeo: no Dossiê, one that is not va
 const dossieDe = (dir) => JSON.parse(fs.readFileSync(path.join(folderOf(dir), 'dossie.json'), 'utf8'));
 
 test('approving the script with its Dossiê moves the Vídeo from Roteiro to Narração, closes the Gate and counts it', () => {
-  const dir = verificadorAprova(videoComDossie());
+  const dir = criticosAprovam(videoComDossie());
   run('registrar-video', dir, PROJETO, VIDEO, '{"gate": "aberto"}');
   assert.deepEqual(run('estado', dir).out.waiting, [{ projeto: PROJETO, video: VIDEO, status: 'Roteiro' }]);
 
@@ -274,7 +274,7 @@ test('the script Gate refuses a Dossiê that is not ready, and a Vídeo that is 
   const semDossie = videoComDossie({ dossie: null });
   assert.deepEqual(run('aprovar-roteiro', semDossie, PROJETO, VIDEO).out, { approved: false, reason: 'no-dossie', projeto: PROJETO, video: VIDEO });
 
-  const done = run('aprovar-roteiro', verificadorAprova(videoComDossie()), PROJETO, VIDEO).out;
+  const done = run('aprovar-roteiro', criticosAprovam(videoComDossie()), PROJETO, VIDEO).out;
   assert.equal(done.approved, true);
 });
 
@@ -283,7 +283,7 @@ test('with Autonomia alta the Diretor approves the script once the Dossiê is re
   assert.equal(run('aprovar-automatico', media, PROJETO, VIDEO, 'roteiro').out.reason, 'not-eligible');
   assert.match(documento(media), /^status: Roteiro$/m);
 
-  const alta = verificadorAprova(comAutonomia('alta'));
+  const alta = criticosAprovam(comAutonomia('alta'));
   const out = run('aprovar-automatico', alta, PROJETO, VIDEO, 'roteiro').out;
   assert.equal(out.approved, true, JSON.stringify(out));
   assert.equal(out.automatica, true);

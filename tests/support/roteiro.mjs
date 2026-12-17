@@ -71,16 +71,43 @@ export function comAutonomia(autonomia, options) {
 }
 
 export const VERIFICADOR = 'verificador-de-fatos';
+export const CRITICO_DE_ROTEIRO = 'critico-de-roteiro';
 export const CUSTO = { tokens: 18000, segundos: 42 };
 
 export const turno = (veredito, motivos = [], extra = {}) => JSON.stringify({
   critico: VERIFICADOR, veredito, motivos, custo: CUSTO, ...extra,
 });
 
+export const turnoDoCritico = (veredito, motivos = [], extra = {}) => turno(veredito, motivos, { critico: CRITICO_DE_ROTEIRO, ...extra });
+
 export const registrarVeredito = (dir, text) => run('registrar-veredito', dir, PROJETO, VIDEO, text).out;
 
-export function verificadorAprova(dir) {
-  const out = registrarVeredito(dir, turno('aprovado'));
+function aprova(dir, text) {
+  const out = registrarVeredito(dir, text);
   assert.equal(out.recorded, true, JSON.stringify(out));
   return dir;
+}
+
+export const verificadorAprova = (dir) => aprova(dir, turno('aprovado'));
+
+export const criticoDeRoteiroAprova = (dir) => aprova(dir, turnoDoCritico('aprovado'));
+
+export const criticosAprovam = (dir) => criticoDeRoteiroAprova(verificadorAprova(dir));
+
+export const registroDe = (dir) => path.join(folderOf(dir), 'roteiro-vereditos.json');
+
+export const turnosDe = (dir) => JSON.parse(fs.readFileSync(registroDe(dir), 'utf8')).turnos;
+
+export const dossieFile = (dir) => path.join(folderOf(dir), 'dossie.json');
+
+export const aprovar = (dir) => run('aprovar-roteiro', dir, PROJETO, VIDEO).out;
+
+export const aprovarSozinho = (dir) => run('aprovar-automatico', dir, PROJETO, VIDEO, 'roteiro').out;
+
+export const statusDe = (dir) => /^status: (.*)$/m.exec(documento(dir))[1];
+
+export function staysInRoteiro(dir) {
+  assert.equal(statusDe(dir), 'Roteiro');
+  assert.equal(JSON.parse(fs.readFileSync(dossieFile(dir), 'utf8')).aprovadoEm, undefined);
+  assert.equal(fs.existsSync(path.join(folderOf(dir), 'aprovacoes-automaticas.json')), false);
 }
