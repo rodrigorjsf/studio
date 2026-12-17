@@ -74,4 +74,4 @@ Return one verdict in English to the Diretor (under 250 words), one of:
 - **`aprovado`**: none of the three failures is in the text;
 - **`reprovado`**: every failure on its own line, `<codigo>: "<the sentence, word for word, in the script's language>" <what is wrong>`, so each reason starts with its code and quotes the sentence it is about. For `sem-promessa`, quote the sentence where the thesis should be; for `promessa-nao-paga`, quote the closing sentence and the promise it leaves open.
 
-Either verdict may end with `comentarios`: one line each, without a code. A line that starts with a code is a rejection, so a comment never does. Do not research, do not run a command, and stop and report rather than starting other agents.
+Either verdict may end with `comentarios`: one line each, without a code. A line that starts with a code is a rejection, so a comment never does. Everything you write outside the sentences you quote, comments included, is in English, whatever the language of the script and of the Kit. Do not research, do not run a command, and stop and report rather than starting other agents.

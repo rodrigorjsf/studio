@@ -262,3 +262,7 @@ test('the Autonomia reference lists the open point among what she finds in the d
   const reference = shipped('skills', 'estudio', 'references', 'autonomia.md');
   for (const token of ['Crítico de roteiro', 'pontoEmAberto', 'critico']) assert.ok(reference.includes(token), `the Autonomia reference never names ${token}`);
 });
+
+test('the Crítico de roteiro writes everything outside the sentences it quotes in English', () => {
+  assert.match(shipped('agents', 'critico-de-roteiro.md'), /outside the sentences you quote, comments included, is in English/);
+});

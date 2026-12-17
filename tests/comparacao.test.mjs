@@ -298,3 +298,11 @@ test('the Ideia stage of the novo-video skill names what the history answers abo
   const skill = textOf('skills', 'novo-video', 'SKILL.md');
   for (const name of ['comparacao', 'medicao', 'podemPesar', 'baseadoEm', 'razao']) assert.match(skill, new RegExp(name), name);
 });
+
+test('the skills tell her the comparison as the mediana and never as the média', () => {
+  for (const name of ['novo-video', 'edicao']) {
+    const skill = textOf('skills', name, 'SKILL.md');
+    assert.match(skill, /`mediana`/, `the ${name} skill never names the mediana`);
+    assert.match(skill, /never (call it )?the `média`/, `the ${name} skill never forbids the média`);
+  }
+});
