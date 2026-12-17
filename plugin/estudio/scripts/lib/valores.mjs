@@ -65,6 +65,12 @@ export const foldedText = (text) => text.normalize('NFD').replace(/\p{M}/gu, '')
 
 export const normalizedWords = (text) => foldedText(text).match(/[\p{L}\p{N}]+/gu) ?? [];
 
+export function medianOf(numbers) {
+  const sorted = [...numbers].sort((first, second) => first - second);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
+
 // Text on one line: every run of whitespace, line breaks included, becomes one space.
 export const oneLine = (text) => text.replace(/\s+/g, ' ').trim();
 

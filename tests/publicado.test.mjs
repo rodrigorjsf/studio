@@ -7,7 +7,9 @@ import { VIDEOS_MEDIDOS_PARA_PESAR } from '../plugin/estudio/scripts/lib/limites
 import {
   canalAprovado, cleanup, cli, projetoDir, run,
 } from './support/narrado.mjs';
-import { gravadoComVideo, json, URL_DO_VIDEO } from './support/publicado.mjs';
+import {
+  gravadoComVideo, historyOf, json, URL_DO_VIDEO,
+} from './support/publicado.mjs';
 
 after(cleanup);
 
@@ -292,7 +294,6 @@ test('estado reports a performance number a hand edit left out of range', () => 
 });
 
 const videoFolder = (dir, projeto, video) => path.join(projetoDir(dir, projeto), 'videos', video);
-const historyOf = (dir, projeto = NARRADO) => run('historico', dir, projeto).out;
 
 test('registrar-video records the topic, focus, sources, title and thumbnail of a Vídeo, and historico reads them back', () => {
   const dir = narradoComVideo('Pompeia', 'Pesquisa');

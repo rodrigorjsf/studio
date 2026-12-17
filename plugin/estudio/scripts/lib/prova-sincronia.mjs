@@ -13,7 +13,7 @@ import { GRAY_SIDE, roundMs } from './medidas.mjs';
 import { inconclusive } from './pacote.mjs';
 import { ONE_FRAME, START_WINDOW_AFTER_WORD } from './plano-narrado.mjs';
 import { speechLanguageOf, transcribeIndependentlyScheduled } from './referencia.mjs';
-import { readJson } from './valores.mjs';
+import { medianOf, readJson } from './valores.mjs';
 
 const INSTRUMENT = 'vosk';
 const LANGUAGE = 'pt';
@@ -23,12 +23,6 @@ const CLOCK_TOLERANCE_SECONDS = 0.5;
 const CUT_SEARCH_SECONDS = 2;
 const SHOWN_PROBLEMS = 3;
 const DISSOLVE_SCORE = 0.05;
-
-const median = (values) => {
-  const sorted = [...values].sort((first, second) => first - second);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-};
 
 // Each insert carries how its shot arrives (the Kit's transition and the framing file's entrada
 // or clima): `quadros`, the frames it takes to come in, and `antes`, the frames before its start in
@@ -71,7 +65,7 @@ const frameChange = (frames, from, to) => {
 // grain and drift in the outgoing shot cannot pull it early.
 function arrivalStart(frames, peak, pontuacao, span, count) {
   const grain = Array.from({ length: Math.min(span, peak) }, (_, offset) => frameChange(frames, peak - 1 - offset, peak - offset));
-  const threshold = Math.max(ARRIVAL_SHARE * pontuacao, GRAIN_FACTOR * (grain.length > 0 ? median(grain) : 0));
+  const threshold = Math.max(ARRIVAL_SHARE * pontuacao, GRAIN_FACTOR * (grain.length > 0 ? medianOf(grain) : 0));
   for (let frame = peak + 1; frame <= Math.min(peak + span, count - 1); frame += 1) {
     if (frameChange(frames, peak, frame) > threshold) return frame - 1;
   }
@@ -136,7 +130,7 @@ function clockAround(palavras, index, offsets) {
   const near = [...offsets]
     .filter(([other]) => Math.abs(palavras[other].s - palavras[index].s) <= NEIGHBOUR_SECONDS)
     .map(([, offset]) => offset);
-  return near.length === 0 ? null : roundMs(median(near));
+  return near.length === 0 ? null : roundMs(medianOf(near));
 }
 
 function judgeInsert({ cena, indice, antes = 0 }, { palavras, offsets, appearsAt }) {

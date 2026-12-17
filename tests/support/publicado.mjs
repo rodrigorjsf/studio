@@ -6,6 +6,8 @@ import { estudio, gravadoAprovado, run } from './narrado.mjs';
 export const json = (value) => JSON.stringify(value);
 export const URL_DO_VIDEO = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
 
+export const historyOf = (dir, projeto = 'Minutos Finais') => run('historico', dir, projeto).out;
+
 export function gravadoComVideo(video, status, projeto = 'Minha Empresa') {
   const dir = estudio();
   gravadoAprovado(dir, projeto);

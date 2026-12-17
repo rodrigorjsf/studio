@@ -1,18 +1,12 @@
 import { VIDEOS_MEDIDOS_PARA_PESAR } from './limites.mjs';
 import { MARKS } from './registro.mjs';
-import { wholeCount } from './valores.mjs';
+import { medianOf, wholeCount } from './valores.mjs';
 
 const RATIO_DECIMALS = 100;
 
 const formatOf = (entry) => (entry.videoLongo === null ? 'longo' : 'curto');
 const viewsOf = (entry, mark) => (wholeCount(entry.desempenho[mark.views]) ? entry.desempenho[mark.views] : null);
 const measureOf = (entry) => MARKS.findLast((mark) => viewsOf(entry, mark) !== null);
-
-function medianOf(numbers) {
-  const sorted = [...numbers].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
-}
 
 function comparisonOf(entry, entries) {
   const formato = formatOf(entry);

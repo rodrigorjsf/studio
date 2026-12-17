@@ -6,7 +6,7 @@ import { VIDEOS_MEDIDOS_PARA_PESAR } from '../plugin/estudio/scripts/lib/limites
 import {
   canalAprovado, cleanup, pluginRoot, projetoDir, run,
 } from './support/narrado.mjs';
-import { json, URL_DO_VIDEO } from './support/publicado.mjs';
+import { historyOf, json, URL_DO_VIDEO } from './support/publicado.mjs';
 
 after(cleanup);
 
@@ -14,7 +14,6 @@ const NARRADO = 'Minutos Finais';
 const MEASURE_RULES = ['comparavel', 'medida', 'formato', 'mediana', 'baseadoEm', 'razao'];
 
 const videoDoc = (dir, video) => path.join(projetoDir(dir, NARRADO), 'videos', video, 'video.md');
-const historyOf = (dir) => run('historico', dir, NARRADO).out;
 const comparisonOf = (dir, video) => historyOf(dir).videos.find((entry) => entry.video === video).comparacao;
 
 function addVideo(dir, video, { status = 'Publicado', longVideo, ...fields } = {}) {
