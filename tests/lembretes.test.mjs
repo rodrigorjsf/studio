@@ -1,11 +1,11 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 import {
-  canalAprovado, cleanup, pluginRoot, projetoDir, run, runWithEnv,
+  canalAprovado, cleanup, run, runWithEnv,
 } from './support/narrado.mjs';
-import { gravadoComVideo, json, URL_DO_VIDEO } from './support/publicado.mjs';
+import { gravadoComVideo, json, URL_DO_VIDEO, videoDoc } from './support/publicado.mjs';
+import { pluginText } from './support/shipped.mjs';
 
 after(cleanup);
 
@@ -18,7 +18,6 @@ const estadoAt = (dir, days) => runWithEnv({ ESTUDIO_NOW: daysAfter(days) }, 'es
 const dueAt = (dir, days) => estadoAt(dir, days).lembretesDeNumeros;
 const record = (dir, video, fields) => assert.equal(run('registrar-video', dir, NARRADO, video, json(fields)).out.recorded, true);
 const performance = (dir, video, input) => run('registrar-desempenho', dir, NARRADO, video, json(input)).out;
-const videoDoc = (dir, video) => path.join(projetoDir(dir, NARRADO), 'videos', video, 'video.md');
 
 function delivered(dir, video, longVideo) {
   assert.equal(run('novo-video', dir, NARRADO, video).out.created, true);
@@ -263,11 +262,10 @@ test('estado reports a dismissal a hand edit left with a mark the studio does no
   assert.match(errors[0].message, /lembretesDispensados/);
 });
 
-const textOf = (...parts) => fs.readFileSync(path.join(pluginRoot, ...parts), 'utf8').replaceAll('\r\n', '\n');
 
 test('the estudio skill and the edicao skill name the field estado lists and the input that dismisses a mark', () => {
-  const entry = textOf('skills', 'estudio', 'SKILL.md');
-  const publishing = textOf('skills', 'edicao', 'SKILL.md');
+  const entry = pluginText('skills', 'estudio', 'SKILL.md');
+  const publishing = pluginText('skills', 'edicao', 'SKILL.md');
   assert.match(entry, /lembretesDeNumeros/);
   assert.match(publishing, /"dispensar": \["7dias"\]/);
 });

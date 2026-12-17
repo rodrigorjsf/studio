@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  cleanup, gravadoAprovado, pluginRoot, projetoDir, run,
+  cleanup, gravadoAprovado, projetoDir, run,
 } from './support/narrado.mjs';
 import { videoNarrando } from './support/narracao.mjs';
 import {
   CUSTO, MOTIVOS_DO_FATO, PROJETO, VERIFICADOR, VIDEO, aprovar, aprovarSozinho, comAutonomia, criticoDeRoteiroAprova, criticosAprovam, documento, dossieFile, folderOf,
   refused, registrarVeredito, registroDe, staysInRoteiro, statusDe, turno, turnosDe, verificador, videoComDossie,
 } from './support/roteiro.mjs';
+import { pluginText, sectionOf } from './support/shipped.mjs';
 
 after(cleanup);
 
@@ -258,10 +259,9 @@ test('a Vídeo already past Roteiro goes on without a verdict', () => {
   assert.equal(fs.existsSync(registroDe(comDossie)), false);
 });
 
-const shipped = (...parts) => fs.readFileSync(path.join(pluginRoot, ...parts), 'utf8').replaceAll('\r\n', '\n');
 
 test('the Roteiro stage records every Verificador verdict with the command, follows its answer and names each refusal of the Gate', () => {
-  const stage = shipped('skills', 'novo-video', 'SKILL.md').split('### Pesquisa and Roteiro: the Dossiê and the script\n')[1]?.split('\n### ')[0] ?? '';
+  const stage = sectionOf(pluginText('skills', 'novo-video', 'SKILL.md'), 'Pesquisa and Roteiro: the Dossiê and the script');
   const tokens = [
     'registrar-veredito', VERIFICADOR, 'roteiro-vereditos.json',
     'aprovar', 'corrigir', 'responder', 'escalar',
@@ -271,7 +271,7 @@ test('the Roteiro stage records every Verificador verdict with the command, foll
 });
 
 test('the Autonomia reference ties the automatic script approval to the recorded verdict', () => {
-  const reference = shipped('skills', 'estudio', 'references', 'autonomia.md');
+  const reference = pluginText('skills', 'estudio', 'references', 'autonomia.md');
   for (const token of ['registrar-veredito', 'no-verdict', 'verdict-outdated', 'verdict-rejected', 'verdict-doubts']) {
     assert.ok(reference.includes(token), `the Autonomia reference never names ${token}`);
   }

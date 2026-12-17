@@ -9,6 +9,7 @@ import {
   turnoDoCritico, turnosDe, verificador, verificadorAprova, videoComDossie,
 } from './support/roteiro.mjs';
 import { CRITICO_DE_ROTEIRO_MAX_REJEICOES, VERIFICADOR_MAX_REJEICOES } from '../plugin/estudio/scripts/lib/limites.mjs';
+import { pluginText, sectionOf } from './support/shipped.mjs';
 
 after(cleanup);
 
@@ -246,8 +247,7 @@ test('the limits of two and three rejections are named in one module, and the co
   assert.deepEqual(verificadorStops, [...Array(VERIFICADOR_MAX_REJEICOES - 1).fill('corrigir'), 'escalar']);
 });
 
-const shipped = (...parts) => fs.readFileSync(path.join(pluginRoot, ...parts), 'utf8').replaceAll('\r\n', '\n');
-const roteiroStage = () => shipped('skills', 'novo-video', 'SKILL.md').split('### Pesquisa and Roteiro: the Dossiê and the script\n')[1]?.split('\n### ')[0] ?? '';
+const roteiroStage = () => sectionOf(pluginText('skills', 'novo-video', 'SKILL.md'), 'Pesquisa and Roteiro: the Dossiê and the script');
 
 test('the Roteiro stage starts both Críticos in the same message, follows each answer and shows the open point at the Gate', () => {
   const stage = roteiroStage();
@@ -259,10 +259,10 @@ test('the Roteiro stage starts both Críticos in the same message, follows each 
 });
 
 test('the Autonomia reference lists the open point among what she finds in the decisions', () => {
-  const reference = shipped('skills', 'estudio', 'references', 'autonomia.md');
+  const reference = pluginText('skills', 'estudio', 'references', 'autonomia.md');
   for (const token of ['Crítico de roteiro', 'pontoEmAberto', 'critico']) assert.ok(reference.includes(token), `the Autonomia reference never names ${token}`);
 });
 
 test('the Crítico de roteiro writes everything outside the sentences it quotes in English', () => {
-  assert.match(shipped('agents', 'critico-de-roteiro.md'), /outside the sentences you quote, comments included, is in English/);
+  assert.match(pluginText('agents', 'critico-de-roteiro.md'), /outside the sentences you quote, comments included, is in English/);
 });

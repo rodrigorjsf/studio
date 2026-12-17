@@ -2,7 +2,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { cleanup, pluginRoot, run } from './support/narrado.mjs';
+import { cleanup, run } from './support/narrado.mjs';
 import { PROJETO } from './support/construcao.mjs';
 import {
   FROM, HOOK_WORDS, SHORT, TO, curtoJulgado, folderOf, longVideo, longWithDossie, montar, montarDoRoteiro, narrateHook, narrateOwnScript, novoCurto, ownScript,
@@ -13,6 +13,7 @@ import {
   CODIGOS, CRITICO_DE_ROTEIRO, MOTIVOS_DO_FATO, PROMESSA_NAO_PAGA, SEM_GANCHO, SEM_PROMESSA, VERIFICADOR, comAutonomiaDe, critico, criticoDeRoteiroAprova, verificador,
   verificadorAprova,
 } from './support/roteiro.mjs';
+import { pluginText, sectionOf } from './support/shipped.mjs';
 
 after(cleanup);
 
@@ -197,11 +198,10 @@ test('an automatic decision about a Short whose Críticos left nothing open carr
   assert.deepEqual([out.approved, 'pontoEmAberto' in out], [true, false]);
 });
 
-const shipped = (...parts) => fs.readFileSync(path.join(pluginRoot, ...parts), 'utf8').replaceAll('\r\n', '\n');
-const shortsSection = () => shipped('skills', 'novo-video', 'SKILL.md').split('### Shorts: three linked Vídeos from one long Vídeo\n')[1]?.split('\n### ')[0] ?? '';
+const shortsSection = () => sectionOf(pluginText('skills', 'novo-video', 'SKILL.md'), 'Shorts: three linked Vídeos from one long Vídeo');
 
 test('the Crítico de roteiro holds the rules of a Short under the same three codes', () => {
-  const persona = shipped('agents', 'critico-de-roteiro.md');
+  const persona = pluginText('agents', 'critico-de-roteiro.md');
   for (const token of ['Short', 'first two seconds', 'one idea', ...CODIGOS]) assert.ok(persona.includes(token), `the Crítico de roteiro never names ${token}`);
 });
 

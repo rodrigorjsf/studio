@@ -5,6 +5,7 @@ import path from 'node:path';
 import {
   canalAprovado, cleanup, estudio, gravadoAprovado, pluginRoot, projetoDir, run,
 } from './support/narrado.mjs';
+import { pluginText, sectionOf } from './support/shipped.mjs';
 
 after(cleanup);
 
@@ -468,7 +469,7 @@ test('a Validação do tema is never an input: the command refuses it by name, w
     const out = run('escolher-tema', dir, PROJETO, 'Pompeia', json({ ...ESCOLHA, outlier: OUTLIER, validacao })).out;
     assert.equal(out.chosen, false, json(validacao));
     assert.equal(out.reason, 'invalid-input', json(validacao));
-    assert.ok(out.message.includes('validacao'), out.message);
+    assert.match(out.message, /^validacao is derived by the command/, out.message);
   }
   assert.equal(documento(dir, 'Pompeia'), before);
   assert.equal(videoEm(dir, 'Pompeia').status, 'Ideia');
@@ -606,7 +607,7 @@ for (const autonomia of ['baixa', 'média']) {
 const skillText = (name) => fs.readFileSync(path.join(pluginRoot, 'skills', name, 'SKILL.md'), 'utf8').replaceAll('\r\n', '\n');
 
 test('the novo-video skill names the commands of the Ideia stage, and the entry skill sends a Vídeo in Ideia there', () => {
-  const ideia = skillText('novo-video').split('### Ideia: the outliers and the topic\n')[1]?.split('\n### ')[0] ?? '';
+  const ideia = ideiaSection();
   const usage = run('sem-comando', estudio()).out.error;
   for (const command of ['ler-outliers', 'conferir-temas', 'escolher-tema']) {
     assert.ok(ideia.includes(`estudio.mjs" ${command} `), `the Ideia section never runs ${command}`);
@@ -616,14 +617,13 @@ test('the novo-video skill names the commands of the Ideia stage, and the entry 
 });
 
 test('the Ideia section reads the Print, then counts her confirmation of what was read, before the brainstorm checks the history and the Gate runs', () => {
-  const ideia = skillText('novo-video').split('### Ideia: the outliers and the topic\n')[1]?.split('\n### ')[0] ?? '';
+  const ideia = ideiaSection();
   const positions = ['Print', 'ler-outliers', '"somar": {"perguntas": 1}', 'conferir-temas', 'escolher-tema'].map((needle) => ideia.indexOf(needle));
   assert.ok(positions.every((position) => position >= 0), `a step is missing from the Ideia section: ${positions}`);
   assert.deepEqual(positions, [...positions].sort((a, b) => a - b));
 });
 
-const IDEIA_START = '### Ideia: the outliers and the topic\n';
-const ideiaSection = () => skillText('novo-video').split(IDEIA_START)[1]?.split('\n### ')[0] ?? '';
+const ideiaSection = () => sectionOf(skillText('novo-video'), 'Ideia: the outliers and the topic');
 
 test('the Ideia section reads the subscribers, asks for the volume and the competition and confirms them with her before escolher-tema takes them', () => {
   const ideia = ideiaSection();
@@ -645,11 +645,10 @@ test('the Ideia section shows the level, what is missing and the outlier with it
   assert.ok(ideia.includes('refuses `validacao` as an input'));
 });
 
-const referenceText = (name) => fs.readFileSync(path.join(pluginRoot, 'skills', 'estudio', 'references', name), 'utf8').replaceAll('\r\n', '\n');
 
 test('the Ideia section and the Autonomia reference name the niche class, the confirmation and the refusal that keeps the topic hers', () => {
-  const ideia = skillText('novo-video').split('### Ideia: the outliers and the topic\n')[1]?.split('\n### ')[0] ?? '';
-  const autonomia = referenceText('autonomia.md');
+  const ideia = ideiaSection();
+  const autonomia = pluginText('skills', 'estudio', 'references', 'autonomia.md');
   for (const [name, text] of [['the Ideia section', ideia], ['the Autonomia reference', autonomia]]) {
     for (const word of ['nicho', 'nichoMotivo', 'nichoConfirmado', 'outside-niche', 'dentro', 'borda', 'fora']) {
       assert.ok(text.includes(word), `${name} never names ${word}`);

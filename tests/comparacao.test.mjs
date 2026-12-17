@@ -1,19 +1,18 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 import { VIDEOS_MEDIDOS_PARA_PESAR, VIDEOS_MEDIDOS_PARA_PROPOR_AO_KIT } from '../plugin/estudio/scripts/lib/limites.mjs';
 import {
-  canalAprovado, cleanup, pluginRoot, projetoDir, run,
+  canalAprovado, cleanup, run,
 } from './support/narrado.mjs';
-import { historyOf, json, URL_DO_VIDEO } from './support/publicado.mjs';
+import { historyOf, json, URL_DO_VIDEO, videoDoc } from './support/publicado.mjs';
+import { pluginText } from './support/shipped.mjs';
 
 after(cleanup);
 
 const NARRADO = 'Minutos Finais';
 const MEASURE_RULES = ['comparavel', 'medida', 'formato', 'mediana', 'baseadoEm', 'razao'];
 
-const videoDoc = (dir, video) => path.join(projetoDir(dir, NARRADO), 'videos', video, 'video.md');
 const comparisonOf = (dir, video) => historyOf(dir).videos.find((entry) => entry.video === video).comparacao;
 
 function addVideo(dir, video, { status = 'Publicado', longVideo, ...fields } = {}) {
@@ -292,16 +291,15 @@ test('clearing the views of a Vídeo takes it out of the medians again', () => {
   assert.equal(historyOf(dir).medicao.longo.medidos, 1);
 });
 
-const textOf = (...parts) => fs.readFileSync(path.join(pluginRoot, ...parts), 'utf8').replaceAll('\r\n', '\n');
 
 test('the Ideia stage of the novo-video skill names what the history answers about the channel numbers', () => {
-  const skill = textOf('skills', 'novo-video', 'SKILL.md');
+  const skill = pluginText('skills', 'novo-video', 'SKILL.md');
   for (const name of ['comparacao', 'medicao', 'podemPesar', 'baseadoEm', 'razao']) assert.match(skill, new RegExp(name), name);
 });
 
 test('the skills tell her the comparison as the mediana and never as the média', () => {
   for (const name of ['novo-video', 'edicao']) {
-    const skill = textOf('skills', name, 'SKILL.md');
+    const skill = pluginText('skills', name, 'SKILL.md');
     assert.match(skill, /`mediana`/, `the ${name} skill never names the mediana`);
     assert.match(skill, /never (call it )?the `média`/, `the ${name} skill never forbids the média`);
   }

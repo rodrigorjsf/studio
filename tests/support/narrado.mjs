@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { pluginText, sectionOf } from './shipped.mjs';
 
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const pluginRoot = path.join(repoRoot, 'plugin', 'estudio');
@@ -92,5 +93,4 @@ export const KOKORO_KIT_VOICE = { provedor: 'kokoro', voz: 'pm_alex', estilo: ''
 
 export const errorMessages = (dir) => run('estado', dir).out.errors.map((e) => e.message);
 
-export const grillingStep = (heading) => fs.readFileSync(path.join(pluginRoot, 'skills', 'novo-projeto', 'SKILL.md'), 'utf8')
-  .replaceAll('\r\n', '\n').split(`### ${heading}\n`)[1]?.split('\n### ')[0] ?? '';
+export const grillingStep = (heading) => sectionOf(pluginText('skills', 'novo-projeto', 'SKILL.md'), heading);

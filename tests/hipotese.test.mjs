@@ -4,10 +4,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { VIDEOS_MEDIDOS_PARA_PESAR, VIDEOS_MEDIDOS_PARA_PROPOR_AO_KIT } from '../plugin/estudio/scripts/lib/limites.mjs';
 import {
-  canalAprovado, cleanup, pluginRoot, projetoDir, run,
+  canalAprovado, cleanup, projetoDir, run,
 } from './support/narrado.mjs';
 import { comAutonomiaDe } from './support/roteiro.mjs';
-import { historyOf, json, publishedVideo } from './support/publicado.mjs';
+import { historyOf, json, publishedVideo, videoDoc } from './support/publicado.mjs';
+import { pluginText } from './support/shipped.mjs';
 
 after(cleanup);
 
@@ -17,7 +18,6 @@ const HER_WORDS = 'Foi o título: "Pompeia parou" — não o gancho, que é igua
 
 const record = (dir, video, input) => run('registrar-hipotese', dir, NARRADO, video, json(input)).out;
 const hypothesisOf = (dir, video) => historyOf(dir).videos.find((entry) => entry.video === video).hipotese;
-const videoDoc = (dir, video) => path.join(projetoDir(dir, NARRADO), 'videos', video, 'video.md');
 
 function channelWithMeasured(...videos) {
   const dir = canalAprovado(NARRADO);
@@ -226,24 +226,23 @@ test('the limit of Vídeos a pattern needs for the Kit is named beside the limit
   assert.deepEqual([medicao.minimoParaPesar, medicao.minimoParaPropor], [5, 3]);
 });
 
-const textOf = (...parts) => fs.readFileSync(path.join(pluginRoot, ...parts), 'utf8').replaceAll('\r\n', '\n');
 
 test('the edicao skill asks the one question after the numbers and takes a pattern to the Kit only through the Kit learnings', () => {
-  const skill = textOf('skills', 'edicao', 'SKILL.md');
+  const skill = pluginText('skills', 'edicao', 'SKILL.md');
   for (const name of ['registrar-hipotese', 'confirmada', 'corrigida', 'rejeitada', 'correcao', 'never-automatic', 'minimoParaPropor', 'aprendizados', 'medicao']) {
     assert.match(skill, new RegExp(name), name);
   }
 });
 
 test('the edicao skill never lets a line say that something funcionou in an earlier Vídeo', () => {
-  assert.match(textOf('skills', 'edicao', 'SKILL.md'), /never that something "funcionou"/);
+  assert.match(pluginText('skills', 'edicao', 'SKILL.md'), /never that something "funcionou"/);
 });
 
 test('the Ideia stage of the novo-video skill reads the hypotheses she confirmed or corrected, and leaves the rejected ones out', () => {
-  const skill = textOf('skills', 'novo-video', 'SKILL.md');
+  const skill = pluginText('skills', 'novo-video', 'SKILL.md');
   for (const name of ['hipotese', 'confirmada', 'corrigida', 'correcao', 'rejeitada', 'podemPesar']) assert.match(skill, new RegExp(name), name);
 });
 
 test('the autonomia reference names the answer to a hypothesis among what stays hers', () => {
-  assert.match(textOf('skills', 'estudio', 'references', 'autonomia.md'), /`hipotese`/);
+  assert.match(pluginText('skills', 'estudio', 'references', 'autonomia.md'), /`hipotese`/);
 });
