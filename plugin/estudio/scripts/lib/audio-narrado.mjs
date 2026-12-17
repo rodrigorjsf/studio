@@ -137,6 +137,16 @@ function recordMix({
   }, null, 2)}\n`);
 }
 
+function placeMusic({
+  folder, projetoNome, video, music,
+}) {
+  if (!music) return null;
+  const current = openProjeto(folder, projetoNome);
+  if (current.refusal) return current.refusal;
+  addPlacement(current, music.entry.id, video, MUSIC_PLACEMENT);
+  return null;
+}
+
 export function mixarAudio(folder, projetoNome, videoNome, ffmpeg, ffprobe, requestText) {
   const stage = narradoBuildStage(folder, projetoNome, videoNome);
   if (stage.refusal) return { mixed: false, ...stage.refusal };
@@ -163,7 +173,10 @@ export function mixarAudio(folder, projetoNome, videoNome, ffmpeg, ffprobe, requ
   recordMix({
     dir, lock, music, target, duracaoSeg: made.duracaoSeg, sha256: made.sha256,
   });
-  if (music) addPlacement(context, music.entry.id, video, MUSIC_PLACEMENT);
+  const unplaced = placeMusic({
+    folder, projetoNome, video, music,
+  });
+  if (unplaced) return refuse(unplaced.reason, { message: unplaced.message });
   return {
     mixed: true,
     projeto,

@@ -1,7 +1,7 @@
 ---
 title: Grilling record — channel strategy and Painel (2026-12-14)
 type: source
-updated: 2026-12-14
+updated: 2026-12-17
 sources: [../../raw/grilling/2026-12-14-channel-strategy-and-painel.md]
 ---
 
@@ -14,6 +14,9 @@ Thirty-one decisions (planned, not built) that close four channel-strategy gaps 
 - Script: a fifth Crítico, the Crítico de roteiro, beside the Verificador de fatos; both verdicts held by `aprovar-roteiro` (ADR 0016).
 - Performance: reminders at 7 and 28 days, the channel's own median, hypotheses she confirms, Kit changes only by her approval (ADR 0017).
 - Parallel personas: both script Críticos; archive search, images and audio; thumbnails and titles during the build; the Shorts' scripts during the build. Time saved not measured [unverified].
+
+> **Contradiction:** an archive shot with no source can still send the Plano back (raw decision 22, user story 60 of spec #175) vs a shot with no source becomes a card and the Plano does not go back for it (spec #113, ADR 0014). Ticket #185 follows the second; the first is superseded.
+
 - Painel: a local live page fed by plugin hooks, with pixel-agents' art; `proposed` until a spike (ADR 0018).
 - Two specs, queued #113, channel, Painel, #120.
 

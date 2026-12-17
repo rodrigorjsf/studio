@@ -73,6 +73,7 @@ const COMMANDS = {
   'desfazer-reabertura': { load: () => import('./lib/narracao-reabertura.mjs'), exportName: 'desfazerReabertura', args: ['"<projeto>"', '"<vídeo>"'] },
   'registrar-licenca': { load: () => import('./lib/licencas.mjs'), exportName: 'registrarLicenca', args: ['"<projeto>"', "'<json>'"] },
   'receber-lista-de-arquivo': { load: () => import('./lib/lista-de-arquivo.mjs'), exportName: 'receberListaDeArquivo', args: ['"<projeto>"', '"<vídeo>"', '"<lista>"', "'<json>'"] },
+  'receber-imagens-geradas': { load: () => import('./lib/imagens-geradas.mjs'), exportName: 'receberImagensGeradas', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'bloco-de-creditos': { load: () => import('./lib/licencas.mjs'), exportName: 'blocoDeCreditos', args: ['"<projeto>"', '"<vídeo>"'] },
   'importar-musica': { load: () => import('./lib/musica.mjs'), exportName: 'importarMusica', args: ['"<projeto>"', "'<json>'"] },
   'escolher-musica': { load: () => import('./lib/musica.mjs'), exportName: 'escolherMusica', args: ['"<projeto>"', '"<humor>"'] },

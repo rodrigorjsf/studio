@@ -3,8 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { cleanup, projetoDir, run } from './support/narrado.mjs';
-import { PROJETO, VIDEO, videoPlanejando } from './support/construcao.mjs';
+import {
+  cleanup, cli, projetoDir, run,
+} from './support/narrado.mjs';
+import {
+  PROJETO, VIDEO, planoNarrado, videoPlanejando, writePlano,
+} from './support/construcao.mjs';
+import { PHOTO_ENTRY } from './support/archive-search.mjs';
 import { toneSamples } from './support/narracao.mjs';
 import {
   ffmpeg, loudnessOf, meanVolumeOf, needsFfmpeg, streamsOf, tools,
@@ -128,6 +133,37 @@ test('the track is recorded as used in this Vídeo, so its credit reaches the de
   mix(dir, JSON.stringify({ musica: track.arquivo }));
   const credits = run('bloco-de-creditos', dir, PROJETO, VIDEO).out;
   assert.deepEqual(credits.linhas, ['Faixa de teste, domínio público']);
+});
+
+test('a Lista received while the mix runs is still in the Registro when the mix ends, and so is the music placement', needsFfmpeg, () => {
+  const prepared = construindo();
+  const { dir, video } = prepared;
+  const track = importTrack(dir);
+  writePlano(video, { ...planoNarrado(prepared), aprovadoEm: '2026-11-30T12:00:00.000Z', quadrosAprovadosEm: '2026-11-30T12:00:00.000Z' });
+  fs.mkdirSync(path.join(video, 'ativos'), { recursive: true });
+  fs.writeFileSync(path.join(video, 'ativos', 'cena-1.jpg'), 'a photograph');
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio ffmpeg '));
+  const listaFile = path.join(folder, 'lista.json');
+  fs.writeFileSync(listaFile, JSON.stringify({ lista: [{ ...PHOTO_ENTRY, cena: 1, arquivo: 'ativos/cena-1.jpg' }] }));
+  const receivingMidMix = path.join(folder, 'ffmpeg');
+  fs.writeFileSync(receivingMidMix, [
+    '#!/bin/sh',
+    `if [ "$1" != "-version" ] && [ ! -e "${folder}/received" ]; then`,
+    `  : > "${folder}/received"`,
+    `  "${process.execPath}" "${cli}" receber-lista-de-arquivo "${dir}" "${PROJETO}" "${VIDEO}" "${listaFile}" '{}' > /dev/null`,
+    'fi',
+    `exec "${tools.ffmpeg}" "$@"`,
+    '',
+  ].join('\n'), { mode: 0o755 });
+
+  const out = run('mixar-audio', dir, PROJETO, VIDEO, receivingMidMix, tools.ffprobe, JSON.stringify({ musica: track.arquivo })).out;
+
+  assert.equal(out.mixed, true, JSON.stringify(out));
+  const { entradas } = JSON.parse(fs.readFileSync(path.join(projetoDir(dir, PROJETO), 'licencas.json'), 'utf8'));
+  assert.deepEqual(entradas.map(({ id, arquivo }) => [id, arquivo.split('/').pop()]), [[track.id, 'faixa calma.wav'], ['L002', 'cena-1.jpg']]);
+  assert.equal(entradas[0].colocacoes.some((place) => place.video === VIDEO), true);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(video, 'plano.json'), 'utf8')).cenas[0].ativo, 'ativos/cena-1.jpg');
+  fs.rmSync(folder, { recursive: true, force: true });
 });
 
 test('a track the Registro de licenças does not hold is refused', needsFfmpeg, () => {
