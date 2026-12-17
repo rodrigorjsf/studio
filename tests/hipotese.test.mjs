@@ -235,6 +235,10 @@ test('the edicao skill asks the one question after the numbers and takes a patte
   }
 });
 
+test('the edicao skill never lets a line say that something funcionou in an earlier Vídeo', () => {
+  assert.match(textOf('skills', 'edicao', 'SKILL.md'), /never that something "funcionou"/);
+});
+
 test('the Ideia stage of the novo-video skill reads the hypotheses she confirmed or corrected, and leaves the rejected ones out', () => {
   const skill = textOf('skills', 'novo-video', 'SKILL.md');
   for (const name of ['hipotese', 'confirmada', 'corrigida', 'correcao', 'rejeitada', 'podemPesar']) assert.match(skill, new RegExp(name), name);
