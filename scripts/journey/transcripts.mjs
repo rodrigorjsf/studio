@@ -18,7 +18,7 @@ export function readTurns(evidenceFolder) {
   return turns.sort((a, b) => a[0] - b[0]);
 }
 
-export const walk = (folder) => fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+const walk = (folder) => fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
   const full = path.join(folder, entry.name);
   return entry.isDirectory() ? walk(full) : [full];
 });
@@ -31,7 +31,7 @@ function personaOf(file) {
   return { agentType: meta.agentType ?? 'unknown', description: meta.description ?? '' };
 }
 
-export const textOf = (content) => (typeof content === 'string' ? content : content.filter((block) => block.type === 'text').map((block) => block.text).join('\n'));
+const textOf = (content) => (typeof content === 'string' ? content : content.filter((block) => block.type === 'text').map((block) => block.text).join('\n'));
 
 function queuedNoticeOf(entry) {
   if (entry.type === 'attachment' && entry.attachment?.type === 'queued_command') return entry.attachment.prompt;
