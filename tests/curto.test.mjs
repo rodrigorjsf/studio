@@ -9,7 +9,7 @@ import {
   PROJETO, VIDEO, planoNarrado, recordAsset, writePlano,
 } from './support/construcao.mjs';
 import {
-  FROM, HOOK, HOOK_WORDS, LONG_CLAIM, LONG_SECONDS, OWN_SCRIPT, OWN_WORDS, RESTATED, SAMPLE_RATE, SHORT, TO, curtoJulgado, folderOf, longVideo, longWithDossie, montar, narrateHook,
+  FROM, HOOK, HOOK_WORDS, LONG_CLAIM, LONG_SECONDS, OWN_SCRIPT, RESTATED, SAMPLE_RATE, SHORT, TO, curtoJulgado, folderOf, longVideo, longWithDossie, montar, montarDoRoteiro, narrateHook,
   narrateOwnScript, novoCurto, ownScript, readJsonFile, stretchOf, wavSamples, wordRef, withHook,
 } from './support/curto.mjs';
 import { heardWords, hasShell, speechStandIn } from './support/narracao.mjs';
@@ -311,11 +311,11 @@ test('a Short with a script of its own is narrated whole, shows the long Plano\'
     assert.equal(checked.problemas.some(({ codigo }) => codigo === 'claim-not-in-script'), false);
 
     curtoJulgado(dir);
-    const early = montar(dir, speech.hearing(heardWords(OWN_WORDS)), speech.python, speech.modelos);
+    const early = montarDoRoteiro(dir, speech);
     assert.deepEqual([early.assembled, early.reason, early.texto], [false, 'roteiro-not-narrated', OWN_SCRIPT]);
 
     narrateOwnScript(dir, 32);
-    const out = montar(dir, speech.hearing(heardWords(OWN_WORDS)), speech.python, speech.modelos);
+    const out = montarDoRoteiro(dir, speech);
     assert.equal(out.assembled, true, JSON.stringify(out));
     assert.deepEqual([out.duracaoSeg, out.ganchoSeg, out.palavras], [32, null, 11]);
     assert.equal(wavSamples(path.join(short, 'narracao', 'narracao.wav')), 32 * SAMPLE_RATE);
@@ -339,7 +339,7 @@ test('a Short\'s own narration lasts 20 to 60 seconds', { skip: !hasShell && 'ne
     curtoJulgado(dir);
     for (const [seconds, reason] of [[15, 'short-length'], [61, 'short-length']]) {
       narrateOwnScript(dir, seconds);
-      const out = montar(dir, speech.hearing(heardWords(OWN_WORDS)), speech.python, speech.modelos);
+      const out = montarDoRoteiro(dir, speech);
       assert.deepEqual([out.assembled, out.reason, out.duracaoSeg], [false, reason, seconds]);
     }
     narrateOwnScript(dir, 20);

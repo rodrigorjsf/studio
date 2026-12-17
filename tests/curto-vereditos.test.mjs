@@ -5,7 +5,7 @@ import path from 'node:path';
 import { cleanup, pluginRoot, run } from './support/narrado.mjs';
 import { PROJETO } from './support/construcao.mjs';
 import {
-  FROM, HOOK_WORDS, OWN_WORDS, SHORT, TO, curtoJulgado, folderOf, longVideo, longWithDossie, montar, narrateHook, narrateOwnScript, novoCurto, ownScript,
+  FROM, HOOK_WORDS, SHORT, TO, curtoJulgado, folderOf, longVideo, longWithDossie, montar, montarDoRoteiro, narrateHook, narrateOwnScript, novoCurto, ownScript,
   stretchOf, withHook,
 } from './support/curto.mjs';
 import { heardWords, hasShell, speechStandIn } from './support/narracao.mjs';
@@ -37,10 +37,6 @@ function refusedAndKept(dir, expected) {
   assert.deepEqual(checkedOnly(dir), { ...NOT_MONTADO, ...expected });
   assert.deepEqual(fs.readFileSync(takeOf(dir)), take);
   assert.equal(fs.existsSync(lockOf(dir)), false);
-}
-
-function assembled(dir, speech) {
-  return montar(dir, speech.hearing(heardWords(OWN_WORDS)), speech.python, speech.modelos);
 }
 
 test('a Short with a script of its own is refused with no verdict, and its narrated file stays', () => {
@@ -81,7 +77,7 @@ test('with both verdicts a Short with a script of its own is locked on the take 
     const dir = curtoNarrado();
     refusedAndKept(dir, { reason: 'no-verdict', critico: VERIFICADOR });
     curtoJulgado(dir);
-    const out = assembled(dir, speech);
+    const out = montarDoRoteiro(dir, speech);
     assert.equal(out.assembled, true, JSON.stringify(out));
     assert.deepEqual([out.duracaoSeg, out.ganchoSeg, out.pontoEmAberto], [32, null, []]);
     assert.equal(typeof JSON.parse(fs.readFileSync(lockOf(dir), 'utf8')).aprovadoEm, 'string');
@@ -116,7 +112,7 @@ test('a Short is judged by the same counts: the Crítico de roteiro yields after
 
     const second = critico(dir, 'reprovado', [SEM_PROMESSA], SHORT);
     assert.deepEqual([second.cedeu, second.proximo, second.pontoEmAberto], [true, 'seguir', [SEM_PROMESSA]]);
-    const out = assembled(dir, speech);
+    const out = montarDoRoteiro(dir, speech);
     assert.equal(out.assembled, true, JSON.stringify(out));
     assert.deepEqual(out.pontoEmAberto, [SEM_PROMESSA]);
   } finally {
@@ -148,12 +144,12 @@ test('a Short whose narration is locked already is not checked again, whatever i
   try {
     const dir = curtoNarrado();
     curtoJulgado(dir);
-    assert.equal(assembled(dir, speech).assembled, true);
+    assert.equal(montarDoRoteiro(dir, speech).assembled, true);
     const lock = fs.readFileSync(lockOf(dir), 'utf8');
 
     verificador(dir, 'reprovado', MOTIVOS_DO_FATO, SHORT);
     fs.appendFileSync(shortScriptOf(dir), 'Ninguém voltou.\n');
-    const again = assembled(dir, speech);
+    const again = montarDoRoteiro(dir, speech);
     assert.deepEqual([again.assembled, again.reason], [false, 'narracao-locked']);
     assert.equal(fs.readFileSync(lockOf(dir), 'utf8'), lock);
   } finally {

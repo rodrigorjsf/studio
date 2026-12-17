@@ -5,7 +5,7 @@ import {
   PROJETO, VIDEO, planoNarrado, shotList, videoComRender, videoPlanejando, writePlano,
 } from './construcao.mjs';
 import { wavBytes } from './fake-voices.mjs';
-import { toneSamples } from './narracao.mjs';
+import { heardWords, toneSamples } from './narracao.mjs';
 import { run, runWithEnv } from './narrado.mjs';
 import { criticosAprovam } from './roteiro.mjs';
 
@@ -18,7 +18,7 @@ export const TO = 130;
 export const HOOK = 'Uma cidade sumiu em horas.';
 export const HOOK_WORDS = ['Uma', 'cidade', 'sumiu', 'em', 'horas'];
 export const OWN_SCRIPT = 'Em 79, Pompeia sumiu em horas. Ninguém teve tempo de fugir.';
-export const OWN_WORDS = ['Em', 'setenta', 'e', 'nove', 'Pompeia', 'sumiu', 'em', 'horas', 'Ninguém', 'teve', 'tempo', 'de', 'fugir'];
+const OWN_WORDS = ['Em', 'setenta', 'e', 'nove', 'Pompeia', 'sumiu', 'em', 'horas', 'Ninguém', 'teve', 'tempo', 'de', 'fugir'];
 export const LONG_CLAIM = {
   id: 'a1', frase: 'Em 79 a cidade de Pompeia sumiu sob as cinzas em poucas horas.', fontes: [{ url: 'https://example.org/plinio', tipo: 'primaria' }],
 };
@@ -45,6 +45,8 @@ export const ownScript = (extra = {}) => ({
 export const withHook = (palavras, hook = HOOK) => stretchOf(palavras, FROM, TO, { gancho: hook });
 
 export const montar = (dir, hearing, python, modelos) => runWithEnv(hearing, 'montar-curto', dir, PROJETO, SHORT, python, modelos).out;
+
+export const montarDoRoteiro = (dir, speech) => montar(dir, speech.hearing(heardWords(OWN_WORDS)), speech.python, speech.modelos);
 
 export const curtoJulgado = (dir, name = SHORT) => criticosAprovam(dir, name);
 
