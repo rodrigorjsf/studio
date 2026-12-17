@@ -94,6 +94,20 @@ export const criticoDeRoteiroAprova = (dir) => aprova(dir, turnoDoCritico('aprov
 
 export const criticosAprovam = (dir) => criticoDeRoteiroAprova(verificadorAprova(dir));
 
+export const MOTIVOS_DO_FATO = ['fonte-nao-sustenta: "Plínio, o Jovem, viu a nuvem subir sobre o Vesúvio." a fonte não diz isso'];
+export const SEM_GANCHO = 'sem-gancho: "A manhã de 24 de outubro de 79 começou como qualquer outra." nada na abertura diz por que ficar';
+export const SEM_PROMESSA = 'sem-promessa: "Plínio, o Jovem, viu a nuvem subir sobre o Vesúvio." a abertura não diz o que se vai saber no fim';
+export const PROMESSA_NAO_PAGA = 'promessa-nao-paga: "Plínio, o Jovem, viu a nuvem subir sobre o Vesúvio." o final não responde o que a abertura prometeu';
+export const CODIGOS = ['sem-gancho', 'sem-promessa', 'promessa-nao-paga'];
+
+const motivosDe = (veredito, motivos) => (veredito === 'aprovado' ? [] : motivos);
+
+export const verificador = (dir, veredito, motivos = MOTIVOS_DO_FATO) => registrarVeredito(dir, turno(veredito, motivosDe(veredito, motivos)));
+
+export const critico = (dir, veredito, motivos = [SEM_GANCHO]) => registrarVeredito(dir, turnoDoCritico(veredito, motivosDe(veredito, motivos)));
+
+export const refused = (extra) => ({ approved: false, projeto: PROJETO, video: VIDEO, ...extra });
+
 export const registroDe = (dir) => path.join(folderOf(dir), 'roteiro-vereditos.json');
 
 export const turnosDe = (dir) => JSON.parse(fs.readFileSync(registroDe(dir), 'utf8')).turnos;

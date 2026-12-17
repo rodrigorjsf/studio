@@ -29,6 +29,13 @@ function digestOfFile(dir, name) {
 
 const fingerprintOf = (dir) => ({ roteiro: digestOfFile(dir, ROTEIRO), dossie: digestOfFile(dir, DOSSIE) });
 
+function rejectionCodeProblem(critico, kept) {
+  const { codigos = [] } = CRITICOS[critico];
+  const withoutCode = kept.find((motivo) => !codigos.some((codigo) => motivo.startsWith(`${codigo}:`)));
+  if (codigos.length === 0 || !withoutCode) return null;
+  return `every reason of a rejection of ${critico} starts with the code of its failure and a colon (${codigos.join(', ')}), then the quoted sentence: "${withoutCode}" does not; anything else is a comment, and a comment never rejects`;
+}
+
 function readTurn(text) {
   const { value: input, problem: notJson } = parseJson(text);
   if (notJson) return { problem: notJson };
@@ -39,15 +46,13 @@ function readTurn(text) {
   if (unknown) return { problem: `${unknown} is not an input of registrar-veredito (${INPUTS.join(', ')})` };
   const { critico, veredito, motivos = [] } = input;
   if (!Object.hasOwn(CRITICOS, critico)) return { problem: `critico must be one of: ${Object.keys(CRITICOS).join(', ')}` };
-  const { vereditos, codigos = [] } = CRITICOS[critico];
+  const { vereditos } = CRITICOS[critico];
   if (!vereditos.includes(veredito)) return { problem: `veredito of ${critico} must be one of: ${vereditos.join(', ')}` };
   if (!Array.isArray(motivos) || !motivos.every((motivo) => typeof motivo === 'string')) return { problem: 'motivos must be a list of text' };
   const kept = motivos.map((motivo) => motivo.trim()).filter(Boolean);
   if (veredito === 'reprovado' && kept.length === 0) return { problem: 'a rejection needs its reasons (motivos)' };
-  const withoutCode = kept.find((motivo) => !codigos.some((codigo) => motivo.startsWith(`${codigo}:`)));
-  if (veredito === 'reprovado' && codigos.length > 0 && withoutCode) {
-    return { problem: `every reason of a rejection of ${critico} starts with the code of its failure and a colon (${codigos.join(', ')}), then the quoted sentence: "${withoutCode}" does not; anything else is a comment, and a comment never rejects` };
-  }
+  const codeProblem = veredito === 'reprovado' ? rejectionCodeProblem(critico, kept) : null;
+  if (codeProblem) return { problem: codeProblem };
   if (veredito === 'duvidas' && kept.length === 0) return { problem: 'doubts need their reasons (motivos): what she is asked' };
   const { tokens, segundos } = input.custo;
   if (!wholeCount(tokens) || !wholeCount(segundos)) return { problem: 'custo.tokens and custo.segundos must be whole numbers, 0 or more' };
@@ -87,11 +92,11 @@ export function verdictRefusal(dir) {
   return null;
 }
 
-const openPointOf = (turn) => (turn?.cedeu === true && turn.veredito === 'reprovado' ? turn.motivos : []);
+const openPointReasonsOf = (turn) => (turn?.cedeu === true && turn.veredito === 'reprovado' ? turn.motivos : []);
 
-export function openPoint(dir) {
+export function openPointReasons(dir) {
   const { turnos } = readTurns(dir);
-  return Object.keys(CRITICOS).flatMap((critico) => openPointOf(turnos?.findLast((turn) => turn.critico === critico)));
+  return Object.keys(CRITICOS).flatMap((critico) => openPointReasonsOf(turnos?.findLast((turn) => turn.critico === critico)));
 }
 
 function nextStep({ veredito, escalado, cedeu }) {
@@ -150,7 +155,7 @@ export function registrarVeredito(folder, projetoNome, videoNome, turnText) {
     rejeicoesSeguidas,
     escalado,
     cedeu,
-    pontoEmAberto: openPointOf(record),
+    pontoEmAberto: openPointReasonsOf(record),
     proximo: nextStep(record),
     status: data.status,
     gate: data.gate ?? null,

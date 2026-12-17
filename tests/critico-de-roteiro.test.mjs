@@ -4,22 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cleanup, pluginRoot, run } from './support/narrado.mjs';
 import {
-  CRITICO_DE_ROTEIRO, CUSTO, PROJETO, VERIFICADOR, VIDEO, aprovar, aprovarSozinho, comAutonomia, criticoDeRoteiroAprova, criticosAprovam, documento,
-  folderOf, registrarVeredito, registroDe, staysInRoteiro, statusDe, turno, turnoDoCritico, turnosDe, verificadorAprova, videoComDossie,
+  CODIGOS, CRITICO_DE_ROTEIRO, CUSTO, MOTIVOS_DO_FATO, PROJETO, PROMESSA_NAO_PAGA, SEM_GANCHO, SEM_PROMESSA, VERIFICADOR, VIDEO, aprovar, aprovarSozinho,
+  comAutonomia, critico, criticoDeRoteiroAprova, criticosAprovam, documento, folderOf, refused, registrarVeredito, registroDe, staysInRoteiro, statusDe,
+  turnoDoCritico, turnosDe, verificador, verificadorAprova, videoComDossie,
 } from './support/roteiro.mjs';
 import { CRITICO_DE_ROTEIRO_MAX_REJEICOES, VERIFICADOR_MAX_REJEICOES } from '../plugin/estudio/scripts/lib/limites.mjs';
 
 after(cleanup);
-
-const SEM_GANCHO = 'sem-gancho: "A manhã de 24 de outubro de 79 começou como qualquer outra." nada na abertura diz por que ficar';
-const SEM_PROMESSA = 'sem-promessa: "Plínio, o Jovem, viu a nuvem subir sobre o Vesúvio." a abertura não diz o que se vai saber no fim';
-const PROMESSA_NAO_PAGA = 'promessa-nao-paga: "Plínio, o Jovem, viu a nuvem subir sobre o Vesúvio." o final não responde o que a abertura prometeu';
-const CODIGOS = ['sem-gancho', 'sem-promessa', 'promessa-nao-paga'];
-const MOTIVOS_DO_FATO = ['fonte-nao-sustenta: "Plínio, o Jovem, viu a nuvem subir sobre o Vesúvio." a fonte não diz isso'];
-
-const critico = (dir, veredito, motivos = [SEM_GANCHO]) => registrarVeredito(dir, turnoDoCritico(veredito, veredito === 'aprovado' ? [] : motivos));
-const verificador = (dir, veredito, motivos = MOTIVOS_DO_FATO) => registrarVeredito(dir, turno(veredito, veredito === 'aprovado' ? [] : motivos));
-const refused = (extra) => ({ approved: false, projeto: PROJETO, video: VIDEO, ...extra });
 
 test('the Crítico de roteiro approval is recorded with its cost and its comments, counted in the Vídeo, and answers to approve', () => {
   const dir = videoComDossie();

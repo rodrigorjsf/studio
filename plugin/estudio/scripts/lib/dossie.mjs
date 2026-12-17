@@ -5,7 +5,7 @@ import { kitOfVideo } from './kit.mjs';
 import { DOSSIE, ROTEIRO } from './layout.mjs';
 import { scriptSentences } from './roteiro.mjs';
 import { isObject, normalizedWords, parseJson } from './valores.mjs';
-import { openPoint, verdictRefusal } from './veredito.mjs';
+import { openPointReasons, verdictRefusal } from './veredito.mjs';
 import { findVideo, readVideoRecord, registrarVideo } from './video.mjs';
 
 const SOURCE_KINDS = ['primaria', 'secundaria'];
@@ -209,6 +209,6 @@ export function aprovarRoteiro(folder, projetoNome, videoNome) {
   const aprovadoEm = new Date().toISOString();
   fs.writeFileSync(dossieFile, `${JSON.stringify({ ...data, aprovadoEm }, null, 2)}\n`);
   return {
-    approved: true, projeto, video, status: moved.status, gates: moved.gates, aprovadoEm, pontoEmAberto: openPoint(dir),
+    approved: true, projeto, video, status: moved.status, gates: moved.gates, aprovadoEm, pontoEmAberto: openPointReasons(dir),
   };
 }

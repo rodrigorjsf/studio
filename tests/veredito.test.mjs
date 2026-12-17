@@ -7,8 +7,8 @@ import {
 } from './support/narrado.mjs';
 import { videoNarrando } from './support/narracao.mjs';
 import {
-  CUSTO, PROJETO, VERIFICADOR, VIDEO, aprovar, aprovarSozinho, comAutonomia, criticoDeRoteiroAprova, criticosAprovam, documento, dossieFile, folderOf,
-  registrarVeredito, registroDe, staysInRoteiro, statusDe, turno, turnosDe, videoComDossie,
+  CUSTO, MOTIVOS_DO_FATO, PROJETO, VERIFICADOR, VIDEO, aprovar, aprovarSozinho, comAutonomia, criticoDeRoteiroAprova, criticosAprovam, documento, dossieFile, folderOf,
+  refused, registrarVeredito, registroDe, staysInRoteiro, statusDe, turno, turnosDe, verificador, videoComDossie,
 } from './support/roteiro.mjs';
 
 after(cleanup);
@@ -38,9 +38,8 @@ test('the Verificador de fatos approval is recorded with its cost, counted in th
   assert.equal(turnosDe(dir).length, 1);
 });
 
-const MOTIVOS = ['fonte-nao-sustenta: "Plínio, o Jovem, viu a nuvem subir sobre o Vesúvio." a fonte não diz isso'];
 const seguir = (dir, ...vereditos) => vereditos.map((veredito) => {
-  const out = registrarVeredito(dir, turno(veredito, veredito === 'aprovado' ? [] : MOTIVOS));
+  const out = verificador(dir, veredito);
   assert.equal(out.recorded, true, JSON.stringify(out));
   return [out.rejeicoesSeguidas, out.proximo];
 });
@@ -165,14 +164,14 @@ test('a damaged record is refused and never rewritten, and a refused turn never 
 test('approval is refused with no verdict, with a rejection and with open doubts, and each leaves the Vídeo in Roteiro', () => {
   const casos = [
     [null, { reason: 'no-verdict', critico: VERIFICADOR }],
-    ['reprovado', { reason: 'verdict-rejected', critico: VERIFICADOR, motivos: MOTIVOS }],
-    ['duvidas', { reason: 'verdict-doubts', critico: VERIFICADOR, motivos: MOTIVOS }],
+    ['reprovado', { reason: 'verdict-rejected', critico: VERIFICADOR, motivos: MOTIVOS_DO_FATO }],
+    ['duvidas', { reason: 'verdict-doubts', critico: VERIFICADOR, motivos: MOTIVOS_DO_FATO }],
   ];
   for (const [veredito, refusal] of casos) {
     const dir = comAutonomia('alta');
-    if (veredito) assert.equal(registrarVeredito(dir, turno(veredito, MOTIVOS)).recorded, true);
-    assert.deepEqual(aprovar(dir), { approved: false, projeto: PROJETO, video: VIDEO, ...refusal }, String(veredito));
-    assert.deepEqual(aprovarSozinho(dir), { approved: false, projeto: PROJETO, video: VIDEO, ...refusal }, `${veredito} by the automatic approval`);
+    if (veredito) assert.equal(verificador(dir, veredito).recorded, true);
+    assert.deepEqual(aprovar(dir), refused(refusal), String(veredito));
+    assert.deepEqual(aprovarSozinho(dir), refused(refusal), `${veredito} by the automatic approval`);
     staysInRoteiro(dir);
   }
 });
