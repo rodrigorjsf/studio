@@ -95,7 +95,7 @@ export function escolherTema(folder, projetoNome, videoNome, choiceText) {
       projeto,
       video,
       nichoMotivo: input.nichoMotivo,
-      message: 'the topic is outside the niche of the channel and only she can choose it: ask her, and run it again with nichoConfirmado true only when she says yes',
+      message: 'the topic is outside the niche of the channel and only she can choose it: ask her, and only when she says yes, run escolher-tema with nichoConfirmado true',
     };
   }
 
