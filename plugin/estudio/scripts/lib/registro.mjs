@@ -1,5 +1,5 @@
 import {
-  isHttpUrl, isIsoDate, isLine, isPercentage, wholeCount,
+  isHttpUrl, isIsoDate, isLine, isPercentage, isPositiveCount, isPositiveNumber, wholeCount,
 } from './valores.mjs';
 
 export const PUBLICATION_RECORD = [
@@ -14,10 +14,50 @@ export const PERFORMANCE_RECORD = [
   ['ctr', isPercentage, 'must be a percentage, 0 to 100'],
 ];
 
+export const CORRECTED_ANSWER = 'corrigida';
+export const HYPOTHESIS_ANSWERS = ['confirmada', CORRECTED_ANSWER, 'rejeitada'];
+export const isHypothesisAnswer = (v) => HYPOTHESIS_ANSWERS.includes(v);
+export const HYPOTHESIS_ANSWER_RULE = `must be one of ${HYPOTHESIS_ANSWERS.join(', ')}`;
+
+export const HYPOTHESIS_RECORD = [
+  ['hipotese', isLine, 'must be one line of text, the hypothesis the Diretor proposed'],
+  ['hipoteseResposta', isHypothesisAnswer, HYPOTHESIS_ANSWER_RULE],
+  ['hipoteseCorrecao', isLine, 'must be one line of text, her words when she corrected the hypothesis'],
+];
+
+export const MARKS = [
+  { name: '7dias', days: 7, views: 'visualizacoes7dias' },
+  { name: '28dias', days: 28, views: 'visualizacoes28dias' },
+];
+export const isMarkName = (v) => MARKS.some(({ name }) => name === v);
+export const marksIn = (list) => MARKS.map(({ name }) => name).filter((name) => list.includes(name));
+export const dismissedMarksOf = (data) => marksIn(Array.isArray(data.lembretesDispensados) ? data.lembretesDispensados : []);
+export const MARK_RULE = `must be one of ${MARKS.map(({ name }) => name).join(', ')}`;
+
+export const DISMISSAL_RECORD = [
+  ['lembretesDispensados', (v) => Array.isArray(v) && v.every(isMarkName), `must be a list of marks, each ${MARK_RULE}`],
+];
+
+const NICHO_CLASSES = ['dentro', 'borda', 'fora'];
+export const isNichoClass = (v) => NICHO_CLASSES.includes(v);
+export const NICHO_RULE = `must be one of ${NICHO_CLASSES.join(', ')}`;
+
+export const EVIDENCE_RECORD = [
+  ['outlierTitulo', isLine, 'must be one line of text, the title of the outlier that inspired the topic'],
+  ['outlierCanal', isLine, 'must be one line of text, the channel of the outlier that inspired the topic'],
+  ['outlierMultiplicador', isPositiveNumber, 'must be a number above 0, the multiplier of the outlier, such as 16.5'],
+  ['outlierInscritos', isPositiveCount, 'must be a whole number of subscribers above 0, the size of the channel of the outlier'],
+  ['volume', wholeCount, 'must be a whole number of monthly searches, 0 or more'],
+  ['concorrencia', isPercentage, 'must be a competition score from 0 to 100'],
+];
+
 export const HISTORY_RECORD = [
   ['tema', isLine, 'must be one line of text'],
   ['foco', isLine, 'must be one line of text'],
+  ['nicho', isNichoClass, NICHO_RULE],
+  ['nichoMotivo', isLine, 'must be one line of text'],
   ['titulo', isLine, 'must be one line of text'],
   ['miniatura', isLine, 'must be one line, a path inside the Vídeo folder'],
   ['fontes', (v) => Array.isArray(v) && v.every(isLine), 'must be a list of one-line sources'],
+  ...EVIDENCE_RECORD,
 ];

@@ -4,11 +4,25 @@ import path from 'node:path';
 import {
   PROJETO, VIDEO, planoNarrado, shotList, videoComRender, videoPlanejando, writePlano,
 } from './construcao.mjs';
-import { run } from './narrado.mjs';
+import { wavBytes } from './fake-voices.mjs';
+import { heardWords, toneSamples } from './narracao.mjs';
+import { run, runWithEnv } from './narrado.mjs';
+import { criticosAprovam } from './roteiro.mjs';
 
 export const LONG_SECONDS = 120;
 export const SAMPLE_RATE = 8000;
 export const SHORT = 'Pompeia Curto 1';
+export const FROM = 20;
+export const TO = 130;
+
+export const HOOK = 'Uma cidade sumiu em horas.';
+export const HOOK_WORDS = ['Uma', 'cidade', 'sumiu', 'em', 'horas'];
+export const OWN_SCRIPT = 'Em 79, Pompeia sumiu em horas. Ninguém teve tempo de fugir.';
+const OWN_WORDS = ['Em', 'setenta', 'e', 'nove', 'Pompeia', 'sumiu', 'em', 'horas', 'Ninguém', 'teve', 'tempo', 'de', 'fugir'];
+export const LONG_CLAIM = {
+  id: 'a1', frase: 'Em 79 a cidade de Pompeia sumiu sob as cinzas em poucas horas.', fontes: [{ url: 'https://example.org/plinio', tipo: 'primaria' }],
+};
+export const RESTATED = { id: 'c1', frase: 'Em 79, Pompeia sumiu em horas.', de: ['a1'] };
 
 export const wordRef = (palavras, indice) => ({ indice, palavra: palavras[indice].w });
 
@@ -23,6 +37,42 @@ export const folderOf = (dir, name) => path.join(dir, 'projetos', PROJETO, 'vide
 export const readJsonFile = (file) => JSON.parse(fs.readFileSync(file, 'utf8'));
 
 export const wavSamples = (file) => (fs.statSync(file).size - 44) / 2;
+
+export const ownScript = (extra = {}) => ({
+  roteiro: OWN_SCRIPT, cenas: [2], afirmacoes: [RESTATED], ...extra,
+});
+
+export const withHook = (palavras, hook = HOOK) => stretchOf(palavras, FROM, TO, { gancho: hook });
+
+export const montar = (dir, hearing, python, modelos) => runWithEnv(hearing, 'montar-curto', dir, PROJETO, SHORT, python, modelos).out;
+
+export const montarDoRoteiro = (dir, speech) => montar(dir, speech.hearing(heardWords(OWN_WORDS)), speech.python, speech.modelos);
+
+export const curtoJulgado = (dir, name = SHORT) => criticosAprovam(dir, name);
+
+const narrateInto = (dir, file, seconds) => fs.writeFileSync(
+  path.join(folderOf(dir, SHORT), 'narracao', file),
+  wavBytes(toneSamples(seconds, 300, SAMPLE_RATE), SAMPLE_RATE),
+);
+
+export const narrateHook = (dir, seconds = 3) => narrateInto(dir, 'gancho.wav', seconds);
+
+export const narrateOwnScript = (dir, seconds) => narrateInto(dir, 'roteiro-curto.wav', seconds);
+
+export function longWithDossie() {
+  const long = longVideo();
+  const files = { 'ativos/a.png': 'a', 'ativos/b.png': 'b' };
+  for (const [name, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(long.video, name)), { recursive: true });
+    fs.writeFileSync(path.join(long.video, name), content);
+  }
+  const shot = (inicio, fim, ativo) => ({
+    tipo: 'arquivo', inicio, fim, visual: 'cena', ativo,
+  });
+  writePlano(long.video, { cenas: [shot(0, 60, 'ativos/a.png'), shot(60, 120, 'ativos/b.png')] });
+  fs.writeFileSync(path.join(long.video, 'dossie.json'), JSON.stringify({ schemaVersion: 1, afirmacoes: [LONG_CLAIM] }));
+  return long;
+}
 
 export const LONG_SHOTS = [
   { tipo: 'arquivo', inicio: 0, fim: 60, visual: 'foto verde', fonte: 'wikimedia-commons', busca: 'verde', ativo: 'ativos/verde.png', gatilho: { indice: 0, palavra: 'palavra0' } },

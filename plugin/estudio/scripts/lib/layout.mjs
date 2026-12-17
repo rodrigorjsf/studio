@@ -130,6 +130,7 @@ export const APROVACOES_AUTOMATICAS = 'aprovacoes-automaticas.json';
 export const APRENDIZADOS = 'aprendizados.json';
 export const ROTEIRO = 'roteiro.md';
 export const DOSSIE = 'dossie.json';
+export const ROTEIRO_VEREDITOS = 'roteiro-vereditos.json';
 export const REGISTRO_DE_LICENCAS = 'licencas.json';
 export const NARRACAO = 'narracao';
 export const NARRACAO_AUDIO = 'narracao/narracao.wav';

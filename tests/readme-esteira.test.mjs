@@ -73,7 +73,7 @@ test('the diagram is a top-down flowchart in the README colors and names every a
   for (const persona of [
     'Diretor', 'Entrevistador', 'Assistente de edição', 'Editor de pré-corte', 'Roteirista-estrategista',
     'Diretor de arte', 'Motion designer', 'Guardião da marca', 'Revisor de plataforma', 'QC técnico',
-    'Finalizador', 'Artista generativo', 'Montador Higgsedit', 'Criadora', 'Autonomia',
+    'Finalizador', 'Artista generativo', 'Montador Higgsedit', 'Criadora', 'Autonomia', 'Verificador de fatos', 'Crítico de roteiro',
   ]) assert.ok(diagram.includes(persona), `the diagram never names ${persona}`);
   assert.match(diagram, /\{"[^}]*✋/, 'no Gate drawn as a decision node');
 });
@@ -89,6 +89,21 @@ test('the Gates table says what she sees, what approval unlocks, what rejection 
     assert.equal(row.length, 5, `Gate row "${row[0]}"`);
     assert.match(row[4], /^(Sim|Não)/, `Autonomia cell of ${row[0]}`);
   }
+});
+
+test('the script Gate row names both Críticos, and the Crítico de roteiro row names the codes that reject and the yield', () => {
+  const gate = tableRows(h3(section(), 'Os Gates')).find(([name]) => name.startsWith('**Roteiro e Dossiê'));
+  assert.ok(gate, 'no Gate row for the script');
+  for (const critico of ['Verificador de fatos', 'Crítico de roteiro']) assert.ok(gate.join(' ').includes(critico), `the script Gate row never names ${critico}`);
+  const row = tableRows(h3(section(), 'Quem é quem')).find(([name]) => name.startsWith('**Crítico de roteiro**'));
+  assert.ok(row, 'no actors-table row for the Crítico de roteiro');
+  for (const token of ['sem-gancho', 'sem-promessa', 'promessa-nao-paga', 'cede', 'Decisões que tomei']) assert.ok(row.join(' ').includes(token), `its row never says ${token}`);
+});
+
+test('the wiki personas page names the Crítico de roteiro among the Críticos', () => {
+  const personas = read('wiki/entities/studio-personas.md');
+  assert.ok(personas.includes('agents/critico-de-roteiro.md'), 'the personas page never cites agents/critico-de-roteiro.md');
+  assert.ok(!personas.includes('Crítico de roteiro** (planned, not built'), 'the personas page still says the Crítico de roteiro is not built');
 });
 
 test('the wiki personas page links to the README section, and the log records the update', () => {

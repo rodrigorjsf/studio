@@ -27,7 +27,7 @@ A persona that approves or rejects another persona's output and never edits it; 
 _Avoid_: reviewer (when the Criadora's review is meant), checker
 
 **Verificador de fatos**:
-The Crítico that holds a script against its Dossiê de fontes and rejects any factual claim without enough sources, before anything is narrated.
+The Crítico that holds a script against its Dossiê de fontes and rejects any factual claim without enough sources, before anything is narrated. Its verdict is recorded against the exact script and Dossiê it judged, and the studio approves the script only with that approval of the current text.
 _Avoid_: fact-checker (in chat), revisor, pesquisador
 
 **Crítico de roteiro**:
@@ -130,12 +130,24 @@ _Avoid_: snapshot, export, cache
 The record of every factual claim a Vídeo's script makes, each with the sources that support it: one primary source, or two independent reliable secondary sources. An encyclopedia or a blog points to sources but never counts as one; where sources disagree, the script says so.
 _Avoid_: research packet, bibliografia, referências
 
+**Classe de nicho**:
+The Diretor's judgment of a topic against the channel's niche: dentro (the channel's subject), borda (it touches the subject from another side) or fora (another subject), with a one-line reason. The command requires the judgment and keeps it; it never decides it. A topic fora goes ahead only with her own confirmation, at any Autonomia, and that confirmation is not the one for a repeated topic.
+_Avoid_: tema válido, relevância, score
+
 **Validação do tema**:
-How much evidence of demand a topic carries: validado (its source outlier, search volume and competition), parcial (some of them) or sem validação (none). It warns; it never blocks, and it promises no views.
+How much evidence of demand a topic carries: validado (its source outlier, search volume and competition), parcial (some of them) or sem validação (none). The command derives it from what she pasted and never takes it as an input; the size of the source outlier's channel is shown beside it and is not one of the three. It warns; it never blocks, and it promises no views.
 _Avoid_: score, aprovação do tema (that is the Gate)
 
+**Lembrete de números**:
+The one line, once per session, that a published Narrado Vídeo is due for its views at 7 or 28 days (from 28 days on only the 28-day mark), with a long Vídeo and its Shorts asked for together. She pastes the numbers, leaves it for later or dismisses the mark; dismissing one mark never dismisses the other. It never counts as a Vídeo waiting for her and never changes the next step.
+_Avoid_: alerta, notificação, tarefa
+
+**Comparação com o canal**:
+A measured Vídeo's views set against the median of the channel's other Vídeos of the same format and measure (28 days, else 7): the median, how many Vídeos it rests on and the ratio. Long Vídeos and Shorts, and 7-day and 28-day views, are never mixed, and with no other measured Vídeo there is no comparison. Retention and CTR are shown beside it, with no combined score. From 5 measured Vídeos of a format the numbers may weigh in the recommended topic; below that they are hypotheses only.
+_Avoid_: nota, score, ranking
+
 **Hipótese de desempenho**:
-The likely reason a published Vídeo did better or worse than its channel's median, proposed by the Diretor and confirmed or corrected by the Criadora. It stays a hypothesis: the numbers never prove the cause.
+The likely reason a published Vídeo did better or worse than its channel's median, proposed by the Diretor and confirmed or corrected by the Criadora. It stays a hypothesis: the numbers never prove the cause. It is kept on the Vídeo only with her answer (confirmed, corrected with her own words, or rejected), only for a Vídeo with numbers, and no Autonomia answers for her; the next brainstorm reads the confirmed and corrected ones.
 _Avoid_: motivo, causa, aprendizado (that is a Kit learning)
 
 **Narração**:

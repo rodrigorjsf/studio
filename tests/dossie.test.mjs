@@ -5,66 +5,11 @@ import path from 'node:path';
 import {
   answerChannel, canalAprovado, canalNarrado, cleanup, gravadoAprovado, projetoDir, readKit, run,
 } from './support/narrado.mjs';
+import {
+  DOSSIE, PROJETO, ROTEIRO, VIDEO, comAutonomia, criticosAprovam, documento, folderOf, fontePrimaria, fonteSecundaria, videoComDossie,
+} from './support/roteiro.mjs';
 
 after(cleanup);
-
-const PROJETO = 'Minutos Finais';
-const VIDEO = 'Pompeia';
-
-const ROTEIRO = [
-  '# Pompeia',
-  '',
-  'A manhã de 24 de outubro de 79 começou como qualquer outra. O silêncio caiu sobre a baía.',
-  'Plínio, o Jovem, viu a nuvem subir sobre o Vesúvio.',
-].join('\n');
-
-const fontePrimaria = (extra = {}) => ({
-  url: 'https://arquivo.example.org/cartas/plinio-a-tacito',
-  titulo: 'Carta de Plínio, o Jovem, a Tácito',
-  editora: 'Arquivo Clássico',
-  data: '106',
-  tipo: 'primaria',
-  independente: true,
-  ...extra,
-});
-
-const fonteSecundaria = (editora, extra = {}) => ({
-  url: `https://${editora.toLowerCase().replaceAll(' ', '')}.example.net/pompeia`,
-  titulo: `Pompeia segundo ${editora}`,
-  editora,
-  data: '2019-05-02',
-  tipo: 'secundaria',
-  independente: true,
-  ...extra,
-});
-
-const DOSSIE = {
-  schemaVersion: 1,
-  afirmacoes: [
-    {
-      id: 'a1',
-      frase: 'A manhã de 24 de outubro de 79 começou como qualquer outra.',
-      fontes: [fontePrimaria()],
-      divergencia: null,
-    },
-    {
-      id: 'a2',
-      frase: 'Plínio, o Jovem, viu a nuvem subir sobre o Vesúvio.',
-      fontes: [fonteSecundaria('Revista de História Antiga'), fonteSecundaria('Museu Arqueológico')],
-      divergencia: null,
-    },
-  ],
-};
-
-const folderOf = (dir) => path.join(projetoDir(dir, PROJETO), 'videos', VIDEO);
-
-function videoComDossie({ roteiro = ROTEIRO, dossie = DOSSIE, dir = canalAprovado(), status = 'Roteiro' } = {}) {
-  assert.equal(run('novo-video', dir, PROJETO, VIDEO).out.created, true);
-  assert.equal(run('registrar-video', dir, PROJETO, VIDEO, JSON.stringify({ status })).out.recorded, true);
-  if (roteiro !== null) fs.writeFileSync(path.join(folderOf(dir), 'roteiro.md'), roteiro);
-  if (dossie !== null) fs.writeFileSync(path.join(folderOf(dir), 'dossie.json'), typeof dossie === 'string' ? dossie : JSON.stringify(dossie));
-  return dir;
-}
 
 const conferir = (dir) => run('dossie', dir, PROJETO, VIDEO).out;
 const codigos = (out) => out.problemas.map((p) => p.codigo);
@@ -289,11 +234,10 @@ test('dossie reports why it cannot read a Vídeo: no Dossiê, one that is not va
   assert.deepEqual(run('dossie', dir, 'Sem Projeto', VIDEO).out, { checked: false, reason: 'unknown-projeto' });
 });
 
-const documento = (dir) => fs.readFileSync(path.join(folderOf(dir), 'video.md'), 'utf8');
 const dossieDe = (dir) => JSON.parse(fs.readFileSync(path.join(folderOf(dir), 'dossie.json'), 'utf8'));
 
 test('approving the script with its Dossiê moves the Vídeo from Roteiro to Narração, closes the Gate and counts it', () => {
-  const dir = videoComDossie();
+  const dir = criticosAprovam(videoComDossie());
   run('registrar-video', dir, PROJETO, VIDEO, '{"gate": "aberto"}');
   assert.deepEqual(run('estado', dir).out.waiting, [{ projeto: PROJETO, video: VIDEO, status: 'Roteiro' }]);
 
@@ -330,21 +274,16 @@ test('the script Gate refuses a Dossiê that is not ready, and a Vídeo that is 
   const semDossie = videoComDossie({ dossie: null });
   assert.deepEqual(run('aprovar-roteiro', semDossie, PROJETO, VIDEO).out, { approved: false, reason: 'no-dossie', projeto: PROJETO, video: VIDEO });
 
-  const done = run('aprovar-roteiro', videoComDossie(), PROJETO, VIDEO).out;
+  const done = run('aprovar-roteiro', criticosAprovam(videoComDossie()), PROJETO, VIDEO).out;
   assert.equal(done.approved, true);
 });
 
 test('with Autonomia alta the Diretor approves the script once the Dossiê is ready, and records it', () => {
-  const comAutonomia = (autonomia, options) => {
-    const dir = videoComDossie(options);
-    fs.writeFileSync(path.join(dir, 'perfil.md'), fs.readFileSync(path.join(dir, 'perfil.md'), 'utf8').replace(/^autonomia: .*$/m, `autonomia: ${autonomia}`));
-    return dir;
-  };
   const media = comAutonomia('média');
   assert.equal(run('aprovar-automatico', media, PROJETO, VIDEO, 'roteiro').out.reason, 'not-eligible');
   assert.match(documento(media), /^status: Roteiro$/m);
 
-  const alta = comAutonomia('alta');
+  const alta = criticosAprovam(comAutonomia('alta'));
   const out = run('aprovar-automatico', alta, PROJETO, VIDEO, 'roteiro').out;
   assert.equal(out.approved, true, JSON.stringify(out));
   assert.equal(out.automatica, true);

@@ -5,3 +5,7 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 export const shipped = (...parts) => fs.readFileSync(path.join(repoRoot, ...parts), 'utf8').replace(/\r\n/g, '\n');
+
+export const pluginText = (...parts) => shipped('plugin', 'estudio', ...parts);
+
+export const sectionOf = (text, heading) => text.split(`### ${heading}\n`)[1]?.split('\n### ')[0] ?? '';

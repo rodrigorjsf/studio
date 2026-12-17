@@ -1,5 +1,9 @@
 import { nfc } from './estado.mjs';
+import {
+  EVIDENCE_FIELDS, evidenceInput, isEvidenceKey, validationOf,
+} from './evidencia.mjs';
 import { historico } from './publicado.mjs';
+import { isNichoClass, NICHO_RULE } from './registro.mjs';
 import {
   isHttpUrl, isLine, normalizedWords, parseJson, parseJsonObject,
 } from './valores.mjs';
@@ -10,7 +14,7 @@ const SMALL_WORDS = new Set([
   'the', 'of', 'and', 'in', 'on', 'an',
 ]);
 
-const CHOICE_FIELDS = ['tema', 'foco', 'fontes', 'mesmoAssim'];
+const CHOICE_FIELDS = ['tema', 'foco', 'fontes', 'nicho', 'nichoMotivo', 'mesmoAssim', 'nichoConfirmado'];
 const MIN_SOURCES = 2;
 const ADDRESS = /https?:\/\/\S+/;
 
@@ -47,13 +51,16 @@ export function conferirTemas(folder, projetoNome, temasText) {
 }
 
 function choiceProblem(input) {
-  const other = Object.keys(input).find((key) => !CHOICE_FIELDS.includes(key));
-  if (other) return `${other} cannot be recorded here (${CHOICE_FIELDS.join(', ')})`;
+  const other = Object.keys(input).find((key) => !CHOICE_FIELDS.includes(key) && !isEvidenceKey(key));
+  if (other) return `${other} cannot be recorded here (${[...CHOICE_FIELDS, ...EVIDENCE_FIELDS].join(', ')})`;
   if (!isLine(input.tema)) return 'tema must be one line of text, the topic she chose';
   if (!isLine(input.foco)) return 'foco must be one line of text, the angle of the topic';
   if (!Array.isArray(input.fontes) || !input.fontes.every(isLine)) return 'fontes must be a list of one-line sources';
+  if (!isNichoClass(input.nicho)) return `nicho ${NICHO_RULE}: your judgment of the topic against the channel's niche`;
+  if (!isLine(input.nichoMotivo)) return 'nichoMotivo must be one line of text, the reason for the niche class';
   if ('mesmoAssim' in input && typeof input.mesmoAssim !== 'boolean') return 'mesmoAssim must be true or false';
-  return null;
+  if ('nichoConfirmado' in input && typeof input.nichoConfirmado !== 'boolean') return 'nichoConfirmado must be true or false';
+  return evidenceInput(input).problem ?? null;
 }
 
 function sourceAddresses(fontes) {
@@ -84,14 +91,29 @@ export function escolherTema(folder, projetoNome, videoNome, choiceText) {
   if (!read) return { chosen: false, ...history };
   const repetidos = coveringVideos(input.tema, history.videos.filter((entry) => entry.video !== video));
   if (repetidos.length > 0 && input.mesmoAssim !== true) return { chosen: false, reason: 'topic-covered', projeto, video, repetidos };
+  if (input.nicho === 'fora' && input.nichoConfirmado !== true) {
+    return {
+      chosen: false,
+      reason: 'outside-niche',
+      projeto,
+      video,
+      nichoMotivo: input.nichoMotivo,
+      message: 'the topic is outside the niche of the channel and only she can choose it: ask her, and only when she says yes, run escolher-tema with nichoConfirmado true',
+    };
+  }
 
-  const { tema, foco, fontes } = input;
+  const {
+    tema, foco, fontes, nicho, nichoMotivo,
+  } = input;
+  const { evidence, recordFields } = evidenceInput(input);
   const moved = registrarVideo(folder, projetoNome, videoNome, JSON.stringify({
-    status: 'Pesquisa', gate: null, tema, foco, fontes, somar: { gates: 1 },
+    status: 'Pesquisa', gate: null, tema, foco, fontes, nicho, nichoMotivo, ...recordFields, somar: { gates: 1 },
   }));
   if (!moved.recorded) {
     const { recorded, ...failure } = moved;
     return { chosen: false, ...failure };
   }
-  return { chosen: true, projeto, video, status: moved.status, tema, foco, fontes, gates: moved.gates };
+  return {
+    chosen: true, projeto, video, status: moved.status, tema, foco, fontes, nicho, nichoMotivo, ...evidence, ...validationOf(evidence), gates: moved.gates,
+  };
 }

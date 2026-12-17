@@ -2,7 +2,7 @@
 
 Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEMA.md).
 
-- [Overview](overview.md) — current synthesis of the studio plugin project (updated 2026-12-14)
+- [Overview](overview.md) — current synthesis of the studio plugin project (updated 2026-12-17)
 
 ## Sources
 
@@ -27,13 +27,13 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 
 ## Entities
 
-- [Studio personas](entities/studio-personas.md) — ~15 studio roles in four families and the compressed solo-creator chain; the README section "Quem trabalha em cada etapa" holds the actors and Gates tables (updated 2026-12-14)
+- [Studio personas](entities/studio-personas.md) — ~15 studio roles in four families and the compressed solo-creator chain; the README section "Quem trabalha em cada etapa" holds the actors and Gates tables, the Crítico de roteiro the fifth Crítico, also judging a Short's own script (updated 2026-12-17)
 
 ## Concepts
 
-- [Approval gate](concepts/approval-gate.md) — one gate primitive: maker, internal critic, consolidated notes, decision, round counter; review Rodadas in versioned folders; credit Gate and ~20% stop (updated 2026-12-14)
+- [Approval gate](concepts/approval-gate.md) — one gate primitive: maker, internal critic, consolidated notes, decision, round counter; review Rodadas in versioned folders; credit Gate and ~20% stop, the script Gate held by the recorded verdicts of the Verificador and of the Crítico de roteiro, who yields after two rejections, and held where a Short with a script of its own is narrated (updated 2026-12-17)
 - [Brand kit per front](concepts/brand-kit-per-front.md) — persisted, enforced identity per Projeto, built as projetos/<projeto>/kit.json, with the Narrado channel block (updated 2026-11-30)
-- [Canal dark production](concepts/canal-dark-production.md) — faceless long-form mode: measured template, added stages, policy as pipeline checks, open questions; not built (updated 2026-12-14)
+- [Canal dark production](concepts/canal-dark-production.md) — faceless long-form mode: measured template, added stages, policy as pipeline checks, open questions; not built (updated 2026-12-17)
 - [Caderno](concepts/caderno.md) — two-layer memory of Elogios, Queixas, Soluções, built in ticket #40; Diretor sole writer via the `caderno` command; issue drafts published only on her consent, built in ticket #43 (updated 2026-09-30)
 - [Grilling catalogue](concepts/grilling-catalogue.md) — brand vs per-video interview topics translated under locked-final-cut, with the Narrado catalogue (updated 2026-11-30)
 - [Licence ledger](concepts/licence-ledger.md) — per-asset licence record for free media, credits block, usable and excluded sources; built in ticket #63; one place decides whether an entry can be recorded: closed licence list and every URL inside its source, ticket #115 (updated 2026-12-14)
@@ -41,7 +41,7 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 - [Narration TTS](concepts/narration-tts.md) — PT-BR TTS in free, moderate and premium tiers; the free offline voice Kokoro `pm_alex`, which replaced Piper after a blind bake-off (spec #93, ADR 0013) except on a Mac, which keeps Piper until Kokoro runs there, with cost per video and timing (updated 2026-12-05)
 - [Notion context](concepts/notion-context.md) — read-only Páginas Notion per Projeto/Vídeo, Resumo Notion, Kit wins (updated 2026-09-30)
 - [Picture lock](concepts/picture-lock.md) — the seam between creative loop and finishing; the Pré-corte cuts once, then the Master locks; a Narrado Vídeo has neither (updated 2026-11-30)
-- [Plugin architecture](concepts/plugin-architecture.md) — director entry skill, subagents between gates, data locations, surfaces, Pré-corte, build/review/Entrega, technical QC, Nível 2 credits and generated assets, agent colors, the upstream-leftover check, the speech model mirrored on our GitHub Release and fetched by the Preparação's `modelo` step, offline transcription (exit 3 when the model is missing), the host list with allowlist guidance, and the repo root cleaned of upstream leftovers, canal dark findings on render flags, Remotion version and a stale Higgsfield cost table, the single done-gate with CI and the plugin-loaded guard, and long-form render readiness (Remotion 4.0.547, bitrate instead of crf, the Remotion attribution, refreshed Higgsfield prices), the shared test environment and the tracked verify-estudio skill, the done-gate's serial test step and the wiki conventions moved into SCHEMA, the Gemini review priced from real usage and retried when Gemini is busy, and the Mac keeping Piper until Kokoro runs there (updated 2026-12-15)
+- [Plugin architecture](concepts/plugin-architecture.md) — director entry skill, subagents between gates, data locations, surfaces, Pré-corte, build/review/Entrega, technical QC, Nível 2 credits and generated assets, agent colors, the upstream-leftover check, the speech model mirrored on our GitHub Release and fetched by the Preparação's `modelo` step, offline transcription (exit 3 when the model is missing), the host list with allowlist guidance, and the repo root cleaned of upstream leftovers, canal dark findings on render flags, Remotion version and a stale Higgsfield cost table, the single done-gate with CI and the plugin-loaded guard, and long-form render readiness (Remotion 4.0.547, bitrate instead of crf, the Remotion attribution, refreshed Higgsfield prices), the shared test environment and the tracked verify-estudio skill, the done-gate's serial test step and the wiki conventions moved into SCHEMA, the Gemini review priced from real usage and retried when Gemini is busy, and the Mac keeping Piper until Kokoro runs there (updated 2026-12-17)
 - [Short-form 9:16 rules](concepts/short-form-9x16.md) — 1080×1920 primary, 3 s hook, ~900×1400 safe box, evidence tiers (updated 2026-09-30)
 - [Texto do post](concepts/post-copy.md) — post text by the Social media (built, ticket #44), judged by the Revisor de plataforma on official rules only (ticket #45); bundled dated rules; older Vídeos on request (updated 2026-09-30)
 - [Technical vs editorial QC](concepts/qc-technical-vs-editorial.md) — automatable checks vs independent critic checks (updated 2026-09-29)

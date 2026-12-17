@@ -1,7 +1,7 @@
 ---
 title: Approval gate
 type: concept
-updated: 2026-12-14
+updated: 2026-12-17
 sources: [../sources/estudio-profissional-de-video-report.md]
 ---
 
@@ -14,7 +14,7 @@ Plugin gates: `briefing.md` approved; the Plano (`plano.json`) + 2–3 labeled s
 
 Autonomia alta is **result first** (ADR 0015, `docs/adr/0015-autonomia-alta-is-result-first.md`): `aprovar-automatico` lets the Diretor close the topic, script, Narração, Plano/Quadros, the cost in dollars within the Kit's ceilings, one internal-review escalation per version and any other skill question (`decisao`), each recorded with a `decisao` line in `aprovacoes-automaticas.json` and shown as "Decisões que tomei" when her review opens; credits, Higgsedit, the Pré-corte, the Kit and her review stay hers (`plugin/estudio/scripts/lib/autonomia.mjs`, `plugin/estudio/skills/estudio/references/autonomia.md`, `tests/autonomia.test.mjs`). Motivated by Vídeo 01 of the first real channel, which needed about ten typed approvals in its last two days.
 
-Planned, not built (ADR 0016, ADR 0017): `aprovar-roteiro` refuses a script without the current verdicts of the Verificador de fatos and the Crítico de roteiro, and a topic outside the niche is hers at any Autonomia ([2026-12-14 grilling](../sources/grilling-channel-strategy-and-painel-2026-12-14.md)).
+Built (ADR 0016, ticket #179 of spec #175): `aprovar-roteiro`, and so the automatic approval of the gate `roteiro`, refuses a script without the Verificador de fatos' recorded approval of the current text (`registrar-veredito`; `no-verdict`, `verdict-outdated`, `verdict-rejected`, `verdict-doubts`), at any Autonomia. Ticket #180 of spec #175 added the Crítico de roteiro's verdict, so the script needs both on the current text, each refused by name (`critico` in the refusal): the Crítico de roteiro rejects only with `sem-gancho`, `sem-promessa` or `promessa-nao-paga`, its first rejection blocks and its second in a row yields (`proximo` `seguir`, `cedeu`, `pontoEmAberto`), so the script goes on with the open point in the answer and in `roteiro-vereditos.json`, and under `alta` in the entry of `aprovacoes-automaticas.json` that `estado` lists; the Verificador never yields, and each count is its own (`scripts/lib/limites.mjs`: 2 and 3). Ticket #181 of spec #175 holds the same check where the narration of a Short with a script of its own is locked, since that Short never passes this Gate: `montar-curto` refuses without both verdicts on its current script and Dossiê, by the same reasons, and a Short already locked is not checked again. A topic outside the niche is hers at any Autonomia (ADR 0017, built in ticket #177) ([2026-12-14 grilling](../sources/grilling-channel-strategy-and-painel-2026-12-14.md)).
 
 Proposed project status set: Briefing → Planning → Building → Internal QC → Review (round N) → Changes requested → Approved → Delivered → Archived.
 

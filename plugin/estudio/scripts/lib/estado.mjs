@@ -15,8 +15,11 @@ import { readRascunhos } from './rascunho-issue.mjs';
 import {
   APROVACOES_AUTOMATICAS, CADERNO, DECISAO, KIT, MARKER, PALAVRAS, PERFIL, PLANO, PROJETO_DOC, PROJETOS, REVISAO, SCHEMA_VERSION, VIDEO_DOC, VIDEO_KIT, VIDEOS, ZONA_DO_ROSTO,
 } from './layout.mjs';
-import { HISTORY_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD } from './registro.mjs';
-import { isIsoDate, isLine, isNonNegativeNumber, wholeCount } from './valores.mjs';
+import {
+  DISMISSAL_RECORD, HISTORY_RECORD, HYPOTHESIS_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD,
+} from './registro.mjs';
+import { dueMarkOf, remindersOf } from './lembretes.mjs';
+import { byName, isIsoDate, isLine, isNonNegativeNumber, nowOf, wholeCount } from './valores.mjs';
 
 // Files an OS or Claude drops into any folder; they do not make a folder "not empty".
 const IGNORABLE = new Set(['Thumbs.db', 'desktop.ini']);
@@ -80,6 +83,8 @@ const VIDEO_RECORD = [
   ['videoLongo', isLine, 'must be the name of the long Vídeo, in one line'],
   ...PUBLICATION_RECORD,
   ...PERFORMANCE_RECORD,
+  ...DISMISSAL_RECORD,
+  ...HYPOTHESIS_RECORD,
   ...HISTORY_RECORD,
 ];
 // The numbers of one delivered Vídeo, for the Projeto's metrics: its counters, its Rodadas and
@@ -127,7 +132,6 @@ export const isFinished = (status) => STATUSES.get(status)?.finished === true;
 // Mac file systems hand back decomposed accents (NFD); report every name composed (NFC)
 // so "Lançamento" is the same string on Mac, Windows and Linux.
 export const nfc = (name) => name.normalize('NFC');
-const byName = (a, b) => a.localeCompare(b, 'pt-BR');
 
 // A folder's subfolders (Projetos, Vídeos), hidden and system ones left out, in pt-BR order.
 export function subfolders(dir) {
@@ -168,6 +172,8 @@ export function estado(folder) {
   if (!isEstudio) return { folder, isEstudio, isEmpty, errors: [], nextStep: { action: 'criar-estudio' } };
 
   const errors = [];
+  const now = nowOf();
+  const reminders = [];
   const rel = (file) => nfc(path.relative(folder, file).split(path.sep).join('/'));
   const fail = (file, message) => errors.push({ file: rel(file), message });
   // The Página Notion links and the Resumo Notion of a Projeto or Vídeo folder, validated.
@@ -240,6 +246,7 @@ export function estado(folder) {
     }
 
     const measured = [];
+    const dueMarks = [];
     const videos = subfolders(path.join(dir, VIDEOS)).map((videoName) => {
       const doc = path.join(dir, VIDEOS, videoName, VIDEO_DOC);
       const video = {
@@ -314,8 +321,11 @@ export function estado(folder) {
       if (isLine(data.videoLongo)) video.videoLongo = nfc(data.videoLongo);
       const numbers = measurement(video, data);
       if (numbers) measured.push(numbers);
+      const marco = tipo === 'narrado' ? dueMarkOf(video.status, data, now) : null;
+      if (marco) dueMarks.push({ video: video.id, videoLongo: video.videoLongo, marco });
       return video;
     });
+    reminders.push(...remindersOf(nfc(name), dueMarks));
     return {
       id: nfc(name), tipo, briefing: briefingState, kit, ...(vozAposentada ? { vozAposentada } : {}), caderno: cadernoOf(dir), notion: notion(dir), videos, metricas: metrics(measured),
     };
@@ -338,7 +348,7 @@ export function estado(folder) {
     .map(({ id, tipo, titulo, arquivo }) => ({ id, tipo, titulo, arquivo }));
 
   return {
-    folder, isEstudio, isEmpty, errors, perfil, caderno: cadernoOf(folder), projetos, waiting, aprendizadosPendentes, rascunhosPendentes,
+    folder, isEstudio, isEmpty, errors, perfil, caderno: cadernoOf(folder), projetos, waiting, aprendizadosPendentes, rascunhosPendentes, lembretesDeNumeros: reminders,
     // The bundled platform reference of the Texto do post: `desatualizada` once its newest `sourced:` date is over 6 months old.
     referenciaDePlataforma: platformReferenceState(),
     tabelaDePrecos: priceTableState(),

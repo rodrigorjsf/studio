@@ -12,11 +12,17 @@ export const isIsoDate = (v) => typeof v === 'string' && !Number.isNaN(Date.pars
 
 export const wholeCount = (v) => Number.isInteger(v) && v >= 0;
 
+export const isPositiveCount = (v) => Number.isInteger(v) && v > 0;
+
+export const isPositiveNumber = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
+
 export const isText = (value) => typeof value === 'string' && value.trim() !== '';
 
 export const nowOf = (environment = process.env) => new Date(environment.ESTUDIO_NOW ?? Date.now());
 
 export const isPercentage = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
+
+export const byName = (a, b) => a.localeCompare(b, 'pt-BR');
 
 export const isLine = (v) => typeof v === 'string' && v.trim() !== '' && !/[\r\n]/.test(v);
 
@@ -60,6 +66,12 @@ export function parseSingleInput(text, key, { of, problemOf }) {
 export const foldedText = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 export const normalizedWords = (text) => foldedText(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+
+export function medianOf(numbers) {
+  const sorted = [...numbers].sort((first, second) => first - second);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+}
 
 // Text on one line: every run of whitespace, line breaks included, becomes one space.
 export const oneLine = (text) => text.replace(/\s+/g, ' ').trim();

@@ -3,17 +3,19 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { VIDEOS_MEDIDOS_PARA_PESAR, VIDEOS_MEDIDOS_PARA_PROPOR_AO_KIT } from '../plugin/estudio/scripts/lib/limites.mjs';
 import {
-  canalAprovado, cleanup, cli, estudio, gravadoAprovado, projetoDir, run,
+  canalAprovado, cleanup, cli, projetoDir, run,
 } from './support/narrado.mjs';
+import {
+  gravadoComVideo, historyOf, json, URL_DO_VIDEO,
+} from './support/publicado.mjs';
 
 after(cleanup);
 
 const NARRADO = 'Minutos Finais';
 const GRAVADO = 'Minha Empresa';
-const URL_DO_VIDEO = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
 
-const json = (value) => JSON.stringify(value);
 const statusOf = (dir, projeto, video) => run('estado', dir).out.projetos.find((p) => p.id === projeto).videos.find((v) => v.id === video).status;
 const record = (dir, projeto, video, fields) => assert.equal(run('registrar-video', dir, projeto, video, json(fields)).out.recorded, true);
 
@@ -21,16 +23,6 @@ function narradoComVideo(video, status) {
   const dir = canalAprovado(NARRADO);
   assert.equal(run('novo-video', dir, NARRADO, video).out.created, true);
   record(dir, NARRADO, video, { status });
-  return dir;
-}
-
-function gravadoComVideo(video, status) {
-  const dir = estudio();
-  gravadoAprovado(dir, GRAVADO);
-  const recording = path.join(path.dirname(dir), 'gravação.mp4');
-  fs.writeFileSync(recording, 'vídeo gravado pela Criadora');
-  assert.equal(run('novo-video', dir, GRAVADO, video, recording).out.created, true);
-  record(dir, GRAVADO, video, { status });
   return dir;
 }
 
@@ -185,6 +177,18 @@ function narradoPublicado(video = 'Pompeia', publicadoEm = '2026-12-01') {
 }
 
 const NO_PERFORMANCE = { visualizacoes7dias: null, visualizacoes28dias: null, retencao: null, ctr: null };
+const NO_EVIDENCE = { outlier: null, volume: null, concorrencia: null };
+const ALL_MISSING = ['outlier', 'volume', 'concorrencia'];
+const NOT_MEASURED = {
+  comparavel: false, motivo: 'not-measured', medida: null, formato: 'longo',
+};
+const ONE_MEASURED = {
+  minimoParaPesar: VIDEOS_MEDIDOS_PARA_PESAR,
+  minimoParaPropor: VIDEOS_MEDIDOS_PARA_PROPOR_AO_KIT,
+  longo: { medidos: 1, podemPesar: false },
+  curto: { medidos: 0, podemPesar: false },
+};
+const NONE_MEASURED = { ...ONE_MEASURED, longo: { medidos: 0, podemPesar: false } };
 
 test('registrar-desempenho records the views at 7 days, the retention and the CTR she pasted, and leaves the rest empty', () => {
   const dir = narradoPublicado();
@@ -197,6 +201,7 @@ test('registrar-desempenho records the views at 7 days, the retention and the CT
     status: 'Publicado',
     url: URL_DO_VIDEO,
     desempenho: { visualizacoes7dias: 12400, visualizacoes28dias: null, retencao: 41.5, ctr: 5.2 },
+    lembretesDispensados: [],
   });
   assert.deepEqual(run('estado', dir).out.errors, []);
 });
@@ -292,7 +297,6 @@ test('estado reports a performance number a hand edit left out of range', () => 
 });
 
 const videoFolder = (dir, projeto, video) => path.join(projetoDir(dir, projeto), 'videos', video);
-const historyOf = (dir, projeto = NARRADO) => run('historico', dir, projeto).out;
 
 test('registrar-video records the topic, focus, sources, title and thumbnail of a Vídeo, and historico reads them back', () => {
   const dir = narradoComVideo('Pompeia', 'Pesquisa');
@@ -315,6 +319,29 @@ test('registrar-video records the topic, focus, sources, title and thumbnail of 
   assert.deepEqual(run('estado', dir).out.errors, []);
 });
 
+test('estado reports a niche class a hand edit left unknown, and a Vídeo with no niche reads without an error', () => {
+  const dir = narradoComVideo('Pompeia', 'Pesquisa');
+  assert.deepEqual(run('estado', dir).out.errors, []);
+  const doc = path.join(projetoDir(dir, NARRADO), 'videos', 'Pompeia', 'video.md');
+  fs.writeFileSync(doc, fs.readFileSync(doc, 'utf8').replace('\n---\n#', '\nnicho: perto\n---\n#'));
+  const { errors } = run('estado', dir).out;
+  assert.equal(errors.length, 1);
+  assert.match(errors[0].message, /nicho "perto" must be one of dentro, borda, fora/);
+});
+
+test('estado reports evidence a hand edit left unreadable, and the history counts it as missing', () => {
+  const dir = narradoComVideo('Pompeia', 'Pesquisa');
+  record(dir, NARRADO, 'Pompeia', { tema: 'Pompeia', foco: 'O último dia', volume: 12000 });
+  const doc = path.join(projetoDir(dir, NARRADO), 'videos', 'Pompeia', 'video.md');
+  fs.writeFileSync(doc, fs.readFileSync(doc, 'utf8').replace('volume: 12000', 'volume: alto\nconcorrencia: 180\noutlierInscritos: 1.5'));
+  const { errors } = run('estado', dir).out;
+  assert.deepEqual(errors.map((e) => e.message.split(' ')[0]).sort(), ['concorrencia', 'outlierInscritos', 'volume']);
+  assert.ok(errors.some((e) => /^volume "alto" must be a whole number of monthly searches/.test(e.message)));
+
+  const [entry] = historyOf(dir).videos;
+  assert.deepEqual([entry.volume, entry.concorrencia, entry.validacao, entry.faltam], [null, null, 'sem validação', ALL_MISSING]);
+});
+
 test('registrar-video changes one of those fields without touching the others, and null clears one', () => {
   const dir = narradoComVideo('Pompeia', 'Pesquisa');
   run('registrar-video', dir, NARRADO, 'Pompeia', json({ tema: 'Pompeia', foco: 'O último dia', fontes: ['https://exemplo.com.br/fonte'] }));
@@ -329,6 +356,15 @@ const BAD_HISTORY = [
   ['an empty topic', { tema: '' }],
   ['a topic on two lines', { tema: 'Pompeia\nHerculano' }],
   ['a focus that is not text', { foco: 7 }],
+  ['a niche class that is not dentro, borda or fora', { nicho: 'perto' }],
+  ['a niche reason on two lines', { nichoMotivo: 'É do nicho\ne também não' }],
+  ['an outlier title on two lines', { outlierTitulo: 'Pompeia\n(parte 1)' }],
+  ['an outlier multiplier of zero', { outlierMultiplicador: 0 }],
+  ['an outlier channel that is not text', { outlierCanal: 7 }],
+  ['outlier subscribers that are not whole', { outlierInscritos: 1.5 }],
+  ['a volume that is not a number', { volume: 'alto' }],
+  ['a negative volume', { volume: -1 }],
+  ['a competition above 100', { concorrencia: 101 }],
   ['sources that are not a list', { fontes: 'https://exemplo.com.br/fonte' }],
   ['a source that is empty', { fontes: ['https://exemplo.com.br/fonte', ''] }],
   ['a title on two lines', { titulo: 'Pompeia\n(parte 1)' }],
@@ -353,7 +389,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
   const published = ['---', 'status: Publicado', 'rodada: 3', 'nivel: 1', 'tema: A erupção do Vesúvio', 'foco: As últimas 24 horas', 'fontes:', '  - https://pt.wikipedia.org/wiki/Pompeia', '  - Plínio, o Jovem, Cartas VI.16',
     'titulo: O dia em que Pompeia parou', 'miniatura: entrega/miniatura-a.png', 'url: https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'publicadoEm: 2026-12-01', 'visualizacoes7dias: 12400', 'visualizacoes28dias: 58000', 'retencao: 41.5', 'ctr: 5.2',
     'iniciadoEm: 2026-11-20T10:00:00.000Z', '---', '# Zeta', ''].join('\n');
-  const inProgress = ['---', 'status: Roteiro', 'tema: Chernobyl', 'foco: A decisão do teste', 'iniciadoEm: 2026-11-28T10:00:00.000Z', '---', '# Alfa', ''].join('\n');
+  const inProgress = ['---', 'status: Roteiro', 'tema: Chernobyl', 'foco: A decisão do teste', 'nicho: borda', 'nichoMotivo: Uma tragédia de 1986, no limite do século XX.', 'outlierTitulo: Chernobyl, hora a hora', 'outlierCanal: Canal Cinza', 'outlierMultiplicador: 12', 'volume: 8400', 'iniciadoEm: 2026-11-28T10:00:00.000Z', '---', '# Alfa', ''].join('\n');
   const fresh = ['---', 'status: Ideia', 'iniciadoEm: 2026-11-29T10:00:00.000Z', '---', '# Beta', ''].join('\n');
   for (const [video, text] of [['Zeta', published], ['Alfa', inProgress], ['Beta', fresh]]) {
     fs.mkdirSync(videoFolder(dir, NARRADO, video), { recursive: true });
@@ -373,12 +409,21 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         videoLongo: null,
         tema: 'A erupção do Vesúvio',
         foco: 'As últimas 24 horas',
+        nicho: null,
+        nichoMotivo: null,
+        ...NO_EVIDENCE,
+        validacao: 'sem validação',
+        faltam: ALL_MISSING,
         fontes: ['https://pt.wikipedia.org/wiki/Pompeia', 'Plínio, o Jovem, Cartas VI.16'],
         titulo: 'O dia em que Pompeia parou',
         miniatura: 'entrega/miniatura-a.png',
         publicadoEm: '2026-12-01',
         url: URL_DO_VIDEO,
         desempenho: { visualizacoes7dias: 12400, visualizacoes28dias: 58000, retencao: 41.5, ctr: 5.2 },
+        hipotese: null,
+        comparacao: {
+          comparavel: false, motivo: 'no-other-measured-video', medida: '28dias', formato: 'longo',
+        },
         path: 'projetos/Minutos Finais/videos/Zeta',
       },
       {
@@ -387,12 +432,23 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         videoLongo: null,
         tema: 'Chernobyl',
         foco: 'A decisão do teste',
+        nicho: 'borda',
+        nichoMotivo: 'Uma tragédia de 1986, no limite do século XX.',
+        outlier: {
+          titulo: 'Chernobyl, hora a hora', canal: 'Canal Cinza', multiplicador: 12, inscritos: null,
+        },
+        volume: 8400,
+        concorrencia: null,
+        validacao: 'parcial',
+        faltam: ['concorrencia'],
         fontes: [],
         titulo: null,
         miniatura: null,
         publicadoEm: null,
         url: null,
         desempenho: NO_PERFORMANCE,
+        hipotese: null,
+        comparacao: NOT_MEASURED,
         path: 'projetos/Minutos Finais/videos/Alfa',
       },
       {
@@ -401,21 +457,31 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         videoLongo: null,
         tema: null,
         foco: null,
+        nicho: null,
+        nichoMotivo: null,
+        ...NO_EVIDENCE,
+        validacao: null,
+        faltam: [],
         fontes: [],
         titulo: null,
         miniatura: null,
         publicadoEm: null,
         url: null,
         desempenho: NO_PERFORMANCE,
+        hipotese: null,
+        comparacao: NOT_MEASURED,
         path: 'projetos/Minutos Finais/videos/Beta',
       },
     ],
+    medicao: ONE_MEASURED,
   });
 });
 
 test('historico of a Projeto with no Vídeo is an empty list', () => {
   const dir = canalAprovado(NARRADO);
-  assert.deepEqual(historyOf(dir), { read: true, projeto: NARRADO, tipo: 'narrado', videos: [] });
+  assert.deepEqual(historyOf(dir), {
+    read: true, projeto: NARRADO, tipo: 'narrado', videos: [], medicao: NONE_MEASURED,
+  });
 });
 
 test('historico reads what publicar and registrar-desempenho recorded, for a Gravado Projeto too', () => {
@@ -432,14 +498,22 @@ test('historico reads what publicar and registrar-desempenho recorded, for a Gra
     videoLongo: null,
     tema: null,
     foco: null,
+    nicho: null,
+    nichoMotivo: null,
+    ...NO_EVIDENCE,
+    validacao: null,
+    faltam: [],
     fontes: [],
     titulo: 'Três erros de quem começa',
     miniatura: null,
     publicadoEm: '2026-12-02',
     url: 'https://youtu.be/abcdefghijk',
     desempenho: { ...NO_PERFORMANCE, ctr: 4.1 },
+    hipotese: null,
+    comparacao: NOT_MEASURED,
     path: 'projetos/Minha Empresa/videos/Dica rápida',
   }]);
+  assert.deepEqual(history.medicao, NONE_MEASURED);
 });
 
 test('historico names an unknown Projeto', () => {

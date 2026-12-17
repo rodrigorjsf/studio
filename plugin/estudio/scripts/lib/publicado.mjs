@@ -1,8 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { comparisonsOf, measurementOf } from './comparacao.mjs';
 import { nfc, subfolders } from './estado.mjs';
+import { evidenceOf, validationOf } from './evidencia.mjs';
+import { hypothesisOf } from './hipotese.mjs';
 import { PROJETOS, VIDEOS, VIDEO_DOC } from './layout.mjs';
-import { PERFORMANCE_RECORD } from './registro.mjs';
+import {
+  dismissedMarksOf, isMarkName, MARK_RULE, marksIn, PERFORMANCE_RECORD,
+} from './registro.mjs';
 import { isHttpUrl, isIsoDate, isLine, isObject, parseJson } from './valores.mjs';
 import {
   findProjetoVideos, findVideo, readVideoRecord, updateVideoRecord,
@@ -51,10 +56,20 @@ export function publicar(folder, projetoNome, videoNome, inputText) {
 
 const performanceOf = (data) => Object.fromEntries(PERFORMANCE_RECORD.map(([key]) => [key, data[key] ?? null]));
 
+const DISMISSAL_INPUT = 'dispensar';
+const dismissalProblem = (value) => (Array.isArray(value) && value.length > 0 && value.every(isMarkName)
+  ? null
+  : `${DISMISSAL_INPUT} must be a list with at least one mark, each ${MARK_RULE}`);
+
 function performanceProblem(input) {
-  const shape = `a JSON object with at least one of ${PERFORMANCE_RECORD.map(([key]) => key).join(', ')}`;
+  const shape = `a JSON object with at least one of ${[...PERFORMANCE_RECORD.map(([key]) => key), DISMISSAL_INPUT].join(', ')}`;
   if (!isObject(input) || Object.keys(input).length === 0) return `must be ${shape}`;
   for (const [key, value] of Object.entries(input)) {
+    if (key === DISMISSAL_INPUT) {
+      const problem = dismissalProblem(value);
+      if (problem) return problem;
+      continue;
+    }
     const field = PERFORMANCE_RECORD.find(([name]) => name === key);
     if (!field) return `${key} cannot be recorded here; ${shape}`;
     if (value !== null && !field[1](value)) return `${key} ${JSON.stringify(value)} ${field[2]}`;
@@ -73,11 +88,15 @@ export function registrarDesempenho(folder, projetoNome, videoNome, inputText) {
   if (unreadable) return { recorded: false, ...unreadable };
   if (record.url == null) return { recorded: false, reason: 'not-published', projeto, video, status: statusOf(record) };
 
+  const { [DISMISSAL_INPUT]: toDismiss = [], ...numbers } = input;
   const { data, message } = updateVideoRecord(dir, (current) => {
-    Object.assign(current, input);
+    Object.assign(current, numbers);
+    if (toDismiss.length > 0) current.lembretesDispensados = marksIn([...dismissedMarksOf(current), ...toDismiss]);
   });
   if (!data) return { recorded: false, reason: 'invalid-document', projeto, video, message };
-  return { recorded: true, projeto, video, status: data.status, url: data.url, desempenho: performanceOf(data) };
+  return {
+    recorded: true, projeto, video, status: data.status, url: data.url, desempenho: performanceOf(data), lembretesDispensados: dismissedMarksOf(data),
+  };
 }
 
 const startedAt = (entry) => (Number.isNaN(Date.parse(entry.iniciadoEm)) ? Infinity : Date.parse(entry.iniciadoEm));
@@ -91,6 +110,7 @@ export function historico(folder, projetoNome) {
     const video = nfc(name);
     const { record, refusal: unreadable } = readVideoRecord({ dir: path.join(videosDir, name), projeto: projeto.id, video });
     if (unreadable) return { read: false, ...unreadable };
+    const evidence = evidenceOf(record);
     entries.push({
       video,
       iniciadoEm: record.iniciadoEm,
@@ -98,17 +118,24 @@ export function historico(folder, projetoNome) {
       videoLongo: isLine(record.videoLongo) ? nfc(record.videoLongo) : null,
       tema: record.tema ?? null,
       foco: record.foco ?? null,
+      nicho: record.nicho ?? null,
+      nichoMotivo: record.nichoMotivo ?? null,
+      ...evidence,
+      ...(record.tema == null ? { validacao: null, faltam: [] } : validationOf(evidence)),
       fontes: record.fontes ?? [],
       titulo: record.titulo ?? null,
       miniatura: record.miniatura ?? null,
       publicadoEm: record.publicadoEm ?? null,
       url: record.url ?? null,
       desempenho: performanceOf(record),
+      hipotese: hypothesisOf(record),
       path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}`,
     });
   }
-  const videos = entries
-    .sort((a, b) => startedAt(a) - startedAt(b) || a.video.localeCompare(b.video, 'pt-BR'))
-    .map(({ iniciadoEm, ...entry }) => entry);
-  return { read: true, projeto: projeto.id, tipo: projeto.tipo, videos };
+  const ordered = entries.sort((a, b) => startedAt(a) - startedAt(b) || a.video.localeCompare(b.video, 'pt-BR'));
+  const comparisons = comparisonsOf(ordered);
+  const videos = ordered.map(({ iniciadoEm, ...entry }, index) => ({ ...entry, comparacao: comparisons[index] }));
+  return {
+    read: true, projeto: projeto.id, tipo: projeto.tipo, videos, medicao: measurementOf(ordered),
+  };
 }

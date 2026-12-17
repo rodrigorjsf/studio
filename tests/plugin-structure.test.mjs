@@ -67,6 +67,8 @@ function fixture(files = {}) {
       '---\nname: verificador-de-fatos\nmodel: claude-sonnet-5-5\neffort: high\ntools: Bash, Read, WebFetch\ncolor: orange\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/agents/pesquisador-de-arquivo.md':
       '---\nname: pesquisador-de-arquivo\nmodel: claude-sonnet-5-5\neffort: medium\ntools: Bash, Read, Write, WebFetch, WebSearch\ncolor: green\ndescription: A persona.\n---\nBody\n',
+    'plugin/estudio/agents/critico-de-roteiro.md':
+      '---\nname: critico-de-roteiro\nmodel: claude-sonnet-5-5\neffort: high\ntools: Read\ncolor: blue\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/skills/estudio/references/platform-rules.md':
       '# Platform rules\n\n## YouTube\n\n- [official] YouTube ignores every hashtag past 60. sourced: 2026-09-30 <https://support.google.com/youtube/answer/6390658>\n',
   };
@@ -252,6 +254,50 @@ test('the Verificador de fatos without a tools allowlist (it would inherit every
 test('the Verificador de fatos without a color, or with one outside the eight, is rejected', () => {
   assertRejected(fixture({ 'plugin/estudio/agents/verificador-de-fatos.md': verificador({ color: undefined }) }), 'verificador-de-fatos.md: missing "color"');
   assertRejected(fixture({ 'plugin/estudio/agents/verificador-de-fatos.md': verificador({ color: 'magenta' }) }), 'verificador-de-fatos.md: "color" must be one of');
+});
+
+const criticoDeRoteiro = (fields = {}) => persona(Object.fromEntries(Object.entries({
+  name: 'critico-de-roteiro', model: 'claude-sonnet-5-5', effort: 'high', tools: 'Read', color: 'blue', ...fields,
+}).filter(([, value]) => value !== undefined)));
+
+test('a package without the Crítico de roteiro persona is rejected', () => {
+  assertRejected(fixture({ 'plugin/estudio/agents/critico-de-roteiro.md': null }), 'agents/critico-de-roteiro.md is missing');
+});
+
+test('the Crítico de roteiro holding an editing tool is rejected, whichever one', () => {
+  for (const tool of ['Edit', 'Write', 'MultiEdit', 'NotebookEdit']) {
+    assertRejected(
+      fixture({ 'plugin/estudio/agents/critico-de-roteiro.md': criticoDeRoteiro({ tools: `Read, ${tool}` }) }),
+      `critico-de-roteiro.md: Crítico must not have editing tool "${tool}"`,
+    );
+  }
+});
+
+test('the Crítico de roteiro without a tools allowlist (it would inherit every tool) is rejected', () => {
+  assertRejected(
+    fixture({ 'plugin/estudio/agents/critico-de-roteiro.md': criticoDeRoteiro({ tools: undefined }) }),
+    'critico-de-roteiro.md: Crítico must declare a "tools" allowlist',
+  );
+});
+
+test('the Crítico de roteiro on another model than Sonnet 5.5 is rejected', () => {
+  assertRejected(
+    fixture({ 'plugin/estudio/agents/critico-de-roteiro.md': criticoDeRoteiro({ model: 'claude-opus-5-5' }) }),
+    'critico-de-roteiro.md: "model" must be claude-sonnet-5-5, got "claude-opus-5-5"',
+  );
+});
+
+test('the Crítico de roteiro on the color of another Crítico is rejected', () => {
+  assertRejected(
+    fixture({ 'plugin/estudio/agents/critico-de-roteiro.md': criticoDeRoteiro({ color: 'orange' }) }),
+    'Crítico color "orange" is also the color of',
+  );
+});
+
+test('the Crítico de roteiro pinned to Sonnet 5.5 with read-only tools passes', () => {
+  const { code, verdict } = check(fixture({ 'plugin/estudio/agents/critico-de-roteiro.md': criticoDeRoteiro({ tools: 'Read, Grep, Glob' }) }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
 });
 
 const pesquisador = (fields = {}) => persona(Object.fromEntries(Object.entries({
@@ -591,7 +637,7 @@ test('estudio installs from the local marketplace via the CLI, with its skills a
   const details = claude(['plugin', 'details', 'estudio@studio'], env);
   const skills = /Skills \(\d+\)([\s\S]*?)\n\s*Agents \(/.exec(details.out)?.[1] ?? '';
   for (const skill of ['estudio', 'perfil', 'novo-projeto', 'projetos', 'editar-projeto', 'novo-video', 'plano', 'edicao']) assert.match(skills, new RegExp(`\\b${skill}\\b`), details.out);
-  for (const agent of ['assistente-de-edicao', 'roteirista-estrategista', 'diretor-de-arte', 'editor-de-pre-corte', 'motion-designer', 'finalizador', 'qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'verificador-de-fatos', 'artista-generativo', 'montador-higgsedit', 'social-media']) {
+  for (const agent of ['assistente-de-edicao', 'roteirista-estrategista', 'diretor-de-arte', 'editor-de-pre-corte', 'motion-designer', 'finalizador', 'qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'verificador-de-fatos', 'critico-de-roteiro', 'artista-generativo', 'montador-higgsedit', 'social-media']) {
     assert.match(details.out, new RegExp(`Agents \\(\\d+\\)[\\s\\S]*${agent}`), details.out);
   }
 

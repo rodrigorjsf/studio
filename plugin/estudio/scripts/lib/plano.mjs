@@ -177,6 +177,17 @@ export function readPlano(dir) {
   return isObject(data) ? { data } : { reason: 'invalid-plano' };
 }
 
+export function receivedPlano(found, data, { cenas, recusas }) {
+  if (recusas.length > 0) return { reason: recusas[0].reason, details: { ...recusas[0], recusas } };
+  const resulting = { ...data, cenas };
+  const check = checkedPlano(found, resulting);
+  if (!check.checked) return { reason: check.reason, details: {} };
+  if (!check.pronto.plano) return { reason: 'not-ready', details: { problemas: check.problemas.plano } };
+  return { resulting };
+}
+
+export const savePlano = (dir, resulting) => fs.writeFileSync(path.join(dir, PLANO), `${JSON.stringify(resulting, null, 2)}\n`);
+
 export function plano(folder, projetoNome, videoNome) {
   const found = findVideo(folder, projetoNome, videoNome);
   if (found.refusal) return { checked: false, ...found.refusal };

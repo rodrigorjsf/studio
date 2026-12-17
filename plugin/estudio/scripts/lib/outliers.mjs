@@ -16,7 +16,11 @@ const COLUMN_NAMES = {
   visualizacoes: ['views', 'view count', 'visualizacoes', 'numero de visualizacoes'],
   multiplicador: ['outlier score', 'outlier', 'outlier multiplier', 'multiplier', 'multiplicador', 'pontuacao outlier', 'score'],
   idade: ['age', 'published', 'published at', 'publish date', 'uploaded', 'idade', 'publicado', 'publicado em', 'data de publicacao'],
+  inscritos: ['subscribers', 'subscriber count', 'channel subscribers', 'subs', 'inscritos', 'numero de inscritos', 'inscritos do canal', 'quantidade de inscritos'],
 };
+const OPTIONAL_COLUMNS = ['inscritos'];
+const VIEWS_UNIT = /\s*(views?|visualizacoes|visualizacao)$/;
+const SUBSCRIBERS_UNIT = /\s*(subscribers?|subs|inscritos?)$/;
 const POSITIONAL_COLUMNS = { titulo: 0, canal: 1, visualizacoes: 2, multiplicador: 3, idade: 4 };
 const RECOGNIZED_HEADER_CELLS = 3;
 
@@ -65,13 +69,15 @@ function headerColumns(cells) {
   return Object.fromEntries(Object.entries(COLUMN_NAMES).map(([key, aliases]) => [key, names.findIndex((name) => aliases.includes(name))]));
 }
 
-function viewsOf(text) {
-  const count = foldedText(text).replace(/\s*(views?|visualizacoes|visualizacao)$/, '');
+function countOf(text, unit) {
+  const count = foldedText(text).replace(unit, '');
   if (/^\d{1,3}([.,]\d{3})+$|^\d+$/.test(count)) return Number(count.replace(/[.,]/g, ''));
   const match = /^(\d+(?:[.,]\d+)?)\s*([a-z]+)$/.exec(count);
   if (!match || !Object.hasOwn(VIEW_MULTIPLIERS, match[2])) return null;
   return Math.round(Number(match[1].replace(',', '.')) * VIEW_MULTIPLIERS[match[2]]);
 }
+
+const viewsOf = (text) => countOf(text, VIEWS_UNIT);
 
 function multiplierOf(text) {
   const match = /^(\d+(?:[.,]\d+)?)\s*[x×]?$/.exec(foldedText(text));
@@ -95,6 +101,16 @@ function ageDaysOf(text) {
 
 const refusal = (motivo, mensagem) => ({ refusal: { motivo, mensagem } });
 
+function subscribersOf(fields, columns) {
+  if (!(columns.inscritos >= 0)) return {};
+  const celula = fields[columns.inscritos];
+  const warning = (motivo, mensagem) => ({ warning: { campo: 'inscritos', motivo, mensagem, celula } });
+  if (celula === '') return warning('missing-subscribers', 'the subscribers cell is empty, so the row is kept without the size of the channel');
+  const inscritos = countOf(celula, SUBSCRIBERS_UNIT);
+  if (inscritos > 0) return { inscritos };
+  return warning('invalid-subscribers', `subscribers "${celula}" must be a whole number of subscribers, such as 45000, 45K or 1.2M; the row is kept without the size of the channel`);
+}
+
 function outlierOf(fields, columns, width) {
   if (fields === null) return refusal('invalid-row', 'a quote is opened and never closed');
   if (fields.length !== width) return refusal('wrong-field-count', `the row has ${fields.length} fields; ${width} are expected`);
@@ -109,7 +125,8 @@ function outlierOf(fields, columns, width) {
   if (!(visualizacoes > 0)) return refusal('invalid-views', `views "${fields[columns.visualizacoes]}" must be a whole number of views, such as 850000, 1.234.567, 850K or 1.2M`);
   if (!(multiplicador > 0)) return refusal('invalid-multiplier', `multiplier "${fields[columns.multiplicador]}" must be a number, such as 16.5x`);
   if (idadeDias === null) return refusal('invalid-age', `age "${idade}" must be an age such as "3 months ago" or "há 3 meses", or a date such as 2026-03-10`);
-  return { outlier: { titulo, canal, visualizacoes, multiplicador, idade, idadeDias } };
+  const { inscritos, warning } = subscribersOf(fields, columns);
+  return { outlier: { titulo, canal, visualizacoes, multiplicador, idade, idadeDias, ...(inscritos === undefined ? {} : { inscritos }) }, warning };
 }
 
 export function lerOutliers(folder, arquivo) {
@@ -120,19 +137,21 @@ export function lerOutliers(folder, arquivo) {
   const delimiter = delimiterOf(lines[first] ?? '');
   const headerFields = first === -1 ? null : splitFields(lines[first], delimiter);
   const header = headerFields && headerColumns(headerFields);
-  const missing = Object.keys(header ?? {}).filter((key) => header[key] === -1);
+  const missing = Object.keys(header ?? {}).filter((key) => header[key] === -1 && !OPTIONAL_COLUMNS.includes(key));
   if (missing.length > 0) return { read: false, reason: 'missing-columns', faltam: missing };
   const columns = header ?? POSITIONAL_COLUMNS;
   const width = header ? headerFields.length : Object.keys(POSITIONAL_COLUMNS).length;
   const outliers = [];
   const recusadas = [];
+  const avisos = [];
   lines.forEach((texto, index) => {
     if (texto.trim() === '' || (header && index === first)) return;
     const linha = index + 1;
-    const { outlier, refusal: refused } = outlierOf(splitFields(texto, delimiter), columns, width);
+    const { outlier, refusal: refused, warning } = outlierOf(splitFields(texto, delimiter), columns, width);
     if (outlier) outliers.push({ linha, ...outlier });
     else recusadas.push({ linha, ...refused, texto });
+    if (warning) avisos.push({ linha, ...warning });
   });
   if (outliers.length === 0) return { read: false, reason: 'no-outliers', recusadas };
-  return { read: true, outliers, recusadas };
+  return { read: true, outliers, recusadas, ...(avisos.length > 0 ? { avisos } : {}) };
 }

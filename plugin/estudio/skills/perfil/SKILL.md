@@ -41,9 +41,9 @@ Explain the Autonomia options to her in plain words:
 
 - **baixa** — eu paro e te pergunto em toda aprovação.
 - **média** (recomendada) — o que o Kit de marca do projeto já responde, eu não te pergunto de novo; as aprovações (plano, custo, revisão antes do vídeo final) continuam com você.
-- **alta** — resultado primeiro: eu faço o vídeo inteiro (tema, roteiro checado, narração, plano, visual e o custo dentro do teto do Kit) e te mostro o resultado com a lista do que decidi; você ajusta ou aprova a partir dele.
+- **alta** — resultado primeiro: eu faço o vídeo inteiro (tema dentro do nicho do canal, roteiro checado, narração, plano, visual e o custo dentro do teto do Kit) e te mostro o resultado com a lista do que decidi; você ajusta ou aprova a partir dele.
 
-Whatever the Autonomia, **spending Higgsfield credits and any cost over the Kit's ceiling always wait for her approval**, and so do the Pré-corte, the Kit de marca and what it learns after each Vídeo — say so if she picks alta. What each level decides: [autonomia](../estudio/references/autonomia.md). When the studio approves something on her behalf, it always tells her and keeps a record.
+Whatever the Autonomia, **spending Higgsfield credits and any cost over the Kit's ceiling always wait for her approval**, and so do the Pré-corte, the Kit de marca, what it learns after each Vídeo and a topic outside the channel's niche — say so if she picks alta. What each level decides: [autonomia](../estudio/references/autonomia.md). When the studio approves something on her behalf, it always tells her and keeps a record.
 
 ### "Decide você" on every question
 

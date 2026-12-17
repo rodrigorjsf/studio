@@ -1,13 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PLANO } from './layout.mjs';
 import {
   openProjeto, parseEntryRequest, recordShotFile, saveRegistro,
 } from './licencas.mjs';
 import {
   FOUND, NOTHING_FOUND, SHOT_MEDIA, isLista,
 } from './lista.mjs';
-import { checkedPlano, readPlano } from './plano.mjs';
+import { readPlano, receivedPlano, savePlano } from './plano.mjs';
 import { isText, parseJsonObject, readJson } from './valores.mjs';
 import { findVideo } from './video.mjs';
 
@@ -129,15 +128,11 @@ export function receberListaDeArquivo(folder, projetoNome, videoNome, listaFile,
   const received = receiveAll(lista.entries, {
     cenas: Array.isArray(data.cenas) ? data.cenas : [], context, textos: textos.value, video,
   });
-  const { recusas } = received;
-  if (recusas.length > 0) return refuse(recusas[0].reason, { ...recusas[0], recusas });
-  const resulting = { ...data, cenas: received.cenas };
-  const check = checkedPlano(found, resulting);
-  if (!check.checked) return refuse(check.reason);
-  if (!check.pronto.plano) return refuse('not-ready', { problemas: check.problemas.plano });
+  const checked = receivedPlano(found, data, received);
+  if (checked.reason) return refuse(checked.reason, checked.details);
   const { registradas, escritas, cartoes } = received;
   if (registradas.length > 0) saveRegistro(context.dir, received.entradas);
-  if (escritas.length + cartoes.length > 0) fs.writeFileSync(path.join(found.dir, PLANO), `${JSON.stringify(resulting, null, 2)}\n`);
+  if (escritas.length + cartoes.length > 0) savePlano(found.dir, checked.resulting);
   return {
     received: true, projeto, video, registradas, escritas, cartoes,
   };
