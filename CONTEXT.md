@@ -42,6 +42,10 @@ _Avoid_: pesquisador (alone), image searcher, arquivista
 The persona that writes a Vídeo's Texto do post after it is approved, for the platforms the Projeto posts on.
 _Avoid_: copywriter, redator, marketing
 
+**Estrategista de embalagem**:
+The Autor that writes the Aposta of each topic the Diretor suggests for a new Narrado Vídeo, from the evidence of the topic. A topic for which it finds no good packaging does not enter the shortlist, which holds at most three Apostas. It checks its list with the studio's command, never judges its own work, never draws a thumbnail and never talks to the Criadora.
+_Avoid_: copywriter, redator, gerador de títulos, SEO
+
 **Autor**:
 The persona that produced the artifact a Crítico judges. A Crítico is never the Autor of what it judges.
 _Avoid_: maker, creator
@@ -137,6 +141,10 @@ _Avoid_: tema válido, relevância, score
 **Validação do tema**:
 How much evidence of demand a topic carries: validado (its source outlier, search volume and competition), parcial (some of them) or sem validação (none). The command derives it from what she pasted and never takes it as an input; the size of the source outlier's channel is shown beside it and is not one of the three. It warns; it never blocks, and it promises no views.
 _Avoid_: score, aprovação do tema (that is the Gate)
+
+**Aposta**:
+The packaging a suggested topic goes out with, chosen by the Criadora together with the topic at the topic Gate: its promise in one sentence, two or three different titles of at most 100 characters, the thumbnail's phrase (two to four words, never equal to a title) and the thumbnail's scene in words. The topic command requires every part and keeps them on the Vídeo, and the channel's history returns them; a Vídeo from before it has none and is never asked for one. It is a bet, never a forecast: it promises no views.
+_Avoid_: pacote, embalagem (alone), previsão, score, pitch
 
 **Lembrete de números**:
 The one line, once per session, that a published Narrado Vídeo is due for its views at 7 or 28 days (from 28 days on only the 28-day mark), with a long Vídeo and its Shorts asked for together. She pastes the numbers, leaves it for later or dismisses the mark; dismissing one mark never dismisses the other. It never counts as a Vídeo waiting for her and never changes the next step.

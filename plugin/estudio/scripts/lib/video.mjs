@@ -194,7 +194,7 @@ const isFileInside = (dir, relative) => !path.isAbsolute(relative)
   && !relative.split('/').includes('..')
   && fs.statSync(path.join(dir, ...relative.split('/')), { throwIfNoEntry: false })?.isFile() === true;
 
-export function registrarVideo(folder, projetoNome, videoNome, recordText) {
+export function registrarVideo(folder, projetoNome, videoNome, recordText, guardedFields = {}) {
   const { value: record, problem: notJson } = parseJson(recordText);
   if (notJson) return { recorded: false, reason: 'invalid-record', message: notJson };
   const problem = recordProblem(record);
@@ -217,6 +217,7 @@ export function registrarVideo(folder, projetoNome, videoNome, recordText) {
     if ('status' in record) current.status = record.status;
     if ('gate' in record) current.gate = record.gate;
     for (const [key] of HISTORY_RECORD) if (key in record) current[key] = record[key];
+    Object.assign(current, guardedFields);
     for (const [key, value] of Object.entries(record.somar ?? {})) current[key] = (current[key] ?? 0) + value;
   });
   if (!data) return { recorded: false, reason: 'invalid-document', projeto, video, message };

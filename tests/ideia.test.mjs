@@ -6,11 +6,11 @@ import {
   canalAprovado, cleanup, estudio, gravadoAprovado, projetoDir, run,
 } from './support/narrado.mjs';
 import { pluginText, sectionOf } from './support/shipped.mjs';
+import {
+  APOSTA, documento, ESCOLHA, FONTES, json, NICHO, PROJETO, videoEm, videoEmIdeia,
+} from './support/tema.mjs';
 
 after(cleanup);
-
-const PROJETO = 'Minutos Finais';
-const json = (value) => JSON.stringify(value);
 
 function lerOutliers(text, name = 'outliers.txt') {
   const dir = estudio();
@@ -212,28 +212,13 @@ test('conferir-temas refuses what is not a list of one-line topics, and a Projet
   assert.deepEqual(run('conferir-temas', dir, 'Sem Projeto', '["Pompeia"]').out, { checked: false, reason: 'unknown-projeto' });
 });
 
-const FONTES = [
-  'https://arquivo.example.org/cartas/plinio-a-tacito Carta de Plínio, o Jovem, a Tácito',
-  'Museu Arqueológico, Pompeia: a última manhã, https://museu.example.net/pompeia/ultima-manha',
-];
-const NICHO = { nicho: 'borda', nichoMotivo: 'Pompeia é do ano 79, mas é a mesma tragédia contada hora a hora.' };
 const DENTRO = { nicho: 'dentro', nichoMotivo: 'É uma tragédia do século XX, o nicho do canal.' };
 const FORA = { nicho: 'fora', nichoMotivo: 'Renda fixa não é uma tragédia do século XX.' };
-const ESCOLHA = { tema: 'A erupção do Vesúvio em Pompeia', foco: 'As últimas 24 horas dos moradores', fontes: FONTES, ...NICHO };
-
 const OUTLIER = {
   titulo: 'Pompeia: o último dia', canal: 'Minutos Finais', multiplicador: 16.5, inscritos: 45000,
 };
 const NO_EVIDENCE = { outlier: null, volume: null, concorrencia: null };
 const ALL_MISSING = ['outlier', 'volume', 'concorrencia'];
-
-const documento = (dir, video) => fs.readFileSync(path.join(projetoDir(dir, PROJETO), 'videos', video, 'video.md'), 'utf8');
-const videoEm = (dir, video) => run('estado', dir).out.projetos.find((p) => p.id === PROJETO).videos.find((v) => v.id === video);
-
-function videoEmIdeia(video = 'Pompeia', dir = canalAprovado()) {
-  assert.equal(run('novo-video', dir, PROJETO, video).out.created, true);
-  return dir;
-}
 
 test('the topic Gate records the topic, its angle and its sources, closes the Gate, counts it and moves the Vídeo from Ideia to Pesquisa', () => {
   const dir = videoEmIdeia();
@@ -250,6 +235,7 @@ test('the topic Gate records the topic, its angle and its sources, closes the Ga
     foco: ESCOLHA.foco,
     fontes: FONTES,
     ...NICHO,
+    aposta: APOSTA,
     ...NO_EVIDENCE,
     validacao: 'sem validação',
     faltam: ALL_MISSING,
@@ -399,7 +385,7 @@ test('a topic outside the niche is refused with a reason of its own until she co
 test('a topic both covered and outside the niche needs both confirmations, and either one alone is refused', () => {
   const dir = canalComHistorico();
   const titanicFora = {
-    tema: 'O naufrágio do Titanic', foco: 'O preço da passagem como renda fixa', fontes: FONTES, ...FORA,
+    tema: 'O naufrágio do Titanic', foco: 'O preço da passagem como renda fixa', fontes: FONTES, ...FORA, aposta: APOSTA,
   };
   const attempt = (extra) => run('escolher-tema', dir, PROJETO, 'Sem tema ainda', json({ ...titanicFora, ...extra })).out;
 
@@ -556,7 +542,7 @@ test('the topic Gate refuses a Vídeo that is not in Ideia, one that does not ex
 
 test('a topic the channel already covered is refused with the Vídeos that cover it, unless she insists', () => {
   const dir = canalComHistorico();
-  const titanic = { tema: 'O naufrágio do Titanic', foco: 'A orquestra que continuou tocando', fontes: FONTES, ...NICHO };
+  const titanic = { tema: 'O naufrágio do Titanic', foco: 'A orquestra que continuou tocando', fontes: FONTES, ...NICHO, aposta: APOSTA };
 
   const refused = run('escolher-tema', dir, PROJETO, 'Sem tema ainda', json(titanic)).out;
   assert.deepEqual(refused, {
@@ -586,7 +572,7 @@ test('the topic Gate does not choose while the history of the channel cannot be 
 test('a Vídeo sent back to Ideia can choose its own earlier topic again', () => {
   const dir = canalComHistorico();
   run('registrar-video', dir, PROJETO, 'Titanic', json({ status: 'Ideia' }));
-  const out = run('escolher-tema', dir, PROJETO, 'Titanic', json({ tema: 'O naufrágio do Titanic', foco: 'O rádio que ninguém ouviu', fontes: FONTES, ...NICHO })).out;
+  const out = run('escolher-tema', dir, PROJETO, 'Titanic', json({ tema: 'O naufrágio do Titanic', foco: 'O rádio que ninguém ouviu', fontes: FONTES, ...NICHO, aposta: APOSTA })).out;
   assert.equal(out.chosen, true);
   assert.equal(out.status, 'Pesquisa');
 });

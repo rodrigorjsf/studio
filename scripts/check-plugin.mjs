@@ -502,9 +502,10 @@ function checkSkills(dir, pluginName, errors) {
   }
 }
 
-const REQUIRED_PERSONAS = ['social-media.md', 'verificador-de-fatos.md', 'critico-de-roteiro.md', 'pesquisador-de-arquivo.md'];
+const REQUIRED_PERSONAS = ['social-media.md', 'verificador-de-fatos.md', 'critico-de-roteiro.md', 'pesquisador-de-arquivo.md', 'estrategista-de-embalagem.md'];
 const PINNED_PERSONAS = {
   'critico-de-roteiro.md': { model: 'claude-sonnet-5-5' },
+  'estrategista-de-embalagem.md': { model: 'claude-opus-5-5' },
   'pesquisador-de-arquivo.md': {
     model: 'claude-sonnet-5-5', effort: 'medium', tools: 'Bash, Read, Write, WebFetch, WebSearch', color: 'green',
   },

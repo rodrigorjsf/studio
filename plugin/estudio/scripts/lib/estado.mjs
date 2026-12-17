@@ -2,6 +2,7 @@
 // Projeto's and Vídeo's Status, what waits for the Criadora, and the next step.
 import fs from 'node:fs';
 import path from 'node:path';
+import { APOSTA_RECORD } from './aposta.mjs';
 import { unansweredSections } from './briefing.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
 import { transcriptProblem, zonaProblem } from './ingest.mjs';
@@ -87,6 +88,7 @@ const VIDEO_RECORD = [
   ...DISMISSAL_RECORD,
   ...HYPOTHESIS_RECORD,
   ...HISTORY_RECORD,
+  ...APOSTA_RECORD,
 ];
 // The numbers of one delivered Vídeo, for the Projeto's metrics: its counters, its Rodadas and
 // the minutes from `novo-video` to the Entrega. Null when it cannot be measured: not delivered

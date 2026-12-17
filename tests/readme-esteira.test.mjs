@@ -74,6 +74,7 @@ test('the diagram is a top-down flowchart in the README colors and names every a
     'Diretor', 'Entrevistador', 'Assistente de edição', 'Editor de pré-corte', 'Roteirista-estrategista',
     'Diretor de arte', 'Motion designer', 'Guardião da marca', 'Revisor de plataforma', 'QC técnico',
     'Finalizador', 'Artista generativo', 'Montador Higgsedit', 'Criadora', 'Autonomia', 'Verificador de fatos', 'Crítico de roteiro',
+    'Estrategista de embalagem',
   ]) assert.ok(diagram.includes(persona), `the diagram never names ${persona}`);
   assert.match(diagram, /\{"[^}]*✋/, 'no Gate drawn as a decision node');
 });
@@ -98,6 +99,23 @@ test('the script Gate row names both Críticos, and the Crítico de roteiro row 
   const row = tableRows(h3(section(), 'Quem é quem')).find(([name]) => name.startsWith('**Crítico de roteiro**'));
   assert.ok(row, 'no actors-table row for the Crítico de roteiro');
   for (const token of ['sem-gancho', 'sem-promessa', 'promessa-nao-paga', 'cede', 'Decisões que tomei']) assert.ok(row.join(' ').includes(token), `its row never says ${token}`);
+});
+
+test('the Estrategista de embalagem row names the Aposta, its limit and its check, and the topic Gate row names the Aposta', () => {
+  const row = tableRows(h3(section(), 'Quem é quem')).find(([name]) => name.startsWith('**Estrategista de embalagem**'));
+  assert.ok(row, 'no actors-table row for the Estrategista de embalagem');
+  for (const token of ['Aposta', 'conferir-apostas', 'no máximo três', 'nunca julga']) assert.ok(row.join(' ').includes(token), `its row never says ${token}`);
+  assert.ok(!row[0].includes('(Crítico)'), 'the Estrategista is an Autor, never a Crítico');
+  const gate = tableRows(h3(section(), 'Os Gates')).find(([name]) => name.startsWith('**Tema**'));
+  assert.ok(gate, 'no Gate row for the topic');
+  assert.ok(gate.join(' ').includes('Aposta'), 'the topic Gate row never names the Aposta');
+});
+
+test('the wiki personas page names the Estrategista de embalagem as an Autor and the glossary names it and the Aposta', () => {
+  const personas = read('wiki/entities/studio-personas.md');
+  assert.ok(personas.includes('agents/estrategista-de-embalagem.md'), 'the personas page never cites agents/estrategista-de-embalagem.md');
+  const glossary = read('CONTEXT.md');
+  for (const term of ['**Estrategista de embalagem**:', '**Aposta**:']) assert.ok(glossary.includes(term), `the glossary never defines ${term}`);
 });
 
 test('the wiki personas page names the Crítico de roteiro among the Críticos', () => {
