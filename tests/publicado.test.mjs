@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { VIDEOS_MEDIDOS_PARA_PESAR } from '../plugin/estudio/scripts/lib/limites.mjs';
+import { VIDEOS_MEDIDOS_PARA_PESAR, VIDEOS_MEDIDOS_PARA_PROPOR_AO_KIT } from '../plugin/estudio/scripts/lib/limites.mjs';
 import {
   canalAprovado, cleanup, cli, projetoDir, run,
 } from './support/narrado.mjs';
@@ -183,7 +183,10 @@ const NOT_MEASURED = {
   comparavel: false, motivo: 'not-measured', medida: null, formato: 'longo',
 };
 const ONE_MEASURED = {
-  minimoParaPesar: VIDEOS_MEDIDOS_PARA_PESAR, longo: { medidos: 1, podemPesar: false }, curto: { medidos: 0, podemPesar: false },
+  minimoParaPesar: VIDEOS_MEDIDOS_PARA_PESAR,
+  minimoParaPropor: VIDEOS_MEDIDOS_PARA_PROPOR_AO_KIT,
+  longo: { medidos: 1, podemPesar: false },
+  curto: { medidos: 0, podemPesar: false },
 };
 const NONE_MEASURED = { ...ONE_MEASURED, longo: { medidos: 0, podemPesar: false } };
 
@@ -417,6 +420,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         publicadoEm: '2026-12-01',
         url: URL_DO_VIDEO,
         desempenho: { visualizacoes7dias: 12400, visualizacoes28dias: 58000, retencao: 41.5, ctr: 5.2 },
+        hipotese: null,
         comparacao: {
           comparavel: false, motivo: 'no-other-measured-video', medida: '28dias', formato: 'longo',
         },
@@ -443,6 +447,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         publicadoEm: null,
         url: null,
         desempenho: NO_PERFORMANCE,
+        hipotese: null,
         comparacao: NOT_MEASURED,
         path: 'projetos/Minutos Finais/videos/Alfa',
       },
@@ -463,6 +468,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         publicadoEm: null,
         url: null,
         desempenho: NO_PERFORMANCE,
+        hipotese: null,
         comparacao: NOT_MEASURED,
         path: 'projetos/Minutos Finais/videos/Beta',
       },
@@ -503,6 +509,7 @@ test('historico reads what publicar and registrar-desempenho recorded, for a Gra
     publicadoEm: '2026-12-02',
     url: 'https://youtu.be/abcdefghijk',
     desempenho: { ...NO_PERFORMANCE, ctr: 4.1 },
+    hipotese: null,
     comparacao: NOT_MEASURED,
     path: 'projetos/Minha Empresa/videos/Dica rápida',
   }]);

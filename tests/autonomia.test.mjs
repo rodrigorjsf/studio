@@ -175,9 +175,9 @@ test('under alta the Diretor follows the internal review\'s escalation once per 
   assert.deepEqual(registro(video).aprovacoes.map((a) => [a.gate, a.versao ?? null]), [['plano-e-quadros', null], ['escalada', 'v01']]);
 });
 
-test('credits, Higgsedit, the Pré-corte, the Kit, her review and Kit learnings are never approved automatically', () => {
+test('credits, Higgsedit, the Pré-corte, the Kit, her review, Kit learnings and her answer to a hypothesis are never approved automatically', () => {
   const { dir, video } = videoPlanejado('alta');
-  for (const gate of ['creditos', 'higgsedit', 'precorte', 'kit', 'revisao', 'aprendizados']) {
+  for (const gate of ['creditos', 'higgsedit', 'precorte', 'kit', 'revisao', 'aprendizados', 'hipotese']) {
     assert.deepEqual(run('aprovar-automatico', dir, PROJETO, VIDEO, gate).out,
       { approved: false, reason: 'never-automatic', gate });
   }

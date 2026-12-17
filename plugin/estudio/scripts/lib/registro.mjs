@@ -14,6 +14,16 @@ export const PERFORMANCE_RECORD = [
   ['ctr', isPercentage, 'must be a percentage, 0 to 100'],
 ];
 
+export const HYPOTHESIS_ANSWERS = ['confirmada', 'corrigida', 'rejeitada'];
+export const isHypothesisAnswer = (v) => HYPOTHESIS_ANSWERS.includes(v);
+export const HYPOTHESIS_ANSWER_RULE = `must be one of ${HYPOTHESIS_ANSWERS.join(', ')}`;
+
+export const HYPOTHESIS_RECORD = [
+  ['hipotese', isLine, 'must be one line of text, the hypothesis the Diretor proposed'],
+  ['hipoteseResposta', isHypothesisAnswer, HYPOTHESIS_ANSWER_RULE],
+  ['hipoteseCorrecao', isLine, 'must be one line of text, her words when she corrected the hypothesis'],
+];
+
 export const MARKS = [
   { name: '7dias', days: 7, views: 'visualizacoes7dias' },
   { name: '28dias', days: 28, views: 'visualizacoes28dias' },

@@ -147,7 +147,7 @@ A measured Vídeo's views set against the median of the channel's other Vídeos 
 _Avoid_: nota, score, ranking
 
 **Hipótese de desempenho**:
-The likely reason a published Vídeo did better or worse than its channel's median, proposed by the Diretor and confirmed or corrected by the Criadora. It stays a hypothesis: the numbers never prove the cause.
+The likely reason a published Vídeo did better or worse than its channel's median, proposed by the Diretor and confirmed or corrected by the Criadora. It stays a hypothesis: the numbers never prove the cause. It is kept on the Vídeo only with her answer (confirmed, corrected with her own words, or rejected), only for a Vídeo with numbers, and no Autonomia answers for her; the next brainstorm reads the confirmed and corrected ones.
 _Avoid_: motivo, causa, aprendizado (that is a Kit learning)
 
 **Narração**:

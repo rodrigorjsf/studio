@@ -15,7 +15,9 @@ import { readRascunhos } from './rascunho-issue.mjs';
 import {
   APROVACOES_AUTOMATICAS, CADERNO, DECISAO, KIT, MARKER, PALAVRAS, PERFIL, PLANO, PROJETO_DOC, PROJETOS, REVISAO, SCHEMA_VERSION, VIDEO_DOC, VIDEO_KIT, VIDEOS, ZONA_DO_ROSTO,
 } from './layout.mjs';
-import { DISMISSAL_RECORD, HISTORY_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD } from './registro.mjs';
+import {
+  DISMISSAL_RECORD, HISTORY_RECORD, HYPOTHESIS_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD,
+} from './registro.mjs';
 import { dueMarkOf, remindersOf } from './lembretes.mjs';
 import { isIsoDate, isLine, isNonNegativeNumber, nowOf, wholeCount } from './valores.mjs';
 
@@ -82,6 +84,7 @@ const VIDEO_RECORD = [
   ...PUBLICATION_RECORD,
   ...PERFORMANCE_RECORD,
   ...DISMISSAL_RECORD,
+  ...HYPOTHESIS_RECORD,
   ...HISTORY_RECORD,
 ];
 // The numbers of one delivered Vídeo, for the Projeto's metrics: its counters, its Rodadas and

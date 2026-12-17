@@ -17,3 +17,10 @@ export function gravadoComVideo(video, status, projeto = 'Minha Empresa') {
   assert.equal(run('registrar-video', dir, projeto, video, json({ status })).out.recorded, true);
   return dir;
 }
+
+export function publishedVideo(dir, video, numbers = {}, projeto = 'Minutos Finais') {
+  assert.equal(run('novo-video', dir, projeto, video).out.created, true);
+  assert.equal(run('registrar-video', dir, projeto, video, json({ status: 'Entregue' })).out.recorded, true);
+  assert.equal(run('publicar', dir, projeto, video, json({ url: URL_DO_VIDEO, publicadoEm: '2026-12-01' })).out.published, true);
+  if (Object.keys(numbers).length > 0) assert.equal(run('registrar-desempenho', dir, projeto, video, json(numbers)).out.recorded, true);
+}

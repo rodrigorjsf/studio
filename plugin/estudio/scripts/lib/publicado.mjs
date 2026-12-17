@@ -3,6 +3,7 @@ import path from 'node:path';
 import { comparisonsOf, measurementOf } from './comparacao.mjs';
 import { nfc, subfolders } from './estado.mjs';
 import { evidenceOf, validationOf } from './evidencia.mjs';
+import { hypothesisOf } from './hipotese.mjs';
 import { PROJETOS, VIDEOS, VIDEO_DOC } from './layout.mjs';
 import {
   dismissedMarksOf, isMarkName, MARK_RULE, marksIn, PERFORMANCE_RECORD,
@@ -127,6 +128,7 @@ export function historico(folder, projetoNome) {
       publicadoEm: record.publicadoEm ?? null,
       url: record.url ?? null,
       desempenho: performanceOf(record),
+      hipotese: hypothesisOf(record),
       path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}`,
     });
   }

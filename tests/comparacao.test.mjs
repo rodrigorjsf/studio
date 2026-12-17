@@ -2,7 +2,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { VIDEOS_MEDIDOS_PARA_PESAR } from '../plugin/estudio/scripts/lib/limites.mjs';
+import { VIDEOS_MEDIDOS_PARA_PESAR, VIDEOS_MEDIDOS_PARA_PROPOR_AO_KIT } from '../plugin/estudio/scripts/lib/limites.mjs';
 import {
   canalAprovado, cleanup, pluginRoot, projetoDir, run,
 } from './support/narrado.mjs';
@@ -193,6 +193,7 @@ test('every Vídeo of the history carries its comparison, an Estúdio with no nu
   assert.ok(videos.every((entry) => entry.comparacao.comparavel === false));
   assert.deepEqual(medicao, {
     minimoParaPesar: VIDEOS_MEDIDOS_PARA_PESAR,
+    minimoParaPropor: VIDEOS_MEDIDOS_PARA_PROPOR_AO_KIT,
     longo: { medidos: 0, podemPesar: false },
     curto: { medidos: 0, podemPesar: false },
   });
@@ -228,6 +229,7 @@ test('the count is per format: Shorts never count for the long Vídeos, nor the 
   });
   assert.deepEqual(historyOf(dir).medicao, {
     minimoParaPesar: VIDEOS_MEDIDOS_PARA_PESAR,
+    minimoParaPropor: VIDEOS_MEDIDOS_PARA_PROPOR_AO_KIT,
     longo: { medidos: 4, podemPesar: false },
     curto: { medidos: 2, podemPesar: false },
   });

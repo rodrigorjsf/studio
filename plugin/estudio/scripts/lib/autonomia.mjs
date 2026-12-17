@@ -33,7 +33,7 @@ import { findVideo, readVideoRecord, registrarVideo } from './video.mjs';
 
 const RESULTADO_PRIMEIRO = ['tema', 'roteiro', 'narracao', ...ETAPAS, 'custo', 'escalada', 'decisao'];
 const AUTOMATIC = { baixa: [], média: [], alta: RESULTADO_PRIMEIRO };
-const NEVER_AUTOMATIC = ['creditos', 'higgsedit', 'precorte', 'kit', 'revisao', 'aprendizados'];
+const NEVER_AUTOMATIC = ['creditos', 'higgsedit', 'precorte', 'kit', 'revisao', 'aprendizados', 'hipotese'];
 const GATES = new Set([...Object.values(AUTOMATIC).flat(), ...NEVER_AUTOMATIC]);
 // The Gates whose record must say what the Diretor chose: no command of their own carries it.
 const NEEDS_DECISAO = new Set(['tema', 'custo', 'escalada', 'decisao']);

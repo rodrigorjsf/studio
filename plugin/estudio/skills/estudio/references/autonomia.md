@@ -30,7 +30,7 @@ Never ask her these with a typed approval sentence. A refusal hands the stop bac
 
 ## What stays hers at any Autonomia
 
-Higgsfield credits and Higgsedit (her account), the Pré-corte (it changes her recording), the Kit de marca and its learnings (her identity), the issue drafts, a cost over the Kit's ceilings, and her review of the edit. `aprovar-automatico` refuses these with `never-automatic`.
+Higgsfield credits and Higgsedit (her account), the Pré-corte (it changes her recording), the Kit de marca and its learnings (her identity), the issue drafts, her answer to a Hipótese de desempenho (the gate `hipotese`), a cost over the Kit's ceilings, and her review of the edit. `aprovar-automatico` refuses these with `never-automatic`. Her answer to a hypothesis is never a `decisao`: it is recorded by `registrar-hipotese` only with what she said ([edicao](../../edicao/SKILL.md) step 8).
 
 A topic outside the channel's niche (`nicho` `fora`) is hers too, but it has a refusal of its own: `aprovar-automatico` with the gate `tema` answers `outside-niche` whether or not the request carries `nichoConfirmado`, because a confirmation you give is not hers, and the Vídeo stays in `Ideia`. Ask her, in the shortlist's own question, and only when she says yes run `escolher-tema` with `"nichoConfirmado": true` ([novo-video](../../novo-video/SKILL.md#ideia-the-outliers-and-the-topic)). Her yes to a topic the channel already covered (`mesmoAssim`) is a different question: it never confirms the niche, and the reverse.
 

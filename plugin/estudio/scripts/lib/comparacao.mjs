@@ -1,20 +1,20 @@
-import { VIDEOS_MEDIDOS_PARA_PESAR } from './limites.mjs';
+import { VIDEOS_MEDIDOS_PARA_PESAR, VIDEOS_MEDIDOS_PARA_PROPOR_AO_KIT } from './limites.mjs';
 import { MARKS } from './registro.mjs';
 import { medianOf, wholeCount } from './valores.mjs';
 
 const RATIO_DECIMALS = 100;
 
 const formatOf = (entry) => (entry.videoLongo === null ? 'longo' : 'curto');
-const viewsOf = (entry, mark) => (wholeCount(entry.desempenho[mark.views]) ? entry.desempenho[mark.views] : null);
-const measureOf = (entry) => MARKS.findLast((mark) => viewsOf(entry, mark) !== null);
+const viewsOf = (performance, mark) => (wholeCount(performance[mark.views]) ? performance[mark.views] : null);
+export const measureOf = (performance) => MARKS.findLast((mark) => viewsOf(performance, mark) !== null);
 
 function comparisonOf(entry, entries) {
   const formato = formatOf(entry);
-  const mark = measureOf(entry);
+  const mark = measureOf(entry.desempenho);
   if (!mark) return { comparavel: false, motivo: 'not-measured', medida: null, formato };
   const others = entries
     .filter((other) => other !== entry && formatOf(other) === formato)
-    .map((other) => viewsOf(other, mark))
+    .map((other) => viewsOf(other.desempenho, mark))
     .filter((views) => views !== null);
   if (others.length === 0) return { comparavel: false, motivo: 'no-other-measured-video', medida: mark.name, formato };
   const mediana = medianOf(others);
@@ -24,19 +24,20 @@ function comparisonOf(entry, entries) {
     formato,
     mediana,
     baseadoEm: others.length,
-    razao: mediana === 0 ? null : Math.round((viewsOf(entry, mark) / mediana) * RATIO_DECIMALS) / RATIO_DECIMALS,
+    razao: mediana === 0 ? null : Math.round((viewsOf(entry.desempenho, mark) / mediana) * RATIO_DECIMALS) / RATIO_DECIMALS,
   };
 }
 
 export const comparisonsOf = (entries) => entries.map((entry) => comparisonOf(entry, entries));
 
 function weightOf(entries, formato) {
-  const medidos = entries.filter((entry) => formatOf(entry) === formato && measureOf(entry)).length;
+  const medidos = entries.filter((entry) => formatOf(entry) === formato && measureOf(entry.desempenho)).length;
   return { medidos, podemPesar: medidos >= VIDEOS_MEDIDOS_PARA_PESAR };
 }
 
 export const measurementOf = (entries) => ({
   minimoParaPesar: VIDEOS_MEDIDOS_PARA_PESAR,
+  minimoParaPropor: VIDEOS_MEDIDOS_PARA_PROPOR_AO_KIT,
   longo: weightOf(entries, 'longo'),
   curto: weightOf(entries, 'curto'),
 });
