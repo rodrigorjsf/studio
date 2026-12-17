@@ -142,6 +142,10 @@ _Avoid_: score, aprovação do tema (that is the Gate)
 The one line, once per session, that a published Narrado Vídeo is due for its views at 7 or 28 days (from 28 days on only the 28-day mark), with a long Vídeo and its Shorts asked for together. She pastes the numbers, leaves it for later or dismisses the mark; dismissing one mark never dismisses the other. It never counts as a Vídeo waiting for her and never changes the next step.
 _Avoid_: alerta, notificação, tarefa
 
+**Comparação com o canal**:
+A measured Vídeo's views set against the median of the channel's other Vídeos of the same format and measure (28 days, else 7): the median, how many Vídeos it rests on and the ratio. Long Vídeos and Shorts, and 7-day and 28-day views, are never mixed, and with no other measured Vídeo there is no comparison. Retention and CTR are shown beside it, with no combined score. From 5 measured Vídeos of a format the numbers may weigh in the recommended topic; below that they are hypotheses only.
+_Avoid_: nota, score, ranking
+
 **Hipótese de desempenho**:
 The likely reason a published Vídeo did better or worse than its channel's median, proposed by the Diretor and confirmed or corrected by the Criadora. It stays a hypothesis: the numbers never prove the cause.
 _Avoid_: motivo, causa, aprendizado (that is a Kit learning)

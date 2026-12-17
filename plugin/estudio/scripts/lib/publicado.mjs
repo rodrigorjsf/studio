@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { comparisonsOf, measurementOf } from './comparacao.mjs';
 import { nfc, subfolders } from './estado.mjs';
 import { evidenceOf, validationOf } from './evidencia.mjs';
 import { PROJETOS, VIDEOS, VIDEO_DOC } from './layout.mjs';
@@ -129,8 +130,10 @@ export function historico(folder, projetoNome) {
       path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}`,
     });
   }
-  const videos = entries
-    .sort((a, b) => startedAt(a) - startedAt(b) || a.video.localeCompare(b.video, 'pt-BR'))
-    .map(({ iniciadoEm, ...entry }) => entry);
-  return { read: true, projeto: projeto.id, tipo: projeto.tipo, videos };
+  const ordered = entries.sort((a, b) => startedAt(a) - startedAt(b) || a.video.localeCompare(b.video, 'pt-BR'));
+  const comparisons = comparisonsOf(ordered);
+  const videos = ordered.map(({ iniciadoEm, ...entry }, index) => ({ ...entry, comparacao: comparisons[index] }));
+  return {
+    read: true, projeto: projeto.id, tipo: projeto.tipo, videos, medicao: measurementOf(ordered),
+  };
 }
