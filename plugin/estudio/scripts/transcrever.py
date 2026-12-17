@@ -55,6 +55,7 @@ LEAST_BATCH = 2
 MOST_BATCH = 16
 VAD_PAUSE_MS = 500
 SENTENCE_ENDINGS = (".", "!", "?")
+SAMPLING_SEED = 58
 
 
 def mmss(t: float) -> str:
@@ -141,6 +142,8 @@ def decoding_modes(device: str, sequential: bool) -> list[int | None]:
 
 
 def decode_each(model, videos: list[Path], language: str, prompt: str | None, batch: int | None):
+    import ctranslate2
+
     options = {"language": language, "word_timestamps": True, "vad_filter": True, "initial_prompt": prompt}
     decoder = model
     if batch:
@@ -150,6 +153,7 @@ def decode_each(model, videos: list[Path], language: str, prompt: str | None, ba
         options = {**options, "batch_size": batch, "vad_parameters": {"min_silence_duration_ms": VAD_PAUSE_MS}}
     heard = []
     for video in videos:
+        ctranslate2.set_random_seed(SAMPLING_SEED)
         segments, info = decoder.transcribe(str(video), **options)
         heard.append((list(segments), info))
     return heard

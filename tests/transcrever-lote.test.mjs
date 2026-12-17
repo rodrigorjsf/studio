@@ -18,9 +18,11 @@ before(() => {
 });
 after(() => root && fs.rmSync(root, { recursive: true, force: true }));
 
-function hear(name, { card = true, freeVramMb = 'none', processors = 12, batchedFailure = false, extra = [], env = {} } = {}) {
+function hear(name, {
+  card = true, freeVramMb = 'none', processors = 12, batchedFailure = false, samplingFallback = false, extra = [], env = {},
+} = {}) {
   const engine = speechEngineStandIn(root, `motor ${name}`, {
-    card, processors, freeVramMb, batchedFailure,
+    card, processors, freeVramMb, batchedFailure, samplingFallback,
   });
   const { models, clip, out } = preparedSpeechModel(root, `modelo ${name}`);
   const run = spawnSync(anyPython, [transcrever, clip, out, '--modelos', models, ...extra], { encoding: 'utf8', env: { ...engine.env, ...env } });
@@ -43,6 +45,12 @@ for (const [freeVramMb, batch] of [[3400, 3], [5000, 13], [7000, 16]]) {
     assert.equal(engine.decodes()[0].batch_size, batch);
   });
 }
+
+test('a window the speech model hears by sampling is heard the same way every time, so the same audio always gives the same words', needsPython, () => {
+  const heardWords = (name) => fs.readFileSync(path.join(hear(name, { card: false, samplingFallback: true }).out, 'palavras.json'), 'utf8');
+
+  assert.equal(heardWords('que amostra 1'), heardWords('que amostra 2'));
+});
 
 test('on a card with too little free memory to batch, the speech model decodes one window at a time on the card', needsPython, () => {
   const { engine, summary } = hear('com pouca memória', { freeVramMb: 3000 });

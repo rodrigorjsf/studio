@@ -9,12 +9,21 @@ const TWO_SENTENCES = [
 ];
 
 export function speechEngineStandIn(root, name, {
-  card, processors, freeVramMb = 'none', batchedFailure = false,
+  card, processors, freeVramMb = 'none', batchedFailure = false, samplingFallback = false,
 }) {
   const dir = path.join(root, name);
   const log = path.join(dir, 'construcoes.jsonl');
   const decodes = path.join(dir, 'decodificacoes.jsonl');
   fs.mkdirSync(path.join(dir, 'faster_whisper'), { recursive: true });
+  fs.mkdirSync(path.join(dir, 'ctranslate2'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'ctranslate2', '__init__.py'), [
+    'import os',
+    'import random',
+    'sampler = random.Random(os.urandom(16))',
+    'def set_random_seed(seed):',
+    '    sampler.seed(seed)',
+    '',
+  ].join('\n'));
   fs.writeFileSync(path.join(dir, 'sitecustomize.py'), ['import os', `os.cpu_count = lambda: ${processors}`, ''].join('\n'));
   fs.writeFileSync(path.join(dir, 'faster_whisper', '__init__.py'), [
     'import json',
@@ -22,6 +31,8 @@ export function speechEngineStandIn(root, name, {
     `DECODES = ${JSON.stringify(decodes)}`,
     `CARD = ${card ? 'True' : 'False'}`,
     `BATCHED_FAILS = ${batchedFailure ? 'True' : 'False'}`,
+    `SAMPLING_FALLBACK = ${samplingFallback ? 'True' : 'False'}`,
+    'import ctranslate2',
     'class Word:',
     '    def __init__(self, word, start, end):',
     '        self.word, self.start, self.end = word, start, end',
@@ -45,6 +56,10 @@ export function speechEngineStandIn(root, name, {
     '            raise RuntimeError("no NVIDIA card here")',
     '    def transcribe(self, video, **options):',
     '        record(DECODES, {"mode": "sequential"})',
+    '        if SAMPLING_FALLBACK:',
+    '            sampled = Segment()',
+    '            sampled.words = [*Segment.words, Word(f" amostra{ctranslate2.sampler.randrange(10**9)}", 1.1, 1.5)]',
+    '            return iter([sampled]), Info()',
     '        return iter([Segment()]), Info()',
     'class BatchedInferencePipeline:',
     '    def __init__(self, model):',

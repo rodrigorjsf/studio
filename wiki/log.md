@@ -561,3 +561,7 @@ Updated overview.md; evidence: .claude/skills/verify-estudio/SKILL.md, .claude/s
 
 ## [2026-12-16] update | `ingerir`'s `master-not-found` refusal carries a `message` naming the Master path, the Assistente de edição's persona lists the five refusals that come before any step with what to report, and the scheduler, not `ingerir`, keeps the face detector apart from the speech model on the processor (spec #120, review round 1)
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/ingerir.mjs, plugin/estudio/scripts/lib/scheduler.mjs, plugin/estudio/agents/assistente-de-edicao.md, tests/ingerir.test.mjs, tests/scheduler.test.mjs
+
+## [2026-12-16] update | `transcrever.py` seeds faster-whisper's sampling before each file, so a window that falls back from greedy decoding to sampling is heard the same way every time and the same narration always gets the same `alinhar-narracao` verdict; before, the processor alignment of spike #58's Thalita reading answered `speech-differs` at random, and one of four decodes of the same assembled narration ended with different words (spec #120, review round 2)
+
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/transcrever.py, tests/transcrever-lote.test.mjs, tests/support/speech-engine.mjs
