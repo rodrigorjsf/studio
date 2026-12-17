@@ -63,12 +63,13 @@ export function videoComDossie({ roteiro = ROTEIRO, dossie = DOSSIE, dir = canal
 
 export const documento = (dir) => fs.readFileSync(path.join(folderOf(dir), 'video.md'), 'utf8');
 
-export function comAutonomia(autonomia, options) {
-  const dir = videoComDossie(options);
+export function comAutonomiaDe(dir, autonomia) {
   const perfil = path.join(dir, 'perfil.md');
   fs.writeFileSync(perfil, fs.readFileSync(perfil, 'utf8').replace(/^autonomia: .*$/m, `autonomia: ${autonomia}`));
   return dir;
 }
+
+export const comAutonomia = (autonomia, options) => comAutonomiaDe(videoComDossie(options), autonomia);
 
 export const VERIFICADOR = 'verificador-de-fatos';
 export const CRITICO_DE_ROTEIRO = 'critico-de-roteiro';
@@ -80,19 +81,19 @@ export const turno = (veredito, motivos = [], extra = {}) => JSON.stringify({
 
 export const turnoDoCritico = (veredito, motivos = [], extra = {}) => turno(veredito, motivos, { critico: CRITICO_DE_ROTEIRO, ...extra });
 
-export const registrarVeredito = (dir, text) => run('registrar-veredito', dir, PROJETO, VIDEO, text).out;
+export const registrarVeredito = (dir, text, video = VIDEO) => run('registrar-veredito', dir, PROJETO, video, text).out;
 
-function aprova(dir, text) {
-  const out = registrarVeredito(dir, text);
+function aprova(dir, text, video) {
+  const out = registrarVeredito(dir, text, video);
   assert.equal(out.recorded, true, JSON.stringify(out));
   return dir;
 }
 
-export const verificadorAprova = (dir) => aprova(dir, turno('aprovado'));
+export const verificadorAprova = (dir, video = VIDEO) => aprova(dir, turno('aprovado'), video);
 
-export const criticoDeRoteiroAprova = (dir) => aprova(dir, turnoDoCritico('aprovado'));
+export const criticoDeRoteiroAprova = (dir, video = VIDEO) => aprova(dir, turnoDoCritico('aprovado'), video);
 
-export const criticosAprovam = (dir) => criticoDeRoteiroAprova(verificadorAprova(dir));
+export const criticosAprovam = (dir, video = VIDEO) => criticoDeRoteiroAprova(verificadorAprova(dir, video), video);
 
 export const MOTIVOS_DO_FATO = ['fonte-nao-sustenta: "Plínio, o Jovem, viu a nuvem subir sobre o Vesúvio." a fonte não diz isso'];
 export const SEM_GANCHO = 'sem-gancho: "A manhã de 24 de outubro de 79 começou como qualquer outra." nada na abertura diz por que ficar';
@@ -102,9 +103,9 @@ export const CODIGOS = ['sem-gancho', 'sem-promessa', 'promessa-nao-paga'];
 
 const motivosDe = (veredito, motivos) => (veredito === 'aprovado' ? [] : motivos);
 
-export const verificador = (dir, veredito, motivos = MOTIVOS_DO_FATO) => registrarVeredito(dir, turno(veredito, motivosDe(veredito, motivos)));
+export const verificador = (dir, veredito, motivos = MOTIVOS_DO_FATO, video = VIDEO) => registrarVeredito(dir, turno(veredito, motivosDe(veredito, motivos)), video);
 
-export const critico = (dir, veredito, motivos = [SEM_GANCHO]) => registrarVeredito(dir, turnoDoCritico(veredito, motivosDe(veredito, motivos)));
+export const critico = (dir, veredito, motivos = [SEM_GANCHO], video = VIDEO) => registrarVeredito(dir, turnoDoCritico(veredito, motivosDe(veredito, motivos)), video);
 
 export const refused = (extra) => ({ approved: false, projeto: PROJETO, video: VIDEO, ...extra });
 

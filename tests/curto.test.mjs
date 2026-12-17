@@ -3,25 +3,21 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  addVideo, cleanup, gravadoAprovado, run, runWithEnv,
+  addVideo, cleanup, gravadoAprovado, run,
 } from './support/narrado.mjs';
 import {
   PROJETO, VIDEO, planoNarrado, recordAsset, writePlano,
 } from './support/construcao.mjs';
 import {
-  LONG_SECONDS, SAMPLE_RATE, SHORT, folderOf, longVideo, novoCurto, readJsonFile, stretchOf, wavSamples, wordRef,
+  FROM, HOOK, HOOK_WORDS, LONG_CLAIM, LONG_SECONDS, OWN_SCRIPT, OWN_WORDS, RESTATED, SAMPLE_RATE, SHORT, TO, curtoJulgado, folderOf, longVideo, longWithDossie, montar, narrateHook,
+  narrateOwnScript, novoCurto, ownScript, readJsonFile, stretchOf, wavSamples, wordRef, withHook,
 } from './support/curto.mjs';
 import { heardWords, hasShell, speechStandIn } from './support/narracao.mjs';
-import { wavBytes } from './support/fake-voices.mjs';
 import { toneSamples } from './support/narracao.mjs';
 import { WORD_SECONDS, wordsOf } from './support/construcao.mjs';
 
 after(cleanup);
 
-const FROM = 20;
-const TO = 130;
-const HOOK = 'Uma cidade sumiu em horas.';
-const HOOK_WORDS = ['Uma', 'cidade', 'sumiu', 'em', 'horas'];
 
 const refusalOf = (dir, request, name = SHORT) => {
   const out = novoCurto(dir, name, request);
@@ -213,10 +209,6 @@ test('the Short brings the assets the long Vídeo shows over its stretch, and th
   assert.deepEqual([credits.generated, credits.entradas], [true, 2]);
 });
 
-const withHook = (palavras, hook = HOOK) => stretchOf(palavras, FROM, TO, { gancho: hook });
-const narrateHook = (dir, seconds = 3) => fs.writeFileSync(path.join(folderOf(dir, SHORT), 'narracao', 'gancho.wav'), wavBytes(toneSamples(seconds, 300, SAMPLE_RATE), SAMPLE_RATE));
-const montar = (dir, hearing, python, modelos) => runWithEnv(hearing, 'montar-curto', dir, PROJETO, SHORT, python, modelos).out;
-
 test('a stretch that does not stand alone gets one narrated hook line before it, timed word by word', { skip: !hasShell && 'needs /bin/sh' }, () => {
   const speech = speechStandIn();
   try {
@@ -297,36 +289,6 @@ test('montar-curto leaves a long Vídeo and a Short with no hook line alone', ()
   assert.deepEqual([locked.assembled, locked.reason], [false, 'narracao-locked']);
 });
 
-const OWN_SCRIPT = 'Em 79, Pompeia sumiu em horas. Ninguém teve tempo de fugir.';
-const OWN_WORDS = ['Em', 'setenta', 'e', 'nove', 'Pompeia', 'sumiu', 'em', 'horas', 'Ninguém', 'teve', 'tempo', 'de', 'fugir'];
-const LONG_CLAIM = {
-  id: 'a1', frase: 'Em 79 a cidade de Pompeia sumiu sob as cinzas em poucas horas.', fontes: [{ url: 'https://example.org/plinio', tipo: 'primaria' }],
-};
-const RESTATED = { id: 'c1', frase: 'Em 79, Pompeia sumiu em horas.', de: ['a1'] };
-const ownScript = (extra = {}) => ({
-  roteiro: OWN_SCRIPT, cenas: [2], afirmacoes: [RESTATED], ...extra,
-});
-
-function longWithDossie() {
-  const long = longVideo();
-  const files = { 'ativos/a.png': 'a', 'ativos/b.png': 'b' };
-  for (const [name, content] of Object.entries(files)) {
-    fs.mkdirSync(path.dirname(path.join(long.video, name)), { recursive: true });
-    fs.writeFileSync(path.join(long.video, name), content);
-  }
-  const shot = (inicio, fim, ativo) => ({
-    tipo: 'arquivo', inicio, fim, visual: 'cena', ativo,
-  });
-  writePlano(long.video, { cenas: [shot(0, 60, 'ativos/a.png'), shot(60, 120, 'ativos/b.png')] });
-  fs.writeFileSync(path.join(long.video, 'dossie.json'), JSON.stringify({ schemaVersion: 1, afirmacoes: [LONG_CLAIM] }));
-  return long;
-}
-
-const narrateOwnScript = (dir, seconds) => fs.writeFileSync(
-  path.join(folderOf(dir, SHORT), 'narracao', 'roteiro-curto.wav'),
-  wavBytes(toneSamples(seconds, 300, SAMPLE_RATE), SAMPLE_RATE),
-);
-
 test('a Short with a script of its own is narrated whole, shows the long Plano\'s scenes it names and has its own Dossiê', { skip: !hasShell && 'needs /bin/sh' }, () => {
   const speech = speechStandIn();
   try {
@@ -348,6 +310,7 @@ test('a Short with a script of its own is narrated whole, shows the long Plano\'
     assert.deepEqual(checked.frasesSemAfirmacao, []);
     assert.equal(checked.problemas.some(({ codigo }) => codigo === 'claim-not-in-script'), false);
 
+    curtoJulgado(dir);
     const early = montar(dir, speech.hearing(heardWords(OWN_WORDS)), speech.python, speech.modelos);
     assert.deepEqual([early.assembled, early.reason, early.texto], [false, 'roteiro-not-narrated', OWN_SCRIPT]);
 
@@ -373,6 +336,7 @@ test('a Short\'s own narration lasts 20 to 60 seconds', { skip: !hasShell && 'ne
   try {
     const { dir } = longWithDossie();
     novoCurto(dir, SHORT, ownScript());
+    curtoJulgado(dir);
     for (const [seconds, reason] of [[15, 'short-length'], [61, 'short-length']]) {
       narrateOwnScript(dir, seconds);
       const out = montar(dir, speech.hearing(heardWords(OWN_WORDS)), speech.python, speech.modelos);

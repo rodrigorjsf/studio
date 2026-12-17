@@ -27,8 +27,9 @@ import { aprovarNarracao } from './narracao.mjs';
 import { aprovarPlano, ETAPAS } from './plano.mjs';
 import { internalTurns, locate } from './revisao.mjs';
 import { escolherTema } from './tema.mjs';
-import { parseJsonObject } from './valores.mjs';
-import { findVideo, registrarVideo } from './video.mjs';
+import { isLine, parseJsonObject } from './valores.mjs';
+import { openPointReasons } from './veredito.mjs';
+import { findVideo, readVideoRecord, registrarVideo } from './video.mjs';
 
 const RESULTADO_PRIMEIRO = ['tema', 'roteiro', 'narracao', ...ETAPAS, 'custo', 'escalada', 'decisao'];
 const AUTOMATIC = { baixa: [], média: [], alta: RESULTADO_PRIMEIRO };
@@ -81,6 +82,11 @@ function escalada(folder, projetoNome, videoNome, aprovacoes) {
   return { approved: true, projeto, video, versao: latest };
 }
 
+function openPointOfShort(found) {
+  const { record } = readVideoRecord(found);
+  return isLine(record?.videoLongo) ? openPointReasons(found.dir) : [];
+}
+
 function approve(gate, folder, projetoNome, videoNome, input, aprovacoes) {
   if (ETAPAS.includes(gate)) return aprovarPlano(folder, projetoNome, videoNome, gate);
   switch (gate) {
@@ -94,8 +100,12 @@ function approve(gate, folder, projetoNome, videoNome, input, aprovacoes) {
     case 'custo': return custo(folder, projetoNome, videoNome, input);
     case 'escalada': return escalada(folder, projetoNome, videoNome, aprovacoes);
     default: {
-      const { projeto, video, refusal } = findVideo(folder, projetoNome, videoNome);
-      return refusal ? { approved: false, ...refusal } : { approved: true, projeto, video };
+      const found = findVideo(folder, projetoNome, videoNome);
+      if (found.refusal) return { approved: false, ...found.refusal };
+      const pontoEmAberto = openPointOfShort(found);
+      return {
+        approved: true, projeto: found.projeto, video: found.video, ...(pontoEmAberto.length > 0 && { pontoEmAberto }),
+      };
     }
   }
 }
