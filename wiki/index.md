@@ -28,7 +28,7 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 
 ## Entities
 
-- [Studio personas](entities/studio-personas.md) — ~15 studio roles in four families and the compressed solo-creator chain; the README section "Quem trabalha em cada etapa" holds the actors and Gates tables, the Crítico de roteiro the fifth Crítico, also judging a Short's own script, the Crítico do espectador the sixth, judging a long Vídeo's Plano and the first-minute preview and each Short's script or stretch as a viewer through Antigravity and advising on the finished render, and the Estrategista de embalagem, an Autor that writes each topic's Aposta and the one that replaces a promise the research kills (updated 2026-12-18)
+- [Studio personas](entities/studio-personas.md) — ~15 studio roles in four families and the compressed solo-creator chain; the README section "Quem trabalha em cada etapa" holds the actors and Gates tables, the Crítico de roteiro the fifth Crítico, also judging a Short's own script, the Crítico do espectador the sixth, judging a long Vídeo's Plano and the first-minute preview and each Short's script or stretch as a viewer through Antigravity and advising on the finished render, and the Estrategista de embalagem, an Autor that writes each topic's Aposta, the one that replaces a promise the research kills and, while a long Vídeo is built, its titles, description summary, keywords and thumbnail phrases and scenes, read again at the Entrega (updated 2026-12-18)
 
 ## Concepts
 

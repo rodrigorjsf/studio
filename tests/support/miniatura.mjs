@@ -68,12 +68,12 @@ export function giveKitStyle(dir, layouts) {
   writeKit(dir, PROJETO, kit);
 }
 
-export function recordThumbnails(video, layoutByNumber) {
+export function recordThumbnails(video, layoutByNumber, phraseByNumber = {}) {
   const miniaturas = Object.entries(layoutByNumber).map(([numero, layout]) => {
     const arquivo = `entrega/miniatura-${numero}.jpg`;
     const hash = createHash('sha256').update(fs.readFileSync(path.join(video, ...arquivo.split('/')))).digest('hex');
     return {
-      numero: Number(numero), layout, frase: 'Plínio viu tudo', arquivo, hash,
+      numero: Number(numero), layout, frase: phraseByNumber[numero] ?? 'Plínio viu tudo', arquivo, hash,
     };
   });
   fs.writeFileSync(path.join(video, 'miniaturas.json'), JSON.stringify({ miniaturas }));
