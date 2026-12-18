@@ -2,15 +2,14 @@ import {
   APOSTAS_NA_LISTA_MAX, FRASE_MAX_PALAVRAS, FRASE_MIN_PALAVRAS, TITULO_MAX_CARACTERES, TITULOS_POR_APOSTA_MAX, TITULOS_POR_APOSTA_MIN,
 } from './limites.mjs';
 import {
-  isLine, isObject, normalizedWords, parseJson,
+  characterCount, isLine, isObject, normalizedLine, parseJson,
 } from './valores.mjs';
 
 const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 const SHORTLIST_ENTRY_KEYS = ['tema', 'foco', 'aposta', 'motivo'];
 
-const charactersOf = (title) => [...title.trim().normalize('NFC')].length;
 const wordsOf = (phrase) => phrase.trim().split(/\s+/).filter((token) => LETTER_OR_DIGIT.test(token));
-const sameText = (first, second) => normalizedWords(first).join(' ') === normalizedWords(second).join(' ');
+const sameText = (first, second) => normalizedLine(first) === normalizedLine(second);
 
 const TITLES_RULE = `must be a list of ${TITULOS_POR_APOSTA_MIN} to ${TITULOS_POR_APOSTA_MAX} different titles, each one line of at most ${TITULO_MAX_CARACTERES} characters`;
 const PHRASE_RULE = `must be one line of ${FRASE_MIN_PALAVRAS} to ${FRASE_MAX_PALAVRAS} words, the phrase of the thumbnail`;
@@ -22,8 +21,8 @@ function titlesProblem(titles) {
   }
   const notLine = titles.findIndex((title) => !isLine(title));
   if (notLine >= 0) return `title ${notLine + 1} must be one line of text`;
-  const tooLong = titles.findIndex((title) => charactersOf(title) > TITULO_MAX_CARACTERES);
-  if (tooLong >= 0) return `title ${tooLong + 1} has ${charactersOf(titles[tooLong])} characters and YouTube takes at most ${TITULO_MAX_CARACTERES}`;
+  const tooLong = titles.findIndex((title) => characterCount(title.trim()) > TITULO_MAX_CARACTERES);
+  if (tooLong >= 0) return `title ${tooLong + 1} has ${characterCount(titles[tooLong].trim())} characters and YouTube takes at most ${TITULO_MAX_CARACTERES}`;
   const repeated = titles.findIndex((title, index) => titles.slice(index + 1).some((other) => sameText(title, other)));
   if (repeated >= 0) return `title ${repeated + 1} is equal to another title: each title must be a different idea`;
   return null;
