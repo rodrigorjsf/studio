@@ -8,10 +8,12 @@ import {
 } from './support/fake-review.mjs';
 import { SERVICE_ACCESS, environmentOf } from './support/service-access.mjs';
 import { cleanup, run } from './support/narrado.mjs';
-import { PROJETO, VIDEO } from './support/construcao.mjs';
-import { FROM, OWN_SCRIPT, SHORT, TO, folderOf, promiseOf } from './support/curto.mjs';
+import { PROJETO, VIDEO, writePlano } from './support/construcao.mjs';
 import {
-  TOPIC, curtoDeRoteiro, curtoDeTrecho, motivoDoCurto, registrarDoCurto, turnoDoCurto, withTopic,
+  FROM, OWN_SCRIPT, SHORT, TO, folderOf, longVideo, novoCurto, promiseOf, stretchOf,
+} from './support/curto.mjs';
+import {
+  TOPIC, curtoAprovado, curtoDeRoteiro, curtoDeTrecho, motivoDoCurto, registrarDoCurto, turnoDoCurto, withTopic,
 } from './support/curto-espectador.mjs';
 import { CODIGOS_DO_ESPECTADOR } from './support/espectador.mjs';
 import { personaBodyOf, shipped } from './support/shipped.mjs';
@@ -191,4 +193,22 @@ test('the tool lists the stage curto', async () => {
 
   assert.deepEqual(listed.inputSchema.properties.etapa.enum, ['plano', 'previa', 'curto', 'render']);
   assert.match(listed.description, /stage curto/);
+});
+
+test('a Short cut from the long Narração is judged as soon as its stretch is chosen, while the long Vídeo is still being built and the scenes under it have no file', async () => {
+  const { dir, palavras, video } = longVideo();
+  const scene = (inicio, fim) => ({
+    tipo: 'arquivo', inicio, fim, visual: 'foto', fonte: 'wikimedia-commons', busca: 'foto',
+  });
+  writePlano(video, { schemaVersion: 1, cenas: [scene(0, 60), scene(60, 120)], aprovadoEm: '2026-11-30T12:00:00.000Z' });
+  assert.equal(run('registrar-video', dir, PROJETO, VIDEO, JSON.stringify({ status: 'Construção' })).out.recorded, true);
+  const created = novoCurto(dir, SHORT, stretchOf(palavras, FROM, TO));
+  assert.deepEqual([created.created, created.ativos], [true, []]);
+
+  const { answer } = await judge(standInAgy({ opinion: APPROVED }), { dir });
+  const recorded = curtoAprovado(dir, { custo: answer.custo });
+
+  assert.deepEqual([answer.ok, answer.instrumento, answer.etapa, answer.veredito], [true, 'agy', 'curto', 'aprovado']);
+  assert.deepEqual([recorded.recorded, recorded.etapa, recorded.veredito], [true, 'curto', 'aprovado']);
+  assert.equal(fs.existsSync(path.join(folderOf(dir, SHORT), 'plano.json')), false);
 });
