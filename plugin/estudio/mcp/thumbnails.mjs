@@ -68,7 +68,14 @@ async function drawAll(requests, credentials, environment) {
     } catch (error) {
       if (!(error instanceof Refusal) || images.length === 0) throw error;
       const made = images.map((image) => image.relativePath);
-      throw new Refusal(error.reason, `${error.message} The images already made were kept: ${made.join(', ')}.`, { ...error.details, feitas: made });
+      const kept = images.map(({ relativePath, model }) => `${relativePath} (${model})`);
+      const changed = images.find((image) => image.modelChange);
+      throw new Refusal(error.reason, `${error.message} The images already made were kept: ${kept.join(', ')}.`, {
+        ...error.details,
+        feitas: made,
+        modelos: Object.fromEntries(images.map(({ relativePath, model }) => [relativePath, model])),
+        ...(changed ? { modelChange: changed.modelChange } : {}),
+      });
     }
   }
   return images;
@@ -79,12 +86,19 @@ export async function generateThumbnails(args, environment) {
   const credentials = geminiCredentials(environment);
   requests.forEach((request) => requireGeneratedFolderFree(request.target));
   const images = await drawAll(requests, credentials, environment);
+  const changed = images.find((image) => image.modelChange);
   return {
     ok: true,
     provider: 'gemini',
     aspectRatio: THUMBNAIL_ASPECT_RATIO,
     imageSize: THUMBNAIL_SIZE,
-    images: images.map(({ path, relativePath, mimeType, bytes, cost }) => ({ path, relativePath, mimeType, bytes, cost })),
+    images: images.map(({
+      path, relativePath, mimeType, bytes, model, cost,
+    }) => ({
+      path, relativePath, mimeType, bytes, model, cost,
+    })),
+    // Why a variant moved to Nano Banana 2.1, when one did: the Diretor tells her in one line.
+    ...(changed ? { modelChange: changed.modelChange } : {}),
     cost: totalCost(images),
   };
 }

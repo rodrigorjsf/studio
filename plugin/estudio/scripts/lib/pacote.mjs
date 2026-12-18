@@ -6,6 +6,7 @@ import { nfc } from './estado.mjs';
 import { PACOTE, PROVA } from './layout.mjs';
 import { directoriesIn, foldersNamedIn } from './pastas.mjs';
 import { nowOf, readJson } from './valores.mjs';
+import { pluginVersion } from './versao-do-plugin.mjs';
 
 export const SECOND_OPINION = 'second-opinion';
 
@@ -121,6 +122,7 @@ export function writePacote({
     render: nfc(renderRelative),
     sha256,
     geradoEm: nowOf().toISOString(),
+    versaoDoPlugin: pluginVersion(),
     veredito: verdictOf(checks),
     checks,
     medidas: { duracao: media?.duracao ?? null, largura: media?.largura ?? null, altura: media?.altura ?? null, ...(ran.audio ?? {}) },
@@ -136,8 +138,10 @@ export function withSecondOpinion(record, entry) {
   return { ...record, checks, veredito: verdictOf(checks) };
 }
 
+// The second opinion is a verdict of its own, so it names the plugin version that recorded it,
+// which may be newer than the Prova's.
 export function recordSecondOpinion(loaded, entry) {
-  const next = withSecondOpinion(loaded.pacote, entry);
+  const next = withSecondOpinion(loaded.pacote, { ...entry, versaoDoPlugin: pluginVersion() });
   writeAtomically(loaded.pacoteFile, `${JSON.stringify(next, null, 2)}\n`, 'the second opinion');
   return next;
 }

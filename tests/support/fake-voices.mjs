@@ -11,7 +11,7 @@ export function toneClip() {
   return Int16Array.from({ length: CLIP_FRAMES }, (_, frame) => Math.round(TONE_AMPLITUDE * Math.cos((2 * Math.PI * TONE_HERTZ * frame) / SAMPLE_RATE)));
 }
 
-const pcmBytes = (samples) => Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength);
+export const pcmBytes = (samples) => Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength);
 
 export function wavBytes(samples, sampleRate = SAMPLE_RATE) {
   const header = Buffer.alloc(44);

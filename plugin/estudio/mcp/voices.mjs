@@ -1,5 +1,6 @@
 import { post as callProvider } from './provider-call.mjs';
 import { INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
+import { withLimitWaits } from './limits.mjs';
 import { KOKORO_CHUNK_LIMIT, KOKORO_LABEL, KOKORO_PAUSE_SECONDS, openKokoro } from './kokoro-voice.mjs';
 import { PIPER_LABEL, synthesizePiper } from './piper-voice.mjs';
 import { writeNumbersInWords } from '../scripts/lib/numeros-por-extenso.mjs';
@@ -87,8 +88,12 @@ export const VOICES = {
   },
   gemini: {
     limit: { unit: 'bytes', max: 4000 },
-    async synthesize({ serviceId, baseUrl, key, text, voice, style, timeoutMs }) {
-      const payload = await post({
+    // A minute limit waits and the same request goes again; a day limit or no balance stops the
+    // narration (limits.mjs). The voice and the model never change because of a limit.
+    async synthesize({
+      serviceId, baseUrl, key, text, voice, style, timeoutMs, environment,
+    }) {
+      const payload = await withLimitWaits(() => post({
         serviceId,
         url: `${baseUrl}${INTERACTIONS_PATH}`,
         headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
@@ -102,7 +107,7 @@ export const VOICES = {
           generation_config: { speech_config: [{ voice }] },
         }),
         timeoutMs,
-      });
+      }), environment);
       const answer = jsonOf(payload, SERVICES[serviceId].label);
       const audio = base64Bytes(lastOutputBlock(answer, 'audio')?.data);
       if (!audio) throw noAudio(SERVICES[serviceId].label);

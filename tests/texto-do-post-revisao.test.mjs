@@ -135,6 +135,7 @@ test('an approved turn of the Revisor on the Texto do post is kept on disk and s
   const saved = JSON.parse(fs.readFileSync(revisaoFile(dir), 'utf8'));
   assert.equal(saved.turnos.length, 1);
   assert.equal(saved.turnos[0].veredito, 'aprovado');
+  assert.equal(saved.turnos[0].versaoDoPlugin, JSON.parse(shipped('plugin', 'estudio', '.claude-plugin', 'plugin.json')).version);
   assert.equal(fs.readFileSync(textoFile(dir), 'utf8'), TEXTO);
 });
 

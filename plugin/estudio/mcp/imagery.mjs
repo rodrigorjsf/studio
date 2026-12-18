@@ -1,14 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { GERADOS } from '../scripts/lib/layout.mjs';
+import { GERADOS, MODELO_DE_IMAGEM } from '../scripts/lib/layout.mjs';
+import { nowOf, readJson } from '../scripts/lib/valores.mjs';
 import { API_REVISION, INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
+import { FALLBACK_IMAGE_MODEL, IMAGE_MODEL, IMAGE_MODEL_NAMES } from './image-models.mjs';
+import { LIMITS, limitedRefusal, withLimitWaits } from './limits.mjs';
 import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
 import { imageCost } from './prices.mjs';
 import { post } from './provider-call.mjs';
 import { Refusal } from './refusal.mjs';
 import { SERVICES, credentialsOf, requestTimeoutMs } from './services.mjs';
 
-export const IMAGE_MODEL = 'gemini-nano-banana-3';
+export { FALLBACK_IMAGE_MODEL, IMAGE_MODEL };
 export const ASPECT_RATIOS = ['1:1', '1:4', '1:8', '2:3', '3:2', '3:4', '4:1', '4:3', '4:5', '5:4', '8:1', '9:16', '16:9', '21:9'];
 export const IMAGE_SIZES = ['1K', '2K', '4K'];
 export const SHOWS = ['place', 'object', 'scene', 'crowd', 'invented-figure', 'abstract'];
@@ -102,6 +105,7 @@ export function imageRequestOf(args) {
     mimeType: OUTPUT_MIME_TYPE,
     target,
     fileName,
+    folder,
   };
 }
 
@@ -131,13 +135,74 @@ export function geminiCredentials(environment) {
   return { key, baseUrl };
 }
 
-export async function drawImage(request, { key, baseUrl }, environment) {
+// The model this Vídeo's images are drawn with: Nano Banana 3, or 2.1 once a limit moved the
+// Vídeo to it (`modelo-de-imagem.json` in its folder), so one Vídeo never goes back and forth
+// between models and a new Vídeo starts on 3 again. {model, change}: change is {from, to, reason}.
+function productionModelOf(folder) {
+  const saved = readJson(path.join(folder, MODELO_DE_IMAGEM));
+  if (saved?.modelo !== FALLBACK_IMAGE_MODEL) return { model: IMAGE_MODEL, change: null };
+  return { model: FALLBACK_IMAGE_MODEL, change: { from: IMAGE_MODEL, to: FALLBACK_IMAGE_MODEL, reason: saved.motivo } };
+}
+
+function moveProduction(folder, change, environment) {
+  const record = {
+    schemaVersion: 1, modelo: change.to, de: change.from, motivo: change.reason, desde: nowOf(environment).toISOString(),
+  };
+  writeAtomically(path.join(folder, MODELO_DE_IMAGEM), `${JSON.stringify(record, null, 2)}\n`, 'the record of the image model');
+}
+
+// Why 3's refusal moves the Vídeo to 2.1, or null when it does not: a day limit, or a 429 that
+// could not be classified and did not clear after its one wait. A minute limit, no balance and
+// every other refusal stop as they are.
+// A wait longer than the maximum is a refusal as it stands, never a change of model.
+const FALLBACK_REASONS = { day: 'daily-limit', unclassified: 'unclassified-limit' };
+const fallbackReasonOf = (error) => (error instanceof Refusal && !error.details?.esperaPedidaSegundos ? FALLBACK_REASONS[error.limit?.kind] ?? null : null);
+const kindOfFallbackReason = (reason) => Object.keys(FALLBACK_REASONS).find((kind) => FALLBACK_REASONS[kind] === reason) ?? 'unclassified';
+
+// 2.1 limited too, after 3 moved the Vídeo to it for `why`: the studio stops and names both limits.
+function limitedAfterMove(why, error) {
+  if (!(error instanceof Refusal) || !error.limit) return error;
+  const first = kindOfFallbackReason(why);
+  const message = `${IMAGE_MODEL_NAMES[IMAGE_MODEL]} ${LIMITS[first].doing}, and ${IMAGE_MODEL_NAMES[FALLBACK_IMAGE_MODEL]}, which draws this Vídeo's images since, ${LIMITS[error.limit.kind].doing} too, so the image could not be drawn. ${error.message}`;
+  return limitedRefusal(error.reason, message, {
+    ...error.details,
+    limites: { [IMAGE_MODEL]: LIMITS[first].label, [FALLBACK_IMAGE_MODEL]: LIMITS[error.limit.kind].label },
+  }, error.limit);
+}
+
+// Draws one image, routed through the Gemini limits (limits.mjs): a minute limit waits and
+// tries again; a day limit on 3 draws with 2.1 and keeps 2.1 for the rest of the Vídeo; a 429
+// that cannot be classified waits and tries 3 once more, then 2.1 once; no balance stops at once.
+export async function drawImage(request, credentials, environment) {
+  const production = productionModelOf(request.folder);
+  const draw = (routed) => drawWith(request, credentials, environment, routed);
+  try {
+    return await withLimitWaits(() => draw(production), environment);
+  } catch (error) {
+    if (production.change) throw limitedAfterMove(production.change.reason, error);
+    const reason = fallbackReasonOf(error);
+    if (!reason) throw error;
+    const moved = { model: FALLBACK_IMAGE_MODEL, change: { from: IMAGE_MODEL, to: FALLBACK_IMAGE_MODEL, reason } };
+    let image;
+    try {
+      image = await (reason === 'unclassified-limit' ? draw(moved) : withLimitWaits(() => draw(moved), environment));
+    } catch (second) {
+      throw limitedAfterMove(reason, second);
+    }
+    // The Vídeo moves to 2.1 once 2.1 drew: when both are limited nothing is written, and the
+    // next image tries 3 again, whose limit may have reset.
+    moveProduction(request.folder, moved.change, environment);
+    return image;
+  }
+}
+
+async function drawWith(request, { key, baseUrl }, environment, { model, change }) {
   const payload = await post({
     serviceId: 'gemini',
     url: `${baseUrl}${INTERACTIONS_PATH}`,
     headers: { 'x-goog-api-key': key, 'content-type': 'application/json', 'api-revision': API_REVISION },
     body: JSON.stringify({
-      model: IMAGE_MODEL,
+      model,
       input: [{ type: 'text', text: request.text }, ...request.references],
       response_format: { type: 'image', mime_type: request.mimeType, aspect_ratio: request.aspectRatio, image_size: request.imageSize },
     }),
@@ -152,7 +217,8 @@ export async function drawImage(request, { key, baseUrl }, environment) {
   return {
     ok: true,
     provider: 'gemini',
-    model: IMAGE_MODEL,
+    model,
+    ...(change ? { modelChange: change } : {}),
     path: request.target,
     relativePath: `${GERADOS}/${request.fileName}`,
     mimeType: request.mimeType,
@@ -160,6 +226,6 @@ export async function drawImage(request, { key, baseUrl }, environment) {
     aspectRatio: request.aspectRatio,
     imageSize: request.imageSize,
     references: request.references.length,
-    cost: imageCost({ imageSize: request.imageSize }),
+    cost: imageCost({ imageSize: request.imageSize, model }),
   };
 }

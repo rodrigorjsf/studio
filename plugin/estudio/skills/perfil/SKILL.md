@@ -19,6 +19,8 @@ Run, with the path quoted:
 node "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" estado "."
 ```
 
+When `estado` lists `avisosDeVersao`, tell her each change of the plugin's version in one line before you go on, as the [estudio skill](../estudio/SKILL.md) says: this `estado` marked it told, so no other step will.
+
 - `isEstudio: false` → this folder is not an Estúdio yet. Tell her in one line to type `/estudio:estudio` first, and stop.
 - `perfil.present: false` → run the **Grilling** below.
 - `perfil.present: true` → run the **edit** below.

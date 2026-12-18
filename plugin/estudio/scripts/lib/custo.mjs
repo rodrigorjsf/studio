@@ -22,6 +22,10 @@ const CATEGORIES = ['voz', 'imagem', 'clipe', 'revisao'];
 const GENERATED_CATEGORIES = new Set(['imagem', 'clipe']);
 const SPEND_FIELDS = ['categoria', 'servico', 'usd', 'arquivo', 'descricao'];
 const SPEND_REQUIRED = ['categoria', 'servico', 'usd'];
+// A clearance whose paid call was refused is voided (`anular-custo`); these categories leave a
+// file when the call succeeds, so their file on disk means the call was made and charged.
+const OUTPUT_CATEGORIES = new Set(['imagem', 'clipe', 'voz']);
+const VOID_FIELDS = ['arquivo', 'motivo'];
 
 const roundUsd = (amount) => Math.round(amount * MICRODOLLARS) / MICRODOLLARS;
 const amountOr0 = (value) => (isNonNegativeNumber(value) ? value : 0);
@@ -52,11 +56,14 @@ function readLedger(dir) {
 
 const writeLedger = (dir, ledger) => fs.writeFileSync(path.join(dir, CUSTO_REGISTRO), `${JSON.stringify(ledger, null, 2)}\n`);
 
-const spentIn = (ledger, month, category) => sum(ledger.gastos
+// A voided entry stays in the ledger, with when and why, and counts for nothing.
+const standing = (ledger) => ledger.gastos.filter((entry) => !entry.anuladoEm);
+
+const spentIn = (ledger, month, category) => sum(standing(ledger)
   .filter((entry) => typeof entry.registradoEm === 'string' && entry.registradoEm.startsWith(month) && (category === undefined || entry.categoria === category))
   .map((entry) => amountOr0(entry.usd)));
 
-const spentOn = (ledger, category) => sum(ledger.gastos.filter((entry) => entry.categoria === category).map((entry) => amountOr0(entry.usd)));
+const spentOn = (ledger, category) => sum(standing(ledger).filter((entry) => entry.categoria === category).map((entry) => amountOr0(entry.usd)));
 
 const videoCostRecords = (videosDir) => videoRecordsIn(videosDir)
   .map(({ name, record }) => ({ name, record, ledger: readLedger(path.join(videosDir, name)).ledger ?? { gastos: [] } }));
@@ -226,7 +233,7 @@ export function gastarCusto(folder, projetoNome, videoNome, inputText) {
   const { ledger, problem: unreadable } = readLedger(dir);
   if (unreadable) return refuse('invalid-ledger', { message: unreadable });
   const arquivo = typeof input.arquivo === 'string' ? nfc(input.arquivo) : undefined;
-  if (GENERATED_CATEGORIES.has(categoria) && ledger.gastos.some((entry) => entry.arquivo === arquivo)) return refuse('duplicate-file', { arquivo });
+  if (GENERATED_CATEGORIES.has(categoria) && standing(ledger).some((entry) => entry.arquivo === arquivo)) return refuse('duplicate-file', { arquivo });
 
   const now = nowOf();
   const month = monthOf(now);
@@ -262,6 +269,40 @@ export function gastarCusto(folder, projetoNome, videoNome, inputText) {
     }),
     gastoNoMes: newMonthSpent,
     orcamento,
+  };
+}
+
+// `anular-custo`: voids the latest standing clearance of `arquivo` when the paid call it cleared
+// was refused and nothing was charged, so a failed attempt never counts as spending. The entry
+// stays in the ledger with `anuladoEm` and `motivoDaAnulacao`, `custoGasto` goes back by its
+// amount, and the same file can be cleared again. A file of an image, a clip or a narration that
+// exists was made, so it was charged: that is refused with file-exists. A stop the clearance
+// caused (`custoParadoEm`) stays: only her approval closes it.
+export function anularCusto(folder, projetoNome, videoNome, inputText) {
+  const { input, problem } = readInput(inputText, VOID_FIELDS, VOID_FIELDS);
+  const blank = VOID_FIELDS.find((key) => typeof input?.[key] !== 'string' || input[key].trim() === '');
+  if (problem || blank) return { voided: false, reason: 'invalid-input', message: problem ?? `${blank} must be text: the cleared file and the reason the call was refused` };
+  const found = videoWithKit(folder, projetoNome, videoNome);
+  if (found.refusal) return { voided: false, ...found.refusal };
+  const { projeto, video, dir, record } = found;
+  const refuse = (reason, extra = {}) => ({ voided: false, reason, projeto, video, ...extra });
+  const { ledger, problem: unreadable } = readLedger(dir);
+  if (unreadable) return refuse('invalid-ledger', { message: unreadable });
+  const arquivo = nfc(input.arquivo.trim());
+  const entry = standing(ledger).findLast((candidate) => candidate.arquivo === arquivo);
+  if (!entry) return refuse('not-cleared', { arquivo });
+  if (OUTPUT_CATEGORIES.has(entry.categoria) && fs.existsSync(path.join(dir, ...arquivo.split('/')))) return refuse('file-exists', { arquivo });
+
+  const custoGasto = roundUsd(Math.max(0, amountOr0(record.custoGasto) - amountOr0(entry.usd)));
+  const { data, message } = updateVideoRecord(dir, (current) => {
+    current.custoGasto = custoGasto;
+  });
+  if (!data) return refuse('invalid-document', { message });
+  entry.anuladoEm = nowOf().toISOString();
+  entry.motivoDaAnulacao = input.motivo.trim();
+  writeLedger(dir, ledger);
+  return {
+    voided: true, projeto, video, arquivo, categoria: entry.categoria, usd: entry.usd, custoGasto,
   };
 }
 

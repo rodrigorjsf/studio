@@ -607,3 +607,15 @@ Updated concepts/plugin-architecture.md, entities/studio-personas.md, sources/gr
 ## [2026-12-17] update | the live journey of spec #175 (ticket #188) ran a Narrado Vídeo from Ideia to an approved script and a published Vídeo through its numbers: the Diretor started both Críticos in one message and recorded each verdict, an outside topic was refused until her yes, the reminder, the comparison and the hypothesis were told in plain pt-BR, and three findings were fixed: the comparison is told as the `mediana` and never the `média` (novo-video and edicao skills), a hypothesis line never says that something "funcionou" in an earlier Vídeo (edicao skill), and the Crítico de roteiro writes its verdict in English
 
 Updated concepts/canal-dark-production.md, entities/studio-personas.md, overview.md; evidence: plugin/estudio/skills/novo-video/SKILL.md, plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/agents/critico-de-roteiro.md, tests/comparacao.test.mjs, tests/critico-de-roteiro.test.mjs, tests/hipotese.test.mjs
+
+## [2026-12-17] update | a Vídeo records the plugin version it is made with: `versoes-do-plugin.json` per Vídeo, `estado` tells each change of version on a Vídeo in progress once (`avisosDeVersao`), the Pacote de provas and every Crítico verdict name the version, a tag per release, and the README says how to hold a version (issue #224)
+
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/versao-do-plugin.mjs, plugin/estudio/scripts/lib/estado.mjs, plugin/estudio/scripts/estudio.mjs, plugin/estudio/skills/estudio/SKILL.md, .github/workflows/release-tag.yml, tests/versao-do-plugin.test.mjs, docs/developer-guide.md.
+
+## [2026-12-17] update | Gemini limits told apart: the services server waits on a per-minute limit, draws the rest of a Vídeo's images with Nano Banana 2.1 on the daily limit, stops at once with no balance (HTTP 402), and never changes a narration's voice or model (issue #223)
+
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/mcp/limits.mjs, plugin/estudio/mcp/provider-call.mjs, plugin/estudio/mcp/imagery.mjs, plugin/estudio/mcp/thumbnails.mjs, plugin/estudio/mcp/voices.mjs, plugin/estudio/agents/artista-generativo.md, plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/skills/novo-video/SKILL.md, tests/mcp-gemini-limits.test.mjs.
+
+## [2026-12-17] update | a refused paid call no longer counts as spending: `anular-custo` voids its clearance (issue #171); Nano Banana 2.1 proved on the real API with the studio's whole request (fact 1 of #223)
+
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/custo.mjs, plugin/estudio/scripts/estudio.mjs, plugin/estudio/agents/artista-generativo.md, plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/skills/estudio/references/level-2-higgsfield.md, tests/custo.test.mjs, issue #223 comment of 2026-12-17.

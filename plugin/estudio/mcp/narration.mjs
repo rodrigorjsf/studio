@@ -86,7 +86,9 @@ function accessOf(provider, environment, timeoutMs) {
   if (VOICES[provider].keyless) return { environment, timeoutMs };
   const { key, baseUrl, missing } = credentialsOf(provider, environment);
   if (missing) throw new Refusal('missing', missing);
-  return { key, baseUrl, timeoutMs };
+  return {
+    key, baseUrl, timeoutMs, environment,
+  };
 }
 
 const costOf = ({ provider, voice }, spoken, today) => speechCost({

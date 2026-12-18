@@ -22,6 +22,7 @@ after(() => {
   temporaryFolders.forEach((folder) => fs.rmSync(folder, { recursive: true, force: true }));
 });
 
+const PLUGIN_VERSION = JSON.parse(fs.readFileSync(new URL('../plugin/estudio/.claude-plugin/plugin.json', import.meta.url), 'utf8')).version;
 const GOOD_KEY = 'good-key-123';
 const SECRET = 'sk-never-leak-THIS-0123456789';
 const GEMINI = SERVICE_ACCESS.gemini;
@@ -109,6 +110,7 @@ test('Gemini watches the whole MP4 and its verdict enters the Pacote as the seco
     message: 'The pacing holds and the music stays under the voice.',
     findings: [],
     cost: review.cost,
+    versaoDoPlugin: PLUGIN_VERSION,
   });
 });
 
@@ -613,6 +615,7 @@ test('a signed-in agy watches the render first, the Gemini API is never called a
     message: 'agy watched it and found nothing wrong.',
     findings: [],
     cost: review.cost,
+    versaoDoPlugin: PLUGIN_VERSION,
   });
 });
 

@@ -14,6 +14,7 @@ import {
 
 after(cleanup);
 
+const PLUGIN_VERSION = JSON.parse(fs.readFileSync(new URL('../plugin/estudio/.claude-plugin/plugin.json', import.meta.url), 'utf8')).version;
 const PROJETO = 'Minutos Finais';
 const VIDEO = 'Pompeia';
 const RENDER = 'revisao/v01/final.mp4';
@@ -83,6 +84,7 @@ test('without a Gemini key a Claude Crítico\'s verdict joins the Pacote as the 
     message: claude().resumo,
     findings: [],
     cost: { tokens: 1500, segundos: 40 },
+    versaoDoPlugin: PLUGIN_VERSION,
   });
 });
 

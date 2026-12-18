@@ -1,4 +1,5 @@
 import { nowOf } from '../scripts/lib/valores.mjs';
+import { IMAGE_MODEL, IMAGE_MODEL_NAMES } from './image-models.mjs';
 
 export const PRICE_DATE = '2026-11-30';
 
@@ -70,9 +71,10 @@ export function reviewListPrices() {
   return { now: listedOn(PRICE_DATE), laterFrom: GEMINI_RATE_CHANGE_DATE, later: listedOn(GEMINI_RATE_CHANGE_DATE) };
 }
 
-export const imageCost = ({ imageSize }) => ({
+// One table for both image models (image-models.mjs); the basis names the model that drew.
+export const imageCost = ({ imageSize, model = IMAGE_MODEL }) => ({
   usd: dollars(GEMINI_IMAGE_USD[imageSize]),
-  basis: `One ${imageSize} image at ${GEMINI_IMAGE_USD[imageSize]} USD: Gemini Nano Banana 3 list price, input tokens are not counted`,
+  basis: `One ${imageSize} image at ${GEMINI_IMAGE_USD[imageSize]} USD: Gemini ${IMAGE_MODEL_NAMES[model] ?? model} list price, input tokens are not counted`,
   currency: 'USD',
   priceDate: PRICE_DATE,
 });

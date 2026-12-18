@@ -511,3 +511,91 @@ test('estado holds the cost fields of a Vídeo to numbers and dates', () => {
   assert.ok(messages.some((message) => message.includes('custoGasto')), messages.join('; '));
   assert.ok(messages.some((message) => message.includes('custoEstimado')), messages.join('; '));
 });
+
+const anular = (dir, video, input, env = {}) => runWithEnv(env, 'anular-custo', dir, PROJETO, video, JSON.stringify(input)).out;
+
+test('an image cleared whose generation was refused is voided: the spending goes back, the entry stays with why, and the same file can be cleared again', () => {
+  const dir = canalComTeto();
+  videoAprovado(dir, 'Pompeia');
+  assert.equal(gastar(dir, 'Pompeia', imagem('gerados/01_farol.jpg', 0.0504)).authorized, true);
+  assert.equal(gastar(dir, 'Pompeia', imagem('gerados/02_porto.jpg', 0.0504)).authorized, true);
+
+  const out = anular(dir, 'Pompeia', { arquivo: 'gerados/02_porto.jpg', motivo: 'daily-limit' });
+
+  assert.equal(out.voided, true, JSON.stringify(out));
+  assert.equal(out.usd, 0.0504);
+  assert.equal(out.custoGasto, 0.0504);
+  assert.equal(registro(dir, 'Pompeia').custoGasto, 0.0504);
+  const voided = ledgerOf(dir, 'Pompeia').gastos.find(({ arquivo }) => arquivo === 'gerados/02_porto.jpg');
+  assert.equal(voided.motivoDaAnulacao, 'daily-limit');
+  assert.ok(!Number.isNaN(Date.parse(voided.anuladoEm)));
+  assert.equal(custo(dir).videos.find(({ video }) => video === 'Pompeia').porCategoria.imagem, 0.0504);
+
+  const again = gastar(dir, 'Pompeia', imagem('gerados/02_porto.jpg', 0.0504));
+  assert.equal(again.authorized, true, JSON.stringify(again));
+  assert.equal(again.custoGasto, 0.1008);
+});
+
+test('a file that was made cannot be voided: it was charged', () => {
+  const dir = canalComTeto();
+  videoAprovado(dir, 'Pompeia');
+  gastar(dir, 'Pompeia', imagem('gerados/01_farol.jpg', 0.0504));
+  fs.mkdirSync(path.join(videoDir(dir, 'Pompeia'), 'gerados'), { recursive: true });
+  fs.writeFileSync(path.join(videoDir(dir, 'Pompeia'), 'gerados', '01_farol.jpg'), 'jpeg');
+
+  const out = anular(dir, 'Pompeia', { arquivo: 'gerados/01_farol.jpg', motivo: 'limited' });
+
+  assert.equal(out.voided, false);
+  assert.equal(out.reason, 'file-exists');
+  assert.equal(registro(dir, 'Pompeia').custoGasto, 0.0504);
+});
+
+test('a file never cleared, or already voided, is not-cleared and changes nothing', () => {
+  const dir = canalComTeto();
+  videoAprovado(dir, 'Pompeia');
+  gastar(dir, 'Pompeia', imagem('gerados/01_farol.jpg', 0.0504));
+  assert.equal(anular(dir, 'Pompeia', { arquivo: 'gerados/01_farol.jpg', motivo: 'limited' }).voided, true);
+
+  assert.equal(anular(dir, 'Pompeia', { arquivo: 'gerados/01_farol.jpg', motivo: 'limited' }).reason, 'not-cleared');
+  assert.equal(anular(dir, 'Pompeia', { arquivo: 'gerados/09_nada.jpg', motivo: 'limited' }).reason, 'not-cleared');
+  assert.equal(registro(dir, 'Pompeia').custoGasto, 0);
+});
+
+test('a second opinion cleared on a render is voided when the review is refused, though the render exists', () => {
+  const dir = canalComTeto();
+  videoAprovado(dir, 'Pompeia');
+  fs.mkdirSync(path.join(videoDir(dir, 'Pompeia'), 'revisao', 'v01'), { recursive: true });
+  fs.writeFileSync(path.join(videoDir(dir, 'Pompeia'), 'revisao', 'v01', 'final.mp4'), 'mp4');
+  assert.equal(gastar(dir, 'Pompeia', {
+    categoria: 'revisao', servico: 'gemini-3.8-flash', usd: 0.08, arquivo: 'revisao/v01/final.mp4', descricao: 'second opinion on revisao/v01/final.mp4',
+  }).authorized, true);
+
+  const out = anular(dir, 'Pompeia', { arquivo: 'revisao/v01/final.mp4', motivo: 'no-balance' });
+
+  assert.equal(out.voided, true, JSON.stringify(out));
+  assert.equal(registro(dir, 'Pompeia').custoGasto, 0);
+});
+
+test('a voided amount no longer counts against the Kit\'s monthly ceiling', () => {
+  const dir = canalComTeto({ porMes: 0.06 });
+  videoAprovado(dir, 'Pompeia', {
+    estimado: {
+      voz: 0, imagens: 0.05, clipes: 0, revisao: 0,
+    },
+  });
+  assert.equal(gastar(dir, 'Pompeia', imagem('gerados/01_farol.jpg', 0.0504)).authorized, true);
+  assert.equal(gastar(dir, 'Pompeia', imagem('gerados/02_porto.jpg', 0.0504)).reason, 'over-monthly-ceiling');
+
+  anular(dir, 'Pompeia', { arquivo: 'gerados/01_farol.jpg', motivo: 'daily-limit' });
+
+  assert.equal(gastar(dir, 'Pompeia', imagem('gerados/02_porto.jpg', 0.0504)).authorized, true);
+});
+
+test('anular-custo needs the file and the reason', () => {
+  const dir = canalComTeto();
+  videoAprovado(dir, 'Pompeia');
+
+  assert.equal(anular(dir, 'Pompeia', { arquivo: 'gerados/01_farol.jpg' }).reason, 'invalid-input');
+  assert.equal(anular(dir, 'Pompeia', { arquivo: '', motivo: 'limited' }).reason, 'invalid-input');
+  assert.equal(anular(dir, 'Pompeia', { arquivo: 'gerados/01_farol.jpg', motivo: 'limited', usd: 1 }).reason, 'invalid-input');
+});
