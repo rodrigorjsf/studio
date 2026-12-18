@@ -13,6 +13,7 @@ import { AGY_MODEL } from './antigravity.mjs';
 import { concludeArchiveSearch } from './archive-conclusion.mjs';
 import { SEARCH_FAILURES, pollArchiveSearch, startArchiveSearch } from './archive-search.mjs';
 import { AGY_FAILURES, REVIEW_MODEL, reviewVideo } from './video-review.mjs';
+import { VIEWER_STAGES, judgeAsViewer } from './viewer-review.mjs';
 
 export const structured = (value) => ({
   content: [{ type: 'text', text: JSON.stringify(value) }],
@@ -149,6 +150,22 @@ export const tools = [
     },
     async run(args, environment) {
       return structured(await reviewVideo(args, environment));
+    },
+  },
+  {
+    name: 'judge_as_viewer',
+    description: `Has the Crítico do espectador judge, as a viewer who clicked would, whether a Narrado Vídeo is worth staying for, before anything is built on it. The stage plano judges the Plano of a long Vídeo: its shot list with the words of the Narração over each shot, its topic and angle, the promise of its Aposta and the Kit's template, read from the Vídeo folder, which is never written to. The studio makes a work folder of its own outside the Vídeo folder, holding the inputs (inputs.json), and runs the persona's rules and the inputs through the Antigravity CLI (agy, ${AGY_MODEL}) in plan mode, with a time limit of 10 minutes (ESTUDIO_AGY_TIMEOUT_MS sets another): no API charge (cost 0 USD, her Antigravity plan quota), the work folder deleted when agy answered, and never the Gemini API, whatever happens to agy: no key is passed to agy and no request is made to Gemini. When agy answers, the answer is instrumento agy with semAssistir false, the veredito (aprovado or reprovado), its resumo, its motivos (each with one of the four codes, the cena it is about and a sentence) and its comentarios, and custo, the {tokens, segundos} to record with the verdict. When agy cannot answer, the answer is instrumento claude with semAssistir true, the reason (absent, not-signed-in, unavailable, no-gemini-model, failed, timed-out or unreadable), a message and the work folder, kept: spawn the Crítico do espectador as a Claude agent on that folder, and record its verdict as one that did not watch (semAssistir true), which advises and never blocks. Record the verdict with registrar-veredito. The answer never contains a key.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        folder: { type: 'string', description: 'Absolute path of the Vídeo folder.' },
+        etapa: { type: 'string', enum: VIEWER_STAGES, description: 'What is judged: plano, the Plano of a long Narrado Vídeo.' },
+      },
+      required: ['folder', 'etapa'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await judgeAsViewer(args, environment));
     },
   },
   {

@@ -30,6 +30,7 @@
 //   }
 import fs from 'node:fs';
 import path from 'node:path';
+import { planoJudgement } from './espectador.mjs';
 import { nfc } from './estado.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
 import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
@@ -282,6 +283,11 @@ export function aprovarPlano(folder, projetoNome, videoNome, etapa) {
     ...(etapa === 'plano' ? [] : check.problemas.quadros),
   ];
   if (problemas.length > 0) return refuse('not-ready', { problemas });
+  const judgement = etapa === 'quadros' ? { judged: false } : planoJudgement(found, data);
+  if (judgement.refusal) {
+    const { reason, ...extra } = judgement.refusal;
+    return refuse(reason, extra);
+  }
 
   const agora = new Date().toISOString();
   if (etapa !== 'quadros') data.aprovadoEm = agora;
@@ -289,5 +295,7 @@ export function aprovarPlano(folder, projetoNome, videoNome, etapa) {
   fs.writeFileSync(planoFile, `${JSON.stringify(data, null, 2)}\n`);
   const record = { gate: null, somar: { gates: 1 }, ...(data.aprovadoEm && data.quadrosAprovadosEm ? { status: 'Construção' } : {}) };
   const { status: novoStatus, gates } = registrarVideo(folder, projetoNome, videoNome, JSON.stringify(record));
-  return { approved: true, projeto, video, etapa, gate: check.gate, status: novoStatus, gates };
+  return {
+    approved: true, projeto, video, etapa, gate: check.gate, status: novoStatus, gates, ...(judgement.judged && { pontoEmAberto: judgement.pontoEmAberto }),
+  };
 }

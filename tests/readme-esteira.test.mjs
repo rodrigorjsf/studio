@@ -74,7 +74,7 @@ test('the diagram is a top-down flowchart in the README colors and names every a
     'Diretor', 'Entrevistador', 'Assistente de edição', 'Editor de pré-corte', 'Roteirista-estrategista',
     'Diretor de arte', 'Motion designer', 'Guardião da marca', 'Revisor de plataforma', 'QC técnico',
     'Finalizador', 'Artista generativo', 'Montador Higgsedit', 'Criadora', 'Autonomia', 'Verificador de fatos', 'Crítico de roteiro',
-    'Estrategista de embalagem',
+    'Estrategista de embalagem', 'Crítico do espectador',
   ]) assert.ok(diagram.includes(persona), `the diagram never names ${persona}`);
   assert.match(diagram, /\{"[^}]*✋/, 'no Gate drawn as a decision node');
 });
@@ -99,6 +99,32 @@ test('the script Gate row names both Críticos, and the Crítico de roteiro row 
   const row = tableRows(h3(section(), 'Quem é quem')).find(([name]) => name.startsWith('**Crítico de roteiro**'));
   assert.ok(row, 'no actors-table row for the Crítico de roteiro');
   for (const token of ['sem-gancho', 'sem-promessa', 'promessa-nao-paga', 'cede', 'Decisões que tomei']) assert.ok(row.join(' ').includes(token), `its row never says ${token}`);
+});
+
+test('the Crítico do espectador row names its four codes, Antigravity, the yield and the advice that never blocks, and the Plano Gates name it', () => {
+  const row = tableRows(h3(section(), 'Quem é quem')).find(([name]) => name.startsWith('**Crítico do espectador**'));
+  assert.ok(row, 'no actors-table row for the Crítico do espectador');
+  assert.ok(row[0].includes('(Crítico)'), 'the Crítico do espectador is a Crítico');
+  for (const token of ['trecho-parado', 'promessa-atrasada', 'repeticao', 'sem-valor', 'Antigravity', 'nunca na API do Gemini', 'sem assistir', 'cede', 'Decisões que tomei']) {
+    assert.ok(row.join(' ').includes(token), `its row never says ${token}`);
+  }
+  const gates = tableRows(h3(section(), 'Os Gates'));
+  for (const start of ['**Plano e Quadros**', '**Plano, depois Quadros**']) {
+    const gate = gates.find(([name]) => name.startsWith(start));
+    assert.ok(gate, `no Gate row ${start}`);
+    assert.ok(gate.join(' ').includes('Crítico do espectador'), `the ${start} row never names the Crítico do espectador`);
+  }
+});
+
+test('the README says there are six Críticos, and the glossary and the personas page name the sixth', () => {
+  const part = section();
+  assert.match(part, /Há seis Críticos:[^.]*Crítico do espectador/);
+  const glossary = read('CONTEXT.md');
+  assert.ok(glossary.includes('**Crítico do espectador**:'), 'the glossary never defines the Crítico do espectador');
+  assert.match(glossary, /there are six — [^.]*Crítico do espectador/);
+  const personas = read('wiki/entities/studio-personas.md');
+  assert.ok(personas.includes('agents/critico-do-espectador.md'), 'the personas page never cites agents/critico-do-espectador.md');
+  assert.ok(personas.includes('the sixth Crítico'), 'the personas page never says it is the sixth Crítico');
 });
 
 test('the Estrategista de embalagem row names the Aposta, its limit and its check, and the topic Gate row names the Aposta', () => {
