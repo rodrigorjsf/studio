@@ -23,7 +23,7 @@ The persona that runs the Grilling for the Perfil, a Projeto or a Vídeo.
 _Avoid_: interviewer bot, onboarding wizard
 
 **Crítico**:
-A persona that approves or rejects another persona's output and never edits it; there are five — QC técnico, Guardião da marca, Revisor de plataforma, Verificador de fatos, Crítico de roteiro.
+A persona that approves or rejects another persona's output and never edits it; there are six — QC técnico, Guardião da marca, Revisor de plataforma, Verificador de fatos, Crítico de roteiro, Crítico do espectador.
 _Avoid_: reviewer (when the Criadora's review is meant), checker
 
 **Verificador de fatos**:
@@ -33,6 +33,10 @@ _Avoid_: fact-checker (in chat), revisor, pesquisador
 **Crítico de roteiro**:
 The Crítico that judges whether a script holds a viewer — its hook, its promise, its rhythm and its payoff — before anything is narrated. It never judges facts; when the two disagree, the Verificador de fatos wins.
 _Avoid_: revisor de roteiro, editor de roteiro, Roteirista-estrategista (that persona writes the Plano)
+
+**Crítico do espectador**:
+The sixth Crítico. It judges, as a viewer who clicked would, whether a Narrado Vídeo is worth staying for, before the full render: first the Plano of a long Vídeo, from its shot list with the words spoken over each shot. A rejection carries one code of a closed list (`trecho-parado`, `promessa-atrasada`, `repeticao`, `sem-valor`) and the scene it is about; anything else is a comment and never rejects. It runs on the Antigravity CLI, on her own plan, and never on the Gemini API; when Antigravity cannot answer, Claude judges from the text and the verdict is marked "sem assistir", which only advises. After two rejections in a row it yields: the work goes on with the open point recorded and shown to her. The last word stays hers.
+_Avoid_: crítico de audiência, analista de retenção (the Analista do canal explains numbers after publication), Guardião da marca (that Crítico judges the Kit, not attraction)
 
 **Pesquisador de arquivo**:
 The persona that finds, for each `arquivo` shot of an approved Plano, a free-licence photo or clip that shows what the shot needs, and answers with a Lista de arquivo. It never generates images, edits the Plano or records licences; it searches media, not facts.

@@ -1,12 +1,14 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf } from './aposta.mjs';
-import { nfc } from './estado.mjs';
+import { ESPECTADOR, registrarDoEspectador } from './espectador.mjs';
 import { DOSSIE, ROTEIRO, ROTEIRO_VEREDITOS } from './layout.mjs';
 import { CRITICO_DE_ROTEIRO_MAX_REJEICOES, VERIFICADOR_MAX_REJEICOES } from './limites.mjs';
+import {
+  addToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
+} from './turnos.mjs';
 import { pluginVersion } from './versao-do-plugin.mjs';
-import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
+import { findVideo, readVideoRecord } from './video.mjs';
 import {
   isObject, nowOf, parseJson, readJson, wholeCount,
 } from './valores.mjs';
@@ -21,8 +23,6 @@ const CRITICOS = {
   },
 };
 const INPUTS = ['critico', 'veredito', 'motivos', 'custo'];
-
-const digestOf = (text) => crypto.createHash('sha256').update(nfc(text).replace(/\r\n/g, '\n')).digest('hex');
 
 function digestOfFile(dir, name) {
   const file = path.join(dir, name);
@@ -53,7 +53,7 @@ function readTurn(text) {
   const unknown = Object.keys(input).find((key) => !INPUTS.includes(key));
   if (unknown) return { problem: `${unknown} is not an input of registrar-veredito (${INPUTS.join(', ')})` };
   const { critico, veredito, motivos = [] } = input;
-  if (!Object.hasOwn(CRITICOS, critico)) return { problem: `critico must be one of: ${Object.keys(CRITICOS).join(', ')}` };
+  if (!Object.hasOwn(CRITICOS, critico)) return { problem: `critico must be one of: ${[...Object.keys(CRITICOS), ESPECTADOR].join(', ')}` };
   const { vereditos } = CRITICOS[critico];
   if (!vereditos.includes(veredito)) return { problem: `veredito of ${critico} must be one of: ${vereditos.join(', ')}` };
   if (!Array.isArray(motivos) || !motivos.every((motivo) => typeof motivo === 'string')) return { problem: 'motivos must be a list of text' };
@@ -62,8 +62,9 @@ function readTurn(text) {
   const codeProblem = veredito === 'reprovado' ? rejectionCodeProblem(critico, kept) : null;
   if (codeProblem) return { problem: codeProblem };
   if (veredito === 'duvidas' && kept.length === 0) return { problem: 'doubts need their reasons (motivos): what she is asked' };
+  const costIssue = costProblem(input.custo);
+  if (costIssue) return { problem: costIssue };
   const { tokens, segundos } = input.custo;
-  if (!wholeCount(tokens) || !wholeCount(segundos)) return { problem: 'custo.tokens and custo.segundos must be whole numbers, 0 or more' };
   return { critico, veredito, motivos: kept, custo: { tokens, segundos } };
 }
 
@@ -109,14 +110,8 @@ export function scriptJudgement(dir) {
   };
 }
 
-function nextStep({ veredito, escalado, cedeu }) {
-  if (veredito === 'aprovado') return 'aprovar';
-  if (veredito === 'duvidas') return 'responder';
-  if (cedeu) return 'seguir';
-  return escalado ? 'escalar' : 'corrigir';
-}
-
 export function registrarVeredito(folder, projetoNome, videoNome, turnText) {
+  if (parseJson(turnText).value?.critico === ESPECTADOR) return registrarDoEspectador(folder, projetoNome, videoNome, turnText);
   const input = readTurn(turnText);
   if (input.problem) return { recorded: false, reason: 'invalid-turn', message: input.problem };
   const {
@@ -131,12 +126,8 @@ export function registrarVeredito(folder, projetoNome, videoNome, turnText) {
   if (problem) return { recorded: false, reason: 'invalid-turns', projeto, video, message: problem };
 
   const previous = turnos.findLast((turn) => turn.critico === input.critico);
-  const rejeitado = input.veredito === 'reprovado';
-  const rejeicoesSeguidas = rejeitado ? (previous && !previous.escalado ? previous.rejeicoesSeguidas : 0) + 1 : 0;
   const { limite, cede } = CRITICOS[input.critico];
-  const atLimit = rejeitado && rejeicoesSeguidas >= limite;
-  const escalado = atLimit && !cede;
-  const cedeu = cede && (previous?.cedeu === true || atLimit);
+  const { rejeicoesSeguidas, escalado, cedeu } = afterTurn(previous, { rejeitado: input.veredito === 'reprovado', limite, cede });
   const record = {
     critico: input.critico,
     veredito: input.veredito,
@@ -149,11 +140,7 @@ export function registrarVeredito(folder, projetoNome, videoNome, turnText) {
     registradoEm: nowOf().toISOString(),
     versaoDoPlugin: pluginVersion(),
   };
-  const { data, message } = updateVideoRecord(dir, (current) => {
-    current.turnosInternos = (current.turnosInternos ?? 0) + 1;
-    current.tokensInternos = (current.tokensInternos ?? 0) + input.custo.tokens;
-    current.segundosInternos = (current.segundosInternos ?? 0) + input.custo.segundos;
-  });
+  const { data, message } = addToInternalCounters(dir, input.custo);
   if (!data) return { recorded: false, reason: 'invalid-document', projeto, video, message };
   fs.writeFileSync(path.join(dir, ROTEIRO_VEREDITOS), `${JSON.stringify({ turnos: [...turnos, record] }, null, 2)}\n`);
   return {
