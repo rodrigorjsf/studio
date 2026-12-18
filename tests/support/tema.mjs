@@ -33,3 +33,17 @@ export function videoEmIdeia(video = 'Pompeia', dir = canalAprovado()) {
   assert.equal(run('novo-video', dir, PROJETO, video).out.created, true);
   return dir;
 }
+
+export function perfilComAposta(dir, valor) {
+  const file = path.join(dir, 'perfil.md');
+  const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((line) => !line.startsWith('aposta:'));
+  const at = lines.findIndex((line) => line.startsWith('autonomia:')) + 1;
+  if (valor !== null) lines.splice(at, 0, `aposta: ${valor}`);
+  fs.writeFileSync(file, lines.join('\n'));
+}
+
+export function perfilComAutonomia(dir, autonomia, aposta = null) {
+  const file = path.join(dir, 'perfil.md');
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/^autonomia: .*$/m, `autonomia: ${autonomia}`));
+  perfilComAposta(dir, aposta);
+}

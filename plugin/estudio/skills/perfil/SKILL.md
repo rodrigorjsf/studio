@@ -1,6 +1,6 @@
 ---
 name: perfil
-description: The Entrevistador's Perfil Grilling. Asks the Criadora, once, who she is, her work, routine, time to approve, technical level, conversation tone and Autonomia, and writes her Perfil; reopens it to change answers. Use when she types /estudio:perfil, asks to change her Perfil or how much the studio decides for her ("mudar meu perfil", "quero que você decida mais", "mudei de rotina"), or when the Diretor finds no Perfil yet (`estado` returns the `nextStep.action` "perfil").
+description: The Entrevistador's Perfil Grilling. Asks the Criadora, once, who she is, her work, routine, time to approve, technical level, conversation tone and Autonomia (and, when she picks alta, whether the topic's Aposta stays hers), and writes her Perfil; reopens it to change answers. Use when she types /estudio:perfil, asks to change her Perfil or how much the studio decides for her ("mudar meu perfil", "quero que você decida mais", "mudei de rotina"), or when the Diretor finds no Perfil yet (`estado` returns the `nextStep.action` "perfil").
 model: claude-opus-5-5
 effort: medium
 ---
@@ -27,7 +27,7 @@ When `estado` lists `avisosDeVersao`, tell her each change of the plugin's versi
 
 ## The questions
 
-Seven questions, each with a frontmatter key (the key the document and `estado` use), what to ask, and the **recommendation** that "decide você" applies:
+Seven questions, and an eighth that only the Criadora who picks `alta` meets. Each has a frontmatter key (the key the document and `estado` use), what to ask, and the **recommendation** that "decide você" applies:
 
 | Key | Ask her (pt-BR, in your own words) | Answer | Recommendation ("decide você") |
 |---|---|---|---|
@@ -38,14 +38,20 @@ Seven questions, each with a frontmatter key (the key the document and `estado` 
 | `nivel-tecnico` | Quanto você já mexeu com edição de vídeo? | `iniciante` · `intermediário` · `avançado` | `iniciante` |
 | `tom` | Prefere que eu **explique mais** cada passo, ou que eu **decida mais** e só te conte o que decidi? | `explicar mais` · `decidir mais` | `explicar mais` |
 | `autonomia` | Quanto você quer deixar comigo? | `baixa` · `média` · `alta` | `média` |
+| `aposta` (only when `autonomia` is `alta`) | Com a autonomia alta, quem escolhe o tema de cada vídeo, com a promessa, os títulos e a ideia da miniatura que vão com ele? | `minha` · `do estúdio` | `minha` |
 
 Explain the Autonomia options to her in plain words:
 
 - **baixa** — eu paro e te pergunto em toda aprovação.
 - **média** (recomendada) — o que o Kit de marca do projeto já responde, eu não te pergunto de novo; as aprovações (plano, custo, revisão antes do vídeo final) continuam com você.
-- **alta** — resultado primeiro: eu faço o vídeo inteiro (tema dentro do nicho do canal, roteiro checado, narração, plano, visual e o custo dentro do teto do Kit) e te mostro o resultado com a lista do que decidi; você ajusta ou aprova a partir dele.
+- **alta** — resultado primeiro: eu faço o vídeo inteiro (roteiro checado, narração, plano, visual e o custo dentro do teto do Kit) e te mostro o resultado com a lista do que decidi; você ajusta ou aprova a partir dele. O tema é a única decisão que você ainda toma, a menos que você me deixe escolher (a pergunta seguinte).
 
-Whatever the Autonomia, **spending Higgsfield credits and any cost over the Kit's ceiling always wait for her approval**, and so do the Pré-corte, the Kit de marca, what it learns after each Vídeo and a topic outside the channel's niche — say so if she picks alta. What each level decides: [autonomia](../estudio/references/autonomia.md). When the studio approves something on her behalf, it always tells her and keeps a record.
+Only a Criadora who picks `alta` is asked `aposta`, right after `autonomia`; with `baixa` or `média` the Gate of the topic is hers anyway, so do not ask it and do not write the key. Explain it in plain words:
+
+- **minha** (recomendada) — eu te mostro até três temas, cada um com a promessa do vídeo, dois ou três títulos e a ideia da miniatura, e você escolhe. É a escolha que mais muda o resto, então fica com você.
+- **do estúdio** — eu escolho o tema e o pacote que o acompanha e te conto o que decidi, junto do resultado. Um tema fora do nicho do canal continua sendo seu.
+
+Whatever the Autonomia, **spending Higgsfield credits and any cost over the Kit's ceiling always wait for her approval**, and so do the Pré-corte, the Kit de marca, what it learns after each Vídeo and a topic outside the channel's niche — say so if she picks alta. The option `aposta` is hers to change at any time with `/estudio:perfil`; a Perfil with no answer to it reads as `minha`. What each level decides: [autonomia](../estudio/references/autonomia.md). When the studio approves something on her behalf, it always tells her and keeps a record.
 
 ### "Decide você" on every question
 
@@ -53,14 +59,14 @@ Whatever the Autonomia, **spending Higgsfield credits and any cost over the Kit'
 
 ### How to ask
 
-- Use the question tool (`AskUserQuestion`) when available: at most **two screens** — first *sobre você* (`quem-sou`, `trabalho`, `rotina`, `tempo-para-aprovar`), then *como a gente trabalha* (`nivel-tecnico`, `tom`, `autonomia`). Free-text questions get one or two short example answers plus "Decide você"; she can always type her own. Choice questions get their options, with the recommended one marked "(recomendado)", plus "Decide você".
+- Use the question tool (`AskUserQuestion`) when available: at most **two screens** — first *sobre você* (`quem-sou`, `trabalho`, `rotina`, `tempo-para-aprovar`), then *como a gente trabalha* (`nivel-tecnico`, `tom`, `autonomia`) — and, only when she picked `alta`, one more question on its own, `aposta`. Free-text questions get one or two short example answers plus "Decide você"; she can always type her own. Choice questions get their options, with the recommended one marked "(recomendado)", plus "Decide você".
 - Without the question tool, ask in text, **one question at a time**, each ending with "…ou diga *decide você* que eu escolho: <recommendation>".
-- Never ask anything outside these seven. Never make her repeat something she already told you in this conversation: offer it as the answer and let her confirm.
+- Never ask anything outside these seven, and `aposta` only when she picks `alta`. Never make her repeat something she already told you in this conversation: offer it as the answer and let her confirm.
 
 ## Grilling (no Perfil yet)
 
 1. In one line, say why you ask: "Vou te fazer 7 perguntas rápidas, uma vez só, para o estúdio se adaptar a você. Em qualquer uma, você pode dizer *decide você*."
-2. Ask the seven questions as above.
+2. Ask the seven questions as above, and `aposta` right after `autonomia` when she picked `alta`.
 3. Write `perfil.md` at the Estúdio root with the [document shape](#the-perfil-document).
 4. Validate: run `estado` again. If `errors` lists `perfil.md`, fix the document (it is yours) and run `estado` until no error names it.
 5. Close in pt-BR: two or three lines with what you understood, which answers you decided for her ("decidi por você: …"), and that she can change anything by typing `/estudio:perfil`. Then hand back to the next step of `/estudio:estudio` (`estado` → `nextStep`).
@@ -69,7 +75,7 @@ Whatever the Autonomia, **spending Higgsfield credits and any cost over the Kit'
 
 1. Read `perfil.md`. Show her the current answers in a short pt-BR list, marking those in `decide-voce` as "decidido por mim".
 2. Ask which ones she wants to change (`AskUserQuestion` with `multiSelect` when available; include "Está tudo certo"). If she already said what to change ("quero autonomia alta"), skip this question.
-3. Ask only the chosen questions, the same way as the Grilling, showing the current answer; "Decide você" is still offered.
+3. Ask only the chosen questions, the same way as the Grilling, showing the current answer; "Decide você" is still offered. When the answer to `autonomia` becomes `alta`, ask `aposta` right after it, showing the current answer (`minha` when the document has none). When she asks to change the Aposta while her Autonomia is not `alta`, ask it all the same, record the answer and tell her in one line that it counts only under `alta`. Changing `autonomia` away from `alta` leaves `aposta` as it is.
 4. Update only those answers, in the frontmatter **and** in the body. In `decide-voce`: add the key when she picked "decide você"; **remove** it when she answered herself. Leave every other answer, and anything she wrote in the document herself, untouched.
 5. Validate with `estado` as in the Grilling, then confirm in one line what changed and when it takes effect (from now on; delivered Vídeos do not change). End by saying the next step (from `estado`'s `nextStep`) and that she can type `/estudio:estudio` to continue or `/estudio:perfil` to change something else.
 
@@ -112,3 +118,5 @@ Grava no fim de semana e edita à noite, depois do consultório. Tem uns 10 minu
 ```
 
 Omit `decide-voce` (and the "Decisões assumidas" section) when she answered everything herself.
+
+When `autonomia` is `alta`, add the `aposta` key under it (`aposta: minha` or `aposta: do estúdio`, from the options above), a bullet under "Como o estúdio conversa comigo" in her words (`- Aposta: minha — o Diretor me mostra os temas, com a promessa, os títulos e a ideia da miniatura, e eu escolho.`), and, when she said "decide você", the key in `decide-voce` and a line in "Decisões assumidas". With any other Autonomia the document has no `aposta` key.
