@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { canalAprovado, projetoDir, run } from './narrado.mjs';
+import { VIDEO } from './narracao.mjs';
 import { comAutonomiaDe } from './roteiro.mjs';
 
 export const PROJETO = 'Minutos Finais';
@@ -60,4 +61,12 @@ export function perfilComAposta(dir, valor) {
 export function perfilComAutonomia(dir, autonomia, aposta = null) {
   comAutonomiaDe(dir, autonomia);
   perfilComAposta(dir, aposta);
+}
+
+export function chooseTopic(dir, status = 'Planejamento', escolha = ESCOLHA) {
+  const moves = [['registrar-video', json({ status: 'Ideia' })], ['escolher-tema', json(escolha)], ['registrar-video', json({ status })]];
+  for (const [command, input] of moves) {
+    const out = run(command, dir, PROJETO, VIDEO, input).out;
+    assert.equal(out.recorded ?? out.chosen, true, json(out));
+  }
 }

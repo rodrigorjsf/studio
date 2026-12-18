@@ -1,4 +1,3 @@
-import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PLANO_VEREDITOS } from '../../plugin/estudio/scripts/lib/layout.mjs';
@@ -7,7 +6,7 @@ import {
 } from './construcao.mjs';
 import { run } from './narrado.mjs';
 import { documento } from './roteiro.mjs';
-import { ESCOLHA, json } from './tema.mjs';
+import { chooseTopic } from './tema.mjs';
 
 export const ESPECTADOR = 'critico-do-espectador';
 export const CODIGOS_DO_ESPECTADOR = ['trecho-parado', 'promessa-atrasada', 'repeticao', 'sem-valor'];
@@ -33,14 +32,6 @@ export function videoComPlano({ comAposta = false, kit = SINGLE_GATE_KIT, status
   writePlano(fixture.video, planoNarrado(fixture));
   if (comAposta) chooseTopic(fixture.dir, status);
   return fixture;
-}
-
-function chooseTopic(dir, status) {
-  const moves = [['registrar-video', json({ status: 'Ideia' })], ['escolher-tema', json(ESCOLHA)], ['registrar-video', json({ status })]];
-  for (const [command, input] of moves) {
-    const out = run(command, dir, PROJETO, VIDEO, input).out;
-    assert.equal(out.recorded ?? out.chosen, true, json(out));
-  }
 }
 
 export { changePlano, planoOf } from './construcao.mjs';

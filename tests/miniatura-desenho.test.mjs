@@ -23,7 +23,8 @@ after(cleanup);
 const SIZE = { width: 1280, height: 720 };
 const { claro, escuro, destaque } = ESTILO.cores;
 const FRAME = ESTILO.moldura;
-const EM = { box: { width: 0.44, height: 0.72 }, firstLine: 118, secondLine: 132 };
+const KIT_FONT_GLYPH_IN_EM = { width: 0.44, height: 0.72 };
+const FIRST_LINE_PX = 118;
 
 let fixture = null;
 
@@ -59,7 +60,7 @@ test('with a style in the Kit the command writes a 1280 by 720 JPEG under 2 MB t
   const inner = withoutFrame(image, FRAME + 4);
   const light = pixelsMatching(image, claro, { inside: inner });
   const solidBoxesOfLine = 'Plínio viu'.replaceAll(' ', '').length;
-  const expected = solidBoxesOfLine * EM.box.width * EM.firstLine * EM.box.height * EM.firstLine;
+  const expected = solidBoxesOfLine * KIT_FONT_GLYPH_IN_EM.width * FIRST_LINE_PX * KIT_FONT_GLYPH_IN_EM.height * FIRST_LINE_PX;
   assert.ok(light.length > expected * 0.9 && light.length < expected * 1.1, `${light.length} pixels of the light color, ${Math.round(expected)} expected from the Kit font`);
   assert.ok(pixelsMatching(image, destaque, { inside: inner }).length > 20000, 'the box in the accent color');
   assert.ok(pixelsMatching(image, escuro, { inside: inner, tolerance: 12 }).length > 5000, 'the outline and the text in the box in the dark color');

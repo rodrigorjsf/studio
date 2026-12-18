@@ -1,7 +1,9 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { canalAprovado, cleanup, kitFile, run } from './support/narrado.mjs';
+import {
+  canalAprovado, cleanup, kitFile, readKit, run, writeKit,
+} from './support/narrado.mjs';
 import { ESTILO, PROJETO, installKitFont } from './support/miniatura.mjs';
 
 after(cleanup);
@@ -25,14 +27,14 @@ test('a Kit takes a thumbnail style in its channel block, and estado finds the K
   const answer = editWith(dir, ESTILO);
 
   assert.equal(answer.edited, true, JSON.stringify(answer));
-  assert.deepEqual(JSON.parse(fs.readFileSync(kitFile(dir, PROJETO), 'utf8')).canal.miniatura, ESTILO);
+  assert.deepEqual(readKit(dir, PROJETO).canal.miniatura, ESTILO);
   assert.deepEqual(run('estado', dir).out.errors, []);
 });
 
 test('a Kit with no thumbnail style stays valid and holds no style field', () => {
   const dir = canalAprovado(PROJETO);
   assert.deepEqual(run('estado', dir).out.errors, []);
-  assert.equal('miniatura' in JSON.parse(fs.readFileSync(kitFile(dir, PROJETO), 'utf8')).canal, false);
+  assert.equal('miniatura' in readKit(dir, PROJETO).canal, false);
 });
 
 for (const [name, estilo, problem] of [
@@ -68,9 +70,9 @@ for (const [name, estilo, problem] of [
 
 test('a style written by hand with a missing part is reported by estado', () => {
   const dir = kitWithFont();
-  const kit = JSON.parse(fs.readFileSync(kitFile(dir, PROJETO), 'utf8'));
+  const kit = readKit(dir, PROJETO);
   kit.canal.miniatura = withEstilo((s) => { delete s.moldura; });
-  fs.writeFileSync(kitFile(dir, PROJETO), JSON.stringify(kit));
+  writeKit(dir, PROJETO, kit);
 
   assert.deepEqual(run('estado', dir).out.errors.map(({ message }) => message), ['canal.miniatura.moldura is missing']);
 });

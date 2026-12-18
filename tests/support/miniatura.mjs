@@ -5,10 +5,10 @@ import {
   PROJETO, VIDEO, estudioComTemplate, prepararVideo, videoFolderOf,
 } from './construcao.mjs';
 import { canalAprovado, repoRoot, run } from './narrado.mjs';
-import { ESCOLHA, json } from './tema.mjs';
+import { json } from './tema.mjs';
 import { solidImage } from './tools.mjs';
 
-export { APOSTA, ESCOLHA } from './tema.mjs';
+export { APOSTA, ESCOLHA, chooseTopic } from './tema.mjs';
 export { PROJETO, VIDEO };
 
 export const FONT_FIXTURE = path.join(repoRoot, 'tests', 'fixtures', 'fontes', 'Quadrada.ttf');
@@ -39,13 +39,6 @@ export function editKit(dir, edit) {
   assert.equal(answer.edited, true, json(answer));
 }
 
-export function canalComEstilo(estilo = ESTILO) {
-  const dir = canalAprovado(PROJETO);
-  installKitFont(dir);
-  editKit(dir, { canal: { miniatura: estilo } });
-  return dir;
-}
-
 export function videoComEstilo({
   estilo = ESTILO, art = ART, artColor = ART_COLOR, withTemplate = false,
 } = {}) {
@@ -55,12 +48,4 @@ export function videoComEstilo({
   const prepared = prepararVideo(dir, { duracao: 6 });
   if (art) solidImage(path.join(videoFolderOf(dir), ...art.split('/')), artColor, '1376x768');
   return prepared;
-}
-
-export function chooseTopic(dir, escolha = ESCOLHA, status = 'Planejamento') {
-  const moves = [['registrar-video', json({ status: 'Ideia' })], ['escolher-tema', json(escolha)], ['registrar-video', json({ status })]];
-  for (const [command, input] of moves) {
-    const out = run(command, dir, PROJETO, VIDEO, input).out;
-    assert.equal(out.recorded ?? out.chosen, true, json(out));
-  }
 }
