@@ -8,11 +8,9 @@ import {
 } from './support/fake-review.mjs';
 import { SERVICE_ACCESS, environmentOf } from './support/service-access.mjs';
 import { cleanup, run } from './support/narrado.mjs';
+import { PROJETO, VIDEO, writePlano } from './support/construcao.mjs';
 import {
-  PROJETO, VIDEO, archiveShot, writePlano,
-} from './support/construcao.mjs';
-import {
-  FROM, OWN_SCRIPT, SHORT, TO, folderOf, longVideo, novoCurto, promiseOf, stretchOf,
+  FROM, OWN_SCRIPT, SHORT, TO, archiveShot, folderOf, longVideo, novoCurto, promiseOf, stretchOf,
 } from './support/curto.mjs';
 import {
   TOPIC, curtoAprovado, curtoDeRoteiro, curtoDeTrecho, motivoDoCurto, registrarDoCurto, turnoDoCurto, withTopic,
