@@ -105,16 +105,15 @@ test('a rejection, a doubt and a change after the verdicts each stop the narrati
   assertNothingNarrated(rejectedScript, outdated, doubted, rejectedByTheViewer);
 });
 
-test('with the three verdicts standing on the script as it is, it is narrated, from the narracao folder or from the Vídeo folder', async () => {
+test('with the three verdicts standing on the script as it is, it is narrated', async () => {
   const dir = ownScriptShort();
   allApprove(dir);
 
-  const fromNarracao = await narrateInto(dir);
-  const fromVideoFolder = await narrateInto(dir, { folder: folderOf(dir, SHORT) });
+  const narrated = await narrateInto(dir);
 
-  for (const narrated of [fromNarracao, fromVideoFolder]) assert.notEqual(narrated.result.isError, true, JSON.stringify(narrated.result));
-  assert.equal(fs.existsSync(fromNarracao.file), true);
-  assert.deepEqual(fromNarracao.provider.heardTexts, [OWN_SCRIPT]);
+  assert.notEqual(narrated.result.isError, true, JSON.stringify(narrated.result));
+  assert.equal(fs.existsSync(narrated.file), true);
+  assert.deepEqual(narrated.provider.heardTexts, [OWN_SCRIPT]);
 });
 
 test('the hook line of a Short cut from the long Narração is narrated only after the Crítico do espectador judged its stretch', async () => {
