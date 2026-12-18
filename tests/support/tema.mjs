@@ -8,6 +8,8 @@ export const PROJETO = 'Minutos Finais';
 
 export const json = (value) => JSON.stringify(value);
 
+export const NO_ORIGEM = { outlier: null, volume: null, concorrencia: null };
+
 export const FONTES = [
   'https://arquivo.example.org/cartas/plinio-a-tacito Carta de Plínio, o Jovem, a Tácito',
   'Museu Arqueológico, Pompeia: a última manhã, https://museu.example.net/pompeia/ultima-manha',

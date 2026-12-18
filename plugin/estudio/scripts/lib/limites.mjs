@@ -14,3 +14,4 @@ export const TITULOS_POR_APOSTA_MAX = 3;
 export const TITULO_MAX_CARACTERES = 100;
 export const FRASE_MIN_PALAVRAS = 2;
 export const FRASE_MAX_PALAVRAS = 4;
+export const VIDIQ_CONSULTAS_POR_VIDEO_MAX = 4;

@@ -1,13 +1,14 @@
 import { apostaProblem, tidyAposta } from './aposta.mjs';
 import { nfc } from './estado.mjs';
 import {
-  EVIDENCE_FIELDS, evidenceInput, isEvidenceKey, validationOf,
+  EVIDENCE_FIELDS, evidenceInput, isEvidenceKey, readsVidiq, validationOf,
 } from './evidencia.mjs';
 import { historico } from './publicado.mjs';
 import { isNichoClass, NICHO_RULE } from './registro.mjs';
 import {
   isHttpUrl, isLine, normalizedWords, parseJson, parseJsonObject,
 } from './valores.mjs';
+import { clearedQueries } from './vidiq.mjs';
 import { findVideo, readVideoRecord, registrarVideo } from './video.mjs';
 
 const SMALL_WORDS = new Set([
@@ -108,11 +109,20 @@ export function escolherTema(folder, projetoNome, videoNome, choiceText) {
   const {
     tema, foco, fontes, nicho, nichoMotivo,
   } = input;
-  const { evidence, recordFields } = evidenceInput(input);
+  const { evidence, recordFields, originFields } = evidenceInput(input);
+  if (readsVidiq(evidence.origem) && !(clearedQueries(record) >= 1)) {
+    return {
+      chosen: false,
+      reason: 'no-vidiq-query',
+      projeto,
+      video,
+      message: 'the evidence says vidIQ gave it, but no vidIQ query is counted on this Vídeo: clear each query with liberar-consulta-vidiq before it is made',
+    };
+  }
   const aposta = tidyAposta(input.aposta);
   const moved = registrarVideo(folder, projetoNome, videoNome, JSON.stringify({
     status: 'Pesquisa', gate: null, tema, foco, fontes, nicho, nichoMotivo, ...recordFields, somar: { gates: 1 },
-  }), aposta);
+  }), { ...aposta, ...originFields });
   if (!moved.recorded) {
     const { recorded, ...failure } = moved;
     return { chosen: false, ...failure };

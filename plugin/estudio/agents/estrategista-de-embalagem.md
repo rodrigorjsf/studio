@@ -25,7 +25,7 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 | `<plugin>` | the plugin's root folder |
 | `<node>` | the Node program from the computer check |
 | `<kit>` | the Kit de marca the Vídeo follows (`kit.json`): `canal.nicho`, `canal.subnicho` and `canal.idioma`, the channel's language |
-| `<temas>` | the shortlist that passed the history check: for each topic its `tema`, its `foco`, its niche class with the reason, its source outlier (`titulo`, `canal`, `multiplicador`, `inscritos`), the volume and the competition she confirmed, its sources with their addresses and what the channel's own results said about it, always as a hypothesis |
+| `<temas>` | the shortlist that passed the history check: for each topic its `tema`, its `foco`, its niche class with the reason, its source outlier (`titulo`, `canal`, `multiplicador`, `inscritos`), the volume and the competition (read by vidIQ or confirmed by her), its sources with their addresses and what the channel's own results said about it, always as a hypothesis |
 | `<historico>` | the channel's history as `historico` returns it: the topics, titles and Apostas of its Vídeos, to keep this packaging from repeating theirs |
 
 ## Read first
