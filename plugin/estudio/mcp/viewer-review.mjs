@@ -189,7 +189,14 @@ function shortInputs(folder, record) {
   const { reference, ownScript, reason } = shortReferenceOf(folder);
   if (reason) throw new Refusal(reason, 'The Short has no narracao/curto.json that says what it tells, so there is nothing to judge.');
   const longFolder = path.join(path.dirname(folder), path.basename(record.videoLongo));
-  const long = recordOf(longFolder);
+  const { record: long, refusal } = readVideoRecord({ dir: longFolder });
+  if (refusal) {
+    throw new Refusal(
+      'no-video-longo',
+      `The Short's videoLongo points to the long Vídeo at ${longFolder}, and that folder has no readable video.md: restore the long Vídeo's video.md, or correct videoLongo in the Short's video.md.`,
+      { videoLongo: record.videoLongo, folder: longFolder },
+    );
+  }
   return {
     limit: SHORT_MAX_SECONDS,
     inputs: {

@@ -186,6 +186,20 @@ test('a Short with no record of what it says, or with no document, is refused, a
   assert.equal(agy.calls().length, 0);
 });
 
+test('a Short whose long Vídeo has no readable document is refused naming the long Vídeo\'s folder, and agy is never started', async () => {
+  const agy = standInAgy({ opinion: APPROVED });
+  const dir = curtoDeRoteiro();
+  const longFolder = folderOf(dir, VIDEO);
+  fs.rmSync(path.join(longFolder, 'video.md'));
+
+  const refused = (await judge(agy, { dir })).result.structuredContent;
+
+  assert.deepEqual([refused.reason, refused.videoLongo, refused.folder], ['no-video-longo', VIDEO, longFolder]);
+  assert.ok(refused.message.includes(longFolder), 'the refusal names the long Vídeo\'s folder');
+  assert.ok(refused.message.includes('videoLongo'), 'the refusal says the Short points there');
+  assert.equal(agy.calls().length, 0);
+});
+
 test('the tool lists the stage curto', async () => {
   const { server } = await openSession({ ...withoutAgy() });
 
