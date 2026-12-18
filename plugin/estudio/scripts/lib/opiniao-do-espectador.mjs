@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import {
-  CODIGOS_DO_ESPECTADOR, ESPECTADOR, ETAPA_DA_OPINIAO, placedProblem, planoToJudge, unfitForVerdict,
+  CODIGOS_DO_ESPECTADOR, ESPECTADOR, ETAPA_DA_OPINIAO, placedProblem, planoToJudge, secondProblemOf, secondsOutsideProblem, unfitForVerdict,
 } from './espectador.mjs';
 import { nfc, versions } from './estado.mjs';
 import {
@@ -20,12 +20,8 @@ const SCHEMA_VERSION = 1;
 const SECONDS_PER_MINUTE = 60;
 const INPUTS = ['render', 'pontos', 'comentarios', 'semAssistir', 'custo'];
 const POINT_PARTS = ['codigo', 'segundo', 'motivo'];
-const POINT = {
-  noun: 'point',
-  place: 'segundo',
-  placeProblem: (value) => (Number.isInteger(value) && value >= 0 ? null : 'must be the second of the Vídeo the point is about, a whole number from 0'),
-};
-const RENDER_OF_A_VERSION = 'render must be an MP4 in a version folder of the Vídeo, such as revisao/v01/render.mp4';
+const POINT = { noun: 'point', place: 'segundo', placeProblem: secondProblemOf('Vídeo', 'point') };
+export const RENDER_OF_A_VERSION = 'render must be an MP4 in a version folder of the Vídeo, such as revisao/v01/render.mp4';
 
 const recordFileOf = (dir, versao) => path.join(dir, REVISAO, versao, OPINIAO_DO_ESPECTADOR);
 
@@ -33,6 +29,21 @@ export function versionOf(relative) {
   const [folder, versao, name, ...rest] = relative.split('/');
   const isRender = typeof name === 'string' && rest.length === 0 && name.toLowerCase().endsWith('.mp4');
   return folder === REVISAO && matches(VERSION_NAME, versao) && isRender ? versao : null;
+}
+
+export function locateVersionRender(dir, render) {
+  const located = locateRender(dir, render);
+  if (located.reason) return located;
+  const relative = nfc(located.relative);
+  const versao = versionOf(relative);
+  return versao ? { file: located.file, relative, versao } : { reason: 'not-a-version-render', file: located.file };
+}
+
+export function judgedRender(dir) {
+  const { plano, reason } = planoToJudge(dir);
+  if (reason) return { reason };
+  const lock = lockOf(dir);
+  return lock ? { plano, duracaoSeg: lock.duracaoSeg } : { reason: 'narracao-not-locked' };
 }
 
 export const momentOf = (segundo) => `${Math.floor(segundo / SECONDS_PER_MINUTE)}:${String(segundo % SECONDS_PER_MINUTE).padStart(2, '0')}`;
@@ -44,10 +55,7 @@ export function pointsShapeProblem(pontos) {
   return pontos.map((point, index) => placedProblem(point, `pontos[${index}]`, POINT)).find(Boolean) ?? null;
 }
 
-export function pointsOutsideProblem(pontos, length) {
-  const outside = pontos.find(({ segundo }) => segundo >= length);
-  return outside ? `segundo ${outside.segundo} is not in the Vídeo, which lasts ${length} s` : null;
-}
+export const pointsOutsideProblem = (pontos, length) => secondsOutsideProblem(pontos, 'Vídeo', length);
 
 function readTurn(text) {
   const { value: input, problem: notJson } = parseJson(text);
@@ -130,6 +138,38 @@ export function shownOpinions(dir, versao) {
   });
 }
 
+const opinionFrom = (input, located, judged) => ({
+  render: located.relative,
+  sha256: sha256Of(located.file),
+  duracaoSeg: judged.duracaoSeg,
+  semAssistir: input.semAssistir,
+  pontos: input.pontos.map(({ codigo, segundo, motivo }) => ({
+    codigo, segundo, cena: sceneAt(judged.plano.cenas, segundo), motivo,
+  })),
+  comentarios: input.comentarios,
+  custo: input.custo,
+  registradoEm: nowOf().toISOString(),
+});
+
+const answerOf = (found, versao, opinion, data) => ({
+  recorded: true,
+  projeto: found.projeto,
+  video: found.video,
+  critico: ESPECTADOR,
+  etapa: ETAPA_DA_OPINIAO,
+  versao,
+  render: opinion.render,
+  semAssistir: opinion.semAssistir,
+  pontos: opinion.pontos,
+  comentarios: opinion.comentarios,
+  proximo: 'abrir-revisao',
+  status: data.status,
+  gate: data.gate ?? null,
+  turnosInternos: data.turnosInternos,
+  tokensInternos: data.tokensInternos,
+  segundosInternos: data.segundosInternos,
+});
+
 export function registrarOpiniaoDoEspectador(folder, projetoNome, videoNome, turnText) {
   const input = readTurn(turnText);
   if (input.problem) return { recorded: false, reason: 'invalid-turn', message: input.problem };
@@ -143,52 +183,20 @@ export function registrarOpiniaoDoEspectador(folder, projetoNome, videoNome, tur
     const { reason, ...extra } = unfit;
     return refuse(reason, extra);
   }
-  const located = locateRender(found.dir, input.render);
+  const located = locateVersionRender(found.dir, input.render);
+  if (located.reason === 'not-a-version-render') return refuse('invalid-turn', { message: RENDER_OF_A_VERSION });
   if (located.reason) return refuse(located.reason, { render: located.file });
-  const render = nfc(located.relative);
-  const versao = versionOf(render);
-  if (!versao) return refuse('invalid-turn', { message: RENDER_OF_A_VERSION });
-  const lock = lockOf(found.dir);
-  if (!lock) return refuse('narracao-not-locked');
-  const { plano, reason } = planoToJudge(found.dir);
-  if (reason) return refuse(reason);
-  const outside = pointsOutsideProblem(input.pontos, lock.duracaoSeg);
+  const judged = judgedRender(found.dir);
+  if (judged.reason) return refuse(judged.reason);
+  const outside = pointsOutsideProblem(input.pontos, judged.duracaoSeg);
   if (outside) return refuse('invalid-turn', { message: outside });
-  const { opinioes, problem } = readRecord(found.dir, versao);
+  const { opinioes, problem } = readRecord(found.dir, located.versao);
   if (problem) return refuse('invalid-turns', { message: problem });
 
   const { data, message } = addCostToInternalCounters(found.dir, input.custo);
   if (!data) return refuse('invalid-document', { message });
-  const opinion = {
-    render,
-    sha256: sha256Of(located.file),
-    duracaoSeg: lock.duracaoSeg,
-    semAssistir: input.semAssistir,
-    pontos: input.pontos.map(({ codigo, segundo, motivo }) => ({
-      codigo, segundo, cena: sceneAt(plano.cenas, segundo), motivo,
-    })),
-    comentarios: input.comentarios,
-    custo: input.custo,
-    registradoEm: nowOf().toISOString(),
-  };
-  const kept = [...opinioes.filter((own) => own.render !== render), opinion];
-  fs.writeFileSync(recordFileOf(found.dir, versao), `${JSON.stringify({ schemaVersion: SCHEMA_VERSION, opinioes: kept }, null, 2)}\n`);
-  return {
-    recorded: true,
-    projeto: found.projeto,
-    video: found.video,
-    critico: ESPECTADOR,
-    etapa: ETAPA_DA_OPINIAO,
-    versao,
-    render,
-    semAssistir: opinion.semAssistir,
-    pontos: opinion.pontos,
-    comentarios: opinion.comentarios,
-    proximo: 'abrir-revisao',
-    status: data.status,
-    gate: data.gate ?? null,
-    turnosInternos: data.turnosInternos,
-    tokensInternos: data.tokensInternos,
-    segundosInternos: data.segundosInternos,
-  };
+  const opinion = opinionFrom(input, located, judged);
+  const opinionsToWrite = [...opinioes.filter((own) => own.render !== opinion.render), opinion];
+  fs.writeFileSync(recordFileOf(found.dir, located.versao), `${JSON.stringify({ schemaVersion: SCHEMA_VERSION, opinioes: opinionsToWrite }, null, 2)}\n`);
+  return answerOf(found, located.versao, opinion, data);
 }
