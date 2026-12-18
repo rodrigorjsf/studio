@@ -71,11 +71,7 @@ export async function reviewCopyOf({ renderFile, durationSeconds, environment })
   return { ...copy, upload: 'reduced-copy' };
 }
 
-// agy's read_file loads a video only up to 100 MB (a 1.7 GB, 27-minute render was refused
-// and its "review" came back as a rejection). agy gets the render itself when it fits, or else
-// a copy encoded to fit: the bitrate is spread over the render's length with a margin, the
-// picture is scaled down to match it, and the copy is checked against the limit.
-export const AGY_MAX_BYTES = 95_000_000;
+export const AGY_MAX_BYTES = 18_000_000;
 const AGY_SIZE_MARGIN = 0.9;
 const AGY_AUDIO_BITS_PER_SECOND = 64_000;
 const AGY_MIN_VIDEO_BITS_PER_SECOND = 120_000;

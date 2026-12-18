@@ -3,11 +3,13 @@ import path from 'node:path';
 import {
   approvedInMonth, readInput, stopLimit, videoRecordsIn, videoWithKit,
 } from './creditos.mjs';
+import { curtoJudgement } from './espectador.mjs';
 import { isFinished, nfc } from './estado.mjs';
 import {
   CUSTO_REGISTRO, GENERATED_FILE, GERADOS, KIT, PLANO,
 } from './layout.mjs';
 import { priceTableState } from './precos.mjs';
+import { refusedWith } from './turnos.mjs';
 import {
   isNonNegativeNumber, isObject, nowOf, readJson,
 } from './valores.mjs';
@@ -31,6 +33,8 @@ const roundUsd = (amount) => Math.round(amount * MICRODOLLARS) / MICRODOLLARS;
 const amountOr0 = (value) => (isNonNegativeNumber(value) ? value : 0);
 const monthOf = (now) => now.toISOString().slice(0, 7);
 const sum = (amounts) => roundUsd(amounts.reduce((total, amount) => total + amount, 0));
+
+const viewerRefusal = (viewer, refuse) => (viewer.refusal ? refusedWith(refuse, viewer.refusal) : null);
 
 export function estimateProblem(estimate) {
   const exact = isObject(estimate) && Object.keys(estimate).length === COST_PARTS.length && COST_PARTS.every((part) => isNonNegativeNumber(estimate[part]));
@@ -89,7 +93,11 @@ export function aprovarCusto(folder, projetoNome, videoNome, inputText = '{}') {
   if (!plano?.aprovadoEm) return refuse('plano-not-approved');
   const estimate = input.custoEstimado ?? plano.custoEstimado;
   if (estimateProblem(estimate)) return refuse('no-estimate');
-  if (estimate.imagens + estimate.clipes > 0 && record.nivel !== 2) return refuse('not-nivel-2');
+  const paysForImages = estimate.imagens + estimate.clipes > 0;
+  if (paysForImages && record.nivel !== 2) return refuse('not-nivel-2');
+  const viewer = paysForImages ? curtoJudgement(dir, record) : { judged: false };
+  const held = viewerRefusal(viewer, refuse);
+  if (held) return held;
   const total = estimateTotal(estimate);
   const porCategoria = Object.fromEntries(COST_PARTS.map((part) => [part, estimate[part]]));
   const spent = amountOr0(record.custoGasto);
@@ -130,6 +138,7 @@ export function aprovarCusto(folder, projetoNome, videoNome, inputText = '{}') {
     gates: data.gates,
     aprovadoEm: data.custoAprovadoEm,
     precos: priceTableState(now),
+    ...(viewer.judged && { pontoEmAberto: viewer.pontoEmAberto }),
   };
 }
 
@@ -229,6 +238,8 @@ export function gastarCusto(folder, projetoNome, videoNome, inputText) {
 
   const closedGate = gateRefusal(record, categoria);
   if (closedGate) return refuse(closedGate);
+  const held = viewerRefusal(GENERATED_CATEGORIES.has(categoria) ? curtoJudgement(dir, record) : { judged: false }, refuse);
+  if (held) return held;
   const approved = costApproved(record);
   const { ledger, problem: unreadable } = readLedger(dir);
   if (unreadable) return refuse('invalid-ledger', { message: unreadable });

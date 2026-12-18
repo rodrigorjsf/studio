@@ -1,13 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { curtoJudgement, shortReferenceOf } from '../scripts/lib/espectador.mjs';
 import { RETIRED_SPEECH_PROVIDERS } from '../scripts/lib/kit.mjs';
 import {
-  NARRACAO, NARRACAO_PENDENTES, NARRACAO_REABERTURA, NARRACAO_REGISTRO,
+  GANCHO_AUDIO, NARRACAO, NARRACAO_PENDENTES, NARRACAO_REABERTURA, NARRACAO_REGISTRO, ROTEIRO_CURTO_AUDIO,
 } from '../scripts/lib/layout.mjs';
 import {
   WAV_FILE_NAME, fileNameOf, pendingPlanText, plannedStretchesOf,
 } from '../scripts/lib/narracao-pendentes.mjs';
 import { readJson } from '../scripts/lib/valores.mjs';
+import { scriptJudgement } from '../scripts/lib/veredito.mjs';
+import { readVideoRecord } from '../scripts/lib/video.mjs';
 import { chunkText } from './chunking.mjs';
 import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
 import { PRICE_DATE, dollars, speechCost, todayOf } from './prices.mjs';
@@ -39,6 +42,27 @@ function reopeningOf(folder) {
 
 const reopenedFor = (folder, fileName) => reopeningOf(folder)?.arquivos.includes(`${NARRACAO}/${fileName}`) ?? false;
 
+const SHORT_HOLDS = {
+  'no-verdict': ({ critico }) => `The ${critico} has not judged this Short yet: ask it, record its verdict with registrar-veredito, then narrate.`,
+  'verdict-outdated': ({ critico, mudou }) => `The ${mudou.join(' and ')} of this Short changed after the verdict of the ${critico}: have it judged again, then narrate.`,
+  'verdict-rejected': ({ critico }) => `The ${critico} rejected this Short: fix it and have it judged again, then narrate.`,
+  'verdict-doubts': ({ critico }) => `The ${critico} has doubts about this Short: answer them and have it judged again, then narrate.`,
+  'invalid-turns': ({ message }) => message,
+};
+
+const audioIn = (video, audio) => path.join(video, ...audio.split('/'));
+
+function unjudgedShort(folder, fileName) {
+  const video = path.dirname(folder);
+  const { reference, ownScript } = shortReferenceOf(video);
+  if (!reference || audioIn(video, ownScript ? ROTEIRO_CURTO_AUDIO : GANCHO_AUDIO) !== path.join(folder, fileName)) return null;
+  const { record } = readVideoRecord({ dir: video });
+  const held = (ownScript ? scriptJudgement(video).refusal : null) ?? curtoJudgement(video, record ?? {}).refusal;
+  if (!held) return null;
+  const { reason, ...details } = held;
+  return new Refusal(reason, SHORT_HOLDS[reason](details), details);
+}
+
 const retiredProviderRefusal = (provider) => new Refusal('retired', `The provider ${provider} was retired. The free voice is now kokoro, with the voice pm_alex: go through the voice step of the Grilling (/estudio:editar-projeto repeats it) to hear pm_alex and choose it, then narrate again.`);
 
 function speechRequestOf(args) {
@@ -58,6 +82,8 @@ function requestOf(args) {
   const fileName = args.fileName ?? DEFAULT_FILE_NAME;
   if (holdsLockedNarration(folder) && !reopenedFor(folder, fileName)) throw lockedRefusal();
   if (typeof fileName !== 'string' || !WAV_FILE_NAME.test(fileName)) throw refuseInput('The file name must be a plain name ending in .wav, without folders.');
+  const unjudged = unjudgedShort(folder, fileName);
+  if (unjudged) throw unjudged;
   return { ...request, text, folder, fileName };
 }
 

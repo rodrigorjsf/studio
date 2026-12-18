@@ -2,15 +2,16 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { APOSTA_DELA, APOSTA_DO_ESTUDIO } from '../plugin/estudio/scripts/lib/perfil.mjs';
 import {
   canalAprovado, cleanup, estudio, gravadoAprovado, projetoDir, run,
 } from './support/narrado.mjs';
 import { pluginText, sectionOf } from './support/shipped.mjs';
+import {
+  APOSTA, documento, ESCOLHA, FONTES, json, NICHO, NO_EVIDENCE, OUTLIER, perfilComAutonomia, PROJETO, videoEm, videoEmIdeia,
+} from './support/tema.mjs';
 
 after(cleanup);
-
-const PROJETO = 'Minutos Finais';
-const json = (value) => JSON.stringify(value);
 
 function lerOutliers(text, name = 'outliers.txt') {
   const dir = estudio();
@@ -212,28 +213,9 @@ test('conferir-temas refuses what is not a list of one-line topics, and a Projet
   assert.deepEqual(run('conferir-temas', dir, 'Sem Projeto', '["Pompeia"]').out, { checked: false, reason: 'unknown-projeto' });
 });
 
-const FONTES = [
-  'https://arquivo.example.org/cartas/plinio-a-tacito Carta de Plínio, o Jovem, a Tácito',
-  'Museu Arqueológico, Pompeia: a última manhã, https://museu.example.net/pompeia/ultima-manha',
-];
-const NICHO = { nicho: 'borda', nichoMotivo: 'Pompeia é do ano 79, mas é a mesma tragédia contada hora a hora.' };
 const DENTRO = { nicho: 'dentro', nichoMotivo: 'É uma tragédia do século XX, o nicho do canal.' };
 const FORA = { nicho: 'fora', nichoMotivo: 'Renda fixa não é uma tragédia do século XX.' };
-const ESCOLHA = { tema: 'A erupção do Vesúvio em Pompeia', foco: 'As últimas 24 horas dos moradores', fontes: FONTES, ...NICHO };
-
-const OUTLIER = {
-  titulo: 'Pompeia: o último dia', canal: 'Minutos Finais', multiplicador: 16.5, inscritos: 45000,
-};
-const NO_EVIDENCE = { outlier: null, volume: null, concorrencia: null };
 const ALL_MISSING = ['outlier', 'volume', 'concorrencia'];
-
-const documento = (dir, video) => fs.readFileSync(path.join(projetoDir(dir, PROJETO), 'videos', video, 'video.md'), 'utf8');
-const videoEm = (dir, video) => run('estado', dir).out.projetos.find((p) => p.id === PROJETO).videos.find((v) => v.id === video);
-
-function videoEmIdeia(video = 'Pompeia', dir = canalAprovado()) {
-  assert.equal(run('novo-video', dir, PROJETO, video).out.created, true);
-  return dir;
-}
 
 test('the topic Gate records the topic, its angle and its sources, closes the Gate, counts it and moves the Vídeo from Ideia to Pesquisa', () => {
   const dir = videoEmIdeia();
@@ -250,6 +232,7 @@ test('the topic Gate records the topic, its angle and its sources, closes the Ga
     foco: ESCOLHA.foco,
     fontes: FONTES,
     ...NICHO,
+    aposta: APOSTA,
     ...NO_EVIDENCE,
     validacao: 'sem validação',
     faltam: ALL_MISSING,
@@ -269,17 +252,12 @@ test('the topic Gate records the topic, its angle and its sources, closes the Ga
   );
 });
 
-function comAutonomia(dir, autonomia) {
-  const perfil = path.join(dir, 'perfil.md');
-  fs.writeFileSync(perfil, fs.readFileSync(perfil, 'utf8').replace(/^autonomia: .*$/m, `autonomia: ${autonomia}`));
-}
-
 const DECISAO = 'Escolhi Pompeia (outlier 16,5x); a alternativa era o naufrágio do Andrea Doria.';
 const aprovarTema = (dir, escolha) => run('aprovar-automatico', dir, PROJETO, 'Pompeia', 'tema', json({ escolha, decisao: DECISAO })).out;
 
 test('with Autonomia alta the Diretor picks the recommended topic, and the record says what he chose and the alternative', () => {
   const dir = videoEmIdeia();
-  comAutonomia(dir, 'alta');
+  perfilComAutonomia(dir, 'alta', APOSTA_DO_ESTUDIO);
   assert.equal(run('aprovar-automatico', dir, PROJETO, 'Pompeia', 'tema', json({ escolha: ESCOLHA })).out.reason, 'invalid-input');
   const out = aprovarTema(dir, ESCOLHA);
   assert.equal(out.approved, true, json(out));
@@ -289,9 +267,64 @@ test('with Autonomia alta the Diretor picks the recommended topic, and the recor
   assert.deepEqual([aprovacao.gate, aprovacao.decisao], ['tema', DECISAO]);
 });
 
+function assertTopicStaysHers(dir, expectedReason) {
+  const before = documento(dir, 'Pompeia');
+  const out = aprovarTema(dir, { ...ESCOLHA, ...DENTRO });
+  assert.deepEqual([out.approved, out.reason, out.projeto, out.video], [false, expectedReason, PROJETO, 'Pompeia'], json(out));
+  assert.equal(documento(dir, 'Pompeia'), before);
+  assert.equal(videoEm(dir, 'Pompeia').status, 'Ideia');
+  assert.deepEqual(videoEm(dir, 'Pompeia').aprovacoesAutomaticas, []);
+}
+
+for (const [name, aposta] of [['no option in the Perfil', null], ['the option saying the Aposta is hers', APOSTA_DELA]]) {
+  test(`with Autonomia alta and ${name} the automatic approval of the topic is refused with a reason of its own, and the Vídeo stays in Ideia`, () => {
+    const dir = videoEmIdeia();
+    perfilComAutonomia(dir, 'alta', aposta);
+    assertTopicStaysHers(dir, 'aposta-is-hers');
+    const hers = run('escolher-tema', dir, PROJETO, 'Pompeia', json({ ...ESCOLHA, ...DENTRO })).out;
+    assert.deepEqual([hers.chosen, hers.status], [true, 'Pesquisa']);
+  });
+}
+
+test('with Autonomia alta and the option turned off the topic is approved, recorded and listed among the automatic decisions', () => {
+  const dir = videoEmIdeia();
+  perfilComAutonomia(dir, 'alta', APOSTA_DO_ESTUDIO);
+  const out = aprovarTema(dir, { ...ESCOLHA, ...DENTRO });
+  assert.deepEqual([out.approved, out.status, out.automatica, out.aprovacoesAutomaticas], [true, 'Pesquisa', true, 1]);
+  const { aprovacoesAutomaticas } = videoEm(dir, 'Pompeia');
+  assert.deepEqual(aprovacoesAutomaticas.map(({ gate, autonomia, decisao }) => [gate, autonomia, decisao]), [['tema', 'alta', DECISAO]]);
+});
+
+test('with Autonomia alta the option is read when the topic is approved: turning it on again hands the next topic back to her', () => {
+  const dir = videoEmIdeia();
+  videoEmIdeia('Titanic', dir);
+  perfilComAutonomia(dir, 'alta', APOSTA_DO_ESTUDIO);
+  assert.equal(aprovarTema(dir, { ...ESCOLHA, ...DENTRO }).approved, true);
+  perfilComAutonomia(dir, 'alta', APOSTA_DELA);
+  const titanic = run('aprovar-automatico', dir, PROJETO, 'Titanic', 'tema', json({ escolha: { ...ESCOLHA, ...DENTRO, tema: 'O naufrágio do Titanic' }, decisao: DECISAO })).out;
+  assert.deepEqual([titanic.approved, titanic.reason], [false, 'aposta-is-hers']);
+  assert.equal(videoEm(dir, 'Titanic').status, 'Ideia');
+});
+
+test('with Autonomia alta an option that is not one of the two leaves the topic to her', () => {
+  const dir = videoEmIdeia();
+  perfilComAutonomia(dir, 'alta', 'talvez');
+  assertTopicStaysHers(dir, 'aposta-is-hers');
+});
+
+for (const autonomia of ['baixa', 'média']) {
+  for (const aposta of [null, APOSTA_DELA, APOSTA_DO_ESTUDIO]) {
+    test(`with Autonomia ${autonomia} the topic is not eligible whatever the option says (${aposta ?? 'none'}), as before`, () => {
+      const dir = videoEmIdeia();
+      perfilComAutonomia(dir, autonomia, aposta);
+      assertTopicStaysHers(dir, 'not-eligible');
+    });
+  }
+}
+
 test('with Autonomia alta a topic inside the niche is approved automatically and its class is kept', () => {
   const dir = videoEmIdeia();
-  comAutonomia(dir, 'alta');
+  perfilComAutonomia(dir, 'alta', APOSTA_DO_ESTUDIO);
   const out = aprovarTema(dir, { ...ESCOLHA, ...DENTRO });
   assert.deepEqual([out.approved, out.status, out.nicho], [true, 'Pesquisa', 'dentro']);
   assert.equal(run('historico', dir, PROJETO).out.videos[0].nicho, 'dentro');
@@ -299,7 +332,7 @@ test('with Autonomia alta a topic inside the niche is approved automatically and
 
 test('with Autonomia alta a topic outside the niche is refused with and without a confirmation in the request, and the Vídeo stays in Ideia', () => {
   const dir = videoEmIdeia();
-  comAutonomia(dir, 'alta');
+  perfilComAutonomia(dir, 'alta', APOSTA_DO_ESTUDIO);
   const before = documento(dir, 'Pompeia');
   const fora = { ...ESCOLHA, ...FORA };
 
@@ -399,7 +432,7 @@ test('a topic outside the niche is refused with a reason of its own until she co
 test('a topic both covered and outside the niche needs both confirmations, and either one alone is refused', () => {
   const dir = canalComHistorico();
   const titanicFora = {
-    tema: 'O naufrágio do Titanic', foco: 'O preço da passagem como renda fixa', fontes: FONTES, ...FORA,
+    tema: 'O naufrágio do Titanic', foco: 'O preço da passagem como renda fixa', fontes: FONTES, ...FORA, aposta: APOSTA,
   };
   const attempt = (extra) => run('escolher-tema', dir, PROJETO, 'Sem tema ainda', json({ ...titanicFora, ...extra })).out;
 
@@ -521,7 +554,7 @@ test('a Vídeo sent back to Ideia that chooses again with less evidence keeps no
 
 test('with Autonomia alta the Diretor chooses a topic with no validation at all, and one with evidence keeps it', () => {
   const dir = videoEmIdeia();
-  comAutonomia(dir, 'alta');
+  perfilComAutonomia(dir, 'alta', APOSTA_DO_ESTUDIO);
   const semValidacao = aprovarTema(dir, { ...ESCOLHA, ...DENTRO });
   assert.deepEqual([semValidacao.approved, semValidacao.status, semValidacao.validacao], [true, 'Pesquisa', 'sem validação']);
 
@@ -556,7 +589,7 @@ test('the topic Gate refuses a Vídeo that is not in Ideia, one that does not ex
 
 test('a topic the channel already covered is refused with the Vídeos that cover it, unless she insists', () => {
   const dir = canalComHistorico();
-  const titanic = { tema: 'O naufrágio do Titanic', foco: 'A orquestra que continuou tocando', fontes: FONTES, ...NICHO };
+  const titanic = { tema: 'O naufrágio do Titanic', foco: 'A orquestra que continuou tocando', fontes: FONTES, ...NICHO, aposta: APOSTA };
 
   const refused = run('escolher-tema', dir, PROJETO, 'Sem tema ainda', json(titanic)).out;
   assert.deepEqual(refused, {
@@ -586,7 +619,7 @@ test('the topic Gate does not choose while the history of the channel cannot be 
 test('a Vídeo sent back to Ideia can choose its own earlier topic again', () => {
   const dir = canalComHistorico();
   run('registrar-video', dir, PROJETO, 'Titanic', json({ status: 'Ideia' }));
-  const out = run('escolher-tema', dir, PROJETO, 'Titanic', json({ tema: 'O naufrágio do Titanic', foco: 'O rádio que ninguém ouviu', fontes: FONTES, ...NICHO })).out;
+  const out = run('escolher-tema', dir, PROJETO, 'Titanic', json({ tema: 'O naufrágio do Titanic', foco: 'O rádio que ninguém ouviu', fontes: FONTES, ...NICHO, aposta: APOSTA })).out;
   assert.equal(out.chosen, true);
   assert.equal(out.status, 'Pesquisa');
 });
@@ -594,7 +627,7 @@ test('a Vídeo sent back to Ideia can choose its own earlier topic again', () =>
 for (const autonomia of ['baixa', 'média']) {
   test(`with Autonomia ${autonomia} the topic Gate stays hers, whatever the niche class`, () => {
     const dir = videoEmIdeia();
-    comAutonomia(dir, autonomia);
+    perfilComAutonomia(dir, autonomia);
     for (const nicho of [DENTRO, NICHO]) {
       const out = aprovarTema(dir, { ...ESCOLHA, ...nicho });
       assert.equal(out.approved, false);
@@ -651,5 +684,23 @@ test('the Ideia section and the Autonomia reference name the niche class, the co
     for (const word of ['nicho', 'nichoMotivo', 'nichoConfirmado', 'outside-niche', 'dentro', 'borda', 'fora']) {
       assert.ok(text.includes(word), `${name} never names ${word}`);
     }
+  }
+});
+
+test('the Ideia section, the Autonomia reference, the Perfil skill and the entry skill name the Aposta option, its two answers and the refusal that keeps the topic hers', () => {
+  const texts = {
+    'the Ideia section': ideiaSection(),
+    'the Autonomia reference': pluginText('skills', 'estudio', 'references', 'autonomia.md'),
+    'the Perfil skill': pluginText('skills', 'perfil', 'SKILL.md'),
+    'the entry skill': pluginText('skills', 'estudio', 'SKILL.md'),
+  };
+  const named = {
+    'the Ideia section': ['aposta-is-hers', 'perfil.aposta'],
+    'the Autonomia reference': ['aposta-is-hers', '`aposta`', 'minha', 'do estúdio'],
+    'the Perfil skill': ['`aposta`', 'minha', 'do estúdio', 'alta'],
+    'the entry skill': ['`aposta`', 'minha', 'do estúdio'],
+  };
+  for (const [name, words] of Object.entries(named)) {
+    for (const word of words) assert.ok(texts[name].includes(word), `${name} never names ${word}`);
   }
 });

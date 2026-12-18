@@ -10,6 +10,8 @@ import {
 import {
   gravadoComVideo, historyOf, json, URL_DO_VIDEO,
 } from './support/publicado.mjs';
+import { ALL_LAYOUTS } from './support/miniatura.mjs';
+import { NO_EVIDENCE, NO_ORIGEM } from './support/tema.mjs';
 
 after(cleanup);
 
@@ -177,8 +179,10 @@ function narradoPublicado(video = 'Pompeia', publicadoEm = '2026-12-01') {
 }
 
 const NO_PERFORMANCE = { visualizacoes7dias: null, visualizacoes28dias: null, retencao: null, ctr: null };
-const NO_EVIDENCE = { outlier: null, volume: null, concorrencia: null };
 const ALL_MISSING = ['outlier', 'volume', 'concorrencia'];
+const NO_TRACOS = {
+  abertura: null, arco: null, formulaDoTitulo: null, layouts: null, mix: null,
+};
 const NOT_MEASURED = {
   comparavel: false, motivo: 'not-measured', medida: null, formato: 'longo',
 };
@@ -189,6 +193,12 @@ const ONE_MEASURED = {
   curto: { medidos: 0, podemPesar: false },
 };
 const NONE_MEASURED = { ...ONE_MEASURED, longo: { medidos: 0, podemPesar: false } };
+const NO_LAYOUT_TESTED = {
+  minimoParaPesar: VIDEOS_MEDIDOS_PARA_PESAR,
+  porLayout: ALL_LAYOUTS.map((layout) => ({
+    layout, testes: 0, vitorias: 0, semVencedor: 0, podemPesar: false,
+  })),
+};
 
 test('registrar-desempenho records the views at 7 days, the retention and the CTR she pasted, and leaves the rest empty', () => {
   const dir = narradoPublicado();
@@ -411,6 +421,9 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         foco: 'As últimas 24 horas',
         nicho: null,
         nichoMotivo: null,
+        aposta: null,
+        promessaConfirmadaEm: null,
+        promessasAnteriores: [],
         ...NO_EVIDENCE,
         validacao: 'sem validação',
         faltam: ALL_MISSING,
@@ -421,6 +434,9 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         url: URL_DO_VIDEO,
         desempenho: { visualizacoes7dias: 12400, visualizacoes28dias: 58000, retencao: 41.5, ctr: 5.2 },
         hipotese: null,
+        testes: null,
+        tracos: NO_TRACOS,
+        variedade: null,
         comparacao: {
           comparavel: false, motivo: 'no-other-measured-video', medida: '28dias', formato: 'longo',
         },
@@ -434,11 +450,15 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         foco: 'A decisão do teste',
         nicho: 'borda',
         nichoMotivo: 'Uma tragédia de 1986, no limite do século XX.',
+        aposta: null,
+        promessaConfirmadaEm: null,
+        promessasAnteriores: [],
         outlier: {
           titulo: 'Chernobyl, hora a hora', canal: 'Canal Cinza', multiplicador: 12, inscritos: null,
         },
         volume: 8400,
         concorrencia: null,
+        origem: NO_ORIGEM,
         validacao: 'parcial',
         faltam: ['concorrencia'],
         fontes: [],
@@ -448,6 +468,9 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         url: null,
         desempenho: NO_PERFORMANCE,
         hipotese: null,
+        testes: null,
+        tracos: NO_TRACOS,
+        variedade: null,
         comparacao: NOT_MEASURED,
         path: 'projetos/Minutos Finais/videos/Alfa',
       },
@@ -459,6 +482,9 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         foco: null,
         nicho: null,
         nichoMotivo: null,
+        aposta: null,
+        promessaConfirmadaEm: null,
+        promessasAnteriores: [],
         ...NO_EVIDENCE,
         validacao: null,
         faltam: [],
@@ -469,18 +495,22 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         url: null,
         desempenho: NO_PERFORMANCE,
         hipotese: null,
+        testes: null,
+        tracos: NO_TRACOS,
+        variedade: null,
         comparacao: NOT_MEASURED,
         path: 'projetos/Minutos Finais/videos/Beta',
       },
     ],
     medicao: ONE_MEASURED,
+    layouts: NO_LAYOUT_TESTED,
   });
 });
 
 test('historico of a Projeto with no Vídeo is an empty list', () => {
   const dir = canalAprovado(NARRADO);
   assert.deepEqual(historyOf(dir), {
-    read: true, projeto: NARRADO, tipo: 'narrado', videos: [], medicao: NONE_MEASURED,
+    read: true, projeto: NARRADO, tipo: 'narrado', videos: [], medicao: NONE_MEASURED, layouts: NO_LAYOUT_TESTED,
   });
 });
 
@@ -500,6 +530,9 @@ test('historico reads what publicar and registrar-desempenho recorded, for a Gra
     foco: null,
     nicho: null,
     nichoMotivo: null,
+    aposta: null,
+    promessaConfirmadaEm: null,
+    promessasAnteriores: [],
     ...NO_EVIDENCE,
     validacao: null,
     faltam: [],
@@ -510,10 +543,12 @@ test('historico reads what publicar and registrar-desempenho recorded, for a Gra
     url: 'https://youtu.be/abcdefghijk',
     desempenho: { ...NO_PERFORMANCE, ctr: 4.1 },
     hipotese: null,
+    testes: null,
     comparacao: NOT_MEASURED,
     path: 'projetos/Minha Empresa/videos/Dica rápida',
   }]);
   assert.deepEqual(history.medicao, NONE_MEASURED);
+  assert.equal('layouts' in history, false);
 });
 
 test('historico names an unknown Projeto', () => {

@@ -10,7 +10,7 @@ export const ONE_FRAME = 1 / NARRADO_FPS + SAME_TIME;
 const SHOTS_PER_MINUTE_TOLERANCE = 0.2;
 export const START_WINDOW_AFTER_WORD = 0.3;
 
-const round = (value, places = 2) => Math.round(value * 10 ** places) / 10 ** places;
+export const round = (value, places = 2) => Math.round(value * 10 ** places) / 10 ** places;
 
 export const isInsideVideo = (value) => typeof value === 'string' && value.trim() !== ''
   && !value.startsWith('/') && !value.includes('\\') && !value.split('/').includes('..');
@@ -97,7 +97,7 @@ function rhythmProblem({ planosPorMinuto, alvo, faixa }) {
   return [`the shot list runs at ${planosPorMinuto} shots a minute; the channel's template asks for ${alvo}, within ${SHOTS_PER_MINUTE_TOLERANCE * 100}%`];
 }
 
-function mixOf(cenas) {
+export function mixOf(cenas) {
   const counts = Object.fromEntries(NARRADO_SCENES.map((tipo) => [tipo, cenas.filter((cena) => cena?.tipo === tipo).length]));
   return Object.fromEntries(Object.entries(counts).map(([tipo, count]) => [tipo, cenas.length === 0 ? 0 : round(count / cenas.length)]));
 }

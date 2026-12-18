@@ -9,7 +9,7 @@ import {
   CLIP_FRAMES, SAMPLE_RATE, VOICE_PROVIDERS, providerVoicing, readWavFile, toneClip,
 } from './support/fake-voices.mjs';
 import {
-  LONG_TEXTS, PROJETO, VIDEO, hasShell, heardByStretch, narracaoFile, narrarTudo, pastaDoVideo, plannedStretches, speechStandIn, toneSamples, videoNarrando,
+  LONG_TEXTS, PROJETO, VIDEO, assemble, hasShell, heardByStretch, narracaoFile, narrarTudo, pastaDoVideo, plannedStretches, speechStandIn, stageOf, toneSamples, videoNarrando,
 } from './support/narracao.mjs';
 
 after(cleanup);
@@ -34,8 +34,6 @@ async function narrateStretches(dir, stretches, clip, spec = GOOGLE) {
   return { provider, results };
 }
 
-const stageOf = (dir) => run('narracao', dir, PROJETO, VIDEO).out;
-const assemble = (dir) => run('montar-narracao', dir, PROJETO, VIDEO).out;
 
 test('re-narrating one stretch calls the provider for that stretch alone and replaces only its audio in the narration', async () => {
   const dir = videoNarrando({ voz: { provedor: GOOGLE.id, voz: GOOGLE.voice, estilo: '' } });

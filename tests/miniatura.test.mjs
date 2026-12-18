@@ -46,6 +46,22 @@ test('a generated image becomes thumbnail 2 of the Entrega, fitted to 1280 by 72
   assert.equal(fs.existsSync(path.join(video, 'gerados', 'miniatura-1.jpg')), true);
 });
 
+test('a Kit with no thumbnail style gives the same file as the command gave before styles existed', needsFfmpeg, () => {
+  const { dir, video } = fixture();
+  const { out } = miniatura(dir, { numero: 2, origem: 'gerada', arquivo: 'gerados/miniatura-1.jpg' });
+  const reference = path.join(path.dirname(dir), 'referencia.jpg');
+  const drawn = spawnSync(tools.ffmpeg, [
+    '-v', 'error', '-y', '-i', path.join(video, 'gerados', 'miniatura-1.jpg'),
+    '-vf', 'scale=1280:720:force_original_aspect_ratio=increase,crop=1280:720',
+    '-pix_fmt', 'yuvj420p', '-frames:v', '1', '-c:v', 'mjpeg', '-q:v', '3', '-f', 'image2', reference,
+  ], { encoding: 'utf8' });
+
+  assert.equal(drawn.status, 0, drawn.stderr);
+  assert.equal(out.made, true, JSON.stringify(out));
+  assert.equal('layout' in out || 'frase' in out, false);
+  assert.deepEqual(fs.readFileSync(path.join(video, 'entrega', 'miniatura-2.jpg')), fs.readFileSync(reference));
+});
+
 test('an archive photo of a 4:3 frame is cropped to 16:9 and treated: its corners are darker than the plain fit of the same image', needsFfmpeg, () => {
   const { dir, video } = fixture();
   recordAsset(dir, 'ativos/retrato.png', 1);

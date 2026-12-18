@@ -2,7 +2,7 @@
 
 Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEMA.md).
 
-- [Overview](overview.md) — current synthesis of the studio plugin project (updated 2026-12-17)
+- [Overview](overview.md) — current synthesis of the studio plugin project (updated 2026-12-18)
 
 ## Sources
 
@@ -24,16 +24,17 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 - [Research — local, free pt-BR TTS engines](sources/tts-local-pt-br-survey.md) — desk shortlist of open pt-BR engines by licence and runtime; ~25 ruled out; no TTS word timings (updated 2026-12-02)
 - [Bake-off — local pt-BR TTS, blind listening and ONNX](sources/tts-local-pt-br-bakeoff.md) — blind ratings against Gemini (Kokoro `pm_alex` 4/5 with spelled numbers, every other local voice 1/5) and Kokoro on onnxruntime without PyTorch (updated 2026-12-02)
 - [Timed reference journey — how much of a Vídeo is the conversation](sources/timed-reference-journey.md) — a Gravado and a Narrado Vídeo timed per phase, model and orchestration against commands (spec #120, ticket #124) (updated 2026-12-15)
+- [Research — what YouTube's API policies allow the studio to store and to calculate (2026)](sources/youtube-api-policies-2026.md) — her own channel's numbers kept as long as necessary with a 30-day re-check, other channels' public data 30 days at most, no derived metric (outliers stay pasted or from vidIQ) without Google's approval, what the connection must show and offer, Personal mode needs no verification (ticket #226 of spec #225) (updated 2026-12-18)
 
 ## Entities
 
-- [Studio personas](entities/studio-personas.md) — ~15 studio roles in four families and the compressed solo-creator chain; the README section "Quem trabalha em cada etapa" holds the actors and Gates tables, the Crítico de roteiro the fifth Crítico, also judging a Short's own script (updated 2026-12-17)
+- [Studio personas](entities/studio-personas.md) — ~15 studio roles in four families and the compressed solo-creator chain; the README section "Quem trabalha em cada etapa" holds the actors and Gates tables, the Crítico de roteiro the fifth Crítico, also judging a Short's own script, the Crítico do espectador the sixth, judging a long Vídeo's Plano and the first-minute preview and each Short's script or stretch as a viewer through Antigravity and advising on the finished render, and the Estrategista de embalagem, an Autor that writes each topic's Aposta, the one that replaces a promise the research kills and, while a long Vídeo is built, its titles, description summary, keywords and thumbnail phrases and scenes, read again at the Entrega (updated 2026-12-18)
 
 ## Concepts
 
-- [Approval gate](concepts/approval-gate.md) — one gate primitive: maker, internal critic, consolidated notes, decision, round counter; review Rodadas in versioned folders; credit Gate and ~20% stop, the script Gate held by the recorded verdicts of the Verificador and of the Crítico de roteiro, who yields after two rejections, and held where a Short with a script of its own is narrated (updated 2026-12-17)
+- [Approval gate](concepts/approval-gate.md) — one gate primitive: maker, internal critic, consolidated notes, decision, round counter; review Rodadas in versioned folders; credit Gate and ~20% stop, the script Gate held by the recorded verdicts of the Verificador and of the Crítico de roteiro, who yields after two rejections, and held where a Short is narrated and where its images are paid, the topic, and a promise the research kills, hers under `alta` unless the Perfil's `aposta` option says otherwise (updated 2026-12-18)
 - [Brand kit per front](concepts/brand-kit-per-front.md) — persisted, enforced identity per Projeto, built as projetos/<projeto>/kit.json, with the Narrado channel block (updated 2026-11-30)
-- [Canal dark production](concepts/canal-dark-production.md) — faceless long-form mode: measured template, added stages, policy as pipeline checks, open questions; not built (updated 2026-12-17)
+- [Canal dark production](concepts/canal-dark-production.md) — faceless long-form mode: measured template, added stages, policy as pipeline checks, open questions; not built (updated 2026-12-18)
 - [Caderno](concepts/caderno.md) — two-layer memory of Elogios, Queixas, Soluções, built in ticket #40; Diretor sole writer via the `caderno` command; issue drafts published only on her consent, built in ticket #43 (updated 2026-09-30)
 - [Grilling catalogue](concepts/grilling-catalogue.md) — brand vs per-video interview topics translated under locked-final-cut, with the Narrado catalogue (updated 2026-11-30)
 - [Licence ledger](concepts/licence-ledger.md) — per-asset licence record for free media, credits block, usable and excluded sources; built in ticket #63; one place decides whether an entry can be recorded: closed licence list and every URL inside its source, ticket #115 (updated 2026-12-14)

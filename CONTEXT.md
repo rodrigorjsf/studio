@@ -23,7 +23,7 @@ The persona that runs the Grilling for the Perfil, a Projeto or a Vídeo.
 _Avoid_: interviewer bot, onboarding wizard
 
 **Crítico**:
-A persona that approves or rejects another persona's output and never edits it; there are five — QC técnico, Guardião da marca, Revisor de plataforma, Verificador de fatos, Crítico de roteiro.
+A persona that approves or rejects another persona's output and never edits it; there are six — QC técnico, Guardião da marca, Revisor de plataforma, Verificador de fatos, Crítico de roteiro, Crítico do espectador.
 _Avoid_: reviewer (when the Criadora's review is meant), checker
 
 **Verificador de fatos**:
@@ -34,6 +34,18 @@ _Avoid_: fact-checker (in chat), revisor, pesquisador
 The Crítico that judges whether a script holds a viewer — its hook, its promise, its rhythm and its payoff — before anything is narrated. It never judges facts; when the two disagree, the Verificador de fatos wins.
 _Avoid_: revisor de roteiro, editor de roteiro, Roteirista-estrategista (that persona writes the Plano)
 
+**Crítico do espectador**:
+The sixth Crítico. It judges, as a viewer who clicked would, whether a Narrado Vídeo is worth staying for, before the full render: first the Plano of a long Vídeo, from its shot list with the words spoken over each shot, then its Prévia, the first minute rendered with its sound; and a Short, from its promise, its delivery and its script or stretch, before any image is paid for it. A rejection carries one code of a closed list (`trecho-parado`, `promessa-atrasada`, `repeticao`, `sem-valor`) and the scene it is about, or on the Prévia and on a Short the second; anything else is a comment and never rejects. It runs on the Antigravity CLI, on her own plan, and never on the Gemini API; when Antigravity cannot answer, Claude judges from the text (on the Prévia, from frames, the words and measurements of the sound) and the verdict is marked "sem assistir", which only advises. After two rejections in a row at a stage it yields: the work goes on with the open point recorded and shown to her. On the finished render of a version it only advises: it names the seconds where a viewer would leave, each with a code from the same list, and never rejects the version (see Opinião do espectador). The last word stays hers.
+_Avoid_: crítico de audiência, analista de retenção (the Analista do canal explains numbers after publication), Guardião da marca (that Crítico judges the Kit, not attraction)
+
+**Opinião do espectador**:
+What the Crítico do espectador says about the full render of a version, once the internal Críticos are through: the seconds where a viewer would leave, each with a code of its closed list, the scene of the Plano at that second and one sentence, as advice. It never rejects the version, never adds a turn to the internal loop and never delays her review, which opens the same way with many points, with none and with no opinion at all; she sees the points then, with their minute and second, after what the Críticos said. It is kept with the version and follows the bytes of the render: a new render needs a new one and a byte-for-byte copy keeps it. It is apart from the second opinion of the Pacote de provas, which keeps judging correctness.
+_Avoid_: veredito do espectador, nota, score, segunda opinião (that is the Pacote de provas's check)
+
+**Prévia**:
+The first minute of a long Narrado Vídeo rendered with its mixed sound, or the whole Vídeo when it is shorter, before the full render, in the Vídeo's `previa/` folder. The Crítico do espectador watches it and can send it back, each reason naming a second of it; the Diretor shows it to her and goes on, so it is never a Gate and never makes the studio wait for her, and a note of hers about that minute stops the full render and goes to the Motion designer as a change. It is never a version and never the Entrega, a version whose first minute did not change needs no new one, and two renders never run at once.
+_Avoid_: preview render, amostra, trailer, versão
+
 **Pesquisador de arquivo**:
 The persona that finds, for each `arquivo` shot of an approved Plano, a free-licence photo or clip that shows what the shot needs, and answers with a Lista de arquivo. It never generates images, edits the Plano or records licences; it searches media, not facts.
 _Avoid_: pesquisador (alone), image searcher, arquivista
@@ -41,6 +53,10 @@ _Avoid_: pesquisador (alone), image searcher, arquivista
 **Social media**:
 The persona that writes a Vídeo's Texto do post after it is approved, for the platforms the Projeto posts on.
 _Avoid_: copywriter, redator, marketing
+
+**Estrategista de embalagem**:
+The Autor that writes the Aposta of each topic the Diretor suggests for a new Narrado Vídeo, from the evidence of the topic. A topic for which it finds no good packaging does not enter the shortlist, which holds at most three Apostas. While the long Vídeo is built, once the cost Gate has passed, it also writes the packaging of the whole Vídeo from the Aposta she chose (the three title variants, the summary of the description, the keywords, the category and the layout, phrase and scene of each thumbnail), saying nothing the script and its Dossiê do not support, and at the Entrega it reads that packaging again beside the Vídeo that was made and changes only what no longer holds. The Diretor writes no title and the Artista generativo invents no scene: it only draws the one it receives. It checks its list with the studio's command, never judges its own work, never draws a thumbnail and never talks to the Criadora.
+_Avoid_: copywriter, redator, gerador de títulos, SEO
 
 **Autor**:
 The persona that produced the artifact a Crítico judges. A Crítico is never the Autor of what it judges.
@@ -57,7 +73,7 @@ Who the Criadora is: what she does, her routine and time to approve, technical l
 _Avoid_: account, user profile, persona
 
 **Autonomia**:
-How much the Criadora delegates to the Diretor (baixa, média, alta); it decides which Gates become automatic, recorded approvals. Alta is **result first**: the Diretor decides every stop up to her review of the edit, within the Kit's cost ceilings, and shows each decision beside the version.
+How much the Criadora delegates to the Diretor (baixa, média, alta); it decides which Gates become automatic, recorded approvals. Alta is **result first**: the Diretor decides every stop up to her review of the edit, within the Kit's cost ceilings, and shows each decision beside the version. The topic and its Aposta are the exception: under alta they stay hers unless her Perfil's `aposta` option says `do estúdio`.
 _Avoid_: trust level, automation level
 
 **Projeto**:
@@ -97,7 +113,7 @@ One editing job inside a Projeto, from its short briefing to its Entrega, with i
 _Avoid_: job, edit, episode, task
 
 **Short**:
-A vertical Vídeo of a Narrado Projeto that tells one complete idea of a long Vídeo's topic, with a script and Narração of its own or a stretch of the long one's, and its own Status, Pacote de provas and history.
+A vertical Vídeo of a Narrado Projeto that tells one complete idea of a long Vídeo's topic, with a script and Narração of its own or a stretch of the long one's, and its own Status, Pacote de provas and history. It records its own **promessa** and its own **entrega**, one sentence each: what a viewer who never saw the long Vídeo is promised, and what the Short itself gives them. The Shorts of a topic make different promises, and the Crítico do espectador judges a Short before any image is paid for it. The three Shorts of a topic are written and judged while the long Vídeo is built, once the scenes they name have their files, and a Short is never narrated before the verdicts its kind needs.
 _Avoid_: corte, clipe, cut-down
 
 **Status**:
@@ -135,8 +151,36 @@ The Diretor's judgment of a topic against the channel's niche: dentro (the chann
 _Avoid_: tema válido, relevância, score
 
 **Validação do tema**:
-How much evidence of demand a topic carries: validado (its source outlier, search volume and competition), parcial (some of them) or sem validação (none). The command derives it from what she pasted and never takes it as an input; the size of the source outlier's channel is shown beside it and is not one of the three. It warns; it never blocks, and it promises no views.
+How much evidence of demand a topic carries: validado (its source outlier, search volume and competition), parcial (some of them) or sem validação (none). The command derives it from the evidence it is given and never takes it as an input; each piece carries its origin (read from vidIQ, or pasted by her) and the day, and the origin never changes the level; the size of the source outlier's channel is shown beside it and is not one of the three. It warns; it never blocks, and it promises no views.
 _Avoid_: score, aprovação do tema (that is the Gate)
+
+**Consulta do vidIQ**:
+A question the Diretor asks of her connected vidIQ to read the demand of a topic that reached the final, with its credits. Only two kinds exist, the volume and competition of a topic and its outliers; a score of a title or of a thumbnail is never one. A command clears each Consulta before it is made, counts it on the Vídeo and refuses the fifth (4 per Vídeo, so her free credits last the month); a Consulta that failed and spent no credit is given back, and the count shows it. Without a connection, without credits or after an error the studio says so in one line and goes on with what she pastes.
+_Avoid_: pesquisa no vidIQ, nota do título, nota da miniatura
+
+**Aposta**:
+The packaging a suggested topic goes out with, chosen by the Criadora together with the topic at the topic Gate: its promise in one sentence, two or three different titles of at most 100 characters, the thumbnail's phrase (two to four words, never equal to a title) and the thumbnail's scene in words. The topic command requires every part and keeps them on the Vídeo, and the channel's history returns them; a Vídeo from before it has none and is never asked for one. It is a bet, never a forecast: it promises no views. Under Autonomia alta the Diretor chooses it only when her Perfil's `aposta` option says `do estúdio`. Its promise is provisional until the script is approved: the Crítico de roteiro judges the script against it, and when the research shows the sources do not pay it the Vídeo goes back for a new Aposta before the script is written, chosen by her when the Aposta is hers and by the Diretor, as one of his decisions, otherwise; the replaced one stays in the record with the reason, and approving the script confirms the promise.
+_Avoid_: pacote, embalagem (alone), previsão, score, pitch
+
+**Estilo de miniatura**:
+The part of a Narrado Projeto's Kit (`canal.miniatura`) that says how the studio draws the phrase on a thumbnail: the font, the colors (the light of the first line, the dark of its outline and of the second line, the accent of the box and of the frame), the box, the frame, the tilt, the dark area the art leaves for the text and the Layouts she approved. It enters the Kit through `editar-kit` (the style with the collage) and through the thumbnail layouts step of `novo-projeto` and `editar-projeto`, and the Kit check refuses a style that breaks its rules. With no style the thumbnails are made with no text, as before, and the Guardião da marca rejects any lettering on them; with a style it judges the lettering against it and rejects only what is off it.
+_Avoid_: tema da miniatura, template da miniatura (that is the Remotion template)
+
+**Layout de miniatura**:
+A way of arranging the art and the phrase of a thumbnail that the studio draws and the Criadora approved for her Kit, named in the style's `layouts`. The first is `colagem`, the collage: two or three cut-out elements with a glow over a dark lower left, the phrase in two lines tilted over it, the first in the light color with a dark outline and the second inside a box in the accent color, and a frame in the accent color. The four others are `objeto-gigante` (one single object, huge, with the phrase at the top left), `antes-e-depois` (the left half of the picture without color, the right half as it is, a divider and an arrow between them), `documento` (a real archive document shown whole on a card, with a circled detail; a generated image is never its document) and `mapa` (a map with a ring and a dot over the place). The `documento` and `mapa` layouts take a `detalhe`: where the ring goes. A layout other than the collage enters the Kit only after she approves an **Exemplo de layout**, and no Autonomia approves it for her. The `miniatura` command takes a layout and a phrase besides the image, refuses a layout the Kit does not have and a layout another thumbnail of the Vídeo already uses, and records the layout of each thumbnail: a Vídeo's three thumbnails use three different layouts, the collage among them when the Kit has it, and a Kit with fewer than three layouts gives a Vídeo as many thumbnails as it has layouts, the Entrega saying which layouts are missing.
+_Avoid_: modelo de miniatura, template
+
+**Exemplo de layout**:
+A still of a thumbnail layout drawn by `exemplo-de-miniatura` with the Kit's own font and colors over a sample picture and a sample phrase, that she sees before the layout enters her Kit. Her approval of it is `aprovar-layout`, which adds the layout to the style's `layouts`; an example drawn before the style changed is no longer one she approved, and the automatic approval never approves it.
+_Avoid_: prévia da miniatura, amostra
+
+**Resultado do teste do YouTube**:
+The result she types of the test YouTube Studio runs between a Vídeo's thumbnails, or between its titles, since no API returns it: the winner (a thumbnail by its number, or one of the Vídeo's titles), that YouTube named none, or that she ran no test. Only a published long Vídeo of a Narrado Projeto keeps one (`registrar-teste`), only among its own thumbnails and titles, and the Diretor asks for it once, when she brings the Vídeo's numbers. The Vídeo keeps the winner, its layout and the layouts that took part, and the history gives each layout its tests, wins and tests with no winner (a Short never counts), as a hypothesis below the limit of the channel's numbers and weighing in the Estrategista de embalagem's choice of layouts from it. The collage stays among the three thumbnails whatever the result.
+_Avoid_: A/B, experimento, pesquisa
+
+**Variedade do canal**:
+The check that a long Narrado Vídeo does not repeat the mold of the latest ones. Each long Vídeo records five traits: its type of opening, its arc and its title formula (named as the Kit names them, kept in `variedade.json`), its thumbnail layouts (from its packaging and its recorded thumbnails) and its mix of images (the share of each kind of shot of its Plano). `conferir-variedade` compares them, at the topic Gate and again at the Plano, with the latest 3 long Vídeos before it (a Short is never compared, nor is a Vídeo with no topic yet) and names what repeats and in which Vídeos; a trait an older Vídeo does not record is left out and named, and the collage never counts as a repeated layout. Voice, fonts, colors and the box are the channel's identity and are never compared. It only warns and suggests one thing to vary, taken from the Kit's options that the window did not use: the Kit's `aberturas`, `arcos` and `formulasDeTitulo` are what there is to vary, and a Kit with a single arc and formula reads as a list of one. `registrar-variedade` records the traits, the warning of the stage and that she went on (under Autonomia `alta`, also among the decisions). It lowers a risk and guarantees nothing about monetization.
+_Avoid_: anti-repetição, detector de plágio
 
 **Lembrete de números**:
 The one line, once per session, that a published Narrado Vídeo is due for its views at 7 or 28 days (from 28 days on only the 28-day mark), with a long Vídeo and its Shorts asked for together. She pastes the numbers, leaves it for later or dismisses the mark; dismissing one mark never dismisses the other. It never counts as a Vídeo waiting for her and never changes the next step.
@@ -237,7 +281,7 @@ The suggested words the Criadora pastes into each app when she posts a Vídeo �
 _Avoid_: legenda (that is the burned-in caption), caption, descrição (alone), copy
 
 **Folha de publicação**:
-The sheet delivered with a long Narrado Vídeo's Entrega that the Criadora applies in YouTube Studio by copy and paste: three title variants, the description (summary, the Dossiê's sources, the credits block of the Registro de licenças and chapters from the script's beats), the three text-free thumbnails and the reminder to set the "AI use" field. The studio never uploads it.
+The sheet delivered with a long Narrado Vídeo's Entrega that the Criadora applies in YouTube Studio by copy and paste, generated last because it reads what the build settles: three title variants, the description (summary, the Dossiê's sources, the credits block of the Registro de licenças and chapters from the script's beats), the three thumbnails (each with its phrase drawn in the Kit's thumbnail style, when the Kit has one) and the reminder to set the "AI use" field. Its titles, summary, keywords and category are the packaging the Estrategista de embalagem wrote during the build, and its thumbnails are the ones made during it. The studio never uploads it.
 _Avoid_: packaging sheet (in the Criadora's words), ficha, metadata
 
 **Rascunho de issue**:

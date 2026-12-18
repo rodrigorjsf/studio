@@ -8,6 +8,7 @@ const check = spawnSync('/bin/sh', [path.join(pluginRoot, 'scripts', 'verificar.
 export const { tools } = JSON.parse(check.stdout || '{"tools":{}}');
 
 export const remotionCli = path.join(repoRoot, 'node_modules', '@remotion', 'cli', 'remotion-cli.js');
+export const withFfmpeg = (agy) => ({ PATH: [agy.environment.PATH, path.dirname(tools.ffmpeg)].join(path.delimiter) });
 export const needsFfmpeg = tools.ffmpeg && tools.ffprobe ? {} : { skip: 'no provisioned ffmpeg (set ESTUDIO_DADOS to an installed plugin data folder)' };
 export const needsRender = fs.existsSync(remotionCli) ? needsFfmpeg : { skip: 'run `npm ci` first: the Remotion dependencies are missing' };
 

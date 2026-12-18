@@ -18,7 +18,7 @@ import { PLATFORM_REFERENCE, platformReferenceFile, platformRules } from '../plu
 
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const CRITICOS = new Set(['qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'verificador-de-fatos', 'critico-de-roteiro']);
+const CRITICOS = new Set(['qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'verificador-de-fatos', 'critico-de-roteiro', 'critico-do-espectador']);
 const EDITING_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 // The subagent `color` values Claude Code accepts (https://code.claude.com/docs/en/sub-agents).
 const AGENT_COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];
@@ -502,9 +502,11 @@ function checkSkills(dir, pluginName, errors) {
   }
 }
 
-const REQUIRED_PERSONAS = ['social-media.md', 'verificador-de-fatos.md', 'critico-de-roteiro.md', 'pesquisador-de-arquivo.md'];
+const REQUIRED_PERSONAS = ['social-media.md', 'verificador-de-fatos.md', 'critico-de-roteiro.md', 'critico-do-espectador.md', 'pesquisador-de-arquivo.md', 'estrategista-de-embalagem.md'];
 const PINNED_PERSONAS = {
   'critico-de-roteiro.md': { model: 'claude-sonnet-5-5' },
+  'critico-do-espectador.md': { model: 'claude-sonnet-5-5' },
+  'estrategista-de-embalagem.md': { model: 'claude-opus-5-5' },
   'pesquisador-de-arquivo.md': {
     model: 'claude-sonnet-5-5', effort: 'medium', tools: 'Bash, Read, Write, WebFetch, WebSearch', color: 'green',
   },

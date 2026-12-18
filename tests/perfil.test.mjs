@@ -35,7 +35,9 @@ function estado(dir) {
 test('a complete Perfil is valid and reports Autonomia, tone and the answers left to the Diretor', () => {
   const out = estado(estudio());
   assert.deepEqual(out.errors, []);
-  assert.deepEqual(out.perfil, { present: true, autonomia: 'média', tom: 'explicar mais', nivelTecnico: 'iniciante', decideVoce: ['tom', 'autonomia'] });
+  assert.deepEqual(out.perfil, {
+    present: true, autonomia: 'média', tom: 'explicar mais', nivelTecnico: 'iniciante', aposta: 'minha', decideVoce: ['tom', 'autonomia'],
+  });
 });
 
 const writePerfil = (dir, frontmatter) =>
@@ -65,7 +67,9 @@ test('a Perfil with every question answered by her has nothing left to the Diret
   writePerfil(dir, COMPLETE.join('\n'));
   const out = estado(dir);
   assert.deepEqual(out.errors, []);
-  assert.deepEqual(out.perfil, { present: true, autonomia: 'alta', tom: 'decidir mais', nivelTecnico: 'intermediário', decideVoce: [] });
+  assert.deepEqual(out.perfil, {
+    present: true, autonomia: 'alta', tom: 'decidir mais', nivelTecnico: 'intermediário', aposta: 'minha', decideVoce: [],
+  });
 });
 
 test('an unanswered question or an answer outside the options is a validation error to fix first', () => {
@@ -110,4 +114,43 @@ test('choices typed without accents or in capitals, or saved decomposed on a Mac
   assert.equal(out.perfil.autonomia, 'média');
   assert.equal(out.perfil.tom, 'explicar mais');
   assert.equal(out.perfil.nivelTecnico, 'avançado');
+});
+
+test('a Perfil written before the Aposta option is valid and reads as the Aposta being hers', () => {
+  const dir = estudio();
+  writePerfil(dir, COMPLETE.join('\n'));
+  const out = estado(dir);
+  assert.deepEqual(out.errors, []);
+  assert.equal(out.perfil.aposta, 'minha');
+});
+
+test('the Aposta option reads as hers or as the studio\'s, ignoring accents and case', () => {
+  const dir = estudio();
+  for (const [written, read] of [['minha', 'minha'], ['do estúdio', 'do estúdio'], ['Do Estudio', 'do estúdio'], [`${'do estúdio'.normalize('NFD')}`, 'do estúdio']]) {
+    writePerfil(dir, [...COMPLETE, `aposta: ${written}`].join('\n'));
+    const out = estado(dir);
+    assert.deepEqual(out.errors, [], written);
+    assert.equal(out.perfil.aposta, read, written);
+  }
+});
+
+test('an Aposta option that is neither hers nor the studio\'s is a validation error to fix first', () => {
+  const dir = estudio();
+  writePerfil(dir, [...COMPLETE, 'aposta: talvez'].join('\n'));
+  const out = estado(dir);
+  assert.deepEqual(out.errors, [{ file: 'perfil.md', message: 'aposta "talvez" must be one of: minha, do estúdio' }]);
+  assert.notEqual(out.perfil.aposta, 'do estúdio');
+  assert.deepEqual(out.nextStep, { action: 'corrigir-erros' });
+});
+
+test('an empty Aposta option reads as the Aposta being hers, and "decide você" may name it', () => {
+  const dir = estudio();
+  writePerfil(dir, [...COMPLETE, 'aposta:'].join('\n'));
+  const empty = estado(dir);
+  assert.deepEqual(empty.errors, []);
+  assert.equal(empty.perfil.aposta, 'minha');
+  writePerfil(dir, [...COMPLETE, 'aposta: minha', 'decide-voce:', '  - aposta'].join('\n'));
+  const decided = estado(dir);
+  assert.deepEqual(decided.errors, []);
+  assert.deepEqual(decided.perfil.decideVoce, ['aposta']);
 });

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { apostaOf, readEarlierPromises } from './aposta.mjs';
 import { comparisonsOf, measurementOf } from './comparacao.mjs';
 import { nfc, subfolders } from './estado.mjs';
 import { evidenceOf, validationOf } from './evidencia.mjs';
@@ -8,9 +9,12 @@ import { PROJETOS, VIDEOS, VIDEO_DOC } from './layout.mjs';
 import {
   dismissedMarksOf, isMarkName, MARK_RULE, marksIn, PERFORMANCE_RECORD,
 } from './registro.mjs';
-import { isHttpUrl, isIsoDate, isLine, isObject, parseJson } from './valores.mjs';
+import { layoutResultsOf } from './resultado-dos-layouts.mjs';
+import { testsOf } from './teste-do-youtube.mjs';
+import { traitsOf, varietyStagesOf } from './variedade-tracos.mjs';
+import { isHttpUrl, isIsoDate, isObject, parseJson } from './valores.mjs';
 import {
-  findProjetoVideos, findVideo, readVideoRecord, updateVideoRecord,
+  findProjetoVideos, findVideo, isShort, readVideoRecord, statusOf, updateVideoRecord,
 } from './video.mjs';
 
 const PUBLISHABLE = new Set(['Entregue', 'Publicado', 'Arquivado']);
@@ -23,10 +27,6 @@ function publicationProblem(input) {
   if (!isHttpUrl(input.url)) return { reason: 'invalid-url', message: 'url must be the web address of the published Vídeo, such as https://www.youtube.com/watch?v=…' };
   if (input.publicadoEm != null && !isIsoDate(input.publicadoEm)) return { reason: 'invalid-input', message: 'publicadoEm must be a date (ISO), such as 2026-12-01' };
   return null;
-}
-
-function statusOf(record) {
-  return typeof record.status === 'string' ? nfc(record.status) : null;
 }
 
 export function publicar(folder, projetoNome, videoNome, inputText) {
@@ -99,6 +99,8 @@ export function registrarDesempenho(folder, projetoNome, videoNome, inputText) {
   };
 }
 
+const varietyOf = (record, dir) => (isShort(record) ? { tracos: null, variedade: null } : { tracos: traitsOf(dir), variedade: varietyStagesOf(dir) });
+
 const startedAt = (entry) => (Number.isNaN(Date.parse(entry.iniciadoEm)) ? Infinity : Date.parse(entry.iniciadoEm));
 
 export function historico(folder, projetoNome) {
@@ -115,11 +117,14 @@ export function historico(folder, projetoNome) {
       video,
       iniciadoEm: record.iniciadoEm,
       status: statusOf(record),
-      videoLongo: isLine(record.videoLongo) ? nfc(record.videoLongo) : null,
+      videoLongo: isShort(record) ? nfc(record.videoLongo) : null,
       tema: record.tema ?? null,
       foco: record.foco ?? null,
       nicho: record.nicho ?? null,
       nichoMotivo: record.nichoMotivo ?? null,
+      aposta: apostaOf(record),
+      promessaConfirmadaEm: record.promessaConfirmadaEm ?? null,
+      promessasAnteriores: readEarlierPromises(path.join(videosDir, name)).anteriores ?? [],
       ...evidence,
       ...(record.tema == null ? { validacao: null, faltam: [] } : validationOf(evidence)),
       fontes: record.fontes ?? [],
@@ -129,6 +134,8 @@ export function historico(folder, projetoNome) {
       url: record.url ?? null,
       desempenho: performanceOf(record),
       hipotese: hypothesisOf(record),
+      testes: testsOf(path.join(videosDir, name)),
+      ...(projeto.tipo === 'narrado' && varietyOf(record, path.join(videosDir, name))),
       path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}`,
     });
   }
@@ -136,6 +143,11 @@ export function historico(folder, projetoNome) {
   const comparisons = comparisonsOf(ordered);
   const videos = ordered.map(({ iniciadoEm, ...entry }, index) => ({ ...entry, comparacao: comparisons[index] }));
   return {
-    read: true, projeto: projeto.id, tipo: projeto.tipo, videos, medicao: measurementOf(ordered),
+    read: true,
+    projeto: projeto.id,
+    tipo: projeto.tipo,
+    videos,
+    medicao: measurementOf(ordered),
+    ...(projeto.tipo === 'narrado' && { layouts: layoutResultsOf(ordered) }),
   };
 }

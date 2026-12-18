@@ -7,6 +7,7 @@ import path from 'node:path';
 import { estado, isFinished, nfc, subfolders } from './estado.mjs';
 import { channelAnswerProblems, plataformasDoKit, validateKit } from './kit.mjs';
 import { KIT, PROJETOS, VIDEO_KIT, VIDEOS } from './layout.mjs';
+import { layoutsWithoutApproval } from './miniatura-aprovacao.mjs';
 import { findProjeto, freezeVideoKits } from './projeto.mjs';
 import { isObject, parseJson } from './valores.mjs';
 
@@ -51,10 +52,17 @@ export function editarKit(folder, nome, editText) {
   const { projeto, dir, refusal } = approvedProjeto(folder, nome);
   if (refusal) return { edited: false, ...refusal };
   const kitFile = path.join(dir, KIT);
-  const kit = merge(JSON.parse(fs.readFileSync(kitFile, 'utf8')), edit);
+  const kitBefore = JSON.parse(fs.readFileSync(kitFile, 'utf8'));
+  const kit = merge(kitBefore, edit);
   const errors = validateKit(kit, dir, projeto.tipo);
   if (errors.length === 0 && projeto.tipo === 'narrado') errors.push(...channelAnswerProblems(kit));
   if (errors.length > 0) return { edited: false, reason: 'invalid', projeto: projeto.id, errors };
+  const unapproved = layoutsWithoutApproval(dir, kitBefore, kit);
+  if (unapproved.length > 0) {
+    return {
+      edited: false, reason: 'layout-not-approved', projeto: projeto.id, layouts: unapproved, message: 'a layout enters the Kit only after she approves its example: draw it with exemplo-de-miniatura, show it to her, and record her choice with aprovar-layout',
+    };
+  }
 
   const videosKeepingTheirKit = freezeVideoKits(dir);
   kit.aprovadoEm = new Date().toISOString();

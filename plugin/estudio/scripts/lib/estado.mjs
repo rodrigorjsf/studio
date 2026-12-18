@@ -2,6 +2,7 @@
 // Projeto's and Vídeo's Status, what waits for the Criadora, and the next step.
 import fs from 'node:fs';
 import path from 'node:path';
+import { APOSTA_RECORD, PROMESSA_RECORD, readEarlierPromises } from './aposta.mjs';
 import { unansweredSections } from './briefing.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
 import { transcriptProblem, zonaProblem } from './ingest.mjs';
@@ -13,10 +14,10 @@ import { platformReferenceState } from './plataforma.mjs';
 import { priceTableState } from './precos.mjs';
 import { readRascunhos } from './rascunho-issue.mjs';
 import {
-  APROVACOES_AUTOMATICAS, CADERNO, DECISAO, KIT, MARKER, PALAVRAS, PERFIL, PLANO, PROJETO_DOC, PROJETOS, REVISAO, SCHEMA_VERSION, VIDEO_DOC, VIDEO_KIT, VIDEOS, ZONA_DO_ROSTO,
+  APROVACOES_AUTOMATICAS, CADERNO, DECISAO, KIT, MARKER, PALAVRAS, PERFIL, PLANO, PROJETO_DOC, PROJETOS, PROMESSAS_ANTERIORES, REVISAO, SCHEMA_VERSION, VIDEO_DOC, VIDEO_KIT, VIDEOS, ZONA_DO_ROSTO,
 } from './layout.mjs';
 import {
-  DISMISSAL_RECORD, HISTORY_RECORD, HYPOTHESIS_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD,
+  DISMISSAL_RECORD, EVIDENCE_ORIGIN_RECORD, HISTORY_RECORD, HYPOTHESIS_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD, VIDIQ_QUERIES_RECORD,
 } from './registro.mjs';
 import { dueMarkOf, remindersOf } from './lembretes.mjs';
 import { untoldVersionChanges, videoFolderOf } from './versao-do-plugin.mjs';
@@ -53,6 +54,7 @@ export const DECISIONS = ['aprovar', 'aprovar-com-ajustes', 'pedir-mudancas'];
 // and the internal Crítico loop's turns with what they cost (tokens and seconds of persona runs).
 export const COUNTERS = ['perguntas', 'gates', 'aprovacoesAutomaticas', 'turnosInternos', 'tokensInternos', 'segundosInternos'];
 export const STATUS_NAMES = [...STATUSES.keys()];
+export const BUILDING = new Set(['Construção', 'QC interno', 'Ajustes']);
 const NARRADO_ONLY_STATUSES = ['Ideia', 'Pesquisa', 'Roteiro', 'Narração'];
 export const statusNames = (tipo) => STATUS_NAMES.filter((name) => {
   if (tipo === 'narrado') return name !== 'Briefing';
@@ -87,6 +89,10 @@ const VIDEO_RECORD = [
   ...DISMISSAL_RECORD,
   ...HYPOTHESIS_RECORD,
   ...HISTORY_RECORD,
+  ...EVIDENCE_ORIGIN_RECORD,
+  ...VIDIQ_QUERIES_RECORD,
+  ...APOSTA_RECORD,
+  ...PROMESSA_RECORD,
 ];
 // The numbers of one delivered Vídeo, for the Projeto's metrics: its counters, its Rodadas and
 // the minutes from `novo-video` to the Entrega. Null when it cannot be measured: not delivered
@@ -287,6 +293,8 @@ export function estado(folder) {
       const automatic = readAutomaticApprovals(path.join(dir, VIDEOS, videoName));
       if (automatic.problem) fail(videoFile(APROVACOES_AUTOMATICAS), automatic.problem);
       else video.aprovacoesAutomaticas = automatic.aprovacoes;
+      const earlierPromises = readEarlierPromises(path.join(dir, VIDEOS, videoName));
+      if (earlierPromises.problem) fail(videoFile(PROMESSAS_ANTERIORES), earlierPromises.problem);
       // The Vídeo's own Kit (its Kit snapshot), when it has one, is held to the same schema.
       const ownKit = path.join(dir, VIDEOS, videoName, VIDEO_KIT);
       const ownKitData = fs.existsSync(ownKit) ? readJson(ownKit) : null;

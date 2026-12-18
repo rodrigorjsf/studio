@@ -21,22 +21,32 @@ import path from 'node:path';
 import { videoWithKit } from './creditos.mjs';
 import { aprovarCusto, ceilingsOf } from './custo.mjs';
 import { aprovarRoteiro } from './dossie.mjs';
+import { curtoJudgement } from './espectador.mjs';
 import { estado, readAutomaticApprovals } from './estado.mjs';
 import { APROVACOES_AUTOMATICAS } from './layout.mjs';
 import { aprovarNarracao } from './narracao.mjs';
+import { APOSTA_DO_ESTUDIO } from './perfil.mjs';
 import { aprovarPlano, ETAPAS } from './plano.mjs';
+import { trocarPromessa } from './promessa.mjs';
 import { internalTurns, locate } from './revisao.mjs';
 import { escolherTema } from './tema.mjs';
-import { isLine, parseJsonObject } from './valores.mjs';
+import { isObject, parseJsonObject } from './valores.mjs';
 import { scriptJudgement } from './veredito.mjs';
-import { findVideo, readVideoRecord, registrarVideo } from './video.mjs';
+import {
+  findVideo, isShort, readVideoRecord, registrarVideo,
+} from './video.mjs';
 
-const RESULTADO_PRIMEIRO = ['tema', 'roteiro', 'narracao', ...ETAPAS, 'custo', 'escalada', 'decisao'];
+const RESULTADO_PRIMEIRO = ['tema', 'promessa', 'roteiro', 'narracao', ...ETAPAS, 'custo', 'escalada', 'decisao'];
 const AUTOMATIC = { baixa: [], média: [], alta: RESULTADO_PRIMEIRO };
-const NEVER_AUTOMATIC = ['creditos', 'higgsedit', 'precorte', 'kit', 'revisao', 'aprendizados', 'hipotese'];
+const NEVER_AUTOMATIC = ['creditos', 'higgsedit', 'precorte', 'kit', 'revisao', 'aprendizados', 'hipotese', 'layout'];
 const GATES = new Set([...Object.values(AUTOMATIC).flat(), ...NEVER_AUTOMATIC]);
 // The Gates whose record must say what the Diretor chose: no command of their own carries it.
-const NEEDS_DECISAO = new Set(['tema', 'custo', 'escalada', 'decisao']);
+const NEEDS_DECISAO = new Set(['tema', 'promessa', 'custo', 'escalada', 'decisao']);
+const NEEDS_ESCOLHA = {
+  tema: 'tema needs escolha: the recommended topic as escolher-tema takes it ({tema, foco, fontes, nicho, nichoMotivo, aposta})',
+  promessa: 'promessa needs escolha: the new Aposta and why the earlier promise fell, as trocar-promessa takes them ({aposta, motivo})',
+};
+const APOSTA_GATES = new Set(['tema', 'promessa']);
 const INPUTS = ['decisao', 'escolha', 'custoEstimado'];
 
 function readInput(gate, text) {
@@ -48,9 +58,7 @@ function readInput(gate, text) {
     return { problem: 'decisao must be one pt-BR line: what you chose and the alternative' };
   }
   if (NEEDS_DECISAO.has(gate) && !input.decisao) return { problem: `${gate} needs decisao: one pt-BR line, what you chose and the alternative` };
-  if (gate === 'tema' && (input.escolha === null || typeof input.escolha !== 'object')) {
-    return { problem: 'tema needs escolha: the recommended topic as escolher-tema takes it ({tema, foco, fontes})' };
-  }
+  if (Object.hasOwn(NEEDS_ESCOLHA, gate) && !isObject(input.escolha)) return { problem: NEEDS_ESCOLHA[gate] };
   return { input };
 }
 
@@ -84,7 +92,7 @@ function escalada(folder, projetoNome, videoNome, aprovacoes) {
 
 function openPointOfShort(found) {
   const { record } = readVideoRecord(found);
-  return isLine(record?.videoLongo) ? scriptJudgement(found.dir).pontoEmAberto : [];
+  return isShort(record) ? [...scriptJudgement(found.dir).pontoEmAberto, ...curtoJudgement(found.dir, record).pontoEmAberto] : [];
 }
 
 function approve(gate, folder, projetoNome, videoNome, input, aprovacoes) {
@@ -94,6 +102,10 @@ function approve(gate, folder, projetoNome, videoNome, input, aprovacoes) {
       const { nichoConfirmado, ...choiceWithoutNicheConfirmation } = input.escolha;
       const { chosen, ...rest } = escolherTema(folder, projetoNome, videoNome, JSON.stringify(choiceWithoutNicheConfirmation));
       return { approved: chosen, ...rest };
+    }
+    case 'promessa': {
+      const { replaced, ...rest } = trocarPromessa(folder, projetoNome, videoNome, JSON.stringify(input.escolha));
+      return { approved: replaced, ...rest };
     }
     case 'roteiro': return aprovarRoteiro(folder, projetoNome, videoNome);
     case 'narracao': return aprovarNarracao(folder, projetoNome, videoNome);
@@ -115,11 +127,12 @@ export function aprovarAutomatico(folder, projetoNome, videoNome, gate, inputTex
   if (NEVER_AUTOMATIC.includes(gate)) return { approved: false, reason: 'never-automatic', gate };
   const { input, problem: invalid } = readInput(gate, inputText);
   if (invalid) return { approved: false, reason: 'invalid-input', message: invalid };
-  const { autonomia } = estado(folder).perfil ?? {};
+  const { autonomia, aposta } = estado(folder).perfil ?? {};
   if (!Object.hasOwn(AUTOMATIC, autonomia ?? '')) return { approved: false, reason: 'no-autonomia' };
   const { projeto, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
   if (refusal) return { approved: false, ...refusal };
   if (!AUTOMATIC[autonomia].includes(gate)) return { approved: false, reason: 'not-eligible', projeto, video, autonomia, gate };
+  if (APOSTA_GATES.has(gate) && aposta !== APOSTA_DO_ESTUDIO) return { approved: false, reason: 'aposta-is-hers', projeto, video, autonomia, gate };
 
   const { aprovacoes, problem } = readAutomaticApprovals(dir);
   if (problem) return { approved: false, reason: 'invalid-record', projeto, video, message: problem };

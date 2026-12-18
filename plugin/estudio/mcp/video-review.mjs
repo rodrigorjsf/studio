@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
 import { scaledTimeLimitMs } from '../scripts/lib/programa.mjs';
 import {
-  AGY_LABEL, AGY_MODEL, NO_TOOLS, agyCost, agyReadiness, refusedToolsNote, runAgyTask,
+  AGY_LABEL, AGY_MODEL, AGY_VIDEO_NAME, AGY_WATCH_TIME_LIMIT, NO_TOOLS, agyCost, agyReadiness, placeVideoForAgy, refusedToolsNote, runAgyTask,
 } from './antigravity.mjs';
 import { API_REVISION, INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
 import { mp4DurationSeconds } from './mp4-duration.mjs';
@@ -38,8 +38,6 @@ const MAX_BUSY_WAIT_SECONDS = 120;
 const UPLOADED_FILE_NAME = /^files\/[A-Za-z0-9_-]+$/;
 const GEMINI_LABEL = SERVICES.gemini.label;
 const VIDEO_FILE_CHECK = 'that the video file is a valid MP4';
-const AGY_REVIEW_TIME_LIMIT = { baseMs: 120000, msPerSecond: 10000, maxMs: 3600000 };
-const AGY_VIDEO_NAME = 'video.mp4';
 const AGY_WATCH_INSTRUCTION = `The video is the file ${AGY_VIDEO_NAME} in this folder: read it with your read_file tool, which loads its frames and its sound, and watch and hear it from start to end. Use no other tool: run no command, and write no file.`;
 
 export const REVIEW_SCHEMA = {
@@ -300,16 +298,7 @@ function recordOpinion(request, { sha256, opinion, details }) {
 function agyTimeLimitMs(environment, durationSeconds) {
   const configured = Number(environment.ESTUDIO_AGY_TIMEOUT_MS);
   if (configured > 0) return configured;
-  return scaledTimeLimitMs(AGY_REVIEW_TIME_LIMIT, durationSeconds);
-}
-
-function placeVideoForAgy(renderFile, folder) {
-  const copy = path.join(folder, AGY_VIDEO_NAME);
-  try {
-    fs.linkSync(renderFile, copy);
-  } catch {
-    fs.copyFileSync(renderFile, copy);
-  }
+  return scaledTimeLimitMs(AGY_WATCH_TIME_LIMIT, durationSeconds);
 }
 
 async function askAgyForOpinion({

@@ -1,29 +1,21 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { documentBody } from '../scripts/lib/frontmatter.mjs';
 import { MEDIA_CATALOGUE, MEDIA_SOURCES, searchOrder } from '../scripts/lib/licencas.mjs';
 import { LISTA_STATUSES, SHOT_MEDIA, isLista } from '../scripts/lib/lista.mjs';
 import { isObject, isText } from '../scripts/lib/valores.mjs';
 import {
-  AGY_LABEL, FILES_AND_WEB, agyCost, agyReadiness, refusedToolsNote, runAgyTask,
+  AGY_LABEL, FILES_AND_WEB, INPUTS_FILE, agyCost, agyReadiness, prepareWorkFolder, promptWithInputs, refusedToolsNote, runAgyTask,
 } from './antigravity.mjs';
 import { refuseInput, requireVideoFolder } from './outputs.mjs';
-import { isWindows } from './programs.mjs';
 import { Refusal } from './refusal.mjs';
 
 export const SEARCH_FAILURES = ['failed', 'unreadable'];
 const ATTEMPT_RESULTS = ['sem-resultado', 'bloqueada', 'licenca-inadequada'];
 
 const PERSONA_FILE = new URL('../agents/pesquisador-de-arquivo.md', import.meta.url);
-export const INPUTS_FILE = 'inputs.json';
 export const LISTA_FILE = 'lista.json';
 export const WORK_FOLDER_PREFIX = 'estudio-arquivo-';
-const INPUTS_HEADING = '## This run\'s inputs';
-const INPUTS_IN_FILE = 'They are too long for this prompt: read the file `inputs.json` in your work folder.';
 const SHOT_TEXT_FIELDS = ['palavraGatilho', 'narracao', 'busca'];
-const MAX_PROMPT_BYTES = { windows: 28000, other: 120000 };
 
 const text = { type: 'string' };
 const optionalText = { type: ['string', 'null'] };
@@ -149,25 +141,6 @@ function inputsOf(args) {
   };
 }
 
-const inputsText = (inputs) => JSON.stringify(inputs, null, 2);
-
-function promptOf(inputs) {
-  const rules = documentBody(fs.readFileSync(PERSONA_FILE, 'utf8')).trim();
-  const inline = `${rules}\n\n${INPUTS_HEADING}\n\n${inputsText(inputs)}\n`;
-  const limit = isWindows() ? MAX_PROMPT_BYTES.windows : MAX_PROMPT_BYTES.other;
-  return Buffer.byteLength(inline) <= limit ? inline : `${rules}\n\n${INPUTS_HEADING}\n\n${INPUTS_IN_FILE}\n`;
-}
-
-function prepareWorkFolder(inputs, keptFolder) {
-  try {
-    const folder = keptFolder ?? fs.mkdtempSync(path.join(os.tmpdir(), WORK_FOLDER_PREFIX));
-    fs.writeFileSync(path.join(folder, INPUTS_FILE), inputsText(inputs));
-    return folder;
-  } catch {
-    throw new Refusal('unwritable', 'The studio could not create the work folder of the search in the temporary folder. Check that it is writable and has room.');
-  }
-}
-
 function settled(outcome) {
   if (outcome.output === undefined) return { state: 'failed', reason: outcome.reason, message: outcome.message };
   if (!isLista(outcome.output)) {
@@ -220,8 +193,8 @@ export async function startArchiveSearch(args, environment) {
   const agy = afterAgyFailed ? skippedAgy(afterAgyFailed) : await agyReadiness(environment);
   const refused = refusedRunId === undefined ? undefined : refusedRun(refusedRunId);
   const inputs = refused ? { ...asked, correcao: refused.correcao } : asked;
-  const prompt = promptOf(inputs);
-  const folder = prepareWorkFolder(inputs, refused?.folder);
+  const prompt = promptWithInputs(PERSONA_FILE, inputs);
+  const folder = prepareWorkFolder(inputs, { prefix: WORK_FOLDER_PREFIX, keptFolder: refused?.folder });
   if (refused) forgetRun(refusedRunId);
   const summary = {
     ok: true, ...announcement(inputs, agy.ready), range: inputs.range, shotCount: inputs.shots.length,

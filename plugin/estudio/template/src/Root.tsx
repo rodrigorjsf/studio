@@ -8,6 +8,7 @@ import {VerticalPrint} from './estilos/VerticalPrint';
 import {calculateKitMetadata, DIMENSIONS, KitProps} from './_shared/kit';
 import {calculateEdicaoMetadata, EdicaoWithCaptions, EDICAO_FPS, EdicaoWithCaptionsProps} from './_shared/edicao';
 import {calculateNarradoCurtoMetadata, calculateNarradoMetadata, Narrado, NARRADO_FPS, NarradoProps} from './_shared/narrado';
+import {calculateMiniaturaMetadata, Miniatura, MiniaturaProps, THUMBNAIL_FPS, THUMBNAIL_SIZE} from './_shared/miniatura';
 import {PreviaDoKit} from './kit/PreviaDoKit';
 import {calculateQuadroDeEstiloMetadata, QUADRO_DE_ESTILO_FPS, QuadroDeEstilo, QuadroDeEstiloProps} from './quadro/QuadroDeEstilo';
 
@@ -42,6 +43,18 @@ export const RemotionRoot: React.FC = () => (
         durationInFrames={QUADRO_DE_ESTILO_FPS}
         defaultProps={{projeto: '', formato: null, video: '', master: '', duracao: 1, titulo: ''} satisfies QuadroDeEstiloProps}
         calculateMetadata={calculateQuadroDeEstiloMetadata}
+      />
+    </Folder>
+
+    <Folder name="Miniatura">
+      <Composition
+        id="Miniatura"
+        component={Miniatura}
+        {...THUMBNAIL_SIZE}
+        fps={THUMBNAIL_FPS}
+        durationInFrames={THUMBNAIL_FPS}
+        defaultProps={{projeto: '', formato: null, video: '', arte: '', layout: 'colagem', linhas: ['', '']} satisfies MiniaturaProps}
+        calculateMetadata={calculateMiniaturaMetadata}
       />
     </Folder>
 

@@ -5,7 +5,7 @@ Her Perfil's `autonomia` (in `estado`) decides who closes each stop of a Vídeo.
 | Autonomia | Who decides |
 |---|---|
 | `baixa`, `média` | She decides every stop. `média` only skips the briefing questions the Kit already answers and merges the Plano and Quadros into one Gate when the Kit defines the style. |
-| `alta` | **Result first.** You decide every stop below and she sees the result: the version of the edit (with its Shorts, when they exist) and the list of what you decided. |
+| `alta` | **Result first.** You decide every stop below and she sees the result: the version of the edit (with its Shorts, when they exist) and the list of what you decided. The topic and its Aposta are the one exception: they wait for her unless her Perfil says the studio chooses them ([The Aposta under `alta`](#the-aposta-under-alta)). The end of a stage is no stop: go on with the next skill (the [plano skill](../../plano/SKILL.md), then the [edicao skill](../../edicao/SKILL.md)) in the same answer, and end it only at the Aposta that waits for her, at a stop a refusal handed back to her, or at her review. |
 
 ## What you decide under `alta`
 
@@ -17,7 +17,8 @@ Each stop runs through one command, which records it, counts it and lists it in 
 
 | Stop | `<gate>` | What you do |
 |---|---|---|
-| The topic (Ideia), when its niche class is `dentro` or `borda` | `tema` | Pick your recommendation from the shortlist; add `"escolha": {tema, foco, fontes, nicho, nichoMotivo}` as `escolher-tema` takes it, with the evidence she confirmed (`outlier`, `volume`, `concorrencia`) when there is any. A topic whose Validação do tema is `parcial` or `sem validação` is chosen all the same: the validation warns and never blocks. |
+| The topic (Ideia), only when `perfil.aposta` is `do estúdio` and its niche class is `dentro` or `borda` | `tema` | Pick your recommendation from the shortlist; add `"escolha": {tema, foco, fontes, nicho, nichoMotivo, aposta}` as `escolher-tema` takes it, the `aposta` the Estrategista de embalagem wrote for the topic, with the evidence she confirmed or vidIQ read through a cleared query (`outlier`, `volume`, `concorrencia`, and `origem` saying where each came from) when there is any. A topic whose Validação do tema is `parcial` or `sem validação` is chosen all the same: the validation warns and never blocks. |
+| A promise the research killed (Pesquisa or Roteiro), only when `perfil.aposta` is `do estúdio` | `promessa` | The Aposta the Estrategista de embalagem wrote for the same topic; add `"escolha": {aposta, motivo}` as `trocar-promessa` takes it, `motivo` being one line on why the earlier promise fell, and a `decisao` that names the promise that fell, why and the one you chose. The replaced promise stays in the Vídeo's record ([novo-video](../../novo-video/SKILL.md#pesquisa-and-roteiro-the-dossiê-and-the-script)). |
 | The Verificador's doubts | `decisao` | Take the answer the sources support best, change the script, record one `decisao` per doubt. |
 | The script and Dossiê | `roteiro` | Once both Críticos' verdicts on this exact text are recorded with `registrar-veredito`: the Verificador's `aprovado`, and the Crítico de roteiro's `aprovado` or its yield after two rejections in a row. What the Crítico de roteiro left open comes back as `pontoEmAberto` and goes into the list below. |
 | The Narração | `narracao` | Once its alignment is `pronto`; tell her where `narracao.wav` is. |
@@ -26,7 +27,18 @@ Each stop runs through one command, which records it, counts it and lists it in 
 | The internal review's escalation | `escalada` | Follow the Críticos' recommended direction, once per version. |
 | Any other question a skill would ask her (a Short's script and voice cost, a pace, reopening a locked stretch, a taste call) | `decisao` | Choose the recommended option. A Short's decision carries its own `pontoEmAberto` when its Crítico de roteiro yielded. |
 
-Never ask her these with a typed approval sentence. A refusal hands the stop back to her, as the skill describes: `over-budget` and `no-ceiling` (the cost passes the Kit's ceiling, or the Kit has none), `already-decided` (the version escalated a second time: open her review and name the open point), `not-eligible` (her Autonomia is not `alta`), `outside-niche` (the topic is `fora`, see below). The script's `roteiro` stop refuses `no-verdict`, `verdict-outdated`, `verdict-rejected` and `verdict-doubts` at any Autonomia: those go back to the Crítico they name in `critico`, not to her ([novo-video](../../novo-video/SKILL.md#pesquisa-and-roteiro-the-dossiê-and-the-script)).
+Never ask her these with a typed approval sentence. A refusal hands the stop back to her, as the skill describes: `over-budget` and `no-ceiling` (the cost passes the Kit's ceiling, or the Kit has none), `already-decided` (the version escalated a second time: open her review and name the open point), `not-eligible` (her Autonomia is not `alta`), `aposta-is-hers` (her Perfil keeps the Aposta hers, the topic and a promise the research killed, see below), `outside-niche` (the topic is `fora`, see below). The script's `roteiro` stop refuses `no-verdict`, `verdict-outdated`, `verdict-rejected` and `verdict-doubts` at any Autonomia: those go back to the Crítico they name in `critico`, not to her ([novo-video](../../novo-video/SKILL.md#pesquisa-and-roteiro-the-dossiê-and-the-script)).
+
+## The Aposta under alta
+
+The topic Gate is where she chooses the Aposta: the topic with its promise, its titles and its thumbnail's idea. Under `alta` it stays hers by default, because it is the one decision that shapes every step after it. Her Perfil's `aposta` (in `estado`, `perfil.aposta`) says who chooses:
+
+| `perfil.aposta` | Who chooses the topic and its Aposta |
+|---|---|
+| `minha` | She does. It is also what a Perfil with no answer reads as, and what a value the studio does not know is treated as. Show the shortlist at the Gate and ask her, as under any other Autonomia, and do the same when the research kills the promise she chose and a new one is needed. `aprovar-automatico` with the gate `tema` or `promessa` is refused with `aposta-is-hers`: nothing is recorded and the Vídeo stays where it was. |
+| `do estúdio` | You do, with `aprovar-automatico` and the gate `tema`, as the table above says, and the gate `promessa` for the new promise when the research kills the first. Each choice is counted and listed among "Decisões que tomei". |
+
+The option changes nothing under `baixa` and `média`, where the Gate is hers anyway (`not-eligible`), and nothing after the topic: every other stop under `alta` is yours. A topic outside the niche is hers whatever the option says. She changes the option with `/estudio:perfil`.
 
 ## What stays hers at any Autonomia
 
