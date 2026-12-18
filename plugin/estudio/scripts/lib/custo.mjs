@@ -9,6 +9,7 @@ import {
   CUSTO_REGISTRO, GENERATED_FILE, GERADOS, KIT, PLANO,
 } from './layout.mjs';
 import { priceTableState } from './precos.mjs';
+import { refusedWith } from './turnos.mjs';
 import {
   isNonNegativeNumber, isObject, nowOf, readJson,
 } from './valores.mjs';
@@ -33,11 +34,7 @@ const amountOr0 = (value) => (isNonNegativeNumber(value) ? value : 0);
 const monthOf = (now) => now.toISOString().slice(0, 7);
 const sum = (amounts) => roundUsd(amounts.reduce((total, amount) => total + amount, 0));
 
-const viewerRefusal = (viewer, refuse) => {
-  if (!viewer.refusal) return null;
-  const { reason, ...extra } = viewer.refusal;
-  return refuse(reason, extra);
-};
+const viewerRefusal = (viewer, refuse) => (viewer.refusal ? refusedWith(refuse, viewer.refusal) : null);
 
 export function estimateProblem(estimate) {
   const exact = isObject(estimate) && Object.keys(estimate).length === COST_PARTS.length && COST_PARTS.every((part) => isNonNegativeNumber(estimate[part]));

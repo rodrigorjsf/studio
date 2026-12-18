@@ -9,6 +9,8 @@ export const costProblem = (custo) => (isObject(custo) && wholeCount(custo.token
   ? null
   : 'custo.tokens and custo.segundos must be whole numbers, 0 or more');
 
+export const refusedWith = (refuse, { reason, ...extra }) => refuse(reason, extra);
+
 export function afterTurn(previous, { rejeitado, limite, cede }) {
   const rejeicoesSeguidas = rejeitado ? (previous && !previous.escalado ? previous.rejeicoesSeguidas : 0) + 1 : 0;
   const atLimit = rejeitado && rejeicoesSeguidas >= limite;

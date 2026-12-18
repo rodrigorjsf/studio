@@ -39,6 +39,7 @@ import { kitOfVideo } from './kit.mjs';
 import { PALAVRAS, PLANO, PRINTS, VIDEO_DOC, ZONA_DO_ROSTO } from './layout.mjs';
 import { narradoProblems, narradoShotReference } from './plano-narrado.mjs';
 import { notionLevels } from './notion.mjs';
+import { refusedWith } from './turnos.mjs';
 import {
   findVideo, isShort, kitGaps, registrarVideo,
 } from './video.mjs';
@@ -286,10 +287,7 @@ export function aprovarPlano(folder, projetoNome, videoNome, etapa) {
   ];
   if (problemas.length > 0) return refuse('not-ready', { problemas });
   const judgement = etapa === 'quadros' ? { judged: false } : planoJudgement(found, data);
-  if (judgement.refusal) {
-    const { reason, ...extra } = judgement.refusal;
-    return refuse(reason, extra);
-  }
+  if (judgement.refusal) return refusedWith(refuse, judgement.refusal);
 
   const agora = new Date().toISOString();
   if (etapa !== 'quadros') data.aprovadoEm = agora;
