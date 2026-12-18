@@ -5,7 +5,7 @@ import path from 'node:path';
 import { cleanup, errorMessages, run } from './support/narrado.mjs';
 import { readWavFile } from './support/fake-voices.mjs';
 import {
-  NARRATED_WORDS, PROJETO, VIDEO, bytesOf, hasShell, heardByStretch, heardWords, narracaoFile, narrar, narrarTudo, pastaDoVideo, speechStandIn, videoNarrando,
+  NARRATED_WORDS, PROJETO, VIDEO, assemble, bytesOf, hasShell, heardByStretch, heardWords, narracaoFile, narrar, narrarTudo, pastaDoVideo, speechStandIn, videoNarrando,
 } from './support/narracao.mjs';
 
 const needsShell = hasShell ? {} : { skip: 'needs /bin/sh to stand in for the computer\'s Python' };
@@ -18,7 +18,6 @@ after(() => {
 
 const PEDIDO = 'Regrave o trecho 2, a voz trocou uma palavra.';
 const reabrir = (dir, request) => run('reabrir-trechos', dir, PROJETO, VIDEO, JSON.stringify(request)).out;
-const montar = (dir) => run('montar-narracao', dir, PROJETO, VIDEO).out;
 const aprovar = (dir) => run('aprovar-narracao', dir, PROJETO, VIDEO).out;
 const stage = (dir) => run('narracao', dir, PROJETO, VIDEO).out;
 const mapOf = (dir) => JSON.parse(fs.readFileSync(narracaoFile(dir, 'trechos.json'), 'utf8'));
@@ -29,7 +28,7 @@ const frames = (seconds) => Math.round(seconds * 24000);
 function narracaoTravada() {
   const dir = videoNarrando();
   narrarTudo(dir);
-  montar(dir);
+  assemble(dir);
   speech.align(dir, heardByStretch());
   assert.equal(aprovar(dir).approved, true);
   return dir;
@@ -52,7 +51,7 @@ test('a locked Narração reopened for one stretch takes a new take of it in its
 
   narrar(dir, 2, 1.5, 900);
   assert.equal(stage(dir).reaberta.trechos[0].narradoDeNovo, true);
-  const assembled = montar(dir);
+  const assembled = assemble(dir);
   assert.equal(assembled.assembled, true);
   assert.deepEqual(assembled.corrigidos, [2]);
   assert.equal(assembled.duracaoSeg, lockedMap.duracaoSeg);
@@ -74,7 +73,7 @@ test('her approval of the stretch narrated again locks the Narração anew in th
   const before = lockRecordOf(dir);
   reabrir(dir, { trechos: [2], pedido: PEDIDO });
   narrar(dir, 2, 1.5, 900);
-  montar(dir);
+  assemble(dir);
   speech.forgetCalls();
   assert.equal(speech.align(dir, narratedAgainHeard(1.5)).pronto, true);
   assert.deepEqual(speech.speechCalls(), ['trecho-002.wav']);
@@ -97,7 +96,7 @@ test('her approval of the stretch narrated again locks the Narração anew in th
   assert.ok(Math.abs(timings[18].s - 4.5) < 0.01);
   assert.deepEqual(stage(dir).travada.intacta, true);
   assert.equal(stage(dir).reaberta, null);
-  assert.equal(montar(dir).reason, 'narracao-locked');
+  assert.equal(assemble(dir).reason, 'narracao-locked');
   assert.deepEqual(errorMessages(dir), []);
 });
 
@@ -106,7 +105,7 @@ test('a new take longer than the room before the next stretch is refused with th
   reabrir(dir, { trechos: [2], pedido: PEDIDO });
   const audio = bytesOf(dir, 'narracao.wav');
   narrar(dir, 2, 4, 900);
-  const refused = montar(dir);
+  const refused = assemble(dir);
   assert.equal(refused.assembled, false);
   assert.equal(refused.reason, 'trecho-longo');
   assert.equal(refused.trecho, 2);
@@ -114,7 +113,7 @@ test('a new take longer than the room before the next stretch is refused with th
   assert.deepEqual(bytesOf(dir, 'narracao.wav'), audio);
 
   narrar(dir, 2, 3.5, 900);
-  const fitted = montar(dir);
+  const fitted = assemble(dir);
   assert.equal(fitted.assembled, true);
   assert.ok(Math.abs(fitted.trechos[1].inicio - 4.05) < 0.01, 'a longer take starts earlier, as far as the room allows');
   assert.deepEqual(fitted.trechos[2], { id: 3, inicio: 7.8, fim: 9 });
@@ -127,7 +126,7 @@ test('undoing a reopening puts the locked Narração back byte for byte, and the
   const map = bytesOf(dir, 'trechos.json');
   reabrir(dir, { trechos: [2], pedido: PEDIDO });
   narrar(dir, 2, 1.5, 900);
-  montar(dir);
+  assemble(dir);
   assert.equal(stage(dir).travada.intacta, false);
 
   const undone = run('desfazer-reabertura', dir, PROJETO, VIDEO).out;
@@ -143,7 +142,7 @@ test('undoing a reopening puts the locked Narração back byte for byte, and the
 test('reopening needs a lock, her words, stretches that exist, an open edit, and one reopening at a time', needsShell, () => {
   const unlocked = videoNarrando();
   narrarTudo(unlocked);
-  montar(unlocked);
+  assemble(unlocked);
   assert.equal(reabrir(unlocked, { trechos: [2], pedido: PEDIDO }).reason, 'narracao-not-locked');
 
   const dir = narracaoTravada();

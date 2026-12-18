@@ -33,6 +33,9 @@ export const NARRATED_WORDS = [
 
 export const pastaDoVideo = (dir) => path.join(projetoDir(dir, PROJETO), 'videos', VIDEO);
 export const narracaoFile = (dir, name) => path.join(pastaDoVideo(dir), 'narracao', name);
+export const stageOf = (dir) => run('narracao', dir, PROJETO, VIDEO).out;
+export const assemble = (dir) => run('montar-narracao', dir, PROJETO, VIDEO).out;
+export const writeRoteiro = (dir, roteiro) => fs.writeFileSync(path.join(pastaDoVideo(dir), 'roteiro.md'), roteiro);
 export const trechoName = (id) => `trecho-${String(id).padStart(3, '0')}.wav`;
 export const bytesOf = (dir, name) => fs.readFileSync(narracaoFile(dir, name));
 
@@ -41,7 +44,7 @@ export function videoNarrando({ roteiro = ROTEIRO, voz = VOZ, status = 'Narraç�
   if (voz) assert.equal(run('escolher-voz', dir, PROJETO, JSON.stringify(voz)).out.chosen, true);
   assert.equal(run('novo-video', dir, PROJETO, VIDEO).out.created, true);
   assert.equal(run('registrar-video', dir, PROJETO, VIDEO, JSON.stringify({ status })).out.recorded, true);
-  if (roteiro !== null) fs.writeFileSync(path.join(pastaDoVideo(dir), 'roteiro.md'), roteiro);
+  if (roteiro !== null) writeRoteiro(dir, roteiro);
   if (autonomia) {
     const perfil = path.join(dir, 'perfil.md');
     fs.writeFileSync(perfil, fs.readFileSync(perfil, 'utf8').replace('autonomia: média', `autonomia: ${autonomia}`));

@@ -52,21 +52,23 @@ export const planPreview = (dir) => run('previa-do-render', dir, PROJETO, VIDEO,
 
 export const joinPreview = (dir) => run('juntar-previa', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe).out;
 
-export function fakeMutedPreview(prepared, planned, { frames = planned.quadros, rate = 30 } = {}) {
-  const file = inVideo(prepared.video, planned.mudo);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=320x180:r=${rate}`, '-frames:v', String(frames), '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', file);
-}
-
-export function heavyMutedPreview(prepared, planned, { megabitsPerSecond = 4 } = {}) {
-  const file = inVideo(prepared.video, planned.mudo);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
+const constantBitrateArguments = (megabitsPerSecond) => {
   const rate = `${megabitsPerSecond}M`;
+  return ['-b:v', rate, '-minrate', rate, '-maxrate', rate, '-bufsize', `${megabitsPerSecond * 2}M`, '-x264-params', 'nal-hrd=cbr'];
+};
+
+export function fakeMutedPreview(prepared, planned, {
+  frames = planned.quadros, rate = 30, size = '320x180', megabitsPerSecond = null,
+} = {}) {
+  const file = inVideo(prepared.video, planned.mudo);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
   ffmpeg(
-    '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30', '-frames:v', String(planned.quadros), '-c:v', 'libx264', '-preset', 'ultrafast',
-    '-b:v', rate, '-minrate', rate, '-maxrate', rate, '-bufsize', `${megabitsPerSecond * 2}M`, '-x264-params', 'nal-hrd=cbr', '-pix_fmt', 'yuv420p', file,
+    '-f', 'lavfi', '-i', `testsrc2=s=${size}:r=${rate}`, '-frames:v', String(frames), '-c:v', 'libx264', '-preset', 'ultrafast',
+    ...(megabitsPerSecond ? constantBitrateArguments(megabitsPerSecond) : []), '-pix_fmt', 'yuv420p', file,
   );
 }
+
+export const heavyMutedPreview = (prepared, planned) => fakeMutedPreview(prepared, planned, { size: '640x360', megabitsPerSecond: 4 });
 
 export function longVideo(options = {}) {
   const prepared = videoComRender({
