@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  PROJETO, VIDEO, planoNarrado, prepararVideo, writePlano,
+  PROJETO, VIDEO, inVideo, planoNarrado, prepararVideo, writePlano,
 } from './construcao.mjs';
 import { CUSTO_DO_ESPECTADOR, ESPECTADOR } from './espectador.mjs';
 import { canalAprovado, run } from './narrado.mjs';
@@ -25,7 +25,7 @@ export const cardsOf = (seconds, count = 4) => Array.from({ length: count }, (_,
   index === count - 1 ? seconds : Math.round(((index + 1) * seconds) / count),
 ));
 
-export const inVideo = (video, relative) => path.join(video, ...relative.split('/'));
+export { inVideo } from './construcao.mjs';
 
 export const point = (codigo = 'trecho-parado', segundo = 23, texto = 'a imagem fica parada sem nada de novo por onze segundos') => ({ codigo, segundo, motivo: texto });
 

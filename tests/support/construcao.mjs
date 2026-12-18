@@ -94,6 +94,16 @@ export function planoNarrado({ duracao, palavras, shots, cenas } = {}) {
 
 export const writePlano = (video, plano) => fs.writeFileSync(path.join(video, 'plano.json'), `${JSON.stringify(plano, null, 2)}\n`);
 
+export const inVideo = (video, relative) => path.join(video, ...relative.split('/'));
+
+export const planoOf = (fixture) => JSON.parse(fs.readFileSync(path.join(fixture.video, 'plano.json'), 'utf8'));
+
+export function changePlano(fixture, change) {
+  const plano = planoOf(fixture);
+  change(plano);
+  writePlano(fixture.video, plano);
+}
+
 export function writeQuadros(video) {
   fs.mkdirSync(path.join(video, 'quadros'), { recursive: true });
   for (const name of ['A.png', 'B.png']) fs.writeFileSync(path.join(video, 'quadros', name), 'quadro');

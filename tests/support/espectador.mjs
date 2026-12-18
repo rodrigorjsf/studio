@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PLANO_VEREDITOS } from '../../plugin/estudio/scripts/lib/layout.mjs';
 import {
-  CHANNEL_LOOK, PROJETO, VIDEO, planoNarrado, videoPlanejando, writePlano, writeQuadros,
+  CHANNEL_LOOK, PROJETO, VIDEO, changePlano, planoNarrado, videoPlanejando, writePlano, writeQuadros,
 } from './construcao.mjs';
 import { run } from './narrado.mjs';
 import { documento } from './roteiro.mjs';
@@ -43,15 +43,7 @@ function chooseTopic(dir, status) {
   }
 }
 
-export const planoFile = (fixture) => path.join(fixture.video, 'plano.json');
-
-export const planoOf = (fixture) => JSON.parse(fs.readFileSync(planoFile(fixture), 'utf8'));
-
-export function changePlano(fixture, change) {
-  const plano = planoOf(fixture);
-  change(plano);
-  writePlano(fixture.video, plano);
-}
+export { changePlano, planoOf } from './construcao.mjs';
 
 export const withShots = (fixture, shots) => changePlano(fixture, (plano) => { plano.cenas = planoNarrado({ ...fixture, shots }).cenas; });
 
