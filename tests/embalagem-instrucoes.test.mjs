@@ -46,6 +46,9 @@ test('the Estrategista de embalagem writes it and nothing in it is the Diretor\'
     'nothing in your packaging states a fact, a number, a name, a date, a cause, a result or an urgency that is not in the script and in a claim of the Dossiê',
     'The Diretor registers your JSON with the studio\'s `registrar-embalagem` command',
     'He registers your packaging without changing a word of it',
+    'exactly as many entries as the studio asks',
+    'A title of the Aposta that the script or the Dossiê does not support is replaced by another idea of the same promise',
+    'Never leave a thumbnail out because its item is not found yet',
   ]);
 });
 
