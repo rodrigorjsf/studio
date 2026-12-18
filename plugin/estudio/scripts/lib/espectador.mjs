@@ -228,19 +228,22 @@ export function planoToJudge(dir) {
   return isObject(plano) && Array.isArray(plano.cenas) && plano.cenas.length > 0 ? { plano } : { reason: 'invalid-plano' };
 }
 
-export function stageStatusRefusal(etapa, status) {
+function stageStatusRefusal(etapa, status) {
   if (etapa === 'plano') return status === 'Planejamento' ? null : { reason: 'not-planejamento', status };
   if (STAGES[etapa]?.forShort) return isFinished(status) ? { reason: 'finished', status } : null;
   return BUILDING.has(status) ? null : { reason: 'not-building', status };
 }
 
-export function unfitForVerdict(found, etapa) {
-  if (found.tipo !== 'narrado') return { reason: 'not-narrado' };
-  const { record, refusal } = readVideoRecord(found);
-  if (refusal) return refusal;
+export function unfitRecordForVerdict(record, etapa) {
   const forShort = STAGES[etapa]?.forShort === true;
   if (isShort(record) !== forShort) return { reason: forShort ? 'not-curto' : 'short-video' };
   return stageStatusRefusal(etapa, statusOf(record));
+}
+
+export function unfitForVerdict(found, etapa) {
+  if (found.tipo !== 'narrado') return { reason: 'not-narrado' };
+  const { record, refusal } = readVideoRecord(found);
+  return refusal ?? unfitRecordForVerdict(record, etapa);
 }
 
 function subjectOfPlano(folder, found) {

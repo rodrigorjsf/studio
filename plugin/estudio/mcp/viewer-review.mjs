@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf } from '../scripts/lib/aposta.mjs';
 import {
-  CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, outsideProblem, planoToJudge, reasonsProblem, shortReferenceOf, stageStatusRefusal,
+  CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, outsideProblem, planoToJudge, reasonsProblem, shortReferenceOf, unfitRecordForVerdict,
 } from '../scripts/lib/espectador.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
 import {
@@ -18,7 +18,7 @@ import { estudioOfVideoFolder } from '../scripts/lib/pastas.mjs';
 import { currentPreview } from '../scripts/lib/previa.mjs';
 import { runTool, scaledTimeLimitMs } from '../scripts/lib/programa.mjs';
 import { isObject, isText, readJson } from '../scripts/lib/valores.mjs';
-import { isShort, readVideoRecord, statusOf } from '../scripts/lib/video.mjs';
+import { isShort, readVideoRecord } from '../scripts/lib/video.mjs';
 import {
   AGY_LABEL, AGY_MODEL, AGY_VIDEO_NAME, AGY_WATCH_TIME_LIMIT, NO_TOOLS, agyCost, agyReadiness, placeVideoForAgy, prepareWorkFolder, promptWithInputs, refusedToolsNote, runAgyTask,
 } from './antigravity.mjs';
@@ -49,7 +49,7 @@ const STAGES = {
     place: 'segundo', findings: 'motivos', watchesVideo: true, advises: false, work: previewWork,
   },
   curto: {
-    place: 'segundo', findings: 'motivos', watchesVideo: false, advises: false, askable: requireAskableShort, inputs: shortInputs,
+    place: 'segundo', findings: 'motivos', watchesVideo: false, advises: false, inputs: shortInputs,
   },
   render: {
     place: 'segundo',
@@ -110,7 +110,9 @@ const PLANO_REFUSALS = {
   'narracao-not-locked': 'The Narração of the Vídeo is not locked, so the length of the Vídeo is not known.',
 };
 
-const STATUS_REFUSALS = {
+const ASKABLE_REFUSALS = {
+  'not-curto': () => 'Only a Short is judged at the stage curto: this Vídeo is a long Vídeo, judged at its Plano, its preview and its render.',
+  'short-video': () => 'A Short is not judged by the Crítico do espectador at the Plano, at the preview or on its render.',
   finished: (status) => `The Short is ${status}: a finished Short is not asked for a verdict.`,
   'not-planejamento': (status) => `The Vídeo is in ${status}: only a Vídeo in Planejamento is asked for a verdict on its Plano.`,
   'not-building': (status) => `The Vídeo is in ${status}: only a Vídeo being built is asked for a verdict on its preview or an opinion on its render.`,
@@ -122,17 +124,12 @@ const PREVIEW_REFUSALS = {
   'previa-not-ready': 'The preview is planned but its file is not joined yet: render it and join it with juntar-previa first.',
 };
 
-function requireAskableShort(record) {
-  if (!isShort(record)) throw new Refusal('not-curto', 'Only a Short is judged at the stage curto: this Vídeo is a long Vídeo, judged at its Plano, its preview and its render.');
-  const wrong = stageStatusRefusal('curto', statusOf(record));
-  if (wrong) throw new Refusal(wrong.reason, STATUS_REFUSALS[wrong.reason](wrong.status), { status: wrong.status });
-}
-
 function requireAskable(record, folder, etapa) {
-  if (!fs.existsSync(path.join(folder, NARRACAO_REGISTRO))) throw new Refusal('not-narrado', 'The Vídeo folder holds no locked Narração, so it is not a Narrado Vídeo and has no shot list or preview to judge.');
-  if (isShort(record)) throw new Refusal('short-video', 'A Short is not judged by the Crítico do espectador at the Plano, at the preview or on its render.');
-  const wrong = stageStatusRefusal(etapa, statusOf(record));
-  if (wrong) throw new Refusal(wrong.reason, STATUS_REFUSALS[wrong.reason](wrong.status), { status: wrong.status });
+  const unfit = unfitRecordForVerdict(record, etapa);
+  if (unfit) throw new Refusal(unfit.reason, ASKABLE_REFUSALS[unfit.reason](unfit.status), unfit.status ? { status: unfit.status } : {});
+  if (!isShort(record) && !fs.existsSync(path.join(folder, NARRACAO_REGISTRO))) {
+    throw new Refusal('not-narrado', 'The Vídeo folder holds no locked Narração, so it is not a Narrado Vídeo and has no shot list or preview to judge.');
+  }
 }
 
 function recordOf(folder) {
@@ -216,7 +213,7 @@ function shortInputs(folder, record) {
 function inputsOf(folder, etapa, render) {
   const record = recordOf(folder);
   const stage = STAGES[etapa];
-  (stage.askable ?? requireAskable)(record, folder, etapa);
+  requireAskable(record, folder, etapa);
   if (stage.inputs) return stage.inputs(folder, record);
   const {
     shots, limit, lasts, videoFile,
