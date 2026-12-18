@@ -2,7 +2,7 @@
 // Projeto's and Vídeo's Status, what waits for the Criadora, and the next step.
 import fs from 'node:fs';
 import path from 'node:path';
-import { APOSTA_RECORD } from './aposta.mjs';
+import { APOSTA_RECORD, PROMESSA_RECORD, readEarlierApostas } from './aposta.mjs';
 import { unansweredSections } from './briefing.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
 import { transcriptProblem, zonaProblem } from './ingest.mjs';
@@ -14,7 +14,7 @@ import { platformReferenceState } from './plataforma.mjs';
 import { priceTableState } from './precos.mjs';
 import { readRascunhos } from './rascunho-issue.mjs';
 import {
-  APROVACOES_AUTOMATICAS, CADERNO, DECISAO, KIT, MARKER, PALAVRAS, PERFIL, PLANO, PROJETO_DOC, PROJETOS, REVISAO, SCHEMA_VERSION, VIDEO_DOC, VIDEO_KIT, VIDEOS, ZONA_DO_ROSTO,
+  APROVACOES_AUTOMATICAS, CADERNO, DECISAO, KIT, MARKER, PALAVRAS, PERFIL, PLANO, PROJETO_DOC, PROJETOS, PROMESSAS_ANTERIORES, REVISAO, SCHEMA_VERSION, VIDEO_DOC, VIDEO_KIT, VIDEOS, ZONA_DO_ROSTO,
 } from './layout.mjs';
 import {
   DISMISSAL_RECORD, HISTORY_RECORD, HYPOTHESIS_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD,
@@ -89,6 +89,7 @@ const VIDEO_RECORD = [
   ...HYPOTHESIS_RECORD,
   ...HISTORY_RECORD,
   ...APOSTA_RECORD,
+  ...PROMESSA_RECORD,
 ];
 // The numbers of one delivered Vídeo, for the Projeto's metrics: its counters, its Rodadas and
 // the minutes from `novo-video` to the Entrega. Null when it cannot be measured: not delivered
@@ -289,6 +290,8 @@ export function estado(folder) {
       const automatic = readAutomaticApprovals(path.join(dir, VIDEOS, videoName));
       if (automatic.problem) fail(videoFile(APROVACOES_AUTOMATICAS), automatic.problem);
       else video.aprovacoesAutomaticas = automatic.aprovacoes;
+      const earlierPromises = readEarlierApostas(path.join(dir, VIDEOS, videoName));
+      if (earlierPromises.problem) fail(videoFile(PROMESSAS_ANTERIORES), earlierPromises.problem);
       // The Vídeo's own Kit (its Kit snapshot), when it has one, is held to the same schema.
       const ownKit = path.join(dir, VIDEOS, videoName, VIDEO_KIT);
       const ownKitData = fs.existsSync(ownKit) ? readJson(ownKit) : null;

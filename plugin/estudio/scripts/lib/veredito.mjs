@@ -1,11 +1,12 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { apostaOf } from './aposta.mjs';
 import { nfc } from './estado.mjs';
 import { DOSSIE, ROTEIRO, ROTEIRO_VEREDITOS } from './layout.mjs';
 import { CRITICO_DE_ROTEIRO_MAX_REJEICOES, VERIFICADOR_MAX_REJEICOES } from './limites.mjs';
 import { pluginVersion } from './versao-do-plugin.mjs';
-import { findVideo, updateVideoRecord } from './video.mjs';
+import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
 import {
   isObject, nowOf, parseJson, readJson, wholeCount,
 } from './valores.mjs';
@@ -28,7 +29,13 @@ function digestOfFile(dir, name) {
   return fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? digestOf(fs.readFileSync(file, 'utf8')) : null;
 }
 
-const fingerprintOf = (dir) => ({ roteiro: digestOfFile(dir, ROTEIRO), dossie: digestOfFile(dir, DOSSIE) });
+function digestOfPromise(dir) {
+  const { record } = readVideoRecord({ dir });
+  const aposta = record ? apostaOf(record) : null;
+  return aposta ? digestOf(JSON.stringify(aposta)) : null;
+}
+
+const fingerprintOf = (dir) => ({ roteiro: digestOfFile(dir, ROTEIRO), dossie: digestOfFile(dir, DOSSIE), promessa: digestOfPromise(dir) });
 
 function rejectionCodeProblem(critico, kept) {
   const { codigos = [] } = CRITICOS[critico];
@@ -83,7 +90,7 @@ function verdictRefusal(dir, turnos) {
   for (const critico of Object.keys(CRITICOS)) {
     const last = turnos.findLast((turn) => turn.critico === critico);
     if (!last) return { reason: 'no-verdict', critico };
-    const mudou = ['roteiro', 'dossie'].filter((part) => last.impressao[part] !== current[part]);
+    const mudou = ['roteiro', 'dossie', 'promessa'].filter((part) => (last.impressao[part] ?? null) !== current[part]);
     if (mudou.length > 0) return { reason: 'verdict-outdated', critico, mudou };
     if (last.veredito === 'reprovado' && last.cedeu !== true) return { reason: 'verdict-rejected', critico, motivos: last.motivos };
     if (last.veredito === 'duvidas') return { reason: 'verdict-doubts', critico, motivos: last.motivos };

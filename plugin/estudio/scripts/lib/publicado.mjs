@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { apostaOf } from './aposta.mjs';
+import { apostaOf, readEarlierApostas } from './aposta.mjs';
 import { comparisonsOf, measurementOf } from './comparacao.mjs';
 import { nfc, subfolders } from './estado.mjs';
 import { evidenceOf, validationOf } from './evidencia.mjs';
@@ -122,6 +122,8 @@ export function historico(folder, projetoNome) {
       nicho: record.nicho ?? null,
       nichoMotivo: record.nichoMotivo ?? null,
       aposta: apostaOf(record),
+      promessaConfirmadaEm: record.promessaConfirmadaEm ?? null,
+      promessasAnteriores: readEarlierApostas(path.join(videosDir, name)).anteriores ?? [],
       ...evidence,
       ...(record.tema == null ? { validacao: null, faltam: [] } : validationOf(evidence)),
       fontes: record.fontes ?? [],
