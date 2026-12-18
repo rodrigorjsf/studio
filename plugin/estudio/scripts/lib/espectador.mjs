@@ -87,7 +87,7 @@ export function reasonsProblem(veredito, motivos, etapa = 'plano') {
   return motivos.map((reason, index) => reasonProblem(reason, index, etapa)).find(Boolean) ?? null;
 }
 
-export const placeProblem = (motivos, etapa, limit) => STAGES[etapa].outside(motivos, limit);
+export const outsideProblem = (motivos, etapa, limit) => STAGES[etapa].outside(motivos, limit);
 
 function readTurn(text) {
   const { value: input, problem: notJson } = parseJson(text);
@@ -324,7 +324,7 @@ export function registrarDoEspectador(folder, projetoNome, videoNome, turnText) 
   }
   const { fingerprint: current, limit, reason } = SUBJECTS[input.etapa](folder, found);
   if (reason) return refuse(reason);
-  const outside = placeProblem(input.motivos, input.etapa, limit);
+  const outside = outsideProblem(input.motivos, input.etapa, limit);
   if (outside) return refuse('invalid-turn', { message: outside });
   const { turnos, problem } = readTurns(found.dir, input.etapa);
   if (problem) return refuse('invalid-turns', { message: problem });
