@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { PROMESSAS_ANTERIORES } from '../../plugin/estudio/scripts/lib/layout.mjs';
 import { run } from './narrado.mjs';
 import {
   folderOf, PROJETO, VIDEO, videoComDossie,
@@ -15,8 +16,6 @@ export const NOVA_APOSTA = {
 };
 
 export const MOTIVO = 'As fontes não mostram moradores que podiam fugir: só o relato de Plínio chegou até nós.';
-
-export const PROMESSAS_ANTERIORES = 'promessas-anteriores.json';
 
 export function videoComAposta({ status = 'Roteiro', dir } = {}) {
   const prepared = videoComDossie({ status: 'Ideia', ...(dir && { dir }) });

@@ -6,7 +6,7 @@ import {
   addVideo, cleanup, gravadoAprovado, run, runWithEnv,
 } from './support/narrado.mjs';
 import {
-  entradaDoHistorico, lerPromessasAnteriores, MOTIVO, NOVA_APOSTA, PROMESSAS_ANTERIORES, promessasAnterioresFile, trocar, trocarPor, videoComAposta,
+  entradaDoHistorico, lerPromessasAnteriores, MOTIVO, NOVA_APOSTA, promessasAnterioresFile, trocar, trocarPor, videoComAposta,
 } from './support/promessa.mjs';
 import {
   aprovar, aprovarSozinho, criticoDeRoteiroAprova, criticosAprovam, documento, folderOf, PROJETO, refused, registroDe, staysInRoteiro,
@@ -14,6 +14,7 @@ import {
 } from './support/roteiro.mjs';
 import { pluginText, sectionOf } from './support/shipped.mjs';
 import { APOSTA, json, perfilComAutonomia } from './support/tema.mjs';
+import { PROMESSAS_ANTERIORES } from '../plugin/estudio/scripts/lib/layout.mjs';
 import { APOSTA_DELA, APOSTA_DO_ESTUDIO } from '../plugin/estudio/scripts/lib/perfil.mjs';
 
 after(cleanup);
