@@ -24,4 +24,4 @@ Costs:
 - The command can measure a title's length and a phrase's words, never whether a promise is true or a title is good: that stays with the persona and with her.
 - The limits rest on no measurement: they are adjustable defaults.
 
-Builds on [0017](0017-the-channel-learns-from-pasted-numbers-as-hypotheses.md): the niche class, the evidence and the repeated-topic refusal of the topic Gate work as before. The option to keep the Aposta hers under Autonomia `alta` amends [0015](0015-autonomia-alta-is-result-first.md) and comes with the ticket that builds it; the thumbnail layouts and the variety check of the same spec are added to this record by the tickets that build them.
+Builds on [0017](0017-the-channel-learns-from-pasted-numbers-as-hypotheses.md): the niche class, the evidence and the repeated-topic refusal of the topic Gate work as before. The option to keep the Aposta hers under Autonomia `alta` amends [0015](0015-autonomia-alta-is-result-first.md), where it is recorded (ticket #229); the thumbnail layouts and the variety check of the same spec are added to this record by the tickets that build them.

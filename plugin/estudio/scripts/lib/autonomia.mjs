@@ -24,6 +24,7 @@ import { aprovarRoteiro } from './dossie.mjs';
 import { estado, readAutomaticApprovals } from './estado.mjs';
 import { APROVACOES_AUTOMATICAS } from './layout.mjs';
 import { aprovarNarracao } from './narracao.mjs';
+import { APOSTA_DO_ESTUDIO } from './perfil.mjs';
 import { aprovarPlano, ETAPAS } from './plano.mjs';
 import { internalTurns, locate } from './revisao.mjs';
 import { escolherTema } from './tema.mjs';
@@ -115,11 +116,12 @@ export function aprovarAutomatico(folder, projetoNome, videoNome, gate, inputTex
   if (NEVER_AUTOMATIC.includes(gate)) return { approved: false, reason: 'never-automatic', gate };
   const { input, problem: invalid } = readInput(gate, inputText);
   if (invalid) return { approved: false, reason: 'invalid-input', message: invalid };
-  const { autonomia } = estado(folder).perfil ?? {};
+  const { autonomia, aposta } = estado(folder).perfil ?? {};
   if (!Object.hasOwn(AUTOMATIC, autonomia ?? '')) return { approved: false, reason: 'no-autonomia' };
   const { projeto, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
   if (refusal) return { approved: false, ...refusal };
   if (!AUTOMATIC[autonomia].includes(gate)) return { approved: false, reason: 'not-eligible', projeto, video, autonomia, gate };
+  if (gate === 'tema' && aposta !== APOSTA_DO_ESTUDIO) return { approved: false, reason: 'aposta-is-hers', projeto, video, autonomia, gate };
 
   const { aprovacoes, problem } = readAutomaticApprovals(dir);
   if (problem) return { approved: false, reason: 'invalid-record', projeto, video, message: problem };

@@ -61,7 +61,7 @@ Who the Criadora is: what she does, her routine and time to approve, technical l
 _Avoid_: account, user profile, persona
 
 **Autonomia**:
-How much the Criadora delegates to the Diretor (baixa, média, alta); it decides which Gates become automatic, recorded approvals. Alta is **result first**: the Diretor decides every stop up to her review of the edit, within the Kit's cost ceilings, and shows each decision beside the version.
+How much the Criadora delegates to the Diretor (baixa, média, alta); it decides which Gates become automatic, recorded approvals. Alta is **result first**: the Diretor decides every stop up to her review of the edit, within the Kit's cost ceilings, and shows each decision beside the version. The topic and its Aposta are the exception: under alta they stay hers unless her Perfil's `aposta` option says `do estúdio`.
 _Avoid_: trust level, automation level
 
 **Projeto**:
@@ -143,7 +143,7 @@ How much evidence of demand a topic carries: validado (its source outlier, searc
 _Avoid_: score, aprovação do tema (that is the Gate)
 
 **Aposta**:
-The packaging a suggested topic goes out with, chosen by the Criadora together with the topic at the topic Gate: its promise in one sentence, two or three different titles of at most 100 characters, the thumbnail's phrase (two to four words, never equal to a title) and the thumbnail's scene in words. The topic command requires every part and keeps them on the Vídeo, and the channel's history returns them; a Vídeo from before it has none and is never asked for one. It is a bet, never a forecast: it promises no views.
+The packaging a suggested topic goes out with, chosen by the Criadora together with the topic at the topic Gate: its promise in one sentence, two or three different titles of at most 100 characters, the thumbnail's phrase (two to four words, never equal to a title) and the thumbnail's scene in words. The topic command requires every part and keeps them on the Vídeo, and the channel's history returns them; a Vídeo from before it has none and is never asked for one. It is a bet, never a forecast: it promises no views. Under Autonomia alta the Diretor chooses it only when her Perfil's `aposta` option says `do estúdio`.
 _Avoid_: pacote, embalagem (alone), previsão, score, pitch
 
 **Lembrete de números**:

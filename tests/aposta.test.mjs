@@ -10,7 +10,7 @@ import {
 } from './support/narrado.mjs';
 import { pluginText, sectionOf } from './support/shipped.mjs';
 import {
-  APOSTA, documento, ESCOLHA, FONTES, json, NICHO, PROJETO, videoEm, videoEmIdeia,
+  APOSTA, documento, ESCOLHA, FONTES, json, NICHO, perfilComAutonomia, PROJETO, videoEm, videoEmIdeia,
 } from './support/tema.mjs';
 
 after(cleanup);
@@ -250,8 +250,7 @@ test('an Aposta damaged in the Vídeo document is reported by estado with the fi
 
 test('with Autonomia alta the automatic approval of the topic takes the Aposta of her choice and refuses a choice without one', () => {
   const dir = videoEmIdeia();
-  const perfil = path.join(dir, 'perfil.md');
-  fs.writeFileSync(perfil, fs.readFileSync(perfil, 'utf8').replace(/^autonomia: .*$/m, 'autonomia: alta'));
+  perfilComAutonomia(dir, 'alta', 'do estúdio');
   const decisao = 'Escolhi Pompeia pela promessa mais clara; a alternativa era o Titanic.';
   const { aposta, ...semAposta } = ESCOLHA;
   const refused = run('aprovar-automatico', dir, PROJETO, 'Pompeia', 'tema', json({ escolha: semAposta, decisao })).out;
