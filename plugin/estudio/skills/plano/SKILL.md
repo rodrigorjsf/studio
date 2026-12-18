@@ -87,6 +87,20 @@ A rejection carries its `motivos` and an approval none; `comentarios` never reje
 
 Every change of the shot list, even one word of a shot, needs a new judgment: send the changed Plano again and record the verdict. `registrar-veredito` refuses, changing nothing: `invalid-turn` (fix the JSON: a code outside the four, a rejection with no scene, a scene the Plano does not have, a rejection with no reasons, an approval with reasons, or a cost that is not two whole numbers), `invalid-turns` (`plano-vereditos.json` is damaged: tell her in one line, never delete it), `not-planejamento` (a Vídeo past the Plano is not asked for a verdict), `no-plano`, `short-video` and `not-narrado`.
 
+**A long Narrado Vídeo: the channel does not repeat itself.** For a long Narrado Vídeo (skip this paragraph for a Short, which is never compared), once the Plano passes `plano`, check it against the latest long Vídeos of the channel, as at the topic Gate: the opening, the arc and the title formula recorded for the Vídeo, and the mix of its images, which the command reads from the shot list. Run it with `{"etapa": "plano"}` and add `"tracos"` only for an opening, an arc or a formula that the approved script ended up using and that differs from the one recorded:
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" conferir-variedade "." "<projeto>" "<nome do vídeo>" '{"etapa": "plano"}'
+```
+
+It writes nothing and answers as the [novo-video skill](../novo-video/SKILL.md) says at the topic Gate: `janela` (the Vídeos compared, at most 3), `repetido` (each trait that repeats and the Vídeos that have it), `semLeitura` (what an older Vídeo does not record, left out of the comparison), `semTraco` and `variar`, the one thing to vary with the Kit's options the latest Vídeos did not use. The mix of images is the cheap thing to change here, in the shot list; the thumbnails' layouts and the titles come later, in the build, and the opening and the arc are in the approved script, so changing them sends the Vídeo back to Roteiro: say so when that is what repeats. The collage that every Vídeo holds never counts as a repeated layout. Show what repeats at the Gate (step 4, item 2). It only warns: she approves the Plano as it is, if she wants. Once she has answered the Gate, record it:
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" registrar-variedade "." "<projeto>" "<nome do vídeo>" '{"etapa": "plano", "tracos": {"abertura": "<…>", "arco": "<…>", "formulaDoTitulo": "<…>"}}'
+```
+
+When it repeated and she went on, add `"seguiu": true`: going on is recorded. Under Autonomia `alta`, going on is one of your decisions: add `"decisao"`, one pt-BR line with what you chose and the alternative, which lists it among **Decisões que tomei**. The warning never refuses a Plano: `aprovar-plano` does not read it.
+
 With `gate: "unico"`, first have the Quadros rendered and reviewed (step 5, up to "Show the Quadros"), then hold **one** Gate (step 4) for both. With `gate: "separado"`, hold the Plano's Gate (step 4) now, and the Quadros' after it (step 5).
 
 ## 4. The Gate
@@ -113,6 +127,7 @@ With `gate: "unico"`, first have the Quadros rendered and reviewed (step 5, up t
    - her requests (`pedidosDela`) and how the Plano follows each;
    - when the Plano drew on Notion (`resumosNotion`), one line naming each Resumo Notion and its date;
    - when the Crítico do espectador yielded, the open point it left (`pontoEmAberto` of its last answer), one line for each reason, with its scene, and any advice of a verdict that did not watch (`semAssistir`), said as that: the opinion of someone who did not see the video;
+   - for a long Narrado Vídeo, when something repeats, what repeats and in which Vídeos (one line each, `repetido`), what an older Vídeo could not tell (`semLeitura`), and the one thing to vary (`variar`), saying that the studio only warns and that varying lowers a risk and guarantees nothing about monetization;
    - the expected time (`tempoEstimadoMin`) and, in Nível 2, the credits (`creditosEstimados`) next to her **balance**, read just now with the Higgsfield connector's `balance` tool (when it does not answer, say so in one line: the Plano can wait, nothing is generated without it); in a Narrado Projeto, the cost in dollars (`custoEstimado`: voice, images, clips and review) next to what the month already spent and the Kit's ceilings, from `estudio.mjs custo "." "<projeto>"`, which also says in `precos.aviso` when the price table is over three months old: tell her in one line that every estimate is then approximate;
    - at the single Gate, the Quadros too (step 5, "Show the Quadros").
 3. **Ask one question** (`AskUserQuestion` when available): **aprovar**; **aprovar com pequenos ajustes** (she says them now); **pedir mudanças**; and, when she has not picked, which direction. Offer **"decide você"** (the recommended direction, approved as it is). Count the question: `registrar-video` with `{"somar": {"perguntas": 1}}`.

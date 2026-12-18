@@ -11,6 +11,7 @@ import {
 } from './registro.mjs';
 import { layoutResultsOf } from './resultado-dos-layouts.mjs';
 import { testsOf } from './teste-do-youtube.mjs';
+import { tracesOf, varietyStagesOf } from './variedade-tracos.mjs';
 import { isHttpUrl, isIsoDate, isObject, parseJson } from './valores.mjs';
 import {
   findProjetoVideos, findVideo, isShort, readVideoRecord, statusOf, updateVideoRecord,
@@ -132,6 +133,10 @@ export function historico(folder, projetoNome) {
       desempenho: performanceOf(record),
       hipotese: hypothesisOf(record),
       testes: testsOf(path.join(videosDir, name)),
+      ...(projeto.tipo === 'narrado' && {
+        tracos: isShort(record) ? null : tracesOf(path.join(videosDir, name)),
+        variedade: isShort(record) ? null : varietyStagesOf(path.join(videosDir, name)),
+      }),
       path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}`,
     });
   }

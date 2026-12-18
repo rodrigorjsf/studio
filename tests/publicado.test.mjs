@@ -180,6 +180,9 @@ function narradoPublicado(video = 'Pompeia', publicadoEm = '2026-12-01') {
 
 const NO_PERFORMANCE = { visualizacoes7dias: null, visualizacoes28dias: null, retencao: null, ctr: null };
 const ALL_MISSING = ['outlier', 'volume', 'concorrencia'];
+const NO_TRACOS = {
+  abertura: null, arco: null, formulaDoTitulo: null, layouts: null, mix: null,
+};
 const NOT_MEASURED = {
   comparavel: false, motivo: 'not-measured', medida: null, formato: 'longo',
 };
@@ -432,6 +435,8 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         desempenho: { visualizacoes7dias: 12400, visualizacoes28dias: 58000, retencao: 41.5, ctr: 5.2 },
         hipotese: null,
         testes: null,
+        tracos: NO_TRACOS,
+        variedade: null,
         comparacao: {
           comparavel: false, motivo: 'no-other-measured-video', medida: '28dias', formato: 'longo',
         },
@@ -464,6 +469,8 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         desempenho: NO_PERFORMANCE,
         hipotese: null,
         testes: null,
+        tracos: NO_TRACOS,
+        variedade: null,
         comparacao: NOT_MEASURED,
         path: 'projetos/Minutos Finais/videos/Alfa',
       },
@@ -489,6 +496,8 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         desempenho: NO_PERFORMANCE,
         hipotese: null,
         testes: null,
+        tracos: NO_TRACOS,
+        variedade: null,
         comparacao: NOT_MEASURED,
         path: 'projetos/Minutos Finais/videos/Beta',
       },

@@ -121,6 +121,7 @@ export const MINIATURAS_POR_VIDEO = 3;
 export const MINIATURAS_REGISTRO = 'miniaturas.json';
 export const EMBALAGEM = 'embalagem.json';
 export const TESTE_DO_YOUTUBE = 'teste-do-youtube.json';
+export const VARIEDADE = 'variedade.json';
 export const EXEMPLOS_DE_MINIATURA = 'exemplos-de-miniatura';
 export const EXEMPLOS_DE_MINIATURA_REGISTRO = 'exemplos-de-miniatura/exemplos.json';
 export const miniaturaDoEntrega = (numero) => `miniatura-${numero}.jpg`;
