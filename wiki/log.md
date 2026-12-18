@@ -659,6 +659,9 @@ Updated concepts/plugin-architecture.md, concepts/approval-gate.md, entities/stu
 
 Updated concepts/plugin-architecture.md, concepts/canal-dark-production.md, overview.md, index.md; evidence: plugin/estudio/scripts/lib/vidiq.mjs, plugin/estudio/scripts/lib/evidencia.mjs, plugin/estudio/scripts/lib/tema.mjs, plugin/estudio/scripts/lib/registro.mjs, plugin/estudio/scripts/lib/limites.mjs, plugin/estudio/skills/novo-video/SKILL.md, docs/developer-guide.md, README.md, CONTEXT.md, tests/vidiq.test.mjs, tests/evidencia-origem.test.mjs (ticket #245 of spec #225).
 
+## [2026-12-18] ingest | YouTube API policies (spec #225, ticket #226)
+Added sources/youtube-api-policies-2026.md; updated index.md, overview.md; evidence: raw/research/youtube-api-policies-2026/.
+
 Updated concepts/plugin-architecture.md, concepts/approval-gate.md, entities/studio-personas.md, overview.md, index.md; evidence: plugin/estudio/scripts/lib/curto.mjs, plugin/estudio/scripts/lib/espectador.mjs, plugin/estudio/scripts/lib/custo.mjs, plugin/estudio/scripts/lib/autonomia.mjs, plugin/estudio/scripts/lib/video.mjs, plugin/estudio/scripts/lib/limites.mjs, plugin/estudio/mcp/viewer-review.mjs, plugin/estudio/mcp/tools.mjs, plugin/estudio/agents/critico-do-espectador.md, plugin/estudio/skills/novo-video/SKILL.md, plugin/estudio/skills/plano/SKILL.md, docs/developer-guide.md, README.md, tests/curto-promessa.test.mjs, tests/curto-espectador.test.mjs, tests/mcp-judge-curto.test.mjs
 
 ## [2026-12-19] ingest | Spike — where her Google authorization is kept (WSL and Windows)
