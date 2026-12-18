@@ -142,6 +142,22 @@ test('the README and the glossary say the preview is the first minute with its s
   assert.ok(glossary.includes('**Prévia**:'), 'the glossary never defines the Prévia');
 });
 
+test('the README says each Short has a promise and a delivery of its own, and that the Crítico do espectador judges it before any image is paid for it', () => {
+  const part = section();
+  const row = tableRows(h3(part, 'Quem é quem')).find(([name]) => name.startsWith('**Crítico do espectador**'));
+  for (const token of ['**Short**', 'antes de gastar com qualquer imagem dele', 'o custo das imagens', 'sem-valor']) {
+    assert.ok(row.join(' ').includes(token), `its row never says ${token}`);
+  }
+  const bullet = part.split('\n').find((line) => line.startsWith('- **Short que vale sozinho.**'));
+  assert.ok(bullet, 'no bullet about the Short that stands alone');
+  for (const token of ['**promessa**', '**entrega**', 'três promessas diferentes', 'Crítico do espectador', 'depois da segunda seguida', 'ponto em aberto', 'mudar uma imagem não', '**sem assistir**', 'continua como estava']) {
+    assert.ok(bullet.includes(token), `the bullet never says ${token}`);
+  }
+  const cost = tableRows(h3(part, 'Os Gates')).find(([name]) => name.startsWith('**Custo em dólares**'));
+  assert.ok(cost.join(' ').includes('Num Short'), 'the cost Gate never says what a Short adds');
+  assert.ok(read('CONTEXT.md').includes('**promessa**'), 'the glossary never says a Short records its promise');
+});
+
 test('the README says the Crítico do espectador only advises on the full render, that she sees its points when her review opens, and that the opinion follows the bytes of the render', () => {
   const part = section();
   const row = tableRows(h3(part, 'Quem é quem')).find(([name]) => name.startsWith('**Crítico do espectador**'));

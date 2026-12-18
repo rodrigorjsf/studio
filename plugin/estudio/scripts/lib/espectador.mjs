@@ -1,9 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf } from './aposta.mjs';
-import { BUILDING } from './estado.mjs';
-import { PLANO, PLANO_VEREDITOS, PREVIA_VEREDITOS } from './layout.mjs';
-import { CRITICO_DO_ESPECTADOR_MAX_REJEICOES } from './limites.mjs';
+import { BUILDING, isFinished } from './estado.mjs';
+import {
+  CURTO_REFERENCIA, CURTO_VEREDITOS, PLANO, PLANO_VEREDITOS, PREVIA_VEREDITOS, ROTEIRO,
+} from './layout.mjs';
+import { CRITICO_DO_ESPECTADOR_MAX_REJEICOES, SHORT_MAX_SECONDS } from './limites.mjs';
+import { videoPath } from './narracao-estagio.mjs';
 import { currentPreview, firstMinuteOf } from './previa.mjs';
 import {
   addToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
@@ -20,9 +23,9 @@ export const CODIGOS_DO_ESPECTADOR = ['trecho-parado', 'promessa-atrasada', 'rep
 
 export const secondProblemOf = (of, about) => (value) => (Number.isInteger(value) && value >= 0 ? null : `must be the second of the ${of} the ${about} is about, a whole number from 0`);
 
-export function secondsOutsideProblem(items, of, seconds) {
+export function secondsOutsideProblem(items, of, seconds, lasts = 'which lasts') {
   const found = items.find(({ segundo }) => segundo >= seconds);
-  return found ? `segundo ${found.segundo} is not in the ${of}, which lasts ${seconds} s` : null;
+  return found ? `segundo ${found.segundo} is not in the ${of}, ${lasts} ${seconds} s` : null;
 }
 
 const STAGES = {
@@ -42,6 +45,12 @@ const STAGES = {
     changed: 'primeiro-minuto',
     placeProblem: secondProblemOf('preview', 'reason'),
     outside: (motivos, seconds) => secondsOutsideProblem(motivos, 'preview', seconds),
+  },
+  curto: {
+    record: CURTO_VEREDITOS,
+    place: 'segundo',
+    placeProblem: secondProblemOf('Short', 'reason'),
+    outside: (motivos, seconds) => secondsOutsideProblem(motivos, 'Short', seconds, 'which lasts at most'),
   },
 };
 export const ETAPA_DA_OPINIAO = 'render';
@@ -128,14 +137,14 @@ const fingerprintOf = (plano) => digestOf(JSON.stringify(plano.cenas));
 
 const lastThatWatched = (turnos) => turnos.findLast((turn) => !turn.semAssistir);
 
-function unjudgedRefusal(turnos, needsVerdict, etapa) {
+function unjudgedRefusal(turnos, needsVerdict, changed) {
   if (turnos.length === 0) return needsVerdict ? { reason: 'no-verdict', critico: ESPECTADOR } : null;
-  return needsVerdict || lastThatWatched(turnos) ? { reason: 'verdict-outdated', critico: ESPECTADOR, mudou: [STAGES[etapa].changed] } : null;
+  return needsVerdict || lastThatWatched(turnos) ? { reason: 'verdict-outdated', critico: ESPECTADOR, mudou: [changed] } : null;
 }
 
-function standingRefusal(turnos, current, needsVerdict, etapa = 'plano') {
+function standingRefusal(turnos, current, needsVerdict, etapa = 'plano', changed = STAGES[etapa].changed) {
   const onCurrent = turnos.filter((turn) => turn.impressao[etapa] === current);
-  if (onCurrent.length === 0) return unjudgedRefusal(turnos, needsVerdict, etapa);
+  if (onCurrent.length === 0) return unjudgedRefusal(turnos, needsVerdict, changed);
   const watched = lastThatWatched(onCurrent);
   return watched?.veredito === 'reprovado' && watched.cedeu !== true
     ? { reason: 'verdict-rejected', critico: ESPECTADOR, motivos: watched.motivos.map(reasonText) }
@@ -175,6 +184,32 @@ export function previaJudgement(folder, dir) {
   };
 }
 
+const textOf = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
+
+function curtoSubject(dir) {
+  const reference = readJson(videoPath(dir, CURTO_REFERENCIA));
+  if (!isObject(reference)) return { reason: 'no-referencia' };
+  if (typeof reference.roteiro === 'string') return { fingerprint: digestOf(textOf(path.join(dir, ROTEIRO))), changed: 'roteiro' };
+  const { inicio, fim, gancho = null } = reference;
+  return { fingerprint: digestOf(JSON.stringify({ inicio, fim, gancho })), changed: 'trecho' };
+}
+
+export function curtoJudgement(dir, record) {
+  const notJudged = { judged: false, pontoEmAberto: [] };
+  if (!isShort(record)) return notJudged;
+  const { turnos, problem } = readTurns(dir, 'curto');
+  if (problem) return { judged: true, refusal: { reason: 'invalid-turns', message: problem }, pontoEmAberto: [] };
+  const promised = isText(record.promessa) && isText(record.entrega);
+  if (!promised && turnos.length === 0) return notJudged;
+  const subject = curtoSubject(dir);
+  if (subject.reason) return { judged: true, refusal: { reason: subject.reason }, pontoEmAberto: [] };
+  return {
+    judged: true,
+    refusal: standingRefusal(turnos, subject.fingerprint, promised, 'curto', subject.changed),
+    pontoEmAberto: openPointOf(turnos, subject.fingerprint, 'curto'),
+  };
+}
+
 export function planoToJudge(dir) {
   const file = path.join(dir, PLANO);
   if (!fs.existsSync(file)) return { reason: 'no-plano' };
@@ -184,6 +219,7 @@ export function planoToJudge(dir) {
 
 export function stageStatusRefusal(etapa, status) {
   if (etapa === 'plano') return status === 'Planejamento' ? null : { reason: 'not-planejamento', status };
+  if (etapa === 'curto') return isFinished(status) ? { reason: 'finished', status } : null;
   return BUILDING.has(status) ? null : { reason: 'not-building', status };
 }
 
@@ -191,7 +227,7 @@ export function unfitForVerdict(found, etapa) {
   if (found.tipo !== 'narrado') return { reason: 'not-narrado' };
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return refusal;
-  if (isShort(record)) return { reason: 'short-video' };
+  if (isShort(record) !== (etapa === 'curto')) return { reason: etapa === 'curto' ? 'not-curto' : 'short-video' };
   return stageStatusRefusal(etapa, statusOf(record));
 }
 
@@ -208,7 +244,12 @@ function subjectOfPrevia(folder, found) {
   return joined ? { fingerprint: minute.resumo, limit: preview.duracaoSeg } : { reason: 'previa-not-ready' };
 }
 
-const SUBJECTS = { plano: subjectOfPlano, previa: subjectOfPrevia };
+function subjectOfCurto(folder, found) {
+  const { fingerprint, reason } = curtoSubject(found.dir);
+  return reason ? { reason } : { fingerprint, limit: SHORT_MAX_SECONDS };
+}
+
+const SUBJECTS = { plano: subjectOfPlano, previa: subjectOfPrevia, curto: subjectOfCurto };
 
 function countsOf({ semAssistir, veredito }, previous) {
   if (semAssistir) return { rejeicoesSeguidas: previous?.rejeicoesSeguidas ?? 0, escalado: false, cedeu: previous?.cedeu === true };

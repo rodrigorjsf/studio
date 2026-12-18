@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   approvedInMonth, readInput, stopLimit, videoRecordsIn, videoWithKit,
 } from './creditos.mjs';
+import { curtoJudgement } from './espectador.mjs';
 import { isFinished, nfc } from './estado.mjs';
 import {
   CUSTO_REGISTRO, GENERATED_FILE, GERADOS, KIT, PLANO,
@@ -89,7 +90,13 @@ export function aprovarCusto(folder, projetoNome, videoNome, inputText = '{}') {
   if (!plano?.aprovadoEm) return refuse('plano-not-approved');
   const estimate = input.custoEstimado ?? plano.custoEstimado;
   if (estimateProblem(estimate)) return refuse('no-estimate');
-  if (estimate.imagens + estimate.clipes > 0 && record.nivel !== 2) return refuse('not-nivel-2');
+  const paysForImages = estimate.imagens + estimate.clipes > 0;
+  if (paysForImages && record.nivel !== 2) return refuse('not-nivel-2');
+  const viewer = paysForImages ? curtoJudgement(dir, record) : { judged: false };
+  if (viewer.refusal) {
+    const { reason, ...extra } = viewer.refusal;
+    return refuse(reason, extra);
+  }
   const total = estimateTotal(estimate);
   const porCategoria = Object.fromEntries(COST_PARTS.map((part) => [part, estimate[part]]));
   const spent = amountOr0(record.custoGasto);
@@ -130,6 +137,7 @@ export function aprovarCusto(folder, projetoNome, videoNome, inputText = '{}') {
     gates: data.gates,
     aprovadoEm: data.custoAprovadoEm,
     precos: priceTableState(now),
+    ...(viewer.judged && { pontoEmAberto: viewer.pontoEmAberto }),
   };
 }
 
@@ -229,6 +237,11 @@ export function gastarCusto(folder, projetoNome, videoNome, inputText) {
 
   const closedGate = gateRefusal(record, categoria);
   if (closedGate) return refuse(closedGate);
+  const viewer = GENERATED_CATEGORIES.has(categoria) ? curtoJudgement(dir, record) : { judged: false };
+  if (viewer.refusal) {
+    const { reason, ...extra } = viewer.refusal;
+    return refuse(reason, extra);
+  }
   const approved = costApproved(record);
   const { ledger, problem: unreadable } = readLedger(dir);
   if (unreadable) return refuse('invalid-ledger', { message: unreadable });

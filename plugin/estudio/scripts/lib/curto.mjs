@@ -15,6 +15,9 @@ import {
   ROTEIRO_CURTO_AUDIO, ROTEIRO_CURTO_FALA, VIDEO_KIT,
 } from './layout.mjs';
 import { addPlacement, openProjeto } from './licencas.mjs';
+import {
+  OWN_SCRIPT_MIN_SECONDS, SHORT_MAX_SECONDS, SHORT_MIN_SECONDS, SHORTS_PER_TOPIC,
+} from './limites.mjs';
 import { alignScript } from './narracao-alinhar.mjs';
 import { lockOf, openedOnFirstWord, videoPath } from './narracao-estagio.mjs';
 import { isInsideVideo, narradoShotReference } from './plano-narrado.mjs';
@@ -24,27 +27,25 @@ import { wordsWithSpokenForms } from './numeros-por-extenso.mjs';
 import { speechLanguageOf, transcribe } from './referencia.mjs';
 import { scriptSentences } from './roteiro.mjs';
 import {
-  isLine, isObject, nowOf, parseJsonObject, readJson,
+  isLine, isObject, normalizedLine, nowOf, parseJsonObject, readJson,
 } from './valores.mjs';
 import { scriptJudgement } from './veredito.mjs';
 import {
   createNarradoVideo, findVideo, isShort, readVideoRecord,
 } from './video.mjs';
 
-export const SHORT_MIN_SECONDS = 45;
-export const SHORT_MAX_SECONDS = 60;
-export const SHORTS_PER_TOPIC = 3;
 const HOOK_MAX_SECONDS = 10;
 const HOOK_MAX_CHARACTERS = 200;
-// A Short with a script of its own tells one complete idea, so it may be shorter than a stretch:
-// short educational Shorts hold their viewers best at about 25 to 45 seconds.
-export const OWN_SCRIPT_MIN_SECONDS = 20;
 const OWN_SCRIPT_MAX_CHARACTERS = 1000;
 const CUT_MARGIN_SECONDS = 0.15;
-const REQUEST_SHAPE = 'inicio and fim, each {indice, palavra}, and optionally gancho; or roteiro, cenas and optionally afirmacoes';
+const REQUEST_SHAPE = 'promessa and entrega, then inicio and fim, each {indice, palavra}, and optionally gancho; or roteiro, cenas and optionally afirmacoes';
 const STRETCH_KEYS = ['inicio', 'fim', 'gancho'];
 const SCRIPT_KEYS = ['roteiro', 'cenas', 'afirmacoes'];
-const REQUEST_KEYS = [...STRETCH_KEYS, ...SCRIPT_KEYS];
+const PROMISE_PARTS = {
+  promessa: 'what the Short promises a viewer who never saw the long Vídeo',
+  entrega: 'what the Short delivers by itself, so that no one needs the long Vídeo to take it away',
+};
+const REQUEST_KEYS = [...Object.keys(PROMISE_PARTS), ...STRETCH_KEYS, ...SCRIPT_KEYS];
 
 function wordReferenceProblem(reference, name) {
   if (!isObject(reference) || !Number.isInteger(reference.indice) || typeof reference.palavra !== 'string' || reference.palavra.trim() === '') {
@@ -85,12 +86,7 @@ function parseScriptRequest(value) {
   };
 }
 
-function parseRequest(requestText) {
-  const { value, problem } = parseJsonObject(requestText, REQUEST_SHAPE);
-  if (problem) return { problem };
-  const unknown = Object.keys(value).find((key) => !REQUEST_KEYS.includes(key));
-  if (unknown) return { problem: `${unknown} is not an input of a Short (${REQUEST_KEYS.join(', ')})` };
-  if (Object.hasOwn(value, 'roteiro')) return parseScriptRequest(value);
+function parseStretchRequest(value) {
   const stray = SCRIPT_KEYS.find((key) => Object.hasOwn(value, key));
   if (stray) return { problem: `${stray} goes with a roteiro of the Short's own` };
   const problemOfWords = wordReferenceProblem(value.inicio, 'inicio') ?? wordReferenceProblem(value.fim, 'fim');
@@ -104,6 +100,23 @@ function parseRequest(requestText) {
       inicio: value.inicio, fim: value.fim, gancho: hook, roteiro: null,
     },
   };
+}
+
+function promiseProblem(value) {
+  const missing = Object.keys(PROMISE_PARTS).find((key) => !isLine(value[key]));
+  return missing ? `${missing} must be one line of text, one sentence: ${PROMISE_PARTS[missing]}` : null;
+}
+
+function parseRequest(requestText) {
+  const { value, problem } = parseJsonObject(requestText, REQUEST_SHAPE);
+  if (problem) return { problem };
+  const unknown = Object.keys(value).find((key) => !REQUEST_KEYS.includes(key));
+  if (unknown) return { problem: `${unknown} is not an input of a Short (${REQUEST_KEYS.join(', ')})` };
+  const parsed = Object.hasOwn(value, 'roteiro') ? parseScriptRequest(value) : parseStretchRequest(value);
+  if (parsed.problem) return parsed;
+  const missing = promiseProblem(value);
+  if (missing) return { problem: missing };
+  return { request: { ...parsed.request, promessa: value.promessa.trim(), entrega: value.entrega.trim() } };
 }
 
 function longVideoOf(folder, projetoNome, longoNome) {
@@ -303,6 +316,10 @@ function scriptProblem(long, request, refuse) {
   return { restated: restated.claims };
 }
 
+const promiseOfShort = ({ dir }) => readVideoRecord({ dir }).record?.promessa;
+
+const samePromise = (first, second) => isLine(first) && isLine(second) && normalizedLine(first) === normalizedLine(second);
+
 function creationProblem(folder, projetoNome, curtoNome, long, request) {
   const refuse = (reason, extra = {}) => ({
     refusal: {
@@ -314,6 +331,8 @@ function creationProblem(folder, projetoNome, curtoNome, long, request) {
   if (!findVideo(folder, projetoNome, curtoNome).refusal) return refuse('already-exists');
   const siblings = shortsOf(folder, projetoNome, long.video);
   if (siblings.length >= SHORTS_PER_TOPIC) return refuse('shorts-limit', { curtos: siblings.map(({ video }) => video) });
+  const sibling = siblings.find((short) => samePromise(promiseOfShort(short), request.promessa));
+  if (sibling) return refuse('promessa-repeated', { curto: sibling.video, promessa: request.promessa });
   if (request.roteiro !== null) return scriptProblem(long, request, refuse);
   const outside = stretchProblem(long, request);
   if (outside) return refuse('stretch-outside-narracao', { message: outside });
@@ -368,7 +387,9 @@ export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText
 
   const kit = kitOfVideo(long.dir);
   const video = nfc(curtoNome);
-  const dir = createNarradoVideo(path.resolve(long.dir, '..', '..'), video, { status: 'Planejamento', videoLongo: long.video });
+  const dir = createNarradoVideo(path.resolve(long.dir, '..', '..'), video, {
+    status: 'Planejamento', videoLongo: long.video, promessa: request.promessa, entrega: request.entrega,
+  });
   fs.writeFileSync(path.join(dir, VIDEO_KIT), `${JSON.stringify(kit, null, 2)}\n`);
   const reference = referenceOf(long, request, cut, kit);
   fs.mkdirSync(videoPath(dir, NARRACAO), { recursive: true });
@@ -380,6 +401,8 @@ export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText
     videoLongo: long.video,
     tipo: 'narrado',
     status: 'Planejamento',
+    promessa: request.promessa,
+    entrega: request.entrega,
     path: `projetos/${long.projeto}/videos/${video}`,
     trecho: cut === null ? null : {
       inicio: request.inicio, fim: request.fim, deSeg: cut.de, ateSeg: cut.ate,

@@ -10,7 +10,7 @@ import {
 } from './support/construcao.mjs';
 import {
   FROM, HOOK, HOOK_WORDS, LONG_CLAIM, LONG_SECONDS, OWN_SCRIPT, RESTATED, SAMPLE_RATE, SHORT, TO, curtoJulgado, folderOf, longVideo, longWithDossie, montar, montarDoRoteiro, narrateHook,
-  narrateOwnScript, novoCurto, ownScript, readJsonFile, stretchOf, wavSamples, wordRef, withHook,
+  narrateOwnScript, novoCurto, ownScript, readJsonFile, stretchOf, wavSamples, withPromise, wordRef, withHook,
 } from './support/curto.mjs';
 import { heardWords, hasShell, speechStandIn } from './support/narracao.mjs';
 import { toneSamples } from './support/narracao.mjs';
@@ -135,13 +135,13 @@ test('a Short is refused before the long Narração is locked, and after the lon
 test('a Vídeo with no Narração yet, a Short of a Short and a Gravado Projeto cannot have a Short', () => {
   const { dir, palavras } = longVideo();
   assert.equal(novoCurto(dir, SHORT, stretchOf(palavras, FROM, TO)).created, true);
-  const ofShort = run('novo-curto', dir, PROJETO, SHORT, 'Neto', JSON.stringify(stretchOf(palavras, FROM, TO))).out;
+  const ofShort = run('novo-curto', dir, PROJETO, SHORT, 'Neto', JSON.stringify(withPromise('Neto', stretchOf(palavras, FROM, TO)))).out;
   assert.deepEqual([ofShort.created, ofShort.reason, ofShort.videoLongo], [false, 'not-long-video', VIDEO]);
-  const unknown = run('novo-curto', dir, PROJETO, 'Nada', 'Curto', JSON.stringify(stretchOf(palavras, FROM, TO))).out;
+  const unknown = run('novo-curto', dir, PROJETO, 'Nada', 'Curto', JSON.stringify(withPromise('Curto', stretchOf(palavras, FROM, TO)))).out;
   assert.deepEqual([unknown.created, unknown.reason], [false, 'unknown-video']);
   gravadoAprovado(dir);
   addVideo(dir, 'Minha Empresa', 'Gravado', 'Planejamento');
-  const gravado = run('novo-curto', dir, 'Minha Empresa', 'Gravado', 'Curto', JSON.stringify(stretchOf(palavras, FROM, TO))).out;
+  const gravado = run('novo-curto', dir, 'Minha Empresa', 'Gravado', 'Curto', JSON.stringify(withPromise('Curto', stretchOf(palavras, FROM, TO)))).out;
   assert.deepEqual([gravado.created, gravado.reason], [false, 'not-narrado']);
 });
 

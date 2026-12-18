@@ -143,6 +143,7 @@ export const DOSSIE = 'dossie.json';
 export const ROTEIRO_VEREDITOS = 'roteiro-vereditos.json';
 export const PLANO_VEREDITOS = 'plano-vereditos.json';
 export const PREVIA_VEREDITOS = 'previa-vereditos.json';
+export const CURTO_VEREDITOS = 'curto-vereditos.json';
 export const REGISTRO_DE_LICENCAS = 'licencas.json';
 export const NARRACAO = 'narracao';
 export const NARRACAO_AUDIO = 'narracao/narracao.wav';
