@@ -51,6 +51,7 @@ const COMMANDS = {
   publicar: { load: () => import('./lib/publicado.mjs'), exportName: 'publicar', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'registrar-desempenho': { load: () => import('./lib/publicado.mjs'), exportName: 'registrarDesempenho', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'registrar-hipotese': { load: () => import('./lib/hipotese.mjs'), exportName: 'registrarHipotese', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'registrar-teste': { load: () => import('./lib/teste-do-youtube.mjs'), exportName: 'registrarTeste', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   historico: { load: () => import('./lib/publicado.mjs'), exportName: 'historico', args: ['"<projeto>"'] },
   prova: { load: () => import('./lib/prova.mjs'), exportName: 'prova', args: ['"<projeto>"', '"<vídeo>"', '"<render>"', '"<ffmpeg>"', '"<ffprobe>"', '"<python>"', '"<modelos>"'] },
   'segunda-opiniao': { load: () => import('./lib/segunda-opiniao.mjs'), exportName: 'segundaOpiniao', args: ['"<projeto>"', '"<vídeo>"', '"<render>"', "'<json>'"] },
