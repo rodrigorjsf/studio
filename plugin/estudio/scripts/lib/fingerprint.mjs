@@ -8,7 +8,9 @@ import {
 } from './layout.mjs';
 import { filesUnder } from './pastas.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
-import { isObject, nowOf, readJson } from './valores.mjs';
+import {
+  isFile, isObject, nowOf, readJson,
+} from './valores.mjs';
 
 const SCHEMA_VERSION = 1;
 const PARTS = ['composicao', 'props', 'kit', 'fontes', 'ativos'];
@@ -17,7 +19,6 @@ const CONFIG_FILES = ['package.json', 'remotion.config.ts'];
 const VIDEO_ASSET_FOLDERS = ['prints', 'gerados', 'higgsedit'];
 const COMPOSITION_TAG = '<Composition';
 
-const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true;
 const absolute = (root, relative) => path.join(root, ...relative.split('/'));
 const staysInside = (relative) => typeof relative === 'string' && relative !== '' && !path.isAbsolute(relative) && !relative.includes('\\') && !relative.split('/').includes('..');
 

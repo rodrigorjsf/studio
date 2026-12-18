@@ -106,6 +106,19 @@ test('an example phrase outside two to four words is refused before anything is 
   assert.deepEqual(filesUnder(dir), before);
 });
 
+test('an example takes a detalhe only for a layout that circles one, and inside the picture, before anything is drawn', () => {
+  const dir = kitWithStyle();
+  const before = filesUnder(dir);
+
+  for (const request of [{ layout: 'colagem', detalhe: { x: 0.5, y: 0.5 } }, { layout: 'mapa', detalhe: { x: 1.5, y: 0.5 } }, { layout: 'documento', detalhe: [0.5, 0.5] }]) {
+    const answer = exemplo(dir, request);
+    assert.equal(answer.drawn, false, json(request));
+    assert.equal(answer.reason, 'invalid-input', json(request));
+    assert.match(answer.message, /detalhe/);
+  }
+  assert.deepEqual(filesUnder(dir), before);
+});
+
 test('only a Narrado Projeto has thumbnails: a Gravado one is refused', () => {
   const dir = canalAprovado(PROJETO);
   gravadoAprovado(dir, 'Minha Empresa');

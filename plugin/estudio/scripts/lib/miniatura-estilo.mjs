@@ -2,7 +2,7 @@ import path from 'node:path';
 import { apostaOf, phraseProblem } from './aposta.mjs';
 import { kitOfVideo, thumbnailStyleOf, thumbnailStyleProblems } from './kit.mjs';
 import { FOLHA_DE_PUBLICACAO_PEDIDO } from './layout.mjs';
-import { DETAIL_LAYOUTS, DOCUMENT_LAYOUT, detailOf } from './miniatura-layouts.mjs';
+import { DOCUMENT_LAYOUT, detailOf, detailProblem } from './miniatura-layouts.mjs';
 import { layoutHeldByAnother } from './miniaturas-do-video.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { isLine, readJson, sameText } from './valores.mjs';
@@ -48,9 +48,8 @@ function layoutRefusal(found, { numero, layout }) {
 }
 
 function detailRefusal({ layout, detalhe }) {
-  if (!DETAIL_LAYOUTS.includes(layout)) return detalhe === undefined ? null : { reason: 'invalid-input', message: `detalhe is only for the layouts that circle a detail (${DETAIL_LAYOUTS.join(', ')}), and ${layout} circles none` };
-  if (detailOf(detalhe)) return null;
-  return { reason: 'invalid-input', message: `detalhe is missing or wrong: ${layout} circles a detail, so detalhe must be {x, y}, each a fraction from 0 to 1 of the picture the viewer sees circled` };
+  const message = detailProblem(layout, detalhe);
+  return message ? { reason: 'invalid-input', message } : null;
 }
 
 function documentRefusal({ layout, origem }) {
