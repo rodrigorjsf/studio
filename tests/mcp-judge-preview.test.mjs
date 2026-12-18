@@ -10,8 +10,10 @@ import { CODIGOS_DO_ESPECTADOR } from './support/espectador.mjs';
 import {
   PREVIA_FILE, PREVIA_SECONDS, changePlano, fakeMutedPreview, inVideo, joinPreview, longVideo, planPreview, previaMotivo, previewMade,
 } from './support/previa.mjs';
-import { personaBodyOf, shipped } from './support/shipped.mjs';
-import { needsFfmpeg, tools } from './support/tools.mjs';
+import { needsFfmpeg, withFfmpeg } from './support/tools.mjs';
+import {
+  answerOf, argumentOf, noAgy, personaBody, personaText,
+} from './support/viewer-judge.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 
 after(cleanup);
@@ -32,10 +34,6 @@ const REJECTED = {
   watched: true,
 };
 
-const personaText = () => shipped('plugin', 'estudio', 'agents', 'critico-do-espectador.md');
-const argumentOf = (call, flag) => call.args[call.args.indexOf(flag) + 1];
-const answerOf = (result) => JSON.parse(result.content[0].text);
-const withFfmpeg = (agy) => ({ PATH: [agy.environment.PATH, path.dirname(tools.ffmpeg)].join(path.delimiter) });
 
 async function judgePreview(agy, { fixture = previewMade(), environment = {}, arguments_ = {} } = {}) {
   const provider = await providerReviewing(GOOD_KEY);
@@ -46,7 +44,6 @@ async function judgePreview(agy, { fixture = previewMade(), environment = {}, ar
   return { result, answer: result.isError ? null : answerOf(result), provider, fixture };
 }
 
-const noAgy = () => ({ environment: { PATH: newTemporaryFolder('estudio-no-agy-') }, calls: () => [], tasks: () => [] });
 
 test('agy watches the preview file itself, in its work folder, and its verdict names seconds of the preview', needsFfmpeg, async () => {
   const agy = standInAgy({ opinion: REJECTED });
@@ -144,5 +141,5 @@ test('the persona names every input the preview run gives it, so the rules and t
   const names = [...Object.keys(inputs), ...Object.keys(inputs.cenas[0]), ...Object.keys(inputs.quadros[0]), ...Object.keys(inputs.medidas), 'video'];
 
   for (const name of names) assert.ok(personaText().includes(`\`${name}\``), `the persona names ${name}`);
-  assert.ok(personaBodyOf(personaText()).includes('segundo'));
+  assert.ok(personaBody().includes('segundo'));
 });
