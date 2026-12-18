@@ -5,14 +5,13 @@ import {
   APOSTAS_NA_LISTA_MAX, FRASE_MAX_PALAVRAS, FRASE_MIN_PALAVRAS, TITULO_MAX_CARACTERES, TITULOS_POR_APOSTA_MAX, TITULOS_POR_APOSTA_MIN,
 } from './limites.mjs';
 import {
-  characterCount, isIsoDate, isLine, isObject, normalizedLine, parseJson, readJson,
+  characterCount, isIsoDate, isLine, isObject, parseJson, readJson, sameText,
 } from './valores.mjs';
 
 const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 const SHORTLIST_ENTRY_KEYS = ['tema', 'foco', 'aposta', 'motivo'];
 
 const wordsOf = (phrase) => phrase.trim().split(/\s+/).filter((token) => LETTER_OR_DIGIT.test(token));
-const sameText = (first, second) => normalizedLine(first) === normalizedLine(second);
 
 const TITLES_RULE = `must be a list of ${TITULOS_POR_APOSTA_MIN} to ${TITULOS_POR_APOSTA_MAX} different titles, each one line of at most ${TITULO_MAX_CARACTERES} characters`;
 const PHRASE_RULE = `must be one line of ${FRASE_MIN_PALAVRAS} to ${FRASE_MAX_PALAVRAS} words, the phrase of the thumbnail`;
