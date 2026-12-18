@@ -93,6 +93,16 @@ test('agy is asked for points that carry a whole second and for whether it watch
   assert.equal([...prompt.matchAll(/"cena": ?\d+/g)].length, 4, 'every shot of the Plano, not only a first minute');
 });
 
+test('agy has two minutes and ten seconds for each second of the render, and the environment can set another limit', async () => {
+  const agy = standInAgy({ opinion: NOTHING_TO_SAY });
+
+  await judgeRender(agy);
+  await judgeRender(agy, { environment: { ESTUDIO_AGY_TIMEOUT_MS: '45000' } });
+
+  const [scaled, configured] = agy.tasks().map((task) => argumentOf(task, '--print-timeout'));
+  assert.deepEqual([scaled, configured], [`${120 + LENGTH_SECONDS * 10}s`, '45s']);
+});
+
 test('an answer with no points is an opinion, and a Vídeo that is fine gets one too', async () => {
   const { answer } = await judgeRender(standInAgy({ opinion: NOTHING_TO_SAY }));
 
