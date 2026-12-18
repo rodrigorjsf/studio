@@ -13,6 +13,7 @@ export const AGY_LABEL = 'The Antigravity CLI (agy)';
 export const NO_TOOLS = 'no-tools';
 export const FILES_AND_WEB = 'files-and-web';
 export const INPUTS_FILE = 'inputs.json';
+export const AGY_VIDEO_NAME = 'video.mp4';
 
 const MODELS_TIMEOUT_MS = 30000;
 const KILL_GRACE_MS = 2000;
@@ -46,6 +47,15 @@ export function prepareWorkFolder(inputs, { prefix, keptFolder }) {
     return folder;
   } catch {
     throw new Refusal('unwritable', 'The studio could not create the work folder of the run in the temporary folder. Check that it is writable and has room.');
+  }
+}
+
+export function placeVideoForAgy(videoFile, folder) {
+  const copy = path.join(folder, AGY_VIDEO_NAME);
+  try {
+    fs.linkSync(videoFile, copy);
+  } catch {
+    fs.copyFileSync(videoFile, copy);
   }
 }
 
