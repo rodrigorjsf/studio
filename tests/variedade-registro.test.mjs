@@ -9,11 +9,12 @@ import { aprovarPlanoDe, statusDoPlano } from './support/espectador.mjs';
 import {
   canalAprovado, cleanup, estudio, gravadoWithVideo, run, runWithEnv,
 } from './support/narrado.mjs';
+import { json } from './support/publicado.mjs';
 import { comAutonomiaDe } from './support/roteiro.mjs';
-import { ESCOLHA, videoEmIdeia } from './support/tema.mjs';
-import { markAsShortOf } from './support/teste-do-youtube.mjs';
+import { ESCOLHA, PROJETO, videoEmIdeia } from './support/tema.mjs';
+import { markAsShortOf, videoFolder } from './support/teste-do-youtube.mjs';
 import {
-  PROJETO, TRAITS_A, TRAITS_B, addLongVideo, channelWithLists, check, historyEntry, json, register, videoFolder,
+  TRAITS_A, TRAITS_B, addLongVideo, channelWithLists, check, historyEntry, register,
 } from './support/variedade.mjs';
 
 after(cleanup);

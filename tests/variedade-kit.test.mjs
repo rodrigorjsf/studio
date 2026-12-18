@@ -1,8 +1,10 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { canalAprovado, cleanup, run } from './support/narrado.mjs';
+import { json } from './support/publicado.mjs';
+import { PROJETO } from './support/tema.mjs';
 import {
-  KIT_LISTS, PROJETO, TRAITS_A, addLongVideo, channelWithLists, check, json,
+  KIT_LISTS, TRAITS_A, addLongVideo, channelWithLists, check,
 } from './support/variedade.mjs';
 
 after(cleanup);

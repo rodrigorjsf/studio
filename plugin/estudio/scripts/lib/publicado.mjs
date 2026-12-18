@@ -11,7 +11,7 @@ import {
 } from './registro.mjs';
 import { layoutResultsOf } from './resultado-dos-layouts.mjs';
 import { testsOf } from './teste-do-youtube.mjs';
-import { tracesOf, varietyStagesOf } from './variedade-tracos.mjs';
+import { traitsOf, varietyStagesOf } from './variedade-tracos.mjs';
 import { isHttpUrl, isIsoDate, isObject, parseJson } from './valores.mjs';
 import {
   findProjetoVideos, findVideo, isShort, readVideoRecord, statusOf, updateVideoRecord,
@@ -99,6 +99,8 @@ export function registrarDesempenho(folder, projetoNome, videoNome, inputText) {
   };
 }
 
+const varietyOf = (record, dir) => (isShort(record) ? { tracos: null, variedade: null } : { tracos: traitsOf(dir), variedade: varietyStagesOf(dir) });
+
 const startedAt = (entry) => (Number.isNaN(Date.parse(entry.iniciadoEm)) ? Infinity : Date.parse(entry.iniciadoEm));
 
 export function historico(folder, projetoNome) {
@@ -133,10 +135,7 @@ export function historico(folder, projetoNome) {
       desempenho: performanceOf(record),
       hipotese: hypothesisOf(record),
       testes: testsOf(path.join(videosDir, name)),
-      ...(projeto.tipo === 'narrado' && {
-        tracos: isShort(record) ? null : tracesOf(path.join(videosDir, name)),
-        variedade: isShort(record) ? null : varietyStagesOf(path.join(videosDir, name)),
-      }),
+      ...(projeto.tipo === 'narrado' && varietyOf(record, path.join(videosDir, name))),
       path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}`,
     });
   }
