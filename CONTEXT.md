@@ -269,7 +269,7 @@ The suggested words the Criadora pastes into each app when she posts a Vídeo �
 _Avoid_: legenda (that is the burned-in caption), caption, descrição (alone), copy
 
 **Folha de publicação**:
-The sheet delivered with a long Narrado Vídeo's Entrega that the Criadora applies in YouTube Studio by copy and paste: three title variants, the description (summary, the Dossiê's sources, the credits block of the Registro de licenças and chapters from the script's beats), the three thumbnails (drawn with the phrase of the Kit's thumbnail style when the Kit has one, and with no text when it has none) and the reminder to set the "AI use" field. The studio never uploads it.
+The sheet delivered with a long Narrado Vídeo's Entrega that the Criadora applies in YouTube Studio by copy and paste: three title variants, the description (summary, the Dossiê's sources, the credits block of the Registro de licenças and chapters from the script's beats), the three thumbnails (each with its phrase drawn in the Kit's thumbnail style, when the Kit has one) and the reminder to set the "AI use" field. The studio never uploads it.
 _Avoid_: packaging sheet (in the Criadora's words), ficha, metadata
 
 **Rascunho de issue**:
