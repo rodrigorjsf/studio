@@ -19,6 +19,7 @@ import path from 'node:path';
 import { wholeCount } from './estado.mjs';
 import { ENTREGA, TEXTO_DO_POST, TEXTO_DO_POST_REVISAO } from './layout.mjs';
 import { MAX_TURNOS } from './qc-interno.mjs';
+import { versaoDoPlugin } from './versao-do-plugin.mjs';
 import { findVideo, updateVideoRecord } from './video.mjs';
 import { isObject, parseJson, readJson } from './valores.mjs';
 
@@ -60,7 +61,7 @@ export function revisarTexto(folder, projetoNome, videoNome, turnText) {
   const turno = novoCiclo ? 1 : last.turno + 1;
   const aprovado = input.veredito === 'aprovado';
   const escalado = !aprovado && turno >= MAX_TURNOS;
-  const record = { ciclo, turno, aprovado, escalado, veredito: input.veredito, motivos: input.motivos, custo: input.custo, registradoEm: new Date().toISOString() };
+  const record = { ciclo, turno, aprovado, escalado, veredito: input.veredito, motivos: input.motivos, custo: input.custo, registradoEm: new Date().toISOString(), versaoDoPlugin: versaoDoPlugin() };
 
   let codigoRepetido = null;
   if (escalado) {

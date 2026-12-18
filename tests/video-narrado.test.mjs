@@ -29,7 +29,7 @@ test('novo-video creates a Narrado Vídeo from no recording, at Ideia, with noth
   assert.deepEqual(out, {
     created: true, projeto: PROJETO, video: 'Pompeia', tipo: 'narrado', status: 'Ideia', path: 'projetos/Minutos Finais/videos/Pompeia',
   });
-  assert.deepEqual(fs.readdirSync(videoDir(dir, 'Pompeia')), ['video.md']);
+  assert.deepEqual(fs.readdirSync(videoDir(dir, 'Pompeia')).sort(), ['versoes-do-plugin.json', 'video.md']);
 
   const state = run('estado', dir).out;
   assert.deepEqual(state.errors, []);
@@ -166,5 +166,5 @@ test('the Pré-corte and the Zona do rosto, written for her recording, refuse a 
   assert.deepEqual(run('pausas', dir, PROJETO, 'Pompeia', 'ffprobe').out, { analyzed: false, ...refusal });
   assert.deepEqual(run('zona-do-rosto', dir, PROJETO, 'Pompeia').out, { measured: false, ...refusal });
   assert.equal(videoDoc(dir, 'Pompeia'), before);
-  assert.deepEqual(fs.readdirSync(videoDir(dir, 'Pompeia')), ['video.md']);
+  assert.deepEqual(fs.readdirSync(videoDir(dir, 'Pompeia')).sort(), ['versoes-do-plugin.json', 'video.md']);
 });

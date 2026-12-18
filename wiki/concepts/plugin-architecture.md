@@ -33,6 +33,12 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - `estado` validates the marker, `perfil.md`, each `projetos/<projeto>/{projeto.md,kit.json}` and `videos/<vídeo>/video.md` (frontmatter `status`, `rodada`, `nivel`, `gate: aberto`), and returns Projetos, Vídeos, what waits for the Criadora and one `nextStep`. Names are reported NFC so Mac paths match.
 - Layout contract: `plugin/estudio/scripts/lib/layout.mjs`; tests: `tests/estado.test.mjs`.
 
+## Built: the plugin version of a Vídeo (issue #224)
+
+- **Why.** A Vídeo takes days and at least 11 plugin versions were installed during the first real Narrado Vídeo; nothing said which version did what. The plugin cannot hold its own version: auto-update is a per-marketplace setting she controls (off by default for this marketplace) and a session keeps the copy it loaded until `/reload-plugins` or its next start [verified: code.claude.com/docs/en/discover-plugins, 2026-12-17].
+- **What.** Each Vídeo keeps `versoes-do-plugin.json` (`plugin/estudio/scripts/lib/versao-do-plugin.mjs`): the version it started on and each later one with its date, added by every CLI command that names the Vídeo. The `estado` subcommand (`estadoDaSessao`) answers `avisosDeVersao` once per change for Vídeos in progress, never as an error, a Gate or a waiting Vídeo; the estudio skill tells her in one line and goes on. The Pacote de provas, its second opinion and every Crítico turn carry `versaoDoPlugin`. `.github/workflows/release-tag.yml` tags each release `v<version>`; the README says how to hold a version.
+- **Pinning tried.** Added at a tag in a throwaway config, the plugin stayed on 0.7.0 after a 0.7.1 was pushed; changing an installation's tag means removing the marketplace, which deletes the plugin's data folder (the Preparação and her keys). Details: `docs/developer-guide.md`, "Releases and the plugin version of a Vídeo". Proof: `tests/versao-do-plugin.test.mjs`.
+
 ## Built: preparing the computer (ticket #4)
 
 - `plugin/estudio/hooks/hooks.json` registers one `SessionStart` command that is valid in both bash and PowerShell: bash runs `scripts/verificar.sh` and exits; PowerShell (Windows without Git Bash) reads `` `# <# … #> `` as a comment and runs `scripts/verificar.ps1`. It prints one line only when something is missing and never installs. The same file registers the `Stop` and `PreToolUse` hooks of the archive search (spec #113, below). Evidence: `tests/preparar.test.mjs` (bash and PowerShell hook tests).

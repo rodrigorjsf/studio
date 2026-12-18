@@ -25,6 +25,7 @@ function run(...args) {
   return { code: r.status, out: JSON.parse(r.stdout) };
 }
 
+const PLUGIN_VERSION = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', '.claude-plugin', 'plugin.json'), 'utf8')).version;
 const PROJETO = 'Minha Empresa';
 const VIDEO = 'Dica rápida';
 
@@ -103,6 +104,10 @@ test('a rejection sends the Crítico’s reasons back to the Motion designer, wi
   assert.equal(turnos.length, 1);
   assert.deepEqual(turnos[0].vereditos['revisor-de-plataforma'], { veredito: 'reprovado', motivos });
   assert.equal(turnos[0].vereditos['guardiao-da-marca'].veredito, 'aprovado');
+  // The turn and the Pacote de provas it followed name the plugin version that recorded them (#224).
+  assert.equal(turnos[0].versaoDoPlugin, PLUGIN_VERSION);
+  const pacote = JSON.parse(fs.readFileSync(path.join(video, 'revisao', 'v01', 'prova', 'render.mp4', 'pacote.json'), 'utf8'));
+  assert.equal(pacote.versaoDoPlugin, PLUGIN_VERSION);
 });
 
 test('the loop stops after three rejected turns: the Vídeo waits for her, and a fourth turn is refused', () => {

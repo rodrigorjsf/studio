@@ -19,6 +19,7 @@ import {
   DISMISSAL_RECORD, HISTORY_RECORD, HYPOTHESIS_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD,
 } from './registro.mjs';
 import { dueMarkOf, remindersOf } from './lembretes.mjs';
+import { mudancasDeVersao, videoFolderOf } from './versao-do-plugin.mjs';
 import { byName, isIsoDate, isLine, isNonNegativeNumber, nowOf, wholeCount } from './valores.mjs';
 
 // Files an OS or Claude drops into any folder; they do not make a folder "not empty".
@@ -354,6 +355,23 @@ export function estado(folder) {
     tabelaDePrecos: priceTableState(),
     nextStep: nextStep({ errors, perfil, projetos, waiting }),
   };
+}
+
+// The `estado` subcommand: the state, plus each change of the plugin's version on a Vídeo in
+// progress, reported once (versao-do-plugin.mjs). The Diretor tells her in one line and goes on:
+// a notice is never an error, a Gate or a Vídeo waiting for her, so it changes no next step.
+// Kept apart from estado(), which the other commands call to find a Projeto or a Vídeo and
+// which must not mark a change as told.
+export function estadoDaSessao(folder) {
+  const state = estado(folder);
+  if (!state.isEstudio) return state;
+  const avisosDeVersao = state.projetos.flatMap((projeto) => projeto.videos
+    .filter((video) => video.status && !isFinished(video.status))
+    .flatMap((video) => {
+      const dir = videoFolderOf(folder, projeto.id, video.id);
+      return dir ? mudancasDeVersao(dir).map((mudanca) => ({ projeto: projeto.id, video: video.id, ...mudanca })) : [];
+    }));
+  return { ...state, avisosDeVersao };
 }
 
 // One next step, in the order the Esteira needs them: a broken document first, then the

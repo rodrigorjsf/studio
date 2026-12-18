@@ -55,6 +55,9 @@
 //   projetos/<projeto>/videos/<vídeo>/aprovacoes-automaticas.json  every Gate the Diretor approved on her
 //                                    behalf because her Autonomia allowed it (`aprovar-automatico`): the
 //                                    Gate, her Autonomia then and when; she is always told
+//   projetos/<projeto>/videos/<vídeo>/versoes-do-plugin.json  each version of the plugin the Vídeo was
+//                                    worked on, from the one it started on, with the date it was first
+//                                    seen and when `estado` told her of the change (versao-do-plugin.mjs)
 //   projetos/<projeto>/videos/<vídeo>/aprendizados.json    after the Entrega: the Kit learnings the Diretor
 //                                    proposed, which she approved, and when they reached the Kit (`arquivar`)
 //   caderno.md                       the Estúdio's Caderno: what the studio learned about her and her
@@ -127,6 +130,7 @@ export const HIGGSEDIT = 'higgsedit';
 export const HIGGSEDIT_PEDIDOS = 'higgsedit/pedidos.json';
 export const HIGGSEDIT_REGISTRO = 'higgsedit/higgsedit.json';
 export const APROVACOES_AUTOMATICAS = 'aprovacoes-automaticas.json';
+export const VERSOES_DO_PLUGIN = 'versoes-do-plugin.json';
 export const APRENDIZADOS = 'aprendizados.json';
 export const ROTEIRO = 'roteiro.md';
 export const DOSSIE = 'dossie.json';

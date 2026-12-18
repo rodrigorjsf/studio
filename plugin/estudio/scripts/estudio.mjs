@@ -16,7 +16,7 @@ import path from 'node:path';
 
 // Each subcommand with the arguments it takes after the Estúdio folder.
 const COMMANDS = {
-  estado: { load: () => import('./lib/estado.mjs'), exportName: 'estado', args: [] },
+  estado: { load: () => import('./lib/estado.mjs'), exportName: 'estadoDaSessao', args: [] },
   criar: { load: () => import('./lib/criar.mjs'), exportName: 'criar', args: [] },
   'atualizar-modelo': { load: () => import('./lib/modelo.mjs'), exportName: 'atualizarModelo', args: [] },
   'novo-projeto': { load: () => import('./lib/projeto.mjs'), exportName: 'novoProjeto', args: ['"<projeto>"'], optional: ['"<tipo>"'] },
@@ -110,4 +110,10 @@ if (!entry || !folder || args.length < entry.args.length || args.length > maxArg
 const subcommand = (await entry.load())[entry.exportName];
 const target = path.resolve(folder);
 if (!fs.statSync(target, { throwIfNoEntry: false })?.isDirectory()) usageError(`not a folder: ${target}`);
-process.stdout.write(`${JSON.stringify(await subcommand(target, ...args), null, 2)}\n`);
+const answer = await subcommand(target, ...args);
+// A command on a Vídeo records the plugin version it ran on (versao-do-plugin.mjs), so a Vídeo
+// made over several versions says which; `estado` tells her when the version changed.
+const projetoAt = entry.args.indexOf('"<projeto>"');
+const videoAt = entry.args.findIndex((arg) => arg === '"<vídeo>"' || arg === '"<curto>"');
+if (projetoAt !== -1 && videoAt !== -1) (await import('./lib/versao-do-plugin.mjs')).anotarVersaoDoVideo(target, args[projetoAt], args[videoAt]);
+process.stdout.write(`${JSON.stringify(answer, null, 2)}\n`);

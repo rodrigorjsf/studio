@@ -1,0 +1,31 @@
+name: release-tag
+
+# Every release of the plugin gets the tag v<version>, so a marketplace can be added at a fixed
+# one (`rodrigorjsf/studio#v0.8.0`) and hold that version while a Vídeo is in production (#224).
+# A release is a push to main that changes the version in plugin.json; a tag that exists is kept.
+on:
+  push:
+    branches: [main]
+    paths: ['plugin/estudio/.claude-plugin/plugin.json']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag the release
+        run: |
+          tag="v$(node -p "require('./plugin/estudio/.claude-plugin/plugin.json').version")"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            echo "$tag already exists at $(git rev-parse --short "$tag^{commit}")"
+            exit 0
+          fi
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "refs/tags/$tag"
+          echo "tagged $tag at $GITHUB_SHA"

@@ -8,8 +8,11 @@ For the maintainer of the `estudio` plugin. The Criadora-facing overview and ins
 
 The repo root is a Claude plugin **marketplace** (`.claude-plugin/marketplace.json`, name `studio`)
 that publishes one plugin, `estudio`, from `plugin/estudio/` (ADR 0005). Publishing a new version is
-a push: bump `version` in `plugin/estudio/.claude-plugin/plugin.json` and push to `main`; installed
-copies update themselves.
+a push: bump `version` in `plugin/estudio/.claude-plugin/plugin.json` and push to `main`. An installed
+copy updates itself only when its marketplace has auto-update on, which is off by default for a
+third-party marketplace like this one (`/plugin`, Marketplaces tab); otherwise it updates when the
+person asks for it. A running session keeps the copy it loaded until `/reload-plugins` or its next
+start. See [Releases and the plugin version of a Vídeo](#releases-and-the-plugin-version-of-a-vídeo).
 
 ```mermaid
 flowchart TB
@@ -707,6 +710,17 @@ node scripts/journey-timing.mjs .git/verify-estudio/runs/<run> --kind narrado
 `--kind` picks the phases (`gravado`: Setup, Ingest e briefing, Plano, Quadros, v01 build, Críticos, Revisão, Entrega, Arquivo; `narrado` adds Ideia, Pesquisa e Roteiro, Narração, Fontes and Partes); without `--markdown` it prints JSON. A phase starts at the model turn that issues its first marker call (`scripts/journey/phases.mjs` lists them) and never starts again once a later one began. Command time is the wall time during which at least one Bash or services-server call was running, in the Diretor or in a persona, with overlapping calls counted once and a command moved to the background counted until its completion notice; the time between the creator's turns is not counted.
 
 The first reference journeys, a 56 s Gravado Vídeo and a 1:43 Narrado Vídeo of 2026-12-15, are in [raw/research/timed-reference-journey/](../raw/research/timed-reference-journey/report.md) with their tables, the stand-ins they needed and what they show (the Gravado Vídeo is 80% model and orchestration; the Narrado Vídeo spent 44:35 of its 108:07 waiting on Wikimedia Commons). To compare a later change, drive the same journey again (the same recording, the same script length) on a quiet computer, and put the new tables beside those; a different number of Críticos rounds alone moves a Narrado journey by about 20 minutes.
+
+## Releases and the plugin version of a Vídeo
+
+A Vídeo takes days and the plugin can change under it (issue #224: at least 11 versions were installed during the first real Narrado Vídeo). The plugin cannot hold its own version, so it notices a change, says so, and makes holding a version easy.
+
+- **Each Vídeo records its versions.** `versoes-do-plugin.json` in the Vídeo folder (`plugin/estudio/scripts/lib/versao-do-plugin.mjs`) lists the version it started on and each version it was worked on afterwards, with the date each was first seen. `novo-video` (and every way a Vídeo is created) starts it; `estudio.mjs` adds the running version after any command that names a Vídeo (an argument `"<vídeo>"` or `"<curto>"` in its `COMMANDS` entry), so a Vídeo from before the record starts one at its next step. The running version is `plugin.json`'s; `ESTUDIO_VERSAO_DO_PLUGIN` stands in for it, as `ESTUDIO_NOW` does for the clock.
+- **`estado` tells each change once.** The `estado` subcommand (`estadoDaSessao` in `estado.mjs`) records the running version on every Vídeo in progress that has a record, and answers `avisosDeVersao`, `{projeto, video, de, para}` for each change not told yet, marking it told (`avisadaEm`). Two `estado` calls in a row report a change once. The plain `estado()` that other commands call to find a Projeto or a Vídeo never records or marks anything, so a step cannot swallow the notice. A notice is never an error, a Gate or a Vídeo in `waiting`, and changes no `nextStep`; the estudio skill tells her in one line and goes on. A finished Vídeo is never reported, and a damaged record is left alone. Any `estado` call marks the change told, a second view of `verify-estudio` included.
+- **Records name the version.** The Pacote de provas (`versaoDoPlugin` beside `geradoEm`), its second opinion, and every turn of a Crítico (`roteiro-vereditos.json`, `qc-interno.json`, `texto-do-post-revisao.json`) carry the version that recorded them; records written before have none, and every reader takes both.
+- **A tag per release.** `.github/workflows/release-tag.yml` tags every push to `main` that changes `plugin.json` with `v<version>` (a tag that exists is kept; `workflow_dispatch` runs it by hand). The README tells her how to hold a version.
+- **Pinning, tried on 2026-12-17.** In a throwaway `CLAUDE_CONFIG_DIR` (Claude Code 2.1.337), a local copy of this repository served over git's smart HTTP was added as `http://127.0.0.1:8766/studio.git#v0.7.0` and `estudio` installed at 0.7.0; a commit that bumped the version to 0.7.1 was pushed to `main` with its tag, and `claude plugin marketplace update studio` then `claude plugin update estudio@studio` answered "already at the latest version (0.7.0)". The same repository added without the tag installed 0.7.1. A `file://` URL is refused as a marketplace source, and a dumb-HTTP server cannot serve the shallow clone Claude Code makes. Changing the `ref` of the marketplace's `extraKnownMarketplaces` entry in `settings.json` did not move the installed copy; removing the marketplace uninstalls the plugin and deletes its `${CLAUDE_PLUGIN_DATA}` (the Preparação's downloads and her options and keys), so changing the tag of an installation costs a new Preparação. Not tried: a GitHub `owner/repo#tag`, since no release tag existed on GitHub before this workflow.
+- **The release rule.** No release that changes the Esteira while the maintainer has a Vídeo in production, unless it fixes that Vídeo.
 
 ## macOS job
 

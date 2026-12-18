@@ -18,6 +18,7 @@ import path from 'node:path';
 import { wholeCount } from './estado.mjs';
 import { QC_INTERNO, REVISAO } from './layout.mjs';
 import { BUILDING, internalTurns, locate } from './revisao.mjs';
+import { versaoDoPlugin } from './versao-do-plugin.mjs';
 import { updateVideoRecord } from './video.mjs';
 import { isObject, parseJson } from './valores.mjs';
 
@@ -74,7 +75,7 @@ export function qcInterno(folder, projetoNome, videoNome, turnText) {
     .map((name) => ({ critico: name, motivos: input.vereditos[name].motivos }));
   const aprovado = reprovacoes.length === 0;
   const escalado = !aprovado && turno >= MAX_TURNOS;
-  const record = { ciclo, turno, aprovado, escalado, vereditos: input.vereditos, custo: input.custo, registradoEm: new Date().toISOString() };
+  const record = { ciclo, turno, aprovado, escalado, vereditos: input.vereditos, custo: input.custo, registradoEm: new Date().toISOString(), versaoDoPlugin: versaoDoPlugin() };
 
   const { data, message } = updateVideoRecord(dir, (current) => {
     current.status = 'QC interno';

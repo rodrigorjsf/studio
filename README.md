@@ -221,7 +221,7 @@ Um **Gate** é um ponto em que o trabalho para até você (ou a sua Autonomia) a
 
 ## Instalar (passo a passo)
 
-Você vai instalar o plugin uma vez. Depois disso ele **se atualiza sozinho** quando sai uma versão nova.
+Você vai instalar o plugin uma vez. Ele só se atualiza sozinho se você ligar a **atualização automática** do marketplace (em `/plugin`, aba **Marketplaces**); ela vem desligada para marketplaces como este. Com ela desligada, você atualiza quando quiser, na mesma aba, em **Update marketplace**. Uma sessão aberta continua com a versão que carregou até você digitar `/reload-plugins` ou abrir uma sessão nova.
 
 **Antes de começar:** você precisa do **Claude Desktop** (baixe em [claude.ai/download](https://claude.ai/download)) e de uma conta Claude com acesso ao **Claude Code** (plano Pro ou Max). O estúdio roda na aba **Code** do Claude Desktop, numa sessão **local**; ele não funciona no chat comum nem no Cowork.
 
@@ -281,6 +281,23 @@ Não existe chave para copiar: o estúdio usa a sua conta pelo conector e nunca 
 ### 5. (Opcional) Conecte o Notion
 
 Se você já planeja no Notion, o Diretor pode **ler** as páginas que você indicar (nunca escreve nada lá). Em **Configurações → Conectores**, encontre **Notion**, clique em **Conectar** e entre com a sua conta.
+
+### Manter uma versão enquanto um vídeo está em produção
+
+Um vídeo leva dias, e o plugin pode mudar no meio. Cada vídeo guarda as versões do plugin com que foi feito, e o Diretor avisa numa linha quando a versão mudou desde a última conversa: o resto daquele vídeo segue as regras da versão nova.
+
+Para segurar uma versão até o vídeo terminar:
+
+- **O jeito simples:** deixe a **atualização automática** do marketplace **studio** desligada (em `/plugin`, aba **Marketplaces**; ela já vem desligada) e não clique em **Update marketplace** enquanto o vídeo não for entregue. Nada muda sozinho.
+- **Fixar uma versão exata:** cada versão publicada tem um tag `v<versão>` no repositório. Ao adicionar o marketplace pela primeira vez, cole o nome com o tag, por exemplo:
+
+  ```text
+  rodrigorjsf/studio#v0.8.0
+  ```
+
+  Assim o plugin fica nessa versão mesmo quando você pede para atualizar.
+
+**Atenção:** para trocar o tag de uma instalação que já existe, ou voltar para a versão mais nova, é preciso **remover o marketplace e adicioná-lo de novo**. Remover o marketplace desinstala o plugin e apaga o que ele guardou: os programas que a preparação baixou (o Diretor prepara o computador de novo, cerca de 2 GB) e as chaves que você colou na configuração. Os seus vídeos e a pasta do Estúdio não mudam. Para voltar à versão mais nova, adicione `rodrigorjsf/studio` sem o tag e instale o **estudio**.
 
 ### Desinstalar
 
