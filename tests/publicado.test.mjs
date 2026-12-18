@@ -10,6 +10,7 @@ import {
 import {
   gravadoComVideo, historyOf, json, URL_DO_VIDEO,
 } from './support/publicado.mjs';
+import { ALL_LAYOUTS } from './support/miniatura.mjs';
 import { NO_EVIDENCE, NO_ORIGEM } from './support/tema.mjs';
 
 after(cleanup);
@@ -191,7 +192,7 @@ const ONE_MEASURED = {
 const NONE_MEASURED = { ...ONE_MEASURED, longo: { medidos: 0, podemPesar: false } };
 const NO_LAYOUT_TESTED = {
   minimoParaPesar: VIDEOS_MEDIDOS_PARA_PESAR,
-  porLayout: ['colagem', 'objeto-gigante', 'antes-e-depois', 'documento', 'mapa'].map((layout) => ({
+  porLayout: ALL_LAYOUTS.map((layout) => ({
     layout, testes: 0, vitorias: 0, semVencedor: 0, podemPesar: false,
   })),
 };
