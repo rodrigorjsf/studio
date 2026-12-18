@@ -19,7 +19,9 @@ import {
   OWN_SCRIPT_MIN_SECONDS, SHORT_MAX_SECONDS, SHORT_MIN_SECONDS, SHORTS_PER_TOPIC,
 } from './limites.mjs';
 import { alignScript } from './narracao-alinhar.mjs';
-import { lockOf, openedOnFirstWord, videoPath } from './narracao-estagio.mjs';
+import {
+  lockOf, openedOnFirstWord, videoPath, wordsOfStretch,
+} from './narracao-estagio.mjs';
 import { isInsideVideo, narradoShotReference } from './plano-narrado.mjs';
 import { nameProblem } from './projeto.mjs';
 import { roundMs } from './medidas.mjs';
@@ -210,9 +212,7 @@ function stretchOf(long, reference, cut = null) {
   const { samples, sampleRate } = audio;
   const { de, ate } = cut ?? cutOf(long, reference, audio);
   const [from, until] = [Math.round(de * sampleRate), Math.round(ate * sampleRate)];
-  const words = long.palavras.slice(reference.inicio.indice, reference.fim.indice + 1).map((word) => ({
-    ...word, s: roundMs(Math.max(0, word.s - de)), e: roundMs(Math.max(0, word.e - de)),
-  }));
+  const words = wordsOfStretch(long.palavras, reference, de);
   return {
     de, ate, sampleRate, samples: samples.slice(from, until), words,
   };
@@ -387,9 +387,8 @@ export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText
 
   const kit = kitOfVideo(long.dir);
   const video = nfc(curtoNome);
-  const dir = createNarradoVideo(path.resolve(long.dir, '..', '..'), video, {
-    status: 'Planejamento', videoLongo: long.video, promessa: request.promessa, entrega: request.entrega,
-  });
+  const promise = { promessa: request.promessa, entrega: request.entrega };
+  const dir = createNarradoVideo(path.resolve(long.dir, '..', '..'), video, { status: 'Planejamento', videoLongo: long.video, promise });
   fs.writeFileSync(path.join(dir, VIDEO_KIT), `${JSON.stringify(kit, null, 2)}\n`);
   const reference = referenceOf(long, request, cut, kit);
   fs.mkdirSync(videoPath(dir, NARRACAO), { recursive: true });
@@ -401,8 +400,7 @@ export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText
     videoLongo: long.video,
     tipo: 'narrado',
     status: 'Planejamento',
-    promessa: request.promessa,
-    entrega: request.entrega,
+    ...promise,
     path: `projetos/${long.projeto}/videos/${video}`,
     trecho: cut === null ? null : {
       inicio: request.inicio, fim: request.fim, deSeg: cut.de, ateSeg: cut.ate,
