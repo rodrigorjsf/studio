@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { apostaOf, readEarlierApostas } from './aposta.mjs';
+import { apostaOf, readEarlierPromises } from './aposta.mjs';
 import { comparisonsOf, measurementOf } from './comparacao.mjs';
 import { nfc, subfolders } from './estado.mjs';
 import { evidenceOf, validationOf } from './evidencia.mjs';
@@ -11,7 +11,7 @@ import {
 } from './registro.mjs';
 import { isHttpUrl, isIsoDate, isLine, isObject, parseJson } from './valores.mjs';
 import {
-  findProjetoVideos, findVideo, readVideoRecord, updateVideoRecord,
+  findProjetoVideos, findVideo, readVideoRecord, statusOf, updateVideoRecord,
 } from './video.mjs';
 
 const PUBLISHABLE = new Set(['Entregue', 'Publicado', 'Arquivado']);
@@ -24,10 +24,6 @@ function publicationProblem(input) {
   if (!isHttpUrl(input.url)) return { reason: 'invalid-url', message: 'url must be the web address of the published Vídeo, such as https://www.youtube.com/watch?v=…' };
   if (input.publicadoEm != null && !isIsoDate(input.publicadoEm)) return { reason: 'invalid-input', message: 'publicadoEm must be a date (ISO), such as 2026-12-01' };
   return null;
-}
-
-function statusOf(record) {
-  return typeof record.status === 'string' ? nfc(record.status) : null;
 }
 
 export function publicar(folder, projetoNome, videoNome, inputText) {
@@ -123,7 +119,7 @@ export function historico(folder, projetoNome) {
       nichoMotivo: record.nichoMotivo ?? null,
       aposta: apostaOf(record),
       promessaConfirmadaEm: record.promessaConfirmadaEm ?? null,
-      promessasAnteriores: readEarlierApostas(path.join(videosDir, name)).anteriores ?? [],
+      promessasAnteriores: readEarlierPromises(path.join(videosDir, name)).anteriores ?? [],
       ...evidence,
       ...(record.tema == null ? { validacao: null, faltam: [] } : validationOf(evidence)),
       fontes: record.fontes ?? [],

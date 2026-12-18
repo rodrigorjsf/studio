@@ -80,16 +80,16 @@ export function apostaOf(record) {
   return apostaProblem(aposta) === null ? tidyAposta(aposta) : null;
 }
 
-const isEarlierAposta = (entry) => isObject(entry)
-  && apostaProblem(Object.fromEntries(PARTS.map((key) => [key, entry[key]]))) === null
+const isEarlierPromise = (entry) => isObject(entry)
+  && apostaOf(entry) !== null
   && isLine(entry.motivo)
   && isIsoDate(entry.trocadaEm);
 
-export function readEarlierApostas(dir) {
+export function readEarlierPromises(dir) {
   const file = path.join(dir, PROMESSAS_ANTERIORES);
   if (!fs.existsSync(file)) return { anteriores: [] };
   const saved = readJson(file);
-  if (isObject(saved) && Array.isArray(saved.promessas) && saved.promessas.every(isEarlierAposta)) return { anteriores: saved.promessas };
+  if (isObject(saved) && Array.isArray(saved.promessas) && saved.promessas.every(isEarlierPromise)) return { anteriores: saved.promessas };
   return { problem: `${PROMESSAS_ANTERIORES} must hold the list promessas, each an Aposta with its motivo and trocadaEm` };
 }
 

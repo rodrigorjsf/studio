@@ -156,6 +156,8 @@ export function findProjetoVideos(folder, projetoNome) {
   return { projeto, videosDir: path.join(folder, PROJETOS, findProjeto(folder, projetoNome), VIDEOS) };
 }
 
+export const statusOf = (record) => (typeof record.status === 'string' ? nfc(record.status) : null);
+
 export function findRecordedVideo(folder, projetoNome, videoNome) {
   const found = findVideo(folder, projetoNome, videoNome);
   if (found.refusal || found.tipo !== 'narrado') return found;
