@@ -101,7 +101,7 @@ test('the turn names the stage, and takes no input of another name', () => {
   const fixture = videoComPlano();
   const antes = documento(fixture.dir);
   const base = { critico: ESPECTADOR, veredito: 'aprovado', motivos: [], custo: CUSTO_DO_ESPECTADOR };
-  for (const input of [base, { ...base, etapa: 'previa' }, { ...base, etapa: 'plano', opiniao: 'x' }, { ...base, etapa: 'plano', custo: { tokens: -1, segundos: 3 } }]) {
+  for (const input of [base, { ...base, etapa: 'render' }, { ...base, etapa: 'plano', opiniao: 'x' }, { ...base, etapa: 'plano', custo: { tokens: -1, segundos: 3 } }]) {
     const out = registrarDoEspectador(fixture.dir, JSON.stringify(input));
     assert.deepEqual([out.recorded, out.reason], [false, 'invalid-turn'], JSON.stringify(input));
   }

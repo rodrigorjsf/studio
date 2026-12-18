@@ -5,7 +5,7 @@ import { between, narradoBuild } from './support/edicao-skill.mjs';
 import { cli } from './support/narrado.mjs';
 
 const START = '   **The preview of the first minute comes before the parts';
-const END = '   `partes-do-render` and `comandos-de-render` with `partes` refuse';
+const END = '   `partes-do-render` and `comandos-de-render` with `partes: true` refuse';
 const preview = between(narradoBuild, START, END);
 const refusals = between(narradoBuild, END, '4. **The Críticos');
 const commandsOfTheCli = JSON.parse(spawnSync(process.execPath, [cli], { encoding: 'utf8' }).stdout).error;
