@@ -10,16 +10,17 @@ import {
 import { videoPath } from './narracao-estagio.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
 import { concurrencyOfThisComputer } from './render-concurrency.mjs';
+import { currentPreviewPlan, previewPropsFileOf } from './render-previa.mjs';
 import {
-  compositionOf, currentPartsPlan, narradoProps, renderPropsFileOf,
+  compositionOf, currentPartsPlan, fullRenderJudgement, narradoProps, renderPropsFileOf,
 } from './render-narrado.mjs';
-import { findVideo, readVideoRecord } from './video.mjs';
+import { findVideo, isShort, readVideoRecord } from './video.mjs';
 import { isObject, parseJsonObject } from './valores.mjs';
 
 const REMOTION_CLI_FILE = 'node_modules/@remotion/cli/remotion-cli.js';
 const RENDER_DRIVER = fileURLToPath(new URL('../render-driver.mjs', import.meta.url));
 const VIDEO_BITRATE = '8M';
-const ASKS = ['composicao', 'versao', 'partes', 'quadros', 'entrega'];
+const ASKS = ['composicao', 'versao', 'partes', 'quadros', 'entrega', 'previa'];
 const STILL_FILE = /\.png$/i;
 const REFUSAL_MESSAGES = {
   'needs-composicao': 'add composicao, the Gravado Vídeo\'s composition id, to ask for its version, its Entrega or a still without a composicao of its own',
@@ -27,6 +28,11 @@ const REFUSAL_MESSAGES = {
   'narrado-renders-in-parts': 'a Narrado Vídeo renders in parts that juntar-render joins: ask for partes, not versao',
   'narrado-delivery-is-a-copy': 'a Narrado Vídeo\'s Entrega is the approved version\'s render copied byte for byte: copy it and render nothing',
   'no-kit': 'the Vídeo has no Kit (kit.json in the Vídeo or its Projeto): finish the Projeto\'s Kit, then ask again',
+  'gravado-has-no-previa': 'only a long Narrado Vídeo has a preview: a Gravado Vídeo renders its version, which she sees',
+  'short-video': 'a Short has no preview: it is rendered whole after the long Vídeo',
+  'previa-already-made': 'the preview of this first minute is already made and joined: there is nothing to render',
+  'no-previa': 'plan the preview first with previa-do-render: it says what to render and whether the first minute needs a new one',
+  'stale-previa': 'the first minute changed since the preview was planned: run previa-do-render again',
   'no-remotion': `this Estúdio has no Remotion (${REMOTION_CLI_FILE} is missing): run the Preparação, which installs the Estúdio's Remotion dependencies, then ask again`,
 };
 const OVERLAY = {
@@ -40,6 +46,7 @@ function requestProblem(request) {
   const unknown = Object.keys(request).find((key) => !ASKS.includes(key));
   if (unknown) return `${unknown} is not something to ask for (${ASKS.join(', ')})`;
   if (!ASKS.slice(1).some((key) => key in request)) return `ask for at least one of ${ASKS.slice(1).join(', ')}`;
+  if ('previa' in request && (request.previa !== true || Object.keys(request).length > 1)) return 'previa is asked for alone, as true: the preview is rendered before the full render and never in the same request';
   if ('composicao' in request && compositionIdProblem(request.composicao)) return compositionIdProblem(request.composicao);
   if ('versao' in request && versionNameProblem(request.versao)) return versionNameProblem(request.versao);
   if ('partes' in request && request.partes !== true) return 'partes must be true';
@@ -161,7 +168,39 @@ function deliveryOf({
 
 const driverCommand = (folder, batch) => `cd ${doubleQuoted(folder)} && ${doubleQuoted(process.execPath)} ${doubleQuoted(RENDER_DRIVER)} --lote=${singleQuoted(JSON.stringify(batch))}`;
 
+function previewAnswerOf({
+  folder, dir, projeto, video,
+}, environment) {
+  const { preview, joined, reason } = currentPreviewPlan(folder, dir, video);
+  if (reason) return { refusal: reason };
+  if (joined) return { refusal: 'previa-already-made' };
+  const { answered, codificacao } = renderSettingsOf(folder, environment, true);
+  const item = {
+    arquivo: preview.mudo,
+    destino: videoPath(dir, preview.mudo),
+    composicao: preview.composicao,
+    ...propsEntryOf(narradoProps(projeto, video), previewPropsFileOf(dir, preview)),
+    codec: 'h264',
+    mudo: true,
+    intervalo: [0, preview.quadros - 1],
+  };
+  return {
+    answer: {
+      answered: true,
+      projeto,
+      video,
+      ...answered,
+      previa: {
+        arquivo: preview.arquivo, mudo: preview.mudo, quadros: preview.quadros, duracaoSeg: preview.duracaoSeg,
+      },
+      comando: driverCommand(folder, { estudio: folder, videos: [item], codificacao }),
+      arquivos: [preview.mudo],
+    },
+  };
+}
+
 function answerOf(context, request, environment) {
+  if (request.previa) return previewAnswerOf(context, environment);
   const {
     folder, dir, projeto, video, narrado, composition,
   } = context;
@@ -176,6 +215,9 @@ function answerOf(context, request, environment) {
   if (request.quadros) batch.quadros = stillsOf(context, request.quadros, plan);
   if (request.partes) {
     if (reason) return { refusal: reason };
+    const judgement = fullRenderJudgement(folder, context);
+    if (judgement.refusal) return { refusal: judgement.refusal };
+    if (judgement.pontoEmAberto?.length > 0) answer.pontoEmAberto = judgement.pontoEmAberto;
     const parts = partsOf(context, plan);
     answer.partes = parts.map(({ parte, arquivo }) => ({ n: parte, arquivo }));
     videos.push(...parts);
@@ -210,8 +252,10 @@ export function comandosDeRender(folder, projetoNome, videoNome, requestText, { 
   const wantsDelivery = 'versao' in request || 'entrega' in request;
   if (narrado && wantsDelivery) return refuse(request.entrega ? 'narrado-delivery-is-a-copy' : 'narrado-renders-in-parts');
   if (!narrado && request.partes) return refuse('gravado-has-no-parts');
+  if (!narrado && request.previa) return refuse('gravado-has-no-previa');
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return { answered: false, ...refusal };
+  if (request.previa && isShort(record)) return refuse('short-video');
   const composition = narrado ? compositionOf(record) : request.composicao;
   const stillWithoutComposition = request.quadros?.some((still) => !still.composicao);
   if (!narrado && !composition && (wantsDelivery || stillWithoutComposition)) return refuse('needs-composicao');
@@ -220,5 +264,6 @@ export function comandosDeRender(folder, projetoNome, videoNome, requestText, { 
     folder, dir, projeto, video, narrado, composition, record,
   };
   const { answer, refusal: reason } = answerOf(context, request, environment);
-  return reason ? refuse(reason) : answer;
+  if (!reason) return answer;
+  return typeof reason === 'string' ? refuse(reason) : { answered: false, ...reason };
 }

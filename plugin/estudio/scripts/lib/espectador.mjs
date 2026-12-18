@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf } from './aposta.mjs';
-import { PLANO, PLANO_VEREDITOS } from './layout.mjs';
+import { PLANO, PLANO_VEREDITOS, PREVIA_VEREDITOS } from './layout.mjs';
 import { CRITICO_DO_ESPECTADOR_MAX_REJEICOES } from './limites.mjs';
+import { firstMinuteOf, previewIsJoined, readPreview } from './previa.mjs';
+import { BUILDING } from './revisao.mjs';
 import {
   addToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
 } from './turnos.mjs';
@@ -16,32 +18,59 @@ import {
 export const ESPECTADOR = 'critico-do-espectador';
 export const CODIGOS_DO_ESPECTADOR = ['trecho-parado', 'promessa-atrasada', 'repeticao', 'sem-valor'];
 
-const RECORD_OF_STAGE = { plano: PLANO_VEREDITOS };
+const STAGES = {
+  plano: {
+    record: PLANO_VEREDITOS,
+    place: 'cena',
+    changed: 'plano',
+    placeProblem: (value) => (Number.isInteger(value) && value >= 1 ? null : 'must be the number of the scene of the Plano the reason is about, a whole number from 1'),
+    outside: (motivos, scenes) => {
+      const found = motivos.find(({ cena }) => cena > scenes);
+      return found ? `cena ${found.cena} is not a scene of the Plano, which has ${scenes}` : null;
+    },
+  },
+  previa: {
+    record: PREVIA_VEREDITOS,
+    place: 'segundo',
+    changed: 'primeiro-minuto',
+    placeProblem: (value) => (Number.isInteger(value) && value >= 0 ? null : 'must be the second of the preview the reason is about, a whole number from 0'),
+    outside: (motivos, seconds) => {
+      const found = motivos.find(({ segundo }) => segundo >= seconds);
+      return found ? `segundo ${found.segundo} is not in the preview, which lasts ${seconds} s` : null;
+    },
+  },
+};
+export const ETAPAS_DO_ESPECTADOR = Object.keys(STAGES);
 export const VEREDITOS_DO_ESPECTADOR = ['aprovado', 'reprovado'];
 const INPUTS = ['critico', 'etapa', 'veredito', 'motivos', 'comentarios', 'semAssistir', 'custo'];
-const REASON_PARTS = ['codigo', 'cena', 'motivo'];
 
-const reasonText = ({ codigo, cena, motivo }) => `${codigo} (cena ${cena}): ${motivo}`;
+const reasonPartsOf = (etapa) => ['codigo', STAGES[etapa].place, 'motivo'];
 
-function reasonProblem(reason, index) {
+const reasonText = ({ codigo, cena, segundo, motivo }) => `${codigo} (${cena === undefined ? `segundo ${segundo}` : `cena ${cena}`}): ${motivo}`;
+
+function reasonProblem(reason, index, etapa) {
   const where = `motivos[${index}]`;
-  if (!isObject(reason)) return `${where} must be {${REASON_PARTS.join(', ')}}`;
-  const other = Object.keys(reason).find((key) => !REASON_PARTS.includes(key));
-  if (other) return `${where}.${other} is not a part of a reason (${REASON_PARTS.join(', ')})`;
+  const parts = reasonPartsOf(etapa);
+  const { place, placeProblem } = STAGES[etapa];
+  if (!isObject(reason)) return `${where} must be {${parts.join(', ')}}`;
+  const other = Object.keys(reason).find((key) => !parts.includes(key));
+  if (other) return `${where}.${other} is not a part of a reason (${parts.join(', ')})`;
   if (!CODIGOS_DO_ESPECTADOR.includes(reason.codigo)) {
     return `${where}.codigo must be one of: ${CODIGOS_DO_ESPECTADOR.join(', ')}; anything else is a comment (comentarios), and a comment never rejects`;
   }
-  if (!Number.isInteger(reason.cena) || reason.cena < 1) return `${where}.cena must be the number of the scene of the Plano the reason is about, a whole number from 1`;
-  if (!isText(reason.motivo)) return `${where}.motivo must say in a sentence what a viewer would feel in that scene`;
+  if (placeProblem(reason[place]) !== null) return `${where}.${place} ${placeProblem(reason[place])}`;
+  if (!isText(reason.motivo)) return `${where}.motivo must say in a sentence what a viewer would feel there`;
   return null;
 }
 
-export function reasonsProblem(veredito, motivos) {
-  if (!Array.isArray(motivos)) return 'motivos must be a list of reasons {codigo, cena, motivo}';
+export function reasonsProblem(veredito, motivos, etapa = 'plano') {
+  if (!Array.isArray(motivos)) return `motivos must be a list of reasons {${reasonPartsOf(etapa).join(', ')}}`;
   if (veredito === 'aprovado') return motivos.length > 0 ? 'an approval has no reasons: what is worth saying without rejecting goes in comentarios' : null;
   if (motivos.length === 0) return 'a rejection needs its reasons (motivos)';
-  return motivos.map(reasonProblem).find(Boolean) ?? null;
+  return motivos.map((reason, index) => reasonProblem(reason, index, etapa)).find(Boolean) ?? null;
 }
+
+export const placeProblem = (motivos, etapa, limit) => STAGES[etapa].outside(motivos, limit);
 
 function readTurn(text) {
   const { value: input, problem: notJson } = parseJson(text);
@@ -52,39 +81,39 @@ function readTurn(text) {
   const {
     etapa, veredito, motivos = [], comentarios = [], semAssistir = false, custo,
   } = input;
-  if (!Object.hasOwn(RECORD_OF_STAGE, etapa)) return { problem: `etapa must be one of: ${Object.keys(RECORD_OF_STAGE).join(', ')}` };
+  if (!Object.hasOwn(STAGES, etapa)) return { problem: `etapa must be one of: ${ETAPAS_DO_ESPECTADOR.join(', ')}` };
   if (!VEREDITOS_DO_ESPECTADOR.includes(veredito)) return { problem: `veredito of ${ESPECTADOR} must be one of: ${VEREDITOS_DO_ESPECTADOR.join(', ')}` };
   if (typeof semAssistir !== 'boolean') return { problem: 'semAssistir must be true or false' };
   if (!Array.isArray(comentarios) || !comentarios.every(isText)) return { problem: 'comentarios must be a list of text' };
-  const reasonsIssue = reasonsProblem(veredito, motivos);
+  const reasonsIssue = reasonsProblem(veredito, motivos, etapa);
   if (reasonsIssue) return { problem: reasonsIssue };
   const costIssue = costProblem(custo);
   if (costIssue) return { problem: costIssue };
   return {
     etapa,
     veredito,
-    motivos: motivos.map(({ codigo, cena, motivo }) => ({ codigo, cena, motivo: motivo.trim() })),
+    motivos: motivos.map(({ motivo, ...place }) => ({ ...place, motivo: motivo.trim() })),
     comentarios: comentarios.map((comment) => comment.trim()),
     semAssistir,
     custo: { tokens: custo.tokens, segundos: custo.segundos },
   };
 }
 
-const isTurn = (turn) => isObject(turn)
+const isTurn = (etapa) => (turn) => isObject(turn)
   && turn.critico === ESPECTADOR
   && VEREDITOS_DO_ESPECTADOR.includes(turn.veredito)
   && Array.isArray(turn.motivos)
   && typeof turn.semAssistir === 'boolean'
   && isObject(turn.impressao)
-  && typeof turn.impressao.plano === 'string'
+  && typeof turn.impressao[etapa] === 'string'
   && wholeCount(turn.rejeicoesSeguidas)
   && typeof turn.cedeu === 'boolean';
 
 function readTurns(dir, etapa) {
-  const file = path.join(dir, RECORD_OF_STAGE[etapa]);
+  const file = path.join(dir, STAGES[etapa].record);
   if (!fs.existsSync(file)) return { turnos: [] };
   const saved = readJson(file);
-  if (!isObject(saved) || !Array.isArray(saved.turnos) || !saved.turnos.every(isTurn)) return { problem: `${RECORD_OF_STAGE[etapa]} is damaged` };
+  if (!isObject(saved) || !Array.isArray(saved.turnos) || !saved.turnos.every(isTurn(etapa))) return { problem: `${STAGES[etapa].record} is damaged` };
   return { turnos: saved.turnos };
 }
 
@@ -92,23 +121,23 @@ const fingerprintOf = (plano) => digestOf(JSON.stringify(plano.cenas));
 
 const lastThatWatched = (turnos) => turnos.findLast((turn) => !turn.semAssistir);
 
-function unjudgedRefusal(turnos, needsVerdict) {
+function unjudgedRefusal(turnos, needsVerdict, etapa) {
   if (turnos.length === 0) return needsVerdict ? { reason: 'no-verdict', critico: ESPECTADOR } : null;
-  return needsVerdict || lastThatWatched(turnos) ? { reason: 'verdict-outdated', critico: ESPECTADOR, mudou: ['plano'] } : null;
+  return needsVerdict || lastThatWatched(turnos) ? { reason: 'verdict-outdated', critico: ESPECTADOR, mudou: [STAGES[etapa].changed] } : null;
 }
 
-function standingRefusal(turnos, current, needsVerdict) {
-  const onCurrent = turnos.filter((turn) => turn.impressao.plano === current);
-  if (onCurrent.length === 0) return unjudgedRefusal(turnos, needsVerdict);
+function standingRefusal(turnos, current, needsVerdict, etapa = 'plano') {
+  const onCurrent = turnos.filter((turn) => turn.impressao[etapa] === current);
+  if (onCurrent.length === 0) return unjudgedRefusal(turnos, needsVerdict, etapa);
   const watched = lastThatWatched(onCurrent);
   return watched?.veredito === 'reprovado' && watched.cedeu !== true
     ? { reason: 'verdict-rejected', critico: ESPECTADOR, motivos: watched.motivos.map(reasonText) }
     : null;
 }
 
-function openPointOf(turnos, current) {
+function openPointOf(turnos, current, etapa = 'plano') {
   const watched = lastThatWatched(turnos);
-  return watched?.cedeu === true && watched.veredito === 'reprovado' && watched.impressao.plano === current ? watched.motivos.map(reasonText) : [];
+  return watched?.cedeu === true && watched.veredito === 'reprovado' && watched.impressao[etapa] === current ? watched.motivos.map(reasonText) : [];
 }
 
 export function planoJudgement(found, plano) {
@@ -125,6 +154,20 @@ export function planoJudgement(found, plano) {
   };
 }
 
+export function previaJudgement(folder, dir) {
+  const { record } = readVideoRecord({ dir });
+  if (!record || isShort(record)) return { judged: false };
+  const { turnos, problem } = readTurns(dir, 'previa');
+  if (problem) return { judged: true, refusal: { reason: 'invalid-turns', message: problem }, pontoEmAberto: [] };
+  const minute = firstMinuteOf(folder, dir);
+  if (!minute) return { judged: false };
+  return {
+    judged: true,
+    refusal: standingRefusal(turnos, minute.resumo, false, 'previa'),
+    pontoEmAberto: openPointOf(turnos, minute.resumo, 'previa'),
+  };
+}
+
 export function planoToJudge(dir) {
   const file = path.join(dir, PLANO);
   if (!fs.existsSync(file)) return { reason: 'no-plano' };
@@ -132,19 +175,31 @@ export function planoToJudge(dir) {
   return isObject(plano) && Array.isArray(plano.cenas) && plano.cenas.length > 0 ? { plano } : { reason: 'invalid-plano' };
 }
 
-export function sceneProblem(motivos, sceneCount) {
-  const outside = motivos.find(({ cena }) => cena > sceneCount);
-  return outside ? `cena ${outside.cena} is not a scene of the Plano, which has ${sceneCount}` : null;
-}
-
-function unfitForVerdict(found) {
+function unfitForVerdict(found, etapa) {
   if (found.tipo !== 'narrado') return { reason: 'not-narrado' };
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return refusal;
   if (isShort(record)) return { reason: 'short-video' };
   const status = statusOf(record);
+  if (etapa === 'previa') return BUILDING.has(status) ? null : { reason: 'not-building', status };
   return status === 'Planejamento' ? null : { reason: 'not-planejamento', status };
 }
+
+function subjectOfPlano(folder, found) {
+  const { plano, reason } = planoToJudge(found.dir);
+  return reason ? { reason } : { fingerprint: fingerprintOf(plano), limit: plano.cenas.length };
+}
+
+function subjectOfPrevia(folder, found) {
+  const preview = readPreview(found.dir);
+  if (!preview) return { reason: 'no-previa' };
+  const minute = firstMinuteOf(folder, found.dir);
+  if (!minute || minute.resumo !== preview.impressao.resumo) return { reason: 'stale-previa' };
+  if (!previewIsJoined(found.dir, found.video, preview)) return { reason: 'previa-not-ready' };
+  return { fingerprint: minute.resumo, limit: preview.duracaoSeg };
+}
+
+const SUBJECTS = { plano: subjectOfPlano, previa: subjectOfPrevia };
 
 function countsOf({ semAssistir, veredito }, previous) {
   if (semAssistir) return { rejeicoesSeguidas: previous?.rejeicoesSeguidas ?? 0, escalado: false, cedeu: previous?.cedeu === true };
@@ -159,14 +214,14 @@ const turnOf = (input, counts, current) => ({
   comentarios: input.comentarios,
   semAssistir: input.semAssistir,
   custo: input.custo,
-  impressao: { plano: current },
+  impressao: { [input.etapa]: current },
   ...counts,
   registradoEm: nowOf().toISOString(),
 });
 
-function stepAfter(turn, turnos, current) {
+function stepAfter(turn, turnos, current, etapa) {
   if (!turn.semAssistir) return nextStep(turn);
-  if (standingRefusal(turnos, current, false)) return 'corrigir';
+  if (standingRefusal(turnos, current, false, etapa)) return 'corrigir';
   return turn.veredito === 'aprovado' ? 'aprovar' : 'seguir';
 }
 
@@ -200,26 +255,25 @@ export function registrarDoEspectador(folder, projetoNome, videoNome, turnText) 
   const refuse = (reason, extra = {}) => ({
     recorded: false, reason, projeto: found.projeto, video: found.video, ...extra,
   });
-  const unfit = unfitForVerdict(found);
+  const unfit = unfitForVerdict(found, input.etapa);
   if (unfit) {
     const { reason, ...extra } = unfit;
     return refuse(reason, extra);
   }
-  const { plano, reason } = planoToJudge(found.dir);
+  const { fingerprint: current, limit, reason } = SUBJECTS[input.etapa](folder, found);
   if (reason) return refuse(reason);
-  const outside = sceneProblem(input.motivos, plano.cenas.length);
+  const outside = placeProblem(input.motivos, input.etapa, limit);
   if (outside) return refuse('invalid-turn', { message: outside });
   const { turnos, problem } = readTurns(found.dir, input.etapa);
   if (problem) return refuse('invalid-turns', { message: problem });
 
-  const current = fingerprintOf(plano);
   const counts = countsOf(input, lastThatWatched(turnos));
   const { data, message } = addToInternalCounters(found.dir, input.custo);
   if (!data) return refuse('invalid-document', { message });
   const turn = turnOf(input, counts, current);
   const all = [...turnos, turn];
-  fs.writeFileSync(path.join(found.dir, RECORD_OF_STAGE[input.etapa]), `${JSON.stringify({ turnos: all }, null, 2)}\n`);
+  fs.writeFileSync(path.join(found.dir, STAGES[input.etapa].record), `${JSON.stringify({ turnos: all }, null, 2)}\n`);
   return answerOf(found, input, {
-    counts, proximo: stepAfter(turn, all, current), pontoEmAberto: openPointOf(all, current), data,
+    counts, proximo: stepAfter(turn, all, current, input.etapa), pontoEmAberto: openPointOf(all, current, input.etapa), data,
   });
 }

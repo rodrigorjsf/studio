@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pluginRoot } from './support/narrado.mjs';
@@ -582,4 +582,55 @@ test('a staging folder of a driver that is gone is deleted, one of a driver that
 
   assert.equal(run.code, 0, run.stderr);
   assert.deepEqual(fs.readdirSync(cache).filter((name) => !/^[0-9a-f]{16}$/.test(name)).sort(), [`.montando-${'f'.repeat(16)}-${process.pid}`, 'minhas-notas'].sort());
+});
+
+const RENDER_LOCK = path.join(BUNDLE_FOLDER, 'render.lock');
+
+function startSlowRender(estudio, batch) {
+  const child = spawn(process.execPath, [DRIVER, `--lote=${JSON.stringify({ estudio, ...batch })}`], {
+    cwd: estudio, env: { ...process.env, ESTUDIO_STAND_IN_BUNDLE_MS: '4000' }, stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  const started = new Promise((resolve) => {
+    child.stdout.on('data', (chunk) => {
+      output += chunk;
+      if (output.includes('"evento":"lote"')) resolve();
+    });
+  });
+  const ended = new Promise((resolve) => { child.on('close', (code) => resolve({ code, output })); });
+  return { started, ended };
+}
+
+test('a render is refused while another render of the same Estúdio is running, a batch of stills is not, and the lock goes when the render ends', async () => {
+  const { estudio, video } = driverEstudio();
+  const first = startSlowRender(estudio, { videos: [versionOf(video)], codificacao: CODIFICATION });
+  await first.started;
+
+  const second = driveBatch(estudio, { videos: [versionOf(video, { arquivo: 'revisao/v02/Dica rápida 9x16.mp4', destino: path.join(video, 'revisao', 'v02', 'Dica rápida 9x16.mp4') })], codificacao: CODIFICATION });
+  assert.equal(second.code, 1);
+  assert.deepEqual(second.events.map(({ evento, etapa }) => [evento, etapa]), [['falha', 'lote']]);
+  assert.match(second.events[0].erro, /another render is running on this Estúdio/);
+  assert.equal(fs.existsSync(path.join(video, 'revisao', 'v02')), false);
+
+  const stills = drive(estudio, [stillOf(video, 'a', 0)]);
+  assert.equal(stills.code, 0, stills.stderr);
+
+  const finished = await first.ended;
+  assert.equal(finished.code, 0, finished.output);
+  assert.equal(fs.existsSync(path.join(estudio, RENDER_LOCK)), false);
+  const third = driveBatch(estudio, { videos: [versionOf(video)], codificacao: CODIFICATION });
+  assert.equal(third.code, 0, third.stderr);
+});
+
+test('a render that failed or was killed leaves no lock behind that stops the next one', () => {
+  const { estudio, video } = driverEstudio();
+  const failed = driveBatch(estudio, { videos: [versionOf(video)], codificacao: CODIFICATION }, { environment: { ESTUDIO_STAND_IN_FAIL_OUTPUT: 'Dica rápida 9x16.mp4' } });
+  assert.equal(failed.code, 1);
+  assert.equal(fs.existsSync(path.join(estudio, RENDER_LOCK)), false);
+
+  fs.mkdirSync(path.join(estudio, BUNDLE_FOLDER), { recursive: true });
+  fs.writeFileSync(path.join(estudio, RENDER_LOCK), `${deadProcessId()}\n`);
+  const afterKill = driveBatch(estudio, { videos: [versionOf(video)], codificacao: CODIFICATION });
+  assert.equal(afterKill.code, 0, afterKill.stderr);
+  assert.equal(fs.existsSync(path.join(estudio, RENDER_LOCK)), false);
 });

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf } from '../scripts/lib/aposta.mjs';
 import {
-  CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, planoToJudge, reasonsProblem, sceneProblem,
+  CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, placeProblem, planoToJudge, reasonsProblem,
 } from '../scripts/lib/espectador.mjs';
 import { parseFrontmatter } from '../scripts/lib/frontmatter.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
@@ -113,7 +113,7 @@ function verdictOf(output, sceneCount) {
   if (!isObject(output) || !VEREDITOS_DO_ESPECTADOR.includes(output.veredito) || !isText(output.resumo)) return null;
   const { motivos, comentarios } = output;
   if (!Array.isArray(comentarios) || !comentarios.every(isText)) return null;
-  if (reasonsProblem(output.veredito, motivos) !== null || sceneProblem(motivos, sceneCount) !== null) return null;
+  if (reasonsProblem(output.veredito, motivos) !== null || placeProblem(motivos, 'plano', sceneCount) !== null) return null;
   return {
     veredito: output.veredito, resumo: output.resumo.trim(), motivos, comentarios: comentarios.map((comment) => comment.trim()),
   };
