@@ -56,13 +56,21 @@ function shotOf(cena, index, palavras) {
   };
 }
 
+function recordOf(folder) {
+  try {
+    return parseFrontmatter(fs.readFileSync(path.join(folder, VIDEO_DOC), 'utf8'));
+  } catch {
+    throw new Refusal('invalid-document', 'The folder has no readable video.md, so it is not the folder of a Vídeo.');
+  }
+}
+
 function inputsOf(folder, etapa) {
   const plano = readJson(path.join(folder, PLANO));
   if (plano === undefined) throw new Refusal('no-plano', 'The Vídeo folder has no readable plano.json, so there is no Plano to judge.');
   if (!isObject(plano) || !Array.isArray(plano.cenas) || plano.cenas.length === 0) throw new Refusal('invalid-plano', 'The Plano of the Vídeo lists no shots, so there is nothing to judge.');
   const palavras = readJson(path.join(folder, PALAVRAS));
   if (!Array.isArray(palavras)) throw new Refusal('no-transcricao', 'The Vídeo folder has no transcription of its Narração, so the words over each shot are unknown.');
-  const record = parseFrontmatter(fs.readFileSync(path.join(folder, VIDEO_DOC), 'utf8'));
+  const record = recordOf(folder);
   const aposta = apostaOf(record);
   const registro = readJson(path.join(folder, NARRACAO_REGISTRO));
   return {
