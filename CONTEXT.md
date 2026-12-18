@@ -113,7 +113,7 @@ One editing job inside a Projeto, from its short briefing to its Entrega, with i
 _Avoid_: job, edit, episode, task
 
 **Short**:
-A vertical Vídeo of a Narrado Projeto that tells one complete idea of a long Vídeo's topic, with a script and Narração of its own or a stretch of the long one's, and its own Status, Pacote de provas and history. It records its own **promessa** and its own **entrega**, one sentence each: what a viewer who never saw the long Vídeo is promised, and what the Short itself gives them. The Shorts of a topic make different promises, and the Crítico do espectador judges a Short before any image is paid for it.
+A vertical Vídeo of a Narrado Projeto that tells one complete idea of a long Vídeo's topic, with a script and Narração of its own or a stretch of the long one's, and its own Status, Pacote de provas and history. It records its own **promessa** and its own **entrega**, one sentence each: what a viewer who never saw the long Vídeo is promised, and what the Short itself gives them. The Shorts of a topic make different promises, and the Crítico do espectador judges a Short before any image is paid for it. The three Shorts of a topic are written and judged while the long Vídeo is built, once the scenes they name have their files, and a Short is never narrated before the verdicts its kind needs.
 _Avoid_: corte, clipe, cut-down
 
 **Status**:
