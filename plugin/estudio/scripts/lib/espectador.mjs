@@ -9,7 +9,7 @@ import { CRITICO_DO_ESPECTADOR_MAX_REJEICOES, SHORT_MAX_SECONDS } from './limite
 import { videoPath } from './narracao-estagio.mjs';
 import { currentPreview, firstMinuteOf } from './previa.mjs';
 import {
-  addTurnToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
+  addTurnToInternalCounters, afterTurn, costProblem, digestOf, nextStep, refusedWith,
 } from './turnos.mjs';
 import {
   isObject, isText, nowOf, parseJson, readJson, wholeCount,
@@ -91,30 +91,32 @@ export function reasonsProblem(veredito, motivos, etapa = 'plano') {
 
 export const outsideProblem = (motivos, etapa, limit) => STAGES[etapa].outside(motivos, limit);
 
+export function readViewerTurnFields({ comentarios = [], semAssistir = false, custo }) {
+  if (typeof semAssistir !== 'boolean') return { problem: 'semAssistir must be true or false' };
+  if (!Array.isArray(comentarios) || !comentarios.every(isText)) return { problem: 'comentarios must be a list of text' };
+  const costIssue = costProblem(custo);
+  if (costIssue) return { problem: costIssue };
+  return { comentarios: comentarios.map((comment) => comment.trim()), semAssistir, custo: { tokens: custo.tokens, segundos: custo.segundos } };
+}
+
 function readTurn(text) {
   const { value: input, problem: notJson } = parseJson(text);
   if (notJson) return { problem: notJson };
   if (!isObject(input)) return { problem: `must be a JSON object with ${INPUTS.join(', ')}` };
   const unknown = Object.keys(input).find((key) => !INPUTS.includes(key));
   if (unknown) return { problem: `${unknown} is not an input of registrar-veredito for ${ESPECTADOR} (${INPUTS.join(', ')})` };
-  const {
-    etapa, veredito, motivos = [], comentarios = [], semAssistir = false, custo,
-  } = input;
+  const { etapa, veredito, motivos = [] } = input;
   if (!Object.hasOwn(STAGES, etapa)) return { problem: `etapa must be one of: ${ETAPAS_DO_ESPECTADOR.join(', ')}` };
   if (!VEREDITOS_DO_ESPECTADOR.includes(veredito)) return { problem: `veredito of ${ESPECTADOR} must be one of: ${VEREDITOS_DO_ESPECTADOR.join(', ')}` };
-  if (typeof semAssistir !== 'boolean') return { problem: 'semAssistir must be true or false' };
-  if (!Array.isArray(comentarios) || !comentarios.every(isText)) return { problem: 'comentarios must be a list of text' };
   const reasonsIssue = reasonsProblem(veredito, motivos, etapa);
   if (reasonsIssue) return { problem: reasonsIssue };
-  const costIssue = costProblem(custo);
-  if (costIssue) return { problem: costIssue };
+  const shared = readViewerTurnFields(input);
+  if (shared.problem) return shared;
   return {
     etapa,
     veredito,
     motivos: motivos.map(({ motivo, ...place }) => ({ ...place, motivo: motivo.trim() })),
-    comentarios: comentarios.map((comment) => comment.trim()),
-    semAssistir,
-    custo: { tokens: custo.tokens, segundos: custo.segundos },
+    ...shared,
   };
 }
 
@@ -323,10 +325,7 @@ export function registrarDoEspectador(folder, projetoNome, videoNome, turnText) 
     recorded: false, reason, projeto: found.projeto, video: found.video, ...extra,
   });
   const unfit = unfitForVerdict(found, input.etapa);
-  if (unfit) {
-    const { reason, ...extra } = unfit;
-    return refuse(reason, extra);
-  }
+  if (unfit) return refusedWith(refuse, unfit);
   const { fingerprint: current, limit, reason } = SUBJECTS[input.etapa](folder, found);
   if (reason) return refuse(reason);
   const outside = outsideProblem(input.motivos, input.etapa, limit);

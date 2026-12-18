@@ -18,6 +18,7 @@ import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { outdatedSharedFiles } from './modelo.mjs';
 import { plano } from './plano.mjs';
 import { runTool, works } from './programa.mjs';
+import { refusedWith } from './turnos.mjs';
 import {
   isObject, parseSingleInput, readJson,
 } from './valores.mjs';
@@ -118,8 +119,7 @@ function writeRenderProps({ dir, projeto, video, document }, copies) {
 export function fullRenderJudgement(folder, { projeto, video, dir }) {
   const { refusal, ...judgement } = previaJudgement(folder, dir);
   if (!refusal) return judgement;
-  const { reason, ...extra } = refusal;
-  return { ...judgement, refusal: { reason, projeto, video, ...extra } };
+  return { ...judgement, refusal: refusedWith((reason, extra) => ({ reason, projeto, video, ...extra }), refusal) };
 }
 
 export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, requestText) {

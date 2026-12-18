@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import {
-  CODIGOS_DO_ESPECTADOR, ESPECTADOR, ETAPA_DA_OPINIAO, OPINION_PLACE, placedProblem, planoToJudge, secondProblemOf, secondsOutsideProblem, unfitForVerdict,
+  CODIGOS_DO_ESPECTADOR, ESPECTADOR, ETAPA_DA_OPINIAO, OPINION_PLACE, placedProblem, planoToJudge, readViewerTurnFields, secondProblemOf, secondsOutsideProblem, unfitForVerdict,
 } from './espectador.mjs';
 import { nfc, versions } from './estado.mjs';
 import {
@@ -10,7 +10,7 @@ import {
 } from './layout.mjs';
 import { lockOf } from './narracao-estagio.mjs';
 import { locateRender, rendersIn } from './pacote.mjs';
-import { addCostToInternalCounters, costProblem } from './turnos.mjs';
+import { addCostToInternalCounters, refusedWith } from './turnos.mjs';
 import {
   isObject, isText, nowOf, parseJson, readJson, wholeCount,
 } from './valores.mjs';
@@ -63,22 +63,16 @@ function readTurn(text) {
   if (!isObject(input)) return { problem: `must be a JSON object with ${INPUTS.join(', ')}` };
   const unknown = Object.keys(input).find((key) => ![...INPUTS, 'critico', 'etapa'].includes(key));
   if (unknown) return { problem: `${unknown} is not an input of the opinion on a render (${INPUTS.join(', ')})` };
-  const {
-    render, pontos, comentarios = [], semAssistir = false, custo,
-  } = input;
+  const { render, pontos } = input;
   if (!isText(render)) return { problem: 'render must be the path of the version\'s render inside the Vídeo folder, such as revisao/v01/render.mp4' };
   const pointsIssue = pointsShapeProblem(pontos);
   if (pointsIssue) return { problem: pointsIssue };
-  if (typeof semAssistir !== 'boolean') return { problem: 'semAssistir must be true or false' };
-  if (!Array.isArray(comentarios) || !comentarios.every(isText)) return { problem: 'comentarios must be a list of text' };
-  const costIssue = costProblem(custo);
-  if (costIssue) return { problem: costIssue };
+  const shared = readViewerTurnFields(input);
+  if (shared.problem) return shared;
   return {
     render: render.trim(),
     pontos: pontos.map(({ codigo, segundo, motivo }) => ({ codigo, segundo, motivo: motivo.trim() })).sort((first, second) => first.segundo - second.segundo),
-    comentarios: comentarios.map((comment) => comment.trim()),
-    semAssistir,
-    custo: { tokens: custo.tokens, segundos: custo.segundos },
+    ...shared,
   };
 }
 
@@ -179,10 +173,7 @@ export function registrarOpiniaoDoEspectador(folder, projetoNome, videoNome, tur
     recorded: false, reason, projeto: found.projeto, video: found.video, ...extra,
   });
   const unfit = unfitForVerdict(found, ETAPA_DA_OPINIAO);
-  if (unfit) {
-    const { reason, ...extra } = unfit;
-    return refuse(reason, extra);
-  }
+  if (unfit) return refusedWith(refuse, unfit);
   const located = locateVersionRender(found.dir, input.render);
   if (located.reason === 'not-a-version-render') return refuse('invalid-turn', { message: RENDER_OF_A_VERSION });
   if (located.reason) return refuse(located.reason, { render: located.file });
