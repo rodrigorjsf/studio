@@ -18,6 +18,13 @@ import {
 export const ESPECTADOR = 'critico-do-espectador';
 export const CODIGOS_DO_ESPECTADOR = ['trecho-parado', 'promessa-atrasada', 'repeticao', 'sem-valor'];
 
+export const secondProblemOf = (of, about) => (value) => (Number.isInteger(value) && value >= 0 ? null : `must be the second of the ${of} the ${about} is about, a whole number from 0`);
+
+export function secondsOutsideProblem(items, of, seconds) {
+  const found = items.find(({ segundo }) => segundo >= seconds);
+  return found ? `segundo ${found.segundo} is not in the ${of}, which lasts ${seconds} s` : null;
+}
+
 const STAGES = {
   plano: {
     record: PLANO_VEREDITOS,
@@ -33,11 +40,8 @@ const STAGES = {
     record: PREVIA_VEREDITOS,
     place: 'segundo',
     changed: 'primeiro-minuto',
-    placeProblem: (value) => (Number.isInteger(value) && value >= 0 ? null : 'must be the second of the preview the reason is about, a whole number from 0'),
-    outside: (motivos, seconds) => {
-      const found = motivos.find(({ segundo }) => segundo >= seconds);
-      return found ? `segundo ${found.segundo} is not in the preview, which lasts ${seconds} s` : null;
-    },
+    placeProblem: secondProblemOf('preview', 'reason'),
+    outside: (motivos, seconds) => secondsOutsideProblem(motivos, 'preview', seconds),
   },
 };
 export const ETAPA_DA_OPINIAO = 'render';

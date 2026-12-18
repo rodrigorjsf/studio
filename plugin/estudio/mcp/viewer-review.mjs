@@ -4,18 +4,15 @@ import { apostaOf } from '../scripts/lib/aposta.mjs';
 import {
   CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, placeProblem, planoToJudge, reasonsProblem, stageStatusRefusal,
 } from '../scripts/lib/espectador.mjs';
-import { nfc } from '../scripts/lib/estado.mjs';
 import { parseFrontmatter } from '../scripts/lib/frontmatter.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
 import {
   NARRACAO_REGISTRO, PALAVRAS, PLANO, VIDEO_DOC,
 } from '../scripts/lib/layout.mjs';
 import { measuresOf } from '../scripts/lib/medidas.mjs';
-import { lockOf } from '../scripts/lib/narracao-estagio.mjs';
 import {
-  currentOpinion, pointsOutsideProblem, pointsShapeProblem, versionOf,
+  RENDER_OF_A_VERSION, currentOpinion, judgedRender, locateVersionRender, pointsOutsideProblem, pointsShapeProblem,
 } from '../scripts/lib/opiniao-do-espectador.mjs';
-import { locateRender } from '../scripts/lib/pacote.mjs';
 import { estudioOfVideoFolder } from '../scripts/lib/pastas.mjs';
 import { currentPreview } from '../scripts/lib/previa.mjs';
 import { runTool, scaledTimeLimitMs } from '../scripts/lib/programa.mjs';
@@ -44,21 +41,33 @@ const WORK_FOLDER_PREFIX = 'estudio-espectador-';
 const AGY_TIME_LIMIT_MS = 600000;
 
 const STAGES = {
-  plano: { place: 'cena', list: 'motivos', watchesVideo: false, advises: false },
-  previa: { place: 'segundo', list: 'motivos', watchesVideo: true, advises: false },
-  render: { place: 'segundo', list: 'pontos', watchesVideo: true, advises: true },
+  plano: {
+    place: 'cena', findings: 'motivos', watchesVideo: false, advises: false, work: planoWork,
+  },
+  previa: {
+    place: 'segundo', findings: 'motivos', watchesVideo: true, advises: false, work: previewWork,
+  },
+  render: {
+    place: 'segundo',
+    findings: 'pontos',
+    watchesVideo: true,
+    advises: true,
+    takesRender: true,
+    work: renderWork,
+    timeLimitMs: (seconds) => scaledTimeLimitMs(AGY_WATCH_TIME_LIMIT, seconds),
+  },
 };
 
 const verdictSchemaOf = (etapa) => {
   const {
-    place, list, watchesVideo, advises,
+    place, findings, watchesVideo, advises,
   } = STAGES[etapa];
   return {
     type: 'object',
     properties: {
       ...(!advises && { veredito: { type: 'string', enum: VEREDITOS_DO_ESPECTADOR } }),
       resumo: { type: 'string' },
-      [list]: {
+      [findings]: {
         type: 'array',
         items: {
           type: 'object',
@@ -73,7 +82,7 @@ const verdictSchemaOf = (etapa) => {
       comentarios: { type: 'array', items: { type: 'string' } },
       ...(watchesVideo && { watched: { type: 'boolean' } }),
     },
-    required: [...(advises ? [] : ['veredito']), 'resumo', list, 'comentarios', ...(watchesVideo ? ['watched'] : [])],
+    required: [...(advises ? [] : ['veredito']), 'resumo', findings, 'comentarios', ...(watchesVideo ? ['watched'] : [])],
   };
 };
 
@@ -94,6 +103,7 @@ function shotOf(cena, index, palavras) {
 const PLANO_REFUSALS = {
   'no-plano': 'The Vídeo folder has no plano.json, so there is no Plano to judge.',
   'invalid-plano': 'The Plano of the Vídeo is damaged or lists no shots, so there is nothing to judge.',
+  'narracao-not-locked': 'The Narração of the Vídeo is not locked, so the length of the Vídeo is not known.',
 };
 
 const STATUS_REFUSALS = {
@@ -129,21 +139,21 @@ function requireCurrentPreview(folder) {
   return preview;
 }
 
-function judgedWork(folder, etapa, render) {
-  if (etapa === 'plano') {
-    const { plano, reason } = planoToJudge(folder);
-    if (reason) throw new Refusal(reason, PLANO_REFUSALS[reason]);
-    return { shots: plano.cenas, limit: plano.cenas.length, lasts: readJson(path.join(folder, NARRACAO_REGISTRO))?.duracaoSeg ?? plano.cenas.at(-1).fim };
-  }
-  if (etapa === 'render') {
-    const { plano, reason } = planoToJudge(folder);
-    if (reason) throw new Refusal(reason, PLANO_REFUSALS[reason]);
-    const lock = lockOf(folder);
-    if (!lock) throw new Refusal('narracao-not-locked', 'The Narração of the Vídeo is not locked, so the length of the Vídeo is not known.');
-    return {
-      shots: plano.cenas, limit: lock.duracaoSeg, lasts: lock.duracaoSeg, videoFile: render.file,
-    };
-  }
+function planoWork(folder) {
+  const { plano, reason } = planoToJudge(folder);
+  if (reason) throw new Refusal(reason, PLANO_REFUSALS[reason]);
+  return { shots: plano.cenas, limit: plano.cenas.length, lasts: readJson(path.join(folder, NARRACAO_REGISTRO))?.duracaoSeg ?? plano.cenas.at(-1).fim };
+}
+
+function renderWork(folder, render) {
+  const { plano, duracaoSeg, reason } = judgedRender(folder);
+  if (reason) throw new Refusal(reason, PLANO_REFUSALS[reason]);
+  return {
+    shots: plano.cenas, limit: duracaoSeg, lasts: duracaoSeg, videoFile: render.file,
+  };
+}
+
+function previewWork(folder) {
   const preview = requireCurrentPreview(folder);
   const { cenas } = readJson(path.join(folder, PLANO));
   return {
@@ -159,7 +169,7 @@ function inputsOf(folder, etapa, render) {
   requireAskable(record, folder, etapa);
   const {
     shots, limit, lasts, videoFile,
-  } = judgedWork(folder, etapa, render);
+  } = STAGES[etapa].work(folder, render);
   const palavras = readJson(path.join(folder, PALAVRAS));
   if (!Array.isArray(palavras)) throw new Refusal('no-transcricao', 'The Vídeo folder has no transcription of its Narração, so the words over each shot are unknown.');
   const aposta = apostaOf(record);
@@ -179,46 +189,44 @@ function inputsOf(folder, etapa, render) {
   };
 }
 
-const RENDER_OF_A_VERSION = 'The render must be the path of the MP4 of a version inside the Vídeo folder, such as revisao/v01/render.mp4.';
-
 function renderOf(folder, render) {
-  if (typeof render !== 'string' || path.extname(render).toLowerCase() !== '.mp4') throw refuseInput(RENDER_OF_A_VERSION);
-  const located = locateRender(folder, render);
+  if (typeof render !== 'string') throw refuseInput(RENDER_OF_A_VERSION);
+  const located = locateVersionRender(folder, render);
   if (located.reason === 'no-render') throw new Refusal('no-render', 'There is no render at that path in the Vídeo folder.');
-  if (located.reason || !versionOf(nfc(located.relative))) throw refuseInput(RENDER_OF_A_VERSION);
-  return { file: located.file, relative: nfc(located.relative) };
+  if (located.reason) throw refuseInput(RENDER_OF_A_VERSION);
+  return located;
 }
 
 function requestOf(args) {
   const { folder, etapa } = args;
   requireVideoFolder(folder);
   if (!VIEWER_STAGES.includes(etapa)) throw refuseInput(`etapa must be one of: ${VIEWER_STAGES.join(', ')}.`);
-  return { folder, etapa, render: etapa === 'render' ? renderOf(folder, args.render) : null };
+  return { folder, etapa, render: STAGES[etapa].takesRender ? renderOf(folder, args.render) : null };
 }
 
 function agyTimeLimitMs(environment, { etapa, limit }) {
   const configured = Number(environment.ESTUDIO_AGY_TIMEOUT_MS);
   if (configured > 0) return configured;
-  return etapa === 'render' ? scaledTimeLimitMs(AGY_WATCH_TIME_LIMIT, limit) : AGY_TIME_LIMIT_MS;
+  return STAGES[etapa].timeLimitMs?.(limit) ?? AGY_TIME_LIMIT_MS;
 }
 
-function listProblem(output, { etapa, limit }) {
-  const { advises, list } = STAGES[etapa];
-  if (advises) return pointsShapeProblem(output[list]) ?? pointsOutsideProblem(output[list], limit);
-  return reasonsProblem(output.veredito, output[list], etapa) ?? placeProblem(output[list], etapa, limit);
+function findingsProblem(output, { etapa, limit }) {
+  const { advises, findings } = STAGES[etapa];
+  if (advises) return pointsShapeProblem(output[findings]) ?? pointsOutsideProblem(output[findings], limit);
+  return reasonsProblem(output.veredito, output[findings], etapa) ?? placeProblem(output[findings], etapa, limit);
 }
 
 function verdictOf(output, { etapa, limit }) {
-  const { advises, list } = STAGES[etapa];
+  const { advises, findings } = STAGES[etapa];
   if (!isObject(output) || !isText(output.resumo)) return null;
   if (!advises && !VEREDITOS_DO_ESPECTADOR.includes(output.veredito)) return null;
   const { comentarios } = output;
   if (!Array.isArray(comentarios) || !comentarios.every(isText)) return null;
-  if (listProblem(output, { etapa, limit }) !== null) return null;
+  if (findingsProblem(output, { etapa, limit }) !== null) return null;
   return {
     ...(!advises && { veredito: output.veredito }),
     resumo: output.resumo.trim(),
-    [list]: output[list],
+    [findings]: output[findings],
     comentarios: comentarios.map((comment) => comment.trim()),
   };
 }
@@ -319,8 +327,8 @@ const alreadyJudged = (etapa, render, opinion) => ({
 export async function judgeAsViewer(args, environment) {
   const { folder, etapa, render } = requestOf(args);
   const { inputs, limit, videoFile } = inputsOf(folder, etapa, render);
-  const kept = render && currentOpinion(folder, render.relative);
-  if (kept && !kept.semAssistir) return alreadyJudged(etapa, render, kept);
+  const recordedOpinion = render && currentOpinion(folder, render.relative);
+  if (recordedOpinion && !recordedOpinion.semAssistir) return alreadyJudged(etapa, render, recordedOpinion);
   const prompt = promptWithInputs(PERSONA_FILE, inputs);
   const workFolder = prepareWorkFolder(inputs, { prefix: WORK_FOLDER_PREFIX });
   const fallback = (why) => claudeJudges(why, workFolder, {
