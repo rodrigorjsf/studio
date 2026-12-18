@@ -18,8 +18,9 @@ import { outdatedSharedFiles } from './modelo.mjs';
 import { plano } from './plano.mjs';
 import { runTool, works } from './programa.mjs';
 import {
-  isLine, isObject, parseSingleInput, readJson,
+  isObject, parseSingleInput, readJson,
 } from './valores.mjs';
+import { isShort } from './video.mjs';
 
 export const COMPOSITION = 'NarradoLongo';
 export const SHORT_COMPOSITION = 'NarradoCurto';
@@ -36,7 +37,7 @@ const FRAME_SIZES = {
 
 const partName = (number, digits) => `parte-${String(number).padStart(digits, '0')}.mp4`;
 const framesOf = (seconds) => Math.round(seconds * NARRADO_FPS);
-export const compositionOf = (record) => (isLine(record.videoLongo) ? SHORT_COMPOSITION : COMPOSITION);
+export const compositionOf = (record) => (isShort(record) ? SHORT_COMPOSITION : COMPOSITION);
 
 function buildContext(folder, projetoNome, videoNome) {
   const stage = narradoBuildStage(folder, projetoNome, videoNome);

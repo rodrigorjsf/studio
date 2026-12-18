@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf } from '../scripts/lib/aposta.mjs';
-import { CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, reasonsProblem } from '../scripts/lib/espectador.mjs';
+import {
+  CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, planoToJudge, reasonsProblem, sceneProblem,
+} from '../scripts/lib/espectador.mjs';
 import { parseFrontmatter } from '../scripts/lib/frontmatter.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
-import {
-  NARRACAO_REGISTRO, PALAVRAS, PLANO, VIDEO_DOC,
-} from '../scripts/lib/layout.mjs';
+import { NARRACAO_REGISTRO, PALAVRAS, VIDEO_DOC } from '../scripts/lib/layout.mjs';
 import { isObject, isText, readJson } from '../scripts/lib/valores.mjs';
+import { isShort, statusOf } from '../scripts/lib/video.mjs';
 import {
   AGY_LABEL, AGY_MODEL, NO_TOOLS, agyCost, agyReadiness, prepareWorkFolder, promptWithInputs, refusedToolsNote, runAgyTask,
 } from './antigravity.mjs';
@@ -56,6 +57,18 @@ function shotOf(cena, index, palavras) {
   };
 }
 
+const PLANO_REFUSALS = {
+  'no-plano': 'The Vídeo folder has no plano.json, so there is no Plano to judge.',
+  'invalid-plano': 'The Plano of the Vídeo is damaged or lists no shots, so there is nothing to judge.',
+};
+
+function requireAskable(record, folder) {
+  if (!fs.existsSync(path.join(folder, NARRACAO_REGISTRO))) throw new Refusal('not-narrado', 'The Vídeo folder holds no locked Narração, so it is not a Narrado Vídeo and has no Plano of a shot list to judge.');
+  if (isShort(record)) throw new Refusal('short-video', 'A Short\'s Plano is not judged by the Crítico do espectador.');
+  const status = statusOf(record);
+  if (status !== 'Planejamento') throw new Refusal('not-planejamento', `The Vídeo is in ${status}: only a Vídeo in Planejamento is asked for a verdict on its Plano.`, { status });
+}
+
 function recordOf(folder) {
   try {
     return parseFrontmatter(fs.readFileSync(path.join(folder, VIDEO_DOC), 'utf8'));
@@ -65,12 +78,12 @@ function recordOf(folder) {
 }
 
 function inputsOf(folder, etapa) {
-  const plano = readJson(path.join(folder, PLANO));
-  if (plano === undefined) throw new Refusal('no-plano', 'The Vídeo folder has no readable plano.json, so there is no Plano to judge.');
-  if (!isObject(plano) || !Array.isArray(plano.cenas) || plano.cenas.length === 0) throw new Refusal('invalid-plano', 'The Plano of the Vídeo lists no shots, so there is nothing to judge.');
+  const record = recordOf(folder);
+  requireAskable(record, folder);
+  const { plano, reason } = planoToJudge(folder);
+  if (reason) throw new Refusal(reason, PLANO_REFUSALS[reason]);
   const palavras = readJson(path.join(folder, PALAVRAS));
   if (!Array.isArray(palavras)) throw new Refusal('no-transcricao', 'The Vídeo folder has no transcription of its Narração, so the words over each shot are unknown.');
-  const record = recordOf(folder);
   const aposta = apostaOf(record);
   const registro = readJson(path.join(folder, NARRACAO_REGISTRO));
   return {
@@ -100,7 +113,7 @@ function verdictOf(output, sceneCount) {
   if (!isObject(output) || !VEREDITOS_DO_ESPECTADOR.includes(output.veredito) || !isText(output.resumo)) return null;
   const { motivos, comentarios } = output;
   if (!Array.isArray(comentarios) || !comentarios.every(isText)) return null;
-  if (reasonsProblem(output.veredito, motivos) !== null || motivos.some(({ cena }) => cena > sceneCount)) return null;
+  if (reasonsProblem(output.veredito, motivos) !== null || sceneProblem(motivos, sceneCount) !== null) return null;
   return {
     veredito: output.veredito, resumo: output.resumo.trim(), motivos, comentarios: comentarios.map((comment) => comment.trim()),
   };

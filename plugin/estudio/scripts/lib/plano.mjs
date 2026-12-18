@@ -39,7 +39,9 @@ import { kitOfVideo } from './kit.mjs';
 import { PALAVRAS, PLANO, PRINTS, VIDEO_DOC, ZONA_DO_ROSTO } from './layout.mjs';
 import { narradoProblems, narradoShotReference } from './plano-narrado.mjs';
 import { notionLevels } from './notion.mjs';
-import { findVideo, kitGaps, registrarVideo } from './video.mjs';
+import {
+  findVideo, isShort, kitGaps, registrarVideo,
+} from './video.mjs';
 import { isObject, readJson } from './valores.mjs';
 
 // The scene repertoire of the editorial direction, by the names the Plano uses.
@@ -227,7 +229,7 @@ export function checkedPlano({
   const cenas = Array.isArray(data.cenas) ? data.cenas : [];
   const whole = planoProblems(data, nivel);
   const shots = narrado ? narradoProblems(cenas, {
-    palavras, duracao, template: kit.canal?.template, curto: typeof record.videoLongo === 'string' && record.videoLongo.trim() !== '',
+    palavras, duracao, template: kit.canal?.template, curto: isShort(record),
   }) : null;
   const planoProblemList = [
     ...whole.problems,

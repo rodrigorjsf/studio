@@ -5,11 +5,11 @@ import path from 'node:path';
 import { cleanup, run } from './support/narrado.mjs';
 import { PROJETO, VIDEO } from './support/construcao.mjs';
 import {
-  CODIGOS_DO_ESPECTADOR, CUSTO_DO_ESPECTADOR, ESPECTADOR, aprovarPlanoDe, changePlano, documentoDoVideo, espectadorAprova, espectadorReprova,
+  CODIGOS_DO_ESPECTADOR, CUSTO_DO_ESPECTADOR, ESPECTADOR, aprovarPlanoDe, changePlano, espectadorAprova, espectadorReprova,
   markAsShort, motivo, planoOf, registrarDoEspectador, registroDoPlano, statusDoPlano, turnoDoEspectador, turnosDoPlano, videoComPlano, withShots,
 } from './support/espectador.mjs';
 import {
-  CRITICO_DE_ROTEIRO, DOSSIE, MOTIVOS_DO_FATO, ROTEIRO, SEM_GANCHO, VERIFICADOR, comAutonomiaDe, critico, dossieFile, folderOf, verificador,
+  CRITICO_DE_ROTEIRO, DOSSIE, MOTIVOS_DO_FATO, ROTEIRO, SEM_GANCHO, VERIFICADOR, comAutonomiaDe, critico, documento, dossieFile, folderOf, verificador,
 } from './support/roteiro.mjs';
 import { CRITICO_DO_ESPECTADOR_MAX_REJEICOES } from '../plugin/estudio/scripts/lib/limites.mjs';
 
@@ -19,7 +19,7 @@ const SHORT_SHOTS = 15;
 
 const nothingRecorded = (fixture, antes) => {
   assert.equal(fs.existsSync(registroDoPlano(fixture)), false, 'no verdict was written');
-  assert.equal(documentoDoVideo(fixture), antes, 'the Vídeo document is as it was');
+  assert.equal(documento(fixture.dir), antes, 'the Vídeo document is as it was');
 };
 
 test('an approval is recorded with its cost, counted in the Vídeo, and answers to approve', () => {
@@ -51,7 +51,7 @@ test('an approval is recorded with its cost, counted in the Vídeo, and answers 
 
 test('a verdict with a code outside the closed list is refused and nothing is recorded', () => {
   const fixture = videoComPlano();
-  const antes = documentoDoVideo(fixture);
+  const antes = documento(fixture.dir);
   const withCode = ['tedioso', 'sem-gancho', 'Trecho-Parado', ''].map((codigo) => motivo(codigo));
   const withoutCode = { cena: 3, motivo: 'a cena fica parada' };
   for (const reason of [...withCode, withoutCode]) {
@@ -66,7 +66,7 @@ test('a verdict with a code outside the closed list is refused and nothing is re
 
 test('a rejection with no scene is refused, and so is one about a scene the Plano does not have', () => {
   const fixture = videoComPlano();
-  const antes = documentoDoVideo(fixture);
+  const antes = documento(fixture.dir);
   const cenas = planoOf(fixture).cenas.length;
   for (const cena of [undefined, null, 0, -1, 2.5, '3', cenas + 1]) {
     const out = espectadorReprova(fixture.dir, [{ codigo: 'trecho-parado', cena, motivo: 'parado' }]);
@@ -79,7 +79,7 @@ test('a rejection with no scene is refused, and so is one about a scene the Plan
 
 test('a rejection needs its reasons, each with its text, and an approval carries none', () => {
   const fixture = videoComPlano();
-  const antes = documentoDoVideo(fixture);
+  const antes = documento(fixture.dir);
   const refusals = [
     turnoDoEspectador('reprovado', []),
     turnoDoEspectador('reprovado', [{ codigo: 'sem-valor', cena: 2 }]),
@@ -99,7 +99,7 @@ test('a rejection needs its reasons, each with its text, and an approval carries
 
 test('the turn names the stage, and takes no input of another name', () => {
   const fixture = videoComPlano();
-  const antes = documentoDoVideo(fixture);
+  const antes = documento(fixture.dir);
   const base = { critico: ESPECTADOR, veredito: 'aprovado', motivos: [], custo: CUSTO_DO_ESPECTADOR };
   for (const input of [base, { ...base, etapa: 'previa' }, { ...base, etapa: 'plano', opiniao: 'x' }, { ...base, etapa: 'plano', custo: { tokens: -1, segundos: 3 } }]) {
     const out = registrarDoEspectador(fixture.dir, JSON.stringify(input));
@@ -244,6 +244,30 @@ test('advice on the Plano as it stands lets it go on after the Plano changed sin
   assert.equal(aprovarPlanoDe(fixture).approved, true);
 });
 
+test('a shot list changed after a verdict that watched needs a new judgment, though advice on the older shot list followed it', () => {
+  const watchers = [(dir) => espectadorAprova(dir), (dir) => espectadorReprova(dir)];
+  for (const watched of watchers) {
+    const fixture = videoComPlano();
+    watched(fixture.dir);
+    espectadorAprova(fixture.dir, { semAssistir: true });
+    changePlano(fixture, (plano) => { plano.cenas[3].visual = 'um mapa antigo'; });
+    assert.equal(aprovarPlanoDe(fixture).reason, 'verdict-outdated');
+    assert.equal(statusDoPlano(fixture), 'Planejamento');
+  }
+});
+
+test('advice alone on an older shot list lets a Vídeo from before the Aposta go on, and does not let one with an Aposta', () => {
+  const before = videoComPlano();
+  espectadorReprova(before.dir, [motivo()], { semAssistir: true });
+  changePlano(before, (plano) => { plano.cenas[3].visual = 'um mapa antigo'; });
+  assert.equal(aprovarPlanoDe(before).approved, true);
+
+  const withAposta = videoComPlano({ comAposta: true });
+  espectadorAprova(withAposta.dir, { semAssistir: true });
+  changePlano(withAposta, (plano) => { plano.cenas[3].visual = 'um mapa antigo'; });
+  assert.equal(aprovarPlanoDe(withAposta).reason, 'verdict-outdated');
+});
+
 test('its count never moves another Crítico\'s, and theirs never move its own', () => {
   const fixture = videoComPlano();
   fs.writeFileSync(path.join(folderOf(fixture.dir), 'roteiro.md'), ROTEIRO);
@@ -266,7 +290,7 @@ test('its count never moves another Crítico\'s, and theirs never move its own',
 
 test('a Vídeo already past the Plano is not asked for a verdict', () => {
   const fixture = videoComPlano({ status: 'Construção' });
-  const antes = documentoDoVideo(fixture);
+  const antes = documento(fixture.dir);
   const out = espectadorAprova(fixture.dir);
   assert.deepEqual(out, { recorded: false, reason: 'not-planejamento', projeto: PROJETO, video: VIDEO, status: 'Construção' });
   nothingRecorded(fixture, antes);
@@ -289,7 +313,7 @@ test('the turn\'s cost is added to the Vídeo\'s counters, and every verdict cou
   espectadorReprova(fixture.dir, [motivo()], { custo: { tokens: 1200, segundos: 30 } });
   const advice = espectadorAprova(fixture.dir, { semAssistir: true, custo: { tokens: 800, segundos: 12 } });
   assert.deepEqual([advice.turnosInternos, advice.tokensInternos, advice.segundosInternos], [2, 2000, 42]);
-  assert.match(documentoDoVideo(fixture), /turnosInternos: 2/);
+  assert.match(documento(fixture.dir), /turnosInternos: 2/);
 });
 
 test('a damaged record is refused, by the command and by the approval, and never rewritten or erased', () => {

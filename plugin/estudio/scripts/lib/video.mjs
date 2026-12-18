@@ -15,7 +15,7 @@ import {
 } from './layout.mjs';
 import { HISTORY_RECORD } from './registro.mjs';
 import { recordVersion } from './versao-do-plugin.mjs';
-import { isObject, parseJson } from './valores.mjs';
+import { isLine, isObject, parseJson } from './valores.mjs';
 
 // The Vídeo briefing asks only what a Kit de marca never answers — these five, every time —
 // plus the Kit's own gaps (see kitGaps). Formato, style, captions, music and the rest come
@@ -155,6 +155,8 @@ export function findProjetoVideos(folder, projetoNome) {
   if (!projeto) return { refusal: { reason: 'unknown-projeto' } };
   return { projeto, videosDir: path.join(folder, PROJETOS, findProjeto(folder, projetoNome), VIDEOS) };
 }
+
+export const isShort = (record) => isLine(record?.videoLongo);
 
 export const statusOf = (record) => (typeof record.status === 'string' ? nfc(record.status) : null);
 

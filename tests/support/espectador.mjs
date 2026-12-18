@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PLANO_VEREDITOS } from '../../plugin/estudio/scripts/lib/layout.mjs';
 import {
-  CHANNEL_LOOK, PROJETO, VIDEO, pastaDoVideo, planoNarrado, videoPlanejando, writePlano, writeQuadros,
+  CHANNEL_LOOK, PROJETO, VIDEO, planoNarrado, videoPlanejando, writePlano, writeQuadros,
 } from './construcao.mjs';
 import { run } from './narrado.mjs';
+import { documento } from './roteiro.mjs';
 import { ESCOLHA, json } from './tema.mjs';
 
 export const ESPECTADOR = 'critico-do-espectador';
@@ -62,8 +63,4 @@ export const aprovarPlanoDe = (fixture, etapa = 'plano-e-quadros') => run('aprov
 
 export const statusDoPlano = (fixture) => run('estado', fixture.dir).out.projetos.find((projeto) => projeto.id === PROJETO).videos.find((video) => video.id === VIDEO).status;
 
-const documentoFile = (fixture) => path.join(pastaDoVideo(fixture.dir), 'video.md');
-
-export const documentoDoVideo = (fixture) => fs.readFileSync(documentoFile(fixture), 'utf8');
-
-export const markAsShort = (fixture) => fs.writeFileSync(documentoFile(fixture), documentoDoVideo(fixture).replace(/^status: /m, 'videoLongo: Outro Vídeo\nstatus: '));
+export const markAsShort = (fixture) => fs.writeFileSync(path.join(fixture.video, 'video.md'), documento(fixture.dir).replace(/^status: /m, 'videoLongo: Outro Vídeo\nstatus: '));

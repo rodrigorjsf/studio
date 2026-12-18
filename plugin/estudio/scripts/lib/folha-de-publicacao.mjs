@@ -14,7 +14,7 @@ import { beatsOf } from './roteiro.mjs';
 import {
   characterCount, isLine, isObject, isText, normalizedLine, readJson,
 } from './valores.mjs';
-import { findVideo, readVideoRecord } from './video.mjs';
+import { findVideo, isShort, readVideoRecord } from './video.mjs';
 
 const REQUEST_FIELDS = ['titulos', 'resumo', 'tags', 'categoria'];
 // The categories YouTube Studio lets a creator pick, by their pt-BR names.
@@ -207,7 +207,7 @@ function sheetInputs(folder, projetoNome, videoNome) {
   if (tipo !== 'narrado') return refuse('not-narrado');
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return { refusal };
-  if (isLine(record.videoLongo)) return refuse('not-long-video', { videoLongo: record.videoLongo });
+  if (isShort(record)) return refuse('not-long-video', { videoLongo: record.videoLongo });
   const lock = lockOf(dir);
   if (!lock) return refuse('narracao-not-locked');
   if (!isFile(videoPath(dir, ROTEIRO))) return refuse('no-roteiro');
