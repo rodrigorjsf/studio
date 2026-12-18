@@ -162,6 +162,14 @@ _Avoid_: pesquisa no vidIQ, nota do título, nota da miniatura
 The packaging a suggested topic goes out with, chosen by the Criadora together with the topic at the topic Gate: its promise in one sentence, two or three different titles of at most 100 characters, the thumbnail's phrase (two to four words, never equal to a title) and the thumbnail's scene in words. The topic command requires every part and keeps them on the Vídeo, and the channel's history returns them; a Vídeo from before it has none and is never asked for one. It is a bet, never a forecast: it promises no views. Under Autonomia alta the Diretor chooses it only when her Perfil's `aposta` option says `do estúdio`. Its promise is provisional until the script is approved: the Crítico de roteiro judges the script against it, and when the research shows the sources do not pay it the Vídeo goes back for a new Aposta before the script is written, chosen by her when the Aposta is hers and by the Diretor, as one of his decisions, otherwise; the replaced one stays in the record with the reason, and approving the script confirms the promise.
 _Avoid_: pacote, embalagem (alone), previsão, score, pitch
 
+**Estilo de miniatura**:
+The part of a Narrado Projeto's Kit (`canal.miniatura`) that says how the studio draws the phrase on a thumbnail: the font, the colors (the light of the first line, the dark of its outline and of the second line, the accent of the box and of the frame), the box, the frame, the tilt, the dark area the art leaves for the text and the Layouts she approved. It enters the Kit only through `editar-kit`, and the Kit check refuses a style that breaks its rules. With no style the thumbnails are made with no text, as before, and the Guardião da marca rejects any lettering on them; with a style it judges the lettering against it and rejects only what is off it.
+_Avoid_: tema da miniatura, template da miniatura (that is the Remotion template)
+
+**Layout de miniatura**:
+A way of arranging the art and the phrase of a thumbnail that the studio draws and the Criadora approved for her Kit, named in the style's `layouts`. The first is `colagem`, the collage: two or three cut-out elements with a glow over a dark lower left, the phrase in two lines tilted over it, the first in the light color with a dark outline and the second inside a box in the accent color, and a frame in the accent color. The `miniatura` command takes a layout and a phrase besides the image, and refuses a layout the Kit does not have.
+_Avoid_: modelo de miniatura, template
+
 **Lembrete de números**:
 The one line, once per session, that a published Narrado Vídeo is due for its views at 7 or 28 days (from 28 days on only the 28-day mark), with a long Vídeo and its Shorts asked for together. She pastes the numbers, leaves it for later or dismisses the mark; dismissing one mark never dismisses the other. It never counts as a Vídeo waiting for her and never changes the next step.
 _Avoid_: alerta, notificação, tarefa
@@ -261,7 +269,7 @@ The suggested words the Criadora pastes into each app when she posts a Vídeo �
 _Avoid_: legenda (that is the burned-in caption), caption, descrição (alone), copy
 
 **Folha de publicação**:
-The sheet delivered with a long Narrado Vídeo's Entrega that the Criadora applies in YouTube Studio by copy and paste: three title variants, the description (summary, the Dossiê's sources, the credits block of the Registro de licenças and chapters from the script's beats), the three text-free thumbnails and the reminder to set the "AI use" field. The studio never uploads it.
+The sheet delivered with a long Narrado Vídeo's Entrega that the Criadora applies in YouTube Studio by copy and paste: three title variants, the description (summary, the Dossiê's sources, the credits block of the Registro de licenças and chapters from the script's beats), the three thumbnails (drawn with the phrase of the Kit's thumbnail style when the Kit has one, and with no text when it has none) and the reminder to set the "AI use" field. The studio never uploads it.
 _Avoid_: packaging sheet (in the Criadora's words), ficha, metadata
 
 **Rascunho de issue**:

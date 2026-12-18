@@ -33,11 +33,11 @@ Related: [approval-gate](../concepts/approval-gate.md), [qc-technical-vs-editori
 | Motion designer | subagent | Opus 5.5 · medium |
 | Assistente de edição | subagent | Sonnet 5.5 · high |
 | Editor de pré-corte | subagent | Sonnet 5.5 · high |
-| Artista generativo | subagent | Sonnet 5.5 · high |
+| Artista generativo | subagent (thumbnail art leaves the Kit style's dark area free; the studio draws the phrase, ticket #231) | Sonnet 5.5 · high |
 | Finalizador | subagent | Sonnet 5.5 · high |
 | QC técnico (Crítico) | subagent (`plugin/estudio/agents/qc-tecnico.md`, built in ticket #12: runs `qc`, tools Bash/Read) | Sonnet 5.5 · high |
 | Revisor de plataforma (Crítico) | subagent (`plugin/estudio/agents/revisor-de-plataforma.md`, built in ticket #13: Área livre, hook, caption readability; Texto do post mode added in ticket #45; tools Bash/Read) | Sonnet 5.5 · high |
-| Guardião da marca (Crítico) | subagent (`plugin/estudio/agents/guardiao-da-marca.md`, built in ticket #13: frames against the Kit; tools Bash/Read) | Sonnet 5.5 · xhigh |
+| Guardião da marca (Crítico) | subagent (`plugin/estudio/agents/guardiao-da-marca.md`, built in ticket #13: frames against the Kit; its thumbnails mode judges lettering against the Kit's `canal.miniatura` style and rejects all lettering only when the Kit has none, ticket #231; tools Bash/Read) | Sonnet 5.5 · xhigh |
 
 Who calls whom, what each persona hands back, what it does on approval and on rejection, the top-down call-chain diagram and the table of every Gate are documented once, in pt-BR, in the [README section "Quem trabalha em cada etapa"](../../README.md#quem-trabalha-em-cada-etapa) (ticket #36). This page keeps only the cast and its models; it does not repeat those tables.
 
