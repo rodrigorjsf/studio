@@ -29,7 +29,7 @@ function refusalOf(failure) {
 }
 
 export async function drawThumbnailText({
-  folder, projeto, video, art, layout, lines, output,
+  folder, projeto, video, art, layout, lines, detail, output,
 }) {
   const batch = {
     estudio: folder,
@@ -39,7 +39,7 @@ export async function drawThumbnailText({
       composicao: THUMBNAIL_COMPOSITION,
       quadro: 0,
       props: {
-        projeto, video, formato: null, arte: art, layout, linhas: lines,
+        projeto, video, formato: null, arte: art, layout, linhas: lines, ...(detail && { detalhe: detail }),
       },
     }],
   };

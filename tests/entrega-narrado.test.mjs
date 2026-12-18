@@ -8,6 +8,7 @@ import {
   MINIATURAS, PROJETO, VIDEO, folha, videoParaEmbalar, writeDossie,
 } from './support/folha.mjs';
 import { loggingFfmpeg } from './support/ffmpeg-log.mjs';
+import { giveKitStyle, recordThumbnails } from './support/miniatura.mjs';
 import {
   ffmpeg, loudnessOf, needsFfmpeg, tools,
 } from './support/tools.mjs';
@@ -210,4 +211,58 @@ test('an archived Short and the Short of another long Vídeo do not hold the Ent
 
   assert.equal(out.delivered, true, JSON.stringify(out));
   assert.deepEqual(out.curtos, []);
+});
+
+const COLLAGE_AND_TWO = ['colagem', 'objeto-gigante', 'mapa'];
+
+test('the Entrega of a Vídeo whose Kit has the collage and two other layouts is refused when the collage is missing, and the refusal says so', needsFfmpeg, () => {
+  const { dir, video } = aprovadoComRender();
+  giveKitStyle(dir, COLLAGE_AND_TWO);
+  recordThumbnails(video, { 1: 'colagem', 2: 'mapa', 3: 'objeto-gigante' });
+  assert.equal(folha(dir).out.generated, true);
+  recordThumbnails(video, { 1: 'objeto-gigante', 2: 'mapa' });
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, false);
+  assert.equal(out.reason, 'collage-missing');
+  assert.match(out.message, /colagem/);
+  assert.equal(run('estado', dir).out.projetos[0].videos.find((candidate) => candidate.id === VIDEO).status, 'Aprovado');
+});
+
+test('with the collage among three different layouts the Entrega goes through, and the answer names the layout of each thumbnail', needsFfmpeg, () => {
+  const { dir, video } = aprovadoComRender();
+  giveKitStyle(dir, COLLAGE_AND_TWO);
+  recordThumbnails(video, { 1: 'mapa', 2: 'colagem', 3: 'objeto-gigante' });
+  assert.equal(folha(dir).out.generated, true);
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.deepEqual(out.miniaturas, MINIATURAS);
+  assert.deepEqual(out.layouts.map(({ layout }) => layout), ['mapa', 'colagem', 'objeto-gigante']);
+  assert.equal('layoutsFaltando' in out, false);
+});
+
+test('a Kit with fewer than three approved layouts still delivers, with a thumbnail for each of them, and the answer says which layouts are missing', needsFfmpeg, () => {
+  const { dir, video } = aprovadoComRender();
+  giveKitStyle(dir, ['colagem', 'mapa']);
+  recordThumbnails(video, { 1: 'colagem', 2: 'mapa' });
+  assert.equal(folha(dir).out.generated, true);
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.deepEqual(out.miniaturas, MINIATURAS.slice(0, 2));
+  assert.deepEqual(out.layoutsFaltando, ['objeto-gigante', 'antes-e-depois', 'documento']);
+});
+
+test('a thumbnail redrawn with another layout after the sheet was made makes the sheet stale', needsFfmpeg, () => {
+  const { dir, video } = aprovadoComRender();
+  giveKitStyle(dir, COLLAGE_AND_TWO);
+  recordThumbnails(video, { 1: 'mapa', 2: 'colagem', 3: 'objeto-gigante' });
+  folha(dir);
+  recordThumbnails(video, { 1: 'objeto-gigante', 2: 'colagem', 3: 'mapa' });
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, false);
+  assert.equal(out.reason, 'stale-folha');
+  assert.equal(out.motivo, 'changed');
 });

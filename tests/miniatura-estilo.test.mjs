@@ -31,6 +31,15 @@ test('a Kit takes a thumbnail style in its channel block, and estado finds the K
   assert.deepEqual(run('estado', dir).out.errors, []);
 });
 
+test('a Kit written with the four other layouts besides the collage is read by estado with no error', () => {
+  const dir = kitWithFont();
+  const kit = readKit(dir, PROJETO);
+  kit.canal.miniatura = withEstilo((s) => { s.layouts = ['colagem', 'objeto-gigante', 'antes-e-depois', 'documento', 'mapa']; });
+  writeKit(dir, PROJETO, kit);
+
+  assert.deepEqual(run('estado', dir).out.errors, []);
+});
+
 test('a Kit with no thumbnail style stays valid and holds no style field', () => {
   const dir = canalAprovado(PROJETO);
   assert.deepEqual(run('estado', dir).out.errors, []);
@@ -53,7 +62,7 @@ for (const [name, estilo, problem] of [
   ['a dark area that leaves the frame', withEstilo((s) => { s.areaEscura.x = 0.4; }), 'canal.miniatura.areaEscura must stay inside the frame: x plus largura, and y plus altura, are at most 1'],
   ['a dark area with no height', withEstilo((s) => { s.areaEscura.altura = 0; }), 'canal.miniatura.areaEscura.altura must be a fraction of the frame above 0'],
   ['no layouts', withEstilo((s) => { s.layouts = []; }), 'canal.miniatura.layouts must list at least one'],
-  ['a layout the studio does not draw', withEstilo((s) => { s.layouts = ['colagem', 'zigzag']; }), 'canal.miniatura.layouts[1] must be one of: colagem'],
+  ['a layout the studio does not draw', withEstilo((s) => { s.layouts = ['colagem', 'zigzag']; }), 'canal.miniatura.layouts[1] must be one of: colagem, objeto-gigante, antes-e-depois, documento, mapa'],
   ['a layout listed twice', withEstilo((s) => { s.layouts = ['colagem', 'colagem']; }), 'canal.miniatura.layouts must not repeat a value'],
 ]) {
   test(`an invalid thumbnail style is refused when the Kit is edited, and nothing changes: ${name}`, () => {

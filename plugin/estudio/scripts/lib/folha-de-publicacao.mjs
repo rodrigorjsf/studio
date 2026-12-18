@@ -7,8 +7,10 @@ import {
   AUDIO_MIXADO_REGISTRO, DOSSIE, ENTREGA, FOLHA_DE_PUBLICACAO, FOLHA_DE_PUBLICACAO_PEDIDO, MINIATURA_MAXIMO_BYTES,
   MINIATURAS_POR_VIDEO, PALAVRAS, PLANO, ROTEIRO, miniaturaDoEntrega,
 } from './layout.mjs';
+import { kitOfVideo, thumbnailStyleOf } from './kit.mjs';
 import { blocoDosCreditos, creditosDoVideo, openProjeto } from './licencas.mjs';
 import { TITULO_MAX_CARACTERES } from './limites.mjs';
+import { layoutPlanOf } from './miniaturas-do-video.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { beatsOf } from './roteiro.mjs';
 import {
@@ -121,17 +123,22 @@ function chaptersOf(dir, duration) {
 }
 
 function thumbnailsOf(dir) {
-  const numbers = Array.from({ length: MINIATURAS_POR_VIDEO }, (_, index) => index + 1);
-  const files = numbers.map((number) => ({ number, arquivo: `${ENTREGA}/${miniaturaDoEntrega(number)}` }));
+  const style = thumbnailStyleOf(kitOfVideo(dir));
+  const plan = style ? layoutPlanOf(dir, style) : { numbers: Array.from({ length: MINIATURAS_POR_VIDEO }, (_, index) => index + 1) };
+  if (plan.refusal) return plan.refusal;
+  const files = plan.numbers.map((number) => ({ number, arquivo: `${ENTREGA}/${miniaturaDoEntrega(number)}` }));
   const missing = files.filter(({ arquivo }) => !isFile(videoPath(dir, arquivo))).map(({ number }) => number);
   if (missing.length > 0) return { reason: 'thumbnails-missing', extra: { faltam: missing } };
   const sized = files.map(({ arquivo }) => ({ arquivo, bytes: fs.statSync(videoPath(dir, arquivo)).size }));
   const tooLarge = sized.filter(({ bytes }) => bytes > MINIATURA_MAXIMO_BYTES);
-  return tooLarge.length > 0 ? { reason: 'thumbnail-too-large', extra: { miniaturas: tooLarge } } : { miniaturas: sized.map(({ arquivo }) => arquivo) };
+  if (tooLarge.length > 0) return { reason: 'thumbnail-too-large', extra: { miniaturas: tooLarge } };
+  if (!style) return { miniaturas: sized.map(({ arquivo }) => arquivo) };
+  const layouts = plan.recorded.map(({ arquivo, layout }) => ({ arquivo, layout }));
+  return { miniaturas: sized.map(({ arquivo }) => arquivo), layouts, layoutsFaltando: plan.missingLayouts };
 }
 
 function sheetText({
-  titulos, descricao, comentario, tags, categoria, miniaturas, usoDeIa,
+  titulos, descricao, comentario, tags, categoria, miniaturas, layouts, usoDeIa,
 }) {
   const scenes = `${usoDeIa.cenas} ${usoDeIa.cenas === 1 ? 'cena' : 'cenas'}`;
   const aiUse = usoDeIa.cenas > 0
@@ -175,7 +182,7 @@ function sheetText({
     ] : []),
     '## Miniaturas',
     '',
-    ...miniaturas.map((miniatura) => `- ${miniatura}`),
+    ...miniaturas.map((miniatura) => `- ${miniatura}${layoutLabel(layouts, miniatura)}`),
     '',
     '## Antes de publicar',
     '',
@@ -184,6 +191,11 @@ function sheetText({
     '',
   ].join('\n');
 }
+
+const layoutLabel = (layouts, arquivo) => {
+  const layout = layouts?.find((entry) => entry.arquivo === arquivo)?.layout;
+  return layout ? ` (${layout})` : '';
+};
 
 function creditsRefusal(gaps) {
   return {
@@ -268,11 +280,11 @@ export function buildSheet(folder, projetoNome, videoNome, request) {
   }
 
   const usoDeIa = { cenas: cenas.filter((cena) => cena?.tipo === 'ia').length };
-  const { miniaturas } = thumbnails;
+  const { miniaturas, layouts, layoutsFaltando } = thumbnails;
   return {
     dir,
     text: sheetText({
-      titulos: request.titulos, descricao, comentario, tags: request.tags ?? null, categoria: request.categoria ?? null, miniaturas, usoDeIa,
+      titulos: request.titulos, descricao, comentario, tags: request.tags ?? null, categoria: request.categoria ?? null, miniaturas, layouts, usoDeIa,
     }),
     report: {
       projeto,
@@ -287,6 +299,8 @@ export function buildSheet(folder, projetoNome, videoNome, request) {
       fontes: sources.fontes.length,
       creditos: credits.linhas.length,
       miniaturas,
+      ...(layouts && { layouts }),
+      ...(layoutsFaltando?.length > 0 && { layoutsFaltando }),
       usoDeIa,
       avisos: chapters.aviso ? [chapters.aviso] : [],
     },
