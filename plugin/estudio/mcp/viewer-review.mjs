@@ -4,10 +4,9 @@ import { apostaOf } from '../scripts/lib/aposta.mjs';
 import {
   CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, outsideProblem, planoToJudge, reasonsProblem, shortReferenceOf, stageStatusRefusal,
 } from '../scripts/lib/espectador.mjs';
-import { parseFrontmatter } from '../scripts/lib/frontmatter.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
 import {
-  NARRACAO_REGISTRO, PALAVRAS, PLANO, ROTEIRO, VIDEO_DOC,
+  NARRACAO_REGISTRO, PALAVRAS, PLANO, ROTEIRO,
 } from '../scripts/lib/layout.mjs';
 import { SHORT_MAX_SECONDS } from '../scripts/lib/limites.mjs';
 import { measuresOf } from '../scripts/lib/medidas.mjs';
@@ -19,7 +18,7 @@ import { estudioOfVideoFolder } from '../scripts/lib/pastas.mjs';
 import { currentPreview } from '../scripts/lib/previa.mjs';
 import { runTool, scaledTimeLimitMs } from '../scripts/lib/programa.mjs';
 import { isObject, isText, readJson } from '../scripts/lib/valores.mjs';
-import { isShort, statusOf } from '../scripts/lib/video.mjs';
+import { isShort, readVideoRecord, statusOf } from '../scripts/lib/video.mjs';
 import {
   AGY_LABEL, AGY_MODEL, AGY_VIDEO_NAME, AGY_WATCH_TIME_LIMIT, NO_TOOLS, agyCost, agyReadiness, placeVideoForAgy, prepareWorkFolder, promptWithInputs, refusedToolsNote, runAgyTask,
 } from './antigravity.mjs';
@@ -137,11 +136,9 @@ function requireAskable(record, folder, etapa) {
 }
 
 function recordOf(folder) {
-  try {
-    return parseFrontmatter(fs.readFileSync(path.join(folder, VIDEO_DOC), 'utf8'));
-  } catch {
-    throw new Refusal('invalid-document', 'The folder has no readable video.md, so it is not the folder of a Vídeo.');
-  }
+  const { record, refusal } = readVideoRecord({ dir: folder });
+  if (refusal) throw new Refusal('invalid-document', 'The folder has no readable video.md, so it is not the folder of a Vídeo.');
+  return record;
 }
 
 function requireCurrentPreview(folder) {
