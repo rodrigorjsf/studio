@@ -14,6 +14,7 @@ import { isIsoDate, isObject, readJson } from './valores.mjs';
 
 const KIT_SCHEMA_VERSION = 1;
 export const FORMATOS = ['9:16', '16:9', '1:1'];
+export const LAYOUTS_DE_MINIATURA = ['colagem'];
 // no-app: she adds the music herself in Instagram/TikTok (trending audio, no copyright mute).
 const POLITICAS_MUSICA = ['no-app', 'arquivo-dela', 'sem-musica'];
 // The platforms a Projeto posts on; the Social media writes a Texto do post for each of them.
@@ -114,6 +115,7 @@ const asset = (v, ctx) => {
   return fs.existsSync(path.join(ctx.projetoDir, ...parts)) ? null : `file not found: ${v}`;
 };
 const fraction = (v) => (typeof v === 'number' && v >= 0 && v <= 1 ? null : 'must be a fraction of the frame, from 0 to 1');
+const fractionAboveZero = (v) => (typeof v === 'number' && v > 0 && v <= 1 ? null : 'must be a fraction of the frame above 0');
 const faceZone = shape({ x: fraction, y: fraction, largura: fraction, altura: fraction });
 const font = shape({ familia: text, peso: weight, arquivo: orNull(asset) });
 
@@ -161,6 +163,38 @@ const assetMix = (v, ctx, where) => {
   return Math.abs(total - 1) <= 0.01 ? null : 'must add up to 1';
 };
 
+const MAX_TILT_DEGREES = 15;
+const tilt = (v) => (isNumber(v) && Math.abs(v) <= MAX_TILT_DEGREES ? null : `must be a tilt in degrees from -${MAX_TILT_DEGREES} to ${MAX_TILT_DEGREES}`);
+
+const darkArea = (v, ctx, where) => {
+  const message = shape({
+    x: fraction, y: fraction, largura: fractionAboveZero, altura: fractionAboveZero,
+  })(v, ctx, where);
+  if (message) return message;
+  const measured = [v.x, v.y, v.largura, v.altura].every(isNumber);
+  return measured && (v.x + v.largura > 1 || v.y + v.altura > 1) ? 'must stay inside the frame: x plus largura, and y plus altura, are at most 1' : null;
+};
+
+const THUMBNAIL_STYLE_SHAPE = shape({
+  fonte: font,
+  cores: shape({ claro: color, escuro: color, destaque: color }),
+  caixa: shape({ margemX: positiveInt, margemY: positiveInt }),
+  moldura: positiveInt,
+  inclinacao: tilt,
+  areaEscura: darkArea,
+  layouts: noRepeats(nonEmptyListOf(oneOf(LAYOUTS_DE_MINIATURA))),
+});
+
+const checkThumbnailStyle = (v, ctx, where) => {
+  const message = THUMBNAIL_STYLE_SHAPE(v, ctx, where);
+  if (message) return message;
+  const { claro, escuro, destaque } = v.cores;
+  if ([claro, escuro, destaque].some((value) => color(value))) return null;
+  if (contrastRatio(escuro, destaque) < TITLE_CONTRAST_MIN) ctx.problem(`${where}.cores`, `escuro (${escuro}) and destaque (${destaque}) have less than ${TITLE_CONTRAST_MIN}:1 contrast: the phrase in the box could not be read`);
+  if (contrastRatio(claro, escuro) < TITLE_CONTRAST_MIN) ctx.problem(`${where}.cores`, `claro (${claro}) and escuro (${escuro}) have less than ${TITLE_CONTRAST_MIN}:1 contrast: the phrase outside the box could not be read`);
+  return null;
+};
+
 const CANAL_SHAPE = shape({
   nicho: text,
   subnicho: text,
@@ -183,6 +217,7 @@ const CANAL_SHAPE = shape({
   pastaDeMusica: musicFolder,
   custo: shape({ porVideo: dollars, porMes: dollars }),
   segundaOpiniaoGemini: flag,
+  miniatura: optional(checkThumbnailStyle),
 });
 
 const checkCanal = (v, ctx, where) => {
@@ -262,11 +297,8 @@ function titleContrastProblem(cores) {
   return `cores.primaria (${primaria}) and cores.texto (${texto}) are both under ${TITLE_CONTRAST_MIN}:1 contrast against cores.fundo (${fundo}): a title drawn on the background would not be readable`;
 }
 
-// Every problem of a parsed kit.json, as plain `field: problem` messages. `projetoDir`
-// is the Projeto folder, where asset paths must resolve.
-export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
-  const problems = [];
-  const ctx = {
+function validationContext(projetoDir, problems) {
+  return {
     projetoDir,
     problem: (where, message) => problems.push(`${where.replace(/^\./, '') || 'kit'} ${message}`),
     check(checker, value, where, present = true) {
@@ -275,6 +307,21 @@ export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
       if (message) this.problem(where, message);
     },
   };
+}
+
+export const thumbnailStyleOf = (kit) => kit?.canal?.miniatura ?? null;
+
+export function thumbnailStyleProblems(style, projetoDir) {
+  const problems = [];
+  validationContext(projetoDir, problems).check(checkThumbnailStyle, style, '.canal.miniatura');
+  return problems;
+}
+
+// Every problem of a parsed kit.json, as plain `field: problem` messages. `projetoDir`
+// is the Projeto folder, where asset paths must resolve.
+export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
+  const problems = [];
+  const ctx = validationContext(projetoDir, problems);
   ctx.check(KIT_SHAPE, kit, '');
   if (isObject(kit) && tipo === 'narrado') ctx.check(checkCanal, kit.canal, '.canal', 'canal' in kit);
   if (isObject(kit) && tipo === 'gravado' && 'canal' in kit) ctx.problem('.canal', 'is only for a Narrado Projeto');

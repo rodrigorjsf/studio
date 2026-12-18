@@ -4,15 +4,18 @@ import { sha256Of } from '../../mcp/file-hash.mjs';
 import { readInput } from './creditos.mjs';
 import { nfc } from './estado.mjs';
 import {
-  ENTREGA, GENERATED_FILE, GERADOS, MINIATURA_MAXIMO_BYTES, MINIATURAS_POR_VIDEO, generatedKindOf, miniaturaDoEntrega,
+  CONSTRUCAO, ENTREGA, GENERATED_FILE, GERADOS, MINIATURA_MAXIMO_BYTES, MINIATURAS_POR_VIDEO, generatedKindOf, miniaturaDoEntrega,
 } from './layout.mjs';
 import { addPlacement, isRegularFileInside, openProjeto } from './licencas.mjs';
+import { drawThumbnailText } from './miniatura-desenho.mjs';
+import { styledRequest } from './miniatura-estilo.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { runTool, works } from './programa.mjs';
 import { isLine } from './valores.mjs';
 import { findVideo } from './video.mjs';
 
-const REQUEST_FIELDS = ['numero', 'origem', 'arquivo'];
+const REQUEST_FIELDS = ['numero', 'origem', 'arquivo', 'layout', 'frase'];
+const REQUIRED_FIELDS = ['numero', 'origem', 'arquivo'];
 const ORIGINS = ['gerada', 'arquivo'];
 const WIDTH = 1280;
 const HEIGHT = 720;
@@ -71,8 +74,60 @@ function encode({ ffmpeg, ffprobe, source, partial }) {
   return { size, bytes };
 }
 
-export function miniatura(folder, projetoNome, videoNome, requestText, ffmpeg, ffprobe) {
-  const { input, problem } = readInput(requestText, REQUEST_FIELDS, REQUEST_FIELDS);
+function prepareArt({ ffmpeg, source, output }) {
+  fs.mkdirSync(path.dirname(output), { recursive: true });
+  const made = runTool(ffmpeg, ['-v', 'error', '-y', '-i', source.file, '-vf', source.filter, '-frames:v', '1', '-c:v', 'png', output], { encoding: 'utf8' });
+  return made.status === 0 && fs.existsSync(output) ? null : { reason: 'not-an-image' };
+}
+
+async function inWorkFolder(dir, use) {
+  const construcao = videoPath(dir, CONSTRUCAO);
+  const existed = fs.existsSync(construcao);
+  const relative = `${CONSTRUCAO}/miniatura-${process.pid}`;
+  try {
+    return await use(relative);
+  } finally {
+    fs.rmSync(videoPath(dir, relative), { recursive: true, force: true });
+    if (!existed && fs.existsSync(construcao) && fs.readdirSync(construcao).length === 0) fs.rmdirSync(construcao);
+  }
+}
+
+async function drawnSource({
+  folder, found, styled, source, ffmpeg, work,
+}) {
+  const art = `${work}/arte.png`;
+  const prepared = prepareArt({ ffmpeg, source, output: videoPath(found.dir, art) });
+  if (prepared) return prepared;
+  const output = videoPath(found.dir, `${work}/miniatura.png`);
+  const drawn = await drawThumbnailText({
+    folder,
+    projeto: path.basename(path.resolve(found.dir, '..', '..')),
+    video: path.basename(found.dir),
+    art,
+    layout: styled.layout,
+    lines: styled.lines,
+    output,
+  });
+  return drawn.reason ? drawn : { source: { file: output, filter: FIT } };
+}
+
+function place({
+  dir, numero, source, ffmpeg, ffprobe,
+}) {
+  const relative = `${ENTREGA}/${miniaturaDoEntrega(numero)}`;
+  const target = videoPath(dir, relative);
+  const partial = `${target}.${process.pid}.partial`;
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const encoded = encode({
+    ffmpeg, ffprobe, source, partial,
+  });
+  if (encoded.reason) return encoded;
+  fs.renameSync(partial, target);
+  return { relative, ...encoded };
+}
+
+export async function miniatura(folder, projetoNome, videoNome, requestText, ffmpeg, ffprobe) {
+  const { input, problem } = readInput(requestText, REQUEST_FIELDS, REQUIRED_FIELDS);
   const invalid = problem ?? requestProblem(input ?? {});
   if (invalid) return { made: false, reason: 'invalid-input', message: invalid };
   const found = findVideo(folder, projetoNome, videoNome);
@@ -82,23 +137,42 @@ export function miniatura(folder, projetoNome, videoNome, requestText, ffmpeg, f
   if (tipo !== 'narrado') return refuse('not-narrado');
   if (!works(ffmpeg, '-version') || !works(ffprobe, '-version')) return refuse('no-ffmpeg');
 
+  const styled = styledRequest(found, input);
+  if (styled.refusal) {
+    const { reason, ...details } = styled.refusal;
+    return refuse(reason, details);
+  }
   const source = input.origem === 'arquivo'
     ? archiveSource({ folder, projetoNome, projeto, video, request: input })
     : { file: videoPath(dir, input.arquivo), filter: FIT };
   if (source.refusal) return { made: false, ...source.refusal };
   if (!fs.statSync(source.file, { throwIfNoEntry: false })?.isFile()) return refuse('asset-not-found', { arquivo: input.arquivo });
 
-  const relative = `${ENTREGA}/${miniaturaDoEntrega(input.numero)}`;
-  const target = videoPath(dir, relative);
-  const partial = `${target}.${process.pid}.partial`;
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  const encoded = encode({
-    ffmpeg, ffprobe, source, partial,
-  });
-  if (encoded.reason) return refuse(encoded.reason, { arquivo: input.arquivo, ...encoded.extra });
-  fs.renameSync(partial, target);
+  const finished = styled.style
+    ? await inWorkFolder(dir, async (work) => {
+      const drawn = await drawnSource({
+        folder, found, styled, source, ffmpeg, work,
+      });
+      if (drawn.reason) return drawn;
+      return place({
+        dir, numero: input.numero, source: drawn.source, ffmpeg, ffprobe,
+      });
+    })
+    : place({
+      dir, numero: input.numero, source, ffmpeg, ffprobe,
+    });
+  if (finished.reason) return refuse(finished.reason, { arquivo: input.arquivo, ...finished.extra, ...(finished.message && { message: finished.message }) });
   if (source.entry) addPlacement(source.context, source.entry.id, video, `miniatura ${input.numero}`);
   return {
-    made: true, projeto, video, numero: input.numero, origem: input.origem, arquivo: relative, ...encoded.size, bytes: encoded.bytes, ...(source.entry && { registro: source.entry.id }),
+    made: true,
+    projeto,
+    video,
+    numero: input.numero,
+    origem: input.origem,
+    arquivo: finished.relative,
+    ...(styled.style && { layout: styled.layout, frase: styled.phrase }),
+    ...finished.size,
+    bytes: finished.bytes,
+    ...(source.entry && { registro: source.entry.id }),
   };
 }

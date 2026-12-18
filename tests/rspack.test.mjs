@@ -4,14 +4,15 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { askRenderCommands, runAnswered, runBatch } from './support/comandos.mjs';
-import { PROJETO as CANAL, VIDEO as LONGO } from './support/construcao.mjs';
+import { PROJETO as CANAL, VIDEO as LONGO, videoFolderOf } from './support/construcao.mjs';
+import { ART, ESTILO, editKit, installKitFont } from './support/miniatura.mjs';
 import { SHORT, curtoEmConstrucao } from './support/curto.mjs';
 import { batchOf, remotionCliRenderCommand, remotionCliStillCommand } from './support/render-batch.mjs';
 import {
   cleanup, gravadoAprovado, repoRoot, run,
 } from './support/narrado.mjs';
 import {
-  ffmpeg, needsRender, solidImage, tools,
+  ffmpeg, needsRender, solidImage, texturedImage, tools,
 } from './support/tools.mjs';
 
 export const resourceClasses = ['render'];
@@ -60,14 +61,25 @@ function stillsOfEveryComposition(master) {
     VerticalLegendas: gravado,
     VerticalPrint: gravado,
     VerticalDados: gravado,
+    Miniatura: {
+      projeto: CANAL, video: LONGO, quadro: 0, props: { arte: ART, layout: 'colagem', linhas: ['Ela viu', 'tudo'] },
+    },
     NarradoLongo: { projeto: CANAL, video: LONGO, quadro: 60 },
     NarradoCurto: { projeto: CANAL, video: SHORT, quadro: 30 },
   };
 }
 
+function withThumbnailStyle(dir) {
+  installKitFont(dir);
+  editKit(dir, { canal: { miniatura: ESTILO } });
+  assert.equal(run('atualizar-kit-video', dir, CANAL, LONGO).out.updated, true);
+  texturedImage(path.join(videoFolderOf(dir), ...ART.split('/')), '1280x720');
+}
+
 before(() => {
   if (needsRender.skip) return;
   const narrado = curtoEmConstrucao();
+  withThumbnailStyle(narrado.dir);
   const master = gravadoWithKitFontAndLogo(narrado.dir);
   fixture = { dir: narrado.dir, cases: stillsOfEveryComposition(master) };
 });

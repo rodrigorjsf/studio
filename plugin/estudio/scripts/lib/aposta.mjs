@@ -30,7 +30,7 @@ function titlesProblem(titles) {
   return null;
 }
 
-function phraseProblem(phrase) {
+export function phraseProblem(phrase) {
   if (!isLine(phrase)) return PHRASE_RULE;
   const count = wordsOf(phrase).length;
   if (count < FRASE_MIN_PALAVRAS || count > FRASE_MAX_PALAVRAS) return `is ${count} ${count === 1 ? 'word' : 'words'} long and ${PHRASE_RULE}`;
