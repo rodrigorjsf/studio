@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf } from './aposta.mjs';
-import { ESPECTADOR, registrarDoEspectador } from './espectador.mjs';
+import { ESPECTADOR, ETAPA_DA_OPINIAO, registrarDoEspectador } from './espectador.mjs';
 import { DOSSIE, ROTEIRO, ROTEIRO_VEREDITOS } from './layout.mjs';
 import { CRITICO_DE_ROTEIRO_MAX_REJEICOES, VERIFICADOR_MAX_REJEICOES } from './limites.mjs';
+import { registrarOpiniaoDoEspectador } from './opiniao-do-espectador.mjs';
 import {
   addToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
 } from './turnos.mjs';
@@ -111,7 +112,10 @@ export function scriptJudgement(dir) {
 }
 
 export function registrarVeredito(folder, projetoNome, videoNome, turnText) {
-  if (parseJson(turnText).value?.critico === ESPECTADOR) return registrarDoEspectador(folder, projetoNome, videoNome, turnText);
+  const { critico, etapa } = parseJson(turnText).value ?? {};
+  if (critico === ESPECTADOR) {
+    return (etapa === ETAPA_DA_OPINIAO ? registrarOpiniaoDoEspectador : registrarDoEspectador)(folder, projetoNome, videoNome, turnText);
+  }
   const input = readTurn(turnText);
   if (input.problem) return { recorded: false, reason: 'invalid-turn', message: input.problem };
   const {

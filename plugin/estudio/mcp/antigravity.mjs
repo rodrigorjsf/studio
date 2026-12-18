@@ -14,6 +14,7 @@ export const NO_TOOLS = 'no-tools';
 export const FILES_AND_WEB = 'files-and-web';
 export const INPUTS_FILE = 'inputs.json';
 export const AGY_VIDEO_NAME = 'video.mp4';
+export const AGY_WATCH_TIME_LIMIT = { baseMs: 120000, msPerSecond: 10000, maxMs: 3600000 };
 
 const MODELS_TIMEOUT_MS = 30000;
 const KILL_GRACE_MS = 2000;

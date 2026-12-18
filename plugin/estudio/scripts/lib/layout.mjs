@@ -105,6 +105,7 @@ export const DECISAO = 'decisao.json';
 export const NOTAS_MD = 'notas.md';
 export const EDIT_FINGERPRINT = 'impressao-da-edicao.json';
 export const QC_INTERNO = 'qc-interno.json';
+export const OPINIAO_DO_ESPECTADOR = 'opiniao-do-espectador.json';
 export const ENTREGA = 'entrega';
 export const PROVA = 'prova';
 export const PACOTE = 'pacote.json';

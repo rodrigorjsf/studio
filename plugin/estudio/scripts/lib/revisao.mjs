@@ -12,15 +12,12 @@
 // before the render and listed in the decision.
 import fs from 'node:fs';
 import path from 'node:path';
-import { DECISIONS, decisionFile, nfc, versionName, versionNumber, versions } from './estado.mjs';
+import { BUILDING, DECISIONS, decisionFile, nfc, versionName, versionNumber, versions } from './estado.mjs';
 import { NOTAS_MD, QC_INTERNO, REVISAO } from './layout.mjs';
+import { shownOpinions } from './opiniao-do-espectador.mjs';
 import { provaProblem, rendersIn } from './pacote.mjs';
 import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
 import { parseJson } from './valores.mjs';
-
-// The Statuses a version is built in: after the Plano (Construção), after the internal review
-// (QC interno) and after she asked for changes (Ajustes).
-export const BUILDING = new Set(['Construção', 'QC interno', 'Ajustes']);
 
 // The Vídeo's folder, Status, Gate and latest version, or the refusal to return.
 export function locate(folder, projetoNome, videoNome) {
@@ -84,7 +81,9 @@ export function abrirRevisao(folder, projetoNome, videoNome) {
     current.gate = 'aberto';
   });
   if (!data) return { opened: false, reason: 'invalid-document', projeto, video, message };
-  return { opened: true, projeto, video, status: data.status, rodada, versao: latest, stills, provasInconclusivas: proof.inconclusivos };
+  return {
+    opened: true, projeto, video, status: data.status, rodada, versao: latest, stills, provasInconclusivas: proof.inconclusivos, opiniaoDoEspectador: shownOpinions(dir, latest),
+  };
 }
 
 // Her notes as one list: trimmed, blanks dropped, and a note she repeated (same words, any

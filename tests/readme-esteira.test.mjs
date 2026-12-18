@@ -142,6 +142,22 @@ test('the README and the glossary say the preview is the first minute with its s
   assert.ok(glossary.includes('**Prévia**:'), 'the glossary never defines the Prévia');
 });
 
+test('the README says the Crítico do espectador only advises on the full render, that she sees its points when her review opens, and that the opinion follows the bytes of the render', () => {
+  const part = section();
+  const row = tableRows(h3(part, 'Quem é quem')).find(([name]) => name.startsWith('**Crítico do espectador**'));
+  for (const token of ['**render completa**', 'só aconselha', 'nunca reprova a versão', 'nem conta como turno do loop interno']) {
+    assert.ok(row.join(' ').includes(token), `its row never says ${token}`);
+  }
+  const bullet = part.split('\n').find((line) => line.startsWith('- **Opinião do espectador sobre a render.**'));
+  assert.ok(bullet, 'no bullet about the opinion on the render');
+  for (const token of ['É só conselho', 'não abre Gate', 'com muitos pontos, com nenhum e sem opinião nenhuma', 'minuto e o segundo', '**sem assistir**', 'segue os bytes da render', 'uma cópia byte a byte', 'cópia reduzida', 'segunda opinião do Pacote de provas']) {
+    assert.ok(bullet.includes(token), `the bullet never says ${token}`);
+  }
+  assert.match(part, /OP\["Crítico do espectador assiste<br\/>a render completa/);
+  const review = tableRows(h3(part, 'Os Gates')).find(([name]) => name.startsWith('**Sua revisão**'));
+  assert.ok(review[1].includes('opinião do Crítico do espectador'), 'the review Gate never says she sees the opinion');
+});
+
 test('the Estrategista de embalagem row names the Aposta, its limit and its check, and the topic Gate row names the Aposta', () => {
   const row = tableRows(h3(section(), 'Quem é quem')).find(([name]) => name.startsWith('**Estrategista de embalagem**'));
   assert.ok(row, 'no actors-table row for the Estrategista de embalagem');

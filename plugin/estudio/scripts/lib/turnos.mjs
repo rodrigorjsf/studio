@@ -26,8 +26,14 @@ export function nextStep({ veredito, escalado, cedeu }) {
   return escalado ? 'escalar' : 'corrigir';
 }
 
-export const addToInternalCounters = (dir, custo) => updateVideoRecord(dir, (current) => {
-  current.turnosInternos = (current.turnosInternos ?? 0) + 1;
+const addCost = (current, custo) => {
   current.tokensInternos = (current.tokensInternos ?? 0) + custo.tokens;
   current.segundosInternos = (current.segundosInternos ?? 0) + custo.segundos;
+};
+
+export const addCostToInternalCounters = (dir, custo) => updateVideoRecord(dir, (current) => addCost(current, custo));
+
+export const addToInternalCounters = (dir, custo) => updateVideoRecord(dir, (current) => {
+  current.turnosInternos = (current.turnosInternos ?? 0) + 1;
+  addCost(current, custo);
 });
