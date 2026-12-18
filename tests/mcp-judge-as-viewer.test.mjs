@@ -188,7 +188,7 @@ test('a Vídeo with no Plano, a folder that is not a Vídeo\'s and an unknown st
   assert.equal(noPlano.result.structuredContent.reason, 'no-plano');
   const relative = await judge(agy, { arguments_: { folder: 'relative/folder' } });
   assert.equal(relative.result.structuredContent.reason, 'invalid');
-  const stage = await judge(agy, { arguments_: { etapa: 'previa' } });
+  const stage = await judge(agy, { arguments_: { etapa: 'render' } });
   assert.equal(stage.result.structuredContent.reason, 'invalid');
   assert.equal(agy.calls().length, 0);
 });

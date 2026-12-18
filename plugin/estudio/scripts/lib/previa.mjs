@@ -4,7 +4,7 @@ import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { kitFileOfVideo } from './kit.mjs';
 import {
-  AUDIO_MIXADO, ENQUADRAMENTO, KIT_ASSETS, PALAVRAS, PLANO, PREVIA_REGISTRO, previaFileOf,
+  AUDIO_MIXADO, ENQUADRAMENTO, KIT_ASSETS, PALAVRAS, PLANO, PREVIA_REGISTRO,
 } from './layout.mjs';
 import { PREVIA_SEGUNDOS } from './limites.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
@@ -101,7 +101,7 @@ export function writePreview(dir, record) {
   fs.writeFileSync(previewRecordFile(dir), `${JSON.stringify({ schemaVersion: SCHEMA_VERSION, ...record }, null, 2)}\n`);
 }
 
-export function previewIsJoined(dir, video, preview) {
-  const file = videoPath(dir, previaFileOf(video));
+export function previewIsJoined(dir, preview) {
+  const file = preview && videoPath(dir, preview.arquivo);
   return preview !== null && typeof preview.juntadaEm === 'string' && fs.existsSync(file) && preview.sha256 === sha256Of(file);
 }
