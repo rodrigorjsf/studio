@@ -4,6 +4,7 @@ import {
 } from './estado.mjs';
 import { ENTREGA, FOLHA_DE_PUBLICACAO } from './layout.mjs';
 import { folhaProblem } from './folha-de-publicacao.mjs';
+import { thumbnailLayoutProblem } from './miniaturas-do-video.mjs';
 import { textoDoPost } from './texto-do-post.mjs';
 import { findProjetoVideos, isShort, readVideoRecord } from './video.mjs';
 
@@ -35,6 +36,8 @@ function deliveryOf(folder, projetoNome, { video, dir, status }) {
 
 export function narradoPackaging({ folder, projetoNome, video, dir, tipo, record }) {
   if (tipo !== 'narrado' || isShort(record)) return { report: {} };
+  const layouts = thumbnailLayoutProblem(dir);
+  if (layouts) return { refusal: layouts };
   const sheet = folhaProblem(folder, projetoNome, video, dir);
   if (sheet.reason) return { refusal: { reason: sheet.reason, ...(sheet.motivo && { motivo: sheet.motivo }) } };
   const shorts = shortsOf(folder, projetoNome, video);
@@ -44,6 +47,8 @@ export function narradoPackaging({ folder, projetoNome, video, dir, tipo, record
     report: {
       folha: `${ENTREGA}/${FOLHA_DE_PUBLICACAO}`,
       miniaturas: sheet.report.miniaturas,
+      ...(sheet.report.layouts && { layouts: sheet.report.layouts }),
+      ...(sheet.report.layoutsFaltando && { layoutsFaltando: sheet.report.layoutsFaltando }),
       curtos: shorts.map((short) => deliveryOf(folder, projetoNome, short)),
     },
   };

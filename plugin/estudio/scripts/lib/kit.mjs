@@ -14,7 +14,8 @@ import { isIsoDate, isObject, readJson } from './valores.mjs';
 
 const KIT_SCHEMA_VERSION = 1;
 export const FORMATOS = ['9:16', '16:9', '1:1'];
-export const LAYOUTS_DE_MINIATURA = ['colagem'];
+export const LAYOUT_DA_COLAGEM = 'colagem';
+export const LAYOUTS_DE_MINIATURA = [LAYOUT_DA_COLAGEM, 'objeto-gigante', 'antes-e-depois', 'documento', 'mapa'];
 // no-app: she adds the music herself in Instagram/TikTok (trending audio, no copyright mute).
 const POLITICAS_MUSICA = ['no-app', 'arquivo-dela', 'sem-musica'];
 // The platforms a Projeto posts on; the Social media writes a Texto do post for each of them.

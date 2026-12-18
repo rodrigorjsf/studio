@@ -9,12 +9,14 @@ import {
 import { addPlacement, isRegularFileInside, openProjeto } from './licencas.mjs';
 import { drawThumbnailText } from './miniatura-desenho.mjs';
 import { styledRequest } from './miniatura-estilo.mjs';
+import { DOCUMENT_LAYOUT } from './miniatura-layouts.mjs';
+import { recordThumbnail } from './miniaturas-do-video.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { runTool, works } from './programa.mjs';
 import { isLine } from './valores.mjs';
 import { findVideo } from './video.mjs';
 
-const REQUEST_FIELDS = ['numero', 'origem', 'arquivo', 'layout', 'frase'];
+const REQUEST_FIELDS = ['numero', 'origem', 'arquivo', 'layout', 'frase', 'detalhe'];
 const REQUIRED_FIELDS = ['numero', 'origem', 'arquivo'];
 const ORIGINS = ['gerada', 'arquivo'];
 const WIDTH = 1280;
@@ -22,6 +24,7 @@ const HEIGHT = 720;
 const JPEG_QUALITY = 3;
 const FIT = `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=increase,crop=${WIDTH}:${HEIGHT}`;
 const ARCHIVE_TREATMENT = 'eq=contrast=1.12:saturation=1.15,vignette=PI/5';
+const KEEP_SHAPE = `scale=w='min(iw,${WIDTH})':h=-2`;
 
 function requestProblem({ numero, origem, arquivo }) {
   if (!Number.isInteger(numero) || numero < 1 || numero > MINIATURAS_POR_VIDEO) return `numero must be the thumbnail's place, a whole number from 1 to ${MINIATURAS_POR_VIDEO}`;
@@ -43,7 +46,8 @@ function archiveSource({ folder, projetoNome, projeto, video, request }) {
   const hash = sha256Of(file);
   const entry = context.entradas.find((candidate) => candidate.tipo === 'imagem' && nfc(candidate.arquivo) === nfc(request.arquivo) && candidate.hash === hash);
   if (!entry) return { refusal: { reason: 'unrecorded-asset', projeto, video, arquivo: request.arquivo } };
-  return { file, filter: `${FIT},${ARCHIVE_TREATMENT}`, entry, context };
+  const filter = request.layout === DOCUMENT_LAYOUT ? KEEP_SHAPE : `${FIT},${ARCHIVE_TREATMENT}`;
+  return { file, filter, entry, context };
 }
 
 function sizeOf(ffprobe, file) {
@@ -106,6 +110,7 @@ async function drawnSource({
     art,
     layout: styled.layout,
     lines: styled.lines,
+    detail: styled.detail,
     output,
   });
   return drawn.reason ? drawn : { source: { file: output, filter: FIT } };
@@ -162,6 +167,7 @@ export async function miniatura(folder, projetoNome, videoNome, requestText, ffm
       dir, numero: input.numero, source, ffmpeg, ffprobe,
     });
   if (finished.reason) return refuse(finished.reason, { arquivo: input.arquivo, ...finished.extra, ...(finished.message && { message: finished.message }) });
+  if (styled.style) recordThumbnail(dir, { numero: input.numero, layout: styled.layout, frase: styled.phrase });
   if (source.entry) addPlacement(source.context, source.entry.id, video, `miniatura ${input.numero}`);
   return {
     made: true,

@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
   PROJETO, VIDEO, estudioComTemplate, prepararVideo, videoFolderOf,
 } from './construcao.mjs';
-import { canalAprovado, repoRoot, run } from './narrado.mjs';
+import {
+  canalAprovado, readKit, repoRoot, run, writeKit,
+} from './narrado.mjs';
 import { json } from './tema.mjs';
 import { solidImage } from './tools.mjs';
 
@@ -15,6 +18,7 @@ export const FONT_FIXTURE = path.join(repoRoot, 'tests', 'fixtures', 'fontes', '
 export const KIT_FONT = 'kit/fontes/Quadrada.ttf';
 export const ART = 'gerados/miniatura-1.jpg';
 export const ART_COLOR = '#2B4C7E';
+export const ALL_LAYOUTS = ['colagem', 'objeto-gigante', 'antes-e-depois', 'documento', 'mapa'];
 
 export const ESTILO = {
   fonte: { familia: 'Quadrada', peso: 700, arquivo: KIT_FONT },
@@ -39,13 +43,38 @@ export function editKit(dir, edit) {
   assert.equal(answer.edited, true, json(answer));
 }
 
+export function setLayouts(dir, layouts) {
+  const kit = readKit(dir, PROJETO);
+  kit.canal.miniatura.layouts = layouts;
+  writeKit(dir, PROJETO, kit);
+}
+
 export function videoComEstilo({
-  estilo = ESTILO, art = ART, artColor = ART_COLOR, withTemplate = false,
+  estilo = ESTILO, art = ART, artColor = ART_COLOR, withTemplate = false, layouts = null,
 } = {}) {
   const dir = canalAprovado(PROJETO, withTemplate ? estudioComTemplate() : undefined);
   installKitFont(dir);
   if (estilo) editKit(dir, { canal: { miniatura: estilo } });
+  if (estilo && layouts) setLayouts(dir, layouts);
   const prepared = prepararVideo(dir, { duracao: 6 });
   if (art) solidImage(path.join(videoFolderOf(dir), ...art.split('/')), artColor, '1376x768');
   return prepared;
+}
+
+export function giveKitStyle(dir, layouts) {
+  installKitFont(dir);
+  const kit = readKit(dir, PROJETO);
+  kit.canal.miniatura = { ...ESTILO, layouts };
+  writeKit(dir, PROJETO, kit);
+}
+
+export function recordThumbnails(video, layoutByNumber) {
+  const miniaturas = Object.entries(layoutByNumber).map(([numero, layout]) => {
+    const arquivo = `entrega/miniatura-${numero}.jpg`;
+    const hash = createHash('sha256').update(fs.readFileSync(path.join(video, ...arquivo.split('/')))).digest('hex');
+    return {
+      numero: Number(numero), layout, frase: 'Plínio viu tudo', arquivo, hash,
+    };
+  });
+  fs.writeFileSync(path.join(video, 'miniaturas.json'), JSON.stringify({ miniaturas }));
 }

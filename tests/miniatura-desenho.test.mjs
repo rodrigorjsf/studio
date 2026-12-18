@@ -99,11 +99,12 @@ test('the text sits inside the dark area, in the Kit fonts solid boxes, and tilt
 
 test('a thumbnail that cannot hold the phrase is refused as text-does-not-fit and nothing is left', needsRender, () => {
   const before = filesUnder(fixture.video);
-  const { out } = miniatura(request({ numero: 2, frase: 'Plínio viu extraordinárias descobertas' }));
+  const kept = fs.readFileSync(thumbnailOf(1));
+  const { out } = miniatura(request({ frase: 'Plínio viu extraordinárias descobertas' }));
   assert.equal(out.made, false, JSON.stringify(out));
   assert.equal(out.reason, 'text-does-not-fit', JSON.stringify(out));
   assert.match(out.message, /past the right/);
-  assert.equal(fs.existsSync(thumbnailOf(2)), false);
+  assert.deepEqual(fs.readFileSync(thumbnailOf(1)), kept);
   assert.deepEqual(filesUnder(fixture.video).filter((file) => !before.includes(file)), []);
   assert.equal(fs.existsSync(path.join(fixture.video, 'construcao')), false);
 });
@@ -112,45 +113,46 @@ const LONGEST_PHRASE = 'O que ninguém contava';
 const ONE_LETTER_TOO_LONG = 'O que ninguém contavam';
 
 test('the longest phrase accepted stays inside the frame and the one a letter longer is refused', needsRender, () => {
-  const { out } = miniatura(request({ numero: 2, frase: LONGEST_PHRASE }));
+  const { out } = miniatura(request({ frase: LONGEST_PHRASE }));
   assert.equal(out.made, true, JSON.stringify(out));
-  const image = imageOf(2);
+  const image = imageOf(1);
   const inner = withoutFrame(image, FRAME + 4);
   const drawn = boundsOf([...pixelsMatching(image, claro, { inside: inner }), ...pixelsMatching(image, destaque, { inside: inner })]);
   assert.ok(drawn.x1 > 1100, `the phrase ends at ${drawn.x1}: it is not the longest one`);
   assert.ok(drawn.x0 >= FRAME + 10 && drawn.x1 <= 1280 - FRAME - 10 && drawn.y0 >= FRAME + 10 && drawn.y1 <= 720 - FRAME - 10, JSON.stringify(drawn));
 
-  const refused = miniatura(request({ numero: 3, frase: ONE_LETTER_TOO_LONG })).out;
+  const refused = miniatura(request({ frase: ONE_LETTER_TOO_LONG })).out;
   assert.equal(refused.reason, 'text-does-not-fit', JSON.stringify(refused));
-  assert.equal(fs.existsSync(thumbnailOf(3)), false);
+  assert.deepEqual(imageOf(1), image);
 });
 
 test('a phrase typed with combining accents is drawn exactly as the same phrase with composed accents', needsRender, () => {
-  const composed = miniatura(request({ numero: 1, frase: 'Ação óbvia, útil já' })).out;
-  const decomposed = miniatura(request({ numero: 2, frase: 'Ação óbvia, útil já'.normalize('NFD') })).out;
+  const composed = miniatura(request({ frase: 'Ação óbvia, útil já' })).out;
+  const composedBytes = fs.readFileSync(thumbnailOf(1));
+  const decomposed = miniatura(request({ frase: 'Ação óbvia, útil já'.normalize('NFD') })).out;
 
   assert.equal(composed.made, true, JSON.stringify(composed));
   assert.equal(decomposed.made, true, JSON.stringify(decomposed));
   assert.equal(decomposed.frase, composed.frase);
-  assert.deepEqual(fs.readFileSync(thumbnailOf(2)), fs.readFileSync(thumbnailOf(1)));
+  assert.deepEqual(fs.readFileSync(thumbnailOf(1)), composedBytes);
 });
 
 test('an archive photograph still enters through the Registro de licenças, is drawn under the phrase, and its credit reaches the description', needsRender, () => {
   solidImage(path.join(fixture.video, 'ativos', 'retrato.png'), '#7A5C3A', '800x600');
   const unrecorded = filesUnder(fixture.video);
-  const refused = miniatura(request({ numero: 3, origem: 'arquivo', arquivo: `videos/${VIDEO}/ativos/retrato.png` })).out;
+  const refused = miniatura(request({ origem: 'arquivo', arquivo: `videos/${VIDEO}/ativos/retrato.png` })).out;
   assert.equal(refused.reason, 'unrecorded-asset', JSON.stringify(refused));
   assert.deepEqual(filesUnder(fixture.video), unrecorded);
 
   recordAsset(fixture.dir, 'ativos/retrato.png', 1);
-  const { out } = miniatura(request({ numero: 3, origem: 'arquivo', arquivo: `videos/${VIDEO}/ativos/retrato.png` }));
+  const { out } = miniatura(request({ origem: 'arquivo', arquivo: `videos/${VIDEO}/ativos/retrato.png` }));
   assert.equal(out.made, true, JSON.stringify(out));
   assert.equal(out.registro, 'L001');
   assert.deepEqual(run('bloco-de-creditos', fixture.dir, PROJETO, VIDEO).out.linhas, ['Imagem 1, domínio público']);
   const registro = JSON.parse(fs.readFileSync(path.join(fixture.dir, 'projetos', PROJETO, 'licencas.json'), 'utf8'));
-  assert.deepEqual(registro.entradas[0].colocacoes.map(({ onde }) => onde), ['cena 1', 'miniatura 3']);
+  assert.deepEqual(registro.entradas[0].colocacoes.map(({ onde }) => onde), ['cena 1', 'miniatura 1']);
 
-  const image = imageOf(3);
+  const image = imageOf(1);
   assert.ok(pixelsMatching(image, claro, { inside: withoutFrame(image, FRAME + 4) }).length > 10000);
   assert.ok(isNear(pixelAt(image, 1000, 200), '#7A5C3A', 60), 'the photograph shows around the phrase');
 });
@@ -162,7 +164,7 @@ test('nothing is left behind by any thumbnail drawn or refused: no work folder, 
 test('an Estúdio whose Root.tsx does not register the thumbnail composition refuses with what to add, and leaves no file', needsRender, () => {
   const old = videoComEstilo({ withTemplate: true });
   const root = path.join(old.dir, 'src', 'Root.tsx');
-  fs.writeFileSync(root, fs.readFileSync(root, 'utf8').replace(/ {4}<Folder name="Miniatura">[\s\S]*?<\/Folder>\n\n/, ''));
+  fs.writeFileSync(root, fs.readFileSync(root, 'utf8').replace(/ {4}<Folder name="Miniatura">[\s\S]*?<\/Folder>\r?\n\r?\n/, ''));
   const before = filesUnder(old.video);
 
   const { out } = miniatura(request(), old);

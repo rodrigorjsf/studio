@@ -118,6 +118,7 @@ export const FOLHA_DE_PUBLICACAO = 'folha-de-publicacao.md';
 export const FOLHA_DE_PUBLICACAO_PEDIDO = 'folha-de-publicacao.json';
 export const MINIATURA_MAXIMO_BYTES = 2 * 1024 * 1024;
 export const MINIATURAS_POR_VIDEO = 3;
+export const MINIATURAS_REGISTRO = 'miniaturas.json';
 export const miniaturaDoEntrega = (numero) => `miniatura-${numero}.jpg`;
 export const TEXTO_DO_POST_REVISAO = 'texto-do-post-revisao.json';
 export const NOTION_PAGINAS = 'notion/paginas.json';
