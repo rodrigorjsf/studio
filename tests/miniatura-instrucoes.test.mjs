@@ -1,13 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pluginText, shipped } from './support/shipped.mjs';
+import { pluginText, sectionOf, shipped } from './support/shipped.mjs';
 
 const STYLE_KEY = 'canal.miniatura';
 const COMMAND_FIELDS = ['layout', 'frase'];
 const STYLED_REFUSALS = [
   'invalid-phrase', 'phrase-equals-title', 'unknown-layout', 'text-does-not-fit', 'invalid-style', 'no-remotion',
-  'no-thumbnail-composition', 'render-failed', 'no-thumbnail-style',
+  'no-thumbnail-composition', 'render-failed', 'no-thumbnail-style', 'layout-already-used', 'generated-document', 'invalid-input',
 ];
+const LAYOUTS = ['colagem', 'objeto-gigante', 'antes-e-depois', 'documento', 'mapa'];
+const OTHER_LAYOUTS = LAYOUTS.slice(1);
+const ENTREGA_REFUSALS = ['collage-missing', 'thumbnail-layout-unrecorded', 'thumbnail-layouts-repeated'];
 
 const between = (text, from, to) => {
   const start = text.indexOf(from);
@@ -50,4 +53,56 @@ test('the glossary entry of the Folha de publicação no longer says that its th
   assert.ok(entry.includes('three thumbnails'), entry);
   assert.equal(/text-free|no text|without text/i.test(entry), false, entry);
   for (const term of ['Estilo de miniatura', 'Layout de miniatura']) assert.ok(glossary.includes(`**${term}**:`), term);
+});
+
+test('the edicao skill names the five layouts, what each needs from the art, the detalhe, the one-layout-per-thumbnail rule and what the Entrega refuses', () => {
+  const thumbnails = between(edicao, '**Three thumbnails.**', '**The Guardião da marca judges them**');
+  for (const layout of LAYOUTS) assert.ok(thumbnails.includes(`\`${layout}\``), layout);
+  for (const reason of ENTREGA_REFUSALS) assert.ok(thumbnails.includes(`\`${reason}\``), reason);
+  assert.ok(thumbnails.includes('"detalhe"'));
+  assert.ok(thumbnails.includes('three different layouts'));
+  assert.ok(thumbnails.includes('`layoutsFaltando`'));
+  assert.ok(thumbnails.includes('real archive item'));
+});
+
+test('novo-projeto shows an example of each other layout with her colors and font, records her choice with aprovar-layout, and says that no Autonomia approves it', () => {
+  const step = sectionOf(pluginText('skills', 'novo-projeto', 'SKILL.md'), "The channel's thumbnail layouts (Narrado only)");
+  assert.notEqual(step, '');
+  for (const layout of OTHER_LAYOUTS) assert.ok(step.includes(`\`${layout}\``), layout);
+  for (const command of ['exemplo-de-miniatura', 'aprovar-layout', 'atualizar-modelo']) assert.ok(step.includes(command), command);
+  for (const reason of ['no-example', 'stale-example', 'layout-not-approved', 'never-automatic']) assert.ok(step.includes(reason), reason);
+  assert.ok(step.includes('"Decide você" never approves one'));
+});
+
+test('editar-projeto sends a layout change to that step and tells the Entrevistador what a refused edit means', () => {
+  const skill = pluginText('skills', 'editar-projeto', 'SKILL.md');
+  assert.ok(skill.includes('../novo-projeto/SKILL.md#the-channels-thumbnail-layouts-narrado-only'));
+  assert.ok(skill.includes('`aprovar-layout`'));
+  assert.ok(skill.includes('`reason: "layout-not-approved"`'));
+});
+
+test('the Kit schema lists the five layouts and where each one comes from', () => {
+  const schema = pluginText('skills', 'novo-projeto', 'references', 'kit-schema.md');
+  for (const layout of LAYOUTS) assert.ok(schema.includes(`\`${layout}\``), layout);
+  assert.ok(schema.includes('`aprovar-layout`'));
+});
+
+test('the Artista generativo composes the art for the layout it is given and never draws a document, and the Guardião da marca knows the drawn parts of each layout', () => {
+  const thumbnails = between(artista, '## Thumbnails (a Narrado Vídeo)', '## The Caderno');
+  for (const layout of ['objeto-gigante', 'antes-e-depois', 'mapa']) assert.ok(thumbnails.includes(`\`${layout}\``), layout);
+  assert.ok(thumbnails.includes('You never draw the `documento` layout'));
+  const judged = between(guardiao, '## The thumbnails, before the Entrega', '## The Caderno');
+  for (const layout of ['objeto-gigante', 'antes-e-depois', 'documento', 'mapa']) assert.ok(judged.includes(`\`${layout}\``), layout);
+});
+
+test('the glossary, the README and the ADR say the five layouts, the approval of an example and the fewer-than-three case', () => {
+  const glossary = shipped('CONTEXT.md');
+  const entry = glossary.split('**Layout de miniatura**:\n')[1]?.split('\n\n')[0] ?? '';
+  for (const layout of LAYOUTS) assert.ok(entry.includes(`\`${layout}\``), layout);
+  assert.ok(glossary.includes('**Exemplo de layout**:'));
+  const readme = shipped('README.md');
+  for (const layout of ['objeto gigante', 'antes e depois', 'documento', 'mapa']) assert.ok(readme.includes(`**${layout}**`), layout);
+  const adr = shipped('docs', 'adr', '0023-the-aposta-is-the-packaging-a-topic-goes-out-with.md');
+  for (const layout of OTHER_LAYOUTS) assert.ok(adr.includes(`\`${layout}\``), layout);
+  assert.ok(adr.includes('`layoutsFaltando`'));
 });
