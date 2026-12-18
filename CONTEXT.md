@@ -174,6 +174,10 @@ _Avoid_: modelo de miniatura, template
 A still of a thumbnail layout drawn by `exemplo-de-miniatura` with the Kit's own font and colors over a sample picture and a sample phrase, that she sees before the layout enters her Kit. Her approval of it is `aprovar-layout`, which adds the layout to the style's `layouts`; an example drawn before the style changed is no longer one she approved, and the automatic approval never approves it.
 _Avoid_: prévia da miniatura, amostra
 
+**Resultado do teste do YouTube**:
+The result she types of the test YouTube Studio runs between a Vídeo's thumbnails, or between its titles, since no API returns it: the winner (a thumbnail by its number, or one of the Vídeo's titles), that YouTube named none, or that she ran no test. Only a published long Vídeo of a Narrado Projeto keeps one (`registrar-teste`), only among its own thumbnails and titles, and the Diretor asks for it once, when she brings the Vídeo's numbers. The Vídeo keeps the winner, its layout and the layouts that took part, and the history gives each layout its tests, wins and tests with no winner (a Short never counts), as a hypothesis below the limit of the channel's numbers and weighing in the Estrategista de embalagem's choice of layouts from it. The collage stays among the three thumbnails whatever the result.
+_Avoid_: A/B, experimento, pesquisa
+
 **Lembrete de números**:
 The one line, once per session, that a published Narrado Vídeo is due for its views at 7 or 28 days (from 28 days on only the 28-day mark), with a long Vídeo and its Shorts asked for together. She pastes the numbers, leaves it for later or dismisses the mark; dismissing one mark never dismisses the other. It never counts as a Vídeo waiting for her and never changes the next step.
 _Avoid_: alerta, notificação, tarefa
