@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf } from '../scripts/lib/aposta.mjs';
 import {
-  CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, outsideProblem, planoToJudge, reasonsProblem, shortReferenceOf, unfitRecordForVerdict,
+  CODIGOS_DO_ESPECTADOR, ETAPAS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, outsideProblem, placeOfStage, planoToJudge, reasonsProblem, shortReferenceOf, unfitRecordForVerdict,
 } from '../scripts/lib/espectador.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
 import {
@@ -28,8 +28,6 @@ import { Refusal } from './refusal.mjs';
 import { agyCopyOf } from './review-copy.mjs';
 import { withoutKeys } from './services.mjs';
 
-export const VIEWER_STAGES = ['plano', 'previa', 'curto', 'render'];
-
 const FRAME_FOLDER = 'quadros';
 const FRAME_PATTERN = 'quadro-%02d.jpg';
 const FRAME_EVERY_SECONDS = 3;
@@ -43,16 +41,15 @@ const AGY_TIME_LIMIT_MS = 600000;
 
 const STAGES = {
   plano: {
-    place: 'cena', findings: 'motivos', watchesVideo: false, advises: false, work: planoWork,
+    findings: 'motivos', watchesVideo: false, advises: false, work: planoWork,
   },
   previa: {
-    place: 'segundo', findings: 'motivos', watchesVideo: true, advises: false, work: previewWork,
+    findings: 'motivos', watchesVideo: true, advises: false, work: previewWork,
   },
   curto: {
-    place: 'segundo', findings: 'motivos', watchesVideo: false, advises: false, inputs: shortInputs,
+    findings: 'motivos', watchesVideo: false, advises: false, inputs: shortInputs,
   },
   render: {
-    place: 'segundo',
     findings: 'pontos',
     watchesVideo: true,
     advises: true,
@@ -63,9 +60,8 @@ const STAGES = {
 };
 
 const verdictSchemaOf = (etapa) => {
-  const {
-    place, findings, watchesVideo, advises,
-  } = STAGES[etapa];
+  const { findings, watchesVideo, advises } = STAGES[etapa];
+  const place = placeOfStage(etapa);
   return {
     type: 'object',
     properties: {
@@ -248,7 +244,7 @@ function renderOf(folder, render) {
 function requestOf(args) {
   const { folder, etapa } = args;
   requireVideoFolder(folder);
-  if (!VIEWER_STAGES.includes(etapa)) throw refuseInput(`etapa must be one of: ${VIEWER_STAGES.join(', ')}.`);
+  if (!ETAPAS_DO_ESPECTADOR.includes(etapa)) throw refuseInput(`etapa must be one of: ${ETAPAS_DO_ESPECTADOR.join(', ')}.`);
   return { folder, etapa, render: STAGES[etapa].takesRender ? renderOf(folder, args.render) : null };
 }
 

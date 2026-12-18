@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import {
-  CODIGOS_DO_ESPECTADOR, ESPECTADOR, ETAPA_DA_OPINIAO, placedProblem, planoToJudge, secondProblemOf, secondsOutsideProblem, unfitForVerdict,
+  CODIGOS_DO_ESPECTADOR, ESPECTADOR, ETAPA_DA_OPINIAO, OPINION_PLACE, placedProblem, planoToJudge, secondProblemOf, secondsOutsideProblem, unfitForVerdict,
 } from './espectador.mjs';
 import { nfc, versions } from './estado.mjs';
 import {
@@ -19,8 +19,8 @@ import { findVideo } from './video.mjs';
 const SCHEMA_VERSION = 1;
 const SECONDS_PER_MINUTE = 60;
 const INPUTS = ['render', 'pontos', 'comentarios', 'semAssistir', 'custo'];
-const POINT_PARTS = ['codigo', 'segundo', 'motivo'];
-const POINT = { noun: 'point', place: 'segundo', placeProblem: secondProblemOf('Vídeo', 'point') };
+const POINT_PARTS = ['codigo', OPINION_PLACE, 'motivo'];
+const POINT = { noun: 'point', place: OPINION_PLACE, placeProblem: secondProblemOf('Vídeo', 'point') };
 export const RENDER_OF_A_VERSION = 'render must be an MP4 in a version folder of the Vídeo, such as revisao/v01/render.mp4';
 
 const recordFileOf = (dir, versao) => path.join(dir, REVISAO, versao, OPINIAO_DO_ESPECTADOR);

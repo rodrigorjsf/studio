@@ -8,12 +8,13 @@ import { SERVICES, testKey } from './services.mjs';
 import { VOICES } from './voices.mjs';
 import { MAC_KEEPS_PIPER } from '../scripts/lib/kit.mjs';
 import { MEDIA_SOURCES } from '../scripts/lib/licencas.mjs';
+import { ETAPAS_DO_ESPECTADOR } from '../scripts/lib/espectador.mjs';
 import { SHOT_MEDIA } from '../scripts/lib/lista.mjs';
 import { AGY_MODEL } from './antigravity.mjs';
 import { concludeArchiveSearch } from './archive-conclusion.mjs';
 import { SEARCH_FAILURES, pollArchiveSearch, startArchiveSearch } from './archive-search.mjs';
 import { AGY_FAILURES, REVIEW_MODEL, reviewVideo } from './video-review.mjs';
-import { VIEWER_STAGES, judgeAsViewer } from './viewer-review.mjs';
+import { judgeAsViewer } from './viewer-review.mjs';
 
 export const structured = (value) => ({
   content: [{ type: 'text', text: JSON.stringify(value) }],
@@ -159,7 +160,7 @@ export const tools = [
       type: 'object',
       properties: {
         folder: { type: 'string', description: 'Absolute path of the Vídeo folder.' },
-        etapa: { type: 'string', enum: VIEWER_STAGES, description: 'What is judged: plano, the Plano of a long Narrado Vídeo, previa, its preview, curto, a Short, or render, the full render of its version.' },
+        etapa: { type: 'string', enum: ETAPAS_DO_ESPECTADOR, description: 'What is judged: plano, the Plano of a long Narrado Vídeo, previa, its preview, curto, a Short, or render, the full render of its version.' },
         render: { type: 'string', description: 'Only for the stage render: the path, inside the Vídeo folder, of the MP4 of the version, such as revisao/v01/render.mp4.' },
       },
       required: ['folder', 'etapa'],

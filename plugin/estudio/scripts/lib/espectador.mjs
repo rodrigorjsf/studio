@@ -55,7 +55,9 @@ const STAGES = {
   },
 };
 export const ETAPA_DA_OPINIAO = 'render';
+export const OPINION_PLACE = 'segundo';
 export const ETAPAS_DO_ESPECTADOR = [...Object.keys(STAGES), ETAPA_DA_OPINIAO];
+export const placeOfStage = (etapa) => (etapa === ETAPA_DA_OPINIAO ? OPINION_PLACE : STAGES[etapa].place);
 export const VEREDITOS_DO_ESPECTADOR = ['aprovado', 'reprovado'];
 const INPUTS = ['critico', 'etapa', 'veredito', 'motivos', 'comentarios', 'semAssistir', 'custo'];
 
