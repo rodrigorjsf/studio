@@ -136,6 +136,7 @@ export const HIGGSEDIT_REGISTRO = 'higgsedit/higgsedit.json';
 export const APROVACOES_AUTOMATICAS = 'aprovacoes-automaticas.json';
 export const VERSOES_DO_PLUGIN = 'versoes-do-plugin.json';
 export const APRENDIZADOS = 'aprendizados.json';
+export const PROMESSAS_ANTERIORES = 'promessas-anteriores.json';
 export const ROTEIRO = 'roteiro.md';
 export const DOSSIE = 'dossie.json';
 export const ROTEIRO_VEREDITOS = 'roteiro-vereditos.json';

@@ -62,6 +62,7 @@ const COMMANDS = {
   'conferir-temas': { load: () => import('./lib/tema.mjs'), exportName: 'conferirTemas', args: ['"<projeto>"', "'<json>'"] },
   'conferir-apostas': { load: () => import('./lib/aposta.mjs'), exportName: 'conferirApostas', args: ["'<json>'"] },
   'escolher-tema': { load: () => import('./lib/tema.mjs'), exportName: 'escolherTema', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'trocar-promessa': { load: () => import('./lib/promessa.mjs'), exportName: 'trocarPromessa', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'escolher-voz': { load: () => import('./lib/voz.mjs'), exportName: 'escolherVoz', args: ['"<projeto>"', "'<json>'"] },
   dossie: { load: () => import('./lib/dossie.mjs'), exportName: 'dossie', args: ['"<projeto>"', '"<vídeo>"'] },
   'aprovar-roteiro': { load: () => import('./lib/dossie.mjs'), exportName: 'aprovarRoteiro', args: ['"<projeto>"', '"<vídeo>"'] },

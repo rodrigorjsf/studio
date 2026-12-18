@@ -28,11 +28,11 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 
 ## Entities
 
-- [Studio personas](entities/studio-personas.md) — ~15 studio roles in four families and the compressed solo-creator chain; the README section "Quem trabalha em cada etapa" holds the actors and Gates tables, the Crítico de roteiro the fifth Crítico, also judging a Short's own script, and the Estrategista de embalagem, an Autor that writes each topic's Aposta (updated 2026-12-17)
+- [Studio personas](entities/studio-personas.md) — ~15 studio roles in four families and the compressed solo-creator chain; the README section "Quem trabalha em cada etapa" holds the actors and Gates tables, the Crítico de roteiro the fifth Crítico, also judging a Short's own script, and the Estrategista de embalagem, an Autor that writes each topic's Aposta and the one that replaces a promise the research kills (updated 2026-12-17)
 
 ## Concepts
 
-- [Approval gate](concepts/approval-gate.md) — one gate primitive: maker, internal critic, consolidated notes, decision, round counter; review Rodadas in versioned folders; credit Gate and ~20% stop, the script Gate held by the recorded verdicts of the Verificador and of the Crítico de roteiro, who yields after two rejections, and held where a Short with a script of its own is narrated, the topic hers under `alta` unless the Perfil's `aposta` option says otherwise (updated 2026-12-17)
+- [Approval gate](concepts/approval-gate.md) — one gate primitive: maker, internal critic, consolidated notes, decision, round counter; review Rodadas in versioned folders; credit Gate and ~20% stop, the script Gate held by the recorded verdicts of the Verificador and of the Crítico de roteiro, who yields after two rejections, and held where a Short with a script of its own is narrated, the topic, and a promise the research kills, hers under `alta` unless the Perfil's `aposta` option says otherwise (updated 2026-12-17)
 - [Brand kit per front](concepts/brand-kit-per-front.md) — persisted, enforced identity per Projeto, built as projetos/<projeto>/kit.json, with the Narrado channel block (updated 2026-11-30)
 - [Canal dark production](concepts/canal-dark-production.md) — faceless long-form mode: measured template, added stages, policy as pipeline checks, open questions; not built (updated 2026-12-17)
 - [Caderno](concepts/caderno.md) — two-layer memory of Elogios, Queixas, Soluções, built in ticket #40; Diretor sole writer via the `caderno` command; issue drafts published only on her consent, built in ticket #43 (updated 2026-09-30)

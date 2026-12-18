@@ -1,8 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { PROMESSAS_ANTERIORES } from './layout.mjs';
 import {
   APOSTAS_NA_LISTA_MAX, FRASE_MAX_PALAVRAS, FRASE_MIN_PALAVRAS, TITULO_MAX_CARACTERES, TITULOS_POR_APOSTA_MAX, TITULOS_POR_APOSTA_MIN,
 } from './limites.mjs';
 import {
-  characterCount, isLine, isObject, normalizedLine, parseJson,
+  characterCount, isIsoDate, isLine, isObject, normalizedLine, parseJson, readJson,
 } from './valores.mjs';
 
 const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
@@ -42,6 +45,10 @@ export const APOSTA_RECORD = [
   ['cena', isLine, 'must be one line of text, the scene of the thumbnail in words'],
 ];
 
+export const PROMESSA_RECORD = [
+  ['promessaConfirmadaEm', isIsoDate, 'must be a date (ISO)'],
+];
+
 const PARTS = APOSTA_RECORD.map(([key]) => key);
 
 const detailOf = {
@@ -71,6 +78,19 @@ export const tidyAposta = ({
 export function apostaOf(record) {
   const aposta = Object.fromEntries(PARTS.map((key) => [key, record[key] ?? null]));
   return apostaProblem(aposta) === null ? tidyAposta(aposta) : null;
+}
+
+const isEarlierAposta = (entry) => isObject(entry)
+  && apostaProblem(Object.fromEntries(PARTS.map((key) => [key, entry[key]]))) === null
+  && isLine(entry.motivo)
+  && isIsoDate(entry.trocadaEm);
+
+export function readEarlierApostas(dir) {
+  const file = path.join(dir, PROMESSAS_ANTERIORES);
+  if (!fs.existsSync(file)) return { anteriores: [] };
+  const saved = readJson(file);
+  if (isObject(saved) && Array.isArray(saved.promessas) && saved.promessas.every(isEarlierAposta)) return { anteriores: saved.promessas };
+  return { problem: `${PROMESSAS_ANTERIORES} must hold the list promessas, each an Aposta with its motivo and trocadaEm` };
 }
 
 function entryShapeProblem(entry) {
