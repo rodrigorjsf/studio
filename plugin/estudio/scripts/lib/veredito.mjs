@@ -4,7 +4,7 @@ import path from 'node:path';
 import { nfc } from './estado.mjs';
 import { DOSSIE, ROTEIRO, ROTEIRO_VEREDITOS } from './layout.mjs';
 import { CRITICO_DE_ROTEIRO_MAX_REJEICOES, VERIFICADOR_MAX_REJEICOES } from './limites.mjs';
-import { versaoDoPlugin } from './versao-do-plugin.mjs';
+import { pluginVersion } from './versao-do-plugin.mjs';
 import { findVideo, updateVideoRecord } from './video.mjs';
 import {
   isObject, nowOf, parseJson, readJson, wholeCount,
@@ -140,7 +140,7 @@ export function registrarVeredito(folder, projetoNome, videoNome, turnText) {
     escalado,
     cedeu,
     registradoEm: nowOf().toISOString(),
-    versaoDoPlugin: versaoDoPlugin(),
+    versaoDoPlugin: pluginVersion(),
   };
   const { data, message } = updateVideoRecord(dir, (current) => {
     current.turnosInternos = (current.turnosInternos ?? 0) + 1;

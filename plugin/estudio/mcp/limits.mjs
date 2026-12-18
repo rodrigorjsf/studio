@@ -1,18 +1,17 @@
-// The Gemini API's limits, told apart (issue #223). The class rests on a field of the error body,
-// never on the wording of its message:
+// The Gemini API's limits, told apart. The class rests on a field of the error body, never on the
+// wording of its message:
 //
 // - The Interactions API, which the studio calls, answers `{"error": {"code": "<snake_case>",
 //   "message"}}`: `rate_limit_exceeded` and `too_many_requests` are a per-minute (or per-second)
 //   limit, `quota_exceeded` the daily quota, `payment_required` (HTTP 402) an empty Prepay balance
-//   (the "API errors" page of the Gemini API docs, read 2026-12-17; see issue #223).
+//   (the "API errors" page of the Gemini API docs, read 2026-12-17).
 // - The older generateContent shape carries a `google.rpc.QuotaFailure` whose `quotaId` names the
 //   window (`GenerateRequestsPerMinutePerProjectPerModel`, `...PerDay...`) and a `RetryInfo` with
 //   `retryDelay` ("27s").
 //
-// What the studio does with each, per the table of #223: a minute limit waits as long as the
-// provider says, within MAX_WAIT_SECONDS, and tries again; a day limit is the caller's to route
-// (images change model, narration stops); no balance stops at once; a 429 it cannot classify
-// waits and tries once.
+// What the studio does with each: a minute limit waits as long as the provider says, within
+// MAX_WAIT_SECONDS, and tries again; a day limit is the caller's to route (images change model,
+// narration stops); no balance stops at once; a 429 it cannot classify waits and tries once.
 import { Refusal } from './refusal.mjs';
 
 export const MAX_WAIT_SECONDS = 60;
@@ -29,10 +28,30 @@ const BALANCE_CODES = new Set(['payment_required']);
 const QUOTA_FAILURE = 'type.googleapis.com/google.rpc.QuotaFailure';
 const RETRY_INFO = 'type.googleapis.com/google.rpc.RetryInfo';
 
-// The words her Diretor and the refusals use for each class.
-export const LIMITE = {
-  minute: 'minuto', day: 'dia', balance: 'saldo', unclassified: 'desconhecido',
+// Each class: the refusal's reason, the pt-BR label the Diretor reads in `details.limite`, and
+// what a model or service is doing when that limit stops it.
+export const LIMITS = {
+  minute: { reason: 'limited', label: 'minuto', doing: 'is limiting requests per minute' },
+  day: { reason: 'daily-limit', label: 'dia', doing: 'reached its daily limit' },
+  balance: { reason: 'no-balance', label: 'saldo', doing: 'has no balance left, or its spending limit is reached' },
+  unclassified: { reason: 'limited', label: 'desconhecido', doing: 'is limiting requests or its quota is used up' },
 };
+
+// What each class adds to the refusal, after what the service is doing.
+const ADVICE = {
+  minute: '',
+  day: ' It resets at midnight, Pacific time.',
+  balance: ' Add credits or raise the limit in the billing page of Google AI Studio; the studio does not try again.',
+  unclassified: '',
+};
+
+// A refusal that still carries the class of the limit behind it (`limit`), for withLimitWaits
+// and the image routing.
+export function limitedRefusal(reason, message, details, limit) {
+  const refusal = new Refusal(reason, message, details);
+  refusal.limit = limit;
+  return refusal;
+}
 
 function errorOf(payload) {
   try {
@@ -72,7 +91,7 @@ export function classifyLimit(status, payload, headers) {
   const error = errorOf(payload);
   const code = typeof error?.code === 'string' ? error.code : null;
   const retryAfterSeconds = retryAfterSecondsOf(headers) ?? retryDelaySecondsOf(error);
-  let kind = 'unclassified';
+  let kind;
   if (status === 402 || BALANCE_CODES.has(code)) kind = 'balance';
   else if (DAY_CODES.has(code)) kind = 'day';
   else if (MINUTE_CODES.has(code)) kind = 'minute';
@@ -80,22 +99,12 @@ export function classifyLimit(status, payload, headers) {
   return { kind, retryAfterSeconds };
 }
 
-const REASONS = {
-  minute: 'limited', day: 'daily-limit', balance: 'no-balance', unclassified: 'limited',
-};
-
-// The refusal of a limit, before any wait: `limit` carries the class for withLimitWaits and for
-// the image routing; `details.limite` names it for the Diretor.
-export function limitRefusal({ label, status, kind, retryAfterSeconds, providerSaid }) {
-  const messages = {
-    minute: `${label} is limiting requests per minute (HTTP ${status}).`,
-    day: `${label} reached its daily limit for this model (HTTP ${status}). It resets at midnight, Pacific time.`,
-    balance: `${label} has no balance left, or the spending limit is reached (HTTP ${status}). Add credits or raise the limit in the billing page of Google AI Studio; the studio does not try again.`,
-    unclassified: `${label} is limiting requests or the quota is used up (HTTP ${status}).`,
-  };
-  const refusal = new Refusal(REASONS[kind], `${messages[kind]}${providerSaid}`, { limite: LIMITE[kind] });
-  refusal.limit = { kind, retryAfterSeconds };
-  return refusal;
+// The refusal of a limit, before any wait; `details.limite` names its class for the Diretor.
+export function limitRefusal({
+  label, status, kind, retryAfterSeconds, providerSaid,
+}) {
+  const { reason, label: limite, doing } = LIMITS[kind];
+  return limitedRefusal(reason, `${label} ${doing} (HTTP ${status}).${ADVICE[kind]}${providerSaid}`, { limite }, { kind, retryAfterSeconds });
 }
 
 function waitScaleOf(environment) {
@@ -106,17 +115,13 @@ function waitScaleOf(environment) {
 
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
-function tooLong(error, seconds) {
-  const refusal = new Refusal(error.reason, `${error.message} The provider asked to wait ${seconds} s, longer than the ${MAX_WAIT_SECONDS} s the studio waits; try again later.`, {
-    ...error.details, esperaPedidaSegundos: seconds, esperaMaximaSegundos: MAX_WAIT_SECONDS,
-  });
-  refusal.limit = error.limit;
-  return refusal;
-}
+const tooLong = (error, seconds) => limitedRefusal(error.reason, `${error.message} The provider asked to wait ${seconds} s, longer than the ${MAX_WAIT_SECONDS} s the studio waits; try again later.`, {
+  ...error.details, esperaPedidaSegundos: seconds, esperaMaximaSegundos: MAX_WAIT_SECONDS,
+}, error.limit);
 
-// Runs `call` and, on a limit that waiting can clear, waits as the table of #223 says and calls
-// again: a minute limit up to MINUTE_RETRIES times, a 429 it cannot classify once. A day limit,
-// no balance, or a wait over the maximum is thrown at once, with `limit` still on it.
+// Runs `call` and, on a limit that waiting can clear, waits and calls again: a minute limit up to
+// MINUTE_RETRIES times, a 429 it cannot classify once. A day limit, no balance, or a wait over the
+// maximum is thrown at once, with `limit` still on it.
 export async function withLimitWaits(call, environment) {
   let retries = 0;
   for (;;) {

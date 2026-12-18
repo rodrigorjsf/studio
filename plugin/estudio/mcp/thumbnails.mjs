@@ -68,7 +68,14 @@ async function drawAll(requests, credentials, environment) {
     } catch (error) {
       if (!(error instanceof Refusal) || images.length === 0) throw error;
       const made = images.map((image) => image.relativePath);
-      throw new Refusal(error.reason, `${error.message} The images already made were kept: ${made.join(', ')}.`, { ...error.details, feitas: made });
+      const kept = images.map(({ relativePath, model }) => `${relativePath} (${model})`);
+      const changed = images.find((image) => image.modelChange);
+      throw new Refusal(error.reason, `${error.message} The images already made were kept: ${kept.join(', ')}.`, {
+        ...error.details,
+        feitas: made,
+        modelos: Object.fromEntries(images.map(({ relativePath, model }) => [relativePath, model])),
+        ...(changed ? { modelChange: changed.modelChange } : {}),
+      });
     }
   }
   return images;
@@ -90,7 +97,7 @@ export async function generateThumbnails(args, environment) {
     }) => ({
       path, relativePath, mimeType, bytes, model, cost,
     })),
-    // Why a variant moved to Nano Banana 2.1, when one did (#223): the Diretor tells her in one line.
+    // Why a variant moved to Nano Banana 2.1, when one did: the Diretor tells her in one line.
     ...(changed ? { modelChange: changed.modelChange } : {}),
     cost: totalCost(images),
   };

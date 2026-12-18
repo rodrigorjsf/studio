@@ -14,7 +14,7 @@ import {
   AMOSTRAS_ROSTO, FRAMES_ROSTO, FRAMES_VISAO_GERAL, KIT, MEDICOES_ROSTO, ORIGINAL, PRINTS, PROJETOS, VIDEO_DOC, VIDEOS, ZONA_DO_ROSTO,
 } from './layout.mjs';
 import { HISTORY_RECORD } from './registro.mjs';
-import { anotarVersao } from './versao-do-plugin.mjs';
+import { recordVersion } from './versao-do-plugin.mjs';
 import { isObject, parseJson } from './valores.mjs';
 
 // The Vídeo briefing asks only what a Kit de marca never answers — these five, every time —
@@ -68,7 +68,7 @@ export function createNarradoVideo(projetoDir, video, { status, videoLongo = nul
   fs.writeFileSync(path.join(dir, VIDEO_DOC), videoDocument(video, {
     status, original: null, sections: [], videoLongo,
   }, new Date().toISOString()));
-  anotarVersao(dir);
+  recordVersion(dir);
   return dir;
 }
 
@@ -100,7 +100,7 @@ export function novoVideo(folder, projetoNome, videoNome, recording) {
   for (const sub of [PRINTS, FRAMES_VISAO_GERAL, FRAMES_ROSTO]) fs.mkdirSync(path.join(dir, ...sub.split('/')), { recursive: true });
   fs.copyFileSync(source, path.join(dir, ...original.split('/')), fs.constants.COPYFILE_EXCL);
   fs.writeFileSync(path.join(dir, VIDEO_DOC), videoDocument(video, { status: 'Briefing', original, sections: SECTIONS }, new Date().toISOString()));
-  anotarVersao(dir);
+  recordVersion(dir);
   const kit = JSON.parse(fs.readFileSync(path.join(projetoDir, KIT), 'utf8'));
   return {
     created: true,

@@ -115,5 +115,5 @@ const answer = await subcommand(target, ...args);
 // made over several versions says which; `estado` tells her when the version changed.
 const projetoAt = entry.args.indexOf('"<projeto>"');
 const videoAt = entry.args.findIndex((arg) => arg === '"<vídeo>"' || arg === '"<curto>"');
-if (projetoAt !== -1 && videoAt !== -1) (await import('./lib/versao-do-plugin.mjs')).anotarVersaoDoVideo(target, args[projetoAt], args[videoAt]);
+if (projetoAt !== -1 && videoAt !== -1) (await import('./lib/versao-do-plugin.mjs')).recordVersionOfVideo(target, args[projetoAt], args[videoAt]);
 process.stdout.write(`${JSON.stringify(answer, null, 2)}\n`);

@@ -19,7 +19,7 @@ import {
   DISMISSAL_RECORD, HISTORY_RECORD, HYPOTHESIS_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD,
 } from './registro.mjs';
 import { dueMarkOf, remindersOf } from './lembretes.mjs';
-import { mudancasDeVersao, videoFolderOf } from './versao-do-plugin.mjs';
+import { untoldVersionChanges, videoFolderOf } from './versao-do-plugin.mjs';
 import { byName, isIsoDate, isLine, isNonNegativeNumber, nowOf, wholeCount } from './valores.mjs';
 
 // Files an OS or Claude drops into any folder; they do not make a folder "not empty".
@@ -369,7 +369,7 @@ export function estadoDaSessao(folder) {
     .filter((video) => video.status && !isFinished(video.status))
     .flatMap((video) => {
       const dir = videoFolderOf(folder, projeto.id, video.id);
-      return dir ? mudancasDeVersao(dir).map((mudanca) => ({ projeto: projeto.id, video: video.id, ...mudanca })) : [];
+      return dir ? untoldVersionChanges(dir).map((mudanca) => ({ projeto: projeto.id, video: video.id, ...mudanca })) : [];
     }));
   return { ...state, avisosDeVersao };
 }

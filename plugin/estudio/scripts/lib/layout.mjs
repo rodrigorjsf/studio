@@ -57,7 +57,7 @@
 //                                    Gate, her Autonomia then and when; she is always told
 //   projetos/<projeto>/videos/<vídeo>/modelo-de-imagem.json  written when a Gemini limit moved the Vídeo's
 //                                    images from Nano Banana 3 to 2.1: the model, why and since when; the
-//                                    rest of the Vídeo stays on it (mcp/imagery.mjs, issue #223)
+//                                    rest of the Vídeo stays on it (mcp/imagery.mjs)
 //   projetos/<projeto>/videos/<vídeo>/versoes-do-plugin.json  each version of the plugin the Vídeo was
 //                                    worked on, from the one it started on, with the date it was first
 //                                    seen and when `estado` told her of the change (versao-do-plugin.mjs)

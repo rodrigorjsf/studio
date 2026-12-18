@@ -65,7 +65,7 @@ export async function send({
   if (REJECTED_STATUSES.has(status)) {
     throw new Refusal('rejected', `${label} did not accept the request (HTTP ${status}). Check that the key is the one for ${label} and was copied whole, and ${alsoCheck}.${providerSaid(payload, headers)}`);
   }
-  // Gemini's limits are told apart (limits.mjs, #223); the other providers' 429 stays one refusal.
+  // Gemini's limits are told apart (limits.mjs); the other providers' 429 stays one refusal.
   if (serviceId === 'gemini' && (status === 429 || status === 402)) {
     throw limitRefusal({
       label, status, ...classifyLimit(status, payload, response.headers), providerSaid: providerSaid(payload, headers),

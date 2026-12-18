@@ -33,7 +33,7 @@ export const refusal = ({ reason, message, details }) => ({
 const imagePrices = IMAGE_SIZES.map((imageSize) => `${imageSize} ${imageCost({ imageSize }).usd} USD`).join(', ');
 const thumbnailPrice = imageCost({ imageSize: THUMBNAIL_SIZE }).usd;
 const reviewPrices = reviewListPrices();
-// What the Gemini limits do to an image (#223, limits.mjs), told to the Diretor in each image tool.
+// What the Gemini limits do to an image (limits.mjs), told to the Diretor in each image tool.
 const IMAGE_LIMITS_TEXT = `When Gemini limits a request: a per-minute limit waits as long as Gemini asks (at most a minute) and tries again; a daily limit of ${IMAGE_MODEL} draws with ${FALLBACK_IMAGE_MODEL} (same price, same request), and every later image of that Vídeo goes to ${FALLBACK_IMAGE_MODEL} too, which the answer says in modelChange (from, to, reason daily-limit or unclassified-limit); no balance is the refusal no-balance at once; when ${FALLBACK_IMAGE_MODEL} is limited too the refusal names both limits.`;
 const reviewPriceText = `list price of ${PRICE_DATE}: ${reviewPrices.now.perMinute} USD per minute of video plus ${reviewPrices.now.perReview} USD per review, and ${reviewPrices.later.perMinute} USD plus ${reviewPrices.later.perReview} USD from ${reviewPrices.laterFrom}`;
 

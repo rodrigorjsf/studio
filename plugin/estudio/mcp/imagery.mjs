@@ -3,18 +3,15 @@ import path from 'node:path';
 import { GERADOS, MODELO_DE_IMAGEM } from '../scripts/lib/layout.mjs';
 import { nowOf, readJson } from '../scripts/lib/valores.mjs';
 import { API_REVISION, INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
-import { LIMITE, withLimitWaits } from './limits.mjs';
+import { FALLBACK_IMAGE_MODEL, IMAGE_MODEL, IMAGE_MODEL_NAMES } from './image-models.mjs';
+import { LIMITS, limitedRefusal, withLimitWaits } from './limits.mjs';
 import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
 import { imageCost } from './prices.mjs';
 import { post } from './provider-call.mjs';
 import { Refusal } from './refusal.mjs';
 import { SERVICES, credentialsOf, requestTimeoutMs } from './services.mjs';
 
-export const IMAGE_MODEL = 'gemini-nano-banana-3';
-// The model a Vídeo's images move to when Nano Banana 3 meets its daily limit (#223): same list
-// price, the same request.
-export const FALLBACK_IMAGE_MODEL = 'gemini-nano-banana-2.1';
-const MODEL_NAMES = { [IMAGE_MODEL]: 'Nano Banana 3', [FALLBACK_IMAGE_MODEL]: 'Nano Banana 2.1' };
+export { FALLBACK_IMAGE_MODEL, IMAGE_MODEL };
 export const ASPECT_RATIOS = ['1:1', '1:4', '1:8', '2:3', '3:2', '3:4', '4:1', '4:3', '4:5', '5:4', '8:1', '9:16', '16:9', '21:9'];
 export const IMAGE_SIZES = ['1K', '2K', '4K'];
 export const SHOWS = ['place', 'object', 'scene', 'crowd', 'invented-figure', 'abstract'];
@@ -157,30 +154,23 @@ function moveProduction(folder, change, environment) {
 // Why 3's refusal moves the Vídeo to 2.1, or null when it does not: a day limit, or a 429 that
 // could not be classified and did not clear after its one wait. A minute limit, no balance and
 // every other refusal stop as they are.
+// A wait longer than the maximum is a refusal as it stands, never a change of model.
 const FALLBACK_REASONS = { day: 'daily-limit', unclassified: 'unclassified-limit' };
 const fallbackReasonOf = (error) => (error instanceof Refusal && !error.details?.esperaPedidaSegundos ? FALLBACK_REASONS[error.limit?.kind] ?? null : null);
-
-const KIND_OF_REASON = { 'daily-limit': 'day', 'unclassified-limit': 'unclassified' };
-const LIMIT_WORDS = {
-  day: 'reached its daily limit',
-  minute: 'is limiting requests per minute',
-  unclassified: 'is limiting requests',
-  balance: 'has no balance left',
-};
+const kindOfFallbackReason = (reason) => Object.keys(FALLBACK_REASONS).find((kind) => FALLBACK_REASONS[kind] === reason) ?? 'unclassified';
 
 // 2.1 limited too, after 3 moved the Vídeo to it for `why`: the studio stops and names both limits.
 function limitedAfterMove(why, error) {
   if (!(error instanceof Refusal) || !error.limit) return error;
-  const first = KIND_OF_REASON[why] ?? 'unclassified';
-  const refusal = new Refusal(error.reason, `${MODEL_NAMES[IMAGE_MODEL]} ${LIMIT_WORDS[first]}, and ${MODEL_NAMES[FALLBACK_IMAGE_MODEL]}, which draws this Vídeo's images since, ${LIMIT_WORDS[error.limit.kind]} too, so the image could not be drawn. ${error.message}`, {
+  const first = kindOfFallbackReason(why);
+  const message = `${IMAGE_MODEL_NAMES[IMAGE_MODEL]} ${LIMITS[first].doing}, and ${IMAGE_MODEL_NAMES[FALLBACK_IMAGE_MODEL]}, which draws this Vídeo's images since, ${LIMITS[error.limit.kind].doing} too, so the image could not be drawn. ${error.message}`;
+  return limitedRefusal(error.reason, message, {
     ...error.details,
-    limites: { [IMAGE_MODEL]: LIMITE[first], [FALLBACK_IMAGE_MODEL]: LIMITE[error.limit.kind] },
-  });
-  refusal.limit = error.limit;
-  return refusal;
+    limites: { [IMAGE_MODEL]: LIMITS[first].label, [FALLBACK_IMAGE_MODEL]: LIMITS[error.limit.kind].label },
+  }, error.limit);
 }
 
-// Draws one image, routed through the Gemini limits (#223, limits.mjs): a minute limit waits and
+// Draws one image, routed through the Gemini limits (limits.mjs): a minute limit waits and
 // tries again; a day limit on 3 draws with 2.1 and keeps 2.1 for the rest of the Vídeo; a 429
 // that cannot be classified waits and tries 3 once more, then 2.1 once; no balance stops at once.
 export async function drawImage(request, credentials, environment) {

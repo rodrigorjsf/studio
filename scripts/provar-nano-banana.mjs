@@ -7,7 +7,7 @@
 // HOW   One paid image (about USD 0.034 at 1K, USD 0.05 at 2K). The key is the maintainer's own,
 //       typed in his terminal and never passed to an agent:
 //         read -s -x -P "Gemini key: " GEMINI_API_KEY      (fish)
-//         node scripts/probar-nano-banana.mjs [--size 1K|2K|4K] [--aspect 16:9] [--model 3]
+//         node scripts/provar-nano-banana.mjs [--size 1K|2K|4K] [--aspect 16:9] [--model 3]
 //       It prints the answer (model, bytes, cost) or the refusal, with the key masked, and keeps
 //       the image in a temporary folder it names.
 import fs from 'node:fs';
@@ -55,7 +55,7 @@ function referencePng(width = 64, height = 64, [red, green, blue] = [32, 64, 96]
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', header), chunk('IDAT', pixels), chunk('IEND', Buffer.alloc(0))]);
 }
 
-const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'probar-nano-banana-'));
+const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'provar-nano-banana-'));
 const reference = path.join(folder, 'referencia.png');
 fs.writeFileSync(reference, referencePng());
 if (values.model === '2.1') {

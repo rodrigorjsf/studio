@@ -297,6 +297,8 @@ test('thumbnails already drawn are kept when a later variant meets both limits',
   const refusal = refusalOf(result);
   assert.equal(refusal.reason, 'daily-limit');
   assert.deepEqual(refusal.details.feitas, ['gerados/miniatura-1.jpg']);
+  assert.deepEqual(refusal.details.modelos, { 'gerados/miniatura-1.jpg': MODEL_3 });
+  assert.match(refusal.message, /gerados\/miniatura-1\.jpg \(gemini-nano-banana-3\)/);
   assert.ok(fs.existsSync(path.join(folder, 'gerados', 'miniatura-1.jpg')));
   assertNoKey(result, server);
 });
@@ -364,6 +366,6 @@ test('the Artista generativo, the edicao skill and the novo-video skill say what
   const novoVideo = pluginText('skills', 'novo-video', 'SKILL.md');
 
   for (const word of ['modelChange', '`daily-limit`', '`no-balance`', '`limited`', 'gemini-nano-banana-2.1']) assert.ok(artista.includes(word), `the Artista misses ${word}`);
-  for (const word of ['modelChange', '`daily-limit`', '`no-balance`', 'Guardião da marca']) assert.ok(edicao.includes(word), `edicao misses ${word}`);
+  for (const word of ['modelChange', '`daily-limit`', '`unclassified-limit`', '`no-balance`', 'Guardião da marca']) assert.ok(edicao.includes(word), `edicao misses ${word}`);
   for (const word of ['`daily-limit`', '`no-balance`', 'never changes the voice or the model']) assert.ok(novoVideo.includes(word), `novo-video misses ${word}`);
 });

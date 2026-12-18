@@ -1,5 +1,5 @@
 // The version of the plugin this copy of the studio is, and the record each Vídeo keeps of the
-// versions it was worked on (issue #224). A Vídeo takes days and the plugin can change under it:
+// versions it was worked on. A Vídeo takes days and the plugin can change under it:
 // Claude Code updates a marketplace on its own when she turned that on, and a session keeps the
 // copy it loaded until `/reload-plugins` or its next start. The plugin cannot hold its version, so
 // it notices a change and says so.
@@ -32,7 +32,7 @@ function manifestVersion() {
 }
 
 // The version of the plugin that runs: plugin.json's, or null when it cannot be read.
-export function versaoDoPlugin(environment = process.env) {
+export function pluginVersion(environment = process.env) {
   const override = environment[VERSION_OVERRIDE]?.trim();
   if (override) return override;
   if (shippedVersion === undefined) shippedVersion = manifestVersion();
@@ -71,8 +71,8 @@ function writeRecord(dir, versoes) {
 
 // Records the running version on the Vídeo folder `dir` when it differs from the last one
 // recorded. `start` is false for `estado`, which never starts a record a Vídeo does not have.
-export function anotarVersao(dir, { start = true, environment = process.env } = {}) {
-  const versao = versaoDoPlugin(environment);
+export function recordVersion(dir, { start = true, environment = process.env } = {}) {
+  const versao = pluginVersion(environment);
   if (versao === null) return;
   const record = readRecord(dir);
   if (record.damaged || (record.absent && !start)) return;
@@ -83,8 +83,8 @@ export function anotarVersao(dir, { start = true, environment = process.env } = 
 
 // `estado`'s side: records the running version on a Vídeo in progress, then returns each change
 // not reported yet ({de, para}) and marks it reported, so the Diretor tells her of it once.
-export function mudancasDeVersao(dir, environment = process.env) {
-  anotarVersao(dir, { start: false, environment });
+export function untoldVersionChanges(dir, environment = process.env) {
+  recordVersion(dir, { start: false, environment });
   const { versoes } = readRecord(dir);
   if (!versoes) return [];
   const avisadaEm = nowOf(environment).toISOString();
@@ -99,7 +99,9 @@ export function mudancasDeVersao(dir, environment = process.env) {
 }
 
 // The folder of the Vídeo `video` of the Projeto `projeto` in the Estúdio `estudio`, matched with
-// the names composed (a Mac may store them decomposed), or null when it is not a Vídeo.
+// the names composed (a Mac may store them decomposed), or null when it is not a Vídeo. Not
+// findVideo of video.mjs: that one runs the whole estado() and video.mjs imports this module,
+// and the CLI calls this after every command on a Vídeo, so it reads two folders and no more.
 export function videoFolderOf(estudio, projeto, video) {
   const named = (dir, name) => {
     try {
@@ -115,7 +117,7 @@ export function videoFolderOf(estudio, projeto, video) {
 }
 
 // The CLI's side: after a command on a Vídeo, record the version it ran on.
-export function anotarVersaoDoVideo(estudio, projeto, video) {
+export function recordVersionOfVideo(estudio, projeto, video) {
   const dir = videoFolderOf(estudio, projeto, video);
-  if (dir) anotarVersao(dir);
+  if (dir) recordVersion(dir);
 }
