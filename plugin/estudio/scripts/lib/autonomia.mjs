@@ -38,7 +38,7 @@ import {
 
 const RESULTADO_PRIMEIRO = ['tema', 'promessa', 'roteiro', 'narracao', ...ETAPAS, 'custo', 'escalada', 'decisao'];
 const AUTOMATIC = { baixa: [], média: [], alta: RESULTADO_PRIMEIRO };
-const NEVER_AUTOMATIC = ['creditos', 'higgsedit', 'precorte', 'kit', 'revisao', 'aprendizados', 'hipotese'];
+const NEVER_AUTOMATIC = ['creditos', 'higgsedit', 'precorte', 'kit', 'revisao', 'aprendizados', 'hipotese', 'layout'];
 const GATES = new Set([...Object.values(AUTOMATIC).flat(), ...NEVER_AUTOMATIC]);
 // The Gates whose record must say what the Diretor chose: no command of their own carries it.
 const NEEDS_DECISAO = new Set(['tema', 'promessa', 'custo', 'escalada', 'decisao']);

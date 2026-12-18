@@ -7,6 +7,7 @@ import { briefingTemplate, unansweredSections } from './briefing.mjs';
 import { estado, nfc, subfolders } from './estado.mjs';
 import { channelAnswerProblems, defaultKit } from './kit.mjs';
 import { KIT, KIT_ASSETS, MARKER, MUSICA, PROJETO_DOC, PROJETOS, VIDEO_KIT, VIDEOS } from './layout.mjs';
+import { layoutsWithoutApproval } from './miniatura-aprovacao.mjs';
 import { DEFAULT_TIPO, briefingTipo, tipoProblem } from './tipo.mjs';
 
 // A Projeto is a folder named as she calls it ("Minha Empresa"), so the name must be a
@@ -83,7 +84,9 @@ export function aprovarKit(folder, nome) {
   if (projeto.kit === 'pendente') errors.push(`${KIT}: missing`);
   const dir = path.join(folder, PROJETOS, findProjeto(folder, nome));
   if (projeto.tipo === 'narrado' && ['aguardando-aprovacao', 'ok'].includes(projeto.kit)) {
-    channelAnswerProblems(JSON.parse(fs.readFileSync(path.join(dir, KIT), 'utf8'))).forEach((message) => errors.push(`${KIT}: ${message}`));
+    const kitToApprove = JSON.parse(fs.readFileSync(path.join(dir, KIT), 'utf8'));
+    channelAnswerProblems(kitToApprove).forEach((message) => errors.push(`${KIT}: ${message}`));
+    layoutsWithoutApproval(dir, null, kitToApprove).forEach((layout) => errors.push(`${KIT}: canal.miniatura.layouts lists ${layout}, which has no approved example: draw it with exemplo-de-miniatura and record her choice with aprovar-layout`));
   }
   const briefingFile = path.join(dir, PROJETO_DOC);
   const unanswered = fs.existsSync(briefingFile) ? unansweredSections(fs.readFileSync(briefingFile, 'utf8')) : 0;

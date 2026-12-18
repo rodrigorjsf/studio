@@ -22,7 +22,7 @@ const ORIGINS = ['gerada', 'arquivo'];
 const WIDTH = 1280;
 const HEIGHT = 720;
 const JPEG_QUALITY = 3;
-const FIT = `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=increase,crop=${WIDTH}:${HEIGHT}`;
+export const FIT = `scale=${WIDTH}:${HEIGHT}:force_original_aspect_ratio=increase,crop=${WIDTH}:${HEIGHT}`;
 const ARCHIVE_TREATMENT = 'eq=contrast=1.12:saturation=1.15,vignette=PI/5';
 const KEEP_SHAPE = `scale=w='min(iw,${WIDTH})':h=-2`;
 
@@ -61,7 +61,7 @@ function sizeOf(ffprobe, file) {
   }
 }
 
-function encode({ ffmpeg, ffprobe, source, partial }) {
+export function encode({ ffmpeg, ffprobe, source, partial }) {
   const drawn = runTool(ffmpeg, [
     '-v', 'error', '-y', '-i', source.file, '-vf', source.filter, '-pix_fmt', 'yuvj420p', '-frames:v', '1', '-c:v', 'mjpeg', '-q:v', String(JPEG_QUALITY), '-f', 'image2', partial,
   ], { encoding: 'utf8' });
