@@ -12,12 +12,14 @@ import {
 } from './miniatura-aprovacao.mjs';
 import { drawThumbnailText } from './miniatura-desenho.mjs';
 import { linesOf, tidyPhrase } from './miniatura-estilo.mjs';
-import { DETAIL_LAYOUTS, detailOf } from './miniatura-layouts.mjs';
+import {
+  DETAIL_LAYOUTS, DOCUMENT_LAYOUT, MAP_LAYOUT, detailOf, detailProblem,
+} from './miniatura-layouts.mjs';
 import { runTool, works } from './programa.mjs';
 import { isLine, readJson } from './valores.mjs';
 
 const SAMPLE_PHRASE = 'Seu título aqui';
-const SAMPLE_DETAILS = { documento: { x: 0.55, y: 0.3 }, mapa: { x: 0.62, y: 0.38 } };
+const SAMPLE_DETAILS = { [DOCUMENT_LAYOUT]: { x: 0.55, y: 0.3 }, [MAP_LAYOUT]: { x: 0.62, y: 0.38 } };
 const DOCUMENT_ROWS = 12;
 const PICTURE_SIZE = '1280x720';
 
@@ -36,11 +38,11 @@ const SAMPLE_PICTURES = {
 };
 
 const samplePictureOf = (layout) => {
-  if (layout === 'documento') return SAMPLE_PICTURES.document;
-  return layout === 'mapa' ? SAMPLE_PICTURES.map : SAMPLE_PICTURES.scene;
+  if (layout === DOCUMENT_LAYOUT) return SAMPLE_PICTURES.document;
+  return layout === MAP_LAYOUT ? SAMPLE_PICTURES.map : SAMPLE_PICTURES.scene;
 };
 
-function layoutOf(requestText, fields) {
+function readLayoutRequest(requestText, fields) {
   const { input, problem } = readInput(requestText, fields, ['layout']);
   if (problem) return { refusal: { reason: 'invalid-input', message: problem } };
   if (typeof input.layout !== 'string') return { refusal: { reason: 'invalid-input', message: 'layout must be the name of a layout the studio draws' } };
@@ -48,26 +50,24 @@ function layoutOf(requestText, fields) {
   return { input };
 }
 
-function styledProjeto(folder, projetoNome, input) {
+function styledProjeto(folder, projetoNome) {
   const { projeto, dir, refusal } = narradoProjeto(folder, projetoNome);
   if (refusal) return { refusal };
   const style = thumbnailStyleOf(readJson(path.join(dir, KIT)));
   if (!style) return { refusal: { reason: 'no-thumbnail-style', projeto: projeto.id, message: 'the Kit has no thumbnail style: add the collage she approved with editar-kit first, then draw the examples of the other layouts' } };
   const errors = thumbnailStyleProblems(style, dir);
   if (errors.length > 0) return { refusal: { reason: 'invalid-style', projeto: projeto.id, errors } };
-  return { projeto, dir, style, input };
+  return { projeto, dir, style };
 }
 
-function exampleRequest({ input, style }) {
+function exampleRequest(input) {
   const phrase = input.frase ?? SAMPLE_PHRASE;
   const problem = isLine(phrase) ? phraseProblem(phrase) : 'must be one line of text';
   if (problem) return { refusal: { reason: 'invalid-phrase', message: `frase ${problem}` } };
-  if (!DETAIL_LAYOUTS.includes(input.layout)) {
-    return input.detalhe === undefined ? { phrase: tidyPhrase(phrase), style } : { refusal: { reason: 'invalid-input', message: `detalhe is only for the layouts that circle a detail (${DETAIL_LAYOUTS.join(', ')})` } };
-  }
-  const detail = input.detalhe === undefined ? SAMPLE_DETAILS[input.layout] : detailOf(input.detalhe);
-  if (!detail) return { refusal: { reason: 'invalid-input', message: 'detalhe must be {x, y}, each a fraction from 0 to 1 of the picture the viewer sees circled' } };
-  return { phrase: tidyPhrase(phrase), detail };
+  const circlesADetail = DETAIL_LAYOUTS.includes(input.layout);
+  const detailMessage = circlesADetail && input.detalhe === undefined ? null : detailProblem(input.layout, input.detalhe);
+  if (detailMessage) return { refusal: { reason: 'invalid-input', message: detailMessage } };
+  return { phrase: tidyPhrase(phrase), detail: circlesADetail ? detailOf(input.detalhe) ?? SAMPLE_DETAILS[input.layout] : null };
 }
 
 function drawSamplePicture({ ffmpeg, layout, output }) {
@@ -104,11 +104,11 @@ async function drawExample({
 }
 
 export async function exemploDeMiniatura(folder, projetoNome, requestText, ffmpeg, ffprobe) {
-  const { input, refusal: unusable } = layoutOf(requestText, ['layout', 'frase', 'detalhe']);
+  const { input, refusal: unusable } = readLayoutRequest(requestText, ['layout', 'frase', 'detalhe']);
   if (unusable) return { drawn: false, ...unusable };
-  const { projeto, dir, style, refusal } = styledProjeto(folder, projetoNome, input);
+  const { projeto, dir, style, refusal } = styledProjeto(folder, projetoNome);
   if (refusal) return { drawn: false, ...refusal };
-  const request = exampleRequest({ input, style });
+  const request = exampleRequest(input);
   if (request.refusal) return { drawn: false, projeto: projeto.id, ...request.refusal };
   if (!works(ffmpeg, '-version') || !works(ffprobe, '-version')) return { drawn: false, projeto: projeto.id, reason: 'no-ffmpeg' };
 
@@ -139,9 +139,9 @@ export async function exemploDeMiniatura(folder, projetoNome, requestText, ffmpe
 }
 
 export function aprovarLayout(folder, projetoNome, requestText) {
-  const { input, refusal: unusable } = layoutOf(requestText, ['layout']);
+  const { input, refusal: unusable } = readLayoutRequest(requestText, ['layout']);
   if (unusable) return { approved: false, ...unusable };
-  const { projeto, dir, style, refusal } = styledProjeto(folder, projetoNome, input);
+  const { projeto, dir, style, refusal } = styledProjeto(folder, projetoNome);
   if (refusal) return { approved: false, ...refusal };
   const { layout } = input;
   if (style.layouts.includes(layout)) return { approved: false, reason: 'already-in-kit', projeto: projeto.id, layout, layouts: style.layouts };

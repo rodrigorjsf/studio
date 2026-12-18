@@ -14,7 +14,7 @@ import { layoutPlanOf } from './miniaturas-do-video.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { beatsOf } from './roteiro.mjs';
 import {
-  characterCount, isLine, isObject, isText, normalizedLine, readJson,
+  characterCount, isFile, isLine, isObject, isText, normalizedLine, readJson,
 } from './valores.mjs';
 import { findVideo, isShort, readVideoRecord } from './video.mjs';
 
@@ -35,8 +35,6 @@ const CHAPTER_MIN_SECONDS = 10;
 const CHAPTER_MIN_COUNT = 3;
 const SOURCE_FIELDS = ['url', 'titulo', 'editora', 'data'];
 const ANGLE_BRACKET = /[<>]/;
-
-const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true;
 
 function requestProblem({ titulos, resumo }) {
   if (!Array.isArray(titulos) || titulos.length !== TITLE_COUNT || !titulos.every(isLine)) return `titulos must be ${TITLE_COUNT} titles, each in one line`;

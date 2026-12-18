@@ -24,6 +24,8 @@ export const isPercentage = (v) => typeof v === 'number' && Number.isFinite(v) &
 
 export const byName = (a, b) => a.localeCompare(b, 'pt-BR');
 
+export const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true;
+
 export const isLine = (v) => typeof v === 'string' && v.trim() !== '' && !/[\r\n]/.test(v);
 
 export function isHttpUrl(v) {

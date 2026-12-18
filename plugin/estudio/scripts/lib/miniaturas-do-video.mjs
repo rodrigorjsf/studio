@@ -8,11 +8,9 @@ import {
   ENTREGA, MINIATURAS_POR_VIDEO, MINIATURAS_REGISTRO, miniaturaDoEntrega,
 } from './layout.mjs';
 import { videoPath } from './narracao-estagio.mjs';
-import { isObject, readJson } from './valores.mjs';
+import { isFile, isObject, readJson } from './valores.mjs';
 
 const fileOf = (dir, numero) => videoPath(dir, `${ENTREGA}/${miniaturaDoEntrega(numero)}`);
-
-const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true;
 
 const holdsItsFile = (dir) => ({ numero, layout, hash }) => Number.isInteger(numero) && typeof layout === 'string' && sha256IfPresent(fileOf(dir, numero)) === hash;
 
