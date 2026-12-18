@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../plugin/estudio/mcp/file-hash.mjs';
-import { PROJETO, VIDEO, videoComRender } from './construcao.mjs';
+import {
+  PROJETO, VIDEO, inVideo, videoComRender,
+} from './construcao.mjs';
 import { CUSTO_DO_ESPECTADOR, ESPECTADOR } from './espectador.mjs';
 import { run } from './narrado.mjs';
 import { ffmpeg, tools } from './tools.mjs';
@@ -31,15 +33,7 @@ export const MINUTE_AND_A_HALF = [
 
 const QUIET_KIT = { canal: { template: { planosPorMinuto: 3, loudnessLufs: -16 } }, legendas: { ativas: false } };
 
-export const inVideo = (video, relative) => path.join(video, ...relative.split('/'));
-
-export const planoOf = (prepared) => JSON.parse(fs.readFileSync(inVideo(prepared.video, 'plano.json'), 'utf8'));
-
-export function changePlano(prepared, change) {
-  const plano = planoOf(prepared);
-  change(plano);
-  fs.writeFileSync(inVideo(prepared.video, 'plano.json'), `${JSON.stringify(plano, null, 2)}\n`);
-}
+export { changePlano, inVideo } from './construcao.mjs';
 
 export function replaceMixedAudio(prepared, change) {
   const file = inVideo(prepared.video, 'construcao/audio.wav');
