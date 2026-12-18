@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { sha256Of } from '../../mcp/file-hash.mjs';
+import { sha256IfPresent, sha256Of } from '../../mcp/file-hash.mjs';
 import { mixedAudioProblem } from './audio-narrado.mjs';
 import { narradoBuildStage } from './construcao-narrado.mjs';
 import { previaJudgement } from './espectador.mjs';
@@ -78,7 +78,7 @@ export function assetProblems({ dir, document, video, folder, projetoNome }) {
   return { missing, unrecorded };
 }
 
-const hashIfPresent = (dir, relative) => (fs.existsSync(videoPath(dir, relative)) ? sha256Of(videoPath(dir, relative)) : null);
+const hashIfPresent = (dir, relative) => sha256IfPresent(videoPath(dir, relative));
 const framingHashOf = (dir) => hashIfPresent(dir, ENQUADRAMENTO);
 
 function partsPlan(totalFrames, framesPerPart) {
