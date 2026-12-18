@@ -9,7 +9,7 @@ import { CRITICO_DO_ESPECTADOR_MAX_REJEICOES, SHORT_MAX_SECONDS } from './limite
 import { videoPath } from './narracao-estagio.mjs';
 import { currentPreview, firstMinuteOf } from './previa.mjs';
 import {
-  addToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
+  addTurnToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
 } from './turnos.mjs';
 import {
   isObject, isText, nowOf, parseJson, readJson, wholeCount,
@@ -330,7 +330,7 @@ export function registrarDoEspectador(folder, projetoNome, videoNome, turnText) 
   if (problem) return refuse('invalid-turns', { message: problem });
 
   const counts = countsOf(input, lastThatWatched(turnos));
-  const { data, message } = addToInternalCounters(found.dir, input.custo);
+  const { data, message } = addTurnToInternalCounters(found.dir, input.custo);
   if (!data) return refuse('invalid-document', { message });
   const turn = turnOf(input, counts, current);
   const all = [...turnos, turn];

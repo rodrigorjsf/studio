@@ -33,7 +33,7 @@ const addCost = (current, custo) => {
 
 export const addCostToInternalCounters = (dir, custo) => updateVideoRecord(dir, (current) => addCost(current, custo));
 
-export const addToInternalCounters = (dir, custo) => updateVideoRecord(dir, (current) => {
+export const addTurnToInternalCounters = (dir, custo) => updateVideoRecord(dir, (current) => {
   current.turnosInternos = (current.turnosInternos ?? 0) + 1;
   addCost(current, custo);
 });
