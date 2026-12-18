@@ -193,6 +193,17 @@ test('a Vídeo with no Plano, a folder that is not a Vídeo\'s and an unknown st
   assert.equal(agy.calls().length, 0);
 });
 
+test('a folder with a Plano but no document of a Vídeo is refused, and agy is never started', async () => {
+  const agy = standInAgy({ opinion: APPROVED });
+  const fixture = videoComPlano();
+  fs.rmSync(path.join(fixture.video, 'video.md'));
+
+  const { result } = await judge(agy, { fixture });
+
+  assert.equal(result.structuredContent.reason, 'invalid-document');
+  assert.equal(agy.calls().length, 0);
+});
+
 test('the tool is listed, names the Crítico and says it never uses the Gemini API', async () => {
   const { server } = await openAnySession({ ...withoutAgy() });
 

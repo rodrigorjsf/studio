@@ -109,8 +109,9 @@ function openPointOf(turnos, current) {
 }
 
 export function planoJudgement(found, plano) {
+  if (found.tipo !== 'narrado') return { judged: false };
   const { record } = readVideoRecord(found);
-  if (found.tipo !== 'narrado' || !record || isShort(record)) return { judged: false };
+  if (!record || isShort(record)) return { judged: false };
   const { turnos, problem } = readTurns(found.dir, 'plano');
   if (problem) return { judged: true, refusal: { reason: 'invalid-turns', message: problem }, pontoEmAberto: [] };
   const current = fingerprintOf(plano);
@@ -131,6 +132,11 @@ function planoOf(dir) {
 function sceneProblem(motivos, plano) {
   const outside = motivos.find(({ cena }) => cena > plano.cenas.length);
   return outside ? `cena ${outside.cena} is not a scene of the Plano, which has ${plano.cenas.length}` : null;
+}
+
+function adviceStep({ veredito }, blocked) {
+  if (blocked) return 'corrigir';
+  return veredito === 'aprovado' ? 'aprovar' : 'seguir';
 }
 
 export function registrarDoEspectador(folder, projetoNome, videoNome, turnText) {
@@ -199,9 +205,4 @@ export function registrarDoEspectador(folder, projetoNome, videoNome, turnText) 
     tokensInternos: data.tokensInternos,
     segundosInternos: data.segundosInternos,
   };
-}
-
-function adviceStep({ veredito }, blocked) {
-  if (blocked) return 'corrigir';
-  return veredito === 'aprovado' ? 'aprovar' : 'seguir';
 }
