@@ -309,10 +309,9 @@ function lockNarracao(dir, { long, reference, samples, sampleRate, words }) {
 }
 
 function scriptProblem(long, request, refuse) {
-  const count = longScenes(long).length;
-  const outside = request.cenas.filter((cena) => cena > count);
-  if (outside.length > 0) return refuse('cenas-outside-plano', { cenas: outside, cenasDoLongo: count });
   const scenes = longScenes(long);
+  const outside = request.cenas.filter((cena) => cena > scenes.length);
+  if (outside.length > 0) return refuse('cenas-outside-plano', { cenas: outside, cenasDoLongo: scenes.length });
   const waiting = request.cenas.filter((cena) => !needsNoFile(scenes[cena - 1]) && !fileOfScene(long, scenes[cena - 1]));
   if (waiting.length > 0) return refuse('cenas-without-file', { cenas: waiting });
   const restated = restatedClaims(long, request.afirmacoes);

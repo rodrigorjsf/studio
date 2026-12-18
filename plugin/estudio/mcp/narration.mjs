@@ -50,15 +50,12 @@ const SHORT_HOLDS = {
   'invalid-turns': ({ message }) => message,
 };
 
-const shortAudios = [ROTEIRO_CURTO_AUDIO, GANCHO_AUDIO];
 const audioIn = (video, audio) => path.join(video, ...audio.split('/'));
 
 function unjudgedShort(folder, fileName) {
-  const target = path.join(folder, fileName);
-  const video = [folder, path.dirname(folder)].find((candidate) => shortAudios.some((audio) => audioIn(candidate, audio) === target));
-  if (!video) return null;
+  const video = path.dirname(folder);
   const { reference, ownScript } = shortReferenceOf(video);
-  if (!reference || audioIn(video, ownScript ? ROTEIRO_CURTO_AUDIO : GANCHO_AUDIO) !== target) return null;
+  if (!reference || audioIn(video, ownScript ? ROTEIRO_CURTO_AUDIO : GANCHO_AUDIO) !== path.join(folder, fileName)) return null;
   const { record } = readVideoRecord({ dir: video });
   const standing = (ownScript ? scriptJudgement(video).refusal : null) ?? curtoJudgement(video, record ?? {}).refusal;
   if (!standing) return null;
