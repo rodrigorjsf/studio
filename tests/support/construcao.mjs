@@ -92,10 +92,6 @@ export function planoNarrado({ duracao, palavras, shots, cenas } = {}) {
   };
 }
 
-export const archiveShot = (inicio, fim, extra = {}) => ({
-  tipo: 'arquivo', inicio, fim, visual: 'foto', fonte: 'wikimedia-commons', busca: 'foto', ...extra,
-});
-
 export const writePlano = (video, plano) => fs.writeFileSync(path.join(video, 'plano.json'), `${JSON.stringify(plano, null, 2)}\n`);
 
 export function writeQuadros(video) {

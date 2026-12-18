@@ -78,6 +78,10 @@ export function longWithDossie() {
   return long;
 }
 
+export const archiveShot = (inicio, fim, extra = {}) => ({
+  tipo: 'arquivo', inicio, fim, visual: 'foto', fonte: 'wikimedia-commons', busca: 'foto', ...extra,
+});
+
 export const LONG_SHOTS = [
   { tipo: 'arquivo', inicio: 0, fim: 60, visual: 'foto verde', fonte: 'wikimedia-commons', busca: 'verde', ativo: 'ativos/verde.png', gatilho: { indice: 0, palavra: 'palavra0' } },
   { tipo: 'ia', inicio: 60, fim: 120, visual: 'cena azul', semRegistro: 'sem fotografia', ativo: 'ativos/azul.png', gatilho: { indice: 120, palavra: 'palavra120' } },

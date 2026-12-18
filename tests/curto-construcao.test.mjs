@@ -3,11 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cleanup, run } from './support/narrado.mjs';
+import { PROJETO, VIDEO, writePlano } from './support/construcao.mjs';
 import {
-  PROJETO, VIDEO, archiveShot, writePlano,
-} from './support/construcao.mjs';
-import {
-  SHORT, folderOf, longWithDossie, novoCurto, ownScript,
+  SHORT, archiveShot, folderOf, longWithDossie, novoCurto, ownScript,
 } from './support/curto.mjs';
 import { curtoAprovado } from './support/curto-espectador.mjs';
 import { criticosAprovam } from './support/roteiro.mjs';
