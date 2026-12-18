@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { sha256Of } from '../../mcp/file-hash.mjs';
+import { jsonDigestOf, sha256IfPresent, sha256Of } from '../../mcp/file-hash.mjs';
 import { kitFileOfVideo } from './kit.mjs';
 import {
   AUDIO_MIXADO, ENQUADRAMENTO, KIT_ASSETS, PALAVRAS, PLANO, PREVIA_REGISTRO,
@@ -19,9 +19,6 @@ const WAV_CHUNK_HEADER_BYTES = 8;
 const WAV_FIRST_CHUNK_OFFSET = 12;
 const WAV_FORMAT_BYTES = 16;
 const READ_BYTES = 1 << 20;
-
-const digestOf = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
-const hashedIfPresent = (file) => (fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? sha256Of(file) : null);
 
 export const previewFramesOf = (durationSeconds) => Math.min(Math.round(durationSeconds * NARRADO_FPS), PREVIA_SEGUNDOS * NARRADO_FPS);
 
@@ -72,17 +69,17 @@ export function firstMinuteOf(folder, dir) {
   const framing = readJson(videoPath(dir, ENQUADRAMENTO));
   const words = readJson(videoPath(dir, PALAVRAS));
   const partes = {
-    quadros: digestOf(frames),
+    quadros: jsonDigestOf(frames),
     modelo: bundleKeyOf(folder),
-    kit: digestOf(hashedIfPresent(kitFileOfVideo(dir))),
-    ativosDoKit: digestOf(filesUnder(projetoDir, KIT_ASSETS).map((file) => [file, hashedIfPresent(path.join(projetoDir, ...file.split('/')))])),
-    cenas: digestOf(shots.map((cena) => [cena, typeof cena.ativo === 'string' ? hashedIfPresent(videoPath(dir, cena.ativo)) : null])),
-    enquadramento: digestOf(shots.map((_, index) => framing?.cenas?.[String(index + 1)] ?? null)),
-    legendas: digestOf((Array.isArray(words) ? words : []).filter((word) => word.s < seconds)),
+    kit: jsonDigestOf(sha256IfPresent(kitFileOfVideo(dir))),
+    ativosDoKit: jsonDigestOf(filesUnder(projetoDir, KIT_ASSETS).map((file) => [file, sha256IfPresent(path.join(projetoDir, ...file.split('/')))])),
+    cenas: jsonDigestOf(shots.map((cena) => [cena, typeof cena.ativo === 'string' ? sha256IfPresent(videoPath(dir, cena.ativo)) : null])),
+    enquadramento: jsonDigestOf(shots.map((_, index) => framing?.cenas?.[String(index + 1)] ?? null)),
+    legendas: jsonDigestOf((Array.isArray(words) ? words : []).filter((word) => word.s < seconds)),
     som: fs.existsSync(videoPath(dir, AUDIO_MIXADO)) ? soundDigest(videoPath(dir, AUDIO_MIXADO), seconds) : null,
   };
   return {
-    frames, seconds, shots, document, lock, partes, resumo: digestOf(partes),
+    frames, seconds, shots, document, lock, partes, resumo: jsonDigestOf(partes),
   };
 }
 
