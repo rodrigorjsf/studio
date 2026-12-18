@@ -16,7 +16,9 @@ import {
   TOPIC, curtoAprovado, curtoDeRoteiro, curtoDeTrecho, motivoDoCurto, registrarDoCurto, turnoDoCurto, withTopic,
 } from './support/curto-espectador.mjs';
 import { CODIGOS_DO_ESPECTADOR } from './support/espectador.mjs';
-import { personaBodyOf, shipped } from './support/shipped.mjs';
+import {
+  answerOf, argumentOf, inputsOf, noAgy, personaBody, personaText,
+} from './support/viewer-judge.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 
 after(cleanup);
@@ -33,12 +35,6 @@ const REJECTED = {
   comentarios: [],
 };
 
-const personaText = () => shipped('plugin', 'estudio', 'agents', 'critico-do-espectador.md');
-const personaBody = () => personaBodyOf(personaText());
-const argumentOf = (call, flag) => call.args[call.args.indexOf(flag) + 1];
-const answerOf = (result) => JSON.parse(result.content[0].text);
-const inputsOf = (answer) => JSON.parse(fs.readFileSync(path.join(answer.folder, 'inputs.json'), 'utf8'));
-const noAgy = () => ({ environment: { PATH: newTemporaryFolder('estudio-no-agy-') }, calls: () => [], tasks: () => [] });
 
 async function judge(agy, { shortOf = curtoDeRoteiro, dir = shortOf(), environment = {}, arguments_ = {}, folder = folderOf(dir, SHORT) } = {}) {
   const provider = await providerReviewing(GOOD_KEY);

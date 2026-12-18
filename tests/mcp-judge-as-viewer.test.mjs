@@ -12,7 +12,9 @@ import {
   CODIGOS_DO_ESPECTADOR, markAsShort, motivo, planoOf, videoComPlano,
 } from './support/espectador.mjs';
 import { APOSTA } from './support/tema.mjs';
-import { personaBodyOf, shipped } from './support/shipped.mjs';
+import {
+  answerOf, argumentOf, noAgy, personaBody, personaText,
+} from './support/viewer-judge.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 
 after(cleanup);
@@ -29,10 +31,6 @@ const REJECTED = {
   comentarios: [],
 };
 
-const personaText = () => shipped('plugin', 'estudio', 'agents', 'critico-do-espectador.md');
-const personaBody = () => personaBodyOf(personaText());
-const argumentOf = (call, flag) => call.args[call.args.indexOf(flag) + 1];
-const resultOf = (result) => JSON.parse(result.content[0].text);
 
 async function judge(agy, { environment = {}, arguments_ = {}, fixture = videoComPlano({ comAposta: true }), withGeminiKey = true } = {}) {
   const provider = await providerReviewing(GOOD_KEY);
@@ -41,10 +39,9 @@ async function judge(agy, { environment = {}, arguments_ = {}, fixture = videoCo
     ...withoutAgy(), ...access, TMPDIR: SERVER_TEMPORARY_FOLDER, ...agy.environment, ...environment,
   });
   const result = await callTool(server, 'judge_as_viewer', { folder: fixture.video, etapa: 'plano', ...arguments_ });
-  return { result, answer: result.isError ? null : resultOf(result), provider, fixture, server };
+  return { result, answer: result.isError ? null : answerOf(result), provider, fixture, server };
 }
 
-const noAgy = () => ({ environment: { PATH: newTemporaryFolder('estudio-no-agy-') }, calls: () => [], tasks: () => [] });
 
 test('with agy ready and answering, the verdict is agy\'s, at no API charge, and the Vídeo is left as it was', async () => {
   const agy = standInAgy({ opinion: APPROVED });

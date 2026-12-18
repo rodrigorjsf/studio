@@ -12,8 +12,10 @@ import {
   LENGTH_SECONDS, inVideo, point, recordOpinion,
 } from './support/opiniao.mjs';
 import { realRender, videoWithRender } from './support/render-judged.mjs';
-import { personaBodyOf, shipped } from './support/shipped.mjs';
-import { needsFfmpeg, tools } from './support/tools.mjs';
+import { needsFfmpeg, withFfmpeg } from './support/tools.mjs';
+import {
+  answerOf, argumentOf, inputsOf, noAgy, personaBody, personaText,
+} from './support/viewer-judge.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 
 after(cleanup);
@@ -34,11 +36,6 @@ const LEAVES = {
   watched: true,
 };
 
-const personaText = () => shipped('plugin', 'estudio', 'agents', 'critico-do-espectador.md');
-const argumentOf = (call, flag) => call.args[call.args.indexOf(flag) + 1];
-const answerOf = (result) => JSON.parse(result.content[0].text);
-const withFfmpeg = (agy) => ({ PATH: [agy.environment.PATH, path.dirname(tools.ffmpeg)].join(path.delimiter) });
-const noAgy = () => ({ environment: { PATH: newTemporaryFolder('estudio-no-agy-') }, calls: () => [], tasks: () => [] });
 const agyCopyFolders = () => fs.readdirSync(os.tmpdir()).filter((name) => name.startsWith('estudio-agy-copy-'));
 
 async function judgeRender(agy, { fixture = videoWithRender(), environment = {}, arguments_ = {} } = {}) {
@@ -54,7 +51,6 @@ async function judgeRender(agy, { fixture = videoWithRender(), environment = {},
   };
 }
 
-const inputsOf = (answer) => JSON.parse(fs.readFileSync(path.join(answer.folder, 'inputs.json'), 'utf8'));
 
 test('agy watches the render file itself, in its work folder, and its answer names the seconds where a viewer would leave, with no verdict', async () => {
   const agy = standInAgy({ opinion: LEAVES });
@@ -247,5 +243,5 @@ test('the tool lists the render stage and the render it takes, and the persona n
   const names = [...Object.keys(inputs), ...Object.keys(inputs.cenas[0]), ...Object.keys(inputs.quadros[0]), ...Object.keys(inputs.medidas), 'video', 'pontos'];
 
   for (const name of names) assert.ok(personaText().includes(`\`${name}\``), `the persona names ${name}`);
-  assert.ok(personaBodyOf(personaText()).includes('the render'));
+  assert.ok(personaBody().includes('the render'));
 });
