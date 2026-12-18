@@ -258,13 +258,20 @@ function restatedClaims(long, afirmacoes) {
 const overStretch = ({ de, ate }) => (cena) => isNumber(cena?.inicio) && isNumber(cena?.fim) && cena.inicio < ate && cena.fim > de;
 const ofScenes = (numbers) => (cena, index) => numbers.includes(index + 1);
 
+const fileOfScene = (long, cena) => {
+  const source = isInsideVideo(cena?.ativo) ? videoPath(long.dir, cena.ativo) : null;
+  return source && fs.statSync(source, { throwIfNoEntry: false })?.isFile() ? source : null;
+};
+
+const needsNoFile = (cena) => cena?.tipo === 'cartao';
+
 function reusedAssets(folder, projetoNome, long, short, picks) {
   const cenas = longScenes(long);
   const registro = openProjeto(folder, projetoNome);
   const copied = new Map();
   cenas.forEach((cena, index) => {
-    const source = isInsideVideo(cena?.ativo) ? videoPath(long.dir, cena.ativo) : null;
-    if (!picks(cena, index) || !source || !fs.statSync(source, { throwIfNoEntry: false })?.isFile() || copied.has(cena.ativo)) return;
+    const source = fileOfScene(long, cena);
+    if (!picks(cena, index) || !source || copied.has(cena.ativo)) return;
     copied.set(cena.ativo, {
       arquivo: cena.ativo, tipo: cena.tipo, daCena: index + 1, source,
     });
@@ -305,6 +312,9 @@ function scriptProblem(long, request, refuse) {
   const count = longScenes(long).length;
   const outside = request.cenas.filter((cena) => cena > count);
   if (outside.length > 0) return refuse('cenas-outside-plano', { cenas: outside, cenasDoLongo: count });
+  const scenes = longScenes(long);
+  const waiting = request.cenas.filter((cena) => !needsNoFile(scenes[cena - 1]) && !fileOfScene(long, scenes[cena - 1]));
+  if (waiting.length > 0) return refuse('cenas-without-file', { cenas: waiting });
   const restated = restatedClaims(long, request.afirmacoes);
   if (restated.unknown) return refuse('afirmacao-unknown', { afirmacoes: restated.unknown });
   if (restated.clash) return refuse('invalid-request', { message: `the id ${restated.clash} is already a claim of the long Vídeo's Dossiê` });
