@@ -3,13 +3,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { VIDIQ_CONSULTAS_POR_VIDEO_MAX } from '../plugin/estudio/scripts/lib/limites.mjs';
-import {
-  cleanup, pluginRoot, projetoDir, run,
-} from './support/narrado.mjs';
+import { cleanup, pluginRoot, run } from './support/narrado.mjs';
 import { filesUnder } from './support/files-under.mjs';
 import { pluginText, sectionOf } from './support/shipped.mjs';
 import {
-  documento, ESCOLHA, json, PROJETO, videoEmIdeia,
+  documento, documentoPath, ESCOLHA, json, liberarConsulta as liberar, PROJETO, videoEmIdeia,
 } from './support/tema.mjs';
 
 after(cleanup);
@@ -17,7 +15,6 @@ after(cleanup);
 const VOLUME = 'volume-e-concorrencia';
 const OUTLIERS = 'outliers';
 
-const liberar = (dir, pergunta = VOLUME, video = 'Pompeia') => run('liberar-consulta-vidiq', dir, PROJETO, video, json({ pergunta }));
 const devolver = (dir, video = 'Pompeia') => run('devolver-consulta-vidiq', dir, PROJETO, video);
 
 test('the first four queries of a Vídeo are cleared, counted one by one, and the fifth is refused with the count unchanged', () => {
@@ -135,8 +132,7 @@ test('the count is the Vídeo document\'s own, stays out of the metric counters 
 test('a damaged count is reported by estado and refused by both commands, which change nothing', () => {
   const dir = videoEmIdeia();
   liberar(dir);
-  const file = path.join(projetoDir(dir, PROJETO), 'videos', 'Pompeia', 'video.md');
-  fs.writeFileSync(file, documento(dir, 'Pompeia').replace(/^consultasVidiq: 1$/m, 'consultasVidiq: muitas'));
+  fs.writeFileSync(documentoPath(dir, 'Pompeia'), documento(dir, 'Pompeia').replace(/^consultasVidiq: 1$/m, 'consultasVidiq: muitas'));
   const damaged = documento(dir, 'Pompeia');
 
   assert.match(run('estado', dir).out.errors[0].message, /consultasVidiq "muitas" must be a whole number/);

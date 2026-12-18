@@ -1,26 +1,20 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import path from 'node:path';
 import { APOSTA_DO_ESTUDIO } from '../plugin/estudio/scripts/lib/perfil.mjs';
+import { cleanup, run, runWithEnv } from './support/narrado.mjs';
 import {
-  cleanup, projetoDir, run, runWithEnv,
-} from './support/narrado.mjs';
-import {
-  documento, ESCOLHA, json, NO_ORIGEM, perfilComAutonomia, PROJETO, videoEm, videoEmIdeia,
+  documento, documentoPath, ESCOLHA, json, liberarConsulta as liberar, NO_ORIGEM, OUTLIER, perfilComAutonomia, PROJETO, videoEm,
+  videoEmIdeia,
 } from './support/tema.mjs';
 
 after(cleanup);
 
-const OUTLIER = {
-  titulo: 'Pompeia: o último dia', canal: 'Minutos Finais', multiplicador: 16.5, inscritos: 45000,
-};
 const READ_AT = '2026-12-18T09:30:00.000Z';
 const VIDIQ = { fonte: 'vidiq', em: READ_AT };
 const PASTED = { fonte: 'colada', em: '2026-12-17' };
 const ORIGIN_WRITTEN = /^(outlier|volume|concorrencia)(Origem|Em): +\S/m;
 
-const liberar = (dir, pergunta = 'volume-e-concorrencia') => run('liberar-consulta-vidiq', dir, PROJETO, 'Pompeia', json({ pergunta }));
 const escolher = (dir, escolha) => run('escolher-tema', dir, PROJETO, 'Pompeia', json({ ...ESCOLHA, ...escolha })).out;
 const historyEntry = (dir) => run('historico', dir, PROJETO).out.videos.find((entry) => entry.video === 'Pompeia');
 
@@ -141,8 +135,7 @@ test('a damaged origin in the Vídeo document is reported by estado and read as 
   const dir = videoEmIdeia();
   liberar(dir);
   escolher(dir, { volume: 12000, origem: { volume: VIDIQ } });
-  const file = path.join(projetoDir(dir, PROJETO), 'videos', 'Pompeia', 'video.md');
-  fs.writeFileSync(file, documento(dir, 'Pompeia').replace(/^volumeOrigem: vidiq$/m, 'volumeOrigem: semrush'));
+  fs.writeFileSync(documentoPath(dir, 'Pompeia'), documento(dir, 'Pompeia').replace(/^volumeOrigem: vidiq$/m, 'volumeOrigem: semrush'));
 
   assert.match(run('estado', dir).out.errors[0].message, /volumeOrigem "semrush" must be one of vidiq, colada/);
   const entry = historyEntry(dir);
