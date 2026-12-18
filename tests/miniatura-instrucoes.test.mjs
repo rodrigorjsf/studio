@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pluginText } from './support/shipped.mjs';
+import { pluginText, shipped } from './support/shipped.mjs';
 
 const STYLE_KEY = 'canal.miniatura';
 const COMMAND_FIELDS = ['layout', 'frase'];
@@ -41,4 +41,13 @@ test('the Artista generativo leaves the style\'s dark area free when the Kit has
   assert.ok(thumbnails.includes(STYLE_KEY));
   assert.ok(thumbnails.includes('`areaEscura`'));
   assert.ok(thumbnails.includes('With no style in the Kit'));
+});
+
+test('the glossary entry of the Folha de publicação no longer says that its thumbnails have no text, and the thumbnail style and layout have entries', () => {
+  const glossary = shipped('CONTEXT.md');
+  const entry = glossary.split('**Folha de publicação**:\n')[1]?.split('\n\n')[0] ?? '';
+
+  assert.ok(entry.includes('three thumbnails'), entry);
+  assert.equal(/text-free|no text|without text/i.test(entry), false, entry);
+  for (const term of ['Estilo de miniatura', 'Layout de miniatura']) assert.ok(glossary.includes(`**${term}**:`), term);
 });
