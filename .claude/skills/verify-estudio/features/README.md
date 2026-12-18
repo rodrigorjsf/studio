@@ -48,5 +48,8 @@ Personas, skills and `services` tools of the plugin that no feature file drives 
 - `artista-generativo`: draws the `ia` shots, which need a Gemini key and a cost Gate; every run is keyless.
 - `editor-de-pre-corte`: the Pré-corte of `gravado-precorte`, which the creator refused in run `t124-gravado-b`.
 - `montador-higgsedit`: the Higgsfield edit, which needs a paid account.
+- `critico-do-espectador`: the Crítico do espectador of spec #225 (Plano, preview, render, Short); the map predates it, and run `t247-a` drove it live.
+- `estrategista-de-embalagem`: the Aposta and the packaging of spec #225; the map predates them, and mapping them is issue #253.
+- `judge_as_viewer`: the Crítico do espectador's judging tool of spec #225; the map predates it, and run `t247-a` drove it live.
 - `generate_image`: the `ia` shots, keyed.
 - `review_video`: the Gemini second opinion, keyed; keyless runs get the Claude Crítico.
