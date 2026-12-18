@@ -39,7 +39,7 @@ export const SERVICES = {
   },
 };
 
-const KEY_VARIABLES = new Set(Object.values(SERVICES).map(({ keyVariable }) => keyVariable));
+const KEY_VARIABLES = new Set([...Object.values(SERVICES).map(({ keyVariable }) => keyVariable), 'GOOGLE_CLIENT_SECRET']);
 
 export const withoutKeys = (environment) => Object.fromEntries(Object.entries(environment).filter(([name]) => !KEY_VARIABLES.has(name)));
 

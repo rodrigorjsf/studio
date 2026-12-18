@@ -351,6 +351,30 @@
       "usedFor": "ESO: the image files.",
       "evidence": "verified",
       "observedIn": "request: the media sources, probed with curl and a descriptive User-Agent on 2026-11-30: an image file answered HTTP 206 to a range request"
+    },
+    {
+      "host": "accounts.google.com",
+      "usedFor": "SPIKE #227: Google sign-in page for the YouTube read-only authorization, opened in her browser.",
+      "evidence": "unverified",
+      "observedIn": "spike #227 code"
+    },
+    {
+      "host": "oauth2.googleapis.com",
+      "usedFor": "SPIKE #227: Google token and revoke endpoints, called by the local services server.",
+      "evidence": "unverified",
+      "observedIn": "spike #227 code"
+    },
+    {
+      "host": "www.googleapis.com",
+      "usedFor": "SPIKE #227: YouTube Data API (read only), called by the local services server.",
+      "evidence": "unverified",
+      "observedIn": "spike #227 code"
+    },
+    {
+      "host": "youtubeanalytics.googleapis.com",
+      "usedFor": "SPIKE #227: YouTube Analytics API (read only), called by the local services server.",
+      "evidence": "unverified",
+      "observedIn": "spike #227 code"
     }
   ]
 }
