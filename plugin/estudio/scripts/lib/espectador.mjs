@@ -23,9 +23,9 @@ export const CODIGOS_DO_ESPECTADOR = ['trecho-parado', 'promessa-atrasada', 'rep
 
 export const secondProblemOf = (of, about) => (value) => (Number.isInteger(value) && value >= 0 ? null : `must be the second of the ${of} the ${about} is about, a whole number from 0`);
 
-export function secondsOutsideProblem(items, of, seconds, lasts = 'which lasts') {
+export function secondsOutsideProblem(items, of, seconds, lengthWording = 'which lasts') {
   const found = items.find(({ segundo }) => segundo >= seconds);
-  return found ? `segundo ${found.segundo} is not in the ${of}, ${lasts} ${seconds} s` : null;
+  return found ? `segundo ${found.segundo} is not in the ${of}, ${lengthWording} ${seconds} s` : null;
 }
 
 const STAGES = {
@@ -47,6 +47,7 @@ const STAGES = {
     outside: (motivos, seconds) => secondsOutsideProblem(motivos, 'preview', seconds),
   },
   curto: {
+    forShort: true,
     record: CURTO_VEREDITOS,
     place: 'segundo',
     placeProblem: secondProblemOf('Short', 'reason'),
@@ -186,10 +187,20 @@ export function previaJudgement(folder, dir) {
 
 const textOf = (file) => (fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '');
 
-function curtoSubject(dir) {
+const isOwnScript = (reference) => typeof reference?.roteiro === 'string';
+
+const isStretch = (reference) => Number.isInteger(reference?.inicio?.indice) && Number.isInteger(reference?.fim?.indice) && Number.isFinite(reference?.deSeg);
+
+export function shortReferenceOf(dir) {
   const reference = readJson(videoPath(dir, CURTO_REFERENCIA));
-  if (!isObject(reference)) return { reason: 'no-referencia' };
-  if (typeof reference.roteiro === 'string') return { fingerprint: digestOf(textOf(path.join(dir, ROTEIRO))), changed: 'roteiro' };
+  if (!isOwnScript(reference) && !isStretch(reference)) return { reason: 'no-referencia' };
+  return { reference, ownScript: isOwnScript(reference) };
+}
+
+function curtoSubject(dir) {
+  const { reference, ownScript, reason } = shortReferenceOf(dir);
+  if (reason) return { reason };
+  if (ownScript) return { fingerprint: digestOf(textOf(path.join(dir, ROTEIRO))), changed: 'roteiro' };
   const { inicio, fim, gancho = null } = reference;
   return { fingerprint: digestOf(JSON.stringify({ inicio, fim, gancho })), changed: 'trecho' };
 }
@@ -219,7 +230,7 @@ export function planoToJudge(dir) {
 
 export function stageStatusRefusal(etapa, status) {
   if (etapa === 'plano') return status === 'Planejamento' ? null : { reason: 'not-planejamento', status };
-  if (etapa === 'curto') return isFinished(status) ? { reason: 'finished', status } : null;
+  if (STAGES[etapa]?.forShort) return isFinished(status) ? { reason: 'finished', status } : null;
   return BUILDING.has(status) ? null : { reason: 'not-building', status };
 }
 
@@ -227,7 +238,8 @@ export function unfitForVerdict(found, etapa) {
   if (found.tipo !== 'narrado') return { reason: 'not-narrado' };
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return refusal;
-  if (isShort(record) !== (etapa === 'curto')) return { reason: etapa === 'curto' ? 'not-curto' : 'short-video' };
+  const forShort = STAGES[etapa]?.forShort === true;
+  if (isShort(record) !== forShort) return { reason: forShort ? 'not-curto' : 'short-video' };
   return stageStatusRefusal(etapa, statusOf(record));
 }
 

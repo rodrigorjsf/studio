@@ -37,12 +37,12 @@ export function kitGaps(value, where = '') {
 // metric counters), its pt-BR body the short briefing she answers.
 // `rodada` is the current Rodada and so also counts the Rodadas; null until the first review.
 function videoDocument(nome, {
-  status, original, sections, videoLongo = null, promessa = null, entrega = null,
+  status, original, sections, videoLongo = null, promise = null,
 }, iniciadoEm) {
   const record = {
     status,
     ...(videoLongo === null ? {} : { videoLongo }),
-    ...(promessa === null ? {} : { promessa, entrega }),
+    ...promise,
     nivel: null,
     rodada: null,
     gate: null,
@@ -65,13 +65,11 @@ function videoDocument(nome, {
   return writeDocument(record, `# ${nome}\n\n${body}`);
 }
 
-export function createNarradoVideo(projetoDir, video, {
-  status, videoLongo = null, promessa = null, entrega = null,
-}) {
+export function createNarradoVideo(projetoDir, video, { status, videoLongo = null, promise = null }) {
   const dir = path.join(projetoDir, VIDEOS, video);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, VIDEO_DOC), videoDocument(video, {
-    status, original: null, sections: [], videoLongo, promessa, entrega,
+    status, original: null, sections: [], videoLongo, promise,
   }, new Date().toISOString()));
   recordVersion(dir);
   return dir;

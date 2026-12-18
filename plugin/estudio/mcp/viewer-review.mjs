@@ -2,15 +2,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf } from '../scripts/lib/aposta.mjs';
 import {
-  CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, placeProblem, planoToJudge, reasonsProblem, stageStatusRefusal,
+  CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, placeProblem, planoToJudge, reasonsProblem, shortReferenceOf, stageStatusRefusal,
 } from '../scripts/lib/espectador.mjs';
 import { parseFrontmatter } from '../scripts/lib/frontmatter.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
 import {
-  CURTO_REFERENCIA, NARRACAO_REGISTRO, PALAVRAS, PLANO, ROTEIRO, VIDEO_DOC,
+  NARRACAO_REGISTRO, PALAVRAS, PLANO, ROTEIRO, VIDEO_DOC,
 } from '../scripts/lib/layout.mjs';
 import { SHORT_MAX_SECONDS } from '../scripts/lib/limites.mjs';
-import { measuresOf, roundMs } from '../scripts/lib/medidas.mjs';
+import { measuresOf } from '../scripts/lib/medidas.mjs';
+import { wordsOfStretch } from '../scripts/lib/narracao-estagio.mjs';
 import {
   RENDER_OF_A_VERSION, currentOpinion, judgedRender, locateVersionRender, pointsOutsideProblem, pointsShapeProblem,
 } from '../scripts/lib/opiniao-do-espectador.mjs';
@@ -49,7 +50,7 @@ const STAGES = {
     place: 'segundo', findings: 'motivos', watchesVideo: true, advises: false, work: previewWork,
   },
   curto: {
-    place: 'segundo', findings: 'motivos', watchesVideo: false, advises: false,
+    place: 'segundo', findings: 'motivos', watchesVideo: false, advises: false, askable: requireAskableShort, inputs: shortInputs,
   },
   render: {
     place: 'segundo',
@@ -129,7 +130,6 @@ function requireAskableShort(record) {
 }
 
 function requireAskable(record, folder, etapa) {
-  if (etapa === 'curto') return requireAskableShort(record);
   if (!fs.existsSync(path.join(folder, NARRACAO_REGISTRO))) throw new Refusal('not-narrado', 'The Vídeo folder holds no locked Narração, so it is not a Narrado Vídeo and has no shot list or preview to judge.');
   if (isShort(record)) throw new Refusal('short-video', 'A Short is not judged by the Crítico do espectador at the Plano, at the preview or on its render.');
   const wrong = stageStatusRefusal(etapa, statusOf(record));
@@ -176,16 +176,10 @@ function previewWork(folder) {
   };
 }
 
-const isOwnScript = (reference) => typeof reference?.roteiro === 'string';
-
-const isStretch = (reference) => Number.isInteger(reference?.inicio?.indice) && Number.isInteger(reference?.fim?.indice) && Number.isFinite(reference?.deSeg);
-
 function stretchWords(longFolder, reference) {
   const palavras = readJson(path.join(longFolder, PALAVRAS));
   if (!Array.isArray(palavras)) throw new Refusal('no-transcricao', 'The long Vídeo has no transcription of its Narração, so the words of the stretch are unknown.');
-  return palavras.slice(reference.inicio.indice, reference.fim.indice + 1).map(({ w, s, e }) => ({
-    w, s: roundMs(Math.max(0, s - reference.deSeg)), e: roundMs(Math.max(0, e - reference.deSeg)),
-  }));
+  return wordsOfStretch(palavras, reference, reference.deSeg).map(({ w, s, e }) => ({ w, s, e }));
 }
 
 function shortScript(folder) {
@@ -195,11 +189,10 @@ function shortScript(folder) {
 }
 
 function shortInputs(folder, record) {
-  const reference = readJson(path.join(folder, ...CURTO_REFERENCIA.split('/')));
-  if (!isOwnScript(reference) && !isStretch(reference)) throw new Refusal('no-referencia', 'The Short has no narracao/curto.json that says what it tells, so there is nothing to judge.');
+  const { reference, ownScript, reason } = shortReferenceOf(folder);
+  if (reason) throw new Refusal(reason, 'The Short has no narracao/curto.json that says what it tells, so there is nothing to judge.');
   const longFolder = path.join(path.dirname(folder), path.basename(record.videoLongo));
   const long = recordOf(longFolder);
-  const ownScript = isOwnScript(reference);
   return {
     limit: SHORT_MAX_SECONDS,
     inputs: {
@@ -217,8 +210,9 @@ function shortInputs(folder, record) {
 
 function inputsOf(folder, etapa, render) {
   const record = recordOf(folder);
-  requireAskable(record, folder, etapa);
-  if (etapa === 'curto') return shortInputs(folder, record);
+  const stage = STAGES[etapa];
+  (stage.askable ?? requireAskable)(record, folder, etapa);
+  if (stage.inputs) return stage.inputs(folder, record);
   const {
     shots, limit, lasts, videoFile,
   } = STAGES[etapa].work(folder, render);
