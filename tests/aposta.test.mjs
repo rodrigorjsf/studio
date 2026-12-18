@@ -5,6 +5,7 @@ import path from 'node:path';
 import {
   APOSTAS_NA_LISTA_MAX, FRASE_MAX_PALAVRAS, FRASE_MIN_PALAVRAS, TITULO_MAX_CARACTERES, TITULOS_POR_APOSTA_MAX, TITULOS_POR_APOSTA_MIN,
 } from '../plugin/estudio/scripts/lib/limites.mjs';
+import { APOSTA_DO_ESTUDIO } from '../plugin/estudio/scripts/lib/perfil.mjs';
 import {
   canalAprovado, cleanup, projetoDir, run,
 } from './support/narrado.mjs';
@@ -250,7 +251,7 @@ test('an Aposta damaged in the Vídeo document is reported by estado with the fi
 
 test('with Autonomia alta the automatic approval of the topic takes the Aposta of her choice and refuses a choice without one', () => {
   const dir = videoEmIdeia();
-  perfilComAutonomia(dir, 'alta', 'do estúdio');
+  perfilComAutonomia(dir, 'alta', APOSTA_DO_ESTUDIO);
   const decisao = 'Escolhi Pompeia pela promessa mais clara; a alternativa era o Titanic.';
   const { aposta, ...semAposta } = ESCOLHA;
   const refused = run('aprovar-automatico', dir, PROJETO, 'Pompeia', 'tema', json({ escolha: semAposta, decisao })).out;

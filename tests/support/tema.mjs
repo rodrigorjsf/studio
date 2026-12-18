@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { canalAprovado, projetoDir, run } from './narrado.mjs';
+import { comAutonomiaDe } from './roteiro.mjs';
 
 export const PROJETO = 'Minutos Finais';
 
@@ -43,7 +44,6 @@ export function perfilComAposta(dir, valor) {
 }
 
 export function perfilComAutonomia(dir, autonomia, aposta = null) {
-  const file = path.join(dir, 'perfil.md');
-  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/^autonomia: .*$/m, `autonomia: ${autonomia}`));
+  comAutonomiaDe(dir, autonomia);
   perfilComAposta(dir, aposta);
 }

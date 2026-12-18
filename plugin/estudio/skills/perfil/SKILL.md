@@ -46,7 +46,7 @@ Explain the Autonomia options to her in plain words:
 - **média** (recomendada) — o que o Kit de marca do projeto já responde, eu não te pergunto de novo; as aprovações (plano, custo, revisão antes do vídeo final) continuam com você.
 - **alta** — resultado primeiro: eu faço o vídeo inteiro (roteiro checado, narração, plano, visual e o custo dentro do teto do Kit) e te mostro o resultado com a lista do que decidi; você ajusta ou aprova a partir dele. O tema é a única decisão que você ainda toma, a menos que você me deixe escolher (a pergunta seguinte).
 
-Only a Criadora who picks `alta` is asked `aposta`, right after `autonomia`; with `baixa` or `média` the Gate of the topic is hers anyway, so do not ask it and do not write the key. Explain it in plain words:
+Only a Criadora who picks `alta` is asked `aposta`, right after `autonomia`; with `baixa` or `média` the Gate of the topic is hers anyway, so do not ask it and do not add the key (one already in the document stays). Explain it in plain words:
 
 - **minha** (recomendada) — eu te mostro até três temas, cada um com a promessa do vídeo, dois ou três títulos e a ideia da miniatura, e você escolhe. É a escolha que mais muda o resto, então fica com você.
 - **do estúdio** — eu escolho o tema e o pacote que o acompanha e te conto o que decidi, junto do resultado. Um tema fora do nicho do canal continua sendo seu.
@@ -75,7 +75,7 @@ Whatever the Autonomia, **spending Higgsfield credits and any cost over the Kit'
 
 1. Read `perfil.md`. Show her the current answers in a short pt-BR list, marking those in `decide-voce` as "decidido por mim".
 2. Ask which ones she wants to change (`AskUserQuestion` with `multiSelect` when available; include "Está tudo certo"). If she already said what to change ("quero autonomia alta"), skip this question.
-3. Ask only the chosen questions, the same way as the Grilling, showing the current answer; "Decide você" is still offered. When the answer to `autonomia` becomes `alta`, ask `aposta` right after it, showing the current answer (`minha` when the document has none). When she asks to change the Aposta while her Autonomia is not `alta`, ask it all the same, record the answer and tell her in one line that it counts only under `alta`. Changing `autonomia` away from `alta` leaves `aposta` as it is.
+3. Ask only the chosen questions, the same way as the Grilling, showing the current answer; "Decide você" is still offered. When the answer to `autonomia` becomes `alta`, ask `aposta` right after it, showing the current answer (`minha` when the document has none). When she asks to change the Aposta while her Autonomia is not `alta`, do not ask it: tell her in one line that it counts only under `alta`. Changing `autonomia` away from `alta` leaves an `aposta` already in the document as it is, and it counts again if she returns to `alta`.
 4. Update only those answers, in the frontmatter **and** in the body. In `decide-voce`: add the key when she picked "decide você"; **remove** it when she answered herself. Leave every other answer, and anything she wrote in the document herself, untouched.
 5. Validate with `estado` as in the Grilling, then confirm in one line what changed and when it takes effect (from now on; delivered Vídeos do not change). End by saying the next step (from `estado`'s `nextStep`) and that she can type `/estudio:estudio` to continue or `/estudio:perfil` to change something else.
 
@@ -119,4 +119,4 @@ Grava no fim de semana e edita à noite, depois do consultório. Tem uns 10 minu
 
 Omit `decide-voce` (and the "Decisões assumidas" section) when she answered everything herself.
 
-When `autonomia` is `alta`, add the `aposta` key under it (`aposta: minha` or `aposta: do estúdio`, from the options above), a bullet under "Como o estúdio conversa comigo" in her words (`- Aposta: minha — o Diretor me mostra os temas, com a promessa, os títulos e a ideia da miniatura, e eu escolho.`), and, when she said "decide você", the key in `decide-voce` and a line in "Decisões assumidas". With any other Autonomia the document has no `aposta` key.
+When `autonomia` is `alta`, add the `aposta` key under it (`aposta: minha` or `aposta: do estúdio`, from the options above), a bullet under "Como o estúdio conversa comigo" in her words (`- Aposta: minha — o Diretor me mostra os temas, com a promessa, os títulos e a ideia da miniatura, e eu escolho.`), and, when she said "decide você", the key in `decide-voce` and a line in "Decisões assumidas". With any other Autonomia the document gets no `aposta` key (one left from an earlier `alta` stays).
