@@ -10,7 +10,7 @@ export const ONE_FRAME = 1 / NARRADO_FPS + SAME_TIME;
 const SHOTS_PER_MINUTE_TOLERANCE = 0.2;
 export const START_WINDOW_AFTER_WORD = 0.3;
 
-const round = (value, places = 2) => Math.round(value * 10 ** places) / 10 ** places;
+export const round = (value, places = 2) => Math.round(value * 10 ** places) / 10 ** places;
 
 export const isInsideVideo = (value) => typeof value === 'string' && value.trim() !== ''
   && !value.startsWith('/') && !value.includes('\\') && !value.split('/').includes('..');

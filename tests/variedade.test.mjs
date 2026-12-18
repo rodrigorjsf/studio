@@ -1,9 +1,11 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanup, run } from './support/narrado.mjs';
+import { json } from './support/publicado.mjs';
+import { PROJETO } from './support/tema.mjs';
 import { markAsShortOf } from './support/teste-do-youtube.mjs';
 import {
-  PROJETO, TRAITS_A, TRAITS_B, TRAITS_C, addLongVideo, channelWithLists, check, json,
+  TRAITS_A, TRAITS_B, TRAITS_C, addLongVideo, channelWithLists, check,
 } from './support/variedade.mjs';
 
 after(cleanup);

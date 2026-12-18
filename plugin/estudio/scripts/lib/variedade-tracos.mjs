@@ -5,18 +5,18 @@ import { videoPath } from './narracao-estagio.mjs';
 import { NARRADO_SCENES, mixOf } from './plano-narrado.mjs';
 import { isIsoDate, isLine, isObject, readJson } from './valores.mjs';
 
-export const TEXT_TRACES = ['abertura', 'arco', 'formulaDoTitulo'];
-export const TRACES = [...TEXT_TRACES, 'layouts', 'mix'];
+export const TEXT_TRAITS = ['abertura', 'arco', 'formulaDoTitulo'];
+export const TRAITS = [...TEXT_TRAITS, 'layouts', 'mix'];
 export const STAGES = ['tema', 'plano'];
 
 const isStageRecord = (value) => isObject(value) && isIsoDate(value.em) && typeof value.seguiu === 'boolean';
 
 export function varietyRecordOf(dir) {
   const stored = readJson(videoPath(dir, VARIEDADE));
-  const traces = isObject(stored?.tracos) ? stored.tracos : {};
+  const traits = isObject(stored?.tracos) ? stored.tracos : {};
   const stages = isObject(stored?.etapas) ? stored.etapas : {};
   return {
-    tracos: Object.fromEntries(TEXT_TRACES.filter((trace) => isLine(traces[trace])).map((trace) => [trace, traces[trace].trim()])),
+    tracos: Object.fromEntries(TEXT_TRAITS.filter((trait) => isLine(traits[trait])).map((trait) => [trait, traits[trait].trim()])),
     etapas: Object.fromEntries(STAGES.filter((stage) => isStageRecord(stages[stage])).map((stage) => [stage, stages[stage]])),
   };
 }
@@ -34,7 +34,7 @@ function mixOfPlan(dir) {
   return cenas.length > 0 && cenas.every((cena) => NARRADO_SCENES.includes(cena?.tipo)) ? mixOf(cenas) : null;
 }
 
-export function tracesOf(dir) {
+export function traitsOf(dir) {
   const { tracos } = varietyRecordOf(dir);
   return {
     abertura: tracos.abertura ?? null,

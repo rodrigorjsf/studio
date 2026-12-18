@@ -1,13 +1,9 @@
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import { writeFile } from './folha.mjs';
-import { canalAprovado, projetoDir, run } from './narrado.mjs';
-
-export const PROJETO = 'Minutos Finais';
-
-export const json = (value) => JSON.stringify(value);
-
-export const videoFolder = (dir, video) => path.join(projetoDir(dir, PROJETO), 'videos', video);
+import { canalAprovado, run } from './narrado.mjs';
+import { json } from './publicado.mjs';
+import { PROJETO } from './tema.mjs';
+import { videoFolder } from './teste-do-youtube.mjs';
 
 export const KIT_LISTS = {
   aberturas: ['pergunta', 'cena no meio da ação', 'dado chocante'],
