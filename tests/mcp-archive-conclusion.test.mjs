@@ -76,8 +76,8 @@ function pluginDataWithFfmpeg() {
   const data = newTemporaryFolder('estudio-conclude-data-');
   const folder = path.join(data, 'runtime', 'ffmpeg');
   fs.mkdirSync(folder, { recursive: true });
-  fs.symlinkSync(tools.ffmpeg, path.join(folder, 'ffmpeg'));
-  fs.symlinkSync(tools.ffprobe, path.join(folder, 'ffprobe'));
+  if (tools.ffmpeg) fs.symlinkSync(tools.ffmpeg, path.join(folder, 'ffmpeg'));
+  if (tools.ffprobe) fs.symlinkSync(tools.ffprobe, path.join(folder, 'ffprobe'));
   return data;
 }
 

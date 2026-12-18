@@ -99,3 +99,15 @@ test('when the per-file runner fails, its output is shown once, as it printed, a
   assert.equal(out.split('tests/broken.test.mjs').length - 1, 1, out + err);
   assert.match(out, /^FAIL tests$/m);
 });
+
+test('a failing step\'s output reaches a pipe whole, its last line included, however long it is', async () => {
+  const root = standInGate("process.exit(0);\n");
+  fs.writeFileSync(path.join(root, 'scripts', 'check-wiki.mjs'),
+    "process.stdout.write('ok   page\\n'.repeat(100000));\nconsole.log('the last line of a long failure');\nprocess.exitCode = 1;\n");
+
+  const { code, out, err } = await runGate(root);
+
+  assert.equal(code, 1);
+  assert.match(err, /the last line of a long failure/, `stderr held ${err.length} characters`);
+  assert.match(out, /^FAIL wiki and raw$/m);
+});
