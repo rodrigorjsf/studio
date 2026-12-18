@@ -221,7 +221,7 @@ Um **Gate** é um ponto em que o trabalho para até você (ou a sua Autonomia) a
 
 ## Instalar (passo a passo)
 
-Você vai instalar o plugin uma vez. Ele só se atualiza sozinho se você ligar a **atualização automática** do marketplace (em `/plugin`, aba **Marketplaces**); ela vem desligada para marketplaces como este. Com ela desligada, você atualiza quando quiser, na mesma aba, em **Update marketplace**. Uma sessão aberta continua com a versão que carregou até você digitar `/reload-plugins` ou abrir uma sessão nova.
+Você vai instalar o plugin uma vez. Ele só se atualiza sozinho se a **atualização automática** do marketplace estiver ligada (em `/plugin`, aba **Marketplaces**, você vê e muda isso); para marketplaces como este ela costuma vir desligada. Com ela desligada, você atualiza quando quiser, na mesma aba, em **Update marketplace**. Uma sessão aberta continua com a versão que carregou até você digitar `/reload-plugins` ou abrir uma sessão nova.
 
 **Antes de começar:** você precisa do **Claude Desktop** (baixe em [claude.ai/download](https://claude.ai/download)) e de uma conta Claude com acesso ao **Claude Code** (plano Pro ou Max). O estúdio roda na aba **Code** do Claude Desktop, numa sessão **local**; ele não funciona no chat comum nem no Cowork.
 
@@ -288,7 +288,7 @@ Um vídeo leva dias, e o plugin pode mudar no meio. Cada vídeo guarda as versõ
 
 Para segurar uma versão até o vídeo terminar:
 
-- **O jeito simples:** deixe a **atualização automática** do marketplace **studio** desligada (em `/plugin`, aba **Marketplaces**; ela já vem desligada) e não clique em **Update marketplace** enquanto o vídeo não for entregue. Nada muda sozinho.
+- **O jeito simples:** confira em `/plugin`, aba **Marketplaces**, que a **atualização automática** do marketplace **studio** está desligada (ela costuma vir assim) e não clique em **Update marketplace** enquanto o vídeo não for entregue. Assim nada muda sozinho.
 - **Fixar uma versão exata:** cada versão publicada tem um tag `v<versão>` no repositório. Ao adicionar o marketplace pela primeira vez, cole o nome com o tag, por exemplo:
 
   ```text

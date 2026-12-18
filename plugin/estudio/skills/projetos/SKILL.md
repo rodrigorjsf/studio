@@ -19,6 +19,8 @@ Run, with every path quoted, where `<node>` is `tools.node` from the computer ch
 "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" estado "."
 ```
 
+When `estado` lists `avisosDeVersao`, tell her each change of the plugin's version in one line before you go on, as the [estudio skill](../estudio/SKILL.md) says: this `estado` marked it told, so no other step will.
+
 **The list comes only from this output.** Do not open or list the folder's files yourself to work out what exists or where a Vídeo stopped. The [estudio skill](../estudio/SKILL.md) describes every field, under "Then, read the Estúdio".
 
 - `isEstudio: false` → this folder is not an Estúdio yet. Tell her in one line to type `/estudio:estudio`, and stop.
