@@ -10,9 +10,9 @@ import {
 import { videoPath } from './narracao-estagio.mjs';
 import { isFile, isObject, readJson } from './valores.mjs';
 
-const fileOf = (dir, numero) => videoPath(dir, `${ENTREGA}/${miniaturaDoEntrega(numero)}`);
+export const thumbnailFileOf = (dir, numero) => videoPath(dir, `${ENTREGA}/${miniaturaDoEntrega(numero)}`);
 
-const holdsItsFile = (dir) => ({ numero, layout, hash }) => Number.isInteger(numero) && typeof layout === 'string' && sha256IfPresent(fileOf(dir, numero)) === hash;
+const holdsItsFile = (dir) => ({ numero, layout, hash }) => Number.isInteger(numero) && typeof layout === 'string' && sha256IfPresent(thumbnailFileOf(dir, numero)) === hash;
 
 export function recordedThumbnails(dir) {
   const record = readJson(videoPath(dir, MINIATURAS_REGISTRO));
@@ -25,7 +25,7 @@ export const layoutHeldByAnother = (dir, numero, layout) => recordedThumbnails(d
 export function recordThumbnail(dir, { numero, layout, frase }) {
   const others = recordedThumbnails(dir).filter((entry) => entry.numero !== numero);
   const entry = {
-    numero, layout, frase, arquivo: `${ENTREGA}/${miniaturaDoEntrega(numero)}`, hash: sha256IfPresent(fileOf(dir, numero)),
+    numero, layout, frase, arquivo: `${ENTREGA}/${miniaturaDoEntrega(numero)}`, hash: sha256IfPresent(thumbnailFileOf(dir, numero)),
   };
   const file = videoPath(dir, MINIATURAS_REGISTRO);
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -44,7 +44,7 @@ export function layoutPlanOf(dir, style) {
   if (style.layouts.includes(LAYOUT_DA_COLAGEM) && !layouts.includes(LAYOUT_DA_COLAGEM)) {
     return planRefusal('collage-missing', { layouts, message: `the Kit has the collage she approved, and one of the Vídeo's ${count} thumbnails must be drawn with it: make one with the layout ${LAYOUT_DA_COLAGEM}` });
   }
-  const unrecorded = numbers.filter((numero) => isFile(fileOf(dir, numero)) && !recorded.some((entry) => entry.numero === numero));
+  const unrecorded = numbers.filter((numero) => isFile(thumbnailFileOf(dir, numero)) && !recorded.some((entry) => entry.numero === numero));
   if (unrecorded.length > 0) {
     return planRefusal('thumbnail-layout-unrecorded', { miniaturas: unrecorded, message: 'the Kit has a thumbnail style, so each thumbnail is made by the miniatura command with a layout, which records it: make these again' });
   }

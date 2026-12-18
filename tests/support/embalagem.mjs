@@ -22,10 +22,10 @@ export const THUMBNAILS_OF_THE_KIT_STYLE = [
 
 export const PLAIN_THUMBNAILS = THUMBNAILS_OF_THE_KIT_STYLE.map(({ numero, cena }) => ({ numero, cena }));
 
-export const packagingOf = (miniaturas, text = REQUEST) => ({ ...text, miniaturas });
+export const packagingRequest = (miniaturas, text = REQUEST) => ({ ...text, miniaturas });
 
-export const STYLED_PACKAGING = packagingOf(THUMBNAILS_OF_THE_KIT_STYLE);
-export const PLAIN_PACKAGING = packagingOf(PLAIN_THUMBNAILS);
+export const STYLED_PACKAGING = packagingRequest(THUMBNAILS_OF_THE_KIT_STYLE);
+export const PLAIN_PACKAGING = packagingRequest(PLAIN_THUMBNAILS);
 
 export function approveCost({ dir, video }) {
   assert.equal(run('registrar-video', dir, PROJETO, VIDEO, JSON.stringify({ nivel: 2 })).out.recorded, true);

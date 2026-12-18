@@ -1,16 +1,14 @@
 import fs from 'node:fs';
 import { sha256IfPresent } from '../../mcp/file-hash.mjs';
-import { apostaOf, phraseProblem } from './aposta.mjs';
+import { apostaOf } from './aposta.mjs';
 import { readInput } from './creditos.mjs';
 import { packagingOf, packagingTextOf, tidyPackagingText } from './embalagem-registro.mjs';
 import { BUILDING } from './estado.mjs';
 import { packagingTextProblem } from './folha-de-publicacao.mjs';
 import { LAYOUT_DA_COLAGEM, kitOfVideo, thumbnailStyleOf } from './kit.mjs';
-import {
-  EMBALAGEM, ENTREGA, MINIATURAS_POR_VIDEO, miniaturaDoEntrega,
-} from './layout.mjs';
-import { tidyPhrase } from './miniatura-estilo.mjs';
-import { recordedThumbnails } from './miniaturas-do-video.mjs';
+import { EMBALAGEM, MINIATURAS_POR_VIDEO } from './layout.mjs';
+import { phraseRefusal, tidyPhrase } from './miniatura-estilo.mjs';
+import { recordedThumbnails, thumbnailFileOf } from './miniaturas-do-video.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import {
   isLine, isObject, sameText,
@@ -23,8 +21,6 @@ const REQUEST_FIELDS = ['titulos', 'resumo', 'tags', 'categoria', 'miniaturas'];
 const STYLED_ENTRY_FIELDS = ['numero', 'layout', 'frase', 'cena'];
 const PLAIN_ENTRY_FIELDS = ['numero', 'cena'];
 const PACKAGING_STATUSES = new Set([...BUILDING, 'Revisão', 'Aprovado']);
-
-const fileOf = (dir, numero) => videoPath(dir, `${ENTREGA}/${miniaturaDoEntrega(numero)}`);
 
 const thumbnailCount = (style) => (style ? Math.min(MINIATURAS_POR_VIDEO, style.layouts.length) : MINIATURAS_POR_VIDEO);
 
@@ -57,10 +53,11 @@ function styledRefusal(miniaturas, style, titles) {
   const unknown = miniaturas.find(({ layout }) => !style.layouts.includes(layout));
   if (unknown) return refuse('unknown-layout', { numero: unknown.numero, layout: unknown.layout, layouts: style.layouts });
   for (const { numero, frase } of miniaturas) {
-    const problem = phraseProblem(frase);
-    if (problem) return refuse('invalid-phrase', { numero, message: `frase ${problem}` });
-    const title = titles.find((candidate) => sameText(candidate, frase));
-    if (title) return refuse('phrase-equals-title', { numero, titulo: title, message: 'frase must not be equal to a title of the Vídeo: the phrase and the title work together, and a repeat wastes one of them' });
+    const refusal = phraseRefusal(frase, titles);
+    if (refusal) {
+      const { reason, ...details } = refusal;
+      return refuse(reason, { numero, ...details });
+    }
   }
   const layouts = miniaturas.map(({ layout }) => layout);
   const repeated = miniaturas.find(({ layout }, index) => layouts.indexOf(layout) !== index);
@@ -82,7 +79,7 @@ const sameEntry = (first, second) => first.layout === second.layout && first.fra
 function refazerMarkers(dir, previous, entries) {
   const markers = {};
   for (const entry of entries) {
-    const hash = sha256IfPresent(fileOf(dir, entry.numero));
+    const hash = sha256IfPresent(thumbnailFileOf(dir, entry.numero));
     const before = previous?.miniaturas.find(({ numero }) => numero === entry.numero);
     const changed = before !== undefined && !sameEntry(before, entry);
     if (hash !== null && (changed || previous?.refazer?.[entry.numero] === hash)) markers[entry.numero] = hash;
@@ -93,7 +90,7 @@ function refazerMarkers(dir, previous, entries) {
 function situationOf({
   dir, entry, packaging, recorded,
 }) {
-  const hash = sha256IfPresent(fileOf(dir, entry.numero));
+  const hash = sha256IfPresent(thumbnailFileOf(dir, entry.numero));
   if (hash === null) return 'a-fazer';
   if (packaging.refazer?.[entry.numero] === hash) return 'refazer';
   if (recorded === null) return 'feita';
