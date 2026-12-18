@@ -28,7 +28,7 @@ import {
 } from './valores.mjs';
 import { scriptJudgement } from './veredito.mjs';
 import {
-  createNarradoVideo, findVideo, readVideoRecord,
+  createNarradoVideo, findVideo, isShort, readVideoRecord,
 } from './video.mjs';
 
 export const SHORT_MIN_SECONDS = 45;
@@ -114,7 +114,7 @@ function longVideoOf(folder, projetoNome, longoNome) {
   if (tipo !== 'narrado') return refuse('not-narrado');
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return { refusal };
-  if (isLine(record.videoLongo)) return refuse('not-long-video', { videoLongo: record.videoLongo });
+  if (isShort(record)) return refuse('not-long-video', { videoLongo: record.videoLongo });
   const reference = narradoShotReference(dir);
   if (reference.reason) return refuse(reference.reason);
   return {
@@ -413,7 +413,7 @@ function shortStage(folder, projetoNome, curtoNome) {
   if (tipo !== 'narrado') return refuse('not-narrado');
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return { refusal };
-  if (!isLine(record.videoLongo)) return refuse('not-curto');
+  if (!isShort(record)) return refuse('not-curto');
   const locked = lockOf(dir);
   if (locked) return refuse('narracao-locked', { aprovadoEm: locked.aprovadoEm });
   const reference = readJson(videoPath(dir, CURTO_REFERENCIA));

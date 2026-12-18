@@ -9,10 +9,10 @@ import {
 import { SERVICE_ACCESS, environmentOf } from './support/service-access.mjs';
 import { cleanup } from './support/narrado.mjs';
 import {
-  CODIGOS_DO_ESPECTADOR, motivo, planoOf, videoComPlano,
+  CODIGOS_DO_ESPECTADOR, markAsShort, motivo, planoOf, videoComPlano,
 } from './support/espectador.mjs';
 import { APOSTA } from './support/tema.mjs';
-import { shipped } from './support/shipped.mjs';
+import { personaBodyOf, shipped } from './support/shipped.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 
 after(cleanup);
@@ -30,7 +30,7 @@ const REJECTED = {
 };
 
 const personaText = () => shipped('plugin', 'estudio', 'agents', 'critico-do-espectador.md');
-const personaBody = () => personaText().replace(/^---\n[\s\S]*?\n---\n/, '').trim();
+const personaBody = () => personaBodyOf(personaText());
 const argumentOf = (call, flag) => call.args[call.args.indexOf(flag) + 1];
 const resultOf = (result) => JSON.parse(result.content[0].text);
 
@@ -190,6 +190,21 @@ test('a Vídeo with no Plano, a folder that is not a Vídeo\'s and an unknown st
   assert.equal(relative.result.structuredContent.reason, 'invalid');
   const stage = await judge(agy, { arguments_: { etapa: 'previa' } });
   assert.equal(stage.result.structuredContent.reason, 'invalid');
+  assert.equal(agy.calls().length, 0);
+});
+
+test('a Vídeo past the Plano, a Short and a Vídeo with no Narração are not asked for a verdict, and agy is never started', async () => {
+  const agy = standInAgy({ opinion: APPROVED });
+  const past = await judge(agy, { fixture: videoComPlano({ comAposta: true, status: 'Construção' }) });
+  assert.deepEqual([past.result.structuredContent.reason, past.result.structuredContent.status], ['not-planejamento', 'Construção']);
+
+  const short = videoComPlano();
+  markAsShort(short);
+  assert.equal((await judge(agy, { fixture: short })).result.structuredContent.reason, 'short-video');
+
+  const recorded = videoComPlano();
+  fs.rmSync(path.join(recorded.video, 'narracao', 'narracao.json'));
+  assert.equal((await judge(agy, { fixture: recorded })).result.structuredContent.reason, 'not-narrado');
   assert.equal(agy.calls().length, 0);
 });
 

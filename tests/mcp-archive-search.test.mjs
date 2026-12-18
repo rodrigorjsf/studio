@@ -8,7 +8,7 @@ import { AGY_MODEL, standInAgy, withoutAgy } from './support/fake-review.mjs';
 import {
   DOSSIE, KIT, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, untilAsked, untilSettled, withoutOrder,
 } from './support/archive-search.mjs';
-import { shipped } from './support/shipped.mjs';
+import { personaBodyOf, shipped } from './support/shipped.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 
 const SERVER_TEMPORARY_FOLDER = newTemporaryFolder('estudio-search-tmp-');
@@ -18,7 +18,7 @@ const LISTA = [PHOTO_ENTRY, NO_SOURCE_ENTRY];
 const openSession = (environment) => openAnySession({ ...withoutAgy(), TMPDIR: SERVER_TEMPORARY_FOLDER, ...environment });
 
 const personaText = () => shipped('plugin', 'estudio', 'agents', 'pesquisador-de-arquivo.md');
-const personaBody = () => personaText().replace(/^---\n[\s\S]*?\n---\n/, '').trim();
+const personaBody = () => personaBodyOf(personaText());
 
 function startArguments(overrides = {}) {
   return {

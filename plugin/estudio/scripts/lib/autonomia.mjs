@@ -29,9 +29,11 @@ import { aprovarPlano, ETAPAS } from './plano.mjs';
 import { trocarPromessa } from './promessa.mjs';
 import { internalTurns, locate } from './revisao.mjs';
 import { escolherTema } from './tema.mjs';
-import { isLine, isObject, parseJsonObject } from './valores.mjs';
+import { isObject, parseJsonObject } from './valores.mjs';
 import { scriptJudgement } from './veredito.mjs';
-import { findVideo, readVideoRecord, registrarVideo } from './video.mjs';
+import {
+  findVideo, isShort, readVideoRecord, registrarVideo,
+} from './video.mjs';
 
 const RESULTADO_PRIMEIRO = ['tema', 'promessa', 'roteiro', 'narracao', ...ETAPAS, 'custo', 'escalada', 'decisao'];
 const AUTOMATIC = { baixa: [], média: [], alta: RESULTADO_PRIMEIRO };
@@ -89,7 +91,7 @@ function escalada(folder, projetoNome, videoNome, aprovacoes) {
 
 function openPointOfShort(found) {
   const { record } = readVideoRecord(found);
-  return isLine(record?.videoLongo) ? scriptJudgement(found.dir).pontoEmAberto : [];
+  return isShort(record) ? scriptJudgement(found.dir).pontoEmAberto : [];
 }
 
 function approve(gate, folder, projetoNome, videoNome, input, aprovacoes) {

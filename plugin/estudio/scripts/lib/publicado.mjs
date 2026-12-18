@@ -9,9 +9,9 @@ import { PROJETOS, VIDEOS, VIDEO_DOC } from './layout.mjs';
 import {
   dismissedMarksOf, isMarkName, MARK_RULE, marksIn, PERFORMANCE_RECORD,
 } from './registro.mjs';
-import { isHttpUrl, isIsoDate, isLine, isObject, parseJson } from './valores.mjs';
+import { isHttpUrl, isIsoDate, isObject, parseJson } from './valores.mjs';
 import {
-  findProjetoVideos, findVideo, readVideoRecord, statusOf, updateVideoRecord,
+  findProjetoVideos, findVideo, isShort, readVideoRecord, statusOf, updateVideoRecord,
 } from './video.mjs';
 
 const PUBLISHABLE = new Set(['Entregue', 'Publicado', 'Arquivado']);
@@ -112,7 +112,7 @@ export function historico(folder, projetoNome) {
       video,
       iniciadoEm: record.iniciadoEm,
       status: statusOf(record),
-      videoLongo: isLine(record.videoLongo) ? nfc(record.videoLongo) : null,
+      videoLongo: isShort(record) ? nfc(record.videoLongo) : null,
       tema: record.tema ?? null,
       foco: record.foco ?? null,
       nicho: record.nicho ?? null,
