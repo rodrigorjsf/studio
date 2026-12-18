@@ -19,7 +19,7 @@ Everything goes through one helper, `.claude/skills/verify-estudio/bin/verify-es
 It creates, per run:
 
 - `$SANDBOX` = `<root>/verify-estudio-<run>.XXXX`, where `<root>` is `VERIFY_ESTUDIO_SANDBOX_ROOT`, else `${TMPDIR:-/tmp}`. When that root lies inside a git repository or under a `.git` folder, launch prints one line and uses `/tmp` instead: Claude Code treats such a folder as sensitive and refuses the Diretor's writes there (run `verify-final-5` lost the Kit Gate that way). The sandbox holds `config/` (a fresh `CLAUDE_CONFIG_DIR` with a marker file `.verify-estudio-sandbox`) and `Meu Estúdio/` (the creator's empty folder, outside any git repo, with a space and an accent in its name on purpose).
-- `$EVIDENCE` = `<repo>/.git/verify-estudio/runs/<run>/` (inside `.git`, so never tracked, and outside the sandbox, so cleanup cannot reach it).
+- `$EVIDENCE` = `<git common dir>/verify-estudio/runs/<run>/`, the main checkout's `.git` even when launched from a worktree (inside `.git`, so never tracked, and outside the sandbox, so cleanup cannot reach it).
 - In the sandbox config, `claude plugin marketplace add <repo>` and `claude plugin install estudio@studio`, both under `with-claude-token env CLAUDE_CONFIG_DIR=$CONFIG`.
 - `$SANDBOX/bin/` with stand-ins for `explorer.exe`, `wslview` and `xdg-open`, first on every turn's `PATH`: each logs its arguments to `$EVIDENCE/opened.log` and exits 0, so a Diretor that opens a folder or a file never opens a window on the host (a keyed run once opened `explorer.exe` on the maintainer's Windows desktop). Launch lists them in `stand-ins.md`.
 - The plugin data folder `$CONFIG/plugins/data/estudio-studio`, seeded from the shared test folder that `node scripts/test-env.mjs prepare` prepared (see the developer guide's Test environment), so the drive starts on a prepared computer and no turn spends an hour downloading the speech libraries. Launch copies it, re-points the absolute paths of its Python runtime at the copy, and records the seeding in `stand-ins.md`. `launch --fresh` skips the seeding for the first-session feature, which drives the Preparação itself; with no prepared folder, launch is fresh too. `plugin-data.txt` in the evidence says which path the run took.
@@ -34,7 +34,7 @@ Always launch a fresh run per journey: a sandbox carries the Estúdio, plugin da
 .claude/skills/verify-estudio/bin/verify-estudio doctor <run>
 ```
 
-Read-only. It refuses unless `CONFIG` is not `~/.claude` and holds this run's marker; then checks: plugin installed and enabled in the sandbox, the installed copy matches `plugin/estudio/`, all five `userConfig` options unset (keyless run), no provider key variable exported in the harness, the opener stand-ins, which plugin data path the run took, the Estúdio folder outside any git repo, the plugin data folder, the computer check (`verificar.sh --json`: on a run seeded from the prepared test folder a non-empty `missing` is a `BAD` line and ends `doctor: NOT OK` with a non-zero exit; on a `--fresh` run it is an informational line, because the first session's Preparação fills it), and that no turn of the run is still alive. Run it before the first turn, after any failed or timed-out turn, and before cleanup.
+Read-only. It refuses unless `CONFIG` is not `~/.claude` and holds this run's marker; then checks: plugin installed and enabled in the sandbox, the installed copy matches `plugin/estudio/`, every `userConfig` option of the plugin unset (keyless run), no provider key variable exported in the harness, the opener stand-ins, which plugin data path the run took, the Estúdio folder outside any git repo, the plugin data folder, the computer check (`verificar.sh --json`: on a run seeded from the prepared test folder a non-empty `missing` is a `BAD` line and ends `doctor: NOT OK` with a non-zero exit; on a `--fresh` run it is an informational line, because the first session's Preparação fills it), and that no turn of the run is still alive. Run it before the first turn, after any failed or timed-out turn, and before cleanup.
 
 Never run a bare `claude plugin …` or `claude` without `CLAUDE_CONFIG_DIR=$CONFIG`: it edits the maintainer's real `~/.claude`.
 
@@ -53,7 +53,7 @@ What a turn runs (also written verbatim to `turns/NN.cmd`):
 ```sh
 cd "$WORK" && setsid with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" PATH="$SANDBOX/bin:$PATH" timeout <s> \
   claude -p --model claude-opus-5-5 [--resume <session>] --permission-mode acceptEdits \
-  --allowedTools "Bash Read Write Edit Glob Grep WebSearch WebFetch Agent Task Skill TodoWrite mcp__plugin_estudio_services__<5 tools>" \
+  --allowedTools "Bash Read Write Edit Glob Grep WebSearch WebFetch Agent Task Skill TodoWrite mcp__plugin_estudio_services__<every tool of plugin/estudio/mcp/tools.mjs>" \
   --output-format stream-json --verbose -- "<prompt>"
 ```
 
@@ -61,7 +61,7 @@ cd "$WORK" && setsid with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" PATH="$SA
 - A slash command as the prompt is expanded like a typed one: the transcript holds `command-name>/estudio:estudio` and the skill body. That is the proof the skill, not a paraphrase, ran.
 - The turn fails (exit 3) when the result has `permission_denials`; a denied tool silently changes what the Diretor does. Exit 124 is a timeout. Either way: doctor, then decide.
 - Long turns (Preparação, research, Narração, build, render) take 10 to 60 minutes. Start them with your shell tool's background mode and wait for the completion notice; never run two turns of a run at once.
-- `--model claude-opus-5-5` is the model every plugin skill pins. `VERIFY_ESTUDIO_MODEL`, `VERIFY_ESTUDIO_TOOLS` and `VERIFY_ESTUDIO_DISALLOWED` override the defaults; record any override in the report.
+- `--model claude-opus-5-5` is the model every plugin skill pins. `VERIFY_ESTUDIO_MODEL`, `VERIFY_ESTUDIO_TOOLS` and `VERIFY_ESTUDIO_DISALLOWED` override the defaults; record any override in the report. The default `--allowedTools` reads the services tools from `plugin/estudio/mcp/tools.mjs` at each turn, so a tool the plugin adds is never denied.
 
 Play the creator, in pt-BR. Front-load: one paragraph answering everything a stage will ask (the skills harvest a paragraph and skip settled questions). Give Gates explicit answers (`aprovar`, a topic by name). Never type or paste a key. Never run an `estudio.mjs` command that does the Diretor's work; if the Diretor stalls, record where and stop.
 
@@ -87,14 +87,15 @@ Second view after a turn (read-only):
 .claude/skills/verify-estudio/bin/verify-estudio evidence <run>
 ```
 
-Everything lands in `<repo>/.git/verify-estudio/runs/<run>/`:
+Everything lands in `<git common dir>/verify-estudio/runs/<run>/`: the main checkout's `.git`, from a worktree too (`verify-estudio paths <run>` prints it as `EVIDENCE`):
 
 | Path | What |
 |---|---|
 | `turns/NN.prompt`, `NN.cmd` | the creator's message and the exact command |
 | `turns/NN.jsonl` | the stream: init event (tools, slash commands, MCP servers), every tool call and result |
 | `turns/NN.json` | the result event: `session_id`, `result` (the Diretor's reply), `permission_denials`, `total_cost_usd`, `num_turns` |
-| `transcripts/` | a copy of `$CONFIG/projects/` after every turn: the session jsonl and subagent transcripts (never `.credentials.json`) |
+| `transcripts/<slug>/<session>.jsonl` | a copy of `$CONFIG/projects/` after every turn: the session transcript (never `.credentials.json`) |
+| `transcripts/<slug>/<session>/subagents/agent-*.jsonl` | each persona's own transcript, with `agent-*.meta.json` naming it (`agentType`) |
 | `estado/<label>.json` | second views |
 | `estudio/tree/`, `estudio/files.txt` | the Estúdio folder without `node_modules`: Kit, Dossiê, script, Narração, Plano, renders, Pacotes de provas |
 | `ffprobe.txt`, `pacotes.txt` | each MP4's duration and streams; each `pacote.json` |
@@ -102,6 +103,16 @@ Everything lands in `<repo>/.git/verify-estudio/runs/<run>/`:
 | `plugin-data.txt` | `seeded: from <folder>` or `fresh: <why>` |
 | `opened.log` | every `explorer.exe`, `wslview` or `xdg-open` call of the run, with its arguments |
 | `secret-scan.txt` | how many evidence files contain `sk-ant-` (must be 0) |
+
+Read it with the helper before reaching for `jq`:
+
+```sh
+.claude/skills/verify-estudio/bin/verify-estudio runs                       # the latest runs, newest first
+.claude/skills/verify-estudio/bin/verify-estudio calls <run> --grep conferir # the Diretor's calls, one per line, by turn
+.claude/skills/verify-estudio/bin/verify-estudio calls <run> --subagents     # each persona's own calls
+```
+
+Timing and step analyses of a run's evidence folder are scripts of the repo: `node scripts/journey-timing.mjs <evidence> --kind <kind> [--markdown]` (the time per phase of a journey), `node scripts/journey-face-step.mjs <evidence>` (the face step of a Gravado ingest) and `node scripts/journey-installer-overlap.mjs <evidence>` (what ran beside the first session's installer).
 
 Proof standards:
 
@@ -135,10 +146,12 @@ Run `20261201-134834` (2026-12-01, HEAD `0e065bc`, 19 `claude -p` invocations, 1
 | `verify-estudio cleanup <run>` | kill the run's groups, delete the sandbox, verify evidence |
 | `verify-estudio restore <run> [--prepare <modelos dir>]` | rebuild a cleaned-up run's sandbox from its evidence to resume its session |
 | `verify-estudio paths <run>` | print `RUN EVIDENCE SANDBOX CONFIG WORK PLUGIN_ROOT PLUGIN_DATA` |
+| `verify-estudio runs [<how many>]` | the latest runs, newest first: head, turns, last exit, plugin data, sandbox present or gone |
+| `verify-estudio calls <run> [--turn N] [--subagents] [--grep re]` | the Diretor's tool calls one per line, by turn, or the personas' own calls; failed calls end in `-> error` |
 
 ## Gotchas
 
-- `${CLAUDE_PLUGIN_ROOT}` in the session is the repo's `plugin/estudio` working tree, not `$CONFIG/plugins/cache/studio/estudio/0.4.1`: a directory marketplace runs the plugin in place. What is uncommitted there is what you verify. Never let a turn's work edit it; `git status --porcelain plugin/estudio` must stay empty.
+- `${CLAUDE_PLUGIN_ROOT}` in the session is the repo's `plugin/estudio` working tree, not `$CONFIG/plugins/cache/studio/estudio/<version>`: a directory marketplace runs the plugin in place. What is uncommitted there is what you verify. Never let a turn's work edit it; `git status --porcelain plugin/estudio` must stay empty.
 - Headless sessions have no `AskUserQuestion` tool (the init event's `tools` list lacks it), so every skill falls back to plain-text questions. The question UI (options, multi-select) is not exercised; the Perfil asks one question per turn unless the creator front-loads answers.
 - The repo's skill files are CRLF in the working tree (`core.autocrlf=true`); the session loads them as they are.
 - `with-claude-token` is required for every `claude` call; the token never goes into a file. It is a helper of the maintainer's machine, assumed on `PATH`, not part of Claude Code. `secret-scan.txt` must read 0.
@@ -150,5 +163,5 @@ Run `20261201-134834` (2026-12-01, HEAD `0e065bc`, 19 `claude -p` invocations, 1
 - When the Diretor hits a defect it may read the plugin's own scripts under the repo and save a Rascunho de issue (`estudio.mjs rascunho-issue`). Those drafts are findings: quote them in the report.
 - Text after a slash command, or the `args` the Diretor passes when it loads a skill with `Skill`, makes Claude Code substitute `$1`…`$N` in the skill body with words of that text. The plugin writes amounts as "USD N" and `check-plugin` rejects `$N` in a SKILL.md; a garbled amount in a run is a product bug.
 - The account's five-hour usage window is shared with the maintainer's own sessions. Each turn's stream carries `rate_limit_event` lines (`unifiedWindows.five_hour.utilization`); check the last one before a long turn, and stop the journey (recorded as stalled) rather than drain the window. Run `20261201-134834` reached 0.99 of the window at the first render; Claude Code then injected a user line "[Usage limit reached; a short grace allowance remains, then this turn is cut off without warning…]" and the Diretor wrapped up mid-stage. Find that line in the session transcript to tell a limit stop from a product stall.
-- The Diretor may delegate work to a `general-purpose` subagent (it sourced the archive shots that way); that persona's tool calls are only in `transcripts/<slug>/<session>/subagents/agent-*.jsonl`, not in `turns/NN.jsonl`. Search there for `registrar-licenca` and other commands it ran.
+- A persona the Diretor starts as a subagent (the Pesquisador de arquivo on the `claude` path of the archive search, the Motion designer, the Críticos) makes its tool calls in `transcripts/<slug>/<session>/subagents/agent-*.jsonl`, not in `turns/NN.jsonl`; `verify-estudio calls <run> --subagents` lists them by persona.
 - Wait for a background turn with a foreground `until grep -q 'turn NN.*exit' "$EVIDENCE/turns.log"; do sleep 5; done` loop under `timeout 170` (a foreground command is moved to the background after 180 s), repeated, not with ad-hoc polling.

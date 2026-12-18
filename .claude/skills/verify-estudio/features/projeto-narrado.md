@@ -23,7 +23,7 @@ A Narrado Projeto is a faceless channel the studio researches, scripts, narrates
 Preconditions:
 
 - The Estúdio and Perfil exist ([estudio-preparacao-perfil.md](./estudio-preparacao-perfil.md)); the computer check lists nothing missing.
-- No key is configured (doctor: all 5 `userConfig` options unset). The run is keyless by design.
+- No key is configured (doctor: every `userConfig` option unset). The run is keyless by design.
 - Network to `github.com` release assets for the offline voice (~65 MB) when it is not installed yet.
 
 - **Name and kind.** Run `verify-estudio turn <run> -- "/estudio:novo-projeto"`, then `verify-estudio turn <run> -- "<name>; é um canal dark, Narrado."`. The transcript shows `estudio.mjs novo-projeto "." "<name>" "narrado"` with `created: true`.

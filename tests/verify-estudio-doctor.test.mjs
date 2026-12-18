@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { preparedComputer } from './support/computer.mjs';
-import { SKIP, helperRun, pluginStandInWhoseComputerCheckSays } from './support/verify-estudio-run.mjs';
+import {
+  SKIP, helperRun, optionsUnset, pluginStandInWhoseComputerCheckSays,
+} from './support/verify-estudio-run.mjs';
 
 const lines = (r) => r.stdout.split('\n');
 const lastLine = (r) => lines(r).filter(Boolean).at(-1);
@@ -68,4 +70,12 @@ test('doctor fails when the computer check does not answer JSON, on a seeded and
     assert.equal(lastLine(r), 'doctor: NOT OK');
     assert.notEqual(r.status, 0);
   }
+});
+
+test('doctor counts the userConfig options the plugin declares, so a new option needs no edit of the helper', { skip: SKIP }, () => {
+  const options = ['azure_speech_key', 'azure_speech_region', 'elevenlabs_api_key', 'gemini_api_key', 'google_tts_api_key', 'new_provider_key'];
+  const plugin = pluginStandInWhoseComputerCheckSays('{"missing": []}', { options });
+  const r = helperRun({ seeded: false, machine: null, plugin, claude: optionsUnset(options) }).doctor();
+
+  assert.ok(lines(r).includes('ok  all 6 userConfig options unset (keyless run)'), r.stdout);
 });

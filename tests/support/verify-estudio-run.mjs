@@ -17,8 +17,9 @@ export const SKIP = process.platform === 'win32' ? 'the helper is a bash script'
 const PROVIDER_KEYS = ['GEMINI_API_KEY', 'GOOGLE_TTS_API_KEY', 'AZURE_SPEECH_KEY', 'AZURE_SPEECH_REGION', 'ELEVENLABS_API_KEY', 'ANTHROPIC_API_KEY'];
 const cleanEnv = Object.fromEntries(Object.entries(withoutGitVariables(process.env)).filter(([key]) => !PROVIDER_KEYS.includes(key)));
 
-const UNSET_OPTIONS = PROVIDER_KEYS.slice(0, 5).map((name) => `  ❯ ${name} (not set)`).join('\n');
-export const ALL_OPTIONS_UNSET = `cat <<'OPTIONS'\n${UNSET_OPTIONS}\nOPTIONS`;
+const PLUGIN_OPTIONS = ['azure_speech_key', 'azure_speech_region', 'elevenlabs_api_key', 'gemini_api_key', 'google_tts_api_key'];
+export const optionsUnset = (names) => `cat <<'OPTIONS'\n${names.map((name) => `  ❯ ${name} (not set)`).join('\n')}\nOPTIONS`;
+export const ALL_OPTIONS_UNSET = optionsUnset(PLUGIN_OPTIONS);
 
 const git = (cwd, ...args) => runGit(cwd, cleanEnv, ...args);
 
@@ -27,9 +28,10 @@ export const write = (file, text) => {
   fs.writeFileSync(file, text);
 };
 
-export function pluginStandInWhoseComputerCheckSays(answer) {
+export function pluginStandInWhoseComputerCheckSays(answer, { options = PLUGIN_OPTIONS } = {}) {
   const plugin = path.join(newTemporaryFolder('estudio-plugin-'), 'estudio');
-  write(path.join(plugin, '.claude-plugin', 'plugin.json'), '{"name": "estudio", "version": "0.0.0"}\n');
+  const userConfig = Object.fromEntries(options.map((name) => [name, { type: 'string', sensitive: true }]));
+  write(path.join(plugin, '.claude-plugin', 'plugin.json'), `${JSON.stringify({ name: 'estudio', version: '0.0.0', userConfig })}\n`);
   write(path.join(plugin, 'scripts', 'estudio.mjs'), '');
   stub(path.join(plugin, 'scripts', 'verificar.sh'), `echo '${answer}'`);
   return plugin;
@@ -77,5 +79,7 @@ export function helperRun({ seeded, machine = null, plugin = pluginRoot, estudio
     doctor: () => runHelper('doctor', run),
     turn: (...options) => runHelper('turn', run, ...options),
     stream: (inbox, ...options) => runHelper('stream', run, inbox, ...options),
+    calls: (...options) => runHelper('calls', run, ...options),
+    runs: (...options) => runHelper('runs', ...options),
   };
 }
