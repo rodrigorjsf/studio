@@ -3,13 +3,14 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import {
-  bundleFolderOf, ensureBundle, keepRecentBundles, linkPublicFolder, markBundleInUse,
+  bundleFolderOf, ensureBundle, isAlive, keepRecentBundles, linkPublicFolder, markBundleInUse,
 } from './render-bundle.mjs';
 import { concurrencyOfThisComputer } from './render-concurrency.mjs';
 
 const LOG_LEVEL = 'error';
 const STILL_FORMAT = 'png';
 const INTERRUPTED_BATCH_FILE = 'lote-interrompido.json';
+const RENDER_LOCK_FILE = 'render.lock';
 const REMOTION_CLI_PACKAGE = path.join('node_modules', '@remotion', 'cli', 'package.json');
 const CODECS = ['h264', 'prores'];
 const ACCELERATIONS = ['if-possible', 'disable', 'required'];
@@ -288,9 +289,34 @@ async function drawItems({
   }
 }
 
+function takeRenderLock(estudio) {
+  const cache = bundleFolderOf(estudio);
+  const file = path.join(cache, RENDER_LOCK_FILE);
+  fs.mkdirSync(cache, { recursive: true });
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      fs.writeFileSync(file, `${process.pid}\n`, { flag: 'wx' });
+      const release = () => fs.rmSync(file, { force: true });
+      process.once('exit', release);
+      return { release: () => { process.off('exit', release); release(); } };
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      const owner = Number(fs.readFileSync(file, 'utf8'));
+      if (isAlive(owner)) return { owner };
+      fs.rmSync(file, { force: true });
+    }
+  }
+  return { owner: null };
+}
+
 async function runBatch({ batch, remotion, emit }) {
   const started = nowMs();
   const concurrency = batch.videos.length > 0 ? concurrencyOfThisComputer({ narrado: batch.codificacao.narrado }) : undefined;
+  const lock = batch.videos.length > 0 ? takeRenderLock(batch.estudio) : { release() {} };
+  if ('owner' in lock) {
+    emit({ evento: 'falha', etapa: 'lote', erro: `another render is running on this Estúdio (process ${lock.owner}): two renders never run at once, so wait for it to end and ask again` });
+    return false;
+  }
   emit({
     evento: 'lote',
     quadros: batch.quadros.length,
@@ -309,6 +335,8 @@ async function runBatch({ batch, remotion, emit }) {
   } catch (error) {
     emit(failureLine(error));
     return false;
+  } finally {
+    lock.release();
   }
 }
 

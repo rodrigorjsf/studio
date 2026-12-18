@@ -106,7 +106,7 @@ export function linkPublicFolder({ estudio, directory }) {
   }
 }
 
-const isAlive = (processId) => {
+export const isAlive = (processId) => {
   try {
     process.kill(processId, 0);
     return true;

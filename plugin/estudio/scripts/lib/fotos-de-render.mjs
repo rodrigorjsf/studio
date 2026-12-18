@@ -100,14 +100,16 @@ function discardUnusedCopies(dir, copies) {
   fs.readdirSync(folder).filter((name) => !used.has(name)).forEach((name) => fs.rmSync(path.join(folder, name), { force: true }));
 }
 
-export function makeRenderCopies({ dir, document, frame, framing, ffmpeg, ffprobe }) {
+export function makeRenderCopies({
+  dir, document, frame, framing, ffmpeg, ffprobe, keepOthers = false,
+}) {
   const copies = [];
   for (const [ativo, zoom] of zoomsByFile(document, framing)) {
     const made = copyOf({ dir, ativo, zoom, frame, ffmpeg, ffprobe });
     if (made?.refusal) return { refusal: made.refusal };
     if (made) copies.push(made.copy);
   }
-  discardUnusedCopies(dir, copies);
+  if (!keepOthers) discardUnusedCopies(dir, copies);
   return { copies };
 }
 
