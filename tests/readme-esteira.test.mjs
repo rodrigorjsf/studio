@@ -158,6 +158,15 @@ test('the README says each Short has a promise and a delivery of its own, and th
   assert.ok(read('CONTEXT.md').includes('**promessa**'), 'the glossary never says a Short records its promise');
 });
 
+test('the README says the Shorts are made while the long Vídeo is built, are not narrated before their verdicts, and that a render of a Short waits for the long one', () => {
+  const bullet = section().split('\n').find((line) => line.startsWith('- **Os Shorts nascem durante a construção do Vídeo longo.**'));
+  assert.ok(bullet, 'no bullet about the Shorts made during the long build');
+  for (const token of ['`cenas-without-file`', 'assim que o trecho é escolhido', 'Nenhum Short é narrado antes dos vereditos que o seu tipo pede', 'duas renders nunca rodam ao mesmo tempo', 'só esse Short é refeito e julgado de novo', 'os outros ficam como estão']) {
+    assert.ok(bullet.includes(token), `the bullet never says ${token}`);
+  }
+  assert.ok(read('CONTEXT.md').includes('written and judged while the long Vídeo is built'), 'the glossary never says when the Shorts are made');
+});
+
 test('the README says the Crítico do espectador only advises on the full render, that she sees its points when her review opens, and that the opinion follows the bytes of the render', () => {
   const part = section();
   const row = tableRows(h3(part, 'Quem é quem')).find(([name]) => name.startsWith('**Crítico do espectador**'));
