@@ -10,6 +10,14 @@ export const json = (value) => JSON.stringify(value);
 
 export const NO_ORIGEM = { outlier: null, volume: null, concorrencia: null };
 
+export const NO_EVIDENCE = {
+  outlier: null, volume: null, concorrencia: null, origem: NO_ORIGEM,
+};
+
+export const OUTLIER = {
+  titulo: 'Pompeia: o último dia', canal: 'Minutos Finais', multiplicador: 16.5, inscritos: 45000,
+};
+
 export const FONTES = [
   'https://arquivo.example.org/cartas/plinio-a-tacito Carta de Plínio, o Jovem, a Tácito',
   'Museu Arqueológico, Pompeia: a última manhã, https://museu.example.net/pompeia/ultima-manha',
@@ -28,7 +36,11 @@ export const ESCOLHA = {
   tema: 'A erupção do Vesúvio em Pompeia', foco: 'As últimas 24 horas dos moradores', fontes: FONTES, ...NICHO, aposta: APOSTA,
 };
 
-export const documento = (dir, video) => fs.readFileSync(path.join(projetoDir(dir, PROJETO), 'videos', video, 'video.md'), 'utf8');
+export const documentoPath = (dir, video) => path.join(projetoDir(dir, PROJETO), 'videos', video, 'video.md');
+
+export const documento = (dir, video) => fs.readFileSync(documentoPath(dir, video), 'utf8');
+
+export const liberarConsulta = (dir, pergunta = 'volume-e-concorrencia', video = 'Pompeia') => run('liberar-consulta-vidiq', dir, PROJETO, video, json({ pergunta }));
 
 export const videoEm = (dir, video) => run('estado', dir).out.projetos.find((p) => p.id === PROJETO).videos.find((v) => v.id === video);
 

@@ -33,7 +33,7 @@ function storeCount(found, count) {
   return message ? { reason: 'invalid-document', projeto: found.projeto, video: found.video, message } : null;
 }
 
-function questionRefusal(inputText) {
+function questionOf(inputText) {
   const { value: input, problem } = parseJsonObject(inputText, 'pergunta');
   if (problem) return { reason: 'invalid-input', message: problem };
   const other = Object.keys(input).find((key) => key !== 'pergunta');
@@ -50,7 +50,7 @@ function questionRefusal(inputText) {
 }
 
 export function liberarConsultaVidiq(folder, projetoNome, videoNome, inputText) {
-  const { pergunta, ...refused } = questionRefusal(inputText);
+  const { pergunta, ...refused } = questionOf(inputText);
   if (!pergunta) return { cleared: false, ...refused };
   const { found, record, count, refusal } = locate(folder, projetoNome, videoNome);
   if (refusal) return { cleared: false, ...refusal };

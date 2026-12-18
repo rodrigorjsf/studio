@@ -63,7 +63,7 @@ function originProblem(origem, input) {
     const other = Object.keys(origin).find((name) => !ORIGIN_FIELDS.includes(name));
     if (other) return `origem.${piece}.${other} is not a field of an origin (${ORIGIN_FIELDS.join(', ')})`;
     if (!isEvidenceSource(origin.fonte)) return `origem.${piece}.fonte ${EVIDENCE_SOURCE_RULE}`;
-    if ('em' in origin && !isIsoDate(origin.em)) return `origem.${piece}.em must be a date (ISO), when the ${piece} was read or pasted`;
+    if ('em' in origin && !isIsoDate(origin.em)) return `origem.${piece}.em ${fieldOf(`${piece}Em`)[2]}`;
   }
   return null;
 }
