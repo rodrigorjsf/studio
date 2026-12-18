@@ -45,4 +45,5 @@ for (const [name, [cmd, ...args]] of steps) {
   }
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`);
 }
-process.exit(failed ? 1 : 0);
+// exitCode, not exit(): exit() drops what a pipe has not taken yet, cutting a failure's output at 64 KB.
+process.exitCode = failed ? 1 : 0;
