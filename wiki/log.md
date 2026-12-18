@@ -615,3 +615,7 @@ Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/s
 ## [2026-12-17] update | Gemini limits told apart: the services server waits on a per-minute limit, draws the rest of a Vídeo's images with Nano Banana 2.1 on the daily limit, stops at once with no balance (HTTP 402), and never changes a narration's voice or model (issue #223)
 
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/mcp/limits.mjs, plugin/estudio/mcp/provider-call.mjs, plugin/estudio/mcp/imagery.mjs, plugin/estudio/mcp/thumbnails.mjs, plugin/estudio/mcp/voices.mjs, plugin/estudio/agents/artista-generativo.md, plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/skills/novo-video/SKILL.md, tests/mcp-gemini-limits.test.mjs.
+
+## [2026-12-17] update | a refused paid call no longer counts as spending: `anular-custo` voids its clearance (issue #171); Nano Banana 2.1 proved on the real API with the studio's whole request (fact 1 of #223)
+
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/custo.mjs, plugin/estudio/scripts/estudio.mjs, plugin/estudio/agents/artista-generativo.md, plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/skills/estudio/references/level-2-higgsfield.md, tests/custo.test.mjs, issue #223 comment of 2026-12-17.

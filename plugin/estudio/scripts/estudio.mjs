@@ -89,6 +89,7 @@ const COMMANDS = {
   'folha-do-flow': { load: () => import('./lib/flow.mjs'), exportName: 'folhaDoFlow', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'ingerir-flow': { load: () => import('./lib/flow.mjs'), exportName: 'ingerirFlow', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'gastar-custo': { load: () => import('./lib/custo.mjs'), exportName: 'gastarCusto', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'anular-custo': { load: () => import('./lib/custo.mjs'), exportName: 'anularCusto', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   custo: { load: () => import('./lib/custo.mjs'), exportName: 'custo', args: ['"<projeto>"'] },
   'aprovar-higgsedit': { load: () => import('./lib/creditos.mjs'), exportName: 'aprovarHiggsedit', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'gastar-higgsedit': { load: () => import('./lib/creditos.mjs'), exportName: 'gastarHiggsedit', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },

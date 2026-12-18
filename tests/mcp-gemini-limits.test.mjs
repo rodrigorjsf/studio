@@ -365,7 +365,9 @@ test('the Artista generativo, the edicao skill and the novo-video skill say what
   const edicao = pluginText('skills', 'edicao', 'SKILL.md');
   const novoVideo = pluginText('skills', 'novo-video', 'SKILL.md');
 
-  for (const word of ['modelChange', '`daily-limit`', '`no-balance`', '`limited`', 'gemini-nano-banana-2.1']) assert.ok(artista.includes(word), `the Artista misses ${word}`);
+  for (const word of ['modelChange', '`daily-limit`', '`no-balance`', '`limited`', 'gemini-nano-banana-2.1', 'anular-custo']) assert.ok(artista.includes(word), `the Artista misses ${word}`);
+  assert.match(edicao, /"arquivo": "<render>"/, 'the second opinion clears with its render, so a refusal can be voided');
+  assert.ok(edicao.includes('anular-custo'), 'edicao voids a refused second opinion');
   for (const word of ['modelChange', '`daily-limit`', '`unclassified-limit`', '`no-balance`', 'Guardião da marca']) assert.ok(edicao.includes(word), `edicao misses ${word}`);
   for (const word of ['`daily-limit`', '`no-balance`', 'never changes the voice or the model']) assert.ok(novoVideo.includes(word), `novo-video misses ${word}`);
 });
