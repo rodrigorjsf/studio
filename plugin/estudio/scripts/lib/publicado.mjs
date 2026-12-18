@@ -9,6 +9,8 @@ import { PROJETOS, VIDEOS, VIDEO_DOC } from './layout.mjs';
 import {
   dismissedMarksOf, isMarkName, MARK_RULE, marksIn, PERFORMANCE_RECORD,
 } from './registro.mjs';
+import { layoutResultsOf } from './resultado-dos-layouts.mjs';
+import { testsOf } from './teste-do-youtube.mjs';
 import { isHttpUrl, isIsoDate, isObject, parseJson } from './valores.mjs';
 import {
   findProjetoVideos, findVideo, isShort, readVideoRecord, statusOf, updateVideoRecord,
@@ -129,6 +131,7 @@ export function historico(folder, projetoNome) {
       url: record.url ?? null,
       desempenho: performanceOf(record),
       hipotese: hypothesisOf(record),
+      testes: testsOf(path.join(videosDir, name)),
       path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}`,
     });
   }
@@ -136,6 +139,11 @@ export function historico(folder, projetoNome) {
   const comparisons = comparisonsOf(ordered);
   const videos = ordered.map(({ iniciadoEm, ...entry }, index) => ({ ...entry, comparacao: comparisons[index] }));
   return {
-    read: true, projeto: projeto.id, tipo: projeto.tipo, videos, medicao: measurementOf(ordered),
+    read: true,
+    projeto: projeto.id,
+    tipo: projeto.tipo,
+    videos,
+    medicao: measurementOf(ordered),
+    ...(projeto.tipo === 'narrado' && { layouts: layoutResultsOf(ordered) }),
   };
 }

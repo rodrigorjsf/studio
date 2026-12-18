@@ -189,6 +189,12 @@ const ONE_MEASURED = {
   curto: { medidos: 0, podemPesar: false },
 };
 const NONE_MEASURED = { ...ONE_MEASURED, longo: { medidos: 0, podemPesar: false } };
+const NO_LAYOUT_TESTED = {
+  minimoParaPesar: VIDEOS_MEDIDOS_PARA_PESAR,
+  porLayout: ['colagem', 'objeto-gigante', 'antes-e-depois', 'documento', 'mapa'].map((layout) => ({
+    layout, testes: 0, vitorias: 0, semVencedor: 0, podemPesar: false,
+  })),
+};
 
 test('registrar-desempenho records the views at 7 days, the retention and the CTR she pasted, and leaves the rest empty', () => {
   const dir = narradoPublicado();
@@ -424,6 +430,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         url: URL_DO_VIDEO,
         desempenho: { visualizacoes7dias: 12400, visualizacoes28dias: 58000, retencao: 41.5, ctr: 5.2 },
         hipotese: null,
+        testes: null,
         comparacao: {
           comparavel: false, motivo: 'no-other-measured-video', medida: '28dias', formato: 'longo',
         },
@@ -455,6 +462,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         url: null,
         desempenho: NO_PERFORMANCE,
         hipotese: null,
+        testes: null,
         comparacao: NOT_MEASURED,
         path: 'projetos/Minutos Finais/videos/Alfa',
       },
@@ -479,18 +487,20 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         url: null,
         desempenho: NO_PERFORMANCE,
         hipotese: null,
+        testes: null,
         comparacao: NOT_MEASURED,
         path: 'projetos/Minutos Finais/videos/Beta',
       },
     ],
     medicao: ONE_MEASURED,
+    layouts: NO_LAYOUT_TESTED,
   });
 });
 
 test('historico of a Projeto with no Vídeo is an empty list', () => {
   const dir = canalAprovado(NARRADO);
   assert.deepEqual(historyOf(dir), {
-    read: true, projeto: NARRADO, tipo: 'narrado', videos: [], medicao: NONE_MEASURED,
+    read: true, projeto: NARRADO, tipo: 'narrado', videos: [], medicao: NONE_MEASURED, layouts: NO_LAYOUT_TESTED,
   });
 });
 
@@ -523,10 +533,12 @@ test('historico reads what publicar and registrar-desempenho recorded, for a Gra
     url: 'https://youtu.be/abcdefghijk',
     desempenho: { ...NO_PERFORMANCE, ctr: 4.1 },
     hipotese: null,
+    testes: null,
     comparacao: NOT_MEASURED,
     path: 'projetos/Minha Empresa/videos/Dica rápida',
   }]);
   assert.deepEqual(history.medicao, NONE_MEASURED);
+  assert.equal('layouts' in history, false);
 });
 
 test('historico names an unknown Projeto', () => {

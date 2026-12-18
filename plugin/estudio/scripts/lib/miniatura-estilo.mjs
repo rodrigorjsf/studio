@@ -21,7 +21,7 @@ export function linesOf(phrase) {
   return [words.slice(0, firstLine).join(' '), words.slice(firstLine).join(' ')];
 }
 
-function titlesOf(found) {
+export function titlesOf(found) {
   const { record } = readVideoRecord(found);
   const sheet = readJson(videoPath(found.dir, FOLHA_DE_PUBLICACAO_PEDIDO));
   const titles = [
