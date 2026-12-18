@@ -30,11 +30,11 @@ function titlesOf(found) {
   return titles.filter(isLine);
 }
 
-function phraseRefusal(found, phrase) {
+export function phraseRefusal(phrase, titles) {
   if (!isLine(phrase)) return { reason: 'invalid-input', message: 'frase must be one line of text' };
   const problem = phraseProblem(phrase);
   if (problem) return { reason: 'invalid-phrase', message: `frase ${problem}` };
-  const title = titlesOf(found).find((candidate) => sameText(candidate, phrase));
+  const title = titles.find((candidate) => sameText(candidate, phrase));
   if (title) return { reason: 'phrase-equals-title', titulo: title, message: 'frase must not be equal to a title of the Vídeo: the phrase and the title work together, and a repeat wastes one of them' };
   return null;
 }
@@ -69,7 +69,7 @@ export function styledRequest(found, input) {
   const errors = thumbnailStyleProblems(style, path.resolve(found.dir, '..', '..'));
   if (errors.length > 0) return { refusal: { reason: 'invalid-style', errors } };
   if (!style.layouts.includes(input.layout)) return { refusal: { reason: 'unknown-layout', layout: input.layout, layouts: style.layouts } };
-  const refusal = layoutRefusal(found, input) ?? detailRefusal(input) ?? documentRefusal(input) ?? phraseRefusal(found, input.frase);
+  const refusal = layoutRefusal(found, input) ?? detailRefusal(input) ?? documentRefusal(input) ?? phraseRefusal(input.frase, titlesOf(found));
   if (refusal) return { refusal };
   const phrase = tidyPhrase(input.frase);
   return {
