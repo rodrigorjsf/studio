@@ -57,9 +57,9 @@ function unjudgedShort(folder, fileName) {
   const { reference, ownScript } = shortReferenceOf(video);
   if (!reference || audioIn(video, ownScript ? ROTEIRO_CURTO_AUDIO : GANCHO_AUDIO) !== path.join(folder, fileName)) return null;
   const { record } = readVideoRecord({ dir: video });
-  const standing = (ownScript ? scriptJudgement(video).refusal : null) ?? curtoJudgement(video, record ?? {}).refusal;
-  if (!standing) return null;
-  const { reason, ...details } = standing;
+  const held = (ownScript ? scriptJudgement(video).refusal : null) ?? curtoJudgement(video, record ?? {}).refusal;
+  if (!held) return null;
+  const { reason, ...details } = held;
   return new Refusal(reason, SHORT_HOLDS[reason](details), details);
 }
 
