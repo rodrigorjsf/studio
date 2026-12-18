@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf } from './aposta.mjs';
+import { BUILDING } from './estado.mjs';
 import { PLANO, PLANO_VEREDITOS, PREVIA_VEREDITOS } from './layout.mjs';
 import { CRITICO_DO_ESPECTADOR_MAX_REJEICOES } from './limites.mjs';
 import { currentPreview, firstMinuteOf } from './previa.mjs';
-import { BUILDING } from './revisao.mjs';
 import {
   addToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
 } from './turnos.mjs';
@@ -40,7 +40,8 @@ const STAGES = {
     },
   },
 };
-export const ETAPAS_DO_ESPECTADOR = Object.keys(STAGES);
+export const ETAPA_DA_OPINIAO = 'render';
+export const ETAPAS_DO_ESPECTADOR = [...Object.keys(STAGES), ETAPA_DA_OPINIAO];
 export const VEREDITOS_DO_ESPECTADOR = ['aprovado', 'reprovado'];
 const INPUTS = ['critico', 'etapa', 'veredito', 'motivos', 'comentarios', 'semAssistir', 'custo'];
 
@@ -48,20 +49,22 @@ const reasonPartsOf = (etapa) => ['codigo', STAGES[etapa].place, 'motivo'];
 
 const reasonText = ({ codigo, cena, segundo, motivo }) => `${codigo} (${cena === undefined ? `segundo ${segundo}` : `cena ${cena}`}): ${motivo}`;
 
-function reasonProblem(reason, index, etapa) {
-  const where = `motivos[${index}]`;
-  const parts = reasonPartsOf(etapa);
-  const { place, placeProblem } = STAGES[etapa];
-  if (!isObject(reason)) return `${where} must be {${parts.join(', ')}}`;
-  const other = Object.keys(reason).find((key) => !parts.includes(key));
-  if (other) return `${where}.${other} is not a part of a reason (${parts.join(', ')})`;
-  if (!CODIGOS_DO_ESPECTADOR.includes(reason.codigo)) {
+export function placedProblem(item, where, { noun, place, placeProblem }) {
+  const parts = ['codigo', place, 'motivo'];
+  if (!isObject(item)) return `${where} must be {${parts.join(', ')}}`;
+  const other = Object.keys(item).find((key) => !parts.includes(key));
+  if (other) return `${where}.${other} is not a part of a ${noun} (${parts.join(', ')})`;
+  if (!CODIGOS_DO_ESPECTADOR.includes(item.codigo)) {
     return `${where}.codigo must be one of: ${CODIGOS_DO_ESPECTADOR.join(', ')}; anything else is a comment (comentarios), and a comment never rejects`;
   }
-  if (placeProblem(reason[place]) !== null) return `${where}.${place} ${placeProblem(reason[place])}`;
-  if (!isText(reason.motivo)) return `${where}.motivo must say in a sentence what a viewer would feel there`;
+  if (placeProblem(item[place]) !== null) return `${where}.${place} ${placeProblem(item[place])}`;
+  if (!isText(item.motivo)) return `${where}.motivo must say in a sentence what a viewer would feel there`;
   return null;
 }
+
+const reasonProblem = (reason, index, etapa) => placedProblem(reason, `motivos[${index}]`, {
+  noun: 'reason', place: STAGES[etapa].place, placeProblem: STAGES[etapa].placeProblem,
+});
 
 export function reasonsProblem(veredito, motivos, etapa = 'plano') {
   if (!Array.isArray(motivos)) return `motivos must be a list of reasons {${reasonPartsOf(etapa).join(', ')}}`;
@@ -176,11 +179,11 @@ export function planoToJudge(dir) {
 }
 
 export function stageStatusRefusal(etapa, status) {
-  if (etapa === 'previa') return BUILDING.has(status) ? null : { reason: 'not-building', status };
-  return status === 'Planejamento' ? null : { reason: 'not-planejamento', status };
+  if (etapa === 'plano') return status === 'Planejamento' ? null : { reason: 'not-planejamento', status };
+  return BUILDING.has(status) ? null : { reason: 'not-building', status };
 }
 
-function unfitForVerdict(found, etapa) {
+export function unfitForVerdict(found, etapa) {
   if (found.tipo !== 'narrado') return { reason: 'not-narrado' };
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return refusal;

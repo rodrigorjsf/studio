@@ -54,6 +54,7 @@ export const DECISIONS = ['aprovar', 'aprovar-com-ajustes', 'pedir-mudancas'];
 // and the internal Crítico loop's turns with what they cost (tokens and seconds of persona runs).
 export const COUNTERS = ['perguntas', 'gates', 'aprovacoesAutomaticas', 'turnosInternos', 'tokensInternos', 'segundosInternos'];
 export const STATUS_NAMES = [...STATUSES.keys()];
+export const BUILDING = new Set(['Construção', 'QC interno', 'Ajustes']);
 const NARRADO_ONLY_STATUSES = ['Ideia', 'Pesquisa', 'Roteiro', 'Narração'];
 export const statusNames = (tipo) => STATUS_NAMES.filter((name) => {
   if (tipo === 'narrado') return name !== 'Briefing';

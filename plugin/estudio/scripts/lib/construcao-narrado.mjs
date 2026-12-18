@@ -1,5 +1,4 @@
-import { nfc } from './estado.mjs';
-import { BUILDING } from './revisao.mjs';
+import { BUILDING, nfc } from './estado.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 
 export function narradoBuildStage(folder, projetoNome, videoNome) {

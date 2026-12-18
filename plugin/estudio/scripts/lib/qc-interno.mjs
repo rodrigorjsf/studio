@@ -15,9 +15,9 @@
 // document (`turnosInternos`, `tokensInternos`, `segundosInternos`).
 import fs from 'node:fs';
 import path from 'node:path';
-import { wholeCount } from './estado.mjs';
+import { BUILDING, wholeCount } from './estado.mjs';
 import { QC_INTERNO, REVISAO } from './layout.mjs';
-import { BUILDING, internalTurns, locate } from './revisao.mjs';
+import { internalTurns, locate } from './revisao.mjs';
 import { pluginVersion } from './versao-do-plugin.mjs';
 import { updateVideoRecord } from './video.mjs';
 import { isObject, parseJson } from './valores.mjs';
