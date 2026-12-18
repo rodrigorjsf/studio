@@ -127,6 +127,21 @@ test('the README says there are six Críticos, and the glossary and the personas
   assert.ok(personas.includes('the sixth Crítico'), 'the personas page never says it is the sixth Crítico');
 });
 
+test('the README and the glossary say the preview is the first minute with its sound, never a Gate or a version, that a note of hers stops the full render, and that the Crítico do espectador judges it', () => {
+  const part = section();
+  const row = tableRows(h3(part, 'Quem é quem')).find(([name]) => name.startsWith('**Crítico do espectador**'));
+  assert.ok(row.join(' ').includes('prévia'), 'its row never names the prévia');
+  assert.ok(row.join(' ').includes('segundo'), 'its row never says a reason names a second');
+  const bullet = part.split('\n').find((line) => line.startsWith('- **Prévia do primeiro minuto.**'));
+  assert.ok(bullet, 'no bullet about the prévia');
+  for (const token of ['60 segundos', '`previa/`', 'nunca é uma versão', 'nunca é a Entrega', 'não é um Gate', 'para a render completa', 'Duas renders nunca rodam ao mesmo tempo']) {
+    assert.ok(bullet.includes(token), `the bullet never says ${token}`);
+  }
+  assert.match(part, /PV\["Prévia: o primeiro minuto/);
+  const glossary = read('CONTEXT.md');
+  assert.ok(glossary.includes('**Prévia**:'), 'the glossary never defines the Prévia');
+});
+
 test('the Estrategista de embalagem row names the Aposta, its limit and its check, and the topic Gate row names the Aposta', () => {
   const row = tableRows(h3(section(), 'Quem é quem')).find(([name]) => name.startsWith('**Estrategista de embalagem**'));
   assert.ok(row, 'no actors-table row for the Estrategista de embalagem');

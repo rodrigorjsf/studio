@@ -127,6 +127,8 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 
    `reason` `no-partes-plan` or `stale-partes` means the chunks were not planned, or the Plano, the audio or the framing changed since: plan them again.
 
+   Planning the chunks, and asking for them, are refused `verdict-rejected` (with `motivos`) while the Crítico do espectador's rejection of the preview of the first minute stands, and `verdict-outdated` (with `mudou`) when the first minute changed after its last verdict: the Diretor previews and judges the first minute first. Report the refusal word for word and never work round it.
+
 3. Join them with the mixed audio, without encoding the picture again:
 
    ```bash
@@ -134,6 +136,10 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
    ```
 
    `reason` `missing-parts`, `part-frames-mismatch`, `part-has-audio` or `part-format-differs` names the parts (`partes`) to render again; `drift` means the picture and the sound are not on one clock: report it. A part that is only missing or wrong is rendered again, once, before you report. A verified join deletes the parts (`partesApagadas` in its answer): a second `juntar-render` of the same plan answers `missing-parts` for all of them, and you render them again.
+
+## Fixing the first minute after the preview
+
+The Diretor renders the preview of the first minute (`previa/<nome do vídeo> previa.mp4`) and the Crítico do espectador watches it. When it rejects, or when she writes a note about that minute, the Diretor hands you the reasons word for word, each a code (`trecho-parado`, `promessa-atrasada`, `repeticao`, `sem-valor`) with the second of the preview it is about, and the shots that start there (find a second's shot in `plano.json` by `inicio` and `fim`). You are the one who changes the edit, and only the edit: re-direct the motion and the framing of those shots in `construcao/enquadramento.json`, as above, so that something new reaches the eye where the viewer would leave. You never change the Plano, the Kit, the Narração or a file she approved: when the reasons need another shot, another image or other words, report that in one line and stop, because that is a Plano change she approves. Report which shots you changed. The Diretor then plans and judges a new preview of the new first minute before any part is rendered.
 
 ## Render the key stills
 

@@ -195,7 +195,7 @@ function subjectOfPrevia(folder, found) {
   if (!preview) return { reason: 'no-previa' };
   const minute = firstMinuteOf(folder, found.dir);
   if (!minute || minute.resumo !== preview.impressao.resumo) return { reason: 'stale-previa' };
-  if (!previewIsJoined(found.dir, found.video, preview)) return { reason: 'previa-not-ready' };
+  if (!previewIsJoined(found.dir, preview)) return { reason: 'previa-not-ready' };
   return { fingerprint: minute.resumo, limit: preview.duracaoSeg };
 }
 

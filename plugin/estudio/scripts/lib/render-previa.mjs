@@ -27,7 +27,7 @@ export function currentPreviewPlan(folder, dir, video) {
   const minute = firstMinuteOf(folder, dir);
   const current = minute !== null && preview.impressao.resumo === minute.resumo && copiesAreCurrent(dir, preview.fotos ?? []);
   if (!current) return { reason: 'stale-previa' };
-  return { preview, joined: previewIsJoined(dir, video, preview) };
+  return { preview, joined: previewIsJoined(dir, preview) };
 }
 
 function writePreviewProps({ dir, projeto, video, document }, copies) {
@@ -60,7 +60,7 @@ export function previaDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe) 
   const answer = {
     planned: true, projeto, video, composicao: composition, fps: NARRADO_FPS, quadros: minute.frames, duracaoSeg: minute.frames / NARRADO_FPS, impressao: minute.resumo, arquivo: previaFileOf(video),
   };
-  if (kept?.impressao.resumo === minute.resumo && previewIsJoined(dir, video, kept)) return { ...answer, needed: false, motivo: 'first-minute-unchanged' };
+  if (kept?.impressao.resumo === minute.resumo && previewIsJoined(dir, kept)) return { ...answer, needed: false, motivo: 'first-minute-unchanged' };
 
   const made = makeRenderCopies({
     dir, document: { cenas: minute.shots }, frame: FRAME_SIZES[composition], framing: readJson(videoPath(dir, ENQUADRAMENTO)), ffmpeg, ffprobe, keepOthers: true,
