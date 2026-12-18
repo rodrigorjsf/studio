@@ -42,6 +42,20 @@ const NICHO_CLASSES = ['dentro', 'borda', 'fora'];
 export const isNichoClass = (v) => NICHO_CLASSES.includes(v);
 export const NICHO_RULE = `must be one of ${NICHO_CLASSES.join(', ')}`;
 
+export const EVIDENCE_PIECES = ['outlier', 'volume', 'concorrencia'];
+export const EVIDENCE_SOURCES = ['vidiq', 'colada'];
+export const isEvidenceSource = (v) => EVIDENCE_SOURCES.includes(v);
+export const EVIDENCE_SOURCE_RULE = `must be one of ${EVIDENCE_SOURCES.join(', ')}`;
+
+export const EVIDENCE_ORIGIN_RECORD = EVIDENCE_PIECES.flatMap((piece) => [
+  [`${piece}Origem`, isEvidenceSource, `${EVIDENCE_SOURCE_RULE}, where the ${piece} came from`],
+  [`${piece}Em`, isIsoDate, `must be a date (ISO), when the ${piece} was read or pasted`],
+]);
+
+export const VIDIQ_QUERIES_RECORD = [
+  ['consultasVidiq', wholeCount, 'must be a whole number, 0 or more: the vidIQ queries cleared for the Vídeo'],
+];
+
 export const EVIDENCE_RECORD = [
   ['outlierTitulo', isLine, 'must be one line of text, the title of the outlier that inspired the topic'],
   ['outlierCanal', isLine, 'must be one line of text, the channel of the outlier that inspired the topic'],

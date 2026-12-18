@@ -10,6 +10,7 @@ import {
 import {
   gravadoComVideo, historyOf, json, URL_DO_VIDEO,
 } from './support/publicado.mjs';
+import { NO_ORIGEM } from './support/tema.mjs';
 
 after(cleanup);
 
@@ -177,7 +178,9 @@ function narradoPublicado(video = 'Pompeia', publicadoEm = '2026-12-01') {
 }
 
 const NO_PERFORMANCE = { visualizacoes7dias: null, visualizacoes28dias: null, retencao: null, ctr: null };
-const NO_EVIDENCE = { outlier: null, volume: null, concorrencia: null };
+const NO_EVIDENCE = {
+  outlier: null, volume: null, concorrencia: null, origem: NO_ORIGEM,
+};
 const ALL_MISSING = ['outlier', 'volume', 'concorrencia'];
 const NOT_MEASURED = {
   comparavel: false, motivo: 'not-measured', medida: null, formato: 'longo',
@@ -445,6 +448,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         },
         volume: 8400,
         concorrencia: null,
+        origem: NO_ORIGEM,
         validacao: 'parcial',
         faltam: ['concorrencia'],
         fontes: [],

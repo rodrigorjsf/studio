@@ -8,7 +8,7 @@ import {
 } from './support/narrado.mjs';
 import { pluginText, sectionOf } from './support/shipped.mjs';
 import {
-  APOSTA, documento, ESCOLHA, FONTES, json, NICHO, perfilComAutonomia, PROJETO, videoEm, videoEmIdeia,
+  APOSTA, documento, ESCOLHA, FONTES, json, NICHO, NO_ORIGEM, perfilComAutonomia, PROJETO, videoEm, videoEmIdeia,
 } from './support/tema.mjs';
 
 after(cleanup);
@@ -218,7 +218,9 @@ const FORA = { nicho: 'fora', nichoMotivo: 'Renda fixa não é uma tragédia do 
 const OUTLIER = {
   titulo: 'Pompeia: o último dia', canal: 'Minutos Finais', multiplicador: 16.5, inscritos: 45000,
 };
-const NO_EVIDENCE = { outlier: null, volume: null, concorrencia: null };
+const NO_EVIDENCE = {
+  outlier: null, volume: null, concorrencia: null, origem: NO_ORIGEM,
+};
 const ALL_MISSING = ['outlier', 'volume', 'concorrencia'];
 
 test('the topic Gate records the topic, its angle and its sources, closes the Gate, counts it and moves the Vídeo from Ideia to Pesquisa', () => {
