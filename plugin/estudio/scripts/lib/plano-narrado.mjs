@@ -97,7 +97,7 @@ function rhythmProblem({ planosPorMinuto, alvo, faixa }) {
   return [`the shot list runs at ${planosPorMinuto} shots a minute; the channel's template asks for ${alvo}, within ${SHOTS_PER_MINUTE_TOLERANCE * 100}%`];
 }
 
-function mixOf(cenas) {
+export function mixOf(cenas) {
   const counts = Object.fromEntries(NARRADO_SCENES.map((tipo) => [tipo, cenas.filter((cena) => cena?.tipo === tipo).length]));
   return Object.fromEntries(Object.entries(counts).map(([tipo, count]) => [tipo, cenas.length === 0 ? 0 : round(count / cenas.length)]));
 }

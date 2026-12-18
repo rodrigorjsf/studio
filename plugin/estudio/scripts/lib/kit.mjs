@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KIT, KIT_ASSETS, MUSICA, VIDEO_KIT } from './layout.mjs';
 import { DEFAULT_TIPO } from './tipo.mjs';
-import { isIsoDate, isObject, readJson } from './valores.mjs';
+import { isIsoDate, isLine, isObject, readJson } from './valores.mjs';
 
 const KIT_SCHEMA_VERSION = 1;
 export const FORMATOS = ['9:16', '16:9', '1:1'];
@@ -153,6 +153,16 @@ const voice = (v, ctx, where) => {
   return (v.provedor === null) === (v.voz === null) ? null : 'must set provedor and voz together, or neither';
 };
 
+const optionName = (v) => (isLine(v) ? null : 'must be one line of text');
+const optionNames = optional(noRepeats(listOf(optionName)));
+const arcOption = shape({ nome: optionName, beats: nonEmptyListOf(optionName) });
+const arcOptions = optional((v, ctx, where) => {
+  const message = listOf(arcOption)(v, ctx, where);
+  if (message) return message;
+  const names = v.map((arc) => arc?.nome);
+  return new Set(names).size < names.length ? 'must not repeat an arc name' : null;
+});
+
 const assetMixItem = shape({ ativo: text, parte: share });
 const assetMix = (v, ctx, where) => {
   if (!Array.isArray(v)) return 'must be a list';
@@ -212,6 +222,9 @@ const CANAL_SHAPE = shape({
     mixDeAtivos: assetMix,
     loudnessLufs: loudness,
     formulaDoTitulo: text,
+    aberturas: optionNames,
+    arcos: arcOptions,
+    formulasDeTitulo: optionNames,
   }),
   voz: voice,
   visual: shape({ receita: oneOf(VISUAL_RECIPES), estilo: text, ancoras: listOf(asset) }),
@@ -325,6 +338,29 @@ export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
 }
 
 export const thumbnailStyleOf = (kit) => kit?.canal?.miniatura ?? null;
+
+export const SINGLE_ARC_NAME = 'arco do canal';
+
+const namesOf = (list) => (Array.isArray(list) ? list.filter(isLine).map((name) => name.trim()) : []);
+
+export const openingsOf = (kit) => namesOf(kit?.canal?.template?.aberturas);
+
+export function arcsOf(kit) {
+  const template = kit?.canal?.template;
+  const listed = Array.isArray(template?.arcos)
+    ? template.arcos.filter((arc) => isObject(arc) && isLine(arc.nome) && namesOf(arc.beats).length > 0)
+    : [];
+  if (listed.length > 0) return listed.map((arc) => ({ nome: arc.nome.trim(), beats: namesOf(arc.beats) }));
+  const beats = namesOf(template?.arco);
+  return beats.length > 0 ? [{ nome: SINGLE_ARC_NAME, beats }] : [];
+}
+
+export function titleFormulasOf(kit) {
+  const template = kit?.canal?.template;
+  const listed = namesOf(template?.formulasDeTitulo);
+  if (listed.length > 0) return listed;
+  return isLine(template?.formulaDoTitulo) ? [template.formulaDoTitulo.trim()] : [];
+}
 
 export const thumbnailStyleProblems = (style, projetoDir) => validateKit({ canal: { miniatura: style } }, projetoDir, 'narrado')
   .filter((problem) => problem.startsWith('canal.miniatura'));
