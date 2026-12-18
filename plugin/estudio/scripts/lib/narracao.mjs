@@ -63,22 +63,20 @@ function stretchMap(dir, trechos, clips, sampleRate, pauses) {
   });
 }
 
-const audioExists = (dir) => ({ arquivo }) => fs.existsSync(videoPath(dir, arquivo));
+const hasAudioIn = (dir) => ({ arquivo }) => fs.existsSync(videoPath(dir, arquivo));
 
 const hasAudioOfAnotherText = (dir, assembledStretches, { arquivo, texto }) => assembledStretches
   .some((entry) => entry.arquivo === arquivo && entry.texto !== texto && entry.sha256 === sha256Of(videoPath(dir, arquivo)));
 
-function narratedWithItsText(dir) {
+function narratedWithItsTextIn(dir) {
   const mapa = readJson(videoPath(dir, NARRACAO_MAPA));
   const assembledStretches = Array.isArray(mapa?.trechos) ? mapa.trechos : [];
-  return (trecho) => audioExists(dir)(trecho) && !hasAudioOfAnotherText(dir, assembledStretches, trecho);
+  const hasAudio = hasAudioIn(dir);
+  return (trecho) => hasAudio(trecho) && !hasAudioOfAnotherText(dir, assembledStretches, trecho);
 }
 
-function pendingStretches(dir, { locked, reaberta, trechos }) {
-  if (!locked) {
-    const isNarrated = narratedWithItsText(dir);
-    return trechos.filter((trecho) => !isNarrated(trecho));
-  }
+function pendingStretches(dir, { locked, reaberta, trechos }, isNarrated) {
+  if (!locked) return trechos.filter((trecho) => !isNarrated(trecho));
   return reaberta ? reopenedStretches(dir, reaberta, trechos).filter(({ narradoDeNovo }) => !narradoDeNovo) : null;
 }
 
@@ -94,7 +92,7 @@ export function narracao(folder, projetoNome, videoNome) {
   const voz = locked?.voz ?? kitOfVideo(dir)?.canal?.voz;
   if (!voz?.provedor) return { checked: false, reason: 'no-voice', projeto, video };
   if (!locked) fs.mkdirSync(videoPath(dir, NARRACAO), { recursive: true });
-  const isNarrated = locked ? audioExists(dir) : narratedWithItsText(dir);
+  const isNarrated = locked ? hasAudioIn(dir) : narratedWithItsTextIn(dir);
   const listed = trechos.map((trecho) => {
     const { id, arquivo, texto } = trecho;
     const narrado = isNarrated(trecho);
@@ -102,7 +100,7 @@ export function narracao(folder, projetoNome, videoNome) {
       id, arquivo, caracteres: [...texto].length, narrado, ...(narrado ? {} : { texto }),
     };
   });
-  const pending = pendingStretches(dir, { locked, reaberta, trechos });
+  const pending = pendingStretches(dir, { locked, reaberta, trechos }, isNarrated);
   if (pending) writePendingPlan(dir, pending);
   const assembled = assemblyProblem(dir, trechos) === null;
   return {
@@ -136,7 +134,7 @@ export function montarNarracao(folder, projetoNome, videoNome) {
   const refuse = (reason, extra = {}) => ({
     assembled: false, reason, projeto, video, ...extra,
   });
-  const isNarrated = reaberta ? audioExists(dir) : narratedWithItsText(dir);
+  const isNarrated = reaberta ? hasAudioIn(dir) : narratedWithItsTextIn(dir);
   const ausentes = trechos.filter((trecho) => !isNarrated(trecho)).map(({ id }) => id);
   if (ausentes.length > 0) return refuse('missing-trechos', { ausentes });
   if (reaberta) return montarReaberta(dir, reaberta, { projeto, video, refuse });
