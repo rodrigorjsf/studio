@@ -611,3 +611,7 @@ Updated concepts/canal-dark-production.md, entities/studio-personas.md, overview
 ## [2026-12-17] update | a Vídeo records the plugin version it is made with: `versoes-do-plugin.json` per Vídeo, `estado` tells each change of version on a Vídeo in progress once (`avisosDeVersao`), the Pacote de provas and every Crítico verdict name the version, a tag per release, and the README says how to hold a version (issue #224)
 
 Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/scripts/lib/versao-do-plugin.mjs, plugin/estudio/scripts/lib/estado.mjs, plugin/estudio/scripts/estudio.mjs, plugin/estudio/skills/estudio/SKILL.md, .github/workflows/release-tag.yml, tests/versao-do-plugin.test.mjs, docs/developer-guide.md.
+
+## [2026-12-17] update | Gemini limits told apart: the services server waits on a per-minute limit, draws the rest of a Vídeo's images with Nano Banana 2.1 on the daily limit, stops at once with no balance (HTTP 402), and never changes a narration's voice or model (issue #223)
+
+Updated concepts/plugin-architecture.md, overview.md; evidence: plugin/estudio/mcp/limits.mjs, plugin/estudio/mcp/provider-call.mjs, plugin/estudio/mcp/imagery.mjs, plugin/estudio/mcp/thumbnails.mjs, plugin/estudio/mcp/voices.mjs, plugin/estudio/agents/artista-generativo.md, plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/skills/novo-video/SKILL.md, tests/mcp-gemini-limits.test.mjs.

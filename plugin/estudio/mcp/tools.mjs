@@ -1,4 +1,6 @@
-import { ASPECT_RATIOS, IMAGE_SIZES, SHOWS, generateImage } from './imagery.mjs';
+import {
+  ASPECT_RATIOS, FALLBACK_IMAGE_MODEL, IMAGE_MODEL, IMAGE_SIZES, SHOWS, generateImage,
+} from './imagery.mjs';
 import { narrate } from './narration.mjs';
 import { MAX_VARIANTS, THUMBNAIL_ASPECT_RATIO, THUMBNAIL_SIZE, generateThumbnails } from './thumbnails.mjs';
 import { PRICE_DATE, imageCost, reviewListPrices } from './prices.mjs';
@@ -31,6 +33,8 @@ export const refusal = ({ reason, message, details }) => ({
 const imagePrices = IMAGE_SIZES.map((imageSize) => `${imageSize} ${imageCost({ imageSize }).usd} USD`).join(', ');
 const thumbnailPrice = imageCost({ imageSize: THUMBNAIL_SIZE }).usd;
 const reviewPrices = reviewListPrices();
+// What the Gemini limits do to an image (#223, limits.mjs), told to the Diretor in each image tool.
+const IMAGE_LIMITS_TEXT = `When Gemini limits a request: a per-minute limit waits as long as Gemini asks (at most a minute) and tries again; a daily limit of ${IMAGE_MODEL} draws with ${FALLBACK_IMAGE_MODEL} (same price, same request), and every later image of that Vídeo goes to ${FALLBACK_IMAGE_MODEL} too, which the answer says in modelChange (from, to, reason daily-limit or unclassified-limit); no balance is the refusal no-balance at once; when ${FALLBACK_IMAGE_MODEL} is limited too the refusal names both limits.`;
 const reviewPriceText = `list price of ${PRICE_DATE}: ${reviewPrices.now.perMinute} USD per minute of video plus ${reviewPrices.now.perReview} USD per review, and ${reviewPrices.later.perMinute} USD plus ${reviewPrices.later.perReview} USD from ${reviewPrices.laterFrom}`;
 
 export const tools = [
@@ -54,7 +58,7 @@ export const tools = [
   },
   {
     name: 'narrate',
-    description: `Narrates a text with one provider and voice and writes one audio file into the Vídeo folder, replacing a file of the same name. A long text is split at sentence boundaries within the provider\'s limits and joined with no gap or click. The provider kokoro (voice pm_alex) is the offline voice: it needs no key and no network, only the voice the voz step of the installer installs, and it costs nothing. Kokoro joins the chunks it cuts at sentence ends with 0.35 s of silence, and first writes every number of the text in pt-BR words (years, thousands, decimals, money, percentages, dates, times, ordinals, and Roman numerals after século), so pass the text word for word; a number it cannot read with confidence stays in digits and is listed in numbersLeftAsDigits in the answer. ${MAC_KEEPS_PIPER ? 'On a Mac, where the free voice is not proven yet, the earlier offline provider piper (voice pt_BR-cadu-medium) is kept beside it, keyless and free too. ' : ''}The other providers receive the text unchanged. Returns the file path, its duration and the cost. With pendentes true it narrates, in order and with one voice session for the whole call (the free voice loads its model once), every stretch of the list that the narracao command wrote in the Vídeo's narracao folder, each into its own file, reading each stretch's text from that list, so you never copy a stretch into the call: it takes no text and no fileName, refuses with no-plan when narracao wrote no list, and returns narrados (each stretch's id, arquivo, path, duration and cost) and the total cost. A failure stops the batch: the files already written stay, the refusal carries narrados with what they cost and restantes with the stretches still to narrate, and the same call goes on from the first of them. The answer never contains a key.`,
+    description: `Narrates a text with one provider and voice and writes one audio file into the Vídeo folder, replacing a file of the same name. A long text is split at sentence boundaries within the provider\'s limits and joined with no gap or click. The provider kokoro (voice pm_alex) is the offline voice: it needs no key and no network, only the voice the voz step of the installer installs, and it costs nothing. Kokoro joins the chunks it cuts at sentence ends with 0.35 s of silence, and first writes every number of the text in pt-BR words (years, thousands, decimals, money, percentages, dates, times, ordinals, and Roman numerals after século), so pass the text word for word; a number it cannot read with confidence stays in digits and is listed in numbersLeftAsDigits in the answer. ${MAC_KEEPS_PIPER ? 'On a Mac, where the free voice is not proven yet, the earlier offline provider piper (voice pt_BR-cadu-medium) is kept beside it, keyless and free too. ' : ''}The other providers receive the text unchanged. Returns the file path, its duration and the cost. With pendentes true it narrates, in order and with one voice session for the whole call (the free voice loads its model once), every stretch of the list that the narracao command wrote in the Vídeo's narracao folder, each into its own file, reading each stretch's text from that list, so you never copy a stretch into the call: it takes no text and no fileName, refuses with no-plan when narracao wrote no list, and returns narrados (each stretch's id, arquivo, path, duration and cost) and the total cost. A failure stops the batch: the files already written stay, the refusal carries narrados with what they cost and restantes with the stretches still to narrate, and the same call goes on from the first of them. With the gemini provider, a per-minute limit waits as long as Gemini asks (at most a minute) and the same request goes again; a daily limit is the refusal daily-limit and no balance the refusal no-balance, both at once, and a narration never changes its voice or model because of a limit. The answer never contains a key.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -75,7 +79,7 @@ export const tools = [
   },
   {
     name: 'generate_image',
-    description: 'Generates one image with the Gemini API and writes it into the gerados folder of the Vídeo folder. The studio adds a clause that forbids text in the image. It never generates a document, nor the face of a real person who exists in photographs: those are refused, and the real archive item is used instead. Returns the file path, its size and the cost. The answer never contains a key.',
+    description: `Generates one image with the Gemini API and writes it into the gerados folder of the Vídeo folder. The studio adds a clause that forbids text in the image. It never generates a document, nor the face of a real person who exists in photographs: those are refused, and the real archive item is used instead. Returns the file path, its size, the model that drew it and the cost. ${IMAGE_LIMITS_TEXT} The answer never contains a key.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -97,7 +101,7 @@ export const tools = [
   },
   {
     name: 'generate_thumbnails',
-    description: `Generates the thumbnail variants of a Vídeo with the Gemini API, from one to ${MAX_VARIANTS} (YouTube's thumbnail test takes at most ${MAX_VARIANTS}), each a ${THUMBNAIL_ASPECT_RATIO} image of size ${THUMBNAIL_SIZE} written into the gerados folder of the Vídeo folder. The studio adds a clause that forbids text in every image. The rules of generate_image hold: no document, and never the face of a real person who exists in photographs, which is refused with the advice to treat the archive photograph with the miniatura command instead. Every variant is checked before the first one is drawn, so a refused variant costs nothing. Priced per image at the list price of ${PRICE_DATE}: ${THUMBNAIL_SIZE} ${thumbnailPrice} USD. Returns each file's path, size and cost, and the total cost. The answer never contains a key.`,
+    description: `Generates the thumbnail variants of a Vídeo with the Gemini API, from one to ${MAX_VARIANTS} (YouTube's thumbnail test takes at most ${MAX_VARIANTS}), each a ${THUMBNAIL_ASPECT_RATIO} image of size ${THUMBNAIL_SIZE} written into the gerados folder of the Vídeo folder. The studio adds a clause that forbids text in every image. The rules of generate_image hold: no document, and never the face of a real person who exists in photographs, which is refused with the advice to treat the archive photograph with the miniatura command instead. Every variant is checked before the first one is drawn, so a refused variant costs nothing. Priced per image at the list price of ${PRICE_DATE}: ${THUMBNAIL_SIZE} ${thumbnailPrice} USD. Returns each file's path, size and cost, and the total cost. Each image names the model that drew it. ${IMAGE_LIMITS_TEXT} The answer never contains a key.`,
     inputSchema: {
       type: 'object',
       properties: {

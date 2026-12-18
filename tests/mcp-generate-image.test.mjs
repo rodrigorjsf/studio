@@ -276,7 +276,8 @@ function assertPlainRefusal({ result, server, folder }, reason) {
 
 for (const [status, reason] of [[400, 'rejected'], [401, 'rejected'], [403, 'rejected'], [429, 'limited'], [503, 'unexpected']]) {
   test(`HTTP ${status} is a refusal with the reason "${reason}", never holds the key and writes nothing`, async () => {
-    assertPlainRefusal(await generateAgainst(answeringWith(status)), reason);
+    // A 429 the body does not classify waits once, then tries 2.1 once (#223): the wait is scaled away here.
+    assertPlainRefusal(await generateAgainst(answeringWith(status), { ESTUDIO_LIMIT_WAIT_SCALE: '0' }), reason);
   });
 }
 

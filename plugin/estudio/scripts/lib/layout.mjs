@@ -55,6 +55,9 @@
 //   projetos/<projeto>/videos/<vídeo>/aprovacoes-automaticas.json  every Gate the Diretor approved on her
 //                                    behalf because her Autonomia allowed it (`aprovar-automatico`): the
 //                                    Gate, her Autonomia then and when; she is always told
+//   projetos/<projeto>/videos/<vídeo>/modelo-de-imagem.json  written when a Gemini limit moved the Vídeo's
+//                                    images from Nano Banana 3 to 2.1: the model, why and since when; the
+//                                    rest of the Vídeo stays on it (mcp/imagery.mjs, issue #223)
 //   projetos/<projeto>/videos/<vídeo>/versoes-do-plugin.json  each version of the plugin the Vídeo was
 //                                    worked on, from the one it started on, with the date it was first
 //                                    seen and when `estado` told her of the change (versao-do-plugin.mjs)
@@ -120,6 +123,7 @@ export const NOTION_PAGINAS = 'notion/paginas.json';
 export const NOTION_RESUMO = 'notion/resumo.md';
 export const GERADOS = 'gerados';
 export const GERADOS_REGISTRO = 'gerados/gerados.json';
+export const MODELO_DE_IMAGEM = 'modelo-de-imagem.json';
 export const GENERATED_EXTENSIONS = { image: ['.png', '.jpg', '.jpeg', '.webp'], clip: ['.mp4', '.mov'] };
 export const GENERATED_FILE = new RegExp(`^[^/\\\\.][^/\\\\]*(${Object.values(GENERATED_EXTENSIONS).flat().map((extension) => `\\${extension}`).join('|')})$`, 'i');
 export const generatedKindOf = (name) => Object.keys(GENERATED_EXTENSIONS)

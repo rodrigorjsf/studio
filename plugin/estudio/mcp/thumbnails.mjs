@@ -79,12 +79,19 @@ export async function generateThumbnails(args, environment) {
   const credentials = geminiCredentials(environment);
   requests.forEach((request) => requireGeneratedFolderFree(request.target));
   const images = await drawAll(requests, credentials, environment);
+  const changed = images.find((image) => image.modelChange);
   return {
     ok: true,
     provider: 'gemini',
     aspectRatio: THUMBNAIL_ASPECT_RATIO,
     imageSize: THUMBNAIL_SIZE,
-    images: images.map(({ path, relativePath, mimeType, bytes, cost }) => ({ path, relativePath, mimeType, bytes, cost })),
+    images: images.map(({
+      path, relativePath, mimeType, bytes, model, cost,
+    }) => ({
+      path, relativePath, mimeType, bytes, model, cost,
+    })),
+    // Why a variant moved to Nano Banana 2.1, when one did (#223): the Diretor tells her in one line.
+    ...(changed ? { modelChange: changed.modelChange } : {}),
     cost: totalCost(images),
   };
 }

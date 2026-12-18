@@ -216,7 +216,7 @@ for (const spec of VOICE_PROVIDERS) {
 
   for (const [status, reason] of [[403, 'rejected'], [429, 'limited'], [503, 'unexpected']]) {
     test(`${spec.id}: HTTP ${status} is a refusal with the reason "${reason}" and never holds the key`, async () => {
-      const attempt = await narrateAgainst(spec, answeringWith(status));
+      const attempt = await narrateAgainst(spec, answeringWith(status), {}, { ESTUDIO_LIMIT_WAIT_SCALE: '0' });
 
       assertPlainRefusal(attempt, reason);
     });

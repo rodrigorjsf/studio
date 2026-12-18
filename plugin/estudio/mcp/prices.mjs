@@ -70,9 +70,13 @@ export function reviewListPrices() {
   return { now: listedOn(PRICE_DATE), laterFrom: GEMINI_RATE_CHANGE_DATE, later: listedOn(GEMINI_RATE_CHANGE_DATE) };
 }
 
-export const imageCost = ({ imageSize }) => ({
+// Nano Banana 3 and 2.1 have the same list price at 1K, 2K and 4K (the Gemini API pricing page,
+// read 2026-12-17), so the table serves both and the basis names the model that drew.
+const IMAGE_MODEL_NAMES = { 'gemini-nano-banana-3': 'Nano Banana 3', 'gemini-nano-banana-2.1': 'Nano Banana 2.1' };
+
+export const imageCost = ({ imageSize, model = 'gemini-nano-banana-3' }) => ({
   usd: dollars(GEMINI_IMAGE_USD[imageSize]),
-  basis: `One ${imageSize} image at ${GEMINI_IMAGE_USD[imageSize]} USD: Gemini Nano Banana 3 list price, input tokens are not counted`,
+  basis: `One ${imageSize} image at ${GEMINI_IMAGE_USD[imageSize]} USD: Gemini ${IMAGE_MODEL_NAMES[model] ?? model} list price, input tokens are not counted`,
   currency: 'USD',
   priceDate: PRICE_DATE,
 });

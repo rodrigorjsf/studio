@@ -65,7 +65,7 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 | Timing of a `verify-estudio` journey, model and conversation against commands (not part of the done-gate) | `node scripts/journey-timing.mjs .git/verify-estudio/runs/<run> --kind gravado\|narrado --markdown`: see [Reference journey](#reference-journey) |
 | Images read and calls made by the Assistente de edição for the face step of a journey (not part of the done-gate) | `node scripts/journey-face-step.mjs .git/verify-estudio/runs/<run>`: see [The face detector](#the-face-detector) |
 | Agreement of the face detector's `medicoes.json` with another set of boxes, such as an earlier journey's (not part of the done-gate) | `node scripts/concordancia-rosto.mjs <manual medicoes.json> <detector medicoes.json>`: see [The face detector](#the-face-detector) |
-| Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs tests/mcp-narrate-retired.test.mjs tests/mcp-narrate-kokoro.test.mjs tests/mcp-narrate-kokoro-numbers.test.mjs tests/mcp-narrate-pendentes.test.mjs tests/mcp-generate-image.test.mjs tests/mcp-generate-thumbnails.test.mjs` |
+| Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs tests/mcp-narrate-retired.test.mjs tests/mcp-narrate-kokoro.test.mjs tests/mcp-narrate-kokoro-numbers.test.mjs tests/mcp-narrate-pendentes.test.mjs tests/mcp-generate-image.test.mjs tests/mcp-generate-thumbnails.test.mjs tests/mcp-gemini-limits.test.mjs` |
 | Validate with Claude Code | `claude plugin validate --strict --json .` and `… plugin/estudio` |
 | Mirror the speech model on the GitHub Release (maintainer; publishing is outward, see the script header) | `sh scripts/espelhar-modelo.sh [--dry-run]` |
 | Mirror the free offline voice (Kokoro `pm_alex`: model, vector and Apache-2.0 licence) on its GitHub Release (maintainer; publishing is outward, so `--dry-run` first; it refuses an upstream file whose sha256 is not the pinned one and a licence text that no longer reads Apache-2.0) | `sh scripts/espelhar-kokoro.sh [--dry-run] [--force]` |
@@ -710,6 +710,21 @@ node scripts/journey-timing.mjs .git/verify-estudio/runs/<run> --kind narrado
 `--kind` picks the phases (`gravado`: Setup, Ingest e briefing, Plano, Quadros, v01 build, Críticos, Revisão, Entrega, Arquivo; `narrado` adds Ideia, Pesquisa e Roteiro, Narração, Fontes and Partes); without `--markdown` it prints JSON. A phase starts at the model turn that issues its first marker call (`scripts/journey/phases.mjs` lists them) and never starts again once a later one began. Command time is the wall time during which at least one Bash or services-server call was running, in the Diretor or in a persona, with overlapping calls counted once and a command moved to the background counted until its completion notice; the time between the creator's turns is not counted.
 
 The first reference journeys, a 56 s Gravado Vídeo and a 1:43 Narrado Vídeo of 2026-12-15, are in [raw/research/timed-reference-journey/](../raw/research/timed-reference-journey/report.md) with their tables, the stand-ins they needed and what they show (the Gravado Vídeo is 80% model and orchestration; the Narrado Vídeo spent 44:35 of its 108:07 waiting on Wikimedia Commons). To compare a later change, drive the same journey again (the same recording, the same script length) on a quiet computer, and put the new tables beside those; a different number of Críticos rounds alone moves a Narrado journey by about 20 minutes.
+
+## Gemini limits
+
+The services server tells the Gemini API's limits apart (issue #223) in `plugin/estudio/mcp/limits.mjs`, from a field of the error body and never from its message: the Interactions API's `error.code` (`rate_limit_exceeded` and `too_many_requests` are per minute, `quota_exceeded` per day, `payment_required` or HTTP 402 an empty balance), or the older shape's `google.rpc.QuotaFailure` `quotaId` (`PerMinute`, `PerDay`); the sources are quoted in the issue. `provider-call.mjs` applies it to the `gemini` service only.
+
+| Limit | Images and thumbnails (`imagery.mjs`, `thumbnails.mjs`) | Narration (`voices.mjs`) |
+|---|---|---|
+| Per minute | waits `Retry-After` or `RetryInfo.retryDelay` (20 s when none), at most `MAX_WAIT_SECONDS` (60), up to two times, then `limited`; a longer wait is `limited` at once with `esperaPedidaSegundos` | the same |
+| Per day | draws with `gemini-nano-banana-2.1` | `daily-limit`, the stretches narrated kept |
+| No balance | `no-balance` at once, never retried | the same |
+| A 429 it cannot classify | waits and tries once, then 2.1 once | waits and tries once, then `limited` |
+
+A Vídeo moves to 2.1 once 2.1 drew an image: `modelo-de-imagem.json` in the Vídeo folder holds the model, the reason and the date, so every later image of that Vídeo, in any session, goes to 2.1, and another Vídeo starts on 3. When 2.1 is limited too, the refusal names both limits and nothing is written. Every answer names the `model` of each image and, after a change, `modelChange` (`from`, `to`, `reason`: `daily-limit` or `unclassified-limit`). Both models have the same list price at 1K, 2K and 4K (the pricing page, read 2026-12-17), so `imageCost` names the model and keeps one table. A wait or a retry inside one call costs nothing more: only a drawn image is priced; a clearance `gastar-custo` made before a call that is then refused stays counted (#171). `ESTUDIO_LIMIT_WAIT_SCALE` multiplies every wait (the tests run them at 0.01), while the maximum is still compared with the seconds the provider asked. `tests/mcp-gemini-limits.test.mjs` drives the server against a local fake Gemini API.
+
+Fact 1 of #223, that 2.1 accepts the studio's whole request on the real API, needs one paid image with the maintainer's key: `node scripts/probar-nano-banana.mjs [--size 1K|2K|4K]` (its header says how to type the key) draws one image through the server's own `generateImage` with the Vídeo folder already on 2.1, so the request is the one the server sends, with a reference image.
 
 ## Releases and the plugin version of a Vídeo
 
