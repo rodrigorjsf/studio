@@ -297,8 +297,11 @@ function titleContrastProblem(cores) {
   return `cores.primaria (${primaria}) and cores.texto (${texto}) are both under ${TITLE_CONTRAST_MIN}:1 contrast against cores.fundo (${fundo}): a title drawn on the background would not be readable`;
 }
 
-function validationContext(projetoDir, problems) {
-  return {
+// Every problem of a parsed kit.json, as plain `field: problem` messages. `projetoDir`
+// is the Projeto folder, where asset paths must resolve.
+export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
+  const problems = [];
+  const ctx = {
     projetoDir,
     problem: (where, message) => problems.push(`${where.replace(/^\./, '') || 'kit'} ${message}`),
     check(checker, value, where, present = true) {
@@ -307,21 +310,6 @@ function validationContext(projetoDir, problems) {
       if (message) this.problem(where, message);
     },
   };
-}
-
-export const thumbnailStyleOf = (kit) => kit?.canal?.miniatura ?? null;
-
-export function thumbnailStyleProblems(style, projetoDir) {
-  const problems = [];
-  validationContext(projetoDir, problems).check(checkThumbnailStyle, style, '.canal.miniatura');
-  return problems;
-}
-
-// Every problem of a parsed kit.json, as plain `field: problem` messages. `projetoDir`
-// is the Projeto folder, where asset paths must resolve.
-export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
-  const problems = [];
-  const ctx = validationContext(projetoDir, problems);
   ctx.check(KIT_SHAPE, kit, '');
   if (isObject(kit) && tipo === 'narrado') ctx.check(checkCanal, kit.canal, '.canal', 'canal' in kit);
   if (isObject(kit) && tipo === 'gravado' && 'canal' in kit) ctx.problem('.canal', 'is only for a Narrado Projeto');
@@ -334,6 +322,11 @@ export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
   if (contrast) problems.push(contrast);
   return problems;
 }
+
+export const thumbnailStyleOf = (kit) => kit?.canal?.miniatura ?? null;
+
+export const thumbnailStyleProblems = (style, projetoDir) => validateKit({ canal: { miniatura: style } }, projetoDir, 'narrado')
+  .filter((problem) => problem.startsWith('canal.miniatura'));
 
 export function retiredVoiceOf(kit) {
   const voice = kit?.canal?.voz;
