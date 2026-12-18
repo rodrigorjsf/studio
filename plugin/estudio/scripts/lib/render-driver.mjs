@@ -314,7 +314,7 @@ async function runBatch({ batch, remotion, emit }) {
   const concurrency = batch.videos.length > 0 ? concurrencyOfThisComputer({ narrado: batch.codificacao.narrado }) : undefined;
   const lock = batch.videos.length > 0 ? takeRenderLock(batch.estudio) : { release() {} };
   if ('owner' in lock) {
-    emit({ evento: 'falha', etapa: 'lote', erro: `another render is running on this Estúdio (process ${lock.owner}): two renders never run at once, so wait for it to end and ask again` });
+    emit({ evento: 'falha', etapa: 'lote', erro: `another render is running on this Estúdio (process ${lock.owner}): two renders never run at once, so wait for it to end and ask again; when none is running, delete ${path.join(bundleFolderOf(batch.estudio), RENDER_LOCK_FILE)}` });
     return false;
   }
   emit({
