@@ -6,7 +6,7 @@ import {
 } from '../scripts/lib/espectador.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
 import {
-  NARRACAO_REGISTRO, PALAVRAS, PLANO, ROTEIRO,
+  NARRACAO_REGISTRO, PALAVRAS, ROTEIRO,
 } from '../scripts/lib/layout.mjs';
 import { SHORT_MAX_SECONDS } from '../scripts/lib/limites.mjs';
 import { measuresOf } from '../scripts/lib/medidas.mjs';
@@ -142,10 +142,12 @@ function recordOf(folder) {
 }
 
 function requireCurrentPreview(folder) {
-  const { preview, joined, reason } = currentPreview(estudioOfVideoFolder(folder), folder);
+  const {
+    preview, minute, joined, reason,
+  } = currentPreview(estudioOfVideoFolder(folder), folder);
   const refused = reason ?? (joined ? null : 'previa-not-ready');
   if (refused) throw new Refusal(refused, PREVIEW_REFUSALS[refused]);
-  return preview;
+  return { preview, shots: minute.shots };
 }
 
 function planoWork(folder) {
@@ -163,10 +165,9 @@ function renderWork(folder, render) {
 }
 
 function previewWork(folder) {
-  const preview = requireCurrentPreview(folder);
-  const { cenas } = readJson(path.join(folder, PLANO));
+  const { preview, shots } = requireCurrentPreview(folder);
   return {
-    shots: cenas.filter((cena) => cena.inicio < preview.duracaoSeg),
+    shots,
     limit: preview.duracaoSeg,
     lasts: preview.duracaoSeg,
     videoFile: path.join(folder, ...preview.arquivo.split('/')),
