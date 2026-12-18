@@ -36,7 +36,7 @@ function phraseRefusal(found, phrase) {
 export function styledRequest(found, input) {
   const style = thumbnailStyleOf(kitOfVideo(found.dir));
   const asked = STYLED_FIELDS.filter((field) => field in input);
-  if (!style) return asked.length > 0 ? { refusal: { reason: 'no-thumbnail-style', message: 'the Kit has no thumbnail style, so the thumbnail takes no layout and no phrase: it is made with no text' } } : {};
+  if (!style) return asked.length > 0 ? { refusal: { reason: 'no-thumbnail-style', message: 'the Kit this Vídeo follows has no thumbnail style, so the thumbnail takes no layout and no phrase: it is made with no text' } } : {};
   const missing = STYLED_FIELDS.find((field) => !(field in input));
   if (missing) return { refusal: { reason: 'invalid-input', message: `${missing} is missing: the Kit has a thumbnail style, so the thumbnail is drawn with a ${STYLED_FIELDS.join(' and a ')}` } };
   const errors = thumbnailStyleProblems(style, path.resolve(found.dir, '..', '..'));

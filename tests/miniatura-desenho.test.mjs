@@ -78,6 +78,7 @@ test('the lower left is darkened under the text and the rest of the art is left 
   const artLuma = lumaOf(rgbOf(ART_COLOR));
   assert.ok(lumaOf(pixelAt(image, 24, 700)) < artLuma * 0.5, 'the corner of the dark area is not darker than the art');
   assert.ok(Math.abs(lumaOf(pixelAt(image, 1240, 40)) - artLuma) < artLuma * 0.1, 'the far corner changed');
+  for (const [x, y] of [[300, 362], [918, 650], [918, 400]]) assert.ok(Math.abs(lumaOf(pixelAt(image, x, y)) - artLuma) < artLuma * 0.1, `the shadow still shows at the edge of the dark area, at (${x}, ${y})`);
 });
 
 test('the text sits inside the dark area, in the Kit fonts solid boxes, and tilts up to the right by the Kit angle', needsRender, () => {

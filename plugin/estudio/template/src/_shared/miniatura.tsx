@@ -40,7 +40,6 @@ type Drawing = {
   box: Rect;
   firstBaseline: number;
   secondBaseline: number;
-  textX: number;
 };
 
 export const calculateMiniaturaMetadata: CalculateMetadataFunction<MiniaturaProps> = async ({props, abortSignal}) => {
@@ -118,7 +117,7 @@ const collageDrawing = (lines: string[], style: ThumbnailStyle): Drawing => {
     x: area.x * THUMBNAIL_SIZE.width + margin + ANCHOR_INSET,
     y: (area.y + area.altura) * THUMBNAIL_SIZE.height - margin - ANCHOR_INSET,
   };
-  const drawing = {anchor, box, firstBaseline, secondBaseline, textX: margemX};
+  const drawing = {anchor, box, firstBaseline, secondBaseline};
   const overflow = overflowOf([box, firstInk, secondInk], drawing, style);
   if (overflow.length > 0) {
     const where = overflow.map(([side, past]) => `${Math.ceil(past)} px past the ${side}`).join(', ');
@@ -159,7 +158,7 @@ export const Miniatura: React.FC<MiniaturaProps> = ({projeto, video, arte, linha
           top: `${areaEscura.y * 100}%`,
           width: `${areaEscura.largura * 100}%`,
           height: `${areaEscura.altura * 100}%`,
-          background: `radial-gradient(ellipse farthest-corner at 0% 100%, ${cores.escuro}${SCRIM_STRONG} 0%, ${cores.escuro}${SCRIM_SOFT} 45%, ${cores.escuro}${SCRIM_NONE} 100%)`,
+          background: `radial-gradient(ellipse 100% 100% at 0% 100%, ${cores.escuro}${SCRIM_STRONG} 0%, ${cores.escuro}${SCRIM_SOFT} 45%, ${cores.escuro}${SCRIM_NONE} 100%)`,
         }}
       />
       {drawing ? (
