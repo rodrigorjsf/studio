@@ -125,7 +125,7 @@ test('a title over YouTube\'s 100 characters is refused, 100 are accepted, and t
 
 test('the refusal of a title or a phrase says which one is wrong and how', () => {
   const dir = videoEmIdeia();
-  const messageOf = (aposta) => escolher(dir, { ...ESCOLHA, aposta: { ...APOSTA, ...aposta } }).message;
+  const messageOf = (parte) => escolher(dir, comAposta(parte)).message;
   assert.match(messageOf({ titulos: ['Um título', tituloDe(TITULO_MAX_CARACTERES + 1)] }), /^aposta\.titulos title 2 has 101 characters/);
   assert.match(messageOf({ titulos: ['Um título', 'Outro título', 'Mais um', 'E mais um'] }), /^aposta\.titulos is a list of 4 /);
   assert.match(messageOf({ titulos: ['Um título', 'um TITULO'] }), /^aposta\.titulos title 1 is equal to another title/);

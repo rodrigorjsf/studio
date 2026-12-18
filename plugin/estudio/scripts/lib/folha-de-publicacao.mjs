@@ -8,10 +8,11 @@ import {
   MINIATURAS_POR_VIDEO, PALAVRAS, PLANO, ROTEIRO, miniaturaDoEntrega,
 } from './layout.mjs';
 import { blocoDosCreditos, creditosDoVideo, openProjeto } from './licencas.mjs';
+import { TITULO_MAX_CARACTERES } from './limites.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { beatsOf } from './roteiro.mjs';
 import {
-  isLine, isObject, isText, normalizedWords, readJson,
+  characterCount, isLine, isObject, isText, normalizedLine, readJson,
 } from './valores.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 
@@ -25,7 +26,6 @@ export const YOUTUBE_CATEGORIES = [
 const TAGS_MAX_CHARACTERS = 500;
 const TAG_MIN_COUNT = 5;
 const TITLE_COUNT = 3;
-const TITLE_MAX_CHARACTERS = 100;
 const DESCRIPTION_MAX_CHARACTERS = 5000;
 const COMMENT_MAX_CHARACTERS = 10000;
 export const CREDITS_IN_COMMENT = 'Imagens e vídeos: créditos completos no comentário fixado deste vídeo.';
@@ -35,24 +35,23 @@ const SOURCE_FIELDS = ['url', 'titulo', 'editora', 'data'];
 const ANGLE_BRACKET = /[<>]/;
 
 const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true;
-const lengthOf = (text) => [...text].length;
 
 function requestProblem({ titulos, resumo }) {
   if (!Array.isArray(titulos) || titulos.length !== TITLE_COUNT || !titulos.every(isLine)) return `titulos must be ${TITLE_COUNT} titles, each in one line`;
-  const tooLong = titulos.findIndex((title) => lengthOf(title) > TITLE_MAX_CHARACTERS);
-  if (tooLong !== -1) return `titulos[${tooLong}] has more than ${TITLE_MAX_CHARACTERS} characters, which YouTube does not accept`;
-  if (new Set(titulos.map((title) => normalizedWords(title).join(' '))).size !== TITLE_COUNT) return `the ${TITLE_COUNT} titles must differ from each other`;
+  const tooLong = titulos.findIndex((title) => characterCount(title) > TITULO_MAX_CARACTERES);
+  if (tooLong !== -1) return `titulos[${tooLong}] has more than ${TITULO_MAX_CARACTERES} characters, which YouTube does not accept`;
+  if (new Set(titulos.map(normalizedLine)).size !== TITLE_COUNT) return `the ${TITLE_COUNT} titles must differ from each other`;
   return isText(resumo) ? null : 'resumo must be the summary that opens the description';
 }
 
 // YouTube counts the tags field as written: the commas between tags, and the quotes it puts
 // around a tag with a space.
-const tagsLength = (tags) => tags.reduce((sum, tag) => sum + lengthOf(tag) + (/\s/.test(tag) ? 2 : 0), 0) + Math.max(tags.length - 1, 0);
+const tagsLength = (tags) => tags.reduce((sum, tag) => sum + characterCount(tag) + (/\s/.test(tag) ? 2 : 0), 0) + Math.max(tags.length - 1, 0);
 
 function packagingProblem({ tags, categoria }) {
   if (!Array.isArray(tags) || tags.length < TAG_MIN_COUNT || !tags.every(isLine)) return `tags must be at least ${TAG_MIN_COUNT} tags, each in one line`;
   if (tags.some((tag) => /[,<>]/.test(tag))) return 'a tag cannot hold a comma, "<" or ">"';
-  if (new Set(tags.map((tag) => normalizedWords(tag).join(' '))).size !== tags.length) return 'tags must not repeat';
+  if (new Set(tags.map(normalizedLine)).size !== tags.length) return 'tags must not repeat';
   const length = tagsLength(tags);
   if (length > TAGS_MAX_CHARACTERS) return `the tags take ${length} characters, and YouTube accepts ${TAGS_MAX_CHARACTERS}`;
   return YOUTUBE_CATEGORIES.includes(categoria) ? null : `categoria must be one of YouTube's categories: ${YOUTUBE_CATEGORIES.join(', ')}`;
@@ -196,7 +195,7 @@ function creditsRefusal(gaps) {
 function textProblem(titulos, descricao) {
   const where = [...titulos.map((title, index) => [`titulos[${index}]`, title]), ['descricao', descricao]].find(([, text]) => ANGLE_BRACKET.test(text));
   if (where) return { reason: 'invalid-text', extra: { onde: where[0], message: 'YouTube does not accept "<" or ">" in a title or a description' } };
-  const characters = lengthOf(descricao);
+  const characters = characterCount(descricao);
   return characters > DESCRIPTION_MAX_CHARACTERS ? { reason: 'description-too-long', extra: { caracteres: characters, limite: DESCRIPTION_MAX_CHARACTERS } } : null;
 }
 
@@ -257,15 +256,15 @@ export function buildSheet(folder, projetoNome, videoNome, request) {
   const whole = descriptionOf({
     resumo: request.resumo, sources, creditos: allCredits, chapters,
   });
-  const moved = credits.resto.length > 0 && lengthOf(whole) > DESCRIPTION_MAX_CHARACTERS;
+  const moved = credits.resto.length > 0 && characterCount(whole) > DESCRIPTION_MAX_CHARACTERS;
   const descricao = moved ? descriptionOf({
     resumo: request.resumo, sources, creditos: [blocoDosCreditos(credits.musica), CREDITS_IN_COMMENT].filter(Boolean).join('\n'), chapters,
   }) : whole;
   const comentario = moved ? blocoDosCreditos(credits.resto) : null;
   const invalid = textProblem(request.titulos, descricao);
   if (invalid) return refuse(invalid.reason, invalid.extra);
-  if (comentario && lengthOf(comentario) > COMMENT_MAX_CHARACTERS) {
-    return refuse('credits-too-long', { caracteres: lengthOf(comentario), limite: COMMENT_MAX_CHARACTERS, message: 'the credits fit neither in the description nor in one comment' });
+  if (comentario && characterCount(comentario) > COMMENT_MAX_CHARACTERS) {
+    return refuse('credits-too-long', { caracteres: characterCount(comentario), limite: COMMENT_MAX_CHARACTERS, message: 'the credits fit neither in the description nor in one comment' });
   }
 
   const usoDeIa = { cenas: cenas.filter((cena) => cena?.tipo === 'ia').length };

@@ -67,6 +67,10 @@ export const foldedText = (text) => text.normalize('NFD').replace(/\p{M}/gu, '')
 
 export const normalizedWords = (text) => foldedText(text).match(/[\p{L}\p{N}]+/gu) ?? [];
 
+export const normalizedLine = (text) => normalizedWords(text).join(' ');
+
+export const characterCount = (text) => [...text].length;
+
 export function medianOf(numbers) {
   const sorted = [...numbers].sort((first, second) => first - second);
   const middle = Math.floor(sorted.length / 2);
