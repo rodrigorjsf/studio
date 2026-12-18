@@ -3,16 +3,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cleanup, run } from './support/narrado.mjs';
-import { PROJETO, VIDEO, writePlano } from './support/construcao.mjs';
+import {
+  PROJETO, VIDEO, archiveShot, writePlano,
+} from './support/construcao.mjs';
 import {
   SHORT, folderOf, longWithDossie, novoCurto, ownScript,
 } from './support/curto.mjs';
+import { curtoAprovado } from './support/curto-espectador.mjs';
+import { criticosAprovam } from './support/roteiro.mjs';
 
 after(cleanup);
-
-const photo = (inicio, fim, extra = {}) => ({
-  tipo: 'arquivo', inicio, fim, visual: 'foto', fonte: 'wikimedia-commons', busca: 'foto', ...extra,
-});
 
 function longBeingBuilt() {
   const long = longWithDossie();
@@ -20,8 +20,8 @@ function longBeingBuilt() {
   writePlano(long.video, {
     schemaVersion: 1,
     cenas: [
-      photo(0, 30, { ativo: 'ativos/um.png' }),
-      photo(30, 60),
+      archiveShot(0, 30, { ativo: 'ativos/um.png' }),
+      archiveShot(30, 60),
       { tipo: 'ia', inicio: 60, fim: 90, visual: 'cena', semRegistro: 'sem registro', ativo: 'gerados/dois.png' },
       { tipo: 'cartao', inicio: 90, fim: 120, visual: 'cartão', texto: 'Dia 2' },
     ],
@@ -30,6 +30,7 @@ function longBeingBuilt() {
 }
 
 const videosOf = (dir) => run('estado', dir).out.projetos.find(({ id }) => id === PROJETO).videos.map(({ id }) => id);
+const entryOf = (dir, name) => run('estado', dir).out.projetos.find(({ id }) => id === PROJETO).videos.find(({ id }) => id === name);
 
 test('a Short\'s script is refused until the scenes it names have their files, and nothing is made by the refusal', () => {
   const { dir } = longBeingBuilt();
@@ -80,4 +81,19 @@ test('a scene she changes in review reaches the Short made again, and the Short 
   assert.equal(again.created, true, JSON.stringify(again));
   const fileOf = (name) => fs.readFileSync(path.join(folderOf(dir, name), 'ativos', 'um.png'), 'utf8');
   assert.deepEqual([fileOf('Pompeia Curto 1b'), fileOf(STANDING)], ['foto trocada na revisão', 'primeira foto']);
+});
+
+test('while the long Vídeo is in Construção, with no mix and no render yet, a Short\'s script is made and judged by the three Críticos and the long Vídeo is left as it was', () => {
+  const { dir } = longBeingBuilt();
+  assert.equal(run('registrar-video', dir, PROJETO, VIDEO, JSON.stringify({ status: 'Construção' })).out.recorded, true);
+  const longBefore = entryOf(dir, VIDEO);
+
+  const created = novoCurto(dir, SHORT, ownScript({ cenas: [1, 4] }));
+  criticosAprovam(dir, SHORT);
+  const viewer = curtoAprovado(dir, {}, SHORT);
+
+  assert.equal(created.created, true, JSON.stringify(created));
+  assert.deepEqual([viewer.recorded, viewer.etapa, viewer.veredito], [true, 'curto', 'aprovado']);
+  assert.deepEqual([entryOf(dir, VIDEO).status, entryOf(dir, SHORT).status], ['Construção', 'Planejamento']);
+  assert.deepEqual(entryOf(dir, VIDEO), longBefore);
 });

@@ -34,7 +34,7 @@ test('the skills say that no Short is narrated before the verdicts its kind need
   sayings(beforeNarration, [
     'No Short is narrated before the verdicts its kind needs and the cost rule that covers its voice',
     '| A script of its own | the Verificador de fatos, the Crítico de roteiro and the Crítico do espectador |',
-    '| Cut from the long Narração, with a hook line | the Crítico do espectador on the stretch and the line, and the Verificador de fatos on the line |',
+    '| Cut from the long Narração, with a hook line | the Crítico do espectador on the stretch and the line | the hook line |',
     '| Cut from the long Narração, no hook line | the Crítico do espectador, before its images are paid | nothing',
     '`roteiro-curto.wav`',
     '`gancho.wav`',

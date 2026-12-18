@@ -12,8 +12,9 @@ import {
 import {
   changeScript, curtoAprovado, curtoReprovado, withoutPromise,
 } from './support/curto-espectador.mjs';
+import { ESPECTADOR } from './support/espectador.mjs';
 import {
-  CRITICO_DE_ROTEIRO, SEM_GANCHO, critico, criticosAprovam, verificador, verificadorAprova,
+  CRITICO_DE_ROTEIRO, SEM_GANCHO, VERIFICADOR, critico, criticosAprovam, verificador, verificadorAprova,
 } from './support/roteiro.mjs';
 
 after(cleanup);
@@ -22,8 +23,6 @@ const GOOGLE = VOICE_PROVIDERS.find((spec) => spec.id === 'google-tts');
 const KEY = 'sk-curto-NEVER-LEAK-0123456789';
 const OWN_AUDIO = 'roteiro-curto.wav';
 const HOOK_AUDIO = 'gancho.wav';
-const VERIFICADOR = 'verificador-de-fatos';
-const ESPECTADOR = 'critico-do-espectador';
 const OTHER = 'Pompeia Curto 2';
 
 const ownScriptShort = () => {
