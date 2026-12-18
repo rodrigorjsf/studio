@@ -25,6 +25,18 @@ test('turn summarises the result, says what the Diretor answered and keeps the s
   assert.equal(fs.readFileSync(path.join(run.evidence, 'turns', '01.prompt'), 'utf8'), 'olá\n');
 });
 
+test('turn allows every tool the services server declares, so no services call of the Diretor is denied', { skip: SKIP }, async () => {
+  const { tools } = await import('../plugin/estudio/mcp/tools.mjs');
+  const run = turnRun();
+
+  const r = run.turn('--new', '--timeout', '60', '--', 'olá');
+
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const command = fs.readFileSync(path.join(run.evidence, 'turns', '01.cmd'), 'utf8');
+  const allowed = new Set(command.match(/mcp__plugin_estudio_services__[a-z_]+/g));
+  assert.deepEqual([...allowed].sort(), tools.map(({ name }) => `mcp__plugin_estudio_services__${name}`).sort());
+});
+
 test('turn fails the drive on a permission denial and says which tool was denied', { skip: SKIP }, () => {
   const run = turnRun();
 

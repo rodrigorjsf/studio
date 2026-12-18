@@ -7,7 +7,7 @@ GIT_COMMON=$(git -C "$REPO" rev-parse --git-common-dir 2>/dev/null) || { echo "n
 case "$GIT_COMMON" in /*) ;; *) GIT_COMMON="$REPO/$GIT_COMMON" ;; esac
 RUNS="$GIT_COMMON/verify-estudio/runs"
 MODEL=${VERIFY_ESTUDIO_MODEL:-claude-opus-5-5}
-TOOLS=${VERIFY_ESTUDIO_TOOLS:-"Bash Read Write Edit Glob Grep WebSearch WebFetch Agent Task Skill TodoWrite mcp__plugin_estudio_services__test_key mcp__plugin_estudio_services__narrate mcp__plugin_estudio_services__review_video mcp__plugin_estudio_services__generate_image mcp__plugin_estudio_services__generate_thumbnails"}
+BASE_TOOLS="Bash Read Write Edit Glob Grep WebSearch WebFetch Agent Task Skill TodoWrite"
 DISALLOWED=${VERIFY_ESTUDIO_DISALLOWED:-}
 MARKER=.verify-estudio-sandbox
 
@@ -34,19 +34,35 @@ Usage (run from anywhere; <run> is the id `launch` prints):
   verify-estudio cleanup <run>                  kill what the run started, delete the sandbox,
                                                 then prove the evidence survived
   verify-estudio paths <run>                    print the run's paths (shell-sourceable)
+  verify-estudio runs [<how many>]              the latest runs (default 10), newest first: head,
+                                                turns, last exit, plugin data, sandbox present or gone
+  verify-estudio calls <run> [--turn <N>] [--subagents] [--grep <regex>]
+                                                the Diretor's tool calls one per line, by turn (or, with
+                                                --subagents, the personas' own calls, by persona);
+                                                failed calls end in "-> error"
   verify-estudio restore <run> [--prepare <seed-modelos-dir>]
                                                 rebuild a cleaned-up run's sandbox at the same paths
                                                 from its evidence, so its session can be resumed
                                                 (a stand-in: record it in stand-ins.md)
 
 Environment knobs: VERIFY_ESTUDIO_MODEL (default claude-opus-5-5, the model the skills pin),
-VERIFY_ESTUDIO_TOOLS (the --allowedTools list), VERIFY_ESTUDIO_DISALLOWED (default
+VERIFY_ESTUDIO_TOOLS (the --allowedTools list; default: the base tools plus every tool
+of plugin/estudio/mcp/tools.mjs), VERIFY_ESTUDIO_DISALLOWED (default
 empty: headless sessions do not offer AskUserQuestion anyway), VERIFY_ESTUDIO_STREAM_POLL_MS (default 1000: how often
 `stream` looks in its inbox), VERIFY_ESTUDIO_SANDBOX_ROOT (default ${TMPDIR:-/tmp}; /tmp when that lies inside a git repository).
 USAGE
 }
 
 die() { echo "verify-estudio: $*" >&2; exit 1; }
+# The --allowedTools list: VERIFY_ESTUDIO_TOOLS, else the base tools plus every tool the services
+# server declares in plugin/estudio/mcp/tools.mjs, read from the module so a new tool is never denied.
+allowed_tools() {
+  [ -n "${VERIFY_ESTUDIO_TOOLS:-}" ] && { printf '%s\n' "$VERIFY_ESTUDIO_TOOLS"; return 0; }
+  local services
+  services=$(node --input-type=module -e "import { pathToFileURL } from 'node:url'; const { tools } = await import(pathToFileURL(process.argv[1])); console.log(tools.map(({ name }) => 'mcp__plugin_estudio_services__' + name).join(' '));" "$REPO/plugin/estudio/mcp/tools.mjs") && [ -n "$services" ] \
+    || die "could not read the services tools from $REPO/plugin/estudio/mcp/tools.mjs; set VERIFY_ESTUDIO_TOOLS"
+  printf '%s %s\n' "$BASE_TOOLS" "$services"
+}
 need_run() {
   [ -n "${1:-}" ] || die "missing <run>"
   [ -f "$RUNS/$1/run.env" ] || die "no run '$1' under $RUNS"
@@ -157,12 +173,13 @@ cmd_doctor() {
   local unset_n set_n
   unset_n=$(printf '%s\n' "$cfg" | grep -c 'not set)')
   set_n=$(printf '%s\n' "$cfg" | grep -E '^\s*❯ ' | grep -vc 'not set)')
-  local keys want_set
+  local keys want_set total
+  total=$(jq '.userConfig // {} | length' "${root:-$REPO/plugin/estudio}/.claude-plugin/plugin.json" 2>/dev/null || echo '?')
   keys=${VERIFY_ESTUDIO_KEYS:-}
   want_set=0
   [ -n "$keys" ] && want_set=$(printf '%s\n' "$keys" | tr ',' '\n' | grep -c .)
   if [ "$want_set" -eq 0 ]; then
-    if [ "$unset_n" -eq 5 ] && [ "$set_n" -eq 0 ]; then echo "ok  all 5 userConfig options unset (keyless run)"
+    if [ "$unset_n" = "$total" ] && [ "$set_n" -eq 0 ]; then echo "ok  all $total userConfig options unset (keyless run)"
     else echo "BAD userConfig: $unset_n unset, $set_n set; the run must be keyless"; ok=0; fi
   else
     local k missing=0
@@ -170,7 +187,7 @@ cmd_doctor() {
       printf '%s\n' "$cfg" | grep -E "^\s*❯ $k " | grep -q 'not set)' && { echo "BAD userConfig $k is not set (store it from the maintainer's terminal)"; missing=1; }
       printf '%s\n' "$cfg" | grep -qE "^\s*❯ $k " || { echo "BAD userConfig $k is not an option of the plugin"; missing=1; }
     done
-    if [ "$missing" -eq 0 ] && [ "$set_n" -eq "$want_set" ] && [ "$unset_n" -eq $((5 - want_set)) ]; then echo "ok  userConfig keyed run: only $keys set"
+    if [ "$missing" -eq 0 ] && [ "$set_n" -eq "$want_set" ] && [ "$unset_n" = "$((total - want_set))" ]; then echo "ok  userConfig keyed run: only $keys set"
     else echo "BAD userConfig: $unset_n unset, $set_n set; expected only $keys set"; ok=0; fi
   fi
   for v in GEMINI_API_KEY GOOGLE_TTS_API_KEY AZURE_SPEECH_KEY AZURE_SPEECH_REGION ELEVENLABS_API_KEY ANTHROPIC_API_KEY; do
@@ -224,6 +241,7 @@ cmd_turn() {
   done
   [ -n "$pfile" ] && prompt=$(cat "$pfile")
   [ -n "$prompt" ] || die "empty prompt"
+  local TOOLS; TOOLS=$(allowed_tools) || exit 1
   local n; n=$(next_n)
   local base="$EVIDENCE/turns/$n"
   local resume=()
@@ -269,6 +287,7 @@ cmd_stream() {
   done
   [ -n "$inbox" ] || die "missing <inbox>"
   mkdir -p "$inbox"
+  local TOOLS; TOOLS=$(allowed_tools) || exit 1
   local first; first=$(next_n)
   local resume=()
   if [ $new = 0 ] && [ -f "$EVIDENCE/session" ]; then resume=(--resume "$(cat "$EVIDENCE/session")"); fi
@@ -390,6 +409,8 @@ case "$sub" in
   evidence) cmd_evidence "$@" ;;
   cleanup) cmd_cleanup "$@" ;;
   paths) cmd_paths "$@" ;;
+  runs) node "$SELF_DIR/evidence.mjs" runs "$RUNS" "$@" ;;
+  calls) need_run "${1:-}"; shift; node "$SELF_DIR/evidence.mjs" calls "$EVIDENCE" "$@" ;;
   restore) cmd_restore "$@" ;;
   *) usage; exit 2 ;;
 esac
