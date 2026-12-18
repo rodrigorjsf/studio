@@ -2,6 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { readInput } from './creditos.mjs';
+import {
+  packagingOf, packagingTextOf, samePackagingText, tidyPackagingText,
+} from './embalagem-registro.mjs';
 import { nfc } from './estado.mjs';
 import {
   AUDIO_MIXADO_REGISTRO, DOSSIE, ENTREGA, FOLHA_DE_PUBLICACAO, FOLHA_DE_PUBLICACAO_PEDIDO, MINIATURA_MAXIMO_BYTES,
@@ -56,6 +59,8 @@ function packagingProblem({ tags, categoria }) {
   if (length > TAGS_MAX_CHARACTERS) return `the tags take ${length} characters, and YouTube accepts ${TAGS_MAX_CHARACTERS}`;
   return YOUTUBE_CATEGORIES.includes(categoria) ? null : `categoria must be one of YouTube's categories: ${YOUTUBE_CATEGORIES.join(', ')}`;
 }
+
+export const packagingTextProblem = (input) => requestProblem(input) ?? packagingProblem(input);
 
 const completeSource = (source) => isObject(source) && SOURCE_FIELDS.every((field) => isLine(source[field]));
 
@@ -305,10 +310,30 @@ export function buildSheet(folder, projetoNome, videoNome, request) {
   };
 }
 
-export function folhaDePublicacao(folder, projetoNome, videoNome, requestText) {
+const PACKAGING_DIFFERS = 'the titles, summary, tags and category of the sheet are the packaging the Estrategista de embalagem recorded: ask it for the change, record it with registrar-embalagem, and ask for the sheet again';
+
+function sheetRequest(folder, projetoNome, videoNome, requestText) {
+  const found = findVideo(folder, projetoNome, videoNome);
+  const recorded = found.refusal ? null : packagingOf(found.dir);
+  if (requestText === undefined) {
+    if (found.refusal) return { refusal: found.refusal };
+    const context = { projeto: found.projeto, video: found.video };
+    return recorded ? { input: packagingTextOf(recorded) } : { refusal: { reason: 'no-embalagem', ...context, message: 'no packaging is recorded for this Vídeo: ask the Estrategista de embalagem for it, record it with registrar-embalagem, or pass the request' } };
+  }
   const { input, problem } = readInput(requestText, REQUEST_FIELDS, REQUEST_FIELDS);
-  const invalid = problem ?? requestProblem(input) ?? packagingProblem(input);
-  if (invalid) return { generated: false, reason: 'invalid-input', message: invalid };
+  const invalid = problem ?? packagingTextProblem(input);
+  if (invalid) return { refusal: { reason: 'invalid-input', message: invalid } };
+  if (!recorded) return { input };
+  if (!samePackagingText(tidyPackagingText(input), recorded)) {
+    return { refusal: { reason: 'packaging-differs', projeto: found.projeto, video: found.video, message: PACKAGING_DIFFERS } };
+  }
+  return { input: packagingTextOf(recorded) };
+}
+
+export function folhaDePublicacao(folder, projetoNome, videoNome, requestText) {
+  const requested = sheetRequest(folder, projetoNome, videoNome, requestText);
+  if (requested.refusal) return { generated: false, ...requested.refusal };
+  const { input } = requested;
   const built = buildSheet(folder, projetoNome, videoNome, input);
   if (built.refusal) return { generated: false, ...built.refusal };
   const { dir, text, report } = built;
@@ -322,6 +347,10 @@ export function folhaProblem(folder, projetoNome, videoNome, dir) {
   const sheet = videoPath(dir, `${ENTREGA}/${FOLHA_DE_PUBLICACAO}`);
   const request = readJson(videoPath(dir, FOLHA_DE_PUBLICACAO_PEDIDO));
   if (!isFile(sheet) || !isObject(request)) return { reason: 'no-folha' };
+  const recorded = packagingOf(dir);
+  if (recorded && (packagingTextProblem(request) !== null || !samePackagingText(tidyPackagingText(request), recorded))) {
+    return { reason: 'stale-folha', motivo: 'packaging-changed' };
+  }
   const built = buildSheet(folder, projetoNome, videoNome, request);
   if (built.refusal) return { reason: 'stale-folha', motivo: built.refusal.reason };
   return built.text === fs.readFileSync(sheet, 'utf8') ? { report: built.report } : { reason: 'stale-folha', motivo: 'changed' };

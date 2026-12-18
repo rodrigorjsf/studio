@@ -55,7 +55,7 @@ The persona that writes a Vídeo's Texto do post after it is approved, for the p
 _Avoid_: copywriter, redator, marketing
 
 **Estrategista de embalagem**:
-The Autor that writes the Aposta of each topic the Diretor suggests for a new Narrado Vídeo, from the evidence of the topic. A topic for which it finds no good packaging does not enter the shortlist, which holds at most three Apostas. It checks its list with the studio's command, never judges its own work, never draws a thumbnail and never talks to the Criadora.
+The Autor that writes the Aposta of each topic the Diretor suggests for a new Narrado Vídeo, from the evidence of the topic. A topic for which it finds no good packaging does not enter the shortlist, which holds at most three Apostas. While the long Vídeo is built, once the cost Gate has passed, it also writes the packaging of the whole Vídeo from the Aposta she chose (the three title variants, the summary of the description, the keywords, the category and the layout, phrase and scene of each thumbnail), saying nothing the script and its Dossiê do not support, and at the Entrega it reads that packaging again beside the Vídeo that was made and changes only what no longer holds. The Diretor writes no title and the Artista generativo invents no scene: it only draws the one it receives. It checks its list with the studio's command, never judges its own work, never draws a thumbnail and never talks to the Criadora.
 _Avoid_: copywriter, redator, gerador de títulos, SEO
 
 **Autor**:
@@ -273,7 +273,7 @@ The suggested words the Criadora pastes into each app when she posts a Vídeo �
 _Avoid_: legenda (that is the burned-in caption), caption, descrição (alone), copy
 
 **Folha de publicação**:
-The sheet delivered with a long Narrado Vídeo's Entrega that the Criadora applies in YouTube Studio by copy and paste: three title variants, the description (summary, the Dossiê's sources, the credits block of the Registro de licenças and chapters from the script's beats), the three thumbnails (each with its phrase drawn in the Kit's thumbnail style, when the Kit has one) and the reminder to set the "AI use" field. The studio never uploads it.
+The sheet delivered with a long Narrado Vídeo's Entrega that the Criadora applies in YouTube Studio by copy and paste, generated last because it reads what the build settles: three title variants, the description (summary, the Dossiê's sources, the credits block of the Registro de licenças and chapters from the script's beats), the three thumbnails (each with its phrase drawn in the Kit's thumbnail style, when the Kit has one) and the reminder to set the "AI use" field. Its titles, summary, keywords and category are the packaging the Estrategista de embalagem wrote during the build, and its thumbnails are the ones made during it. The studio never uploads it.
 _Avoid_: packaging sheet (in the Criadora's words), ficha, metadata
 
 **Rascunho de issue**:

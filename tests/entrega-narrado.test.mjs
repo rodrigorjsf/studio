@@ -7,6 +7,7 @@ import { cleanup, projetoDir, run } from './support/narrado.mjs';
 import {
   MINIATURAS, PROJETO, VIDEO, folha, videoParaEmbalar, writeDossie,
 } from './support/folha.mjs';
+import { PLAIN_PACKAGING, approveCost, register } from './support/embalagem.mjs';
 import { loggingFfmpeg } from './support/ffmpeg-log.mjs';
 import { giveKitStyle, recordThumbnails } from './support/miniatura.mjs';
 import {
@@ -146,6 +147,41 @@ test('a copy that differs by one byte from the proved render is proved again bef
   assert.equal(out.delivered, true, JSON.stringify(out));
   assert.deepEqual(out.pacotesHerdados, []);
   assert.equal(fs.existsSync(path.join(video, 'entrega', 'prova', 'Pompeia 16x9.mp4', 'pacote.json')), true);
+});
+
+const sheetFromTheRecord = (dir) => run('folha-de-publicacao', dir, PROJETO, VIDEO).out;
+
+test('a Narrado Vídeo whose sheet was made from the packaging recorded during the build is delivered as one with a sheet from a request', needsFfmpeg, () => {
+  const prepared = aprovadoComRender();
+  approveCost(prepared);
+  assert.equal(register(prepared.dir, PLAIN_PACKAGING).registered, true);
+  assert.equal(sheetFromTheRecord(prepared.dir).generated, true);
+  const out = entregar(prepared.dir);
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.deepEqual(out.miniaturas, MINIATURAS);
+});
+
+test('a title the Estrategista changes at the Entrega makes the sheet stale until it is made again from the packaging, and then the Vídeo is delivered', needsFfmpeg, () => {
+  const prepared = aprovadoComRender();
+  const { dir } = prepared;
+  approveCost(prepared);
+  register(dir, PLAIN_PACKAGING);
+  assert.equal(sheetFromTheRecord(dir).generated, true);
+  const titulos = ['Pompeia: o que Plínio viu', ...PLAIN_PACKAGING.titulos.slice(1)];
+  assert.equal(register(dir, { ...PLAIN_PACKAGING, titulos }).registered, true);
+  const stale = entregar(dir);
+
+  assert.deepEqual([stale.delivered, stale.reason, stale.motivo], [false, 'stale-folha', 'packaging-changed']);
+  assert.equal(sheetFromTheRecord(dir).generated, true);
+  const out = entregar(dir);
+  assert.equal(out.delivered, true, JSON.stringify(out));
+});
+
+test('a Vídeo with no packaging recorded is held and delivered by the sheet of the request, as before the packaging was recorded', needsFfmpeg, () => {
+  const { dir } = aprovadoComRender();
+  assert.equal(folha(dir).out.generated, true);
+  assert.equal(entregar(dir).delivered, true);
 });
 
 test('a source added to the Dossiê after the sheet was made makes the sheet stale, and nothing is delivered', needsFfmpeg, () => {

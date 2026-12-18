@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { apostaOf, phraseProblem } from './aposta.mjs';
+import { packagingOf } from './embalagem-registro.mjs';
 import { kitOfVideo, thumbnailStyleOf, thumbnailStyleProblems } from './kit.mjs';
 import { FOLHA_DE_PUBLICACAO_PEDIDO } from './layout.mjs';
 import { DOCUMENT_LAYOUT, detailOf, detailProblem } from './miniatura-layouts.mjs';
@@ -23,7 +24,9 @@ export function linesOf(phrase) {
 function titlesOf(found) {
   const { record } = readVideoRecord(found);
   const sheet = readJson(videoPath(found.dir, FOLHA_DE_PUBLICACAO_PEDIDO));
-  const titles = [...(apostaOf(record ?? {})?.titulos ?? []), record?.titulo, ...(Array.isArray(sheet?.titulos) ? sheet.titulos : [])];
+  const titles = [
+    ...(apostaOf(record ?? {})?.titulos ?? []), ...(packagingOf(found.dir)?.titulos ?? []), record?.titulo, ...(Array.isArray(sheet?.titulos) ? sheet.titulos : []),
+  ];
   return titles.filter(isLine);
 }
 
