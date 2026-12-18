@@ -10,24 +10,21 @@ import { outdatedSharedFiles } from './modelo.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { NARRADO_FPS } from './plano-narrado.mjs';
 import {
-  firstMinuteOf, partsChanged, previewIsJoined, readPreview, writePreview,
+  currentPreview, firstMinuteOf, partsChanged, previewIsJoined, readPreview, writePreview,
 } from './previa.mjs';
 import { runTool, works } from './programa.mjs';
 import {
-  AUDIO_BITRATE, AUDIO_SAMPLE_RATE, FRAME_SIZES, SHORT_COMPOSITION, assetProblems, buildContext, driftOf, narradoProps, partsProblem,
+  AUDIO_BITRATE, AUDIO_SAMPLE_RATE, FRAME_SIZES, assetProblems, buildContext, driftOf, narradoProps, partsProblem,
 } from './render-narrado.mjs';
 import { nowOf, readJson } from './valores.mjs';
 import { isShort } from './video.mjs';
 
 export const previewPropsFileOf = (dir, preview) => ((preview.fotos?.length ?? 0) > 0 ? videoPath(dir, PREVIA_PROPS) : null);
 
-export function currentPreviewPlan(folder, dir, video) {
-  const preview = readPreview(dir);
-  if (!preview) return { reason: 'no-previa' };
-  const minute = firstMinuteOf(folder, dir);
-  const current = minute !== null && preview.impressao.resumo === minute.resumo && copiesAreCurrent(dir, preview.fotos ?? []);
-  if (!current) return { reason: 'stale-previa' };
-  return { preview, joined: previewIsJoined(dir, preview) };
+export function currentPreviewPlan(folder, dir) {
+  const { preview, joined, reason } = currentPreview(folder, dir);
+  if (reason) return { reason };
+  return copiesAreCurrent(dir, preview.fotos ?? []) ? { preview, joined } : { reason: 'stale-previa' };
 }
 
 function writePreviewProps({ dir, projeto, video, document }, copies) {
@@ -97,7 +94,7 @@ export function juntarPrevia(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
   const { projeto, video, dir } = context;
   const refuse = (reason, extra = {}) => ({ joined: false, reason, projeto, video, ...extra });
   if (!works(ffmpeg, '-version') || !works(ffprobe, '-version')) return refuse('no-ffmpeg');
-  const { preview, joined, reason } = currentPreviewPlan(folder, dir, video);
+  const { preview, joined, reason } = currentPreviewPlan(folder, dir);
   if (reason) return refuse(reason);
   if (joined) return refuse('previa-already-made', { arquivo: preview.arquivo });
   const plan = { fps: preview.fps, quadros: preview.quadros, partes: [{ n: 1, quadros: preview.quadros, arquivo: preview.mudo }] };

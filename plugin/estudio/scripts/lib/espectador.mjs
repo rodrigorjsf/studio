@@ -3,7 +3,7 @@ import path from 'node:path';
 import { apostaOf } from './aposta.mjs';
 import { PLANO, PLANO_VEREDITOS, PREVIA_VEREDITOS } from './layout.mjs';
 import { CRITICO_DO_ESPECTADOR_MAX_REJEICOES } from './limites.mjs';
-import { firstMinuteOf, previewIsJoined, readPreview } from './previa.mjs';
+import { currentPreview, firstMinuteOf } from './previa.mjs';
 import { BUILDING } from './revisao.mjs';
 import {
   addToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
@@ -175,14 +175,17 @@ export function planoToJudge(dir) {
   return isObject(plano) && Array.isArray(plano.cenas) && plano.cenas.length > 0 ? { plano } : { reason: 'invalid-plano' };
 }
 
+export function stageStatusRefusal(etapa, status) {
+  if (etapa === 'previa') return BUILDING.has(status) ? null : { reason: 'not-building', status };
+  return status === 'Planejamento' ? null : { reason: 'not-planejamento', status };
+}
+
 function unfitForVerdict(found, etapa) {
   if (found.tipo !== 'narrado') return { reason: 'not-narrado' };
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return refusal;
   if (isShort(record)) return { reason: 'short-video' };
-  const status = statusOf(record);
-  if (etapa === 'previa') return BUILDING.has(status) ? null : { reason: 'not-building', status };
-  return status === 'Planejamento' ? null : { reason: 'not-planejamento', status };
+  return stageStatusRefusal(etapa, statusOf(record));
 }
 
 function subjectOfPlano(folder, found) {
@@ -191,12 +194,11 @@ function subjectOfPlano(folder, found) {
 }
 
 function subjectOfPrevia(folder, found) {
-  const preview = readPreview(found.dir);
-  if (!preview) return { reason: 'no-previa' };
-  const minute = firstMinuteOf(folder, found.dir);
-  if (!minute || minute.resumo !== preview.impressao.resumo) return { reason: 'stale-previa' };
-  if (!previewIsJoined(found.dir, preview)) return { reason: 'previa-not-ready' };
-  return { fingerprint: minute.resumo, limit: preview.duracaoSeg };
+  const {
+    preview, minute, joined, reason,
+  } = currentPreview(folder, found.dir);
+  if (reason) return { reason };
+  return joined ? { fingerprint: minute.resumo, limit: preview.duracaoSeg } : { reason: 'previa-not-ready' };
 }
 
 const SUBJECTS = { plano: subjectOfPlano, previa: subjectOfPrevia };

@@ -171,7 +171,7 @@ const driverCommand = (folder, batch) => `cd ${doubleQuoted(folder)} && ${double
 function previewAnswerOf({
   folder, dir, projeto, video,
 }, environment) {
-  const { preview, joined, reason } = currentPreviewPlan(folder, dir, video);
+  const { preview, joined, reason } = currentPreviewPlan(folder, dir);
   if (reason) return { refusal: reason };
   if (joined) return { refusal: 'previa-already-made' };
   const { answered, codificacao } = renderSettingsOf(folder, environment, true);

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf } from '../scripts/lib/aposta.mjs';
 import {
-  CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, placeProblem, planoToJudge, reasonsProblem,
+  CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, placeProblem, planoToJudge, reasonsProblem, stageStatusRefusal,
 } from '../scripts/lib/espectador.mjs';
 import { parseFrontmatter } from '../scripts/lib/frontmatter.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
@@ -10,13 +10,13 @@ import {
   NARRACAO_REGISTRO, PALAVRAS, PLANO, VIDEO_DOC,
 } from '../scripts/lib/layout.mjs';
 import { measuresOf } from '../scripts/lib/medidas.mjs';
-import { firstMinuteOf, previewIsJoined, readPreview } from '../scripts/lib/previa.mjs';
+import { estudioOfVideoFolder } from '../scripts/lib/pastas.mjs';
+import { currentPreview } from '../scripts/lib/previa.mjs';
 import { runTool } from '../scripts/lib/programa.mjs';
-import { BUILDING } from '../scripts/lib/revisao.mjs';
 import { isObject, isText, readJson } from '../scripts/lib/valores.mjs';
 import { isShort, statusOf } from '../scripts/lib/video.mjs';
 import {
-  AGY_LABEL, AGY_MODEL, NO_TOOLS, agyCost, agyReadiness, prepareWorkFolder, promptWithInputs, refusedToolsNote, runAgyTask,
+  AGY_LABEL, AGY_MODEL, AGY_VIDEO_NAME, NO_TOOLS, agyCost, agyReadiness, placeVideoForAgy, prepareWorkFolder, promptWithInputs, refusedToolsNote, runAgyTask,
 } from './antigravity.mjs';
 import { refuseInput, requireVideoFolder } from './outputs.mjs';
 import { ffmpegProgram } from './programs.mjs';
@@ -26,7 +26,6 @@ import { withoutKeys } from './services.mjs';
 
 export const VIEWER_STAGES = ['plano', 'previa'];
 
-const PREVIEW_VIDEO = 'video.mp4';
 const FRAME_FOLDER = 'quadros';
 const FRAME_PATTERN = 'quadro-%02d.jpg';
 const FRAME_EVERY_SECONDS = 3;
@@ -37,7 +36,10 @@ const PERSONA_FILE = new URL('../agents/critico-do-espectador.md', import.meta.u
 const WORK_FOLDER_PREFIX = 'estudio-espectador-';
 const AGY_TIME_LIMIT_MS = 600000;
 
-const PLACE_OF_STAGE = { plano: 'cena', previa: 'segundo' };
+const STAGES = {
+  plano: { place: 'cena', watchesVideo: false },
+  previa: { place: 'segundo', watchesVideo: true },
+};
 
 const verdictSchemaOf = (etapa) => ({
   type: 'object',
@@ -50,16 +52,16 @@ const verdictSchemaOf = (etapa) => ({
         type: 'object',
         properties: {
           codigo: { type: 'string', enum: CODIGOS_DO_ESPECTADOR },
-          [PLACE_OF_STAGE[etapa]]: { type: 'integer' },
+          [STAGES[etapa].place]: { type: 'integer' },
           motivo: { type: 'string' },
         },
-        required: ['codigo', PLACE_OF_STAGE[etapa], 'motivo'],
+        required: ['codigo', STAGES[etapa].place, 'motivo'],
       },
     },
     comentarios: { type: 'array', items: { type: 'string' } },
-    ...(etapa === 'previa' && { watched: { type: 'boolean' } }),
+    ...(STAGES[etapa].watchesVideo && { watched: { type: 'boolean' } }),
   },
-  required: ['veredito', 'resumo', 'motivos', 'comentarios', ...(etapa === 'previa' ? ['watched'] : [])],
+  required: ['veredito', 'resumo', 'motivos', 'comentarios', ...(STAGES[etapa].watchesVideo ? ['watched'] : [])],
 });
 
 const wordsDuring = (palavras, { inicio, fim }) => palavras.filter(({ s }) => s >= inicio && s < fim).map(({ w }) => w).join(' ');
@@ -81,17 +83,22 @@ const PLANO_REFUSALS = {
   'invalid-plano': 'The Plano of the Vídeo is damaged or lists no shots, so there is nothing to judge.',
 };
 
-const REQUIRED_STAGE_STATUS = {
-  plano: (status) => (status === 'Planejamento' ? null : { reason: 'not-planejamento', message: `The Vídeo is in ${status}: only a Vídeo in Planejamento is asked for a verdict on its Plano.` }),
-  previa: (status) => (BUILDING.has(status) ? null : { reason: 'not-building', message: `The Vídeo is in ${status}: only a Vídeo being built is asked for a verdict on its preview.` }),
+const STATUS_REFUSALS = {
+  'not-planejamento': (status) => `The Vídeo is in ${status}: only a Vídeo in Planejamento is asked for a verdict on its Plano.`,
+  'not-building': (status) => `The Vídeo is in ${status}: only a Vídeo being built is asked for a verdict on its preview.`,
+};
+
+const PREVIEW_REFUSALS = {
+  'no-previa': 'The Vídeo has no preview yet: plan it with previa-do-render, render it and join it with juntar-previa first.',
+  'stale-previa': 'The first minute changed since the preview was made: plan and render the preview again.',
+  'previa-not-ready': 'The preview is planned but its file is not joined yet: render it and join it with juntar-previa first.',
 };
 
 function requireAskable(record, folder, etapa) {
   if (!fs.existsSync(path.join(folder, NARRACAO_REGISTRO))) throw new Refusal('not-narrado', 'The Vídeo folder holds no locked Narração, so it is not a Narrado Vídeo and has no shot list or preview to judge.');
   if (isShort(record)) throw new Refusal('short-video', 'A Short is not judged by the Crítico do espectador at the Plano or at the preview.');
-  const status = statusOf(record);
-  const wrong = REQUIRED_STAGE_STATUS[etapa](status);
-  if (wrong) throw new Refusal(wrong.reason, wrong.message, { status });
+  const wrong = stageStatusRefusal(etapa, statusOf(record));
+  if (wrong) throw new Refusal(wrong.reason, STATUS_REFUSALS[wrong.reason](wrong.status), { status: wrong.status });
 }
 
 function recordOf(folder) {
@@ -103,11 +110,9 @@ function recordOf(folder) {
 }
 
 function requireCurrentPreview(folder) {
-  const preview = readPreview(folder);
-  if (!preview) throw new Refusal('no-previa', 'The Vídeo has no preview yet: plan it with previa-do-render, render it and join it with juntar-previa first.');
-  const estudio = path.resolve(folder, '..', '..', '..', '..');
-  if (firstMinuteOf(estudio, folder)?.resumo !== preview.impressao.resumo) throw new Refusal('stale-previa', 'The first minute changed since the preview was made: plan and render the preview again.');
-  if (!previewIsJoined(folder, preview)) throw new Refusal('previa-not-ready', 'The preview is planned but its file is not joined yet: render it and join it with juntar-previa first.');
+  const { preview, joined, reason } = currentPreview(estudioOfVideoFolder(folder), folder);
+  const refused = reason ?? (joined ? null : 'previa-not-ready');
+  if (refused) throw new Refusal(refused, PREVIEW_REFUSALS[refused]);
   return preview;
 }
 
@@ -142,7 +147,7 @@ function inputsOf(folder, etapa) {
       duracaoSeg: lasts,
       template: kitOfVideo(folder)?.canal?.template ?? null,
       cenas: shots.map((cena, index) => shotOf(cena, index, palavras)),
-      ...(preview && { video: PREVIEW_VIDEO }),
+      ...(preview && { video: AGY_VIDEO_NAME }),
     },
   };
 }
@@ -179,29 +184,21 @@ const unwatched = (summary) => ({
   message: `${AGY_LABEL} could not open or watch the preview, so it gave no verdict: ${String(summary ?? '').replace(/\s+/g, ' ').trim().slice(0, 300)}`,
 });
 
-function placePreview(previewFile, workFolder) {
-  const copy = path.join(workFolder, PREVIEW_VIDEO);
-  try {
-    fs.linkSync(previewFile, copy);
-  } catch {
-    fs.copyFileSync(previewFile, copy);
-  }
-}
-
 async function askAgy({
   binary, prompt, workFolder, environment, etapa, limit, previewFile,
 }) {
   const startedAt = Date.now();
-  const copy = etapa === 'previa' ? await agyCopyOf({ renderFile: previewFile, durationSeconds: limit, environment }) : null;
+  const copy = STAGES[etapa].watchesVideo ? await agyCopyOf({ renderFile: previewFile, durationSeconds: limit, environment }) : null;
   if (copy?.tooLarge) return { reason: 'too-large', message: copy.tooLarge };
   try {
-    if (copy) placePreview(copy.file, workFolder);
+    if (copy) placeVideoForAgy(copy.file, workFolder);
     const outcome = await runAgyTask({
       binary, prompt, schema: verdictSchemaOf(etapa), folder: workFolder, tools: NO_TOOLS, timeLimitMs: agyTimeLimitMs(environment), environment,
     });
     if (outcome.output === undefined) return { reason: outcome.reason, message: outcome.message };
-    if (etapa === 'previa' && outcome.output?.watched === false) return unwatched(outcome.output.resumo);
-    const verdict = etapa === 'previa' && outcome.output?.watched !== true ? null : verdictOf(outcome.output, { etapa, limit });
+    const { watchesVideo } = STAGES[etapa];
+    if (watchesVideo && outcome.output?.watched === false) return unwatched(outcome.output.resumo);
+    const verdict = watchesVideo && outcome.output?.watched !== true ? null : verdictOf(outcome.output, { etapa, limit });
     if (!verdict) return unreadable(outcome.deniedTools);
     return { verdict, segundos: Math.round((Date.now() - startedAt) / 1000) };
   } finally {
@@ -213,8 +210,8 @@ function watchedThroughFramesAndMeasures({ previewFile, workFolder, environment 
   const ffmpeg = ffmpegProgram('ffmpeg', environment);
   const ffprobe = ffmpegProgram('ffprobe', environment);
   if (!ffmpeg || !ffprobe) return { quadros: [], medidas: null };
-  placePreview(previewFile, workFolder);
-  const video = path.join(workFolder, PREVIEW_VIDEO);
+  placeVideoForAgy(previewFile, workFolder);
+  const video = path.join(workFolder, AGY_VIDEO_NAME);
   fs.mkdirSync(path.join(workFolder, FRAME_FOLDER), { recursive: true });
   const drawn = runTool(ffmpeg, [
     '-v', 'error', '-y', '-i', video, '-an', '-vf', `fps=1/${FRAME_EVERY_SECONDS},scale=${FRAME_WIDTH}:-2`, path.join(workFolder, FRAME_FOLDER, FRAME_PATTERN),
@@ -236,7 +233,7 @@ function watchedThroughFramesAndMeasures({ previewFile, workFolder, environment 
 
 function claudeJudges({ reason, message }, workFolder, { inputs, previewFile, environment }) {
   const { video, ...forClaude } = inputs;
-  const claudeInputs = inputs.etapa === 'previa'
+  const claudeInputs = STAGES[inputs.etapa].watchesVideo
     ? { ...forClaude, ...watchedThroughFramesAndMeasures({ previewFile, workFolder, environment }) }
     : inputs;
   prepareWorkFolder(claudeInputs, { keptFolder: workFolder });
@@ -263,7 +260,7 @@ export async function judgeAsViewer(args, environment) {
     binary: agy.binary, prompt, workFolder, environment, etapa, limit, previewFile,
   });
   if (!asked.verdict) {
-    fs.rmSync(path.join(workFolder, PREVIEW_VIDEO), { force: true });
+    fs.rmSync(path.join(workFolder, AGY_VIDEO_NAME), { force: true });
     return fallback(asked);
   }
   fs.rmSync(workFolder, { recursive: true, force: true });

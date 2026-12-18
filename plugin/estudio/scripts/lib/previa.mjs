@@ -92,8 +92,8 @@ export const previewRecordFile = (dir) => videoPath(dir, PREVIA_REGISTRO);
 
 export function readPreview(dir) {
   const saved = readJson(previewRecordFile(dir));
-  const sound = isObject(saved) && saved.schemaVersion === SCHEMA_VERSION && isObject(saved.impressao) && typeof saved.impressao.resumo === 'string';
-  return sound ? saved : null;
+  const wellFormed = isObject(saved) && saved.schemaVersion === SCHEMA_VERSION && isObject(saved.impressao) && typeof saved.impressao.resumo === 'string';
+  return wellFormed ? saved : null;
 }
 
 export function writePreview(dir, record) {
@@ -104,4 +104,12 @@ export function writePreview(dir, record) {
 export function previewIsJoined(dir, preview) {
   const file = preview && videoPath(dir, preview.arquivo);
   return preview !== null && typeof preview.juntadaEm === 'string' && fs.existsSync(file) && preview.sha256 === sha256Of(file);
+}
+
+export function currentPreview(folder, dir) {
+  const preview = readPreview(dir);
+  if (!preview) return { reason: 'no-previa' };
+  const minute = firstMinuteOf(folder, dir);
+  if (minute?.resumo !== preview.impressao.resumo) return { reason: 'stale-previa' };
+  return { preview, minute, joined: previewIsJoined(dir, preview) };
 }
