@@ -58,6 +58,16 @@ export function fakeMutedPreview(prepared, planned, { frames = planned.quadros, 
   ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=320x180:r=${rate}`, '-frames:v', String(frames), '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', file);
 }
 
+export function heavyMutedPreview(prepared, planned, { megabitsPerSecond = 4 } = {}) {
+  const file = inVideo(prepared.video, planned.mudo);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const rate = `${megabitsPerSecond}M`;
+  ffmpeg(
+    '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30', '-frames:v', String(planned.quadros), '-c:v', 'libx264', '-preset', 'ultrafast',
+    '-b:v', rate, '-minrate', rate, '-maxrate', rate, '-bufsize', `${megabitsPerSecond * 2}M`, '-x264-params', 'nal-hrd=cbr', '-pix_fmt', 'yuv420p', file,
+  );
+}
+
 export function longVideo(options = {}) {
   const prepared = videoComRender({
     duracao: LONG_SECONDS, cenas: MINUTE_AND_A_HALF, kit: QUIET_KIT, ...options,
@@ -66,11 +76,11 @@ export function longVideo(options = {}) {
   return prepared;
 }
 
-export function previewMade(options = {}) {
+export function previewMade({ draw = fakeMutedPreview, ...options } = {}) {
   const prepared = longVideo(options);
   const planned = planPreview(prepared.dir);
   assert.equal(planned.planned, true, JSON.stringify(planned));
-  fakeMutedPreview(prepared, planned);
+  draw(prepared, planned);
   const joined = joinPreview(prepared.dir);
   assert.equal(joined.joined, true, JSON.stringify(joined));
   return { ...prepared, planned, joined };

@@ -8,7 +8,7 @@ import { SERVICE_ACCESS, environmentOf } from './support/service-access.mjs';
 import { cleanup } from './support/narrado.mjs';
 import { CODIGOS_DO_ESPECTADOR } from './support/espectador.mjs';
 import {
-  PREVIA_FILE, PREVIA_SECONDS, changePlano, fakeMutedPreview, inVideo, joinPreview, longVideo, planPreview, previaMotivo, previewMade,
+  PREVIA_FILE, PREVIA_SECONDS, changePlano, fakeMutedPreview, heavyMutedPreview, inVideo, joinPreview, longVideo, planPreview, previaMotivo, previewMade,
 } from './support/previa.mjs';
 import { needsFfmpeg, withFfmpeg } from './support/tools.mjs';
 import {
@@ -22,6 +22,7 @@ const GEMINI = SERVICE_ACCESS.gemini;
 const GOOD_KEY = 'good-key-123';
 const SERVER_TEMPORARY_FOLDER = newTemporaryFolder('estudio-viewer-preview-tmp-');
 const FRAME_EVERY_SECONDS = 3;
+const AGY_OPENS_AT_MOST_BYTES = 20_000_000;
 
 const APPROVED = {
   veredito: 'aprovado', resumo: 'A viewer would stay.', motivos: [], comentarios: [], watched: true,
@@ -61,6 +62,22 @@ test('agy watches the preview file itself, in its work folder, and its verdict n
   assert.equal(fs.existsSync(task.folder), false, 'the work folder is deleted when agy answered');
   assert.deepEqual(fs.readdirSync(fixture.video).sort(), before);
   assert.equal(provider.requests.length, 0);
+});
+
+test('a preview above what agy can open reaches agy as a copy under that, and the preview itself is untouched', needsFfmpeg, async () => {
+  const agy = standInAgy({ opinion: APPROVED });
+  const fixture = previewMade({ draw: heavyMutedPreview });
+  const previewFile = inVideo(fixture.video, PREVIA_FILE);
+  const original = fs.readFileSync(previewFile);
+  assert.ok(original.length > AGY_OPENS_AT_MOST_BYTES, `the preview of the test is only ${original.length} bytes`);
+
+  const { answer } = await judgePreview(agy, { fixture, environment: withFfmpeg(agy) });
+
+  assert.deepEqual([answer.instrumento, answer.semAssistir, answer.veredito], ['agy', false, 'aprovado']);
+  const sent = Buffer.from(agy.tasks()[0].video, 'base64');
+  assert.ok(sent.length <= AGY_OPENS_AT_MOST_BYTES, `agy got ${sent.length} bytes, above the ${AGY_OPENS_AT_MOST_BYTES} it opens`);
+  assert.equal(sent.equals(original), false);
+  assert.equal(fs.readFileSync(previewFile).equals(original), true);
 });
 
 test('agy is asked for a verdict whose reasons carry a whole second and whose answer says whether it watched', needsFfmpeg, async () => {
