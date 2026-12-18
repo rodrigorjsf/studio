@@ -21,6 +21,7 @@ import path from 'node:path';
 import { videoWithKit } from './creditos.mjs';
 import { aprovarCusto, ceilingsOf } from './custo.mjs';
 import { aprovarRoteiro } from './dossie.mjs';
+import { curtoJudgement } from './espectador.mjs';
 import { estado, readAutomaticApprovals } from './estado.mjs';
 import { APROVACOES_AUTOMATICAS } from './layout.mjs';
 import { aprovarNarracao } from './narracao.mjs';
@@ -91,7 +92,7 @@ function escalada(folder, projetoNome, videoNome, aprovacoes) {
 
 function openPointOfShort(found) {
   const { record } = readVideoRecord(found);
-  return isShort(record) ? scriptJudgement(found.dir).pontoEmAberto : [];
+  return isShort(record) ? [...scriptJudgement(found.dir).pontoEmAberto, ...curtoJudgement(found.dir, record).pontoEmAberto] : [];
 }
 
 function approve(gate, folder, projetoNome, videoNome, input, aprovacoes) {

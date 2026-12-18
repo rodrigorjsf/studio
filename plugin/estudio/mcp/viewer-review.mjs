@@ -7,9 +7,10 @@ import {
 import { parseFrontmatter } from '../scripts/lib/frontmatter.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
 import {
-  NARRACAO_REGISTRO, PALAVRAS, PLANO, VIDEO_DOC,
+  CURTO_REFERENCIA, NARRACAO_REGISTRO, PALAVRAS, PLANO, ROTEIRO, VIDEO_DOC,
 } from '../scripts/lib/layout.mjs';
-import { measuresOf } from '../scripts/lib/medidas.mjs';
+import { SHORT_MAX_SECONDS } from '../scripts/lib/limites.mjs';
+import { measuresOf, roundMs } from '../scripts/lib/medidas.mjs';
 import {
   RENDER_OF_A_VERSION, currentOpinion, judgedRender, locateVersionRender, pointsOutsideProblem, pointsShapeProblem,
 } from '../scripts/lib/opiniao-do-espectador.mjs';
@@ -27,7 +28,7 @@ import { Refusal } from './refusal.mjs';
 import { agyCopyOf } from './review-copy.mjs';
 import { withoutKeys } from './services.mjs';
 
-export const VIEWER_STAGES = ['plano', 'previa', 'render'];
+export const VIEWER_STAGES = ['plano', 'previa', 'curto', 'render'];
 
 const FRAME_FOLDER = 'quadros';
 const FRAME_PATTERN = 'quadro-%02d.jpg';
@@ -46,6 +47,9 @@ const STAGES = {
   },
   previa: {
     place: 'segundo', findings: 'motivos', watchesVideo: true, advises: false, work: previewWork,
+  },
+  curto: {
+    place: 'segundo', findings: 'motivos', watchesVideo: false, advises: false,
   },
   render: {
     place: 'segundo',
@@ -107,6 +111,7 @@ const PLANO_REFUSALS = {
 };
 
 const STATUS_REFUSALS = {
+  finished: (status) => `The Short is ${status}: a finished Short is not asked for a verdict.`,
   'not-planejamento': (status) => `The Vídeo is in ${status}: only a Vídeo in Planejamento is asked for a verdict on its Plano.`,
   'not-building': (status) => `The Vídeo is in ${status}: only a Vídeo being built is asked for a verdict on its preview or an opinion on its render.`,
 };
@@ -117,7 +122,14 @@ const PREVIEW_REFUSALS = {
   'previa-not-ready': 'The preview is planned but its file is not joined yet: render it and join it with juntar-previa first.',
 };
 
+function requireAskableShort(record) {
+  if (!isShort(record)) throw new Refusal('not-curto', 'Only a Short is judged at the stage curto: this Vídeo is a long Vídeo, judged at its Plano, its preview and its render.');
+  const wrong = stageStatusRefusal('curto', statusOf(record));
+  if (wrong) throw new Refusal(wrong.reason, STATUS_REFUSALS[wrong.reason](wrong.status), { status: wrong.status });
+}
+
 function requireAskable(record, folder, etapa) {
+  if (etapa === 'curto') return requireAskableShort(record);
   if (!fs.existsSync(path.join(folder, NARRACAO_REGISTRO))) throw new Refusal('not-narrado', 'The Vídeo folder holds no locked Narração, so it is not a Narrado Vídeo and has no shot list or preview to judge.');
   if (isShort(record)) throw new Refusal('short-video', 'A Short is not judged by the Crítico do espectador at the Plano, at the preview or on its render.');
   const wrong = stageStatusRefusal(etapa, statusOf(record));
@@ -164,9 +176,49 @@ function previewWork(folder) {
   };
 }
 
+const isOwnScript = (reference) => typeof reference?.roteiro === 'string';
+
+const isStretch = (reference) => Number.isInteger(reference?.inicio?.indice) && Number.isInteger(reference?.fim?.indice) && Number.isFinite(reference?.deSeg);
+
+function stretchWords(longFolder, reference) {
+  const palavras = readJson(path.join(longFolder, PALAVRAS));
+  if (!Array.isArray(palavras)) throw new Refusal('no-transcricao', 'The long Vídeo has no transcription of its Narração, so the words of the stretch are unknown.');
+  return palavras.slice(reference.inicio.indice, reference.fim.indice + 1).map(({ w, s, e }) => ({
+    w, s: roundMs(Math.max(0, s - reference.deSeg)), e: roundMs(Math.max(0, e - reference.deSeg)),
+  }));
+}
+
+function shortScript(folder) {
+  const file = path.join(folder, ROTEIRO);
+  if (!fs.existsSync(file)) throw new Refusal('no-roteiro', 'The Short has no roteiro.md, so there is no script to judge.');
+  return fs.readFileSync(file, 'utf8').trim();
+}
+
+function shortInputs(folder, record) {
+  const reference = readJson(path.join(folder, ...CURTO_REFERENCIA.split('/')));
+  if (!isOwnScript(reference) && !isStretch(reference)) throw new Refusal('no-referencia', 'The Short has no narracao/curto.json that says what it tells, so there is nothing to judge.');
+  const longFolder = path.join(path.dirname(folder), path.basename(record.videoLongo));
+  const long = recordOf(longFolder);
+  const ownScript = isOwnScript(reference);
+  return {
+    limit: SHORT_MAX_SECONDS,
+    inputs: {
+      etapa: 'curto',
+      tema: long.tema ?? null,
+      foco: long.foco ?? null,
+      promessa: record.promessa ?? null,
+      entrega: record.entrega ?? null,
+      maximoSeg: SHORT_MAX_SECONDS,
+      roteiro: ownScript ? shortScript(folder) : null,
+      trecho: ownScript ? null : { gancho: reference.gancho ?? null, palavras: stretchWords(longFolder, reference) },
+    },
+  };
+}
+
 function inputsOf(folder, etapa, render) {
   const record = recordOf(folder);
   requireAskable(record, folder, etapa);
+  if (etapa === 'curto') return shortInputs(folder, record);
   const {
     shots, limit, lasts, videoFile,
   } = STAGES[etapa].work(folder, render);
