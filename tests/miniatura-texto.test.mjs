@@ -2,7 +2,9 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { cleanup, run } from './support/narrado.mjs';
+import {
+  cleanup, readKit, run, writeKit,
+} from './support/narrado.mjs';
 import { filesUnder } from './support/files-under.mjs';
 import {
   ART, ESCOLHA, PROJETO, VIDEO, chooseTopic, videoComEstilo,
@@ -47,7 +49,7 @@ test('a phrase that is not one line of text is refused as invalid-input', needsF
 test('a phrase equal to a title of the Aposta is refused, whatever its case, accents and punctuation, and no file is left', needsFfmpeg, () => {
   const fixture = videoComEstilo();
   const shortTitle = 'Quem avisou Pompeia';
-  chooseTopic(fixture.dir, { ...ESCOLHA, aposta: { ...ESCOLHA.aposta, titulos: [shortTitle, ESCOLHA.aposta.titulos[1]] } });
+  chooseTopic(fixture.dir, 'Planejamento', { ...ESCOLHA, aposta: { ...ESCOLHA.aposta, titulos: [shortTitle, ESCOLHA.aposta.titulos[1]] } });
 
   const out = assertRefusedAndNothingLeft(fixture, { ...REQUEST, frase: 'QUEM avisou, Pompéia!' }, 'phrase-equals-title');
   assert.equal(out.titulo, shortTitle);
@@ -82,10 +84,9 @@ test('a layout and a phrase on a Kit with no style are refused, since that Kit t
 
 test('a style that was broken by hand in the Kit is refused with its problems, and no file is left', needsFfmpeg, () => {
   const fixture = videoComEstilo();
-  const kitFile = path.join(fixture.dir, 'projetos', PROJETO, 'kit.json');
-  const kit = JSON.parse(fs.readFileSync(kitFile, 'utf8'));
+  const kit = readKit(fixture.dir, PROJETO);
   kit.canal.miniatura.moldura = 0;
-  fs.writeFileSync(kitFile, JSON.stringify(kit));
+  writeKit(fixture.dir, PROJETO, kit);
 
   const out = assertRefusedAndNothingLeft(fixture, REQUEST, 'invalid-style');
   assert.deepEqual(out.errors, ['canal.miniatura.moldura must be a whole number above 0']);
