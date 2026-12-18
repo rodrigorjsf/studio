@@ -29,7 +29,7 @@ import { wordsWithSpokenForms } from './numeros-por-extenso.mjs';
 import { speechLanguageOf, transcribe } from './referencia.mjs';
 import { scriptSentences } from './roteiro.mjs';
 import {
-  isLine, isObject, normalizedLine, nowOf, parseJsonObject, readJson,
+  isLine, isObject, nowOf, parseJsonObject, readJson, sameText,
 } from './valores.mjs';
 import { scriptJudgement } from './veredito.mjs';
 import {
@@ -327,7 +327,7 @@ function scriptProblem(long, request, refuse) {
 
 const promiseOfShort = ({ dir }) => readVideoRecord({ dir }).record?.promessa;
 
-const samePromise = (first, second) => isLine(first) && isLine(second) && normalizedLine(first) === normalizedLine(second);
+const samePromise = (first, second) => isLine(first) && isLine(second) && sameText(first, second);
 
 function creationProblem(folder, projetoNome, curtoNome, long, request) {
   const refuse = (reason, extra = {}) => ({

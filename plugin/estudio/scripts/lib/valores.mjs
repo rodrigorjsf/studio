@@ -69,6 +69,8 @@ export const normalizedWords = (text) => foldedText(text).match(/[\p{L}\p{N}]+/g
 
 export const normalizedLine = (text) => normalizedWords(text).join(' ');
 
+export const sameText = (first, second) => normalizedLine(first) === normalizedLine(second);
+
 export const characterCount = (text) => [...text].length;
 
 export function medianOf(numbers) {
