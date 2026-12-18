@@ -6,7 +6,7 @@ import { DOSSIE, ROTEIRO, ROTEIRO_VEREDITOS } from './layout.mjs';
 import { CRITICO_DE_ROTEIRO_MAX_REJEICOES, VERIFICADOR_MAX_REJEICOES } from './limites.mjs';
 import { registrarOpiniaoDoEspectador } from './opiniao-do-espectador.mjs';
 import {
-  addToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
+  addTurnToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
 } from './turnos.mjs';
 import { pluginVersion } from './versao-do-plugin.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
@@ -144,7 +144,7 @@ export function registrarVeredito(folder, projetoNome, videoNome, turnText) {
     registradoEm: nowOf().toISOString(),
     versaoDoPlugin: pluginVersion(),
   };
-  const { data, message } = addToInternalCounters(dir, input.custo);
+  const { data, message } = addTurnToInternalCounters(dir, input.custo);
   if (!data) return { recorded: false, reason: 'invalid-document', projeto, video, message };
   fs.writeFileSync(path.join(dir, ROTEIRO_VEREDITOS), `${JSON.stringify({ turnos: [...turnos, record] }, null, 2)}\n`);
   return {
