@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf } from '../scripts/lib/aposta.mjs';
 import {
-  CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, placeProblem, planoToJudge, reasonsProblem, shortReferenceOf, stageStatusRefusal,
+  CODIGOS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, outsideProblem, planoToJudge, reasonsProblem, shortReferenceOf, stageStatusRefusal,
 } from '../scripts/lib/espectador.mjs';
 import { parseFrontmatter } from '../scripts/lib/frontmatter.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
@@ -259,7 +259,7 @@ function agyTimeLimitMs(environment, { etapa, limit }) {
 function findingsProblem(output, { etapa, limit }) {
   const { advises, findings } = STAGES[etapa];
   if (advises) return pointsShapeProblem(output[findings]) ?? pointsOutsideProblem(output[findings], limit);
-  return reasonsProblem(output.veredito, output[findings], etapa) ?? placeProblem(output[findings], etapa, limit);
+  return reasonsProblem(output.veredito, output[findings], etapa) ?? outsideProblem(output[findings], etapa, limit);
 }
 
 function verdictOf(output, { etapa, limit }) {
