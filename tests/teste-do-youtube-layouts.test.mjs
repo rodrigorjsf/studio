@@ -7,6 +7,7 @@ import { cleanup } from './support/narrado.mjs';
 import {
   gravadoComVideo, historyOf, json, publishedVideo,
 } from './support/publicado.mjs';
+import { ALL_LAYOUTS } from './support/miniatura.mjs';
 import {
   NOW, THREE_LAYOUTS, addThumbnails, markAsShortOf, publishedWithThumbnails, registerTest, styledChannel, videoFolder,
 } from './support/teste-do-youtube.mjs';
@@ -55,7 +56,7 @@ test('every test counts for each layout that took part in it, a win only for the
 
 test('the layouts are listed in the order of the Kit\'s family, tested or not', () => {
   const dir = styledChannel();
-  assert.deepEqual(layoutsOf(dir).porLayout.map(({ layout }) => layout), ['colagem', 'objeto-gigante', 'antes-e-depois', 'documento', 'mapa']);
+  assert.deepEqual(layoutsOf(dir).porLayout.map(({ layout }) => layout), ALL_LAYOUTS);
   assert.ok(layoutsOf(dir).porLayout.every(({ testes }) => testes === 0));
 });
 

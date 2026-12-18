@@ -14,7 +14,7 @@ import {
 
 after(cleanup);
 
-const testsOf = (dir, video) => historyOf(dir).videos.find((entry) => entry.video === video).testes;
+const historyTestsOf = (dir, video) => historyOf(dir).videos.find((entry) => entry.video === video).testes;
 const recordFile = (dir, video) => path.join(videoFolder(dir, video), 'teste-do-youtube.json');
 
 function pompeiaWithThumbnails() {
@@ -35,7 +35,7 @@ test('the winning thumbnail is kept on the Vídeo with its layout and the layout
   assert.deepEqual(answer, {
     recorded: true, projeto: NARRADO, video: 'Pompeia', testes: kept,
   });
-  assert.deepEqual(testsOf(dir, 'Pompeia'), kept);
+  assert.deepEqual(historyTestsOf(dir, 'Pompeia'), kept);
   assert.deepEqual(run('estado', dir).out.errors, []);
 });
 
@@ -43,7 +43,7 @@ test('a test YouTube named no winner for is kept as such, with the layouts that 
   const dir = pompeiaWithThumbnails();
   const { testes } = registerTest(dir, 'Pompeia', { teste: 'miniatura', semVencedor: true });
   assert.deepEqual(testes.miniatura, { resultado: 'sem-vencedor', layouts: THREE_LAYOUTS, registradoEm: NOW });
-  assert.deepEqual(testsOf(dir, 'Pompeia').miniatura, testes.miniatura);
+  assert.deepEqual(historyTestsOf(dir, 'Pompeia').miniatura, testes.miniatura);
 });
 
 test('the winning title is kept as the Vídeo holds it, found from her words whatever the accents and the case', () => {
@@ -76,7 +76,7 @@ test('she may say she ran no test, and the Vídeo keeps that so nobody asks her 
   const dir = pompeiaWithThumbnails();
   const { testes } = registerTest(dir, 'Pompeia', { teste: 'miniatura', semTeste: true });
   assert.deepEqual(testes.miniatura, { resultado: 'sem-teste', registradoEm: NOW });
-  assert.notEqual(testsOf(dir, 'Pompeia'), null);
+  assert.notEqual(historyTestsOf(dir, 'Pompeia'), null);
 });
 
 test('recording a test again replaces the one before', () => {
@@ -84,7 +84,7 @@ test('recording a test again replaces the one before', () => {
   registerTest(dir, 'Pompeia', { teste: 'miniatura', vencedor: 1 });
   const { testes } = registerTest(dir, 'Pompeia', { teste: 'miniatura', semVencedor: true });
   assert.equal(testes.miniatura.resultado, 'sem-vencedor');
-  assert.equal(testsOf(dir, 'Pompeia').miniatura.resultado, 'sem-vencedor');
+  assert.equal(historyTestsOf(dir, 'Pompeia').miniatura.resultado, 'sem-vencedor');
 });
 
 test('a Vídeo with no style in its Kit is tested among its thumbnail files, with no layout to credit', () => {
@@ -99,7 +99,7 @@ test('a Vídeo with no style in its Kit is tested among its thumbnail files, wit
 
 test('a Vídeo nobody recorded a test for has none, and its history reads as before', () => {
   const dir = pompeiaWithThumbnails();
-  assert.equal(testsOf(dir, 'Pompeia'), null);
+  assert.equal(historyTestsOf(dir, 'Pompeia'), null);
   assert.equal(fs.existsSync(recordFile(dir, 'Pompeia')), false);
 });
 
@@ -118,7 +118,7 @@ for (const [name, input, reason] of REFUSED_WINNERS) {
     assert.equal(answer.recorded, false, json(answer));
     assert.equal(answer.reason, reason);
     assert.equal(fs.existsSync(recordFile(dir, 'Pompeia')), false);
-    assert.equal(testsOf(dir, 'Pompeia'), null);
+    assert.equal(historyTestsOf(dir, 'Pompeia'), null);
   });
 }
 
