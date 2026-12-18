@@ -5,7 +5,7 @@ Her Perfil's `autonomia` (in `estado`) decides who closes each stop of a Vídeo.
 | Autonomia | Who decides |
 |---|---|
 | `baixa`, `média` | She decides every stop. `média` only skips the briefing questions the Kit already answers and merges the Plano and Quadros into one Gate when the Kit defines the style. |
-| `alta` | **Result first.** You decide every stop below and she sees the result: the version of the edit (with its Shorts, when they exist) and the list of what you decided. The topic and its Aposta are the one exception: they wait for her unless her Perfil says the studio chooses them ([The Aposta under `alta`](#the-aposta-under-alta)). |
+| `alta` | **Result first.** You decide every stop below and she sees the result: the version of the edit (with its Shorts, when they exist) and the list of what you decided. The topic and its Aposta are the one exception: they wait for her unless her Perfil says the studio chooses them ([The Aposta under `alta`](#the-aposta-under-alta)). The end of a stage is no stop: go on with the next skill (the [plano skill](../../plano/SKILL.md), then the [edicao skill](../../edicao/SKILL.md)) in the same answer, and end it only at the Aposta that waits for her, at a stop a refusal handed back to her, or at her review. |
 
 ## What you decide under `alta`
 
