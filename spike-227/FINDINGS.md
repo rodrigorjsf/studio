@@ -46,3 +46,17 @@ Inferred, not yet tested:
   - Folders: the spike project's transcripts in the real config (Desktop and CLI sessions), `paste-cache`, `sessions`, `jobs`, `session-env`, the Desktop's `%APPDATA%\Claude\logs`, the Estúdio/Projeto stand-in folder with the repo clone (1036 files), the plugin data, and both store folders.
   - The store folders hold no plaintext: the files are DPAPI-sealed.
 - Where Claude Code keeps sensitive plugin options on Windows (undocumented until now): `%USERPROFILE%\.claude\.credentials.json`, under `pluginSecrets["estudio@studio"]`. The client secret sits there as plaintext, checked by prefix only without printing it, the same as the 0600 file on WSL. It is not DPAPI.
+
+## Google's pages as she sees them (app in Testing, pt-BR, 2026-12-19)
+
+The account e-mail and the app name are replaced by `<e-mail>` and `<app>`. No account picker appeared, because the browser already had one signed-in account.
+
+1. Unverified-app warning. Header "Fazer Login com o Google". Title "O Google não verificou este app". Body "Você recebeu acesso a um app que está em testes no momento. Continue apenas se conhecer o desenvolvedor que convidou você." ("o desenvolvedor" is a link). Buttons: "Continuar" (plain text, left) and "Voltar à segurança" (highlighted, right). Footer: language "Português (Brasil)", "Ajuda", "Privacidade", "Termos". The highlighted, default button is the one that cancels, so she must click the plain "Continuar".
+2. Consent. Title "O app <app> quer acessar sua Conta do Google", with the account `<e-mail>` and its avatar. The right side reads "Selecione o que o app <app> pode acessar", then a "Selecionar tudo" checkbox and two checkboxes, all ticked:
+   - "Visualize sua conta do YouTube." with the link "Ver detalhes de acesso";
+   - "Visualize os relatórios do Google Analytics para seu conteúdo no YouTube." with the link "Ver detalhes de acesso".
+   Then "Confirme se o app <app> é confiável", with a blue notice link "Saiba por que você não está vendo links para a Política de Privacidade ou os Termos de Serviço de <app>". Then "Leia a Política de Privacidade e os Termos de Serviço de <app> para entender como o app <app> vai processar e proteger seus dados.", "Para fazer mudanças a qualquer momento, acesse sua Conta do Google." and "Veja como o Google ajuda você a compartilhar dados de maneira segura.". Buttons: "Cancelar" and "Continuar".
+   - The consent page itself points out that the app has no privacy policy, which is the same gap that blocks Production.
+   - The YouTube Analytics scope is worded as "relatórios do Google Analytics", which she may not connect with YouTube Studio's numbers.
+3. Loopback page, served by the Estúdio: "Pronto: o Estúdio recebeu a autorização. Pode fechar esta aba e voltar ao Claude."
+- Session E, the capture run on WSL: the authorization succeeded and was revoked at once (HTTP 200).
