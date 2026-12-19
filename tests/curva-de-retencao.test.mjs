@@ -13,7 +13,7 @@ import {
 } from './support/publicado.mjs';
 import { pluginText } from './support/shipped.mjs';
 import {
-  PARTS, PROJETO, READ_AT, SLOPE, VIDEO, curveInput, curveWith, flatCurve, historyEntry, publishedNarrado, registrarRetencao, relativeCurve, without,
+  PARTS, PROJETO, READ_AT, SLOPE, VIDEO, constantCurve, curveInput, curveWith, historyEntry, publishedNarrado, registrarRetencao, without,
 } from './support/retencao.mjs';
 
 after(cleanup);
@@ -80,8 +80,8 @@ test('the opening is the first seconds of a long Vídeo and the first tenth of a
   const long = publishedNarrado({ duracao: 600 });
   const short = publishedNarrado({ duracao: 50, seconds: 5, short: true });
 
-  const ofLong = registrarRetencao(long.dir, curveInput(flatCurve())).curvaDeRetencao.abertura;
-  const ofShort = registrarRetencao(short.dir, curveInput(flatCurve(), { duracaoPublicadaSeg: 50 })).curvaDeRetencao.abertura;
+  const ofLong = registrarRetencao(long.dir, curveInput(constantCurve(0.5))).curvaDeRetencao.abertura;
+  const ofShort = registrarRetencao(short.dir, curveInput(constantCurve(0.5), { duracaoPublicadaSeg: 50 })).curvaDeRetencao.abertura;
 
   assert.equal(ofLong.ateSegundo, RETENCAO_ABERTURA_SEGUNDOS);
   assert.equal(ofShort.ateSegundo, 50 * RETENCAO_ABERTURA_FRACAO);
@@ -90,7 +90,7 @@ test('the opening is the first seconds of a long Vídeo and the first tenth of a
 test('a flat curve gives no drops and no loss in the opening', () => {
   const fixture = publishedNarrado();
 
-  const { curvaDeRetencao } = registrarRetencao(fixture.dir, curveInput(flatCurve()));
+  const { curvaDeRetencao } = registrarRetencao(fixture.dir, curveInput(constantCurve(0.5)));
 
   assert.deepEqual(curvaDeRetencao.quedas, []);
   assert.equal(curvaDeRetencao.abertura.queda, 0);
@@ -195,7 +195,7 @@ test('a Vídeo with no Plano has its drops in seconds and no scene', () => {
 
 test('the comparison with videos of a similar length is kept with the curve as YouTube gave it', () => {
   const fixture = publishedNarrado();
-  const relativa = relativeCurve(0.7);
+  const relativa = constantCurve(0.7);
   relativa[44] = 0.2;
 
   const answer = registrarRetencao(fixture.dir, curveInput(curveWith(LONG_CLIFFS), { relativa: without(relativa, [10]) }));
@@ -334,7 +334,7 @@ test('a Vídeo of a Gravado Projeto is refused: the curve is read for Narrado V�
   const dir = gravadoComVideo('Dica rápida', 'Entregue');
   assert.equal(run('publicar', dir, 'Minha Empresa', 'Dica rápida', json({ url: URL_DO_VIDEO })).out.published, true);
 
-  const answer = run('registrar-retencao', dir, 'Minha Empresa', 'Dica rápida', json(curveInput(flatCurve()))).out;
+  const answer = run('registrar-retencao', dir, 'Minha Empresa', 'Dica rápida', json(curveInput(constantCurve(0.5)))).out;
 
   assert.equal(answer.recorded, false);
   assert.equal(answer.reason, 'not-narrado');
@@ -343,24 +343,24 @@ test('a Vídeo of a Gravado Projeto is refused: the curve is read for Narrado V�
 test('an unknown Vídeo and an unknown Projeto are refused', () => {
   const dir = canalAprovado(PROJETO);
 
-  assert.equal(run('registrar-retencao', dir, PROJETO, 'Vesúvio', json(curveInput(flatCurve()))).out.reason, 'unknown-video');
-  assert.equal(run('registrar-retencao', dir, 'Outro canal', VIDEO, json(curveInput(flatCurve()))).out.reason, 'unknown-projeto');
+  assert.equal(run('registrar-retencao', dir, PROJETO, 'Vesúvio', json(curveInput(constantCurve(0.5)))).out.reason, 'unknown-video');
+  assert.equal(run('registrar-retencao', dir, 'Outro canal', VIDEO, json(curveInput(constantCurve(0.5)))).out.reason, 'unknown-projeto');
 });
 
 const INVALID_INPUTS = [
   ['text that is not JSON', 'não é json'],
   ['a list instead of an object', json([1, 2])],
-  ['a field it does not know', json({ ...curveInput(flatCurve()), cena: 1 })],
-  ['a curve of 99 parts', json(curveInput(flatCurve().slice(1)))],
-  ['a part that is not a number', json(curveInput(flatCurve().map((value, index) => (index === 3 ? 'meio' : value))))],
-  ['a negative part', json(curveInput(flatCurve().map((value, index) => (index === 3 ? -0.1 : value))))],
-  ['a comparison above 1', json(curveInput(flatCurve(), { relativa: flatCurve(1.2) }))],
-  ['a comparison of 99 parts', json(curveInput(flatCurve(), { relativa: relativeCurve().slice(1) }))],
-  ['no published length', json({ audiencia: flatCurve(), relativa: relativeCurve() })],
-  ['a published length of 0', json(curveInput(flatCurve(), { duracaoPublicadaSeg: 0 }))],
-  ['a date that is not a date', json(curveInput(flatCurve(), { em: 'ontem' }))],
+  ['a field it does not know', json({ ...curveInput(constantCurve(0.5)), cena: 1 })],
+  ['a curve of 99 parts', json(curveInput(constantCurve(0.5).slice(1)))],
+  ['a part that is not a number', json(curveInput(constantCurve(0.5).map((value, index) => (index === 3 ? 'meio' : value))))],
+  ['a negative part', json(curveInput(constantCurve(0.5).map((value, index) => (index === 3 ? -0.1 : value))))],
+  ['a comparison above 1', json(curveInput(constantCurve(0.5), { relativa: constantCurve(1.2) }))],
+  ['a comparison of 99 parts', json(curveInput(constantCurve(0.5), { relativa: constantCurve(0.6).slice(1) }))],
+  ['no published length', json({ audiencia: constantCurve(0.5), relativa: constantCurve(0.6) })],
+  ['a published length of 0', json(curveInput(constantCurve(0.5), { duracaoPublicadaSeg: 0 }))],
+  ['a date that is not a date', json(curveInput(constantCurve(0.5), { em: 'ontem' }))],
   ['too few views that is not true', json({ poucasVisualizacoes: false })],
-  ['too few views with a curve', json({ poucasVisualizacoes: true, audiencia: flatCurve() })],
+  ['too few views with a curve', json({ poucasVisualizacoes: true, audiencia: constantCurve(0.5) })],
   ['nothing', json({})],
 ];
 

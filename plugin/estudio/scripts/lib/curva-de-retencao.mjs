@@ -9,11 +9,10 @@ import {
 } from './retencao.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import {
-  isIsoDate, isObject, isPositiveNumber, nowOf, readJson,
+  DAY_MS, isIsoDate, isObject, isPositiveNumber, nowOf, readJson,
 } from './valores.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const SCHEMA_VERSION = 1;
 export const READ_CURVE = 'lida';
 export const FEW_VIEWS = 'poucas-visualizacoes';
@@ -98,7 +97,7 @@ function messageOf({ faltam, source }) {
   return told.join(' ');
 }
 
-function readCurve(dir, input, readAt) {
+function readCurveRecord(dir, input, readAt) {
   const publishedSeconds = input.duracaoPublicadaSeg;
   const source = sceneSourceOf(dir, publishedSeconds);
   const quedas = dropsOf(input.audiencia, input.relativa, publishedSeconds)
@@ -126,7 +125,7 @@ function readCurve(dir, input, readAt) {
   return { stored, message: messageOf({ faltam, source: { ...source, publishedSeconds } }) };
 }
 
-function fewViews(readAt) {
+function fewViewsRecord(readAt) {
   const stored = {
     schemaVersion: SCHEMA_VERSION,
     situacao: FEW_VIEWS,
@@ -149,7 +148,7 @@ export function registrarRetencao(folder, projetoNome, videoNome, inputText) {
   if (blocked) return { ...blocked, projeto, video };
 
   const readAt = input.em ?? nowOf().toISOString();
-  const { stored, message } = input.poucasVisualizacoes === true ? fewViews(readAt) : readCurve(dir, input, readAt);
+  const { stored, message } = input.poucasVisualizacoes === true ? fewViewsRecord(readAt) : readCurveRecord(dir, input, readAt);
   fs.writeFileSync(videoPath(dir, CURVA_DE_RETENCAO), `${JSON.stringify(stored, null, 2)}\n`);
   return {
     recorded: true, projeto, video, curvaDeRetencao: summaryOf(stored), message,

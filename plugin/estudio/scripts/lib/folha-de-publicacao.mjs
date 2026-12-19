@@ -17,7 +17,7 @@ import { layoutPlanOf } from './miniaturas-do-video.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { beatsOf } from './roteiro.mjs';
 import {
-  characterCount, isFile, isLine, isObject, isText, normalizedLine, readJson,
+  characterCount, clockOf, isFile, isLine, isObject, isText, normalizedLine, readJson,
 } from './valores.mjs';
 import { findVideo, isShort, readVideoRecord } from './video.mjs';
 
@@ -99,13 +99,6 @@ function creditGaps({ dir, video, entradas }, cenas) {
   };
 }
 
-const clock = (seconds) => {
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const rest = String(seconds % 60).padStart(2, '0');
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
-};
-
 function chaptersOf(dir, duration) {
   const words = readJson(videoPath(dir, PALAVRAS));
   const script = fs.readFileSync(videoPath(dir, ROTEIRO), 'utf8');
@@ -122,7 +115,7 @@ function chaptersOf(dir, duration) {
   if (kept.length < CHAPTER_MIN_COUNT) {
     return { aviso: `chapters: YouTube shows chapters only from ${CHAPTER_MIN_COUNT} of at least ${CHAPTER_MIN_SECONDS} seconds each, and the script's beats give ${kept.length}` };
   }
-  return { capitulos: kept.map(({ titulo, segundos }) => ({ tempo: clock(segundos), titulo })) };
+  return { capitulos: kept.map(({ titulo, segundos }) => ({ tempo: clockOf(segundos), titulo })) };
 }
 
 function thumbnailsOf(dir) {

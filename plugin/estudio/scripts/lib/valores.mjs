@@ -24,6 +24,15 @@ export const isPercentage = (v) => typeof v === 'number' && Number.isFinite(v) &
 
 export const byName = (a, b) => a.localeCompare(b, 'pt-BR');
 
+export const DAY_MS = 24 * 60 * 60 * 1000;
+
+export const clockOf = (seconds) => {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = String(seconds % 60).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
+};
+
 export const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true;
 
 export const isLine = (v) => typeof v === 'string' && v.trim() !== '' && !/[\r\n]/.test(v);

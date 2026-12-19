@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   PROJETO, VIDEO, planoNarrado, videoPlanejando, writePlano,
 } from './construcao.mjs';
+import { round } from '../../plugin/estudio/scripts/lib/plano-narrado.mjs';
 import { run } from './narrado.mjs';
 import { URL_DO_VIDEO, json } from './publicado.mjs';
 
@@ -14,17 +15,13 @@ export const PARTS = 100;
 export const START_AUDIENCE = 0.95;
 export const SLOPE = 0.002;
 
-const roundTo = (value, places = 6) => Math.round(value * 10 ** places) / 10 ** places;
-
 export const curveWith = (cliffs = {}, { start = START_AUDIENCE, slope = SLOPE } = {}) => Array.from({ length: PARTS }, (_, index) => {
   const part = index + 1;
   const lost = Object.entries(cliffs).filter(([at]) => Number(at) <= part).reduce((sum, [, size]) => sum + size, 0);
-  return roundTo(start - slope * index - lost);
+  return round(start - slope * index - lost, 6);
 });
 
-export const flatCurve = (level = 0.5) => Array.from({ length: PARTS }, () => level);
-
-export const relativeCurve = (level = 0.6) => Array.from({ length: PARTS }, () => level);
+export const constantCurve = (level) => Array.from({ length: PARTS }, () => level);
 
 export const without = (list, parts) => list.map((value, index) => (parts.includes(index + 1) ? null : value));
 
@@ -51,7 +48,7 @@ export function publishedNarrado({ duracao = 600, seconds = 30, short = false } 
 }
 
 export const curveInput = (audiencia, extra = {}) => ({
-  audiencia, relativa: relativeCurve(), duracaoPublicadaSeg: 600, em: READ_AT, ...extra,
+  audiencia, relativa: constantCurve(0.6), duracaoPublicadaSeg: 600, em: READ_AT, ...extra,
 });
 
 export const registrarRetencao = (dir, input, video = VIDEO) => run('registrar-retencao', dir, PROJETO, video, json(input)).out;

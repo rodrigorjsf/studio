@@ -5,11 +5,10 @@ import {
   dropAccessToken, keepChannelId, keepQuotaEndedOn, knownChannelId, quotaEndedOn,
 } from './google-session.mjs';
 import { CURVE_PARTS, MARKS } from '../scripts/lib/registro.mjs';
-import { isIsoDate, nowOf } from '../scripts/lib/valores.mjs';
+import { DAY_MS, isIsoDate, nowOf } from '../scripts/lib/valores.mjs';
 
 const DATA_URL = 'https://www.googleapis.com';
 const ANALYTICS_URL = 'https://youtubeanalytics.googleapis.com';
-const DAY_MS = 24 * 60 * 60 * 1000;
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const DAILY_QUOTA_REASONS = new Set(['quotaExceeded', 'dailyLimitExceeded']);
 const MINUTE_QUOTA_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded']);
@@ -135,12 +134,14 @@ function guardQuota(environment) {
   if (quotaEndedOn() === pacificDay(nowOf(environment))) throw quotaEndedRefusal();
 }
 
-function checkedVideo(args) {
+function checkedVideoId(args) {
   const videoId = videoIdOf(args.video);
   if (!videoId) throw new Refusal('not-youtube', 'This Vídeo has no YouTube address the studio can read. Only a Vídeo published on YouTube can be read: she pastes the numbers of any other.');
   if (!isIsoDate(args.publicadoEm)) throw new Refusal('invalid', 'publicadoEm must be the date the Vídeo was published, such as 2026-12-01.');
   return videoId;
 }
+
+const publicationStartOf = (args) => Date.parse(dayOf(Date.parse(args.publicadoEm)));
 
 async function readyToRead(environment) {
   const status = await authorizationStatus(environment);
@@ -168,11 +169,11 @@ async function readingOf(environment, now, videoId, read) {
 }
 
 export async function readNumbers(args, environment) {
-  const videoId = checkedVideo(args);
+  const videoId = checkedVideoId(args);
   await readyToRead(environment);
 
   const now = nowOf(environment);
-  const startMillis = Date.parse(dayOf(Date.parse(args.publicadoEm)));
+  const startMillis = publicationStartOf(args);
   const complete = MARKS.filter((mark) => now.getTime() >= startMillis + mark.days * DAY_MS);
   if (complete.length === 0) {
     throw new Refusal('too-early', 'The first 7 days of this Vídeo are not over yet, so there is nothing to read. Try again after they pass.');
@@ -199,8 +200,6 @@ export async function readNumbers(args, environment) {
   });
 }
 
-const isReadValue = (value) => typeof value === 'number' && Number.isFinite(value);
-
 function curveOf(answer) {
   const names = (answer.columnHeaders ?? []).map((column) => column.name);
   const audience = Array.from({ length: CURVE_PARTS }, () => null);
@@ -209,8 +208,8 @@ function curveOf(answer) {
     const at = (name) => row[names.indexOf(name)];
     const part = Math.round(at('elapsedVideoTimeRatio') * CURVE_PARTS);
     if (!(part >= 1 && part <= CURVE_PARTS)) continue;
-    audience[part - 1] = isReadValue(at('audienceWatchRatio')) ? at('audienceWatchRatio') : null;
-    relative[part - 1] = isReadValue(at('relativeRetentionPerformance')) ? at('relativeRetentionPerformance') : null;
+    audience[part - 1] = Number.isFinite(at('audienceWatchRatio')) ? at('audienceWatchRatio') : null;
+    relative[part - 1] = Number.isFinite(at('relativeRetentionPerformance')) ? at('relativeRetentionPerformance') : null;
   }
   return { audiencia: audience, relativa: relative };
 }
@@ -230,11 +229,11 @@ async function curveSince(environment, accessToken, videoId, startMillis, now) {
 }
 
 export async function readRetention(args, environment) {
-  const videoId = checkedVideo(args);
+  const videoId = checkedVideoId(args);
   await readyToRead(environment);
 
   const now = nowOf(environment);
-  const startMillis = Date.parse(dayOf(Date.parse(args.publicadoEm)));
+  const startMillis = publicationStartOf(args);
   return readingOf(environment, now, videoId, async (accessToken, video) => {
     if (video.durationSeconds === null) throw new Refusal('unexpected', 'YouTube did not say how long the published Vídeo is, so its curve cannot be placed on its seconds. Try again in a few minutes.');
     const curve = await curveSince(environment, accessToken, videoId, startMillis, now);

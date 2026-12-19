@@ -5,10 +5,9 @@ import { forgetReadNumbers, performanceOriginsOf, readNumberKeysOf } from './des
 import { estado } from './estado.mjs';
 import { MARKER } from './layout.mjs';
 import { LEITURA_CONFERIR_APOS_DIAS } from './limites.mjs';
-import { isIsoDate, isObject, nowOf, parseJson } from './valores.mjs';
+import { DAY_MS, isIsoDate, isObject, nowOf, parseJson } from './valores.mjs';
 import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const OFFERED_FIELD = 'conexaoYoutubeOferecidaEm';
 const SCOPE_FIELDS = ['projeto', 'video'];
 const NOT_ESTUDIO = { reason: 'not-estudio' };
@@ -77,10 +76,9 @@ export function conferirLeituras(folder) {
       projeto, video, maisAntigaEm: oldest === null ? null : new Date(oldest).toISOString(), campos: read,
     });
   }
-  const byOldest = (a, b) => (a.maisAntigaEm ?? '').localeCompare(b.maisAntigaEm ?? '') || a.video.localeCompare(b.video, 'pt-BR');
-  const bySince = (a, b) => (a.desde ?? '').localeCompare(b.desde ?? '') || a.video.localeCompare(b.video, 'pt-BR');
+  const byDateThenVideo = (key) => (a, b) => (a[key] ?? '').localeCompare(b[key] ?? '') || a.video.localeCompare(b.video, 'pt-BR');
   return {
-    read: true, dias: LEITURA_CONFERIR_APOS_DIAS, aConferir: due.sort(byOldest), curvas: curvas.sort(bySince),
+    read: true, dias: LEITURA_CONFERIR_APOS_DIAS, aConferir: due.sort(byDateThenVideo('maisAntigaEm')), curvas: curvas.sort(byDateThenVideo('desde')),
   };
 }
 

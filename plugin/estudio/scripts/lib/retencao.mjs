@@ -4,11 +4,10 @@ import {
 import { isNumber } from './gatilho.mjs';
 import { round } from './plano-narrado.mjs';
 import { CURVE_PARTS } from './registro.mjs';
+import { clockOf } from './valores.mjs';
 
 const FALL_PLACES = 6;
 const REPORTED_PLACES = 3;
-const SECONDS_IN_MINUTE = 60;
-const SECONDS_IN_HOUR = 3600;
 
 const isNullable = (isValid) => (value) => value === null || isValid(value);
 const isAudience = (value) => isNumber(value) && value >= 0;
@@ -21,14 +20,6 @@ export const isRelativeList = isListOfParts(isRelative);
 export const missingPartsOf = (audience) => audience.flatMap((value, index) => (value === null ? [index + 1] : []));
 
 export const partSecond = (part, length) => ((part - 1) * length) / CURVE_PARTS;
-
-export function markOf(seconds) {
-  const whole = Math.round(seconds);
-  const hours = Math.floor(whole / SECONDS_IN_HOUR);
-  const minutes = Math.floor((whole % SECONDS_IN_HOUR) / SECONDS_IN_MINUTE);
-  const rest = String(whole % SECONDS_IN_MINUTE).padStart(2, '0');
-  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
-}
 
 export const openingWindowOf = (length) => Math.min(RETENCAO_ABERTURA_SEGUNDOS, RETENCAO_ABERTURA_FRACAO * length);
 
@@ -86,7 +77,7 @@ export function dropsOf(audience, relative, length) {
       return {
         parte: part,
         segundo: second,
-        marca: markOf(second),
+        marca: clockOf(second),
         ateSegundo: Math.round(partSecond(lastPart + 1, length)),
         queda: round(fall, REPORTED_PLACES),
         relativa: relative[part - 1],
