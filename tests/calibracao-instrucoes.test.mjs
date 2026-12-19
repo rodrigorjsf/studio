@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pluginText, shipped } from './support/shipped.mjs';
+import { pluginText, shipped, wikiLogHasEntry } from './support/shipped.mjs';
 
 const persona = () => pluginText('agents', 'analista-do-canal.md');
 const edicao = () => pluginText('skills', 'edicao', 'SKILL.md');
@@ -34,7 +34,5 @@ test('the README, the glossary, the developer guide, ADR 0012 and the wiki say t
   const adr = shipped('docs', 'adr', '0012-every-render-is-watched-and-heard-before-ready.md');
   assert.ok(adr.includes('ticket #243'), 'ADR 0012 holds no amendment for ticket #243');
   assert.ok(shipped('wiki', 'concepts', 'plugin-architecture.md').includes('ticket #243, spec #225'));
-  const updates = shipped('wiki', 'log.md').split('\n').filter((line) => line.startsWith('## ['));
-  const calibrationEntry = /^## \[\d{4}-\d{2}-\d{2}\] update \| .*Crítico do espectador's notes are compared with where viewers really left/;
-  assert.ok(updates.some((line) => calibrationEntry.test(line)), 'the log holds no update that names the calibration of the Crítico do espectador');
+  assert.ok(wikiLogHasEntry(/^## \[\d{4}-\d{2}-\d{2}\] update \| .*Crítico do espectador's notes are compared with where viewers really left/), 'the log holds no update that names the calibration of the Crítico do espectador');
 });

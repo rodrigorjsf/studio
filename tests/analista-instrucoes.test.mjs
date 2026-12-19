@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cli } from './support/narrado.mjs';
-import { pluginText, shipped } from './support/shipped.mjs';
+import { pluginText, shipped, wikiLogHasEntry } from './support/shipped.mjs';
 
 const persona = () => pluginText('agents', 'analista-do-canal.md');
 const frontmatterOf = (text) => Object.fromEntries(text.match(/^---\n([\s\S]*?)\n---/)[1].split('\n').map((line) => line.split(/:\s(.*)/s).slice(0, 2)));
@@ -89,9 +89,7 @@ test('the developer guide, the personas page, the architecture page and the log 
   assert.match(personas, /\*\*Analista do canal\*\* \(Autor/);
   const architecture = shipped('wiki', 'concepts', 'plugin-architecture.md');
   for (const token of ['numeros-para-analise', 'conferir-analise', 'registrar-tentativa']) assert.ok(architecture.includes(token), `the architecture page never says ${token}`);
-  const updates = shipped('wiki', 'log.md').split('\n').filter((line) => line.startsWith('## ['));
-  const analistaEntry = /^## \[\d{4}-\d{2}-\d{2}\] update \| .*Analista do canal/;
-  assert.ok(updates.some((line) => analistaEntry.test(line)), 'the log holds no update that names the Analista do canal');
+  assert.ok(wikiLogHasEntry(/^## \[\d{4}-\d{2}-\d{2}\] update \| .*Analista do canal/), 'the log holds no update that names the Analista do canal');
 });
 
 test('ADR 0017 is amended: the Analista proposes the why, every figure is checked, and the one test is kept with her answer', () => {
