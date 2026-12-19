@@ -7,8 +7,8 @@ import { cli } from './support/narrado.mjs';
 import { pluginText, shipped } from './support/shipped.mjs';
 
 const commandsOfTheCli = JSON.parse(spawnSync(process.execPath, [cli], { encoding: 'utf8' }).stdout).error;
-const reference = pluginText('skills', 'estudio', 'references', 'youtube-connection.md');
 const estudio = pluginText('skills', 'estudio', 'SKILL.md');
+const reference = between(estudio, '## Connecting her YouTube channel', '## Menu: what to offer');
 const edicao = pluginText('skills', 'edicao', 'SKILL.md');
 const rascunho = pluginText('skills', 'estudio', 'references', 'rascunho-issue.md');
 const performance = between(edicao, '## 8. Publicado: the link and the performance', '## Rules');
@@ -30,7 +30,7 @@ test('the CLI lists the commands that forget, check and offer', () => {
   assert.ok(commandsOfTheCli.includes('oferecer-conexao-youtube "<folder>"'));
 });
 
-test('every YouTube tool a skill or the reference names exists on the services server', async () => {
+test('every YouTube tool a skill or the connection section names exists on the services server', async () => {
   const onTheServer = await toolsOfTheServer();
   const named = [...youtubeToolsNamedIn(reference), ...youtubeToolsNamedIn(estudio), ...youtubeToolsNamedIn(edicao)];
 
@@ -40,7 +40,7 @@ test('every YouTube tool a skill or the reference names exists on the services s
 });
 
 test('the privacy notice carries what the YouTube developer policies ask of it', () => {
-  const notice = between(reference, '## 2. The privacy notice she says yes to first', '## 3. Step by step in Google');
+  const notice = between(reference, '### The privacy notice she says yes to first', '### Step by step in Google');
 
   mentions(notice, [
     'YouTube API Services', 'https://www.youtube.com/t/terms', 'http://www.google.com/policies/privacy',
@@ -53,15 +53,15 @@ test('the guide for her names the two permissions, the warning screen and the 7 
   mentions(reference, [
     'https://www.googleapis.com/auth/youtube.readonly', 'https://www.googleapis.com/auth/yt-analytics.readonly',
     'O Google não verificou este app', 'Voltar à segurança', 'Testando', '7 days', 'Personal mode', 'App para computador', 'YouTube Data API v3', 'YouTube Analytics API',
-  ], 'the reference');
+  ], 'the connection section');
   assert.ok(reference.indexOf('Prefer Personal mode') < reference.indexOf('Fallback, External'));
-  assert.ok(reference.indexOf('O Google não verificou este app') < reference.indexOf('## 4. Signing in'));
+  assert.ok(reference.indexOf('O Google não verificou este app') < reference.indexOf('### Signing in'));
 });
 
-test('the reference answers every reading refusal of the server', () => {
+test('the connection section answers every reading refusal of the server', () => {
   const refusals = ['authorization-expired', 'authorization-revoked', 'quota-ended', 'limited', 'other-channel', 'video-not-found', 'no-data', 'too-early', 'not-connected', 'not-youtube', 'unreachable', 'unexpected', 'api-not-enabled', 'forbidden', 'client-rejected', 'missing-client', 'notice-outdated'];
 
-  mentions(reference, refusals.map((reason) => `\`${reason}\``), 'the reference');
+  mentions(reference, refusals.map((reason) => `\`${reason}\``), 'the connection section');
 });
 
 test('the estudio skill reads when connected, offers once, tells when the authorization ended and never makes it a Gate', () => {
@@ -76,13 +76,13 @@ test('the performance step records read numbers with their origin, asks before r
   ], 'step 8 of the edicao skill');
 });
 
-test('a read number never goes into a Rascunho de issue, and the reference says where else it never goes', () => {
+test('a read number never goes into a Rascunho de issue, and the connection section says where else it never goes', () => {
   mentions(rascunho, ['numbers read from her YouTube channel'], 'the rascunho-issue reference');
-  mentions(reference, ['Rascunho de issue', 'Pacote de provas', 'Texto do post'], 'the reference');
+  mentions(reference, ['Rascunho de issue', 'Pacote de provas', 'Texto do post'], 'the connection section');
 });
 
-test('the connection is optional: the reference says pasting never stops working', () => {
-  mentions(reference, ['Pasting never stops working'], 'the reference');
+test('the connection is optional: the connection section says pasting never stops working', () => {
+  mentions(reference, ['Pasting never stops working'], 'the connection section');
   mentions(estudio, ['pasting works with or without it'], 'the estudio skill');
 });
 
