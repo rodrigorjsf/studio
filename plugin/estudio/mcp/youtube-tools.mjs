@@ -1,0 +1,76 @@
+import {
+  authorizationStatus, disconnect, startAuthorization, waitAuthorization,
+} from './google-authorization.mjs';
+import { readNumbers } from './youtube-read.mjs';
+
+const structured = (value) => ({
+  content: [{ type: 'text', text: JSON.stringify(value) }],
+  structuredContent: value,
+});
+
+const NEVER_PUBLISHES = 'The connection can only read: the studio asks Google for two read-only permissions, so it can never publish, edit or delete anything on her channel.';
+const NO_TOKEN = 'The answer never contains a token, a code or the client secret.';
+
+export const youtubeTools = [
+  {
+    name: 'youtube_status',
+    description: `Says whether her YouTube channel is connected, without calling Google: connected, clientConfigured (her Google client ID and secret are set in the plugin configuration), endedBy (expired or revoked when Google ended the authorization, null otherwise), expiresOn (the day Google ends it, when Google said so, so she can be warned before) and noticeCurrent (false when the studio now reads something her privacy notice did not cover: show it again, with her yes, before she connects again). ${NO_TOKEN}`,
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    async run(_args, environment) {
+      return structured(await authorizationStatus(environment));
+    },
+  },
+  {
+    name: 'youtube_connect_start',
+    description: `Starts the sign-in of her YouTube channel on Google's own page, with the permissions youtube.readonly and yt-analytics.readonly. ${NEVER_PUBLISHES} Give her the address in the answer to open in her browser: it is the only part of the sign-in that passes through the conversation, and Google returns the rest to this server over a loopback address, so the code and the tokens never reach the model, a command, the Estúdio or a Projeto. Call it only after she accepted the privacy notice (avisoAceito true). Then call youtube_connect_wait. ${NO_TOKEN}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        avisoAceito: { type: 'boolean', description: 'True only when she read the privacy notice and said yes. Any other value is refused.' },
+      },
+      required: ['avisoAceito'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await startAuthorization(args, environment));
+    },
+  },
+  {
+    name: 'youtube_connect_wait',
+    description: `Waits for her to finish on Google's page after youtube_connect_start, then keeps the authorization on this computer, outside the Estúdio, every Projeto and the plugin's data folder. Answers connected true and expiresOn (the day Google ends the authorization, when it said so). When she has not finished, the refusal still-waiting says to call it again; when she did not allow the access or left a permission unticked, the refusal says so and nothing is kept. ${NO_TOKEN}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        seconds: { type: 'integer', minimum: 5, maximum: 900, description: 'How long to wait for the browser, in seconds. Defaults to 300.' },
+      },
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await waitAuthorization(args, environment));
+    },
+  },
+  {
+    name: 'youtube_read_numbers',
+    description: `Reads one published Vídeo's numbers from YouTube, read only: the views in its first 7 days and in its first 28 days, and the average percentage viewed (of the longest of those two periods that is over, named in retencaoDoMarco). A period that is not over yet comes back null and is listed in aindaNaoPronto. Give the address or the id of the Vídeo and the date it was published. The studio first checks that the Vídeo is on the channel she connected. The answer writes nothing: record the numbers with registrar-desempenho, with fonte "lida" and em the lidoEm of the answer. Refusals, each with its own words: not-connected, authorization-expired and authorization-revoked (both carry esquecerLeituras true: run esquecer-leituras and tell her), quota-ended (Google's free daily limit is used up and the studio stops reading until it resets), limited, other-channel, video-not-found, no-data, too-early, not-youtube, api-not-enabled, forbidden, notice-outdated, missing-client, client-rejected and unreachable. When it refuses, the reminder to paste the numbers stands. ${NEVER_PUBLISHES} ${NO_TOKEN}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        video: { type: 'string', description: 'The web address of the published Vídeo, or its 11-character YouTube id.' },
+        publicadoEm: { type: 'string', description: 'The date the Vídeo was published (ISO), as the Vídeo\'s record holds it.' },
+      },
+      required: ['video', 'publicadoEm'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await readNumbers(args, environment));
+    },
+  },
+  {
+    name: 'youtube_disconnect',
+    description: `Disconnects her YouTube channel: revokes the authorization at Google at once and deletes it from this computer, so nothing here can read the channel again. When Google cannot be reached the authorization is still deleted here, and the answer says so (revokedAtGoogle false) and where she removes the access herself. The answer carries esquecerLeituras true: run esquecer-leituras to delete every number that was read under the connection (the numbers she pasted stay), and tell her that deleting here deletes nothing on YouTube. Her Google client ID and secret stay in the plugin configuration: they are hers to remove. ${NO_TOKEN}`,
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    async run(_args, environment) {
+      return structured(await disconnect(environment));
+    },
+  },
+];

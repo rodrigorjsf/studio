@@ -15,6 +15,7 @@ import { concludeArchiveSearch } from './archive-conclusion.mjs';
 import { SEARCH_FAILURES, pollArchiveSearch, startArchiveSearch } from './archive-search.mjs';
 import { AGY_FAILURES, REVIEW_MODEL, reviewVideo } from './video-review.mjs';
 import { judgeAsViewer } from './viewer-review.mjs';
+import { youtubeTools } from './youtube-tools.mjs';
 
 export const structured = (value) => ({
   content: [{ type: 'text', text: JSON.stringify(value) }],
@@ -251,4 +252,5 @@ export const tools = [
       return structured(await concludeArchiveSearch(args, environment));
     },
   },
+  ...youtubeTools,
 ];

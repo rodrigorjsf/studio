@@ -1,0 +1,173 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { callTool, openSession, startProvider } from './mcp-session.mjs';
+
+export const CLIENT_ID = 'client-id-0123456789.apps.example';
+export const CLIENT_SECRET = 'GOCSPX-never-leak-THIS-0123456789';
+export const OWN_CHANNEL = 'UCownchannel0000000000';
+export const OTHER_CHANNEL = 'UCotherchannel00000000';
+export const OWN_VIDEO = 'ownVideo001';
+export const OTHER_VIDEO = 'otherVideo2';
+export const EMPTY_VIDEO = 'emptyVideo3';
+export const OWN_VIDEO_URL = `https://www.youtube.com/watch?v=${OWN_VIDEO}`;
+export const PUBLISHED_ON = '2026-12-01';
+export const AFTER_28_DAYS = '2026-12-29T12:00:00.000Z';
+export const AFTER_10_DAYS = '2026-12-11T12:00:00.000Z';
+
+export const READ_SCOPES = [
+  'https://www.googleapis.com/auth/youtube.readonly',
+  'https://www.googleapis.com/auth/yt-analytics.readonly',
+];
+
+const sha256Base64Url = (text) => crypto.createHash('sha256').update(text).digest('base64url');
+const json = (response, status, body) => {
+  response.writeHead(status, { 'content-type': 'application/json' });
+  response.end(JSON.stringify(body));
+};
+
+const revokedGrant = { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' };
+const echoing = (body, request) => (request.headers.authorization ? { error: { ...body.error, message: `${body.error.message} Got ${request.headers.authorization}` } } : body);
+const unauthenticated = { error: { code: 401, message: 'Request had invalid authentication credentials.', status: 'UNAUTHENTICATED', errors: [{ reason: 'authError' }] } };
+const quotaEnded = { error: { code: 403, message: 'The request cannot be completed because you have exceeded your quota.', errors: [{ reason: 'quotaExceeded', domain: 'youtube.quota' }] } };
+
+const DEFAULT_ANALYTICS = {
+  7: [[1240, 38.5]],
+  28: [[5800, 41.5]],
+};
+
+export async function startFakeGoogle(options = {}) {
+  const state = {
+    codes: new Map(),
+    refreshTokens: new Map(),
+    accessTokens: new Set(),
+    revoked: new Set(),
+    counter: 0,
+    refreshFails: false,
+    quotaEnded: false,
+    refreshExpiresIn: 604799,
+    grantedScopes: READ_SCOPES,
+    echoCredentials: false,
+    videos: new Map([[OWN_VIDEO, OWN_CHANNEL], [OTHER_VIDEO, OTHER_CHANNEL], [EMPTY_VIDEO, OWN_CHANNEL]]),
+    analytics: new Map([[OWN_VIDEO, DEFAULT_ANALYTICS], [OTHER_VIDEO, DEFAULT_ANALYTICS], [EMPTY_VIDEO, {}]]),
+    ...options,
+  };
+  const issued = [];
+  const issue = (kind) => {
+    state.counter += 1;
+    const value = kind === 'refresh' ? `1//fake-refresh-token-${state.counter}-SECRET` : `ya29.fake-access-token-${state.counter}-SECRET`;
+    issued.push(value);
+    return value;
+  };
+
+  const tokenEndpoint = (form, response) => {
+    if (form.get('client_id') !== CLIENT_ID || form.get('client_secret') !== CLIENT_SECRET) return json(response, 401, { error: 'invalid_client' });
+    if (form.get('grant_type') === 'authorization_code') {
+      const grant = state.codes.get(form.get('code'));
+      const verified = grant && sha256Base64Url(form.get('code_verifier') ?? '') === grant.challenge && form.get('redirect_uri') === grant.redirectUri;
+      if (!verified) return json(response, 400, { error: 'invalid_grant', error_description: 'Bad Request' });
+      state.codes.delete(form.get('code'));
+      const refreshToken = issue('refresh');
+      const accessToken = issue('access');
+      state.refreshTokens.set(refreshToken, true);
+      state.accessTokens.add(accessToken);
+      return json(response, 200, {
+        access_token: accessToken, expires_in: 3599, refresh_token: refreshToken, scope: state.grantedScopes.join(' '), token_type: 'Bearer', refresh_token_expires_in: state.refreshExpiresIn,
+      });
+    }
+    const refreshToken = form.get('refresh_token');
+    if (state.refreshFails || state.revoked.has(refreshToken) || !state.refreshTokens.has(refreshToken)) return json(response, 400, revokedGrant);
+    const accessToken = issue('access');
+    state.accessTokens.add(accessToken);
+    return json(response, 200, { access_token: accessToken, expires_in: 3599, scope: READ_SCOPES.join(' '), token_type: 'Bearer' });
+  };
+
+  const reportsOf = (url) => {
+    const [, video] = /^video==(.+)$/.exec(url.searchParams.get('filters') ?? '') ?? [];
+    const days = (Date.parse(url.searchParams.get('endDate')) - Date.parse(url.searchParams.get('startDate'))) / 86400000 + 1;
+    return state.analytics.get(video)?.[days];
+  };
+
+  const respond = (request, response, received) => {
+    const url = new URL(request.url, 'http://fake');
+    const form = new URLSearchParams(received.body);
+    if (request.method === 'POST' && url.pathname === '/oauth/token') return tokenEndpoint(form, response);
+    if (request.method === 'POST' && url.pathname === '/oauth/revoke') {
+      state.revoked.add(form.get('token'));
+      state.refreshTokens.delete(form.get('token'));
+      return json(response, 200, {});
+    }
+    const bearer = /^Bearer (.+)$/.exec(request.headers.authorization ?? '')?.[1];
+    const echo = (body) => (state.echoCredentials ? echoing(body, request) : body);
+    if (!state.accessTokens.has(bearer) || [...state.revoked].some((token) => token === bearer)) return json(response, 401, echo(unauthenticated));
+    if (state.quotaEnded) return json(response, 403, echo(quotaEnded));
+    if (url.pathname.endsWith('/youtube/v3/channels')) return json(response, 200, { items: [{ id: OWN_CHANNEL }] });
+    if (url.pathname.endsWith('/youtube/v3/videos')) {
+      const channelId = state.videos.get(url.searchParams.get('id'));
+      return json(response, 200, { items: channelId ? [{ id: url.searchParams.get('id'), snippet: { channelId } }] : [] });
+    }
+    if (url.pathname.endsWith('/v2/reports')) {
+      const rows = reportsOf(url);
+      return json(response, 200, { columnHeaders: [{ name: 'views' }, { name: 'averageViewPercentage' }], ...(rows && { rows }) });
+    }
+    return json(response, 404, { error: { code: 404, message: 'not found' } });
+  };
+
+  const provider = await startProvider(respond);
+  return {
+    state,
+    requests: provider.requests,
+    close: provider.close,
+    secrets: () => [...issued],
+    environment: () => ({
+      GOOGLE_CLIENT_ID: CLIENT_ID,
+      GOOGLE_CLIENT_SECRET: CLIENT_SECRET,
+      ESTUDIO_GOOGLE_OAUTH_BASE_URL: `${provider.url}/oauth`,
+      ESTUDIO_YOUTUBE_BASE_URL: `${provider.url}/data`,
+      ESTUDIO_YOUTUBE_ANALYTICS_BASE_URL: `${provider.url}/analytics`,
+    }),
+    grantCode(code, { challenge, redirectUri }) {
+      state.codes.set(code, { challenge, redirectUri });
+    },
+  };
+}
+
+const temporaryFolders = [];
+
+export function freshHome() {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-google-home-'));
+  temporaryFolders.push(home);
+  return home;
+}
+
+export const removeTemporaryFolders = () => temporaryFolders.forEach((folder) => fs.rmSync(folder, { recursive: true, force: true }));
+
+export const answerOf = (result) => result.structuredContent ?? JSON.parse(result.content[0].text);
+
+export async function openGoogleSession(fake, { home = freshHome(), environment = {}, launch = [] } = {}) {
+  const authFolder = path.join(home, 'authorization');
+  const session = await openSession({
+    ...fake.environment(), ESTUDIO_GOOGLE_AUTH_DIR: authFolder, HOME: home, ...environment,
+  }, ...launch);
+  return { ...session, home, authFolder };
+}
+
+export async function signIn(fake, server, { code = 'fake-authorization-code-SECRET' } = {}) {
+  const started = answerOf(await callTool(server, 'youtube_connect_start', { avisoAceito: true }));
+  const consent = new URL(started.url);
+  fake.grantCode(code, { challenge: consent.searchParams.get('code_challenge'), redirectUri: consent.searchParams.get('redirect_uri') });
+  const returned = new URL(consent.searchParams.get('redirect_uri'));
+  returned.searchParams.set('code', code);
+  returned.searchParams.set('state', consent.searchParams.get('state'));
+  await fetch(returned);
+  return { started, consent, connected: answerOf(await callTool(server, 'youtube_connect_wait', { seconds: 20 })) };
+}
+
+export const readArgs = (extra = {}) => ({ video: OWN_VIDEO_URL, publicadoEm: PUBLISHED_ON, ...extra });
+
+export const readNumbers = async (server, extra = {}) => answerOf(await callTool(server, 'youtube_read_numbers', readArgs(extra)));
+
+export const filesUnder = (folder) => fs.readdirSync(folder, { recursive: true, withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .map((entry) => path.join(entry.parentPath, entry.name));
