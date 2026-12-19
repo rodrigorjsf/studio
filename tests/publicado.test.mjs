@@ -441,6 +441,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         desempenhoOrigem: pastedBeforeOrigins,
         hipotese: null,
         testes: null,
+        curvaDeRetencao: null,
         tracos: NO_TRACOS,
         variedade: null,
         comparacao: {
@@ -476,6 +477,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         desempenhoOrigem: NO_PERFORMANCE_ORIGIN,
         hipotese: null,
         testes: null,
+        curvaDeRetencao: null,
         tracos: NO_TRACOS,
         variedade: null,
         comparacao: NOT_MEASURED,
@@ -504,6 +506,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         desempenhoOrigem: NO_PERFORMANCE_ORIGIN,
         hipotese: null,
         testes: null,
+        curvaDeRetencao: null,
         tracos: NO_TRACOS,
         variedade: null,
         comparacao: NOT_MEASURED,
@@ -553,6 +556,7 @@ test('historico reads what publicar and registrar-desempenho recorded, for a Gra
     desempenhoOrigem: pastedAt('ctr'),
     hipotese: null,
     testes: null,
+    curvaDeRetencao: null,
     comparacao: NOT_MEASURED,
     path: 'projetos/Minha Empresa/videos/Dica rápida',
   }]);

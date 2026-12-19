@@ -25,7 +25,7 @@ test('a valid reading answers the 100 parts of the curve, the comparison with si
   assert.equal(retentionRequests(fake).length, 1);
 });
 
-test('the curve is asked for with one read of the retention report of that one Vídeo, from its day of publication', async () => {
+test('the curve is asked for with one read of the retention report of that one Vídeo, from its day of publication in Pacific time to today', async () => {
   const { fake, server } = await connectedTo();
 
   await readRetention(server);
@@ -37,7 +37,7 @@ test('the curve is asked for with one read of the retention report of that one V
   assert.equal(query.get('dimensions'), 'elapsedVideoTimeRatio');
   assert.equal(query.get('metrics'), 'audienceWatchRatio,relativeRetentionPerformance');
   assert.equal(query.get('filters'), `video==${OWN_VIDEO}`);
-  assert.equal(query.get('startDate'), '2026-12-01');
+  assert.equal(query.get('startDate'), '2026-11-30');
   assert.equal(query.get('endDate'), '2026-12-29');
 });
 
@@ -82,14 +82,14 @@ test('a Vídeo published a day ago is read: the curve needs no 7 days', async ()
   assert.equal(reading.ok, true);
 });
 
-test('a Vídeo published on the day it is read asks for that one day', async () => {
+test('a Vídeo published after the moment of the reading never asks for an end before its start', async () => {
   const { fake, server } = await connectedTo({}, { ESTUDIO_NOW: AFTER_10_DAYS });
 
-  await readRetention(server, { publicadoEm: '2026-12-11' });
+  await readRetention(server, { publicadoEm: '2026-12-20' });
 
   const query = new URL(retentionRequests(fake)[0].url, 'http://fake').searchParams;
-  assert.equal(query.get('startDate'), '2026-12-11');
-  assert.equal(query.get('endDate'), '2026-12-11');
+  assert.equal(query.get('startDate'), '2026-12-19');
+  assert.equal(query.get('endDate'), '2026-12-19');
 });
 
 test('the length of the file comes whole from the hours, minutes and seconds YouTube holds', async () => {

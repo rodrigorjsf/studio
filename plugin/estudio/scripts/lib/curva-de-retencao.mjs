@@ -50,9 +50,11 @@ export function forgetRetention(dir) {
   return true;
 }
 
-export function retentionDue(dir, now) {
+export const NO_CURVE = 'sem-curva';
+
+export function retentionDue(dir, now, { numbersRead }) {
   const stored = storedCurveOf(dir);
-  if (!stored) return null;
+  if (!stored) return numbersRead ? { motivo: NO_CURVE, desde: null } : null;
   if (stored.situacao === FEW_VIEWS) {
     return now.getTime() >= Date.parse(stored.tentarDeNovoApos) ? { motivo: FEW_VIEWS, desde: stored.tentadaEm } : null;
   }

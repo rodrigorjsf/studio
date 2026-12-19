@@ -65,10 +65,10 @@ export function conferirLeituras(folder) {
     const found = findVideo(folder, projeto, video);
     const { record, refusal } = readVideoRecord(found);
     if (refusal) continue;
-    const curveDue = retentionDue(found.dir, nowOf());
-    if (curveDue) curvas.push({ projeto, video, ...curveDue });
     const origins = performanceOriginsOf(record);
     const read = readNumberKeysOf(record);
+    const curveDue = found.tipo === 'narrado' && record.url != null ? retentionDue(found.dir, nowOf(), { numbersRead: read.length > 0 }) : null;
+    if (curveDue) curvas.push({ projeto, video, ...curveDue });
     if (read.length === 0) continue;
     const dates = read.map((key) => origins[key].em).filter((date) => isIsoDate(date)).map((date) => Date.parse(date));
     const oldest = dates.length < read.length ? null : Math.min(...dates);
@@ -78,7 +78,7 @@ export function conferirLeituras(folder) {
     });
   }
   const byOldest = (a, b) => (a.maisAntigaEm ?? '').localeCompare(b.maisAntigaEm ?? '') || a.video.localeCompare(b.video, 'pt-BR');
-  const bySince = (a, b) => a.desde.localeCompare(b.desde) || a.video.localeCompare(b.video, 'pt-BR');
+  const bySince = (a, b) => (a.desde ?? '').localeCompare(b.desde ?? '') || a.video.localeCompare(b.video, 'pt-BR');
   return {
     read: true, dias: LEITURA_CONFERIR_APOS_DIAS, aConferir: due.sort(byOldest), curvas: curvas.sort(bySince),
   };

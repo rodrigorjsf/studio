@@ -216,10 +216,11 @@ function curveOf(answer) {
 }
 
 async function curveSince(environment, accessToken, videoId, startMillis, now) {
-  const endDay = [dayOf(startMillis), pacificDay(now)].sort().at(-1);
+  const startDay = pacificDay(new Date(startMillis));
+  const endDay = [startDay, pacificDay(now)].sort().at(-1);
   const answer = await getJson(urlOf(baseOf(environment, 'ESTUDIO_YOUTUBE_ANALYTICS_BASE_URL', ANALYTICS_URL), '/v2/reports', {
     ids: 'channel==MINE',
-    startDate: dayOf(startMillis),
+    startDate: startDay,
     endDate: endDay,
     dimensions: 'elapsedVideoTimeRatio',
     metrics: 'audienceWatchRatio,relativeRetentionPerformance',

@@ -270,6 +270,32 @@ test('a curve read 30 days ago is listed to be read again, and one read less tha
   assert.deepEqual(check('2026-11-30T12:00:00.000Z'), []);
 });
 
+const READ_NUMBERS = { visualizacoes7dias: 1240, fonte: 'lida', em: READ_AT };
+const curvesToRead = (dir, now = '2026-12-30T12:00:00.000Z') => runWithEnv({ ESTUDIO_NOW: now }, 'conferir-leituras', dir).out.curvas;
+
+test('a Vídeo whose numbers were read from YouTube and that has no curve is listed to have its curve read, and recording it takes it off', () => {
+  const fixture = publishedNarrado();
+  assert.equal(run('registrar-desempenho', fixture.dir, PROJETO, VIDEO, json(READ_NUMBERS)).out.recorded, true);
+
+  assert.deepEqual(curvesToRead(fixture.dir), [{
+    projeto: PROJETO, video: VIDEO, motivo: 'sem-curva', desde: null,
+  }]);
+  registrarRetencao(fixture.dir, curveInput(curveWith(LONG_CLIFFS), { em: '2026-12-29T12:00:00.000Z' }));
+  assert.deepEqual(curvesToRead(fixture.dir), []);
+});
+
+test('a Vídeo with only pasted numbers, a Vídeo with no numbers and a Vídeo of a Gravado Projeto are not listed for a curve', () => {
+  const pasted = publishedNarrado();
+  assert.equal(run('registrar-desempenho', pasted.dir, PROJETO, VIDEO, json({ visualizacoes7dias: 900 })).out.recorded, true);
+  const recorded = gravadoComVideo('Dica rápida', 'Entregue');
+  assert.equal(run('publicar', recorded, 'Minha Empresa', 'Dica rápida', json({ url: URL_DO_VIDEO })).out.published, true);
+  assert.equal(run('registrar-desempenho', recorded, 'Minha Empresa', 'Dica rápida', json(READ_NUMBERS)).out.recorded, true);
+
+  assert.deepEqual(curvesToRead(pasted.dir), []);
+  assert.deepEqual(curvesToRead(publishedNarrado().dir), []);
+  assert.deepEqual(curvesToRead(recorded), []);
+});
+
 test('esquecer-leituras deletes the curve with the numbers that were read and says so', () => {
   const fixture = publishedNarrado();
   registrarRetencao(fixture.dir, curveInput(curveWith(LONG_CLIFFS)));
