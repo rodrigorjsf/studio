@@ -1,0 +1,20 @@
+# Spike #227 findings (raw, throwaway branch)
+
+No channel number, e-mail, project name or client ID is recorded here.
+
+## WSL (2026-12-18, isolated config, `.wslconfig` networkingMode=nat, app in Testing)
+
+- Session A (authorize): `spike_google_authorize_start` opened the Windows browser through `/mnt/c/Windows/System32/rundll32.exe`. The loopback return to `http://127.0.0.1:<port>` reached the server inside WSL2 under NAT, so no `.wslconfig` change was needed.
+  - Google granted both scopes and returned a refresh token. The access token lifetime is 3599 s.
+  - In Testing, the token response carries `refresh_token_expires_in: 604799` (7 days). The server can read this field to warn her before the authorization ends.
+  - The store is `~/.config/estudio/google-authorization.json`, mode 600, in a folder of mode 700.
+- Session B (new process = restart): `spike_google_read` mode `refresh` read `channels?mine=true` statistics (youtube.readonly) and the 28-day views report (yt-analytics.readonly) with no new sign-in.
+- Session C (endpoint revoke, `POST https://oauth2.googleapis.com/revoke`): HTTP 200.
+  - The access token was still in memory and Google refused it at once: HTTP 401, `status: "UNAUTHENTICATED"`, `reasons: ["authError"]`, `message: "Request had invalid authentication credentials. Expected OAuth 2 access token, login cookie or other valid authentication credential. ..."`.
+  - Refresh failed: HTTP 400, `error: "invalid_grant"`, `error_description: "Token has been expired or revoked."`.
+- Session D (re-authorize, then the maintainer removed the app at myaccount.google.com/connections): the new token read numbers from memory before the removal. After the removal, the in-memory access token got the same 401 `UNAUTHENTICATED` / `authError`, and refresh got the same 400 `invalid_grant` / "Token has been expired or revoked.". A Google-side removal and an endpoint revoke cannot be told apart, and do not need to be: either way she authorizes again.
+- Audit (`spike_audit`, counts only). It checked 2 authorization codes, 4 access tokens, 2 refresh tokens and the client secret against every folder the spike touched. Refresh tokens start with `1//` and access tokens with `ya29.`.
+  - isolated Claude config (5013 files: transcripts, debug logs, settings): client secret once, in `.credentials.json` only. This is the sensitive userConfig store, by design. No token anywhere.
+  - the worktree that stood in for the Estúdio and the Projeto (740 files): none. No real Estúdio was used.
+  - the agent's scratchpad with the raw stream-json of every session, the main session's transcripts, and the session's task outputs (16807 files): none.
+  - store folder `~/.config/estudio`: the stored refresh token, plus the spike-only `spike-audit-history.json`, deleted at cleanup.
