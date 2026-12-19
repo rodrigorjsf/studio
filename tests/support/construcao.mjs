@@ -22,11 +22,11 @@ export const wordsOf = (count, secondsPerWord = WORD_SECONDS) => Array.from({ le
 }));
 
 export function prepararVideo(dir, {
-  duracao = 60, palavras = wordsOf(Math.floor(duracao / WORD_SECONDS)), kit = {}, sampleRate = 8000, samples = null, status = 'Planejamento',
+  duracao = 60, palavras = wordsOf(Math.floor(duracao / WORD_SECONDS)), kit = {}, sampleRate = 8000, samples = null, status = 'Planejamento', nome = VIDEO,
 } = {}) {
   assert.equal(run('editar-kit', dir, PROJETO, JSON.stringify({ canal: { template: { planosPorMinuto: 9, loudnessLufs: -16 } }, ...kit })).out.edited, true);
-  assert.equal(run('novo-video', dir, PROJETO, VIDEO).out.created, true);
-  const video = pastaDoVideo(dir);
+  assert.equal(run('novo-video', dir, PROJETO, nome).out.created, true);
+  const video = path.join(projetoDir(dir, PROJETO), 'videos', nome);
   fs.mkdirSync(path.join(video, 'narracao'), { recursive: true });
   fs.mkdirSync(path.join(video, 'transcricao'), { recursive: true });
   const audio = wavBytes(samples ?? toneSamples(duracao, 440, sampleRate), sampleRate);
@@ -44,8 +44,10 @@ export function prepararVideo(dir, {
     voz: { provedor: 'gemini', voz: 'Charon', estilo: '' },
   }, null, 2)}\n`);
   fs.writeFileSync(path.join(video, 'transcricao', 'palavras.json'), `${JSON.stringify(palavras)}\n`);
-  assert.equal(run('registrar-video', dir, PROJETO, VIDEO, JSON.stringify({ nivel: 1, status })).out.recorded, true);
-  return { dir, video, duracao, palavras };
+  assert.equal(run('registrar-video', dir, PROJETO, nome, JSON.stringify({ nivel: 1, status })).out.recorded, true);
+  return {
+    dir, video, duracao, palavras, nome,
+  };
 }
 
 export const videoPlanejando = (options = {}) => prepararVideo(canalAprovado(PROJETO), options);

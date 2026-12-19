@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { reachOf } from './alcance-por-dia.mjs';
 import { apostaOf, readEarlierPromises } from './aposta.mjs';
+import { calibrationOf } from './calibracao-do-espectador.mjs';
 import { comparisonsOf, measurementOf } from './comparacao.mjs';
 import { retentionOf } from './curva-de-retencao.mjs';
 import { nfc, subfolders } from './estado.mjs';
@@ -162,12 +163,14 @@ export function historico(folder, projetoNome) {
   const { projeto, videosDir, refusal } = findProjetoVideos(folder, projetoNome);
   if (refusal) return { read: false, ...refusal };
   const entries = [];
+  const folders = new Map();
   for (const name of subfolders(videosDir)) {
     if (!fs.existsSync(path.join(videosDir, name, VIDEO_DOC))) continue;
     const video = nfc(name);
     const { record, refusal: unreadable } = readVideoRecord({ dir: path.join(videosDir, name), projeto: projeto.id, video });
     if (unreadable) return { read: false, ...unreadable };
     const evidence = evidenceOf(record);
+    folders.set(video, path.join(videosDir, name));
     entries.push({
       video,
       iniciadoEm: record.iniciadoEm,
@@ -209,6 +212,6 @@ export function historico(folder, projetoNome) {
     tipo: projeto.tipo,
     videos,
     medicao: measurementOf(ordered),
-    ...(projeto.tipo === 'narrado' && { layouts: layoutResultsOf(ordered) }),
+    ...(projeto.tipo === 'narrado' && { layouts: layoutResultsOf(ordered), calibracao: calibrationOf(ordered, ({ video }) => folders.get(video)) }),
   };
 }

@@ -31,23 +31,25 @@ export const point = (codigo = 'trecho-parado', segundo = 23, texto = 'a imagem 
 
 export const renderOf = (versao, name = RENDER_NAME) => `revisao/${versao}/${name}`;
 
-export function videoBeingBuilt({ duracao = LENGTH_SECONDS, cenas = SHOTS } = {}) {
-  const prepared = prepararVideo(canalAprovado(PROJETO), { duracao, status: 'Construção' });
+export function videoBeingBuilt({
+  duracao = LENGTH_SECONDS, cenas = SHOTS, dir = canalAprovado(PROJETO), nome,
+} = {}) {
+  const prepared = prepararVideo(dir, { duracao, status: 'Construção', nome });
   writePlano(prepared.video, planoNarrado({ duracao, palavras: prepared.palavras, cenas }));
   return prepared;
 }
 
 export function buildVersion(prepared, { bytes = null, name = RENDER_NAME } = {}) {
-  const { dir, video } = prepared;
-  const made = run('nova-versao', dir, PROJETO, VIDEO).out;
+  const { dir, video, nome = VIDEO } = prepared;
+  const made = run('nova-versao', dir, PROJETO, nome).out;
   assert.equal(made.ready, true, JSON.stringify(made));
   for (const still of STILLS) fs.writeFileSync(path.join(made.pasta, still), 'still');
   fs.writeFileSync(path.join(made.pasta, name), bytes ?? `render of ${made.versao}`);
   const render = renderOf(made.versao, name);
-  assert.equal(run('prova', dir, PROJETO, VIDEO, render, '', '', '', '').out.veredito, 'inconclusivo');
+  assert.equal(run('prova', dir, PROJETO, nome, render, '', '', '', '').out.veredito, 'inconclusivo');
   const approved = { veredito: 'aprovado', motivos: [] };
   const vereditos = { 'qc-tecnico': approved, 'guardiao-da-marca': approved, 'revisor-de-plataforma': approved };
-  const turn = run('qc-interno', dir, PROJETO, VIDEO, JSON.stringify({ vereditos, custo: { tokens: 0, segundos: 0 } })).out;
+  const turn = run('qc-interno', dir, PROJETO, nome, JSON.stringify({ vereditos, custo: { tokens: 0, segundos: 0 } })).out;
   assert.equal(turn.recorded, true, JSON.stringify(turn));
   return {
     ...prepared, video, versao: made.versao, pasta: made.pasta, render,
@@ -58,11 +60,11 @@ export const opinionTurn = (render, pontos = [], extra = {}) => JSON.stringify({
   critico: ESPECTADOR, etapa: 'render', render, pontos, custo: CUSTO_DO_ESPECTADOR, ...extra,
 });
 
-export const recordOpinion = (dir, render, pontos = [], extra = {}) => run('registrar-veredito', dir, PROJETO, VIDEO, opinionTurn(render, pontos, extra)).out;
+export const recordOpinion = (dir, render, pontos = [], extra = {}, nome = VIDEO) => run('registrar-veredito', dir, PROJETO, nome, opinionTurn(render, pontos, extra)).out;
 
-export const openReview = (dir) => run('abrir-revisao', dir, PROJETO, VIDEO).out;
+export const openReview = (dir, nome = VIDEO) => run('abrir-revisao', dir, PROJETO, nome).out;
 
-export const decide = (dir, decisao) => run('decidir-revisao', dir, PROJETO, VIDEO, JSON.stringify(decisao)).out;
+export const decide = (dir, decisao, nome = VIDEO) => run('decidir-revisao', dir, PROJETO, nome, JSON.stringify(decisao)).out;
 
 export const opinionFileOf = (prepared, versao) => inVideo(prepared.video, `revisao/${versao}/${OPINION_FILE}`);
 

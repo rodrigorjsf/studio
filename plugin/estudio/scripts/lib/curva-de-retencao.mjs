@@ -16,6 +16,7 @@ import { findPublishedNarrado } from './video.mjs';
 const SCHEMA_VERSION = 1;
 export const READ_CURVE = 'lida';
 export const FEW_VIEWS = 'poucas-visualizacoes';
+export const DIFFERENT_LENGTH = 'comprimento-diferente';
 const SITUATIONS = [READ_CURVE, FEW_VIEWS];
 const CURVE_FIELDS = ['audiencia', 'relativa', 'duracaoPublicadaSeg'];
 const INPUT_FIELDS = [...CURVE_FIELDS, 'poucasVisualizacoes', 'em'];
@@ -78,7 +79,7 @@ function sceneSourceOf(dir, publishedSeconds) {
   const reference = narradoShotReference(dir);
   if (reference.reason) return { entregaSeg: null, reason: reference.reason };
   const sameLength = Math.abs(reference.duracao - publishedSeconds) <= RETENCAO_DIFERENCA_DO_ARQUIVO_SEGUNDOS;
-  if (!sameLength) return { entregaSeg: reference.duracao, reason: 'comprimento-diferente' };
+  if (!sameLength) return { entregaSeg: reference.duracao, reason: DIFFERENT_LENGTH };
   const scenes = scenesOf(readJson(path.join(dir, PLANO)));
   if (scenes.length === 0) return { entregaSeg: reference.duracao, reason: 'no-plano' };
   return { entregaSeg: reference.duracao, scenes, palavras: reference.palavras };
@@ -87,7 +88,7 @@ function sceneSourceOf(dir, publishedSeconds) {
 function messageOf({ faltam, source }) {
   const told = ['The curve is recorded with its drops. The calculation of the drops is the studio\'s own, made from the values YouTube gave: say so when you tell her.'];
   if (faltam.length > 0) told.push(`YouTube gave no value for part ${faltam.join(', ')}: say which parts are missing, no drop is calculated across them.`);
-  if (source.reason === 'comprimento-diferente') told.push(`The published file lasts ${source.publishedSeconds} s and the Entrega lasts ${source.entregaSeg} s: tell her the file she published is not the one the studio delivered, and name no scene.`);
+  if (source.reason === DIFFERENT_LENGTH) told.push(`The published file lasts ${source.publishedSeconds} s and the Entrega lasts ${source.entregaSeg} s: tell her the file she published is not the one the studio delivered, and name no scene.`);
   else if (source.reason) told.push(`No scene is named (${source.reason}): tell her the seconds only.`);
   return told.join(' ');
 }
@@ -106,7 +107,7 @@ function readCurveRecord(dir, input, readAt) {
     arquivoPublicado: {
       duracaoSeg: publishedSeconds,
       entregaSeg: source.entregaSeg,
-      igual: source.entregaSeg === null ? null : source.reason !== 'comprimento-diferente',
+      igual: source.entregaSeg === null ? null : source.reason !== DIFFERENT_LENGTH,
     },
     motivoSemCena: source.reason ?? null,
     faltam,

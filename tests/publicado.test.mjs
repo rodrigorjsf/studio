@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { VIDEOS_MEDIDOS_PARA_PESAR, VIDEOS_MEDIDOS_PARA_PROPOR_AO_KIT } from '../plugin/estudio/scripts/lib/limites.mjs';
+import { CRITICO_DO_ESPECTADOR_PROXIMIDADE_SEGUNDOS, VIDEOS_MEDIDOS_PARA_PESAR, VIDEOS_MEDIDOS_PARA_PROPOR_AO_KIT } from '../plugin/estudio/scripts/lib/limites.mjs';
 import {
   canalAprovado, cleanup, cli, projetoDir, run, runWithEnv,
 } from './support/narrado.mjs';
 import {
   gravadoComVideo, historyOf, json, URL_DO_VIDEO,
 } from './support/publicado.mjs';
+import { CODIGOS_DO_ESPECTADOR } from './support/espectador.mjs';
 import { ALL_LAYOUTS } from './support/miniatura.mjs';
 import { NO_EVIDENCE, NO_ORIGEM } from './support/tema.mjs';
 
@@ -197,6 +198,23 @@ const ONE_MEASURED = {
   curto: { medidos: 0, podemPesar: false },
 };
 const NONE_MEASURED = { ...ONE_MEASURED, longo: { medidos: 0, podemPesar: false } };
+const NO_NOTES_COUNTED = {
+  videos: 0,
+  podemJulgar: false,
+  proximas: 0,
+  semQueda: 0,
+  naoNomeadas: 0,
+  porCodigo: CODIGOS_DO_ESPECTADOR.map((codigo) => ({ codigo, proximas: 0, semQueda: 0 })),
+};
+const NOTHING_COMPARED = (deFora = []) => ({
+  minimoParaJulgar: VIDEOS_MEDIDOS_PARA_PESAR,
+  proximidadeSegundos: CRITICO_DO_ESPECTADOR_PROXIMIDADE_SEGUNDOS,
+  assistiu: NO_NOTES_COUNTED,
+  semAssistir: NO_NOTES_COUNTED,
+  comparados: [],
+  deFora,
+  calculadoPeloEstudio: ['proximas', 'semQueda', 'naoNomeadas'],
+});
 const NO_LAYOUT_TESTED = {
   minimoParaPesar: VIDEOS_MEDIDOS_PARA_PESAR,
   porLayout: ALL_LAYOUTS.map((layout) => ({
@@ -524,13 +542,14 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
     ],
     medicao: ONE_MEASURED,
     layouts: NO_LAYOUT_TESTED,
+    calibracao: NOTHING_COMPARED([{ video: 'Zeta', motivo: 'sem-curva' }]),
   });
 });
 
 test('historico of a Projeto with no Vídeo is an empty list', () => {
   const dir = canalAprovado(NARRADO);
   assert.deepEqual(historyOf(dir), {
-    read: true, projeto: NARRADO, tipo: 'narrado', videos: [], medicao: NONE_MEASURED, layouts: NO_LAYOUT_TESTED,
+    read: true, projeto: NARRADO, tipo: 'narrado', videos: [], medicao: NONE_MEASURED, layouts: NO_LAYOUT_TESTED, calibracao: NOTHING_COMPARED(),
   });
 });
 

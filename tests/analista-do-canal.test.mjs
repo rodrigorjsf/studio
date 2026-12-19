@@ -23,6 +23,8 @@ const answerWith = (fields = {}) => ({
   teste: THE_TEST,
   naoVi: ['curva-de-retencao', 'ctr'],
   poucosVideos: false,
+  calibracao: null,
+  cedoParaJulgar: false,
   ...fields,
 });
 

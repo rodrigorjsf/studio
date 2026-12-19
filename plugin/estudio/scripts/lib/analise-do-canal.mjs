@@ -11,9 +11,9 @@ import { findPublishedNarrado } from './video.mjs';
 const NOT_SEEN = {
   comparison: 'comparacao', curve: 'curva-de-retencao', scenes: 'cenas', rate: 'ctr',
 };
-const NUMBER_SOURCES = ['desempenho', 'desempenhoOrigem', 'comparacao', 'medicao', 'curvaDeRetencao', 'alcance', 'mudancas', 'testaTeste'];
-const ANSWER_FIELDS = ['aconteceu', 'motivo', 'teste', 'naoVi', 'poucosVideos'];
-const TEXT_FIELDS = ['aconteceu', 'motivo', 'teste'];
+const NUMBER_SOURCES = ['desempenho', 'desempenhoOrigem', 'comparacao', 'medicao', 'curvaDeRetencao', 'alcance', 'mudancas', 'testaTeste', 'calibracao'];
+const ANSWER_FIELDS = ['aconteceu', 'motivo', 'teste', 'naoVi', 'poucosVideos', 'calibracao', 'cedoParaJulgar'];
+const TEXT_FIELDS = ['aconteceu', 'motivo', 'teste', 'calibracao'];
 
 const hasNumbers = (entry) => Object.values(entry.desempenho).some((value) => value !== null)
   || entry.curvaDeRetencao?.situacao === READ_CURVE
@@ -31,6 +31,10 @@ function notSeenOf({
     ...(rate ? [] : [NOT_SEEN.rate]),
   ];
 }
+
+const calibrationGroups = (calibration) => [calibration.assistiu, calibration.semAssistir];
+
+const isEarlyToJudge = (calibration) => calibrationGroups(calibration).some(({ videos, podemJulgar }) => videos > 0 && !podemJulgar);
 
 function packetOf(folder, projetoNome, videoNome) {
   const target = findPublishedNarrado(folder, projetoNome, videoNome, 'the numbers of a Vídeo are explained after she published it: record its link first');
@@ -55,6 +59,8 @@ function packetOf(folder, projetoNome, videoNome) {
         formato, medidos: measure.medidos, minimoParaPesar: history.medicao.minimoParaPesar, podemPesar: measure.podemPesar,
       },
       poucosVideos: !measure.podemPesar,
+      calibracao: history.calibracao,
+      cedoParaJulgar: isEarlyToJudge(history.calibracao),
       curvaDeRetencao: entry.curvaDeRetencao,
       alcance: entry.alcance === null ? null : reach,
       mudancas: entry.mudancas,
@@ -70,7 +76,7 @@ export function numerosParaAnalise(folder, projetoNome, videoNome) {
   return {
     read: true,
     ...packet,
-    message: 'These are the only numbers the Analista do canal may name, as the studio calculated them: give this answer to it whole, word for word, and show her nothing it says that conferir-analise did not pass. Where a number came from is in desempenhoOrigem, and the drops, the opening, the weighted rate and the days before and after are the studio\'s own calculation from the values YouTube gave.',
+    message: 'These are the only numbers the Analista do canal may name, as the studio calculated them: give this answer to it whole, word for word, and show her nothing it says that conferir-analise did not pass. Where a number came from is in desempenhoOrigem, and the drops, the opening, the weighted rate, the days before and after and the calibracao (the Crítico do espectador\'s notes set against the drops) are the studio\'s own calculation from the values YouTube gave.',
   };
 }
 
@@ -86,7 +92,11 @@ function shapeProblem(answer) {
     if (answer[key] !== null && !isLine(answer[key])) return `${key} must be one line of text, or null`;
   }
   if (!Array.isArray(answer.naoVi) || !answer.naoVi.every(isLine)) return 'naoVi must be a list of what you could not see, each one line';
-  return typeof answer.poucosVideos === 'boolean' ? null : 'poucosVideos must be true or false';
+  if (answer.calibracao !== null && !isLine(answer.calibracao)) return 'calibracao must be one line of text, or null';
+  for (const key of ['poucosVideos', 'cedoParaJulgar']) {
+    if (typeof answer[key] !== 'boolean') return `${key} must be true or false`;
+  }
+  return null;
 }
 
 const sameSet = (first, second) => first.length === second.length && first.every((item) => second.includes(item));
@@ -148,6 +158,28 @@ function markProblems(answer, packet) {
   ];
 }
 
+function calibrationProblems(answer, packet) {
+  const { calibracao, cedoParaJulgar } = packet;
+  const compared = calibracao.comparados.length > 0;
+  return [
+    ...(compared && answer.calibracao === null ? [{
+      campo: 'calibracao',
+      reason: 'calibration-missing',
+      message: `${calibracao.comparados.length} Vídeo(s) were compared, so calibracao is the one line that says how many notes were near a drop, how many were not and how many drops no note named, and how many Vídeos that rests on`,
+    }] : []),
+    ...(!compared && answer.calibracao !== null ? [{
+      campo: 'calibracao',
+      reason: 'no-calibration',
+      message: 'no Vídeo was compared (calibracao.deFora says why): calibracao is null',
+    }] : []),
+    ...(answer.cedoParaJulgar === cedoParaJulgar ? [] : [{
+      campo: 'cedoParaJulgar',
+      reason: 'calibration-early-mark',
+      message: `cedoParaJulgar must be ${cedoParaJulgar}: the numbers weigh from ${calibracao.minimoParaJulgar} Vídeos compared, counting the ones that watched and the ones that did not apart`,
+    }]),
+  ];
+}
+
 export function conferirAnalise(folder, projetoNome, videoNome, answerText) {
   const { value: answer, problem: notJson } = parseJson(answerText);
   if (notJson) return { checked: false, reason: 'invalid-input', message: notJson };
@@ -161,6 +193,7 @@ export function conferirAnalise(folder, projetoNome, videoNome, answerText) {
     ...TEXT_FIELDS.flatMap((field) => fieldProblems(field, answer, packet, held)),
     ...reasonProblems(answer, packet),
     ...markProblems(answer, packet),
+    ...calibrationProblems(answer, packet),
   ];
   return { checked: true, pronto: problemas.length === 0, problemas };
 }
