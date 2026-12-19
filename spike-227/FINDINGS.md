@@ -32,3 +32,4 @@ Inferred, not yet tested:
 - that a folder already existing in the real `%LOCALAPPDATA%` is written in place (MSIX flexible virtualization);
 - that uninstalling the Desktop deletes its LocalCache copy;
 - that a DPAPI blob sealed inside the package context opens outside it.
+- The Desktop also holds an account plugin named `estudio` (0.8.0, under `%APPDATA%\Claude\rpm\<account>\<org>\plugin_01PEcc13wshHJjwMAfyCESEE`), installed through the claude.ai account. In a native Windows Code session it wins over the locally installed `estudio@studio`: the session's `plugin_estudio_services` server exposed the published tools and none of the spike tools. The Desktop leg needs the account plugin disabled while the spike runs.
