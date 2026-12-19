@@ -42,6 +42,12 @@ function Configure([hashtable]$values) {
 
 function Run([string[]]$tools, [string]$prompt) {
   $ErrorActionPreference = 'Continue'
+  if (-not $env:CLAUDE_CODE_OAUTH_TOKEN -and (Get-Command wsl.exe -ErrorAction SilentlyContinue)) {
+    # The maintainer's long-lived token, kept in WSL; set for this script's process only.
+    $token = (& wsl.exe -e sh -c 'cat "$HOME/.config/claude-code/setup-token" 2>/dev/null' | Out-String).Trim()
+    if ($token) { $env:CLAUDE_CODE_OAUTH_TOKEN = $token; Write-Host '  using the long-lived token kept in WSL (this process only)' }
+    Remove-Variable token
+  }
   $allowed = ($tools | ForEach-Object { $Tool + $_ }) -join ','
   $lines = & claude.cmd -p --output-format stream-json --verbose --allowedTools $allowed -- $prompt 2>&1 | ForEach-Object { "$_" }
   $results = 0
