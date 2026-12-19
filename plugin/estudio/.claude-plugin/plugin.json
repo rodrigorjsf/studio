@@ -47,6 +47,11 @@
       "title": "Chave secreta do cliente Google (YouTube)",
       "description": "SPIKE #227. Opcional. A chave secreta do mesmo cliente OAuth.",
       "sensitive": true
+    },
+    "google_auth_dir": {
+      "type": "string",
+      "title": "Pasta da autorização Google (spike)",
+      "description": "SPIKE #227. Opcional. Vazio usa a pasta padrão do sistema."
     }
   },
   "mcpServers": {
@@ -63,7 +68,8 @@
         "AZURE_SPEECH_REGION": "${user_config.azure_speech_region}",
         "ELEVENLABS_API_KEY": "${user_config.elevenlabs_api_key}",
         "GOOGLE_CLIENT_ID": "${user_config.google_client_id}",
-        "GOOGLE_CLIENT_SECRET": "${user_config.google_client_secret}"
+        "GOOGLE_CLIENT_SECRET": "${user_config.google_client_secret}",
+        "ESTUDIO_GOOGLE_AUTH_DIR": "${user_config.google_auth_dir}"
       }
     }
   }
