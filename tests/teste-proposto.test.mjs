@@ -1,7 +1,9 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { canalAprovado, cleanup, run } from './support/narrado.mjs';
-import { historyOf, json, publishedVideo } from './support/publicado.mjs';
+import {
+  URL_DO_VIDEO, gravadoComVideo, historyOf, json, publishedVideo,
+} from './support/publicado.mjs';
 
 after(cleanup);
 
@@ -154,7 +156,7 @@ for (const [name, input] of BAD_ATTEMPTS) {
   });
 }
 
-test('an attempt names an unknown Projeto and an unknown Vídeo, and is not for a Projeto of recordings', () => {
+test('an attempt names an unknown Projeto and an unknown Vídeo', () => {
   const dir = channelWith('Pompeia');
   assert.deepEqual(run('registrar-tentativa', dir, 'Outro canal', 'Pompeia', json({ de: 'Pompeia' })).out, { recorded: false, reason: 'unknown-projeto' });
   assert.deepEqual(run('registrar-tentativa', dir, NARRADO, 'Vesúvio', json({ de: 'Pompeia' })).out, { recorded: false, reason: 'unknown-video', projeto: NARRADO });
@@ -177,4 +179,11 @@ test('a test whose hypothesis lost its numbers is not returned, and a Vídeo can
   assert.equal(run('registrar-desempenho', dir, NARRADO, 'Pompeia', json({ visualizacoes28dias: null })).out.recorded, true);
   assert.equal(entryOf(dir, 'Pompeia').hipotese, null);
   assert.equal(attempt(dir, 'Vesúvio', { de: 'Pompeia' }).reason, 'no-proposed-test');
+});
+
+test('an attempt is refused for a Vídeo of a Projeto of recordings: tests are proposed for Narrado Vídeos', () => {
+  const dir = gravadoComVideo('Dica rápida', 'Entregue');
+  assert.equal(run('publicar', dir, 'Minha Empresa', 'Dica rápida', json({ url: URL_DO_VIDEO })).out.published, true);
+  const out = run('registrar-tentativa', dir, 'Minha Empresa', 'Dica rápida', json({ de: 'Outra dica' })).out;
+  assert.deepEqual([out.recorded, out.reason], [false, 'not-narrado']);
 });

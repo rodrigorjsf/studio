@@ -44,6 +44,11 @@ test('the edicao skill gives the Analista the numbers of the command only, check
   assert.match(skill, /record nothing and ask nothing/);
 });
 
+test('the persona writes the shares of the audience as points with the same digits, and the Diretor repeats each figure as the Analista wrote it', () => {
+  assert.match(persona(), /`0\.122` is `12,2 pontos`/);
+  assert.match(edicao(), /never round, convert, add up or recompute one/);
+});
+
 test('the edicao skill records the reason as the Hipótese de desempenho of #184, with the test beside it and never with a rejection, and no Autonomia answers for her', () => {
   const skill = edicao();
   for (const token of ['registrar-hipotese', '"teste"', 'test-of-rejected', 'confirmada', 'corrigida', 'rejeitada', 'never-automatic', 'minimoParaPropor', 'aprendizados', 'registrar-tentativa', 'testaTeste']) {
@@ -86,6 +91,13 @@ test('the developer guide, the personas page, the architecture page and the log 
   for (const token of ['numeros-para-analise', 'conferir-analise', 'registrar-tentativa']) assert.ok(architecture.includes(token), `the architecture page never says ${token}`);
   const updates = shipped('wiki', 'log.md').split('\n').filter((line) => line.startsWith('## ['));
   assert.match(updates.at(-1), /^## \[\d{4}-\d{2}-\d{2}\] update \| .*Analista do canal/);
+});
+
+test('ADR 0017 is amended: the Analista proposes the why, every figure is checked, and the one test is kept with her answer', () => {
+  const adr = shipped('docs', 'adr', '0017-the-channel-learns-from-pasted-numbers-as-hypotheses.md');
+  const amendment = adr.split('(issue #242 of spec #225)')[1];
+  assert.ok(amendment, 'ADR 0017 holds no amendment for issue #242');
+  for (const token of ['Analista do canal', 'numeros-para-analise', 'conferir-analise', 'hypothesis from few Vídeos', 'tried or not tried']) assert.ok(amendment.includes(token), `the amendment never says ${token}`);
 });
 
 test('the command line lists the three commands', () => {
