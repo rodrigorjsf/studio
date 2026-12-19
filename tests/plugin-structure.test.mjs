@@ -73,6 +73,8 @@ function fixture(files = {}) {
       '---\nname: critico-do-espectador\nmodel: claude-sonnet-5-5\neffort: high\ntools: Read\ncolor: cyan\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/agents/estrategista-de-embalagem.md':
       '---\nname: estrategista-de-embalagem\nmodel: claude-opus-5-5\neffort: medium\ntools: Bash, Read\ncolor: purple\ndescription: A persona.\n---\nBody\n',
+    'plugin/estudio/agents/analista-do-canal.md':
+      '---\nname: analista-do-canal\nmodel: claude-opus-5-5\neffort: medium\ntools: Bash, Read\ncolor: green\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/skills/estudio/references/platform-rules.md':
       '# Platform rules\n\n## YouTube\n\n- [official] YouTube ignores every hashtag past 60. sourced: 2026-09-30 <https://support.google.com/youtube/answer/6390658>\n',
   };
@@ -372,6 +374,43 @@ test('the Estrategista de embalagem on another model than Opus 5.5 is rejected',
 
 test('the Estrategista de embalagem on Opus 5.5 with a tools allowlist passes, and shares no Crítico rule: it is an Autor', () => {
   const { code, verdict } = check(fixture({ 'plugin/estudio/agents/estrategista-de-embalagem.md': estrategista({ tools: 'Bash, Read, Write' }) }));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
+const analista = (fields = {}) => persona(Object.fromEntries(Object.entries({
+  name: 'analista-do-canal', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read', color: 'green', ...fields,
+}).filter(([, value]) => value !== undefined)));
+
+test('a package without the Analista do canal persona is rejected', () => {
+  assertRejected(fixture({ 'plugin/estudio/agents/analista-do-canal.md': null }), 'agents/analista-do-canal.md is missing');
+});
+
+test('the Analista do canal without a tools allowlist (it would inherit every tool) is rejected', () => {
+  assertRejected(
+    fixture({ 'plugin/estudio/agents/analista-do-canal.md': analista({ tools: undefined }) }),
+    'analista-do-canal.md: persona must declare a "tools" allowlist',
+  );
+});
+
+test('the Analista do canal on another model than Opus 5.5 is rejected', () => {
+  assertRejected(
+    fixture({ 'plugin/estudio/agents/analista-do-canal.md': analista({ model: 'claude-sonnet-5-5' }) }),
+    'analista-do-canal.md: "model" must be claude-opus-5-5, got "claude-sonnet-5-5"',
+  );
+});
+
+test('the Analista do canal that holds a web tool or an editing tool is rejected: its numbers come only from the studio\'s commands', () => {
+  for (const tools of ['Bash, Read, WebFetch', 'Bash, Read, WebSearch', 'Bash, Read, Write', 'Bash, Read, Edit']) {
+    assertRejected(
+      fixture({ 'plugin/estudio/agents/analista-do-canal.md': analista({ tools }) }),
+      `analista-do-canal.md: "tools" must be Bash, Read, got "${tools}"`,
+    );
+  }
+});
+
+test('the Analista do canal on Opus 5.5 with Bash and Read passes, and, being an Autor, may share the color of a Crítico', () => {
+  const { code, verdict } = check(fixture({ 'plugin/estudio/agents/analista-do-canal.md': analista({ color: 'cyan' }) }));
   assert.deepEqual(verdict.errors, []);
   assert.equal(code, 0);
 });
@@ -713,7 +752,7 @@ test('estudio installs from the local marketplace via the CLI, with its skills a
   const details = claude(['plugin', 'details', 'estudio@studio'], env);
   const skills = /Skills \(\d+\)([\s\S]*?)\n\s*Agents \(/.exec(details.out)?.[1] ?? '';
   for (const skill of ['estudio', 'perfil', 'novo-projeto', 'projetos', 'editar-projeto', 'novo-video', 'plano', 'edicao']) assert.match(skills, new RegExp(`\\b${skill}\\b`), details.out);
-  for (const agent of ['assistente-de-edicao', 'roteirista-estrategista', 'diretor-de-arte', 'editor-de-pre-corte', 'motion-designer', 'finalizador', 'qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'verificador-de-fatos', 'critico-de-roteiro', 'critico-do-espectador', 'estrategista-de-embalagem', 'artista-generativo', 'montador-higgsedit', 'social-media']) {
+  for (const agent of ['assistente-de-edicao', 'roteirista-estrategista', 'diretor-de-arte', 'editor-de-pre-corte', 'motion-designer', 'finalizador', 'qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'verificador-de-fatos', 'critico-de-roteiro', 'critico-do-espectador', 'estrategista-de-embalagem', 'analista-do-canal', 'artista-generativo', 'montador-higgsedit', 'social-media']) {
     assert.match(details.out, new RegExp(`Agents \\(\\d+\\)[\\s\\S]*${agent}`), details.out);
   }
 

@@ -58,6 +58,10 @@ _Avoid_: copywriter, redator, marketing
 The Autor that writes the Aposta of each topic the Diretor suggests for a new Narrado Vídeo, from the evidence of the topic. A topic for which it finds no good packaging does not enter the shortlist, which holds at most three Apostas. While the long Vídeo is built, once the cost Gate has passed, it also writes the packaging of the whole Vídeo from the Aposta she chose (the three title variants, the summary of the description, the keywords, the category and the layout, phrase and scene of each thumbnail), saying nothing the script and its Dossiê do not support, and at the Entrega it reads that packaging again beside the Vídeo that was made and changes only what no longer holds. The Diretor writes no title and the Artista generativo invents no scene: it only draws the one it receives. It checks its list with the studio's command, never judges its own work, never draws a thumbnail and never talks to the Criadora.
 _Avoid_: copywriter, redator, gerador de títulos, SEO
 
+**Analista do canal**:
+The Autor that, after a Narrado Vídeo is published, explains its numbers through the Diretor: what happened, the likely reason and one thing to test in the next Vídeo. It receives only what the studio's own commands calculated (`numeros-para-analise`: the comparison with the channel's median, the retention with its drops and their scenes, the click-through rate when there is one, each number with where it came from), and every figure, minute and scene it names must be one of them: `conferir-analise` refuses what the studio did not calculate, and an answer that cannot pass is left out and nothing is recorded. With pasted totals only it says that the curve is missing and names no scene, and below the number of measured Vídeos from which the numbers may weigh its answer is marked as a hypothesis from few Vídeos. Its reason enters as a Hipótese de desempenho, which only she confirms, corrects or rejects. It never changes the Kit (a pattern of results reaches it only through the Kit learnings and her yes), never judges its own work and never talks to her.
+_Avoid_: analista de retenção, consultor, Estrategista de embalagem (that Autor writes the packaging before publication)
+
 **Autor**:
 The persona that produced the artifact a Crítico judges. A Crítico is never the Autor of what it judges.
 _Avoid_: maker, creator
@@ -203,8 +207,12 @@ A measured Vídeo's views set against the median of the channel's other Vídeos 
 _Avoid_: nota, score, ranking
 
 **Hipótese de desempenho**:
-The likely reason a published Vídeo did better or worse than its channel's median, proposed by the Diretor and confirmed or corrected by the Criadora. It stays a hypothesis: the numbers never prove the cause. It is kept on the Vídeo only with her answer (confirmed, corrected with her own words, or rejected), only for a Vídeo with numbers, and no Autonomia answers for her; the next brainstorm reads the confirmed and corrected ones.
+The likely reason a published Vídeo did better or worse than its channel's median, proposed by the Analista do canal and confirmed or corrected by the Criadora. It stays a hypothesis: the numbers never prove the cause. It is kept on the Vídeo only with her answer (confirmed, corrected with her own words, or rejected), only for a Vídeo with numbers, and no Autonomia answers for her; the next brainstorm reads the confirmed and corrected ones.
 _Avoid_: motivo, causa, aprendizado (that is a Kit learning)
+
+**Teste proposto**:
+The one thing to test in the next Vídeo that the Analista do canal proposes beside a Hipótese de desempenho. It is kept with the hypothesis (`registrar-hipotese`, and never with one she rejected) and the history returns it as `tentado`, with the Vídeos that tried it, or `nao-tentado`. A Vídeo that tries it says so on her word (`registrar-tentativa`) and keeps the text of the test it tried; the next brainstorm shows each test as tried or not tried. It is a suggestion and never an instruction, and no Autonomia says it for her.
+_Avoid_: experimento, A/B, teste do YouTube (that is the Resultado do teste do YouTube she types)
 
 **Narração**:
 The approved text-to-speech voice track of a Narrado Vídeo, locked once approved: never cut, reordered or regenerated afterwards. Its word timings play the role of the Criadora's speech, so every Palavra-gatilho is a word of the Narração.

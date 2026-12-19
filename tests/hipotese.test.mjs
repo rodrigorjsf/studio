@@ -28,9 +28,9 @@ function channelWithMeasured(...videos) {
 test('a hypothesis she confirmed is kept on the Vídeo, and the history returns it with her answer', () => {
   const dir = channelWithMeasured('Pompeia');
   assert.deepEqual(record(dir, 'Pompeia', { hipotese: WHY, resposta: 'confirmada' }), {
-    recorded: true, projeto: NARRADO, video: 'Pompeia', hipotese: { texto: WHY, resposta: 'confirmada', correcao: null },
+    recorded: true, projeto: NARRADO, video: 'Pompeia', hipotese: { texto: WHY, resposta: 'confirmada', correcao: null, teste: null },
   });
-  assert.deepEqual(hypothesisOf(dir, 'Pompeia'), { texto: WHY, resposta: 'confirmada', correcao: null });
+  assert.deepEqual(hypothesisOf(dir, 'Pompeia'), { texto: WHY, resposta: 'confirmada', correcao: null, teste: null });
   assert.deepEqual(run('estado', dir).out.errors, []);
 });
 
@@ -42,8 +42,8 @@ test('a Vídeo nobody proposed a hypothesis for has none in the history', () => 
 test('a correction keeps her words, and the Diretor line stays beside them', () => {
   const dir = channelWithMeasured('Pompeia');
   const { hipotese } = record(dir, 'Pompeia', { hipotese: WHY, resposta: 'corrigida', correcao: HER_WORDS });
-  assert.deepEqual(hipotese, { texto: WHY, resposta: 'corrigida', correcao: HER_WORDS });
-  assert.deepEqual(hypothesisOf(dir, 'Pompeia'), { texto: WHY, resposta: 'corrigida', correcao: HER_WORDS });
+  assert.deepEqual(hipotese, { texto: WHY, resposta: 'corrigida', correcao: HER_WORDS, teste: null });
+  assert.deepEqual(hypothesisOf(dir, 'Pompeia'), { texto: WHY, resposta: 'corrigida', correcao: HER_WORDS, teste: null });
   assert.deepEqual(run('estado', dir).out.errors, []);
 });
 
@@ -62,14 +62,14 @@ test('confirmed, corrected and rejected are kept apart, each on its own Vídeo',
 test('a rejected hypothesis stays in the history, marked as rejected', () => {
   const dir = channelWithMeasured('Pompeia');
   record(dir, 'Pompeia', { hipotese: WHY, resposta: 'rejeitada' });
-  assert.deepEqual(hypothesisOf(dir, 'Pompeia'), { texto: WHY, resposta: 'rejeitada', correcao: null });
+  assert.deepEqual(hypothesisOf(dir, 'Pompeia'), { texto: WHY, resposta: 'rejeitada', correcao: null, teste: null });
 });
 
 test('recording again replaces the hypothesis of the Vídeo, as when the numbers at 28 days change the picture', () => {
   const dir = channelWithMeasured('Pompeia');
   record(dir, 'Pompeia', { hipotese: WHY, resposta: 'corrigida', correcao: HER_WORDS });
   record(dir, 'Pompeia', { hipotese: 'A retenção caiu depois do primeiro minuto.', resposta: 'confirmada' });
-  assert.deepEqual(hypothesisOf(dir, 'Pompeia'), { texto: 'A retenção caiu depois do primeiro minuto.', resposta: 'confirmada', correcao: null });
+  assert.deepEqual(hypothesisOf(dir, 'Pompeia'), { texto: 'A retenção caiu depois do primeiro minuto.', resposta: 'confirmada', correcao: null, teste: null });
 });
 
 function publishedWithout(numbers) {
@@ -123,7 +123,7 @@ test('a refused hypothesis leaves the one already recorded as it was', () => {
   const dir = channelWithMeasured('Pompeia');
   record(dir, 'Pompeia', { hipotese: WHY, resposta: 'confirmada' });
   assert.equal(record(dir, 'Pompeia', { hipotese: 'Outra ideia', resposta: 'talvez' }).recorded, false);
-  assert.deepEqual(hypothesisOf(dir, 'Pompeia'), { texto: WHY, resposta: 'confirmada', correcao: null });
+  assert.deepEqual(hypothesisOf(dir, 'Pompeia'), { texto: WHY, resposta: 'confirmada', correcao: null, teste: null });
 });
 
 test('a correction needs her words, and her words belong only to a correction', () => {
@@ -207,7 +207,7 @@ test('a hypothesis whose Vídeo lost its numbers is not returned, and comes back
   assert.equal(run('registrar-desempenho', dir, NARRADO, 'Pompeia', json({ visualizacoes28dias: null })).out.recorded, true);
   assert.equal(hypothesisOf(dir, 'Pompeia'), null);
   assert.equal(run('registrar-desempenho', dir, NARRADO, 'Pompeia', json({ visualizacoes28dias: 61000 })).out.recorded, true);
-  assert.deepEqual(hypothesisOf(dir, 'Pompeia'), { texto: WHY, resposta: 'confirmada', correcao: null });
+  assert.deepEqual(hypothesisOf(dir, 'Pompeia'), { texto: WHY, resposta: 'confirmada', correcao: null, teste: null });
 });
 
 test('a hypothesis written by hand with an answer that is not hers is left out of the history and estado reports it', () => {

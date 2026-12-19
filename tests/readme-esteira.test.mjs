@@ -74,7 +74,7 @@ test('the diagram is a top-down flowchart in the README colors and names every a
     'Diretor', 'Entrevistador', 'Assistente de edição', 'Editor de pré-corte', 'Roteirista-estrategista',
     'Diretor de arte', 'Motion designer', 'Guardião da marca', 'Revisor de plataforma', 'QC técnico',
     'Finalizador', 'Artista generativo', 'Montador Higgsedit', 'Criadora', 'Autonomia', 'Verificador de fatos', 'Crítico de roteiro',
-    'Estrategista de embalagem', 'Crítico do espectador',
+    'Estrategista de embalagem', 'Crítico do espectador', 'Analista do canal',
   ]) assert.ok(diagram.includes(persona), `the diagram never names ${persona}`);
   assert.match(diagram, /\{"[^}]*✋/, 'no Gate drawn as a decision node');
 });
@@ -212,4 +212,30 @@ test('the wiki personas page links to the README section, and the log records th
   assert.ok(!personas.includes('| Persona | Kind |') && !personas.includes('Se aprova'), 'the personas page repeats the README tables');
   const log = read('wiki/log.md');
   assert.match(log, /^## \[\d{4}-\d{2}-\d{2}\] update \| .*Esteira.*README.*\(ticket #36\)$/m);
+});
+
+test('the README counts the agents as the plugin has them', () => {
+  const written = { 17: 'dezessete', 18: 'dezoito', 19: 'dezenove', 20: 'vinte' };
+  assert.ok(written[agentSlugs.length], `no word for ${agentSlugs.length} agents: extend this list`);
+  assert.ok(section().includes(`e ${written[agentSlugs.length]} são agentes que o Diretor chama`), `the README never says there are ${written[agentSlugs.length]} agents`);
+});
+
+test('the Analista do canal row names its numbers, its check, what it could not see, the hypothesis and the one test, and it is an Autor', () => {
+  const row = tableRows(h3(section(), 'Quem é quem')).find(([name]) => name.startsWith('**Analista do canal**'));
+  assert.ok(row, 'no actors-table row for the Analista do canal');
+  assert.ok(!row[0].includes('(Crítico)'), 'the Analista is an Autor, never a Crítico');
+  assert.ok(row[1].includes('`analista-do-canal`'), 'its row never names the agent');
+  for (const token of ['numeros-para-analise', 'conferir-analise', 'Hipótese de desempenho', 'um teste', 'poucos Vídeos', 'curva']) {
+    assert.ok(row.join(' ').includes(token), `its row never says ${token}`);
+  }
+});
+
+test('the diagram draws the Analista do canal after the numbers of a published Vídeo and the README says what comes out of it', () => {
+  const diagram = section().match(/```mermaid\n([\s\S]*?)```/)[1];
+  assert.match(diagram, /ANA\["Analista do canal/);
+  const bullet = section().split('\n').find((line) => line.startsWith('- **Analista do canal.**'));
+  assert.ok(bullet, 'no bullet about the Analista do canal');
+  for (const token of ['numeros-para-analise', 'conferir-analise', 'Hipótese de desempenho', '`registrar-hipotese`', '`registrar-tentativa`', 'tentado', 'Kit', 'Nenhuma Autonomia responde por você']) {
+    assert.ok(bullet.includes(token), `the bullet never says ${token}`);
+  }
 });
