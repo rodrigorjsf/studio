@@ -14,10 +14,10 @@ const lacks = (program) => spawnSync('sh', ['-c', `command -v ${program}`]).stat
 export const SKIP = process.platform === 'win32' ? 'the helper is a bash script'
   : ['bash', 'jq', 'git'].filter(lacks).map((program) => `needs ${program}`).join(', ') || false;
 
-const PROVIDER_KEYS = ['GEMINI_API_KEY', 'GOOGLE_TTS_API_KEY', 'AZURE_SPEECH_KEY', 'AZURE_SPEECH_REGION', 'ELEVENLABS_API_KEY', 'ANTHROPIC_API_KEY'];
+const PROVIDER_KEYS = ['GEMINI_API_KEY', 'GOOGLE_TTS_API_KEY', 'AZURE_SPEECH_KEY', 'AZURE_SPEECH_REGION', 'ELEVENLABS_API_KEY', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'ANTHROPIC_API_KEY'];
 const cleanEnv = Object.fromEntries(Object.entries(withoutGitVariables(process.env)).filter(([key]) => !PROVIDER_KEYS.includes(key)));
 
-const PLUGIN_OPTIONS = ['azure_speech_key', 'azure_speech_region', 'elevenlabs_api_key', 'gemini_api_key', 'google_tts_api_key'];
+const PLUGIN_OPTIONS = ['azure_speech_key', 'azure_speech_region', 'elevenlabs_api_key', 'gemini_api_key', 'google_client_id', 'google_client_secret', 'google_tts_api_key'];
 export const optionsUnset = (names) => `cat <<'OPTIONS'\n${names.map((name) => `  ❯ ${name} (not set)`).join('\n')}\nOPTIONS`;
 export const ALL_OPTIONS_UNSET = optionsUnset(PLUGIN_OPTIONS);
 

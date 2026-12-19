@@ -1,0 +1,92 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { callTool } from './support/mcp-session.mjs';
+import {
+  AFTER_28_DAYS, CLIENT_SECRET, OWN_CHANNEL, answerOf, filesUnder, openGoogleSession, readNumbers, removeTemporaryFolders, signIn, startFakeGoogle,
+} from './support/fake-google.mjs';
+import {
+  canalAprovado, cleanup, run, runWithEnv,
+} from './support/narrado.mjs';
+import { json, publishedVideo } from './support/publicado.mjs';
+
+after(() => {
+  removeTemporaryFolders();
+  cleanup();
+});
+
+const NARRADO = 'Minutos Finais';
+const NOW = { ESTUDIO_NOW: AFTER_28_DAYS };
+
+async function connectedStudio() {
+  const dir = canalAprovado(NARRADO);
+  publishedVideo(dir, 'Pompeia');
+  const entry = () => run('historico', dir, NARRADO).out.videos[0];
+  const fake = await startFakeGoogle();
+  fake.state.videos.set(entry().url.split('v=')[1], OWN_CHANNEL);
+  fake.state.analytics.set(entry().url.split('v=')[1], { 7: [[1240, 38.5]], 28: [[5800, 41.5]] });
+  const session = await openGoogleSession(fake, { environment: NOW });
+  const signedIn = await signIn(fake, session.server, { code: 'journey-authorization-code-SECRET' });
+  return {
+    dir, entry, fake, ...session, signedIn,
+  };
+}
+
+const secretsOf = (fake) => [...fake.secrets(), CLIENT_SECRET, 'journey-authorization-code-SECRET'];
+
+function textsUnder(folder) {
+  return filesUnder(folder).map((file) => [file, fs.readFileSync(file, 'latin1')]);
+}
+
+test('a reading goes from YouTube into the Vídeo\'s record with its origin, ends its reminder, and leaves no credential in the Estúdio', async () => {
+  const { dir, entry, fake, server } = await connectedStudio();
+  const dueNow = () => runWithEnv(NOW, 'estado', dir).out.lembretesDeNumeros;
+  assert.equal(dueNow().length, 1);
+
+  const reading = await readNumbers(server, { video: entry().url, publicadoEm: entry().publicadoEm });
+  const { retencaoDoMarco: _mark, ...numbers } = reading.leitura;
+  const recorded = runWithEnv(NOW, 'registrar-desempenho', dir, NARRADO, 'Pompeia', json({ ...numbers, fonte: 'lida', em: reading.lidoEm })).out;
+
+  assert.equal(recorded.recorded, true);
+  assert.deepEqual(recorded.desempenho, {
+    visualizacoes7dias: 1240, visualizacoes28dias: 5800, retencao: 41.5, ctr: null,
+  });
+  assert.deepEqual(entry().desempenhoOrigem.retencao, { fonte: 'lida', em: AFTER_28_DAYS });
+  assert.deepEqual(dueNow(), []);
+  assert.deepEqual(run('estado', dir).out.errors, []);
+  const everything = [JSON.stringify(run('estado', dir).out), JSON.stringify(run('historico', dir, NARRADO).out), ...textsUnder(dir).map(([, text]) => text)].join('\n');
+  for (const secret of secretsOf(fake)) assert.ok(!everything.includes(secret), `the Estúdio holds ${secret.slice(0, 8)}`);
+});
+
+test('a reading that fails records nothing and the reminder stands', async () => {
+  const { dir, entry, fake, server } = await connectedStudio();
+  fake.state.quotaEnded = true;
+
+  const refusal = answerOf(await callTool(server, 'youtube_read_numbers', { video: entry().url, publicadoEm: entry().publicadoEm }));
+
+  assert.equal(refusal.reason, 'quota-ended');
+  assert.deepEqual(entry().desempenho, {
+    visualizacoes7dias: null, visualizacoes28dias: null, retencao: null, ctr: null,
+  });
+  assert.equal(runWithEnv(NOW, 'estado', dir).out.lembretesDeNumeros.length, 1);
+});
+
+test('disconnecting and forgetting leaves the Estúdio with her pasted numbers only, nothing that can read the channel, and the reminder back', async () => {
+  const { dir, entry, fake, server, home } = await connectedStudio();
+  const reading = await readNumbers(server, { video: entry().url, publicadoEm: entry().publicadoEm });
+  run('registrar-desempenho', dir, NARRADO, 'Pompeia', json({ visualizacoes7dias: reading.leitura.visualizacoes7dias, retencao: reading.leitura.retencao, fonte: 'lida', em: reading.lidoEm }));
+  run('registrar-desempenho', dir, NARRADO, 'Pompeia', json({ ctr: 5.2 }));
+
+  const disconnected = answerOf(await callTool(server, 'youtube_disconnect', {}));
+  const forgotten = run('esquecer-leituras', dir).out;
+
+  assert.equal(disconnected.esquecerLeituras, true);
+  assert.equal(forgotten.total, 2);
+  assert.deepEqual(entry().desempenho, {
+    visualizacoes7dias: null, visualizacoes28dias: null, retencao: null, ctr: 5.2,
+  });
+  assert.equal(runWithEnv(NOW, 'estado', dir).out.lembretesDeNumeros.length, 1);
+  assert.deepEqual(filesUnder(home), []);
+  const refreshToken = fake.secrets().find((secret) => secret.startsWith('1//'));
+  assert.equal(fake.state.refreshTokens.has(refreshToken), false);
+});
