@@ -1,11 +1,14 @@
 import { Refusal } from './refusal.mjs';
-import { accessTokenFor, authorizationStatus, dropAccessToken, sessionMemory } from './google-authorization.mjs';
+import { accessTokenFor, authorizationStatus } from './google-authorization.mjs';
+import { googleRequest } from './google-request.mjs';
+import {
+  dropAccessToken, keepChannelId, keepQuotaEndedOn, knownChannelId, quotaEndedOn,
+} from './google-session.mjs';
 import { MARKS } from '../scripts/lib/registro.mjs';
 import { isIsoDate, nowOf } from '../scripts/lib/valores.mjs';
 
 const DATA_URL = 'https://www.googleapis.com';
 const ANALYTICS_URL = 'https://youtubeanalytics.googleapis.com';
-const REQUEST_TIMEOUT_MS = 20000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const DAILY_QUOTA_REASONS = new Set(['quotaExceeded', 'dailyLimitExceeded']);
@@ -18,6 +21,8 @@ const pacificDay = (date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Ameri
 const dayOf = (millis) => new Date(millis).toISOString().slice(0, 10);
 
 class Unauthorized extends Error {}
+
+const quotaEndedRefusal = () => new Refusal('quota-ended', 'Google\'s free daily limit for reading is used up, so the studio stops reading until it resets (midnight, Pacific time). Her numbers can be pasted in the meantime.');
 
 export function videoIdOf(text) {
   if (typeof text !== 'string') return null;
@@ -40,7 +45,7 @@ export function videoIdOf(text) {
 function refusalOf(status, body) {
   const reasons = (body?.error?.errors ?? []).map((entry) => entry.reason);
   if (reasons.some((reason) => DAILY_QUOTA_REASONS.has(reason))) {
-    return new Refusal('quota-ended', 'Google\'s free daily limit for reading is used up, so the studio stops reading until it resets (midnight, Pacific time). Her numbers can be pasted in the meantime.');
+    return quotaEndedRefusal();
   }
   if (status === 429 || reasons.some((reason) => MINUTE_QUOTA_REASONS.has(reason))) {
     return new Refusal('limited', 'Google is limiting how fast the studio reads. Try again in a few minutes.');
@@ -55,25 +60,10 @@ function refusalOf(status, body) {
 }
 
 async function getJson(url, accessToken) {
-  let response;
-  try {
-    response = await fetch(url, {
-      method: 'GET',
-      headers: { authorization: `Bearer ${accessToken}` },
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-  } catch {
-    throw new Refusal('unreachable', 'The studio could not reach Google. On a cloud workspace the address may be blocked: the plugin\'s host list names every address the studio needs.');
-  }
-  let body = null;
-  try {
-    body = JSON.parse(await response.text());
-  } catch {
-    body = null;
-  }
-  if (response.ok) return body ?? {};
-  if (response.status === 401) throw new Unauthorized();
-  throw refusalOf(response.status, body);
+  const { status, ok, body } = await googleRequest(url, { method: 'GET', headers: { authorization: `Bearer ${accessToken}` } });
+  if (ok) return body ?? {};
+  if (status === 401) throw new Unauthorized();
+  throw refusalOf(status, body);
 }
 
 function urlOf(base, pathname, query) {
@@ -98,12 +88,11 @@ async function withAccessToken(environment, call) {
 }
 
 async function ownChannelId(environment, accessToken) {
-  const memory = sessionMemory();
-  if (memory.channelId) return memory.channelId;
+  if (knownChannelId()) return knownChannelId();
   const answer = await getJson(urlOf(baseOf(environment, 'ESTUDIO_YOUTUBE_BASE_URL', DATA_URL), '/youtube/v3/channels', { part: 'id', mine: 'true' }), accessToken);
   const id = answer.items?.[0]?.id;
   if (!id) throw new Refusal('no-channel', 'The Google account she connected has no YouTube channel.');
-  memory.channelId = id;
+  keepChannelId(id);
   return id;
 }
 
@@ -132,10 +121,7 @@ async function windowOf(environment, accessToken, videoId, startMillis, mark) {
 }
 
 function guardQuota(environment) {
-  const memory = sessionMemory();
-  if (memory.quotaEndedOn === pacificDay(nowOf(environment))) {
-    throw new Refusal('quota-ended', 'Google\'s free daily limit for reading is used up, so the studio stops reading until it resets (midnight, Pacific time). Her numbers can be pasted in the meantime.');
-  }
+  if (quotaEndedOn() === pacificDay(nowOf(environment))) throw quotaEndedRefusal();
 }
 
 export async function readNumbers(args, environment) {
@@ -180,7 +166,7 @@ export async function readNumbers(args, environment) {
       };
     });
   } catch (error) {
-    if (error instanceof Refusal && error.reason === 'quota-ended') sessionMemory().quotaEndedOn = pacificDay(now);
+    if (error instanceof Refusal && error.reason === 'quota-ended') keepQuotaEndedOn(pacificDay(now));
     throw error;
   }
 }

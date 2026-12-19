@@ -1,12 +1,8 @@
 import {
   authorizationStatus, disconnect, startAuthorization, waitAuthorization,
 } from './google-authorization.mjs';
+import { structured } from './answers.mjs';
 import { readNumbers } from './youtube-read.mjs';
-
-const structured = (value) => ({
-  content: [{ type: 'text', text: JSON.stringify(value) }],
-  structuredContent: value,
-});
 
 const NEVER_PUBLISHES = 'The connection can only read: the studio asks Google for two read-only permissions, so it can never publish, edit or delete anything on her channel.';
 const NO_TOKEN = 'The answer never contains a token, a code or the client secret.';
