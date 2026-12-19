@@ -15,7 +15,8 @@ Write down, as text, the labels and warnings each page shows (no e-mail, project
    - `https://www.googleapis.com/auth/youtube.readonly`
    - `https://www.googleapis.com/auth/yt-analytics.readonly`
    Save.
-5. Audience: Publishing status **Testing**, then **Publish app**, confirm (Production, not verified).
+5. Audience: leave Publishing status **Testing**; under Test users, Add users, add your own Google account, Save.
+   - Finding (2026-12-18): **Publish app** stays disabled until Branding has an app name, support e-mail, home page URL and privacy policy URL; the privacy policy must sit on an authorized domain. A Criadora has neither, so Production is a #226 question (weekly re-sign-in in Testing vs. hosting a privacy page). The spike runs in Testing: Google ends a Testing authorization after 7 days, which the same-day restart proof does not reach.
 6. Clients, Create client, Application type **Desktop app**, Create. Copy the Client ID and the Client secret from the dialog (do not download the JSON).
 
 ## 1. WSL (isolated config `~/.cache/estudio-spike-227/claude-config`)
