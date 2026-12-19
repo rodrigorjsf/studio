@@ -203,6 +203,12 @@
       "observedIn": "run: the spike of issue #227 on WSL and on native Windows, 2026-12-18 and 2026-12-19: a 28-day views report answered her channel's views"
     },
     {
+      "host": "youtubereporting.googleapis.com",
+      "usedFor": "The YouTube Reporting API, called by the plugin's local services server to switch on, once, the daily report of her channel's thumbnail impressions and click-through rate (the one request that is not a read, and it changes nothing on her channel) and to list and download those reports, read only.",
+      "evidence": "verified",
+      "observedIn": "run: an unauthenticated GET of /v1/reportTypes and an unauthenticated POST of /v1/jobs on 2026-12-19 both answered HTTP 401 UNAUTHENTICATED from this host, with the Reporting service named in the error; a reading of a real channel's reports is for the maintainer's own connection (#248)"
+    },
+    {
       "host": "www.youtube.com",
       "usedFor": "The page and player data of a reference video the Criadora pastes, read by yt-dlp when the studio measures the video's structure for her channel's template.",
       "evidence": "verified",

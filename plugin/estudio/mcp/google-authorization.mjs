@@ -14,7 +14,7 @@ export const SCOPES = [
   'https://www.googleapis.com/auth/youtube.readonly',
   'https://www.googleapis.com/auth/yt-analytics.readonly',
 ];
-export const NOTICE_VERSION = 2;
+export const NOTICE_VERSION = 3;
 
 const SIGN_IN_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const OAUTH_URL = 'https://oauth2.googleapis.com';

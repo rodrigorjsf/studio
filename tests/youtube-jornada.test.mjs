@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { callTool } from './support/mcp-session.mjs';
 import {
-  AFTER_28_DAYS, CLIENT_SECRET, DEFAULT_AUDIENCE, DEFAULT_RELATIVE, OWN_CHANNEL, OWN_VIDEO_LENGTH, answerOf, filesUnder, openGoogleSession, readNumbers, readRetention, removeTemporaryFolders, retentionRows, signIn, startFakeGoogle,
+  AFTER_28_DAYS, CLIENT_SECRET, DEFAULT_AUDIENCE, DEFAULT_RELATIVE, OWN_CHANNEL, OWN_VIDEO_LENGTH, answerOf, filesUnder, openGoogleSession, readNumbers, readReach, readRetention, reachReport, removeTemporaryFolders, retentionRows, signIn, startFakeGoogle, switchOnReach,
 } from './support/fake-google.mjs';
 import {
   canalAprovado, cleanup, run, runWithEnv,
@@ -118,6 +118,52 @@ test('a curve goes from YouTube into the Vídeo\'s folder with its drops and the
   assert.equal(disconnected.esquecerLeituras, true);
   assert.equal(forgotten.curvas, 1);
   assert.equal(entry().curvaDeRetencao, null);
+  assert.deepEqual(filesUnder(home), []);
+  const secrets = [...fake.secrets(), CLIENT_SECRET];
+  for (const [, text] of textsUnder(dir)) for (const secret of secrets) assert.ok(!text.includes(secret));
+});
+
+test('the daily impressions go from YouTube into the Vídeo\'s folder with no double counting, a change is compared on them, and disconnecting forgets the days and keeps her date', async () => {
+  const { dir } = publishedNarrado();
+  const videoId = URL_DO_VIDEO.split('v=')[1];
+  const fake = await startFakeGoogle();
+  fake.state.videos.set(videoId, OWN_CHANNEL);
+  const { server, home } = await openGoogleSession(fake, { environment: NOW });
+  await signIn(fake, server);
+  const entry = () => run('historico', dir, NARRADO).out.videos[0];
+  const own = (impressions, ctr) => ({ video: videoId, impressions, ctr });
+  const record = (reading) => {
+    const { expirados: _expired, ...recorded } = reading.leitura;
+    return run('registrar-alcance', dir, NARRADO, 'Pompeia', json({ ...recorded, em: reading.lidoEm })).out;
+  };
+  assert.equal((await switchOnReach(server)).reason, 'switched-on');
+  fake.state.reports.push(reachReport('2026-12-01', [own(1000, 4)]), reachReport('2026-12-02', [own(500, 8)]));
+
+  const first = await readReach(server, { video: entry().url, publicadoEm: entry().publicadoEm });
+  assert.equal(record(first).recorded, true);
+  assert.equal(record(first).recorded, true);
+  fake.state.reports.push(reachReport('2026-12-03', [own(500, 8)]));
+  const later = await readReach(server, { video: entry().url, publicadoEm: entry().publicadoEm, criadosApos: first.leitura.relatoriosAte });
+  record(later);
+
+  assert.deepEqual(later.leitura.dias.map(({ dia }) => dia), ['2026-12-03']);
+  assert.deepEqual(entry().alcance.dias.map(({ dia }) => dia), ['2026-12-01', '2026-12-02', '2026-12-03']);
+  assert.equal(entry().alcance.total.impressoes, 2000);
+  assert.equal(entry().alcance.total.ctrPonderado, 6);
+  assert.equal(entry().alcance.faltam.length, 27);
+
+  assert.equal(run('registrar-mudanca', dir, NARRADO, 'Pompeia', json({ mudou: 'miniatura', em: '2026-12-02' })).out.recorded, true);
+  const [comparison] = entry().alcance.antesEDepois;
+  assert.deepEqual([comparison.antes.impressoes, comparison.antes.ctrPonderado, comparison.diaDaMudanca.impressoes, comparison.depois.impressoes, comparison.depois.ctrPonderado], [1000, 4, 500, 500, 8]);
+  assert.deepEqual(run('estado', dir).out.errors, []);
+
+  const disconnected = answerOf(await callTool(server, 'youtube_disconnect', {}));
+  const forgotten = run('esquecer-leituras', dir).out;
+
+  assert.equal(disconnected.esquecerLeituras, true);
+  assert.equal(forgotten.alcances, 1);
+  assert.equal(entry().alcance, null);
+  assert.deepEqual(entry().mudancas, [{ mudou: 'miniatura', em: '2026-12-02' }]);
   assert.deepEqual(filesUnder(home), []);
   const secrets = [...fake.secrets(), CLIENT_SECRET];
   for (const [, text] of textsUnder(dir)) for (const secret of secrets) assert.ok(!text.includes(secret));

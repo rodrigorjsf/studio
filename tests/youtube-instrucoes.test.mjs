@@ -29,6 +29,8 @@ test('the CLI lists the commands that forget, check and offer', () => {
   assert.ok(commandsOfTheCli.includes('conferir-leituras "<folder>"'));
   assert.ok(commandsOfTheCli.includes('oferecer-conexao-youtube "<folder>"'));
   assert.ok(commandsOfTheCli.includes('registrar-retencao "<folder>" "<projeto>" "<vídeo>" \'<json>\''));
+  assert.ok(commandsOfTheCli.includes('registrar-alcance "<folder>" "<projeto>" "<vídeo>" \'<json>\''));
+  assert.ok(commandsOfTheCli.includes('registrar-mudanca "<folder>" "<projeto>" "<vídeo>" \'<json>\''));
 });
 
 test('every YouTube tool a skill or the connection section names exists on the services server', async () => {
@@ -126,8 +128,8 @@ test('the privacy notice says that the studio now reads the retention curve, whe
   mentions(notice, ['curva de retenção', 'curva-de-retencao.json', 'cálculo é do Estúdio'], 'the notice');
 });
 
-test('the services server asks for a new yes when the notice changes: the version of the notice is the second', () => {
-  assert.match(pluginText('mcp', 'google-authorization.mjs'), /NOTICE_VERSION = 2;/);
+test('the services server asks for a new yes when the notice changes: the version of the notice is the third', () => {
+  assert.match(pluginText('mcp', 'google-authorization.mjs'), /NOTICE_VERSION = 3;/);
 });
 
 test('the README, the developer guide, ADR 0017, the glossary and the wiki name the retention curve, its command and its limits', () => {
@@ -146,4 +148,48 @@ test('the README, the developer guide, ADR 0017, the glossary and the wiki name 
   mentions(glossary, ['**Curva de retenção**'], 'the glossary');
   assert.ok(logEntry, 'the wiki log has no entry for the retention curve');
   mentions(logEntry, ['update |', 'youtube_read_retention', 'registrar-retencao', 'esquecer-leituras', 'conferir-leituras'], 'the wiki log entry of the retention curve');
+});
+
+test('the performance step collects the daily impressions, records them, says what is missing and never a cause', () => {
+  mentions(performance, [
+    'youtube_read_reach', 'youtube_reach_switch_on', 'registrar-alcance', '`alcance`', '`criadosApos`', '`expirados`', '`faltam`', 'missing, never zero', '`ctrPonderado`', 'calculadoPeloEstudio',
+    '`desempenhoOrigem.ctr`', '`colada`', 'never merge', '`not-switched-on`', '`no-report-yet`', 'two days',
+    'registrar-mudanca', '"remover": true', '`antesEDepois`', '`diaDaMudanca`', '`aviso`', 'never say that the change caused the difference', 'pt-BR',
+  ], 'step 8 of the edicao skill');
+});
+
+test('the connection section switches the report on after she connects, tells her the first numbers take up to two days and collects whenever she opens the Estúdio', () => {
+  mentions(reference, [
+    'youtube_reach_switch_on', 'youtube_read_reach', 'changes nothing on her channel', 'two days', '60 days', 'YouTube Reporting API', 'three services', '`not-switched-on`', '`no-report-yet`', '`alcance`', '`criadosApos`', 'zero impressions',
+    'ALCANCE_NOVA_LEITURA_APOS_HORAS',
+  ], 'the connection section');
+  assert.ok(reference.indexOf('### Signing in') < reference.indexOf('Right away call `youtube_reach_switch_on`'));
+});
+
+test('the privacy notice says that the studio now reads the thumbnails\' impressions and click-through rate by day, switches a report on, where it keeps them and whose calculation the weighted rate is', () => {
+  const notice = between(reference, '### The privacy notice she says yes to first', '### Step by step in Google');
+
+  mentions(notice, ['taxa de cliques', 'relatório diário', 'não muda nada no seu canal', 'dois dias', 'alcance-por-dia.json', 'mudancas-de-embalagem.json', 'ponderada', 'nunca como zero', 'sem afirmar'], 'the notice');
+});
+
+test('the limit of the collection lives with the other limits of the spec', () => {
+  assert.match(pluginText('scripts', 'lib', 'limites.mjs'), /ALCANCE_NOVA_LEITURA_APOS_HORAS = 12;/);
+});
+
+test('the README, the developer guide, ADR 0017, the glossary and the wiki name the daily impressions, their commands, their limits and what is not proved', () => {
+  const readme = shipped('README.md');
+  const guide = shipped('docs', 'developer-guide.md');
+  const adr = shipped('docs', 'adr', '0017-the-channel-learns-from-pasted-numbers-as-hypotheses.md');
+  const glossary = shipped('CONTEXT.md');
+  const logEntry = shipped('wiki', 'log.md').split('\n## [').find((entry) => entry.includes('youtube_reach_switch_on'));
+
+  mentions(readme, ['Exibições e taxa de cliques por dia', 'até dois dias', 'nunca como zero', 'ponderada pelas exibições', 'alcance-por-dia.json', 'mudancas-de-embalagem.json', 'YouTube Reporting API', 'continua valendo'], 'the README');
+  mentions(guide, [
+    'youtube_reach_switch_on', 'youtube_read_reach', 'registrar-alcance', 'registrar-mudanca', 'alcance-por-dia.json', 'mudancas-de-embalagem.json', 'channel_reach_basic_a1', 'ALCANCE_NOVA_LEITURA_APOS_HORAS',
+    'tests/mcp-youtube-reach.test.mjs', 'tests/alcance-por-dia.test.mjs', 'tests/mudancas-de-embalagem.test.mjs', 'antesEDepois', 'ctrPonderado', 'expirados', 'Not proved here',
+  ], 'the developer guide');
+  mentions(adr, ['issue #241', 'channel_reach_basic_a1', 'NOTICE_VERSION', 'Missing is not zero', 'Before and after, with no cause', 'Pasting stays'], 'ADR 0017');
+  mentions(glossary, ['**Alcance por dia**'], 'the glossary');
+  assert.ok(logEntry, 'the wiki log has no entry for the daily impressions');
+  mentions(logEntry, ['update |', 'youtube_read_reach', 'registrar-alcance', 'registrar-mudanca', 'esquecer-leituras', 'conferir-leituras', 'NOTICE_VERSION'], 'the wiki log entry of the daily impressions');
 });
