@@ -51,5 +51,14 @@ Personas, skills and `services` tools of the plugin that no feature file drives 
 - `critico-do-espectador`: the Crítico do espectador of spec #225 (Plano, preview, render, Short); the map predates it, and run `t247-a` drove it live.
 - `estrategista-de-embalagem`: the Aposta and the packaging of spec #225; the map predates them, and mapping them is issue #253.
 - `judge_as_viewer`: the Crítico do espectador's judging tool of spec #225; the map predates it, and run `t247-a` drove it live.
+- `analista-do-canal`: the calibration of spec #225, which reads her published Vídeos from YouTube; every run holds no Google authorization, and mapping it is issue #253.
+- `youtube_status`: the YouTube reading of spec #225, which needs her Google authorization; every run holds none, and mapping it is issue #253.
+- `youtube_connect_start`: the YouTube reading of spec #225, which needs her Google authorization; every run holds none, and mapping it is issue #253.
+- `youtube_connect_wait`: the YouTube reading of spec #225, which needs her Google authorization; every run holds none, and mapping it is issue #253.
+- `youtube_read_numbers`: the YouTube reading of spec #225, which needs her Google authorization; every run holds none, and mapping it is issue #253.
+- `youtube_read_retention`: the YouTube reading of spec #225, which needs her Google authorization; every run holds none, and mapping it is issue #253.
+- `youtube_reach_switch_on`: the YouTube reading of spec #225, which needs her Google authorization; every run holds none, and mapping it is issue #253.
+- `youtube_read_reach`: the YouTube reading of spec #225, which needs her Google authorization; every run holds none, and mapping it is issue #253.
+- `youtube_disconnect`: the YouTube reading of spec #225, which needs her Google authorization; every run holds none, and mapping it is issue #253.
 - `generate_image`: the `ia` shots, keyed.
 - `review_video`: the Gemini second opinion, keyed; keyless runs get the Claude Crítico.
