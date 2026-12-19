@@ -170,6 +170,24 @@ test('a figure the Analista calculated, rounded or converted is refused: only wh
   }
 });
 
+test('a figure written in words is refused as a figure in words, so every figure reaches the check in digits', () => {
+  const { dir } = measuredNarrado();
+  const refused = [
+    ['Foram vinte mil visualizações.', ['vinte', 'mil']],
+    ['Ficou no dobro da mediana.', ['dobro']],
+    ['A comparação usa quatro Vídeos.', ['quatro']],
+    ['Metade do público saiu.', ['metade']],
+    ['Foram CINCO Vídeos medidos.', ['cinco']],
+  ];
+  for (const [aconteceu, palavras] of refused) {
+    const out = checkOf(dir, answerWith({ aconteceu }));
+    assert.deepEqual(out.problemas.map(({ campo, reason, palavras: found }) => [campo, reason, found]), [['aconteceu', 'figure-in-words', palavras]], aconteceu);
+  }
+  for (const aconteceu of ['Foram 58 mil visualizações.', 'Um Vídeo do canal ficou no meio, segundo a mediana.', 'A retenção foi de 41,5 por cento.']) {
+    assert.deepEqual(checkOf(dir, answerWith({ aconteceu })).problemas, [], aconteceu);
+  }
+});
+
 test('a day of the packet is a day and never its parts: the 12 of a date does not let the Analista say 12 minutes', () => {
   const { dir } = measuredNarrado();
   const out = checkOf(dir, answerWith({ aconteceu: 'Foram 12 minutos.' }));

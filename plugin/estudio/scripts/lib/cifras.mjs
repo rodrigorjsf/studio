@@ -1,3 +1,5 @@
+import { foldedText } from './valores.mjs';
+
 const TIMESTAMP = /(\d{4}-\d{2}-\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g;
 const DAY = /\d{4}-\d{2}-\d{2}/g;
 const MARK = /(?<![\d:.])\d{1,2}:\d{2}(?::\d{2})?(?![\d:])/g;
@@ -5,6 +7,13 @@ const FIGURE = /(\d+(?:[.,]\d+)*)(?:\s+(mil|milh[ãa]o|milh[õo]es)(?!\p{L}))?/g
 const SCENE_MENTION = /\bcenas?\s+((?:\d+(?:\s*(?:,|e|ou)\s*)?)+)/giu;
 const SCALES = { mil: 1000, milhao: 1e6, milhão: 1e6, milhoes: 1e6, milhões: 1e6 };
 const FRACTION_PLACES = 6;
+const NUMBER_WORDS = new Set([
+  'dois', 'duas', 'tres', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze', 'quatorze', 'catorze', 'quinze',
+  'dezesseis', 'dezessete', 'dezoito', 'dezenove', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa',
+  'cem', 'duzentos', 'duzentas', 'trezentos', 'trezentas', 'quatrocentos', 'quatrocentas', 'quinhentos', 'quinhentas', 'seiscentos', 'seiscentas',
+  'setecentos', 'setecentas', 'oitocentos', 'oitocentas', 'novecentos', 'novecentas', 'mil', 'milhao', 'milhoes', 'bilhao', 'bilhoes',
+  'metade', 'dobro', 'triplo', 'quadruplo', 'terco',
+]);
 
 function valuesOf(digits, scale) {
   const values = new Set();
@@ -20,6 +29,11 @@ function valuesOf(digits, scale) {
 
 export function scenesNamedIn(text) {
   return [...text.matchAll(SCENE_MENTION)].flatMap(([, numbers]) => numbers.match(/\d+/g).map(Number));
+}
+
+export function numberWordsIn(text) {
+  const words = foldedText(text.replace(FIGURE, ' ')).match(/\p{L}+/gu) ?? [];
+  return words.filter((word) => NUMBER_WORDS.has(word));
 }
 
 export function figuresIn(text) {

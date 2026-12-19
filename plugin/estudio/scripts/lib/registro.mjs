@@ -33,13 +33,16 @@ export const HYPOTHESIS_ANSWERS = ['confirmada', CORRECTED_ANSWER, REJECTED_ANSW
 export const isHypothesisAnswer = (v) => HYPOTHESIS_ANSWERS.includes(v);
 export const HYPOTHESIS_ANSWER_RULE = `must be one of ${HYPOTHESIS_ANSWERS.join(', ')}`;
 
+export const PROPOSED_TEST_RULE = 'must be one line of text, the one thing to test in the next Vídeo';
+export const TEST_SOURCE_RULE = 'must be the name of the Vídeo whose test this Vídeo tries, in one line';
+
 export const HYPOTHESIS_RECORD = [
   ['hipotese', isLine, 'must be one line of text, the hypothesis proposed to her'],
   ['hipoteseResposta', isHypothesisAnswer, HYPOTHESIS_ANSWER_RULE],
   ['hipoteseCorrecao', isLine, 'must be one line of text, her words when she corrected the hypothesis'],
-  ['hipoteseTeste', isLine, 'must be one line of text, the one thing to test in the next Vídeo'],
-  ['testaTeste', isLine, 'must be one line of text, the test of an earlier Vídeo that this Vídeo tries'],
-  ['testaTesteDe', isLine, 'must be the name of the Vídeo whose test this Vídeo tries, in one line'],
+  ['hipoteseTeste', isLine, PROPOSED_TEST_RULE],
+  ['testaTesteTexto', isLine, 'must be one line of text, the test of an earlier Vídeo that this Vídeo tries'],
+  ['testaTesteDe', isLine, TEST_SOURCE_RULE],
 ];
 
 export const MARKS = [

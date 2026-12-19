@@ -1,4 +1,6 @@
-import { figuresHeldBy, figuresNotHeld, scenesNamedIn } from './cifras.mjs';
+import {
+  figuresHeldBy, figuresNotHeld, numberWordsIn, scenesNamedIn,
+} from './cifras.mjs';
 import { READ_CURVE } from './curva-de-retencao.mjs';
 import { historico } from './publicado.mjs';
 import {
@@ -95,12 +97,19 @@ function fieldProblems(field, answer, packet, held) {
   const scenes = packet.curvaDeRetencao?.quedas?.flatMap((drop) => (drop.cena ? [drop.cena.numero] : [])) ?? [];
   const unseenScenes = scenesNamedIn(text).filter((number) => !scenes.includes(number));
   const unheld = figuresNotHeld(text, held);
+  const spelled = numberWordsIn(text);
   return [
     ...(unheld.length === 0 ? [] : [{
       campo: field,
       reason: 'figure-not-found',
       cifras: unheld,
       message: `${field} names ${unheld.join(', ')}, which the numbers you received do not hold: take it out, or say it exactly as the numbers give it. A figure is never calculated, rounded or converted by you.`,
+    }]),
+    ...(spelled.length === 0 ? [] : [{
+      campo: field,
+      reason: 'figure-in-words',
+      palavras: spelled,
+      message: `${field} writes ${spelled.join(', ')} in words: write every figure in digits, exactly as the numbers you received give it, so that the check can find it, or say it with no number.`,
     }]),
     ...(unseenScenes.length === 0 ? [] : [{
       campo: field,

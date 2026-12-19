@@ -19,7 +19,7 @@ test('the Analista do canal is an Autor on Opus 5.5 that can only run commands a
 
 test('the persona takes its numbers from the one command, checks its answer with the other, and names every reason the check refuses', () => {
   const text = persona();
-  for (const token of ['numeros-para-analise', 'conferir-analise', 'figure-not-found', 'scene-not-seen', 'not-seen-differs', 'few-videos-mark', 'no-comparison', 'test-without-reason',
+  for (const token of ['numeros-para-analise', 'conferir-analise', 'figure-not-found', 'figure-in-words', 'scene-not-seen', 'not-seen-differs', 'few-videos-mark', 'no-comparison', 'test-without-reason',
     'naoVi', 'poucosVideos', 'curva-de-retencao', 'motivoSemCena']) {
     assert.ok(text.includes(token), `the persona never says ${token}`);
   }
@@ -36,7 +36,7 @@ test('the persona says what it does when a figure cannot be found, that it never
 
 test('the edicao skill gives the Analista the numbers of the command only, checks its answer before she sees it, and says what happens when a figure cannot be found', () => {
   const skill = edicao();
-  for (const token of ['analista-do-canal', 'numeros-para-analise', 'conferir-analise', 'figure-not-found', 'scene-not-seen', 'few-videos-mark', 'naoVi', 'poucosVideos', 'curva-de-retencao']) {
+  for (const token of ['analista-do-canal', 'numeros-para-analise', 'conferir-analise', 'figure-not-found', 'figure-in-words', 'scene-not-seen', 'few-videos-mark', 'naoVi', 'poucosVideos', 'curva-de-retencao']) {
     assert.ok(skill.includes(token), `the edicao skill never says ${token}`);
   }
   assert.match(skill, /Only `pronto: true` is shown to her/);

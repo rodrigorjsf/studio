@@ -1,6 +1,6 @@
 import { latestMeasuredMarkOf } from './comparacao.mjs';
 import {
-  CORRECTED_ANSWER, HYPOTHESIS_ANSWER_RULE, REJECTED_ANSWER, isHypothesisAnswer,
+  CORRECTED_ANSWER, HYPOTHESIS_ANSWER_RULE, PROPOSED_TEST_RULE, REJECTED_ANSWER, isHypothesisAnswer,
 } from './registro.mjs';
 import {
   isLine, isObject, parseJson,
@@ -31,7 +31,7 @@ function correctionProblem(input) {
 
 function testProblem(input) {
   if (input.teste == null) return null;
-  if (!isLine(input.teste)) return { reason: 'invalid-input', message: 'teste must be one line of text, the one thing to test in the next Vídeo' };
+  if (!isLine(input.teste)) return { reason: 'invalid-input', message: `teste ${PROPOSED_TEST_RULE}` };
   if (input.resposta === REJECTED_ANSWER) return { reason: 'test-of-rejected', message: `a hypothesis she ${REJECTED_ANSWER} keeps no test: the test rested on the reason she rejected` };
   return null;
 }

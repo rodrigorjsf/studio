@@ -165,7 +165,7 @@ test('an attempt names an unknown Projeto and an unknown Vídeo', () => {
 
 test('the commands that record other fields of the Vídeo cannot record a test or an attempt', () => {
   const dir = channelWith('Pompeia');
-  for (const field of ['hipoteseTeste', 'testaTeste', 'testaTesteDe']) {
+  for (const field of ['hipoteseTeste', 'testaTesteTexto', 'testaTesteDe']) {
     const video = run('registrar-video', dir, NARRADO, 'Pompeia', json({ [field]: TEST })).out;
     assert.deepEqual([video.recorded, video.reason], [false, 'invalid-record'], field);
     const performance = run('registrar-desempenho', dir, NARRADO, 'Pompeia', json({ [field]: TEST })).out;

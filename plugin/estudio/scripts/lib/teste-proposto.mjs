@@ -1,4 +1,5 @@
 import { hypothesisOf } from './hipotese.mjs';
+import { TEST_SOURCE_RULE } from './registro.mjs';
 import { isLine, isObject, parseJson } from './valores.mjs';
 import {
   findVideo, readVideoRecord, updateVideoRecord,
@@ -10,7 +11,7 @@ export const TRIED = 'tentado';
 export const NOT_TRIED = 'nao-tentado';
 
 export function triedProposalOf(record) {
-  return isLine(record.testaTeste) && isLine(record.testaTesteDe) ? { de: record.testaTesteDe, texto: record.testaTeste } : null;
+  return isLine(record.testaTesteTexto) && isLine(record.testaTesteDe) ? { de: record.testaTesteDe, texto: record.testaTesteTexto } : null;
 }
 
 const isTryingProposal = (entry, source, text) => entry.video !== source.video && entry.testaTeste?.de === source.video && entry.testaTeste.texto === text;
@@ -22,24 +23,45 @@ function proposedTestOf(entry, entries) {
   return { texto: text, situacao: triedBy.length > 0 ? TRIED : NOT_TRIED, tentadoPor: triedBy };
 }
 
-export const proposedTestsOf = (entries) => entries.map((entry) => (entry.hipotese ? { ...entry.hipotese, teste: proposedTestOf(entry, entries) } : null));
+export const hypothesesWithTestsOf = (entries) => entries.map((entry) => (entry.hipotese ? { ...entry.hipotese, teste: proposedTestOf(entry, entries) } : null));
 
 function inputProblem(input) {
   if (!isObject(input)) return `must be a JSON object with ${INPUTS.join(' and ')}`;
   const other = Object.keys(input).find((key) => !INPUTS.includes(key));
   if (other) return `${other} cannot be recorded here (${INPUTS.join(', ')})`;
-  if (!isLine(input.de)) return 'de must be the name of the Vídeo whose test this Vídeo tries, in one line';
+  if (!isLine(input.de)) return `de ${TEST_SOURCE_RULE}`;
   return 'remover' in input && input.remover !== true ? 'remover must be true' : null;
 }
 
-function sourceProblem(folder, projetoNome, input, video) {
-  if (input.de === video) return { reason: 'own-test' };
-  const source = findVideo(folder, projetoNome, input.de);
-  if (source.refusal) return { reason: 'unknown-source', message: `${input.de} is not a Vídeo of this Projeto` };
-  const { record, refusal } = readVideoRecord(source);
-  if (refusal) return refusal;
-  const test = hypothesisOf(record)?.teste?.texto ?? null;
-  return test === null ? { reason: 'no-proposed-test', message: `${source.video} has no test to try: the test is kept with a hypothesis she confirmed or corrected` } : { test, from: source.video };
+function sourceTestOf(folder, projetoNome, source, video) {
+  if (source === video) return { refusal: { reason: 'own-test' } };
+  const found = findVideo(folder, projetoNome, source);
+  if (found.refusal) return { refusal: { reason: 'unknown-source', message: `${source} is not a Vídeo of this Projeto` } };
+  const { record, refusal } = readVideoRecord(found);
+  if (refusal) return { refusal };
+  const text = hypothesisOf(record)?.teste?.texto ?? null;
+  if (text === null) return { refusal: { reason: 'no-proposed-test', message: `${found.video} has no test to try: the test is kept with a hypothesis she confirmed or corrected` } };
+  return { text, from: found.video };
+}
+
+function takeAttemptBack({ dir, projeto, video, record }, source) {
+  if (triedProposalOf(record)?.de !== source) return { recorded: false, reason: 'not-trying', projeto, video };
+  const { data, message } = updateVideoRecord(dir, (current) => {
+    current.testaTesteTexto = null;
+    current.testaTesteDe = null;
+  });
+  return data ? { recorded: true, projeto, video, testaTeste: null } : { recorded: false, reason: 'invalid-document', projeto, video, message };
+}
+
+function recordAttempt(folder, projetoNome, { dir, projeto, video }, source) {
+  const { text, from, refusal } = sourceTestOf(folder, projetoNome, source, video);
+  if (refusal) return { recorded: false, projeto, video, ...refusal };
+  const { data, message } = updateVideoRecord(dir, (current) => {
+    current.testaTesteTexto = text;
+    current.testaTesteDe = from;
+  });
+  if (!data) return { recorded: false, reason: 'invalid-document', projeto, video, message };
+  return { recorded: true, projeto, video, testaTeste: triedProposalOf(data) };
 }
 
 export function registrarTentativa(folder, projetoNome, videoNome, inputText) {
@@ -49,25 +71,8 @@ export function registrarTentativa(folder, projetoNome, videoNome, inputText) {
   if (problem) return { recorded: false, reason: 'invalid-input', message: problem };
   const found = findVideo(folder, projetoNome, videoNome);
   if (found.refusal) return { recorded: false, ...found.refusal };
-  const { projeto, video, dir } = found;
-  if (found.tipo !== 'narrado') return { recorded: false, reason: 'not-narrado', projeto, video };
+  if (found.tipo !== 'narrado') return { recorded: false, reason: 'not-narrado', projeto: found.projeto, video: found.video };
   const { record, refusal: unreadable } = readVideoRecord(found);
   if (unreadable) return { recorded: false, ...unreadable };
-
-  if (input.remover === true) {
-    if (triedProposalOf(record)?.de !== input.de) return { recorded: false, reason: 'not-trying', projeto, video };
-    const { data, message } = updateVideoRecord(dir, (current) => {
-      current.testaTeste = null;
-      current.testaTesteDe = null;
-    });
-    return data ? { recorded: true, projeto, video, testaTeste: null } : { recorded: false, reason: 'invalid-document', projeto, video, message };
-  }
-  const source = sourceProblem(folder, projetoNome, input, video);
-  if (source.reason) return { recorded: false, projeto, video, ...source };
-  const { data, message } = updateVideoRecord(dir, (current) => {
-    current.testaTeste = source.test;
-    current.testaTesteDe = source.from;
-  });
-  if (!data) return { recorded: false, reason: 'invalid-document', projeto, video, message };
-  return { recorded: true, projeto, video, testaTeste: triedProposalOf(data) };
+  return input.remover === true ? takeAttemptBack({ ...found, record }, input.de) : recordAttempt(folder, projetoNome, found, input.de);
 }

@@ -15,7 +15,7 @@ import {
 import { changesOf } from './mudancas-de-embalagem.mjs';
 import { layoutResultsOf } from './resultado-dos-layouts.mjs';
 import { testsOf } from './teste-do-youtube.mjs';
-import { proposedTestsOf, triedProposalOf } from './teste-proposto.mjs';
+import { hypothesesWithTestsOf, triedProposalOf } from './teste-proposto.mjs';
 import { traitsOf, varietyStagesOf } from './variedade-tracos.mjs';
 import {
   isHttpUrl, isIsoDate, isObject, nowOf, parseJson,
@@ -201,8 +201,8 @@ export function historico(folder, projetoNome) {
   }
   const ordered = entries.sort((a, b) => startedAt(a) - startedAt(b) || a.video.localeCompare(b.video, 'pt-BR'));
   const comparisons = comparisonsOf(ordered);
-  const proposedTests = proposedTestsOf(ordered);
-  const videos = ordered.map(({ iniciadoEm, ...entry }, index) => ({ ...entry, hipotese: proposedTests[index], comparacao: comparisons[index] }));
+  const hypotheses = hypothesesWithTestsOf(ordered);
+  const videos = ordered.map(({ iniciadoEm, ...entry }, index) => ({ ...entry, hipotese: hypotheses[index], comparacao: comparisons[index] }));
   return {
     read: true,
     projeto: projeto.id,
