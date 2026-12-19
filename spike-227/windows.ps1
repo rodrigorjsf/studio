@@ -70,11 +70,11 @@ switch ($Action) {
     try { $secret = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
     Configure @{ google_client_id = $id; google_client_secret = $secret.Trim(); google_auth_dir = $Folder }
     Remove-Variable secret
-    Write-Host 'Saved. Fully quit the Claude Desktop (tray icon > Quit) before its next session.'
+    Write-Host 'Saved. It applies to the next new Claude Code session (Desktop Code tab or CLI).'
   }
   'folder' {
     Configure @{ google_auth_dir = $Folder }
-    Write-Host 'Saved. Fully quit the Claude Desktop (tray icon > Quit) before its next session.'
+    Write-Host 'Saved. It applies to the next new Claude Code session (Desktop Code tab or CLI).'
   }
   'check' {
     Context
