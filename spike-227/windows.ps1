@@ -41,10 +41,14 @@ function Configure([hashtable]$values) {
 }
 
 function Run([string[]]$tools, [string]$prompt) {
+  $ErrorActionPreference = 'Continue'
   $allowed = ($tools | ForEach-Object { $Tool + $_ }) -join ','
-  $lines = & claude.cmd -p --output-format stream-json --verbose --allowedTools $allowed -- $prompt 2>$null
+  $lines = & claude.cmd -p --output-format stream-json --verbose --allowedTools $allowed -- $prompt 2>&1 | ForEach-Object { "$_" }
+  $results = 0
   foreach ($line in $lines) {
-    try { $event = $line | ConvertFrom-Json } catch { continue }
+    try { $event = $line | ConvertFrom-Json } catch { if ($line.Trim()) { Write-Host "  claude: $line" -ForegroundColor Yellow }; continue }
+    if ($event.type -eq 'result' -and $event.is_error) { Write-Host "  claude failed: $($event.result)" -ForegroundColor Red }
+    if ($event.type -eq 'user') { $results += @($event.message.content | Where-Object { $_.type -eq 'tool_result' }).Count }
     if ($event.type -eq 'assistant') {
       foreach ($part in $event.message.content) { if ($part.type -eq 'tool_use' -and $part.name -like "$Tool*") { Write-Host ('CALL ' + $part.name.Replace($Tool, '') + ' ' + ($part.input | ConvertTo-Json -Compress)) -ForegroundColor Cyan } }
     }
@@ -58,6 +62,7 @@ function Run([string[]]$tools, [string]$prompt) {
       }
     }
   }
+  if ($results -eq 0) { Write-Host '  ! No tool ran. If claude asked for a login, run claude.cmd, then /login, then /exit, and try again.' -ForegroundColor Yellow }
 }
 
 switch ($Action) {
