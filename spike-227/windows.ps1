@@ -33,7 +33,7 @@ function Context {
 
 function Configure([hashtable]$values) {
   ($values | ConvertTo-Json -Compress) | & claude.cmd plugin configure $Plugin --values-stdin
-  & claude.cmd plugin configure $Plugin | Select-String 'google_' | ForEach-Object {
+  & claude.cmd plugin configure $Plugin | Select-String 'google_(client|auth)' | ForEach-Object {
     $line = $_.Line
     $name = ([regex]::Match($line, 'google_[a-z_]+')).Value
     if ($line -match 'not set') { Write-Host "  - $name not set" } else { Write-Host "  - $name set" }
