@@ -1,10 +1,12 @@
 import path from 'node:path';
-import { DIFFERENT_LENGTH, NO_CURVE, READ_CURVE } from './curva-de-retencao.mjs';
+import {
+  DIFFERENT_LENGTH, NO_CURVE, READ_CURVE, isSameLength,
+} from './curva-de-retencao.mjs';
 import { CODIGOS_DO_ESPECTADOR } from './espectador.mjs';
 import { filesWithExtension } from './estado.mjs';
 import { ENTREGA } from './layout.mjs';
 import {
-  CRITICO_DO_ESPECTADOR_PROXIMIDADE_SEGUNDOS, RETENCAO_DIFERENCA_DO_ARQUIVO_SEGUNDOS, VIDEOS_MEDIDOS_PARA_PESAR,
+  CRITICO_DO_ESPECTADOR_PROXIMIDADE_SEGUNDOS, VIDEOS_MEDIDOS_PARA_PESAR,
 } from './limites.mjs';
 import { currentOpinion, versionOf } from './opiniao-do-espectador.mjs';
 
@@ -21,13 +23,12 @@ function publishedOpinionOf(dir) {
 }
 
 function comparisonOf(entry, dir) {
-  const left = (motivo) => ({ video: entry.video, motivo });
+  const leftOut = (motivo) => ({ video: entry.video, motivo });
   const curve = entry.curvaDeRetencao;
-  if (curve?.situacao !== READ_CURVE) return left(NO_CURVE);
+  if (curve?.situacao !== READ_CURVE) return leftOut(NO_CURVE);
   const opinion = publishedOpinionOf(dir);
-  if (!opinion) return left(NO_NOTES);
-  const sameLength = Math.abs(opinion.duracaoSeg - curve.arquivoPublicado.duracaoSeg) <= RETENCAO_DIFERENCA_DO_ARQUIVO_SEGUNDOS;
-  if (!sameLength) return left(DIFFERENT_LENGTH);
+  if (!opinion) return leftOut(NO_NOTES);
+  if (!isSameLength(opinion.duracaoSeg, curve.arquivoPublicado.duracaoSeg)) return leftOut(DIFFERENT_LENGTH);
   const notes = opinion.pontos.map(({ codigo, segundo }) => ({ codigo, perto: curve.quedas.some((drop) => isNear(segundo, drop)) }));
   const unnamed = curve.quedas.filter((drop) => !opinion.pontos.some(({ segundo }) => isNear(segundo, drop)));
   return {

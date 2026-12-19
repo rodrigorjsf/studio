@@ -206,7 +206,7 @@ const NO_NOTES_COUNTED = {
   naoNomeadas: 0,
   porCodigo: CODIGOS_DO_ESPECTADOR.map((codigo) => ({ codigo, proximas: 0, semQueda: 0 })),
 };
-const NOTHING_COMPARED = (deFora = []) => ({
+const nothingCompared = (deFora = []) => ({
   minimoParaJulgar: VIDEOS_MEDIDOS_PARA_PESAR,
   proximidadeSegundos: CRITICO_DO_ESPECTADOR_PROXIMIDADE_SEGUNDOS,
   assistiu: NO_NOTES_COUNTED,
@@ -542,14 +542,14 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
     ],
     medicao: ONE_MEASURED,
     layouts: NO_LAYOUT_TESTED,
-    calibracao: NOTHING_COMPARED([{ video: 'Zeta', motivo: 'sem-curva' }]),
+    calibracao: nothingCompared([{ video: 'Zeta', motivo: 'sem-curva' }]),
   });
 });
 
 test('historico of a Projeto with no Vídeo is an empty list', () => {
   const dir = canalAprovado(NARRADO);
   assert.deepEqual(historyOf(dir), {
-    read: true, projeto: NARRADO, tipo: 'narrado', videos: [], medicao: NONE_MEASURED, layouts: NO_LAYOUT_TESTED, calibracao: NOTHING_COMPARED(),
+    read: true, projeto: NARRADO, tipo: 'narrado', videos: [], medicao: NONE_MEASURED, layouts: NO_LAYOUT_TESTED, calibracao: nothingCompared(),
   });
 });
 

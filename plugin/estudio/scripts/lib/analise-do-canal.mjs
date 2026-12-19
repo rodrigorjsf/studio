@@ -32,9 +32,9 @@ function notSeenOf({
   ];
 }
 
-const calibrationGroups = (calibration) => [calibration.assistiu, calibration.semAssistir];
+const CALIBRATION_GROUPS = ['assistiu', 'semAssistir'];
 
-const isEarlyToJudge = (calibration) => calibrationGroups(calibration).some(({ videos, podemJulgar }) => videos > 0 && !podemJulgar);
+const groupsTooEarlyToJudge = (calibration) => CALIBRATION_GROUPS.filter((group) => calibration[group].videos > 0 && !calibration[group].podemJulgar);
 
 function packetOf(folder, projetoNome, videoNome) {
   const target = findPublishedNarrado(folder, projetoNome, videoNome, 'the numbers of a Vídeo are explained after she published it: record its link first');
@@ -60,7 +60,7 @@ function packetOf(folder, projetoNome, videoNome) {
       },
       poucosVideos: !measure.podemPesar,
       calibracao: history.calibracao,
-      cedoParaJulgar: isEarlyToJudge(history.calibracao),
+      cedoParaJulgar: groupsTooEarlyToJudge(history.calibracao),
       curvaDeRetencao: entry.curvaDeRetencao,
       alcance: entry.alcance === null ? null : reach,
       mudancas: entry.mudancas,
@@ -93,13 +93,14 @@ function shapeProblem(answer) {
   }
   if (!Array.isArray(answer.naoVi) || !answer.naoVi.every(isLine)) return 'naoVi must be a list of what you could not see, each one line';
   if (answer.calibracao !== null && !isLine(answer.calibracao)) return 'calibracao must be one line of text, or null';
-  for (const key of ['poucosVideos', 'cedoParaJulgar']) {
-    if (typeof answer[key] !== 'boolean') return `${key} must be true or false`;
-  }
-  return null;
+  if (typeof answer.poucosVideos !== 'boolean') return 'poucosVideos must be true or false';
+  const early = answer.cedoParaJulgar;
+  return Array.isArray(early) && early.every((group) => CALIBRATION_GROUPS.includes(group))
+    ? null
+    : `cedoParaJulgar must be the list of the groups of the calibration that are too early to judge, each one of ${CALIBRATION_GROUPS.join(', ')}`;
 }
 
-const sameSet = (first, second) => first.length === second.length && first.every((item) => second.includes(item));
+const sameSet = (first, second) => first.length === second.length && first.every((item) => second.includes(item)) && second.every((item) => first.includes(item));
 
 function fieldProblems(field, answer, packet, held) {
   const text = answer[field];
@@ -172,10 +173,10 @@ function calibrationProblems(answer, packet) {
       reason: 'no-calibration',
       message: 'no Vídeo was compared (calibracao.deFora says why): calibracao is null',
     }] : []),
-    ...(answer.cedoParaJulgar === cedoParaJulgar ? [] : [{
+    ...(sameSet(answer.cedoParaJulgar, cedoParaJulgar) ? [] : [{
       campo: 'cedoParaJulgar',
       reason: 'calibration-early-mark',
-      message: `cedoParaJulgar must be ${cedoParaJulgar}: the numbers weigh from ${calibracao.minimoParaJulgar} Vídeos compared, counting the ones that watched and the ones that did not apart`,
+      message: `cedoParaJulgar must be ${JSON.stringify(cedoParaJulgar)}: the numbers weigh from ${calibracao.minimoParaJulgar} Vídeos compared, counting the ones that watched and the ones that did not apart, and a group with Vídeos below that is too early to judge`,
     }]),
   ];
 }

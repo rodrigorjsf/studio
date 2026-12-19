@@ -18,7 +18,7 @@ const answerWith = (fields = {}) => ({
   naoVi: ['ctr'],
   poucosVideos: false,
   calibracao: LINE,
-  cedoParaJulgar: true,
+  cedoParaJulgar: ['assistiu'],
   ...fields,
 });
 
@@ -38,7 +38,7 @@ test('the packet holds the calibration the history gives, the Vídeos left out w
   assert.deepEqual(packet.calibracao, run('historico', dir, PROJETO).out.calibracao);
   assert.deepEqual([packet.calibracao.assistiu.videos, packet.calibracao.assistiu.proximas, packet.calibracao.assistiu.semQueda, packet.calibracao.assistiu.naoNomeadas], [1, 2, 1, 1]);
   assert.deepEqual(packet.calibracao.deFora.map(({ motivo }) => motivo), ['sem-curva', 'sem-curva', 'sem-curva', 'sem-curva']);
-  assert.equal(packet.cedoParaJulgar, true);
+  assert.deepEqual(packet.cedoParaJulgar, ['assistiu']);
 });
 
 test('with no Vídeo compared the packet has an empty calibration and does not say it is too early', () => {
@@ -47,7 +47,7 @@ test('with no Vídeo compared the packet has an empty calibration and does not s
   const packet = packetOf(dir);
 
   assert.deepEqual(packet.calibracao.comparados, []);
-  assert.equal(packet.cedoParaJulgar, false);
+  assert.deepEqual(packet.cedoParaJulgar, []);
 });
 
 test('a line that names only figures of the calibration, with the number of Vídeos it rests on and the mark of too early, passes the check', () => {
@@ -77,7 +77,7 @@ test('with a Vídeo compared the answer must carry its line, and with none it mu
   assert.deepEqual(problemsOf(checkOf(compared, answerWith({ calibracao: null }))), [['calibracao', 'calibration-missing']]);
 
   const none = comparedChannel({ withCurve: false });
-  const withoutCurve = { naoVi: ['curva-de-retencao', 'ctr'], cedoParaJulgar: false };
+  const withoutCurve = { naoVi: ['curva-de-retencao', 'ctr'], cedoParaJulgar: [] };
   const unsaid = 'O Crítico do espectador ainda não foi comparado com nenhum Vídeo.';
   assert.deepEqual(problemsOf(checkOf(none, answerWith({ ...withoutCurve, calibracao: unsaid }))), [['calibracao', 'no-calibration']]);
   assert.deepEqual(checkOf(none, answerWith({ ...withoutCurve, calibracao: null })).problemas, []);
@@ -86,7 +86,8 @@ test('with a Vídeo compared the answer must carry its line, and with none it mu
 test('the answer is marked too early to judge exactly when the packet says so', () => {
   const dir = comparedChannel();
 
-  assert.deepEqual(problemsOf(checkOf(dir, answerWith({ cedoParaJulgar: false }))), [['cedoParaJulgar', 'calibration-early-mark']]);
+  assert.deepEqual(problemsOf(checkOf(dir, answerWith({ cedoParaJulgar: [] }))), [['cedoParaJulgar', 'calibration-early-mark']]);
+  assert.deepEqual(problemsOf(checkOf(dir, answerWith({ cedoParaJulgar: ['assistiu', 'semAssistir'] }))), [['cedoParaJulgar', 'calibration-early-mark']]);
 });
 
 test('at the number of Vídeos the packet no longer says it is too early, and the mark must follow', () => {
@@ -98,15 +99,31 @@ test('at the number of Vídeos the packet no longer says it is too early, and th
 
   const rest = { naoVi: ['ctr', 'comparacao'], poucosVideos: true, calibracao: line };
 
-  assert.equal(packetOf(dir).cedoParaJulgar, false);
-  assert.deepEqual(checkOf(dir, answerWith({ ...rest, cedoParaJulgar: false })).problemas, []);
-  assert.deepEqual(problemsOf(checkOf(dir, answerWith({ ...rest, cedoParaJulgar: true }))), [['cedoParaJulgar', 'calibration-early-mark']]);
+  assert.deepEqual(packetOf(dir).cedoParaJulgar, []);
+  assert.deepEqual(checkOf(dir, answerWith({ ...rest, cedoParaJulgar: [] })).problemas, []);
+  assert.deepEqual(problemsOf(checkOf(dir, answerWith({ ...rest, cedoParaJulgar: ['assistiu'] }))), [['cedoParaJulgar', 'calibration-early-mark']]);
 });
 
-test('the answer is refused whole when the line is not one line of text or the mark is not true or false', () => {
+test('the mark names the group that is too early: Vídeos that watched at the number, with one that did not watch below it, mark only the one that did not', () => {
+  const dir = canalAprovado(PROJETO);
+  publishedWithOpinion(dir, VIDEO, { pontos: [noteAt('trecho-parado', 266)] });
+  Array.from({ length: VIDEOS_MEDIDOS_PARA_PESAR - 1 }, (_, index) => `Outro ${index + 1}`).forEach((name) => publishedWithOpinion(dir, name, { pontos: [noteAt('trecho-parado', 266)] }));
+  publishedWithOpinion(dir, 'Sem assistir', { pontos: [noteAt('trecho-parado', 266)], semAssistir: true });
+  pastedTotals(dir);
+  const line = 'Em 5 Vídeos que assistiram, 5 notas ficaram perto de uma queda, 0 sem queda por perto e 10 quedas sem nota; em 1 Vídeo sem assistir, 1 nota perto, 0 sem queda e 2 quedas sem nota, ainda cedo para julgar.';
+  const rest = { naoVi: ['ctr', 'comparacao'], poucosVideos: true, calibracao: line };
+
+  assert.deepEqual(packetOf(dir).cedoParaJulgar, ['semAssistir']);
+  assert.deepEqual(checkOf(dir, answerWith({ ...rest, cedoParaJulgar: ['semAssistir'] })).problemas, []);
+  assert.deepEqual(problemsOf(checkOf(dir, answerWith({ ...rest, cedoParaJulgar: [] }))), [['cedoParaJulgar', 'calibration-early-mark']]);
+  assert.deepEqual(problemsOf(checkOf(dir, answerWith({ ...rest, cedoParaJulgar: ['assistiu', 'semAssistir'] }))), [['cedoParaJulgar', 'calibration-early-mark']]);
+  assert.deepEqual(problemsOf(checkOf(dir, answerWith({ ...rest, cedoParaJulgar: ['semAssistir', 'semAssistir'] }))), [['cedoParaJulgar', 'calibration-early-mark']]);
+});
+
+test('the answer is refused whole when the line is not one line of text or the mark is not a list of the groups', () => {
   const dir = comparedChannel();
 
-  for (const fields of [{ calibracao: 7 }, { calibracao: 'duas\nlinhas' }, { calibracao: '' }, { cedoParaJulgar: 'sim' }]) {
+  for (const fields of [{ calibracao: 7 }, { calibracao: 'duas\nlinhas' }, { calibracao: '' }, { cedoParaJulgar: 'sim' }, { cedoParaJulgar: true }, { cedoParaJulgar: ['outro'] }, { cedoParaJulgar: [7] }]) {
     const out = checkOf(dir, answerWith(fields));
     assert.deepEqual([out.checked, out.reason], [false, 'invalid-input'], JSON.stringify(fields));
   }

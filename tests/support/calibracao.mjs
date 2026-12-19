@@ -7,7 +7,9 @@ import {
   buildVersion, cardsOf, decide, openReview, point, recordOpinion, videoBeingBuilt,
 } from './opiniao.mjs';
 import { URL_DO_VIDEO, json } from './publicado.mjs';
-import { curveInput, curveWith, registrarRetencao } from './retencao.mjs';
+import {
+  curveInput, curveWith, historyEntry, registrarRetencao,
+} from './retencao.mjs';
 
 export { PROJETO, point };
 
@@ -61,7 +63,11 @@ export function askForChanges(prepared) {
   assert.equal(decide(prepared.dir, { decisao: 'pedir-mudancas', notas: ['mais ritmo'] }, prepared.nome).decided, true);
 }
 
-export const calibrationOf = (dir) => run('historico', dir, PROJETO).out.calibracao;
+export const historyCalibration = (dir) => run('historico', dir, PROJETO).out.calibracao;
+
+export const dropSpansOf = (dir, nome) => historyEntry(dir, nome).curvaDeRetencao.quedas
+  .map(({ segundo, ateSegundo }) => [segundo, ateSegundo])
+  .sort((first, second) => first[0] - second[0]);
 
 export const codeRows = (group) => Object.fromEntries(group.porCodigo.map(({ codigo, proximas, semQueda }) => [codigo, [proximas, semQueda]]));
 

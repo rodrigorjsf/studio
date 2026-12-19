@@ -24,7 +24,7 @@ const answerWith = (fields = {}) => ({
   naoVi: ['curva-de-retencao', 'ctr'],
   poucosVideos: false,
   calibracao: null,
-  cedoParaJulgar: false,
+  cedoParaJulgar: [],
   ...fields,
 });
 
