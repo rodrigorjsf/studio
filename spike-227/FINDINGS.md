@@ -21,6 +21,14 @@ No channel number, e-mail, project name or client ID is recorded here.
 
 ## Windows (2026-12-18, Claude Desktop MSIX package `Claude_pzs8sxrjxfjjc` 19.28495.1.0, CLI 2.1.302)
 
-- MSIX AppData redirection reaches every process started from the Claude Desktop, including WSL and the `powershell.exe` it launches. A folder newly created under `%LOCALAPPDATA%` by such a process is redirected to `C:\WpSystem\<SID>\AppData\Local\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\<name>`. It does not appear in the real `C:\Users\<user>\AppData\Local`, as checked from `/mnt/c`. A folder under `%USERPROFILE%` is not redirected.
-  - Consequence for the store: the Desktop Code tab's services server would write `%LOCALAPPDATA%\estudio` into the package's private cache, while the CLI in an ordinary terminal writes the real folder. That gives two stores and two sign-ins, and uninstalling the Desktop deletes its copy. Which one wins also depends on who created the folder first: flexible virtualization writes in place into a folder that already exists.
-  - `claude plugin install` into a config under the redirected folder fails with `EXDEV: cross-device link not permitted, rename ...plugins\cache\temp_local_* -> ...plugins\cache\studio\estudio\0.8.0`.
+Observed (from the agent's `powershell.exe`, which runs under WSL started by the Claude Desktop):
+- A folder newly created under `%LOCALAPPDATA%` is redirected to `C:\WpSystem\<SID>\AppData\Local\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Local\<name>`. It is absent from the real `C:\Users\<user>\AppData\Local`, as checked from `/mnt/c`. `%APPDATA%` (Roaming) is redirected the same way, to `LocalCache\Roaming`. A folder under `%USERPROFILE%` is not redirected.
+- `claude plugin install` into an isolated config under the redirected `%LOCALAPPDATA%` fails with `EXDEV: cross-device link not permitted, rename ...plugins\cache\temp_local_* -> ...plugins\cache\studio\estudio\0.8.0`. The same command with the config under `%USERPROFILE%` succeeds.
+- The real `%USERPROFILE%\.claude` did not pick up the spike marketplace.
+
+Inferred, not yet tested:
+- that the Desktop Code tab's services server is redirected the same way, and so writes `%LOCALAPPDATA%\estudio` into the package's private cache;
+- that the CLI in an ordinary terminal (not started from the Desktop) writes the real folder, which would mean two stores and two sign-ins;
+- that a folder already existing in the real `%LOCALAPPDATA%` is written in place (MSIX flexible virtualization);
+- that uninstalling the Desktop deletes its LocalCache copy;
+- that a DPAPI blob sealed inside the package context opens outside it.
