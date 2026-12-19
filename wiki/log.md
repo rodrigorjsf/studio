@@ -686,7 +686,5 @@ Updated concepts/plugin-architecture.md, entities/studio-personas.md, overview.m
 
 Updated concepts/plugin-architecture.md, concepts/output-verification.md, overview.md; evidence: plugin/estudio/scripts/lib/narracao.mjs, plugin/estudio/mcp/review-copy.mjs, plugin/estudio/skills/novo-video/SKILL.md, plugin/estudio/skills/plano/SKILL.md, plugin/estudio/skills/estudio/references/autonomia.md, tests/narracao-roteiro-mudou.test.mjs, tests/mcp-judge-preview.test.mjs, tests/alta-sem-parar.test.mjs, docs/developer-guide.md.
 
-Updated concepts/plugin-architecture.md, concepts/approval-gate.md, entities/studio-personas.md, overview.md, index.md; evidence: plugin/estudio/scripts/lib/curto.mjs, plugin/estudio/scripts/lib/espectador.mjs, plugin/estudio/scripts/lib/custo.mjs, plugin/estudio/scripts/lib/autonomia.mjs, plugin/estudio/scripts/lib/video.mjs, plugin/estudio/scripts/lib/limites.mjs, plugin/estudio/mcp/viewer-review.mjs, plugin/estudio/mcp/tools.mjs, plugin/estudio/agents/critico-do-espectador.md, plugin/estudio/skills/novo-video/SKILL.md, plugin/estudio/skills/plano/SKILL.md, docs/developer-guide.md, README.md, tests/curto-promessa.test.mjs, tests/curto-espectador.test.mjs, tests/mcp-judge-curto.test.mjs
-
 ## [2026-12-19] ingest | Spike — where her Google authorization is kept (WSL and Windows)
 Added raw/research/youtube-connection/ (README.md, notes/google-authorization-spike.md), sources/google-authorization-spike.md; updated concepts/plugin-architecture.md, overview.md and index.md; ADR 0009 amended (issue #227).
