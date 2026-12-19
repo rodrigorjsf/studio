@@ -622,3 +622,6 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/cu
 
 ## [2026-12-18] update | the verify-estudio recipe reads the services tools from the plugin, so a turn allows the archive search tools (issue #173); `doctor` counts the plugin's own `userConfig` options; `runs` and `calls` read a run's evidence; the feature map names the Pesquisador de arquivo in `sourcing` and lists what it does not drive under "Not in the map", and a test holds the recipe to the plugin
 Updated concepts/plugin-architecture.md; evidence: .claude/skills/verify-estudio/bin/verify-estudio, .claude/skills/verify-estudio/bin/evidence.mjs, .claude/skills/verify-estudio/SKILL.md, .claude/skills/verify-estudio/features/, tests/verify-estudio-recipe.test.mjs, tests/verify-estudio-evidence.test.mjs, tests/verify-estudio-turn.test.mjs, tests/verify-estudio-doctor.test.mjs, docs/developer-guide.md
+
+## [2026-12-19] ingest | Spike — where her Google authorization is kept (WSL and Windows)
+Added raw/research/youtube-connection/ (README.md, notes/google-authorization-spike.md), sources/google-authorization-spike.md; updated concepts/plugin-architecture.md, overview.md and index.md; ADR 0009 amended (issue #227).

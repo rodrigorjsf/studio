@@ -38,3 +38,5 @@ When something fails repeatedly, when User has to re-explain, or when a workarou
 - New `.claude/skills/<name>` is gitignored: add `!.claude/skills/<name>/` to `.gitignore`.
 - `agy --mode auto` refused on this account; default mode searches web and writes files.
 - Testing marketplace `#ref` pins: `file://` refused; serve the repo via git smart-HTTP locally.
+- Desktop account `estudio` plugin shadows local installs: disable it to test a branch.
+- Desktop-launched WSL and `powershell.exe` see new AppData folders redirected into Claude's MSIX cache.
