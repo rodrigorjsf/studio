@@ -65,11 +65,12 @@ export function refusalOf(status, body) {
   return new Refusal('unexpected', 'Google answered in a way the studio does not know, so the numbers could not be read. Try again in a few minutes.');
 }
 
+export const failureOf = ({ status, body }) => (status === 401 ? new Unauthorized() : refusalOf(status, body));
+
 export async function getJson(url, accessToken) {
-  const { status, ok, body } = await googleRequest(url, { method: 'GET', headers: { authorization: `Bearer ${accessToken}` } });
-  if (ok) return body ?? {};
-  if (status === 401) throw new Unauthorized();
-  throw refusalOf(status, body);
+  const answer = await googleRequest(url, { method: 'GET', headers: { authorization: `Bearer ${accessToken}` } });
+  if (answer.ok) return answer.body ?? {};
+  throw failureOf(answer);
 }
 
 export function urlOf(base, pathname, query) {

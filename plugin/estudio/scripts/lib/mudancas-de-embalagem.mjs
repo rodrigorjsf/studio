@@ -3,15 +3,13 @@ import { readInput } from './creditos.mjs';
 import { MUDANCAS_DE_EMBALAGEM } from './layout.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { isDay, isObject, readJson } from './valores.mjs';
-import { findVideo, readVideoRecord } from './video.mjs';
+import { findPublishedNarrado } from './video.mjs';
 
 export const CHANGE_KINDS = ['titulo', 'miniatura'];
 
 const SCHEMA_VERSION = 1;
 const INPUT_FIELDS = ['mudou', 'em', 'remover'];
 const REQUIRED_FIELDS = ['mudou', 'em'];
-
-const refuse = (reason, extra = {}) => ({ recorded: false, reason, ...extra });
 
 const isChange = (entry) => isObject(entry) && CHANGE_KINDS.includes(entry.mudou) && isDay(entry.em);
 
@@ -31,26 +29,17 @@ function inputProblem(input) {
   return 'remover' in input && input.remover !== true ? 'remover must be true' : null;
 }
 
-function videoRefusal(found, record) {
-  if (found.tipo !== 'narrado') return refuse('not-narrado');
-  return record.url == null ? refuse('not-published', { message: 'a title or a thumbnail is changed on a Vídeo she already published: record its link first' }) : null;
-}
-
 export function registrarMudanca(folder, projetoNome, videoNome, inputText) {
   const { input, problem } = readInput(inputText, INPUT_FIELDS, REQUIRED_FIELDS);
   const invalid = problem ?? inputProblem(input);
-  if (invalid) return refuse('invalid-input', { message: invalid });
-  const found = findVideo(folder, projetoNome, videoNome);
-  if (found.refusal) return refuse(found.refusal.reason, found.refusal);
-  const { projeto, video, dir } = found;
-  const { record, refusal: unreadable } = readVideoRecord(found);
-  if (unreadable) return refuse(unreadable.reason, unreadable);
-  const blocked = videoRefusal(found, record);
-  if (blocked) return { ...blocked, projeto, video };
+  if (invalid) return { recorded: false, reason: 'invalid-input', message: invalid };
+  const target = findPublishedNarrado(folder, projetoNome, videoNome, 'a title or a thumbnail is changed on a Vídeo she already published: record its link first');
+  if (target.refusal) return { recorded: false, ...target.refusal };
+  const { projeto, video, dir } = target.found;
 
   const change = { mudou: input.mudou, em: input.em };
   const held = changesOf(dir);
-  if (input.remover === true && !held.some((other) => isSame(other, change))) return refuse('unknown-change', { projeto, video, mudancas: held });
+  if (input.remover === true && !held.some((other) => isSame(other, change))) return { recorded: false, reason: 'unknown-change', projeto, video, mudancas: held };
   const mudancas = (input.remover === true ? held.filter((other) => !isSame(other, change)) : [...held.filter((other) => !isSame(other, change)), change]).sort(byDayThenKind);
   const file = videoPath(dir, MUDANCAS_DE_EMBALAGEM);
   if (mudancas.length === 0) fs.rmSync(file, { force: true });

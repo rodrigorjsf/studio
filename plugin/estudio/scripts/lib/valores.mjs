@@ -24,7 +24,9 @@ export const isPercentage = (v) => typeof v === 'number' && Number.isFinite(v) &
 
 export const byName = (a, b) => a.localeCompare(b, 'pt-BR');
 
-export const DAY_MS = 24 * 60 * 60 * 1000;
+export const HOUR_MS = 60 * 60 * 1000;
+
+export const DAY_MS = 24 * HOUR_MS;
 
 export const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
 

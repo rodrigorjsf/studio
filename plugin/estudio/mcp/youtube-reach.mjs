@@ -1,13 +1,13 @@
 import { Refusal } from './refusal.mjs';
 import { googleRequest } from './google-request.mjs';
 import {
-  Unauthorized, checkedVideoId, getJson, guardedRead, pacificDay, publicationStartOf, readingOf, readyToRead, refusalOf, reportingBase, urlOf,
+  checkedVideoId, failureOf, getJson, guardedRead, pacificDay, publicationStartOf, readingOf, readyToRead, reportingBase, urlOf,
 } from './youtube-access.mjs';
+import { REACH_REPORT_TYPE } from '../scripts/lib/registro.mjs';
 import {
   isDay, isIsoDate, isPercentage, nowOf, wholeCount,
 } from '../scripts/lib/valores.mjs';
 
-export const REACH_REPORT = 'channel_reach_basic_a1';
 const JOB_NAME = 'estudio-channel-reach';
 const FIRST_NUMBERS_HOURS = 48;
 const MAX_PAGES = 20;
@@ -30,38 +30,37 @@ async function pagesOf(environment, accessToken, pathname, query, key) {
   throw unexpected('Google listed more pages of reports than the studio reads, so it stopped. Try again later.');
 }
 
-const reachJobOf = async (environment, accessToken) => (await pagesOf(environment, accessToken, '/v1/jobs', {}, 'jobs')).find((job) => job.reportTypeId === REACH_REPORT) ?? null;
+const reachJobOf = async (environment, accessToken) => (await pagesOf(environment, accessToken, '/v1/jobs', {}, 'jobs')).find((job) => job.reportTypeId === REACH_REPORT_TYPE) ?? null;
 
 async function createReachJob(environment, accessToken) {
-  const { status, ok, body } = await googleRequest(urlOf(reportingBase(environment), '/v1/jobs', {}), {
+  const answer = await googleRequest(urlOf(reportingBase(environment), '/v1/jobs', {}), {
     method: 'POST',
     headers: { authorization: `Bearer ${accessToken}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ reportTypeId: REACH_REPORT, name: JOB_NAME }),
+    body: JSON.stringify({ reportTypeId: REACH_REPORT_TYPE, name: JOB_NAME }),
   });
-  if (ok) return body;
-  if (status === 401) throw new Unauthorized();
-  if (status === 409) return null;
-  throw refusalOf(status, body);
+  if (answer.ok) return answer.body;
+  if (answer.status === 409) return null;
+  throw failureOf(answer);
 }
 
 const switchedOnAnswer = (reason, job, message) => ({
   ok: true, reason, jobId: job.id, primeirosNumerosEmHoras: FIRST_NUMBERS_HOURS, message,
 });
 
+const alreadyOnAnswer = (job) => switchedOnAnswer('already-on', job, `The report of thumbnail impressions and click-through rate by day was already switched on, and nothing was created. ${FIRST_REPORT_TAKES_TIME}`);
+
 export async function switchOnReach(environment) {
   await readyToRead(environment);
   return guardedRead(environment, nowOf(environment), async (accessToken) => {
     const existing = await reachJobOf(environment, accessToken);
-    if (existing) {
-      return switchedOnAnswer('already-on', existing, `The report of thumbnail impressions and click-through rate by day was already switched on, and nothing was created. ${FIRST_REPORT_TAKES_TIME}`);
-    }
+    if (existing) return alreadyOnAnswer(existing);
     const created = await createReachJob(environment, accessToken);
     if (created) {
       return switchedOnAnswer('switched-on', created, `The report of thumbnail impressions and click-through rate by day is switched on. Switching it on changes nothing on her channel. ${FIRST_REPORT_TAKES_TIME} Read it with youtube_read_reach after that.`);
     }
     const raced = await reachJobOf(environment, accessToken);
     if (!raced) throw unexpected('Google said the report already exists and then did not list it, so the studio could not tell. Try again in a few minutes.');
-    return switchedOnAnswer('already-on', raced, `The report of thumbnail impressions and click-through rate by day was already switched on, and nothing was created. ${FIRST_REPORT_TAKES_TIME}`);
+    return alreadyOnAnswer(raced);
   });
 }
 
@@ -79,11 +78,10 @@ async function textOfReport(environment, accessToken, report) {
   if (url.origin !== new URL(reportingBase(environment)).origin) {
     throw unexpected('A report came with an address that is not Google\'s reporting service, so the studio did not fetch it.');
   }
-  const { status, ok, body, text } = await googleRequest(url.toString(), { method: 'GET', headers: { authorization: `Bearer ${accessToken}` } });
-  if (ok) return text;
-  if (status === 401) throw new Unauthorized();
-  if (status === 404 || status === 410) return null;
-  throw refusalOf(status, body);
+  const answer = await googleRequest(url.toString(), { method: 'GET', headers: { authorization: `Bearer ${accessToken}` } });
+  if (answer.ok) return answer.text;
+  if (answer.status === 404 || answer.status === 410) return null;
+  throw failureOf(answer);
 }
 
 function dayOfCell(cell) {
@@ -96,10 +94,10 @@ function rowsOf(text, videoId) {
   const lines = text.split(/\r?\n/).filter((line) => line.trim() !== '');
   if (lines.length === 0) return [];
   const header = lines[0].split(',').map((name) => name.trim());
-  const at = Object.fromEntries(NEEDED_COLUMNS.map((name) => [name, header.indexOf(name)]));
-  if (NEEDED_COLUMNS.some((name) => at[name] < 0)) throw unexpected(`A report of thumbnail numbers did not have the columns the studio needs (${NEEDED_COLUMNS.join(', ')}), so nothing was read.`);
-  return lines.slice(1).map((line) => line.split(',')).filter((cells) => cells[at.video_id] === videoId).map((cells) => {
-    const cell = (name) => (cells[at[name]] ?? '').trim();
+  const columnIndex = Object.fromEntries(NEEDED_COLUMNS.map((name) => [name, header.indexOf(name)]));
+  if (NEEDED_COLUMNS.some((name) => columnIndex[name] < 0)) throw unexpected(`A report of thumbnail numbers did not have the columns the studio needs (${NEEDED_COLUMNS.join(', ')}), so nothing was read.`);
+  return lines.slice(1).map((line) => line.split(',')).filter((cells) => cells[columnIndex.video_id] === videoId).map((cells) => {
+    const cell = (name) => (cells[columnIndex[name]] ?? '').trim();
     const dia = dayOfCell(cell('date'));
     const impressoes = cell('video_thumbnail_impressions') === '' ? NaN : Number(cell('video_thumbnail_impressions'));
     const ctr = cell('video_thumbnail_impressions_ctr') === '' ? null : Number(cell('video_thumbnail_impressions_ctr'));

@@ -180,6 +180,17 @@ export function readVideoRecord({ dir, projeto, video }) {
   }
 }
 
+export function findPublishedNarrado(folder, projetoNome, videoNome, notPublishedMessage) {
+  const found = findVideo(folder, projetoNome, videoNome);
+  if (found.refusal) return { refusal: found.refusal };
+  const { projeto, video } = found;
+  const { record, refusal: unreadable } = readVideoRecord(found);
+  if (unreadable) return { refusal: unreadable };
+  if (found.tipo !== 'narrado') return { refusal: { reason: 'not-narrado', projeto, video } };
+  if (record.url == null) return { refusal: { reason: 'not-published', projeto, video, message: notPublishedMessage } };
+  return { found, record };
+}
+
 // Reads the Vídeo document's record in `dir`, lets `change` edit it in place and writes it back,
 // the pt-BR body kept as is. Returns {data} (the record written) or {message} when the document's
 // frontmatter is malformed, in which case nothing is written.

@@ -11,7 +11,7 @@ import { videoPath } from './narracao-estagio.mjs';
 import {
   DAY_MS, isIsoDate, isObject, isPositiveNumber, nowOf, readJson,
 } from './valores.mjs';
-import { findVideo, readVideoRecord } from './video.mjs';
+import { findPublishedNarrado } from './video.mjs';
 
 const SCHEMA_VERSION = 1;
 export const READ_CURVE = 'lida';
@@ -74,11 +74,6 @@ function inputProblem(input) {
   return null;
 }
 
-function videoRefusal(found, record) {
-  if (found.tipo !== 'narrado') return refuse('not-narrado');
-  return record.url == null ? refuse('not-published', { message: 'a curve is read for a Vídeo she already published: record its link first' }) : null;
-}
-
 function sceneSourceOf(dir, publishedSeconds) {
   const reference = narradoShotReference(dir);
   if (reference.reason) return { entregaSeg: null, reason: reference.reason };
@@ -139,13 +134,9 @@ export function registrarRetencao(folder, projetoNome, videoNome, inputText) {
   const { input, problem } = readInput(inputText, INPUT_FIELDS, []);
   const invalid = problem ?? (input && inputProblem(input)) ?? (input && 'em' in input && !isIsoDate(input.em) ? 'em must be a date (ISO), when the curve was read' : null);
   if (invalid) return refuse('invalid-input', { message: invalid });
-  const found = findVideo(folder, projetoNome, videoNome);
-  if (found.refusal) return refuse(found.refusal.reason, found.refusal);
-  const { projeto, video, dir } = found;
-  const { record, refusal: unreadable } = readVideoRecord(found);
-  if (unreadable) return refuse(unreadable.reason, unreadable);
-  const blocked = videoRefusal(found, record);
-  if (blocked) return { ...blocked, projeto, video };
+  const target = findPublishedNarrado(folder, projetoNome, videoNome, 'a curve is read for a Vídeo she already published: record its link first');
+  if (target.refusal) return refuse(target.refusal.reason, target.refusal);
+  const { projeto, video, dir } = target.found;
 
   const readAt = input.em ?? nowOf().toISOString();
   const { stored, message } = input.poucasVisualizacoes === true ? fewViewsRecord(readAt) : readCurveRecord(dir, input, readAt);

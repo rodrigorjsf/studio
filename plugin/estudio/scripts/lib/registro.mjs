@@ -43,6 +43,7 @@ export const MARKS = [
   { name: '28dias', days: 28, views: 'visualizacoes28dias' },
 ];
 export const CURVE_PARTS = 100;
+export const REACH_REPORT_TYPE = 'channel_reach_basic_a1';
 export const isMarkName = (v) => MARKS.some(({ name }) => name === v);
 export const marksIn = (list) => MARKS.map(({ name }) => name).filter((name) => list.includes(name));
 export const dismissedMarksOf = (data) => marksIn(Array.isArray(data.lembretesDispensados) ? data.lembretesDispensados : []);

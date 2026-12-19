@@ -160,7 +160,7 @@ test('the performance step collects the daily impressions, records them, says wh
 
 test('the connection section switches the report on after she connects, tells her the first numbers take up to two days and collects whenever she opens the Estúdio', () => {
   mentions(reference, [
-    'youtube_reach_switch_on', 'youtube_read_reach', 'changes nothing on her channel', 'two days', '60 days', 'YouTube Reporting API', 'three services', '`not-switched-on`', '`no-report-yet`', '`alcance`', '`criadosApos`', 'zero impressions',
+    'youtube_reach_switch_on', 'youtube_read_reach', 'changes nothing on her channel', 'two days', '60 days', 'YouTube Reporting API', 'three services', '`not-switched-on`', '`no-report-yet`', '`alcances`', '`criadosApos`', 'zero impressions',
     'ALCANCE_NOVA_LEITURA_APOS_HORAS',
   ], 'the connection section');
   assert.ok(reference.indexOf('### Signing in') < reference.indexOf('Right away call `youtube_reach_switch_on`'));

@@ -1,4 +1,5 @@
 import { run, runWithEnv } from './narrado.mjs';
+import { dayShifted } from '../../plugin/estudio/scripts/lib/valores.mjs';
 import { json } from './publicado.mjs';
 import {
   PROJETO, READ_AT, VIDEO, historyEntry, publishedNarrado,
@@ -12,7 +13,7 @@ export const FIRST_DAY = '2026-11-30';
 export const LAST_DAY = '2026-12-29';
 export const REPORTS_UNTIL = '2026-12-27T08:00:00.000Z';
 
-export const dayAt = (offset, from = FIRST_DAY) => new Date(Date.parse(from) + offset * 86400000).toISOString().slice(0, 10);
+export const dayAt = (offset, from = FIRST_DAY) => dayShifted(from, offset);
 
 export const dayOfNumbers = (dia, impressoes, ctr) => ({ dia, impressoes, ctr });
 

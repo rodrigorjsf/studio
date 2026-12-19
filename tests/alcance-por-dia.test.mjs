@@ -188,7 +188,7 @@ test('forgetting the readings of one Vídeo leaves the daily numbers of another'
 test('the Vídeos whose daily numbers are to be collected are listed: one never read, and one read more than the named hours ago', () => {
   const fixture = publishedNarrado();
   const at = (hours) => ({ ESTUDIO_NOW: new Date(Date.parse(READ_AT) + hours * 3600000).toISOString() });
-  const listed = (hours) => runWithEnv(at(hours), 'conferir-leituras', fixture.dir).out.alcance;
+  const listed = (hours) => runWithEnv(at(hours), 'conferir-leituras', fixture.dir).out.alcances;
   assert.deepEqual(listed(0), [{ projeto: PROJETO, video: VIDEO, motivo: 'sem-alcance', criadosApos: null, lidaEm: null }]);
 
   registrarAlcance(fixture.dir, reachInput(daysFrom(dayAt(1), [[1000, 9]]), SHORT_SPAN));
@@ -205,7 +205,7 @@ test('an unpublished Vídeo is not listed to have its daily numbers collected', 
   const doc = path.join(fixture.video, 'video.md');
   fs.writeFileSync(doc, fs.readFileSync(doc, 'utf8').replace(/^url: .*\n/m, '').replace(/^publicadoEm: .*\n/m, ''));
 
-  assert.deepEqual(run('conferir-leituras', fixture.dir).out.alcance, []);
+  assert.deepEqual(run('conferir-leituras', fixture.dir).out.alcances, []);
 });
 
 test('a Short is read like a long Vídeo', () => {

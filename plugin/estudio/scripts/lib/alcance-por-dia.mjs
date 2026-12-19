@@ -5,20 +5,17 @@ import { ALCANCE_POR_DIA } from './layout.mjs';
 import { ALCANCE_NOVA_LEITURA_APOS_HORAS } from './limites.mjs';
 import { changesOf } from './mudancas-de-embalagem.mjs';
 import { videoPath } from './narracao-estagio.mjs';
+import { REACH_REPORT_TYPE } from './registro.mjs';
 import {
-  isDay, isIsoDate, isObject, isPercentage, nowOf, readJson, wholeCount,
+  HOUR_MS, isDay, isIsoDate, isObject, isPercentage, nowOf, readJson, wholeCount,
 } from './valores.mjs';
-import { findVideo, readVideoRecord } from './video.mjs';
+import { findPublishedNarrado } from './video.mjs';
 
 const SCHEMA_VERSION = 1;
-const REPORT_TYPE = 'channel_reach_basic_a1';
 const READ = 'lida';
 const INPUT_FIELDS = ['de', 'ate', 'dias', 'relatoriosAte', 'em'];
 const REQUIRED_FIELDS = ['de', 'ate', 'dias', 'relatoriosAte'];
 const OWN_CALCULATION = ['ctrPonderado', 'antesEDepois'];
-const HOUR_MS = 60 * 60 * 1000;
-
-const refuse = (reason, extra = {}) => ({ recorded: false, reason, ...extra });
 
 const isDayOfNumbers = (entry) => isObject(entry) && isDay(entry.dia) && wholeCount(entry.impressoes) && (entry.ctr === null || isPercentage(entry.ctr));
 
@@ -95,7 +92,7 @@ function mergedWith(stored, input, readAt) {
   return {
     schemaVersion: SCHEMA_VERSION,
     fonte: READ,
-    relatorio: REPORT_TYPE,
+    relatorio: REACH_REPORT_TYPE,
     lidaEm: readAt,
     relatoriosAte: stored ? laterOf(stored.relatoriosAte, input.relatoriosAte) : input.relatoriosAte,
     de: stored && stored.de < input.de ? stored.de : input.de,
@@ -104,22 +101,13 @@ function mergedWith(stored, input, readAt) {
   };
 }
 
-function videoRefusal(found, record) {
-  if (found.tipo !== 'narrado') return refuse('not-narrado');
-  return record.url == null ? refuse('not-published', { message: 'daily numbers are read for a Vídeo she already published: record its link first' }) : null;
-}
-
 export function registrarAlcance(folder, projetoNome, videoNome, inputText) {
   const { input, problem } = readInput(inputText, INPUT_FIELDS, REQUIRED_FIELDS);
   const invalid = problem ?? inputProblem(input);
-  if (invalid) return refuse('invalid-input', { message: invalid });
-  const found = findVideo(folder, projetoNome, videoNome);
-  if (found.refusal) return refuse(found.refusal.reason, found.refusal);
-  const { projeto, video, dir } = found;
-  const { record, refusal: unreadable } = readVideoRecord(found);
-  if (unreadable) return refuse(unreadable.reason, unreadable);
-  const blocked = videoRefusal(found, record);
-  if (blocked) return { ...blocked, projeto, video };
+  if (invalid) return { recorded: false, reason: 'invalid-input', message: invalid };
+  const target = findPublishedNarrado(folder, projetoNome, videoNome, 'daily numbers are read for a Vídeo she already published: record its link first');
+  if (target.refusal) return { recorded: false, ...target.refusal };
+  const { projeto, video, dir } = target.found;
 
   const stored = mergedWith(storedReachOf(dir), input, input.em ?? nowOf().toISOString());
   fs.writeFileSync(videoPath(dir, ALCANCE_POR_DIA), `${JSON.stringify(stored, null, 2)}\n`);
