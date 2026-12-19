@@ -6,13 +6,16 @@ import { nfc, subfolders } from './estado.mjs';
 import { evidenceOf, validationOf } from './evidencia.mjs';
 import { hypothesisOf } from './hipotese.mjs';
 import { PROJETOS, VIDEOS, VIDEO_DOC } from './layout.mjs';
+import { NUMBER_KEYS, pastedNumbersReplaced, performanceOriginsOf, writeNumbers } from './desempenho-origem.mjs';
 import {
-  dismissedMarksOf, isMarkName, MARK_RULE, marksIn, PERFORMANCE_RECORD,
+  dismissedMarksOf, isMarkName, isPerformanceSource, MARK_RULE, marksIn, PASTED_SOURCE, PERFORMANCE_RECORD, PERFORMANCE_SOURCE_RULE, READ_SOURCE,
 } from './registro.mjs';
 import { layoutResultsOf } from './resultado-dos-layouts.mjs';
 import { testsOf } from './teste-do-youtube.mjs';
 import { traitsOf, varietyStagesOf } from './variedade-tracos.mjs';
-import { isHttpUrl, isIsoDate, isObject, parseJson } from './valores.mjs';
+import {
+  isHttpUrl, isIsoDate, isObject, nowOf, parseJson,
+} from './valores.mjs';
 import {
   findProjetoVideos, findVideo, isShort, readVideoRecord, statusOf, updateVideoRecord,
 } from './video.mjs';
@@ -57,12 +60,35 @@ export function publicar(folder, projetoNome, videoNome, inputText) {
 const performanceOf = (data) => Object.fromEntries(PERFORMANCE_RECORD.map(([key]) => [key, data[key] ?? null]));
 
 const DISMISSAL_INPUT = 'dispensar';
+const SOURCE_INPUT = 'fonte';
+const DATE_INPUT = 'em';
+const REPLACE_INPUT = 'substituir';
 const dismissalProblem = (value) => (Array.isArray(value) && value.length > 0 && value.every(isMarkName)
   ? null
   : `${DISMISSAL_INPUT} must be a list with at least one mark, each ${MARK_RULE}`);
 
+function describingProblem(input) {
+  const described = [SOURCE_INPUT, DATE_INPUT, REPLACE_INPUT].filter((key) => key in input);
+  if (described.length === 0) return null;
+  const given = NUMBER_KEYS.filter((key) => input[key] != null);
+  if (given.length === 0) return `${described.join(', ')} describe the numbers of this call, and it records none`;
+  if (!(REPLACE_INPUT in input)) return null;
+  if (input[SOURCE_INPUT] !== READ_SOURCE) return `${REPLACE_INPUT} goes only with ${SOURCE_INPUT} ${READ_SOURCE}`;
+  const notRecorded = input[REPLACE_INPUT].find((key) => !given.includes(key));
+  return notRecorded ? `${REPLACE_INPUT} names ${notRecorded}, which this call does not record` : null;
+}
+
+function describingFieldProblem(key, value) {
+  if (key === SOURCE_INPUT) return isPerformanceSource(value) ? null : `${SOURCE_INPUT} ${PERFORMANCE_SOURCE_RULE}`;
+  if (key === DATE_INPUT) return isIsoDate(value) ? null : `${DATE_INPUT} must be a date (ISO), when the numbers were read or pasted`;
+  return Array.isArray(value) && value.length > 0 && value.every((name) => NUMBER_KEYS.includes(name))
+    ? null
+    : `${REPLACE_INPUT} must be a list with at least one number of ${NUMBER_KEYS.join(', ')}`;
+}
+
 function performanceProblem(input) {
-  const shape = `a JSON object with at least one of ${[...PERFORMANCE_RECORD.map(([key]) => key), DISMISSAL_INPUT].join(', ')}`;
+  const described = [SOURCE_INPUT, DATE_INPUT, REPLACE_INPUT];
+  const shape = `a JSON object with at least one of ${[...NUMBER_KEYS, DISMISSAL_INPUT].join(', ')}, and, for the numbers, ${described.join(', ')}`;
   if (!isObject(input) || Object.keys(input).length === 0) return `must be ${shape}`;
   for (const [key, value] of Object.entries(input)) {
     if (key === DISMISSAL_INPUT) {
@@ -70,11 +96,16 @@ function performanceProblem(input) {
       if (problem) return problem;
       continue;
     }
+    if (described.includes(key)) {
+      const problem = describingFieldProblem(key, value);
+      if (problem) return problem;
+      continue;
+    }
     const field = PERFORMANCE_RECORD.find(([name]) => name === key);
     if (!field) return `${key} cannot be recorded here; ${shape}`;
     if (value !== null && !field[1](value)) return `${key} ${JSON.stringify(value)} ${field[2]}`;
   }
-  return null;
+  return describingProblem(input);
 }
 
 export function registrarDesempenho(folder, projetoNome, videoNome, inputText) {
@@ -88,14 +119,34 @@ export function registrarDesempenho(folder, projetoNome, videoNome, inputText) {
   if (unreadable) return { recorded: false, ...unreadable };
   if (record.url == null) return { recorded: false, reason: 'not-published', projeto, video, status: statusOf(record) };
 
-  const { [DISMISSAL_INPUT]: toDismiss = [], ...numbers } = input;
+  const {
+    [DISMISSAL_INPUT]: toDismiss = [], [SOURCE_INPUT]: source = PASTED_SOURCE, [DATE_INPUT]: date = nowOf().toISOString(), [REPLACE_INPUT]: agreed = [], ...numbers
+  } = input;
+  const replaced = pastedNumbersReplaced(record, numbers, source, agreed);
+  if (replaced.length > 0) {
+    return {
+      recorded: false,
+      reason: 'replaces-pasted',
+      projeto,
+      video,
+      campos: replaced,
+      message: `A number she pasted would be replaced by a different number read from YouTube (${replaced.map(({ campo }) => campo).join(', ')}). Tell her both numbers and where each came from, and record the read one only if she says so, naming it in ${REPLACE_INPUT}.`,
+    };
+  }
   const { data, message } = updateVideoRecord(dir, (current) => {
-    Object.assign(current, numbers);
+    writeNumbers(current, numbers, source, date);
     if (toDismiss.length > 0) current.lembretesDispensados = marksIn([...dismissedMarksOf(current), ...toDismiss]);
   });
   if (!data) return { recorded: false, reason: 'invalid-document', projeto, video, message };
   return {
-    recorded: true, projeto, video, status: data.status, url: data.url, desempenho: performanceOf(data), lembretesDispensados: dismissedMarksOf(data),
+    recorded: true,
+    projeto,
+    video,
+    status: data.status,
+    url: data.url,
+    desempenho: performanceOf(data),
+    desempenhoOrigem: performanceOriginsOf(data),
+    lembretesDispensados: dismissedMarksOf(data),
   };
 }
 
@@ -133,6 +184,7 @@ export function historico(folder, projetoNome) {
       publicadoEm: record.publicadoEm ?? null,
       url: record.url ?? null,
       desempenho: performanceOf(record),
+      desempenhoOrigem: performanceOriginsOf(record),
       hipotese: hypothesisOf(record),
       testes: testsOf(path.join(videosDir, name)),
       ...(projeto.tipo === 'narrado' && varietyOf(record, path.join(videosDir, name))),

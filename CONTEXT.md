@@ -183,8 +183,12 @@ The check that a long Narrado Vídeo does not repeat the mold of the latest ones
 _Avoid_: anti-repetição, detector de plágio
 
 **Lembrete de números**:
-The one line, once per session, that a published Narrado Vídeo is due for its views at 7 or 28 days (from 28 days on only the 28-day mark), with a long Vídeo and its Shorts asked for together. She pastes the numbers, leaves it for later or dismisses the mark; dismissing one mark never dismisses the other. It never counts as a Vídeo waiting for her and never changes the next step.
+The one line, once per session, that a published Narrado Vídeo is due for its views at 7 or 28 days (from 28 days on only the 28-day mark), with a long Vídeo and its Shorts asked for together. She pastes the numbers, leaves it for later or dismisses the mark; dismissing one mark never dismisses the other. With her channel connected, the Diretor reads the numbers instead (a Leitura do canal) and the reminder returns only when the reading fails. It never counts as a Vídeo waiting for her and never changes the next step.
 _Avoid_: alerta, notificação, tarefa
+
+**Leitura do canal**:
+Her published Vídeos' numbers fetched from YouTube by the services server, read only, once she connected her channel: views at 7 and 28 days and the average percentage viewed. Each number is recorded by the same command as a pasted one, with its origin (read or pasted) and the day. A number she typed is never replaced by a read one without telling her, a Vídeo whose numbers were read raises no Lembrete de números, and when the reading fails the reminder stands. She can disconnect at any time: the authorization is revoked at Google and deleted, and every number that was read goes with it, the pasted ones stay.
+_Avoid_: sincronização, integração, API do YouTube (she never sees an API)
 
 **Comparação com o canal**:
 A measured Vídeo's views set against the median of the channel's other Vídeos of the same format and measure (28 days, else 7): the median, how many Vídeos it rests on and the ratio. Long Vídeos and Shorts, and 7-day and 28-day views, are never mixed, and with no other measured Vídeo there is no comparison. Retention and CTR are shown beside it, with no combined score. From 5 measured Vídeos of a format the numbers may weigh in the recommended topic; below that they are hypotheses only.

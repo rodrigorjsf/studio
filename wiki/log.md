@@ -688,3 +688,7 @@ Updated concepts/plugin-architecture.md, concepts/output-verification.md, overvi
 
 ## [2026-12-19] ingest | Spike — where her Google authorization is kept (WSL and Windows)
 Added raw/research/youtube-connection/ (README.md, notes/google-authorization-spike.md), sources/google-authorization-spike.md; updated concepts/plugin-architecture.md, overview.md and index.md; ADR 0009 amended (issue #227).
+
+## [2026-12-19] update | her YouTube channel can be connected, read only, and her published Vídeos' views at 7 and 28 days and average percentage viewed arrive by themselves: the services server has `youtube_status`, `youtube_connect_start`, `youtube_connect_wait`, `youtube_read_numbers` and `youtube_disconnect` (scopes `youtube.readonly` and `yt-analytics.readonly`, loopback and PKCE, the refresh token in the store ADR 0009 chose, no request but a read of YouTube and the sign-in's token and revoke calls leaves the server), `registrar-desempenho` records read and pasted numbers with their origin and day and refuses to replace a typed number by a read one without her yes, `esquecer-leituras`, `conferir-leituras` and `oferecer-conexao-youtube` forget, check at 30 days and offer once, and ADR 0017 is amended.
+
+Updated concepts/plugin-architecture.md and overview.md; evidence: plugin/estudio/mcp/youtube-read.mjs, plugin/estudio/mcp/google-authorization.mjs, plugin/estudio/scripts/lib/desempenho-origem.mjs, plugin/estudio/scripts/lib/leituras.mjs, plugin/estudio/skills/estudio/references/youtube-connection.md

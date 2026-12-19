@@ -23,7 +23,7 @@ Title and body are in **English** (the maintainer reads them), for a stranger wh
 
 - **Title**: one line naming the defect or the improvement.
 - **Body**, with these sections: **Description** (what is wrong or missing and why it matters), **Scenarios** (the steps that lead to it, in general terms), **Examples** (what the studio said or did: a `reason` code, a check name, a quoted error line, a short excerpt of the studio's own output) and **Evidence** (what justifies the draft: the turns of the loop and their codes, the Vídeos where an entry repeats counted as "two Vídeos", the Status the Vídeo was in).
-- **Strip her out of it**: none of her speech or recordings' words, none of her names or her brand, none of her folder paths. Say "a Projeto", "a Vídeo", "the Criadora". Quote only what the studio itself wrote, after checking it names nothing of hers.
+- **Strip her out of it**: none of her speech or recordings' words, none of her names or her brand, none of her folder paths, and none of the numbers read from her YouTube channel (`desempenhoOrigem` `lida`), which stay hers. Say "a Projeto", "a Vídeo", "the Criadora". Quote only what the studio itself wrote, after checking it names nothing of hers.
 
 The command is the last net, not the first: it refuses a draft whose title or body contains the Estúdio's absolute path or the name of any Projeto or Vídeo in it (reason `private-content`, with the `encontrados`). Rewrite it without them and save again (the match is a plain substring, so a short Projeto or Vídeo name can trip on an ordinary word: rephrase that word).
 

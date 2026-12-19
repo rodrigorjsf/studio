@@ -197,6 +197,7 @@ test('registrar-desempenho dismisses a mark and answers which marks are dismisse
     status: 'Publicado',
     url: URL_DO_VIDEO,
     desempenho: { visualizacoes7dias: null, visualizacoes28dias: null, retencao: null, ctr: null },
+    desempenhoOrigem: { visualizacoes7dias: null, visualizacoes28dias: null, retencao: null, ctr: null },
     lembretesDispensados: ['28dias'],
   });
   assert.deepEqual(performance(dir, 'Pompeia', { dispensar: ['7dias', '28dias'] }).lembretesDispensados, ['7dias', '28dias']);

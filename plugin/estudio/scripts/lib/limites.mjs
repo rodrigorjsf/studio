@@ -17,3 +17,4 @@ export const FRASE_MAX_PALAVRAS = 4;
 export const VIDIQ_CONSULTAS_POR_VIDEO_MAX = 4;
 export const VARIEDADE_JANELA = 3;
 export const VARIEDADE_MIX_TOLERANCIA = 0.1;
+export const LEITURA_CONFERIR_APOS_DIAS = 30;

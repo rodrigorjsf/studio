@@ -14,6 +14,19 @@ export const PERFORMANCE_RECORD = [
   ['ctr', isPercentage, 'must be a percentage, 0 to 100'],
 ];
 
+export const PASTED_SOURCE = 'colada';
+export const READ_SOURCE = 'lida';
+const PERFORMANCE_SOURCES = [PASTED_SOURCE, READ_SOURCE];
+export const isPerformanceSource = (v) => PERFORMANCE_SOURCES.includes(v);
+export const PERFORMANCE_SOURCE_RULE = `must be one of ${PERFORMANCE_SOURCES.join(', ')}`;
+export const originKeyOf = (key) => `${key}Origem`;
+export const dateKeyOf = (key) => `${key}Em`;
+
+export const PERFORMANCE_ORIGIN_RECORD = PERFORMANCE_RECORD.flatMap(([key]) => [
+  [originKeyOf(key), isPerformanceSource, `${PERFORMANCE_SOURCE_RULE}, where ${key} came from`],
+  [dateKeyOf(key), isIsoDate, `must be a date (ISO), when ${key} was read or pasted`],
+]);
+
 export const CORRECTED_ANSWER = 'corrigida';
 export const HYPOTHESIS_ANSWERS = ['confirmada', CORRECTED_ANSWER, 'rejeitada'];
 export const isHypothesisAnswer = (v) => HYPOTHESIS_ANSWERS.includes(v);

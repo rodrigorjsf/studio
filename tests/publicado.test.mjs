@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { VIDEOS_MEDIDOS_PARA_PESAR, VIDEOS_MEDIDOS_PARA_PROPOR_AO_KIT } from '../plugin/estudio/scripts/lib/limites.mjs';
 import {
-  canalAprovado, cleanup, cli, projetoDir, run,
+  canalAprovado, cleanup, cli, projetoDir, run, runWithEnv,
 } from './support/narrado.mjs';
 import {
   gravadoComVideo, historyOf, json, URL_DO_VIDEO,
@@ -179,6 +179,10 @@ function narradoPublicado(video = 'Pompeia', publicadoEm = '2026-12-01') {
 }
 
 const NO_PERFORMANCE = { visualizacoes7dias: null, visualizacoes28dias: null, retencao: null, ctr: null };
+const NO_PERFORMANCE_ORIGIN = NO_PERFORMANCE;
+const PASTED_AT = '2026-12-05T10:00:00.000Z';
+const pastedAt = (...keys) => ({ ...NO_PERFORMANCE_ORIGIN, ...Object.fromEntries(keys.map((key) => [key, { fonte: 'colada', em: PASTED_AT }])) });
+const pastedBeforeOrigins = Object.fromEntries(Object.keys(NO_PERFORMANCE).map((key) => [key, { fonte: 'colada', em: null }]));
 const ALL_MISSING = ['outlier', 'volume', 'concorrencia'];
 const NO_TRACOS = {
   abertura: null, arco: null, formulaDoTitulo: null, layouts: null, mix: null,
@@ -202,7 +206,7 @@ const NO_LAYOUT_TESTED = {
 
 test('registrar-desempenho records the views at 7 days, the retention and the CTR she pasted, and leaves the rest empty', () => {
   const dir = narradoPublicado();
-  const { code, out } = run('registrar-desempenho', dir, NARRADO, 'Pompeia', json({ visualizacoes7dias: 12400, retencao: 41.5, ctr: 5.2 }));
+  const { code, out } = runWithEnv({ ESTUDIO_NOW: PASTED_AT }, 'registrar-desempenho', dir, NARRADO, 'Pompeia', json({ visualizacoes7dias: 12400, retencao: 41.5, ctr: 5.2 }));
   assert.equal(code, 0);
   assert.deepEqual(out, {
     recorded: true,
@@ -211,6 +215,7 @@ test('registrar-desempenho records the views at 7 days, the retention and the CT
     status: 'Publicado',
     url: URL_DO_VIDEO,
     desempenho: { visualizacoes7dias: 12400, visualizacoes28dias: null, retencao: 41.5, ctr: 5.2 },
+    desempenhoOrigem: pastedAt('visualizacoes7dias', 'retencao', 'ctr'),
     lembretesDispensados: [],
   });
   assert.deepEqual(run('estado', dir).out.errors, []);
@@ -433,6 +438,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         publicadoEm: '2026-12-01',
         url: URL_DO_VIDEO,
         desempenho: { visualizacoes7dias: 12400, visualizacoes28dias: 58000, retencao: 41.5, ctr: 5.2 },
+        desempenhoOrigem: pastedBeforeOrigins,
         hipotese: null,
         testes: null,
         tracos: NO_TRACOS,
@@ -467,6 +473,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         publicadoEm: null,
         url: null,
         desempenho: NO_PERFORMANCE,
+        desempenhoOrigem: NO_PERFORMANCE_ORIGIN,
         hipotese: null,
         testes: null,
         tracos: NO_TRACOS,
@@ -494,6 +501,7 @@ test('historico lists every Vídeo of the Projeto with what the brainstorm needs
         publicadoEm: null,
         url: null,
         desempenho: NO_PERFORMANCE,
+        desempenhoOrigem: NO_PERFORMANCE_ORIGIN,
         hipotese: null,
         testes: null,
         tracos: NO_TRACOS,
@@ -518,7 +526,7 @@ test('historico reads what publicar and registrar-desempenho recorded, for a Gra
   const dir = gravadoComVideo('Dica rápida', 'Entregue');
   run('registrar-video', dir, GRAVADO, 'Dica rápida', json({ titulo: 'Três erros de quem começa' }));
   run('publicar', dir, GRAVADO, 'Dica rápida', json({ url: 'https://youtu.be/abcdefghijk', publicadoEm: '2026-12-02' }));
-  run('registrar-desempenho', dir, GRAVADO, 'Dica rápida', json({ ctr: 4.1 }));
+  runWithEnv({ ESTUDIO_NOW: PASTED_AT }, 'registrar-desempenho', dir, GRAVADO, 'Dica rápida', json({ ctr: 4.1 }));
 
   const history = historyOf(dir, GRAVADO);
   assert.equal(history.tipo, 'gravado');
@@ -542,6 +550,7 @@ test('historico reads what publicar and registrar-desempenho recorded, for a Gra
     publicadoEm: '2026-12-02',
     url: 'https://youtu.be/abcdefghijk',
     desempenho: { ...NO_PERFORMANCE, ctr: 4.1 },
+    desempenhoOrigem: pastedAt('ctr'),
     hipotese: null,
     testes: null,
     comparacao: NOT_MEASURED,
