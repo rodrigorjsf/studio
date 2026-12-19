@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { callTool } from './support/mcp-session.mjs';
 import {
-  AFTER_10_DAYS, AFTER_28_DAYS, CLIENT_ID, EMPTY_VIDEO, OTHER_VIDEO, OWN_VIDEO, READ_SCOPES, answerOf, filesUnder, openGoogleSession, readArgs, readNumbers, removeTemporaryFolders, signIn, startFakeGoogle,
+  AFTER_10_DAYS, AFTER_28_DAYS, CLIENT_ID, EMPTY_VIDEO, OTHER_VIDEO, OWN_VIDEO, READ_SCOPES, answerOf, connectedTo, filesUnder, openGoogleSession, readNumbers, refusedBy, removeTemporaryFolders, signIn, startFakeGoogle,
 } from './support/fake-google.mjs';
 
 after(removeTemporaryFolders);
@@ -109,18 +109,9 @@ test('a Vídeo that is not on YouTube is refused without calling Google', async 
   assert.equal(fake.requests.length, before);
 });
 
-const refused = async (server, extra) => {
-  const result = await callTool(server, 'youtube_read_numbers', readArgs(extra));
-  assert.equal(result.isError, true);
-  return answerOf(result);
-};
+const refused = (server, extra) => refusedBy(server, 'youtube_read_numbers', extra);
 
-const connected = async (options = {}, environment = NOW_28) => {
-  const fake = await startFakeGoogle(options);
-  const session = await openGoogleSession(fake, { environment });
-  await signIn(fake, session.server);
-  return { fake, ...session };
-};
+const connected = (options = {}, environment = NOW_28) => connectedTo(options, environment);
 
 test('Google ending the authorization after its time is told apart from her removing it', async () => {
   const first = await connected({}, { ESTUDIO_NOW: AFTER_10_DAYS });

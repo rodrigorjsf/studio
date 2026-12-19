@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { callTool } from './support/mcp-session.mjs';
 import {
-  AFTER_28_DAYS, CLIENT_SECRET, OWN_CHANNEL, answerOf, filesUnder, openGoogleSession, readNumbers, removeTemporaryFolders, signIn, startFakeGoogle,
+  AFTER_28_DAYS, CLIENT_SECRET, DEFAULT_AUDIENCE, DEFAULT_RELATIVE, OWN_CHANNEL, OWN_VIDEO_LENGTH, answerOf, filesUnder, openGoogleSession, readNumbers, readRetention, removeTemporaryFolders, retentionRows, signIn, startFakeGoogle,
 } from './support/fake-google.mjs';
 import {
   canalAprovado, cleanup, run, runWithEnv,
 } from './support/narrado.mjs';
-import { json, publishedVideo } from './support/publicado.mjs';
+import { URL_DO_VIDEO, json, publishedVideo } from './support/publicado.mjs';
+import { publishedNarrado } from './support/retencao.mjs';
 
 after(() => {
   removeTemporaryFolders();
@@ -89,4 +90,35 @@ test('disconnecting and forgetting leaves the Estúdio with her pasted numbers o
   assert.deepEqual(filesUnder(home), []);
   const refreshToken = fake.secrets().find((secret) => secret.startsWith('1//'));
   assert.equal(fake.state.refreshTokens.has(refreshToken), false);
+});
+
+test('a curve goes from YouTube into the Vídeo\'s folder with its drops and their scenes, and disconnecting forgets it', async () => {
+  const { dir } = publishedNarrado({ duracao: 600, seconds: 30 });
+  const videoId = URL_DO_VIDEO.split('v=')[1];
+  const fake = await startFakeGoogle();
+  fake.state.videos.set(videoId, OWN_CHANNEL);
+  fake.state.lengths.set(videoId, OWN_VIDEO_LENGTH);
+  fake.state.retention.set(videoId, retentionRows(DEFAULT_AUDIENCE, DEFAULT_RELATIVE));
+  const { server, home } = await openGoogleSession(fake, { environment: NOW });
+  await signIn(fake, server);
+  const entry = () => run('historico', dir, NARRADO).out.videos[0];
+
+  const reading = await readRetention(server, { video: entry().url, publicadoEm: entry().publicadoEm });
+  const recorded = run('registrar-retencao', dir, NARRADO, 'Pompeia', json({ ...reading.leitura, em: reading.lidoEm })).out;
+
+  assert.equal(recorded.recorded, true);
+  const [drop] = entry().curvaDeRetencao.quedas;
+  assert.deepEqual([drop.segundo, drop.marca, drop.cena.numero, drop.cena.visual], [264, '4:24', 9, 'fotografia 9']);
+  assert.equal(entry().curvaDeRetencao.lidaEm, AFTER_28_DAYS);
+  assert.deepEqual(run('estado', dir).out.errors, []);
+
+  const disconnected = answerOf(await callTool(server, 'youtube_disconnect', {}));
+  const forgotten = run('esquecer-leituras', dir).out;
+
+  assert.equal(disconnected.esquecerLeituras, true);
+  assert.equal(forgotten.curvas, 1);
+  assert.equal(entry().curvaDeRetencao, null);
+  assert.deepEqual(filesUnder(home), []);
+  const secrets = [...fake.secrets(), CLIENT_SECRET];
+  for (const [, text] of textsUnder(dir)) for (const secret of secrets) assert.ok(!text.includes(secret));
 });

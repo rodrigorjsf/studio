@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf, readEarlierPromises } from './aposta.mjs';
 import { comparisonsOf, measurementOf } from './comparacao.mjs';
+import { retentionOf } from './curva-de-retencao.mjs';
 import { nfc, subfolders } from './estado.mjs';
 import { evidenceOf, validationOf } from './evidencia.mjs';
 import { hypothesisOf } from './hipotese.mjs';
@@ -187,6 +188,7 @@ export function historico(folder, projetoNome) {
       desempenhoOrigem: performanceOriginsOf(record),
       hipotese: hypothesisOf(record),
       testes: testsOf(path.join(videosDir, name)),
+      curvaDeRetencao: retentionOf(path.join(videosDir, name)),
       ...(projeto.tipo === 'narrado' && varietyOf(record, path.join(videosDir, name))),
       path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}`,
     });

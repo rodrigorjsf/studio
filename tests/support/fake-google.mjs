@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -37,6 +38,16 @@ const DEFAULT_ANALYTICS = {
   28: [[5800, 41.5]],
 };
 
+export const OWN_VIDEO_LENGTH = 'PT10M';
+export const OWN_VIDEO_SECONDS = 600;
+const RETENTION_HEADERS = [{ name: 'elapsedVideoTimeRatio' }, { name: 'audienceWatchRatio' }, { name: 'relativeRetentionPerformance' }];
+
+export const retentionRows = (audience, relative) => audience.flatMap((value, index) => (value === undefined ? [] : [[(index + 1) / 100, value, relative[index]]]));
+
+export const DEFAULT_AUDIENCE = Array.from({ length: 100 }, (_, index) => Math.round((0.95 - 0.002 * index - (index >= 44 ? 0.12 : 0)) * 1e6) / 1e6);
+export const DEFAULT_RELATIVE = Array.from({ length: 100 }, () => 0.6);
+const DEFAULT_RETENTION = retentionRows(DEFAULT_AUDIENCE, DEFAULT_RELATIVE);
+
 export async function startFakeGoogle(options = {}) {
   const state = {
     codes: new Map(),
@@ -51,6 +62,8 @@ export async function startFakeGoogle(options = {}) {
     echoCredentials: false,
     videos: new Map([[OWN_VIDEO, OWN_CHANNEL], [OTHER_VIDEO, OTHER_CHANNEL], [EMPTY_VIDEO, OWN_CHANNEL]]),
     analytics: new Map([[OWN_VIDEO, DEFAULT_ANALYTICS], [OTHER_VIDEO, DEFAULT_ANALYTICS], [EMPTY_VIDEO, {}]]),
+    retention: new Map([[OWN_VIDEO, DEFAULT_RETENTION], [OTHER_VIDEO, DEFAULT_RETENTION]]),
+    lengths: new Map([[OWN_VIDEO, OWN_VIDEO_LENGTH], [OTHER_VIDEO, OWN_VIDEO_LENGTH], [EMPTY_VIDEO, OWN_VIDEO_LENGTH]]),
     ...options,
   };
   const issued = [];
@@ -105,7 +118,14 @@ export async function startFakeGoogle(options = {}) {
     if (url.pathname.endsWith('/youtube/v3/channels')) return json(response, 200, { items: [{ id: OWN_CHANNEL }] });
     if (url.pathname.endsWith('/youtube/v3/videos')) {
       const channelId = state.videos.get(url.searchParams.get('id'));
-      return json(response, 200, { items: channelId ? [{ id: url.searchParams.get('id'), snippet: { channelId } }] : [] });
+      const id = url.searchParams.get('id');
+      const contentDetails = state.lengths.has(id) ? { duration: state.lengths.get(id) } : {};
+      return json(response, 200, { items: channelId ? [{ id, snippet: { channelId }, contentDetails }] : [] });
+    }
+    if (url.pathname.endsWith('/v2/reports') && url.searchParams.get('dimensions') === 'elapsedVideoTimeRatio') {
+      const [, video] = /^video==(.+)$/.exec(url.searchParams.get('filters') ?? '') ?? [];
+      const rows = state.retention.get(video);
+      return json(response, 200, { columnHeaders: RETENTION_HEADERS, ...(rows && { rows }) });
     }
     if (url.pathname.endsWith('/v2/reports')) {
       const rows = reportsOf(url);
@@ -167,6 +187,21 @@ export async function signIn(fake, server, { code = 'fake-authorization-code-SEC
 export const readArgs = (extra = {}) => ({ video: OWN_VIDEO_URL, publicadoEm: PUBLISHED_ON, ...extra });
 
 export const readNumbers = async (server, extra = {}) => answerOf(await callTool(server, 'youtube_read_numbers', readArgs(extra)));
+
+export const readRetention = async (server, extra = {}) => answerOf(await callTool(server, 'youtube_read_retention', readArgs(extra)));
+
+export async function connectedTo(options = {}, environment = { ESTUDIO_NOW: AFTER_28_DAYS }) {
+  const fake = await startFakeGoogle(options);
+  const session = await openGoogleSession(fake, { environment });
+  await signIn(fake, session.server);
+  return { fake, ...session };
+}
+
+export async function refusedBy(server, tool, extra) {
+  const result = await callTool(server, tool, readArgs(extra));
+  assert.equal(result.isError, true);
+  return answerOf(result);
+}
 
 export const filesUnder = (folder) => fs.readdirSync(folder, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile())

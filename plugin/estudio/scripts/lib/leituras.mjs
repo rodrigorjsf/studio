@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { forgetRetention, retentionDue } from './curva-de-retencao.mjs';
 import { forgetReadNumbers, performanceOriginsOf, readNumberKeysOf } from './desempenho-origem.mjs';
 import { estado } from './estado.mjs';
 import { MARKER } from './layout.mjs';
@@ -39,17 +40,19 @@ export function esquecerLeituras(folder, inputText) {
       unreadable.push({ projeto: target.projeto, video: target.video });
       continue;
     }
-    if (readNumberKeysOf(record).length === 0) continue;
     let campos = [];
-    updateVideoRecord(target.dir, (data) => { campos = forgetReadNumbers(data); });
-    videos.push({ projeto: target.projeto, video: target.video, campos });
+    if (readNumberKeysOf(record).length > 0) updateVideoRecord(target.dir, (data) => { campos = forgetReadNumbers(data); });
+    const curva = forgetRetention(target.dir);
+    if (campos.length > 0 || curva) videos.push({ projeto: target.projeto, video: target.video, campos, ...(curva && { curva }) });
   }
+  const curvas = videos.filter((entry) => entry.curva).length;
   return {
     forgotten: true,
     total: videos.reduce((sum, entry) => sum + entry.campos.length, 0),
+    ...(curvas > 0 && { curvas }),
     videos,
     ...(unreadable.length > 0 && { naoLidos: unreadable }),
-    message: 'Every number read from YouTube was deleted here and the numbers she pasted stay. Deleting them here deletes nothing on YouTube.',
+    message: 'Every number and every retention curve read from YouTube was deleted here and the numbers she pasted stay. Deleting them here deletes nothing on YouTube.',
   };
 }
 
@@ -57,10 +60,13 @@ export function conferirLeituras(folder) {
   if (!estado(folder).isEstudio) return { read: false, ...NOT_ESTUDIO };
   const limit = nowOf().getTime() - LEITURA_CONFERIR_APOS_DIAS * DAY_MS;
   const due = [];
+  const curvas = [];
   for (const { projeto, video } of videosOf(folder)) {
     const found = findVideo(folder, projeto, video);
     const { record, refusal } = readVideoRecord(found);
     if (refusal) continue;
+    const curveDue = retentionDue(found.dir, nowOf());
+    if (curveDue) curvas.push({ projeto, video, ...curveDue });
     const origins = performanceOriginsOf(record);
     const read = readNumberKeysOf(record);
     if (read.length === 0) continue;
@@ -72,7 +78,10 @@ export function conferirLeituras(folder) {
     });
   }
   const byOldest = (a, b) => (a.maisAntigaEm ?? '').localeCompare(b.maisAntigaEm ?? '') || a.video.localeCompare(b.video, 'pt-BR');
-  return { read: true, dias: LEITURA_CONFERIR_APOS_DIAS, aConferir: due.sort(byOldest) };
+  const bySince = (a, b) => a.desde.localeCompare(b.desde) || a.video.localeCompare(b.video, 'pt-BR');
+  return {
+    read: true, dias: LEITURA_CONFERIR_APOS_DIAS, aConferir: due.sort(byOldest), curvas: curvas.sort(bySince),
+  };
 }
 
 export function oferecerConexaoYoutube(folder) {

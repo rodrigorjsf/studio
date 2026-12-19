@@ -2,7 +2,7 @@ import {
   authorizationStatus, disconnect, startAuthorization, waitAuthorization,
 } from './google-authorization.mjs';
 import { structured } from './answers.mjs';
-import { readNumbers } from './youtube-read.mjs';
+import { readNumbers, readRetention } from './youtube-read.mjs';
 
 const NEVER_PUBLISHES = 'The connection can only read: the studio asks Google for two read-only permissions, so it can never publish, edit or delete anything on her channel.';
 const NO_TOKEN = 'The answer never contains a token, a code or the client secret.';
@@ -59,6 +59,22 @@ export const youtubeTools = [
     },
     async run(args, environment) {
       return structured(await readNumbers(args, environment));
+    },
+  },
+  {
+    name: 'youtube_read_retention',
+    description: `Reads one published Vídeo's retention curve from YouTube, read only: the share of its views still watching in each of 100 equal parts of the Vídeo (audiencia, one number per part, 1 for everyone who started, a part can exceed it when people rewatch), how that compares with YouTube videos of a similar length (relativa, 0 worse than all of them, 1 better than all, 0.5 the middle), and the length of the file YouTube holds (duracaoPublicadaSeg). A part YouTube did not give comes back null. Give the address or the id of the Vídeo and the date it was published. The studio first checks that the Vídeo is on the channel she connected. The answer writes nothing: record it with registrar-retencao, with em the lidoEm of the answer; the studio then calculates the drops and the scene on screen at each. Refusals, each with its own words: too-few-views (YouTube gives no curve until a Vídeo has enough views: record it with registrar-retencao poucasVisualizacoes true and the studio tries again later), not-connected, authorization-expired and authorization-revoked (both carry esquecerLeituras true: run esquecer-leituras and tell her), quota-ended, limited, other-channel, video-not-found, not-youtube, api-not-enabled, forbidden, notice-outdated, missing-client, client-rejected, unexpected and unreachable. ${NEVER_PUBLISHES} ${NO_TOKEN}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        video: { type: 'string', description: 'The web address of the published Vídeo, or its 11-character YouTube id.' },
+        publicadoEm: { type: 'string', description: 'The date the Vídeo was published (ISO), as the Vídeo\'s record holds it.' },
+      },
+      required: ['video', 'publicadoEm'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await readRetention(args, environment));
     },
   },
   {

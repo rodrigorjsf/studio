@@ -52,6 +52,7 @@ const COMMANDS = {
   'registrar-desempenho': { load: () => import('./lib/publicado.mjs'), exportName: 'registrarDesempenho', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'registrar-hipotese': { load: () => import('./lib/hipotese.mjs'), exportName: 'registrarHipotese', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'registrar-teste': { load: () => import('./lib/teste-do-youtube.mjs'), exportName: 'registrarTeste', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'registrar-retencao': { load: () => import('./lib/curva-de-retencao.mjs'), exportName: 'registrarRetencao', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'conferir-variedade': { load: () => import('./lib/variedade.mjs'), exportName: 'conferirVariedade', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'registrar-variedade': { load: () => import('./lib/variedade.mjs'), exportName: 'registrarVariedade', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   historico: { load: () => import('./lib/publicado.mjs'), exportName: 'historico', args: ['"<projeto>"'] },

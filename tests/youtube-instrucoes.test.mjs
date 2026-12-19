@@ -28,6 +28,7 @@ test('the CLI lists the commands that forget, check and offer', () => {
   assert.ok(commandsOfTheCli.includes('esquecer-leituras "<folder>" [\'<json>\']'));
   assert.ok(commandsOfTheCli.includes('conferir-leituras "<folder>"'));
   assert.ok(commandsOfTheCli.includes('oferecer-conexao-youtube "<folder>"'));
+  assert.ok(commandsOfTheCli.includes('registrar-retencao "<folder>" "<projeto>" "<vídeo>" \'<json>\''));
 });
 
 test('every YouTube tool a skill or the connection section names exists on the services server', async () => {
@@ -59,7 +60,7 @@ test('the guide for her names the two permissions, the warning screen and the 7 
 });
 
 test('the connection section answers every reading refusal of the server', () => {
-  const refusals = ['authorization-expired', 'authorization-revoked', 'quota-ended', 'limited', 'other-channel', 'video-not-found', 'no-data', 'too-early', 'not-connected', 'not-youtube', 'unreachable', 'unexpected', 'api-not-enabled', 'forbidden', 'client-rejected', 'missing-client', 'notice-outdated'];
+  const refusals = ['authorization-expired', 'authorization-revoked', 'quota-ended', 'limited', 'other-channel', 'video-not-found', 'no-data', 'too-early', 'too-few-views', 'not-connected', 'not-youtube', 'unreachable', 'unexpected', 'api-not-enabled', 'forbidden', 'client-rejected', 'missing-client', 'notice-outdated'];
 
   mentions(reference, refusals.map((reason) => `\`${reason}\``), 'the connection section');
 });
@@ -91,7 +92,7 @@ test('the README, the developer guide, ADR 0017, the glossary and the wiki name 
   const guide = shipped('docs', 'developer-guide.md');
   const adr = shipped('docs', 'adr', '0017-the-channel-learns-from-pasted-numbers-as-hypotheses.md');
   const glossary = shipped('CONTEXT.md');
-  const lastLogEntry = shipped('wiki', 'log.md').split('\n## [').at(-1);
+  const logEntry = (marker) => shipped('wiki', 'log.md').split('\n## [').find((entry) => entry.includes(marker));
 
   mentions(readme, ['youtube.readonly', 'yt-analytics.readonly', 'modo pessoal', 'Testando', '7 dias', 'myaccount.google.com/connections', '`.estudio`', '~/.config/estudio'], 'the README');
   mentions(guide, [
@@ -100,9 +101,49 @@ test('the README, the developer guide, ADR 0017, the glossary and the wiki name 
   ], 'the developer guide');
   mentions(adr, ['Amended 2026-12-19', 'youtube.readonly', '`colada`', '`lida`', 'privacy notice'], 'ADR 0017');
   mentions(glossary, ['**Leitura do canal**'], 'the glossary');
-  mentions(lastLogEntry, ['update |', 'youtube_read_numbers', 'registrar-desempenho', 'esquecer-leituras'], 'the last entry of the wiki log');
+  mentions(logEntry('youtube_connect_start'), ['update |', 'youtube_read_numbers', 'registrar-desempenho', 'esquecer-leituras'], 'the wiki log entry of the connection');
 });
 
 test('the limit of the 30-day check lives with the other limits of the spec', () => {
   assert.match(pluginText('scripts', 'lib', 'limites.mjs'), /LEITURA_CONFERIR_APOS_DIAS = 30;/);
+});
+
+test('the performance step reads the curve after the numbers, records it, tells her the drops in pt-BR and answers every case of the command', () => {
+  mentions(performance, [
+    'youtube_read_retention', 'registrar-retencao', '`curvaDeRetencao`', '`abertura`', '`quedas`', '`cena`', '`palavras`', '`faltam`', '`arquivoPublicado.igual`', '`motivoSemCena`', '`comprimento-diferente`',
+    '`too-few-views`', 'poucasVisualizacoes', '`curvas`', 'RETENCAO_QUEDAS_MAX', 'RETENCAO_NOVA_TENTATIVA_DIAS', 'calculadoPeloEstudio', 'pt-BR', '`null`',
+  ], 'step 8 of the edicao skill');
+});
+
+test('the estudio skill reads again the curves conferir-leituras lists and the connection section says what the curve changes', () => {
+  mentions(estudio, ['`curvas`', 'youtube_read_retention', 'registrar-retencao'], 'the estudio skill');
+  mentions(reference, ['`too-few-views`', 'esquecer-leituras', 'curve'], 'the connection section');
+});
+
+test('the privacy notice says that the studio now reads the retention curve, where it keeps it and whose calculation the drops are', () => {
+  const notice = between(reference, '### The privacy notice she says yes to first', '### Step by step in Google');
+
+  mentions(notice, ['curva de retenção', 'curva-de-retencao.json', 'cálculo é do Estúdio'], 'the notice');
+});
+
+test('the services server asks for a new yes when the notice changes: the version of the notice is the second', () => {
+  assert.match(pluginText('mcp', 'google-authorization.mjs'), /NOTICE_VERSION = 2;/);
+});
+
+test('the README, the developer guide, ADR 0017, the glossary and the wiki name the retention curve, its command and its limits', () => {
+  const readme = shipped('README.md');
+  const guide = shipped('docs', 'developer-guide.md');
+  const adr = shipped('docs', 'adr', '0017-the-channel-learns-from-pasted-numbers-as-hypotheses.md');
+  const glossary = shipped('CONTEXT.md');
+  const logEntry = shipped('wiki', 'log.md').split('\n## [').find((entry) => entry.includes('registrar-retencao'));
+
+  mentions(readme, ['curva de retenção', 'curva-de-retencao.json', 'duração diferente'], 'the README');
+  mentions(guide, [
+    'youtube_read_retention', 'registrar-retencao', 'curva-de-retencao.json', 'RETENCAO_QUEDA_MINIMA', 'RETENCAO_QUEDAS_MAX', 'RETENCAO_ABERTURA_SEGUNDOS', 'RETENCAO_ABERTURA_FRACAO',
+    'RETENCAO_DIFERENCA_DO_ARQUIVO_SEGUNDOS', 'RETENCAO_NOVA_TENTATIVA_DIAS', 'tests/curva-de-retencao.test.mjs', 'tests/mcp-youtube-retention.test.mjs', 'motivoSemCena',
+  ], 'the developer guide');
+  mentions(adr, ['issue #240', 'retention curve', 'NOTICE_VERSION', 'No scene by guess'], 'ADR 0017');
+  mentions(glossary, ['**Curva de retenção**'], 'the glossary');
+  assert.ok(logEntry, 'the wiki log has no entry for the retention curve');
+  mentions(logEntry, ['update |', 'youtube_read_retention', 'registrar-retencao', 'esquecer-leituras', 'conferir-leituras'], 'the wiki log entry of the retention curve');
 });

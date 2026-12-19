@@ -4,7 +4,7 @@ import { googleRequest } from './google-request.mjs';
 import {
   dropAccessToken, keepChannelId, keepQuotaEndedOn, knownChannelId, quotaEndedOn,
 } from './google-session.mjs';
-import { MARKS } from '../scripts/lib/registro.mjs';
+import { CURVE_PARTS, MARKS } from '../scripts/lib/registro.mjs';
 import { isIsoDate, nowOf } from '../scripts/lib/valores.mjs';
 
 const DATA_URL = 'https://www.googleapis.com';
@@ -15,6 +15,8 @@ const DAILY_QUOTA_REASONS = new Set(['quotaExceeded', 'dailyLimitExceeded']);
 const MINUTE_QUOTA_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded']);
 const NOT_ENABLED_REASONS = new Set(['accessNotConfigured', 'youtubeSignupRequired']);
 const PATH_IDS = new Set(['shorts', 'live', 'embed', 'v']);
+const ISO_DURATION = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/;
+const SECONDS_PER_UNIT = [86400, 3600, 60, 1];
 
 const baseOf = (environment, variable, fallback) => (environment[variable] ?? '').trim().replace(/\/+$/, '') || fallback;
 const pacificDay = (date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(date);
@@ -96,9 +98,18 @@ async function ownChannelId(environment, accessToken) {
   return id;
 }
 
-async function channelOfVideo(environment, accessToken, videoId) {
-  const answer = await getJson(urlOf(baseOf(environment, 'ESTUDIO_YOUTUBE_BASE_URL', DATA_URL), '/youtube/v3/videos', { part: 'snippet', id: videoId }), accessToken);
-  return answer.items?.[0]?.snippet?.channelId ?? null;
+function secondsOfIsoDuration(text) {
+  const matched = ISO_DURATION.exec(typeof text === 'string' ? text : '');
+  if (!matched) return null;
+  const seconds = SECONDS_PER_UNIT.reduce((sum, unit, index) => sum + unit * Number(matched[index + 1] ?? 0), 0);
+  return seconds > 0 ? seconds : null;
+}
+
+async function videoOf(environment, accessToken, videoId) {
+  const answer = await getJson(urlOf(baseOf(environment, 'ESTUDIO_YOUTUBE_BASE_URL', DATA_URL), '/youtube/v3/videos', { part: 'snippet,contentDetails', id: videoId }), accessToken);
+  const item = answer.items?.[0];
+  if (!item) return null;
+  return { channelId: item.snippet?.channelId ?? null, durationSeconds: secondsOfIsoDuration(item.contentDetails?.duration) };
 }
 
 function rowOf(answer) {
@@ -124,15 +135,41 @@ function guardQuota(environment) {
   if (quotaEndedOn() === pacificDay(nowOf(environment))) throw quotaEndedRefusal();
 }
 
-export async function readNumbers(args, environment) {
+function checkedVideo(args) {
   const videoId = videoIdOf(args.video);
   if (!videoId) throw new Refusal('not-youtube', 'This Vídeo has no YouTube address the studio can read. Only a Vídeo published on YouTube can be read: she pastes the numbers of any other.');
   if (!isIsoDate(args.publicadoEm)) throw new Refusal('invalid', 'publicadoEm must be the date the Vídeo was published, such as 2026-12-01.');
+  return videoId;
+}
+
+async function readyToRead(environment) {
   const status = await authorizationStatus(environment);
   if (status.connected && !status.noticeCurrent) {
     throw new Refusal('notice-outdated', 'The studio now reads something that her privacy notice did not cover. Show her the notice again and, with her yes, connect again.');
   }
   guardQuota(environment);
+}
+
+async function ownedVideo(environment, accessToken, videoId) {
+  const own = await ownChannelId(environment, accessToken);
+  const video = await videoOf(environment, accessToken, videoId);
+  if (video === null) throw new Refusal('video-not-found', 'YouTube has no such Vídeo for her: it may have been deleted or the address is wrong.');
+  if (video.channelId !== own) throw new Refusal('other-channel', 'This Vídeo belongs to another channel than the one she connected, so the studio cannot read its numbers.');
+  return video;
+}
+
+async function readingOf(environment, now, videoId, read) {
+  try {
+    return await withAccessToken(environment, async (accessToken) => read(accessToken, await ownedVideo(environment, accessToken, videoId)));
+  } catch (error) {
+    if (error instanceof Refusal && error.reason === 'quota-ended') keepQuotaEndedOn(pacificDay(now));
+    throw error;
+  }
+}
+
+export async function readNumbers(args, environment) {
+  const videoId = checkedVideo(args);
+  await readyToRead(environment);
 
   const now = nowOf(environment);
   const startMillis = Date.parse(dayOf(Date.parse(args.publicadoEm)));
@@ -141,32 +178,74 @@ export async function readNumbers(args, environment) {
     throw new Refusal('too-early', 'The first 7 days of this Vídeo are not over yet, so there is nothing to read. Try again after they pass.');
   }
 
-  try {
-    return await withAccessToken(environment, async (accessToken) => {
-      const own = await ownChannelId(environment, accessToken);
-      const channelId = await channelOfVideo(environment, accessToken, videoId);
-      if (channelId === null) throw new Refusal('video-not-found', 'YouTube has no such Vídeo for her: it may have been deleted or the address is wrong.');
-      if (channelId !== own) throw new Refusal('other-channel', 'This Vídeo belongs to another channel than the one she connected, so the studio cannot read its numbers.');
-      const rows = new Map();
-      for (const mark of complete) rows.set(mark.name, await windowOf(environment, accessToken, videoId, startMillis, mark));
-      const withData = complete.filter((mark) => rows.get(mark.name) !== null);
-      if (withData.length === 0) throw new Refusal('no-data', 'YouTube has no numbers for this Vídeo yet. Data can take a few days to appear: try again later, or paste the numbers.');
-      const longest = withData.at(-1);
-      return {
-        ok: true,
-        reason: 'read',
-        leitura: {
-          ...Object.fromEntries(MARKS.map((mark) => [mark.views, rows.get(mark.name)?.views ?? null])),
-          retencao: rows.get(longest.name).averageViewPercentage ?? null,
-          retencaoDoMarco: longest.name,
-        },
-        lidoEm: now.toISOString(),
-        aindaNaoPronto: MARKS.filter((mark) => !complete.includes(mark)).map((mark) => mark.name),
-        message: 'The numbers were read from YouTube. Record them with registrar-desempenho and tell her where they came from.',
-      };
-    });
-  } catch (error) {
-    if (error instanceof Refusal && error.reason === 'quota-ended') keepQuotaEndedOn(pacificDay(now));
-    throw error;
+  return readingOf(environment, now, videoId, async (accessToken) => {
+    const rows = new Map();
+    for (const mark of complete) rows.set(mark.name, await windowOf(environment, accessToken, videoId, startMillis, mark));
+    const withData = complete.filter((mark) => rows.get(mark.name) !== null);
+    if (withData.length === 0) throw new Refusal('no-data', 'YouTube has no numbers for this Vídeo yet. Data can take a few days to appear: try again later, or paste the numbers.');
+    const longest = withData.at(-1);
+    return {
+      ok: true,
+      reason: 'read',
+      leitura: {
+        ...Object.fromEntries(MARKS.map((mark) => [mark.views, rows.get(mark.name)?.views ?? null])),
+        retencao: rows.get(longest.name).averageViewPercentage ?? null,
+        retencaoDoMarco: longest.name,
+      },
+      lidoEm: now.toISOString(),
+      aindaNaoPronto: MARKS.filter((mark) => !complete.includes(mark)).map((mark) => mark.name),
+      message: 'The numbers were read from YouTube. Record them with registrar-desempenho and tell her where they came from.',
+    };
+  });
+}
+
+const isReadValue = (value) => typeof value === 'number' && Number.isFinite(value);
+
+function curveOf(answer) {
+  const names = (answer.columnHeaders ?? []).map((column) => column.name);
+  const audience = Array.from({ length: CURVE_PARTS }, () => null);
+  const relative = Array.from({ length: CURVE_PARTS }, () => null);
+  for (const row of Array.isArray(answer.rows) ? answer.rows : []) {
+    const at = (name) => row[names.indexOf(name)];
+    const part = Math.round(at('elapsedVideoTimeRatio') * CURVE_PARTS);
+    if (!(part >= 1 && part <= CURVE_PARTS)) continue;
+    audience[part - 1] = isReadValue(at('audienceWatchRatio')) ? at('audienceWatchRatio') : null;
+    relative[part - 1] = isReadValue(at('relativeRetentionPerformance')) ? at('relativeRetentionPerformance') : null;
   }
+  return { audiencia: audience, relativa: relative };
+}
+
+async function curveSince(environment, accessToken, videoId, startMillis, now) {
+  const endDay = [dayOf(startMillis), pacificDay(now)].sort().at(-1);
+  const answer = await getJson(urlOf(baseOf(environment, 'ESTUDIO_YOUTUBE_ANALYTICS_BASE_URL', ANALYTICS_URL), '/v2/reports', {
+    ids: 'channel==MINE',
+    startDate: dayOf(startMillis),
+    endDate: endDay,
+    dimensions: 'elapsedVideoTimeRatio',
+    metrics: 'audienceWatchRatio,relativeRetentionPerformance',
+    filters: `video==${videoId}`,
+  }), accessToken);
+  return curveOf(answer);
+}
+
+export async function readRetention(args, environment) {
+  const videoId = checkedVideo(args);
+  await readyToRead(environment);
+
+  const now = nowOf(environment);
+  const startMillis = Date.parse(dayOf(Date.parse(args.publicadoEm)));
+  return readingOf(environment, now, videoId, async (accessToken, video) => {
+    if (video.durationSeconds === null) throw new Refusal('unexpected', 'YouTube did not say how long the published Vídeo is, so its curve cannot be placed on its seconds. Try again in a few minutes.');
+    const curve = await curveSince(environment, accessToken, videoId, startMillis, now);
+    if (curve.audiencia.every((value) => value === null)) {
+      throw new Refusal('too-few-views', 'YouTube gives no retention curve until a Vídeo has enough views. The studio tries again later; she can still paste the numbers she has.');
+    }
+    return {
+      ok: true,
+      reason: 'read',
+      leitura: { ...curve, duracaoPublicadaSeg: video.durationSeconds },
+      lidoEm: now.toISOString(),
+      message: 'The retention curve was read from YouTube. Record it with registrar-retencao, with em the lidoEm of the answer, and tell her where it came from.',
+    };
+  });
 }

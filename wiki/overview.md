@@ -1,7 +1,7 @@
 ---
 title: Overview
 type: overview
-updated: 2026-12-18
+updated: 2026-12-19
 sources: [sources/youtube-api-policies-2026.md, sources/timed-reference-journey.md, sources/canal-dark-research.md, sources/estudio-profissional-de-video-report.md, sources/grilling-estudio-plugin-2026-09-29.md, sources/modelos-opus-sonnet-5-5.md]
 ---
 
@@ -52,3 +52,5 @@ Plugin versions (issue #224): each Vídeo records the plugin versions it was wor
 Gemini limits (issue #223): the services server tells a per-minute limit, a daily limit and an empty balance apart from the error body's own fields; it waits on the first, moves the rest of a Vídeo's images to Nano Banana 2.1 on the second, stops at once on the third, and a narration only waits and stops ([plugin architecture](concepts/plugin-architecture.md)).
 
 Reading her channel (issue #239, spec #225): with her permission, the services server reads her published Vídeos' views at 7 and 28 days and the average percentage viewed from YouTube, read only, and `registrar-desempenho` records them like pasted numbers, each with its origin (`lida` or `colada`) and day. A number she typed is never replaced by a read one without telling her, a Vídeo whose numbers were read raises no reminder, and a failed reading leaves the reminder. Disconnecting revokes the authorization at Google and deletes every read number (`esquecer-leituras`), the pasted ones stay. Pasting works with or without the connection ([plugin architecture](concepts/plugin-architecture.md)).
+
+The retention curve (issue #240, spec #225): the same connection reads the curve of a published Vídeo in 100 parts and YouTube's comparison with videos of a similar length, and code finds the largest drops, places each at a minute and second and names the scene of the Plano on screen then, with its own words; the drop of the opening seconds is reported apart, a published file whose length differs from the Entrega's gets no scene, a curve with missing parts says which, and a Vídeo with too few views is tried again later. The curve and its drops stay in the Vídeo's folder and `historico` returns a summary ([plugin architecture](concepts/plugin-architecture.md)).

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { callTool } from './support/mcp-session.mjs';
 import {
-  AFTER_28_DAYS, CLIENT_SECRET, OTHER_VIDEO, answerOf, filesUnder, freshHome, openGoogleSession, readNumbers, removeTemporaryFolders, signIn, startFakeGoogle,
+  AFTER_28_DAYS, CLIENT_SECRET, OTHER_VIDEO, answerOf, filesUnder, freshHome, openGoogleSession, readNumbers, readRetention, removeTemporaryFolders, signIn, startFakeGoogle,
 } from './support/fake-google.mjs';
 import { callsOfStandInPowershell, placeStandInPowershell } from './support/stand-in-powershell.mjs';
 
@@ -51,9 +51,10 @@ const SCENARIOS = {
   youtube_connect_start: async ({ server }) => callTool(server, 'youtube_connect_start', { avisoAceito: true }),
   youtube_connect_wait: async ({ fake, server }) => (await signIn(fake, server)).connected,
   youtube_read_numbers: async ({ server }) => readNumbers(server),
+  youtube_read_retention: async ({ server }) => readRetention(server),
   youtube_disconnect: async ({ server }) => callTool(server, 'youtube_disconnect', {}),
 };
-const NEEDS_CONNECTION = new Set(['youtube_read_numbers', 'youtube_disconnect']);
+const NEEDS_CONNECTION = new Set(['youtube_read_numbers', 'youtube_read_retention', 'youtube_disconnect']);
 
 test('every YouTube tool of the server has a scenario in this file', async () => {
   const { server } = await openGoogleSession(await startFakeGoogle());
@@ -81,6 +82,7 @@ test('a whole session of reading, failing and disconnecting asks YouTube for rea
   await signIn(fake, session.server);
 
   await readNumbers(session.server);
+  await readRetention(session.server);
   await readNumbers(session.server, { video: OTHER_VIDEO });
   fake.state.quotaEnded = true;
   await readNumbers(session.server);
@@ -104,9 +106,11 @@ test('no token, code or client secret reaches an answer, an error, the protocol 
   const { started, connected } = await signIn(fake, server, { code: AUTHORIZATION_CODE });
   answers.push(JSON.stringify(started), JSON.stringify(connected));
   keep(await callTool(server, 'youtube_read_numbers', { video: 'ownVideo001', publicadoEm: '2026-12-01' }));
+  keep(await callTool(server, 'youtube_read_retention', { video: 'ownVideo001', publicadoEm: '2026-12-01' }));
   fake.state.accessTokens.clear();
   fake.state.quotaEnded = true;
   keep(await callTool(server, 'youtube_read_numbers', { video: 'ownVideo001', publicadoEm: '2026-12-01' }));
+  keep(await callTool(server, 'youtube_read_retention', { video: 'ownVideo001', publicadoEm: '2026-12-01' }));
   keep(await callTool(server, 'youtube_status', {}));
   const listing = JSON.stringify(await server.request('tools/list', {}));
   const refreshToken = fake.secrets().find((secret) => secret.startsWith('1//'));
