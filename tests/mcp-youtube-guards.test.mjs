@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { callTool } from './support/mcp-session.mjs';
 import {
-  AFTER_28_DAYS, CLIENT_SECRET, OTHER_VIDEO, answerOf, filesUnder, freshHome, openGoogleSession, readNumbers, readRetention, removeTemporaryFolders, signIn, startFakeGoogle,
+  AFTER_28_DAYS, CLIENT_SECRET, OTHER_VIDEO, OWN_VIDEO, REACH_REPORT, answerOf, filesUnder, freshHome, openGoogleSession, readNumbers, readReach, readRetention, reachReport, removeTemporaryFolders, signIn, startFakeGoogle, switchOnReach,
 } from './support/fake-google.mjs';
 import { callsOfStandInPowershell, placeStandInPowershell } from './support/stand-in-powershell.mjs';
 
@@ -27,14 +27,21 @@ async function recordedSession(fake, { home = freshHome(), environment = {} } = 
 
 const youtubeToolNames = async (server) => (await server.request('tools/list', {})).result.tools.map((tool) => tool.name).filter((name) => name.startsWith('youtube_')).sort();
 
-const READ_PATH = /^\/(data|analytics)\//;
+const READ_PATH = /^\/(data|analytics|reporting)\//;
+const JOB_CREATION_PATH = '/reporting/v1/jobs';
 const AUTHORIZATION_PATHS = ['/oauth/token', '/oauth/revoke'];
 const GRANT_TYPES = ['authorization_code', 'refresh_token'];
+
+const isJobCreation = (request) => request.method === 'POST' && new URL(request.url, 'http://fake').pathname === JOB_CREATION_PATH;
 
 function assertReadsOnly(requests) {
   for (const request of requests) {
     const { pathname } = new URL(request.url, 'http://fake');
-    if (READ_PATH.test(pathname)) {
+    if (isJobCreation(request)) {
+      const job = JSON.parse(request.body);
+      assert.deepEqual(Object.keys(job).sort(), ['name', 'reportTypeId']);
+      assert.equal(job.reportTypeId, REACH_REPORT);
+    } else if (READ_PATH.test(pathname)) {
       assert.equal(request.method, 'GET', `${request.method} ${pathname} is not a read`);
       assert.equal(request.body, '');
     } else {
@@ -52,9 +59,15 @@ const SCENARIOS = {
   youtube_connect_wait: async ({ fake, server }) => (await signIn(fake, server)).connected,
   youtube_read_numbers: async ({ server }) => readNumbers(server),
   youtube_read_retention: async ({ server }) => readRetention(server),
+  youtube_reach_switch_on: async ({ server }) => switchOnReach(server),
+  youtube_read_reach: async ({ fake, server }) => {
+    fake.state.reportJobs.push({ id: 'job-1', reportTypeId: REACH_REPORT, name: 'made earlier' });
+    fake.state.reports.push(reachReport('2026-12-01', [{ video: OWN_VIDEO, impressions: 10, ctr: 1 }]));
+    return readReach(server);
+  },
   youtube_disconnect: async ({ server }) => callTool(server, 'youtube_disconnect', {}),
 };
-const NEEDS_CONNECTION = new Set(['youtube_read_numbers', 'youtube_read_retention', 'youtube_disconnect']);
+const NEEDS_CONNECTION = new Set(['youtube_read_numbers', 'youtube_read_retention', 'youtube_reach_switch_on', 'youtube_read_reach', 'youtube_disconnect']);
 
 test('every YouTube tool of the server has a scenario in this file', async () => {
   const { server } = await openGoogleSession(await startFakeGoogle());
@@ -72,6 +85,7 @@ for (const [name, scenario] of Object.entries(SCENARIOS)) {
     await scenario({ fake, ...session });
 
     assertReadsOnly(fake.requests.slice(before));
+    assert.equal(fake.requests.slice(before).filter(isJobCreation).length, name === 'youtube_reach_switch_on' ? 1 : 0, `${name} and the creation of the report job`);
     assert.ok(session.calls().every((call) => call.host === new URL(fake.environment().ESTUDIO_YOUTUBE_BASE_URL).host));
   });
 }
@@ -83,13 +97,20 @@ test('a whole session of reading, failing and disconnecting asks YouTube for rea
 
   await readNumbers(session.server);
   await readRetention(session.server);
+  await switchOnReach(session.server);
+  await switchOnReach(session.server);
+  fake.state.reports.push(reachReport('2026-12-01', [{ video: OWN_VIDEO, impressions: 10, ctr: 1 }]));
+  await readReach(session.server);
+  await readReach(session.server);
   await readNumbers(session.server, { video: OTHER_VIDEO });
   fake.state.quotaEnded = true;
   await readNumbers(session.server);
   await callTool(session.server, 'youtube_disconnect', {});
 
   assertReadsOnly(fake.requests);
+  assert.equal(fake.requests.filter(isJobCreation).length, 1);
   assert.ok(fake.requests.some((request) => request.url.includes('/analytics/')));
+  assert.ok(fake.requests.some((request) => request.url.includes('/reporting/v1/media/')));
   assert.ok(session.calls().length > 0);
 });
 
@@ -107,10 +128,15 @@ test('no token, code or client secret reaches an answer, an error, the protocol 
   answers.push(JSON.stringify(started), JSON.stringify(connected));
   keep(await callTool(server, 'youtube_read_numbers', { video: 'ownVideo001', publicadoEm: '2026-12-01' }));
   keep(await callTool(server, 'youtube_read_retention', { video: 'ownVideo001', publicadoEm: '2026-12-01' }));
+  keep(await callTool(server, 'youtube_reach_switch_on', {}));
+  fake.state.reports.push(reachReport('2026-12-01', [{ video: OWN_VIDEO, impressions: 10, ctr: 1 }]));
+  keep(await callTool(server, 'youtube_read_reach', { video: 'ownVideo001', publicadoEm: '2026-12-01' }));
   fake.state.accessTokens.clear();
   fake.state.quotaEnded = true;
   keep(await callTool(server, 'youtube_read_numbers', { video: 'ownVideo001', publicadoEm: '2026-12-01' }));
   keep(await callTool(server, 'youtube_read_retention', { video: 'ownVideo001', publicadoEm: '2026-12-01' }));
+  keep(await callTool(server, 'youtube_read_reach', { video: 'ownVideo001', publicadoEm: '2026-12-01' }));
+  keep(await callTool(server, 'youtube_reach_switch_on', {}));
   keep(await callTool(server, 'youtube_status', {}));
   const listing = JSON.stringify(await server.request('tools/list', {}));
   const refreshToken = fake.secrets().find((secret) => secret.startsWith('1//'));

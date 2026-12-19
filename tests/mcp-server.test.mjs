@@ -189,7 +189,7 @@ test('the tool list holds the key test, the narration, the image, the thumbnails
   const { result } = await server.request('tools/list', {});
 
   const [keyTest, narration] = result.tools;
-  assert.deepEqual(result.tools.map((tool) => tool.name), ['test_key', 'narrate', 'generate_image', 'generate_thumbnails', 'review_video', 'judge_as_viewer', 'start_archive_search', 'poll_archive_search', 'conclude_archive_search', 'youtube_status', 'youtube_connect_start', 'youtube_connect_wait', 'youtube_read_numbers', 'youtube_read_retention', 'youtube_disconnect']);
+  assert.deepEqual(result.tools.map((tool) => tool.name), ['test_key', 'narrate', 'generate_image', 'generate_thumbnails', 'review_video', 'judge_as_viewer', 'start_archive_search', 'poll_archive_search', 'conclude_archive_search', 'youtube_status', 'youtube_connect_start', 'youtube_connect_wait', 'youtube_read_numbers', 'youtube_read_retention', 'youtube_reach_switch_on', 'youtube_read_reach', 'youtube_disconnect']);
   assert.deepEqual(keyTest.inputSchema.properties.service.enum, SERVICES.map((service) => service.id));
   assert.deepEqual([...narration.inputSchema.properties.provider.enum].sort(), [...SERVICES.map((service) => service.id), 'kokoro'].sort());
 });

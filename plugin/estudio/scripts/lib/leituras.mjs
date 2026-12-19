@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { forgetReach, reachDue } from './alcance-por-dia.mjs';
 import { forgetRetention, retentionDue } from './curva-de-retencao.mjs';
 import { forgetReadNumbers, performanceOriginsOf, readNumberKeysOf } from './desempenho-origem.mjs';
 import { estado } from './estado.mjs';
@@ -42,16 +43,19 @@ export function esquecerLeituras(folder, inputText) {
     let campos = [];
     if (readNumberKeysOf(record).length > 0) updateVideoRecord(target.dir, (data) => { campos = forgetReadNumbers(data); });
     const curva = forgetRetention(target.dir);
-    if (campos.length > 0 || curva) videos.push({ projeto: target.projeto, video: target.video, campos, ...(curva && { curva }) });
+    const alcance = forgetReach(target.dir);
+    if (campos.length > 0 || curva || alcance) videos.push({ projeto: target.projeto, video: target.video, campos, ...(curva && { curva }), ...(alcance && { alcance }) });
   }
   const curvas = videos.filter((entry) => entry.curva).length;
+  const alcances = videos.filter((entry) => entry.alcance).length;
   return {
     forgotten: true,
     total: videos.reduce((sum, entry) => sum + entry.campos.length, 0),
     ...(curvas > 0 && { curvas }),
+    ...(alcances > 0 && { alcances }),
     videos,
     ...(unreadable.length > 0 && { naoLidos: unreadable }),
-    message: 'Every number and every retention curve read from YouTube was deleted here and the numbers she pasted stay. Deleting them here deletes nothing on YouTube.',
+    message: 'Every number, every retention curve and every day of impressions read from YouTube was deleted here and the numbers she pasted stay. Deleting them here deletes nothing on YouTube.',
   };
 }
 
@@ -60,6 +64,7 @@ export function conferirLeituras(folder) {
   const limit = nowOf().getTime() - LEITURA_CONFERIR_APOS_DIAS * DAY_MS;
   const due = [];
   const curvas = [];
+  const alcance = [];
   for (const { projeto, video } of videosOf(folder)) {
     const found = findVideo(folder, projeto, video);
     const { record, refusal } = readVideoRecord(found);
@@ -68,6 +73,8 @@ export function conferirLeituras(folder) {
     const read = readNumberKeysOf(record);
     const curveDue = found.tipo === 'narrado' && record.url != null ? retentionDue(found.dir, nowOf(), { numbersRead: read.length > 0 }) : null;
     if (curveDue) curvas.push({ projeto, video, ...curveDue });
+    const reachToCollect = found.tipo === 'narrado' && record.url != null ? reachDue(found.dir, nowOf()) : null;
+    if (reachToCollect) alcance.push({ projeto, video, ...reachToCollect });
     if (read.length === 0) continue;
     const dates = read.map((key) => origins[key].em).filter((date) => isIsoDate(date)).map((date) => Date.parse(date));
     const oldest = dates.length < read.length ? null : Math.min(...dates);
@@ -79,6 +86,7 @@ export function conferirLeituras(folder) {
   const byDateThenVideo = (key) => (a, b) => (a[key] ?? '').localeCompare(b[key] ?? '') || a.video.localeCompare(b.video, 'pt-BR');
   return {
     read: true, dias: LEITURA_CONFERIR_APOS_DIAS, aConferir: due.sort(byDateThenVideo('maisAntigaEm')), curvas: curvas.sort(byDateThenVideo('desde')),
+    alcance: alcance.sort(byDateThenVideo('lidaEm')),
   };
 }
 

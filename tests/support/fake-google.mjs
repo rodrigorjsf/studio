@@ -31,6 +31,7 @@ const json = (response, status, body) => {
 const revokedGrant = { error: 'invalid_grant', error_description: 'Token has been expired or revoked.' };
 const echoing = (body, request) => (request.headers.authorization ? { error: { ...body.error, message: `${body.error.message} Got ${request.headers.authorization}` } } : body);
 const unauthenticated = { error: { code: 401, message: 'Request had invalid authentication credentials.', status: 'UNAUTHENTICATED', errors: [{ reason: 'authError' }] } };
+const serviceDisabled = { error: { code: 403, message: 'YouTube Reporting API has not been used in project 123 before or it is disabled.', status: 'PERMISSION_DENIED', details: [{ '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'SERVICE_DISABLED', domain: 'googleapis.com' }] } };
 const quotaEnded = { error: { code: 403, message: 'The request cannot be completed because you have exceeded your quota.', errors: [{ reason: 'quotaExceeded', domain: 'youtube.quota' }] } };
 
 const DEFAULT_ANALYTICS = {
@@ -45,6 +46,21 @@ const RETENTION_HEADERS = [{ name: 'elapsedVideoTimeRatio' }, { name: 'audienceW
 export const retentionRows = (audience, relative) => audience.flatMap((value, index) => (value === undefined ? [] : [[(index + 1) / 100, value, relative[index]]]));
 
 export const DEFAULT_AUDIENCE = Array.from({ length: 100 }, (_, index) => Math.round((0.95 - 0.002 * index - (index >= 44 ? 0.12 : 0)) * 1e6) / 1e6);
+export const REACH_REPORT = 'channel_reach_basic_a1';
+const REACH_HEADER = 'date,channel_id,video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr';
+const REPORT_DAY_MS = 86400000;
+
+export const reachCsv = (day, rows, header = REACH_HEADER) => [header, ...rows.map(({ video, impressions, ctr, channel = OWN_CHANNEL }) => `${day.replaceAll('-', '')},${channel},${video},${impressions},${ctr ?? ''}`)].join('\n');
+
+export const reachReport = (day, rows, { id = `report-${day}`, createdAt = `${new Date(Date.parse(day) + 2 * REPORT_DAY_MS + 6 * 3600000).toISOString()}`, csv, ...flags } = {}) => ({
+  id,
+  startTime: `${day}T08:00:00Z`,
+  endTime: `${new Date(Date.parse(day) + REPORT_DAY_MS).toISOString().slice(0, 10)}T08:00:00Z`,
+  createTime: createdAt,
+  csv: csv ?? reachCsv(day, rows),
+  ...flags,
+});
+
 export const DEFAULT_RELATIVE = Array.from({ length: 100 }, () => 0.6);
 const DEFAULT_RETENTION = retentionRows(DEFAULT_AUDIENCE, DEFAULT_RELATIVE);
 
@@ -63,6 +79,10 @@ export async function startFakeGoogle(options = {}) {
     videos: new Map([[OWN_VIDEO, OWN_CHANNEL], [OTHER_VIDEO, OTHER_CHANNEL], [EMPTY_VIDEO, OWN_CHANNEL]]),
     analytics: new Map([[OWN_VIDEO, DEFAULT_ANALYTICS], [OTHER_VIDEO, DEFAULT_ANALYTICS], [EMPTY_VIDEO, {}]]),
     retention: new Map([[OWN_VIDEO, DEFAULT_RETENTION], [OTHER_VIDEO, DEFAULT_RETENTION]]),
+    reportJobs: [],
+    reports: [],
+    reportingDisabled: false,
+    reportPageSize: 100,
     lengths: new Map([[OWN_VIDEO, OWN_VIDEO_LENGTH], [OTHER_VIDEO, OWN_VIDEO_LENGTH], [EMPTY_VIDEO, OWN_VIDEO_LENGTH]]),
     ...options,
   };
@@ -102,6 +122,47 @@ export async function startFakeGoogle(options = {}) {
     return state.analytics.get(video)?.[days];
   };
 
+  const pageOf = (items, url, key) => {
+    const size = state.reportPageSize;
+    const from = Number(url.searchParams.get('pageToken') ?? 0);
+    const page = items.slice(from, from + size);
+    return { [key]: page, ...(from + size < items.length && { nextPageToken: String(from + size) }) };
+  };
+
+  const reporting = (request, url, received, response) => {
+    const path = url.pathname.replace(/^\/reporting/, '');
+    if (state.reportingDisabled) return json(response, 403, serviceDisabled);
+    if (path === '/v1/jobs' && request.method === 'POST') {
+      const job = JSON.parse(received.body);
+      if (state.reportJobs.some((other) => other.reportTypeId === job.reportTypeId)) return json(response, 409, { error: { code: 409, message: 'The job already exists.', status: 'ALREADY_EXISTS' } });
+      const created = { id: `job-${state.reportJobs.length + 1}`, reportTypeId: job.reportTypeId, name: job.name, createTime: '2026-12-01T10:00:00Z' };
+      state.reportJobs.push(created);
+      return json(response, 200, created);
+    }
+    if (path === '/v1/jobs' && state.hideJobsOnce) {
+      state.hideJobsOnce = false;
+      return json(response, 200, {});
+    }
+    if (path === '/v1/jobs') return json(response, 200, pageOf(state.reportJobs, url, 'jobs'));
+    const listed = /^\/v1\/jobs\/([^/]+)\/reports$/.exec(path);
+    if (listed) {
+      if (!state.reportJobs.some((job) => job.id === listed[1])) return json(response, 404, { error: { code: 404, message: 'The job does not exist.' } });
+      const after = url.searchParams.get('createdAfter');
+      const since = url.searchParams.get('startTimeAtOrAfter');
+      const visible = state.reports
+        .filter((report) => !report.expired && (!after || Date.parse(report.createTime) > Date.parse(after)) && (!since || Date.parse(report.startTime) >= Date.parse(since)))
+        .map(({ id, startTime, endTime, createTime, downloadUrl }) => ({
+          id, jobId: listed[1], startTime, endTime, createTime, downloadUrl: downloadUrl ?? `${provider.url}/reporting/v1/media/${id}?alt=media`,
+        }));
+      return json(response, 200, pageOf(visible, url, 'reports'));
+    }
+    const media = /^\/v1\/media\/([^/]+)$/.exec(path);
+    const report = media && state.reports.find((other) => other.id === media[1]);
+    if (!report || report.vanished) return json(response, 404, { error: { code: 404, message: 'The report is not available.' } });
+    response.writeHead(200, { 'content-type': 'text/csv' });
+    return response.end(report.csv);
+  };
+
   const respond = (request, response, received) => {
     const url = new URL(request.url, 'http://fake');
     const form = new URLSearchParams(received.body);
@@ -115,6 +176,7 @@ export async function startFakeGoogle(options = {}) {
     const echo = (body) => (state.echoCredentials ? echoing(body, request) : body);
     if (!state.accessTokens.has(bearer) || [...state.revoked].some((token) => token === bearer)) return json(response, 401, echo(unauthenticated));
     if (state.quotaEnded) return json(response, 403, echo(quotaEnded));
+    if (url.pathname.startsWith('/reporting/')) return reporting(request, url, received, response);
     if (url.pathname.endsWith('/youtube/v3/channels')) return json(response, 200, { items: [{ id: OWN_CHANNEL }] });
     if (url.pathname.endsWith('/youtube/v3/videos')) {
       const channelId = state.videos.get(url.searchParams.get('id'));
@@ -146,6 +208,7 @@ export async function startFakeGoogle(options = {}) {
       ESTUDIO_GOOGLE_OAUTH_BASE_URL: `${provider.url}/oauth`,
       ESTUDIO_YOUTUBE_BASE_URL: `${provider.url}/data`,
       ESTUDIO_YOUTUBE_ANALYTICS_BASE_URL: `${provider.url}/analytics`,
+      ESTUDIO_YOUTUBE_REPORTING_BASE_URL: `${provider.url}/reporting`,
     }),
     grantCode(code, { challenge, redirectUri }) {
       state.codes.set(code, { challenge, redirectUri });
@@ -187,6 +250,10 @@ export async function signIn(fake, server, { code = 'fake-authorization-code-SEC
 export const readArgs = (extra = {}) => ({ video: OWN_VIDEO_URL, publicadoEm: PUBLISHED_ON, ...extra });
 
 export const readNumbers = async (server, extra = {}) => answerOf(await callTool(server, 'youtube_read_numbers', readArgs(extra)));
+
+export const readReach = async (server, extra = {}) => answerOf(await callTool(server, 'youtube_read_reach', readArgs(extra)));
+
+export const switchOnReach = async (server) => answerOf(await callTool(server, 'youtube_reach_switch_on', {}));
 
 export const readRetention = async (server, extra = {}) => answerOf(await callTool(server, 'youtube_read_retention', readArgs(extra)));
 

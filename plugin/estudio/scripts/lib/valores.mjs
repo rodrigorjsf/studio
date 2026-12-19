@@ -26,6 +26,10 @@ export const byName = (a, b) => a.localeCompare(b, 'pt-BR');
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
+export const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+
+export const dayShifted = (day, days) => new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10);
+
 export const clockOf = (seconds) => {
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);

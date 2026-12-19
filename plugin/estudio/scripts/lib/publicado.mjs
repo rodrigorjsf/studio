@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { reachOf } from './alcance-por-dia.mjs';
 import { apostaOf, readEarlierPromises } from './aposta.mjs';
 import { comparisonsOf, measurementOf } from './comparacao.mjs';
 import { retentionOf } from './curva-de-retencao.mjs';
@@ -11,6 +12,7 @@ import { NUMBER_KEYS, pastedNumbersReplaced, performanceOriginsOf, writeNumbers 
 import {
   dismissedMarksOf, isMarkName, isPerformanceSource, MARK_RULE, marksIn, PASTED_SOURCE, PERFORMANCE_RECORD, PERFORMANCE_SOURCE_RULE, READ_SOURCE,
 } from './registro.mjs';
+import { changesOf } from './mudancas-de-embalagem.mjs';
 import { layoutResultsOf } from './resultado-dos-layouts.mjs';
 import { testsOf } from './teste-do-youtube.mjs';
 import { traitsOf, varietyStagesOf } from './variedade-tracos.mjs';
@@ -189,6 +191,8 @@ export function historico(folder, projetoNome) {
       hipotese: hypothesisOf(record),
       testes: testsOf(path.join(videosDir, name)),
       curvaDeRetencao: retentionOf(path.join(videosDir, name)),
+      alcance: reachOf(path.join(videosDir, name)),
+      mudancas: changesOf(path.join(videosDir, name)),
       ...(projeto.tipo === 'narrado' && varietyOf(record, path.join(videosDir, name))),
       path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}`,
     });

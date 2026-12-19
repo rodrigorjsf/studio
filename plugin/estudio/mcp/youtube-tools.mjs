@@ -2,6 +2,7 @@ import {
   authorizationStatus, disconnect, startAuthorization, waitAuthorization,
 } from './google-authorization.mjs';
 import { structured } from './answers.mjs';
+import { readReach, switchOnReach } from './youtube-reach.mjs';
 import { readNumbers, readRetention } from './youtube-read.mjs';
 
 const NEVER_PUBLISHES = 'The connection can only read: the studio asks Google for two read-only permissions, so it can never publish, edit or delete anything on her channel.';
@@ -75,6 +76,31 @@ export const youtubeTools = [
     },
     async run(args, environment) {
       return structured(await readRetention(args, environment));
+    },
+  },
+  {
+    name: 'youtube_reach_switch_on',
+    description: `Switches on, on her channel, the daily report of thumbnail impressions and click-through rate (YouTube's channel_reach_basic_a1), and does nothing when it is already on, so it is never switched on twice. Call it right after she connected, and again whenever youtube_read_reach answers not-switched-on. Switching it on changes nothing on her channel: it only asks YouTube to make the report each day, and it is the one request of the connection that is not a read. YouTube makes the first report within 48 hours (two days) of that moment (primeirosNumerosEmHoras), so tell her so, and each report is kept by YouTube for 60 days only: the studio collects them when she opens the Estúdio. Answers ok, reason (switched-on or already-on) and jobId. Refusals, each with its own words: not-connected, authorization-expired and authorization-revoked (both carry esquecerLeituras true: run esquecer-leituras and tell her), quota-ended, limited, api-not-enabled (the YouTube Reporting API is the third service she switches on in her Google project), forbidden, notice-outdated, missing-client, client-rejected, unexpected and unreachable. ${NEVER_PUBLISHES} ${NO_TOKEN}`,
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    async run(_args, environment) {
+      return structured(await switchOnReach(environment));
+    },
+  },
+  {
+    name: 'youtube_read_reach',
+    description: `Reads one published Vídeo's thumbnail impressions and click-through rate by day from the daily reports YouTube made, read only: for each day that has a report row, dia, impressoes (how many times the thumbnail was shown) and ctr (the percentage of those impressions that were clicked, null when YouTube gave none). Give the address or the id of the Vídeo and the date it was published. The studio first checks that the Vídeo is on the channel she connected. On the first reading leave criadosApos out; on a later one pass the relatoriosAte of the last reading as criadosApos, so only newer reports (and revised ones) are asked for and a report is never added twice. A day that is not in dias has no report, so it is missing and never zero; expirados names a day whose report YouTube made and then no longer held. The answer writes nothing: record it, whole and in order, with registrar-alcance, with em the lidoEm of the answer. Refusals, each with its own words: not-switched-on (call youtube_reach_switch_on), no-report-yet (the first report takes up to two days), no-data, not-connected, authorization-expired and authorization-revoked (both carry esquecerLeituras true), quota-ended, limited, other-channel, video-not-found, not-youtube, invalid, api-not-enabled, forbidden, notice-outdated, missing-client, client-rejected, unexpected and unreachable. ${NEVER_PUBLISHES} ${NO_TOKEN}`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        video: { type: 'string', description: 'The web address of the published Vídeo, or its 11-character YouTube id.' },
+        publicadoEm: { type: 'string', description: 'The date the Vídeo was published (ISO), as the Vídeo\'s record holds it.' },
+        criadosApos: { type: 'string', description: 'The relatoriosAte of the last reading of this Vídeo (an ISO date and time), so only newer reports are asked for. Leave it out the first time.' },
+      },
+      required: ['video', 'publicadoEm'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await readReach(args, environment));
     },
   },
   {

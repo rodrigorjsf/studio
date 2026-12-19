@@ -17,5 +17,5 @@ export async function googleRequest(url, init) {
   } catch {
     body = null;
   }
-  return { status: response.status, ok: response.ok, body };
+  return { status: response.status, ok: response.ok, body, text };
 }

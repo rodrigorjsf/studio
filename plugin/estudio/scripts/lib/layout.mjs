@@ -123,6 +123,8 @@ export const EMBALAGEM = 'embalagem.json';
 export const TESTE_DO_YOUTUBE = 'teste-do-youtube.json';
 export const VARIEDADE = 'variedade.json';
 export const CURVA_DE_RETENCAO = 'curva-de-retencao.json';
+export const ALCANCE_POR_DIA = 'alcance-por-dia.json';
+export const MUDANCAS_DE_EMBALAGEM = 'mudancas-de-embalagem.json';
 export const EXEMPLOS_DE_MINIATURA = 'exemplos-de-miniatura';
 export const EXEMPLOS_DE_MINIATURA_REGISTRO = 'exemplos-de-miniatura/exemplos.json';
 export const miniaturaDoEntrega = (numero) => `miniatura-${numero}.jpg`;
