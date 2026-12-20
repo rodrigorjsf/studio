@@ -286,7 +286,7 @@ Evite pastas sincronizadas com iCloud, OneDrive ou Google Drive: vídeos grandes
 ### 3. Abra a pasta e chame o Diretor
 
 1. Na aba **Code**, escolha **abrir pasta** e selecione a pasta `Estúdio` que você criou. Deixe a sessão como **local**.
-   - **No Windows:** use uma sessão local do Windows, não uma sessão dentro do WSL (lá os plugins não aparecem).
+   - **No Windows:** use uma sessão local do Windows. Uma sessão dentro do WSL só carrega os plugins instalados dentro do próprio WSL, não os do Windows.
 2. Digite:
 
    ```text
@@ -301,7 +301,7 @@ Pronto: a partir daí, para cada vídeo novo, abra a mesma pasta e digite `/estu
 **Se o Claude não reconhecer `/estudio:estudio`:** o plugin não está carregado nesta sessão.
 
 1. Em **Personalizar → Plugins**, confira se o `estudio` está instalado e **ativado**.
-2. Confirme que a sessão é **local** (no Windows, uma sessão do Windows, não do WSL).
+2. Confirme de que lado a sessão roda: uma sessão **local** carrega os plugins do Windows (ou do Mac); uma sessão dentro do WSL só carrega os plugins instalados dentro do WSL.
 3. Abra uma **sessão nova** na mesma pasta: plugins instalados com uma sessão aberta só aparecem na próxima.
 
 ### 4. (Opcional) Conecte a Higgsfield para o Nível 2

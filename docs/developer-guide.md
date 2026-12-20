@@ -791,11 +791,24 @@ The rule of ADR 0019 holds: no change with a branch that only a Mac takes ships 
 A usage test only means something when the plugin is really loaded and the session looks like a user's. A test on 2026-11-29 failed before it began: `/estudio:estudio` was unknown because the plugin was not loaded in a Desktop session running inside WSL.
 
 1. **Pick a surface that loads plugins.**
-   - Desktop app: a local Windows (or Mac) session, with the marketplace added and `estudio` installed and enabled in Plugins. The Desktop app does not load plugins in WSL sessions.
+   - Desktop app: a local Windows (or Mac) session, with the marketplace added and `estudio` installed and enabled in Plugins. A WSL session of the app loads plugins too (checked 2026-12-20, [note](../raw/research/painel-hooks/notes.md)), but only the ones enabled in the WSL home's own configuration (`~/.claude`), none of Windows'; the failure of 2026-11-29 was not reproduced and its cause is not known. The account's `estudio` plugin, when enabled, shadows a local copy.
    - CLI (any OS, WSL included): `claude --plugin-dir <repo>/plugin/estudio`, run from the test folder.
 2. **Use a test folder outside any git repository** (for example `~/estudio-teste`), empty, so the Estúdio's empty-folder checks and the session context see what a user's folder holds.
 3. **Use a clean configuration**, so your own setup does not change the Diretor's voice or context: `CLAUDE_CONFIG_DIR=$(mktemp -d) claude --plugin-dir <repo>/plugin/estudio` (log in once inside it), or disable your output-style, memory and caveman-style plugins for the test.
 4. **Check before testing** that `/estudio:estudio` is listed. When it is not, the plugin is not loaded: fix that first; following `SKILL.md` by hand fails, because `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_PLUGIN_DATA}` are empty outside a loaded plugin.
+
+## Recording the events of the plugin's hooks
+
+The Painel ([ADR 0018](adr/0018-the-painel-is-a-local-page-fed-by-plugin-hooks.md), spec #176) is fed by the plugin's hooks, so what a hook receives is checked on a real session, with a throwaway plugin named `estudio` that `scripts/painel-sonda/` writes in a sandbox (outside the package, not part of the done-gate). The plugin, its personas and its recorder are code of `plugin.mjs`; no file of it is kept.
+
+| What | Command |
+|---|---|
+| One session of a scenario, on a surface | `with-claude-token node scripts/painel-sonda/gravar.mjs <scenario> --surface <wsl-app\|wsl-cli\|windows-app> --out <folder>`; `wsl-app` is the binary the desktop app runs in WSL, started the way the app starts it (stream-json in and out, permission requests and interrupts over the control protocol), `windows-app` the app's `claude.exe` run from WSL through interop; the scenarios are in `cenarios.mjs` |
+| The recorded events, with private content removed | `node scripts/painel-sonda/anonimizar.mjs <folder> tests/painel-eventos/<name>.jsonl`; `tests/painel-eventos.test.mjs` checks them, and `tests/painel-eventos/README.md` says how to record them again |
+| The cost of a reporter call | `node scripts/painel-sonda/custo.mjs micro --node <folder of the portable Node>`, and `custo.mjs sessao <depuracao.log>` for a session |
+| A Windows browser reaching a page served in WSL | `node scripts/painel-sonda/loopback.mjs` |
+
+What the spike of 2026-12-20 ([note](../raw/research/painel-hooks/notes.md), Claude Code 2.1.353) showed, and what to keep in mind when a hook is written: the hooks fire on those three surfaces, with the shell half of the two-shell command on Linux, the Git Bash half on Windows with Git and the PowerShell half without it; with the studio's Node missing the command exits 0 with nothing printed, so nobody sees an error; an event has no time and two hooks started a few milliseconds apart can arrive swapped; the last `Stop` of a session that closes at once can be cancelled; an interrupted turn sends `Interrupt` and no `Stop`; a denied permission request sends no tool result; one hook call costs the studio's Node about 27 ms of CPU, which a shell test before `exec` avoids when nothing is listening, and makes the call wait about 1 ms in WSL and 25 ms on Windows. A Mac was not checked.
 
 ## Test seams (spec #1, Testing Decisions)
 

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # The Painel is a local page fed by the plugin's hooks, with art copied from pixel-agents
@@ -19,6 +19,20 @@ Considered and rejected:
 - **Installing pixel-agents beside the plugin.** Generic characters, and it writes to her `~/.claude`.
 - **Vendoring all of it.** Far more code than a panel that only watches needs.
 
-Stays `proposed` until a spike proves: the plugin's hooks fire in a WSL session of the app; which `agent_type` a plugin persona reports; how the Diretor, who is the main thread, gets a character; how an event names its Vídeo; several sessions on one Painel; and a Windows browser reaching the page in WSL. If the hooks fail, the fallback is reading the session transcripts.
+Accepted on 2026-12-20, after the spike of ticket #190 of spec #176 ([note](../../raw/research/painel-hooks/notes.md); [recorded events](../../tests/painel-eventos/README.md)). It ran with Claude Code 2.1.353 on the engine the desktop app runs in WSL, on the engine it runs on Windows (with Git Bash and without it), and on the CLI in WSL:
+
+- **The plugin's hooks fire** on those surfaces, as `async` command hooks, with the studio's own Node. A plugin persona reports `estudio:<persona>` and an `agent_id` on its start, its tool calls and its stop; the main thread, which is the Diretor in a session opened on an Estúdio, reports neither. The call that starts a persona carries its prompt and its `agentId`, and the prompt names the Vídeo. A turn can end with a persona running, and the stop event lists it. A permission request, a question to her (`AskUserQuestion` is a permission request of that tool) and an interrupted turn each leave events; a Windows browser reaches a page served in WSL.
+- **A missing Node is silent**: no error, no event, the session unchanged.
+- **Plugins load in WSL sessions of the app**, from the WSL configuration only, so the developer guide's "the app does not load plugins in WSL sessions" was wrong.
+
+What the spike changed in the design:
+
+- **`Interrupt` joins the reporter's events.** An interrupted turn sends no `Stop`; only `Interrupt` ends it.
+- **Waiting for her** starts at `PermissionRequest` (also for a question) and ends at the next event of that session, because a denied request sends no tool result. The `Notification` that follows after about six seconds is not needed to show it.
+- **Arrival order is not firing order, and events carry no time.** The reporter stamps its own clock on each event, and the state tolerates a `SubagentStart` that arrives after the `PostToolUse` of its `Agent` call. A turn's last `Stop` can be lost when the session closes at once; `SessionEnd` ends a session.
+- **"Leaves at once" is decided in the shell, before `exec`**: Node itself costs about 22 ms of CPU a call, the shell test 1 ms, and a tool call is two hook calls. On Windows each hook run makes the call wait about 25 ms.
+- **Her words never reach a log.** The `PostToolUse` of `AskUserQuestion` carries her answer in `tool_input` and `tool_response`, and every `prompt`, `last_assistant_message` and `tool_input` can carry what she or the Diretor wrote; the reporter keeps the persona, the kind of work, the Vídeo's name, the time and a result's code, as decided.
+
+Not seen: a Mac, the desktop app's own window, several sessions side by side on one Painel. If a hook turns out not to fire on a surface, the fallback there stays reading the session's transcripts, which needs a decision of its own before it is built.
 
 Decided in the [2026-12-14 grilling](../../raw/grilling/2026-12-14-channel-strategy-and-painel.md); not built yet.

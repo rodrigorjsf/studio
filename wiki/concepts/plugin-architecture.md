@@ -15,7 +15,7 @@ Proposed packaging of the studio as a Claude Code plugin.
 - Scripts under `skills/<x>/scripts/` via inline `${CLAUDE_SKILL_DIR}` (plugin path vars are not in the Bash env; skill bodies and hook commands get `${CLAUDE_PLUGIN_ROOT}` / `${CLAUDE_PLUGIN_DATA}` substituted inline, verified with `claude -p --plugin-dir` in ticket #4); no top-level `bin/` (claude.ai/Cowork refuse the plugin).
 - `SessionStart` hook only checks and reports; the no-admin installer puts runtimes into `${CLAUDE_PLUGIN_DATA}` after the Criadora's yes (superseded by ADR 0004, built in ticket #4 below); user data (kits, projects, deliverables) in the Estúdio folder. Plugin cap 200 MB / 5,000 files.
 - Higgsfield: remote MCP in `.mcp.json`; sensitive `userConfig` reaches hooks/MCP only, not Bash scripts; a `PreToolUse` hook can enforce the credit gate.
-- Surfaces: Claude Code CLI or Desktop Code tab local session; Cowork unverified for rendering; chat = skills + remote MCP only. **Plugins are unavailable in Desktop WSL sessions** — develop via CLI in WSL2.
+- Surfaces: Claude Code CLI or Desktop Code tab local session; Cowork unverified for rendering; chat = skills + remote MCP only. A Desktop WSL session loads plugins too, but only the ones enabled in the WSL home's own configuration, none of Windows' [verified 2026-12-20, [Painel hooks spike](../sources/painel-hooks-probe.md)]; the earlier reading, that plugins are unavailable in Desktop WSL sessions, was not reproduced. Develop via the CLI in WSL2 (`claude --plugin-dir`).
 - Distribution: GitHub marketplace via Customize → Plugins.
 
 Related: [studio-personas](../entities/studio-personas.md), [approval-gate](approval-gate.md).

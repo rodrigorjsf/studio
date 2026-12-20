@@ -17,7 +17,7 @@ Thirty-one decisions (planned, not built) that close four channel-strategy gaps 
 
 > **Contradiction:** an archive shot with no source can still send the Plano back (raw decision 22, user story 60 of spec #175) vs a shot with no source becomes a card and the Plano does not go back for it (spec #113, ADR 0014). Ticket #185 follows the second; the first is superseded.
 
-- Painel: a local live page fed by plugin hooks, with pixel-agents' art; `proposed` until a spike (ADR 0018).
+- Painel: a local live page fed by plugin hooks, with pixel-agents' art; `accepted` on 2026-12-20 after the [hooks spike](painel-hooks-probe.md) (ADR 0018).
 - Two specs, queued #113, channel, Painel, #120.
 
 Related: [canal dark production](../concepts/canal-dark-production.md), [approval gate](../concepts/approval-gate.md), [studio personas](../entities/studio-personas.md), [Narrado grilling](grilling-canal-dark-narrado-2026-11-30.md).

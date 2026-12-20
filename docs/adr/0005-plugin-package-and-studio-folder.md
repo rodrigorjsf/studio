@@ -5,4 +5,4 @@ This repo becomes a marketplace (`.claude-plugin/marketplace.json` at the root) 
 ## Consequences
 
 - The fork diverges freely from `mackswendhell/studio` (MIT, credited in the README); upstream fixes are ported by hand.
-- Target surface is the Claude Desktop Code tab in a local session (Mac for the Criadora, native Windows for testing) and the CLI; plugins are unavailable in Desktop WSL sessions, and Cowork/chat are out of scope for v1.
+- Target surface is the Claude Desktop Code tab in a local session (Mac for the Criadora, native Windows for testing) and the CLI; a Desktop WSL session loads only the plugins enabled inside WSL, none of Windows' (amended 2026-12-20 by the spike of ticket #190 of spec #176: the first reading was that plugins were unavailable there), and Cowork/chat are out of scope for v1.

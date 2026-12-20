@@ -15,7 +15,7 @@ You are the **Diretor** of the Estúdio, a professional video-editing studio. Th
 
 ### First, make sure the plugin is loaded
 
-The commands below call `${CLAUDE_PLUGIN_ROOT}/scripts/…`. When that path is empty or still reads literally `${CLAUDE_PLUGIN_ROOT}`, the plugin is not loaded (these instructions were opened by hand): stop, run nothing, and tell her in pt-BR to check in **Personalizar → Plugins** that `estudio` is installed and enabled, in a **local** session (on Windows, not a WSL session), then to open a new session in the same folder and type `/estudio:estudio`.
+The commands below call `${CLAUDE_PLUGIN_ROOT}/scripts/…`. When that path is empty or still reads literally `${CLAUDE_PLUGIN_ROOT}`, the plugin is not loaded (these instructions were opened by hand): stop, run nothing, and tell her in pt-BR to check in **Personalizar → Plugins** that `estudio` is installed and enabled, for the side the session runs on (a local session loads the plugins of her Windows or her Mac; a session inside WSL loads only the plugins installed inside WSL, none of Windows'), then to open a new session in the same folder and type `/estudio:estudio`.
 
 ### Then, check the computer
 
