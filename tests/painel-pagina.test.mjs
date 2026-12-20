@@ -8,7 +8,7 @@ import {
 import { sessionOf } from './support/painel-sessao.mjs';
 import { browserMissing, openBrowser, wait } from './support/navegador.mjs';
 import {
-  accessibleTree, inThePage, measureLayout, measureMotion, measureReadability,
+  TEXT_SELECTORS, accessibleTree, inThePage, measureLayout, measureMotion, measureReadability,
 } from './support/painel-pagina.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 
@@ -149,8 +149,6 @@ function busyStudio({ estudio, scene }) {
   ], scene);
 }
 
-const SAMPLES_OF_A_BUSY_STUDIO = ['h1', '#need', '.diretor h2', '.diretor p', '.esperando-video', '.persona h2', '.persona p', '.persona.finished p', '.persona.cut-off p', '.persona .resultado', '.evento', '.evento.finished'];
-
 test('at 360 px wide the page fits with nothing wider than the window, and in the light and the dark theme its text is readable', { skip: browserMissing() }, async () => {
   const live = await livePainel([[PROJECT, LONG_VIDEO], [PROJECT, SPACED_VIDEO]]);
   const { page } = live;
@@ -175,8 +173,8 @@ test('at 360 px wide the page fits with nothing wider than the window, and in th
       }, `the ${theme} theme at ${PHONE_WIDTH} px`);
       assert.ok(layout.viewport > PHONE_WIDTH - 30 && layout.viewport <= PHONE_WIDTH, `the window is ${layout.viewport} px wide`);
 
-      const readability = await inThePage(page, measureReadability);
-      assert.deepEqual(readability.selectorsChecked.sort(), [...SAMPLES_OF_A_BUSY_STUDIO].sort(), `the ${theme} theme shows every kind of text`);
+      const readability = await inThePage(page, measureReadability, TEXT_SELECTORS);
+      assert.deepEqual(readability.selectorsChecked.sort(), [...TEXT_SELECTORS].sort(), `the ${theme} theme shows every kind of text`);
       assert.ok(readability.lowest.ratio >= READABLE_CONTRAST, `${theme}: "${readability.lowest.selector}" has a contrast of ${readability.lowest.ratio.toFixed(2)}`);
       assert.ok(theme === 'light' ? readability.pageBackground > 0.8 && readability.pageText < 0.1 : readability.pageBackground < 0.1 && readability.pageText > 0.5, `the ${theme} theme paints the page ${JSON.stringify(readability)}`);
     }

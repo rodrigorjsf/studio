@@ -1,4 +1,6 @@
-export const inThePage = (page, inPageFunction) => page.evaluate(`(${inPageFunction.toString()})()`);
+export const inThePage = (page, inPageFunction, ...inputs) => page.evaluate(`(${inPageFunction.toString()})(...${JSON.stringify(inputs)})`);
+
+export const TEXT_SELECTORS = ['h1', '#need', '.diretor h2', '.diretor p', '.esperando-video', '.persona h2', '.persona p', '.persona.finished p', '.persona.cut-off p', '.persona .resultado', '.evento', '.evento.finished'];
 
 export function measureLayout() {
   const viewport = document.documentElement.clientWidth;
@@ -17,7 +19,7 @@ export function measureLayout() {
   };
 }
 
-export function measureReadability() {
+export function measureReadability(selectors) {
   const channel = (value) => {
     const unit = value / 255;
     return unit <= 0.03928 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
@@ -37,7 +39,7 @@ export function measureReadability() {
     return (Math.max(text, behind) + 0.05) / (Math.min(text, behind) + 0.05);
   };
   const readable = (element) => element.getBoundingClientRect().width > 0 && element.textContent.trim() !== '';
-  const samples = ['h1', '#need', '.diretor h2', '.diretor p', '.esperando-video', '.persona h2', '.persona p', '.persona.finished p', '.persona.cut-off p', '.persona .resultado', '.evento', '.evento.finished']
+  const samples = selectors
     .flatMap((selector) => [...document.querySelectorAll(selector)].filter(readable).map((element) => ({ selector, ratio: contrastOf(element) })));
   const lowest = samples.reduce((worst, sample) => (sample.ratio < worst.ratio ? sample : worst), { selector: 'none', ratio: Infinity });
   return {
