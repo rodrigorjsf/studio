@@ -10,6 +10,9 @@ export const PAINEL_FOLDER = 'painel';
 export const OPEN_FILE = 'painel.json';
 export const SESSIONS_FOLDER = 'sessoes';
 export const REASONS_FILE = 'motivos.jsonl';
+export const OPENING_LOCK = 'abrindo.lock';
+export const EXIT_CANNOT_LISTEN = 3;
+export const EXIT_CANNOT_WRITE = 4;
 
 const MAX_REASONS_BYTES = 256 * 1024;
 const EVENT_NAME = /^[A-Za-z]{1,40}$/;

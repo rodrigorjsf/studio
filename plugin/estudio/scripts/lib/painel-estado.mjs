@@ -5,6 +5,7 @@ import {
 const SWAP_TOLERANCE_MS = 1000;
 export const SILENCE_LIMIT_MS = 5 * 60 * 1000;
 export const RECENT_EVENTS = 20;
+export const ABANDONED_SESSION_MS = 6 * 60 * 60 * 1000;
 
 const MAIN_THREAD_ACTIVITY = new Set(['tool-start', 'tool-end', 'launch', 'launched']);
 const ANSWERS_A_REQUEST = new Set(['tool-end', 'launched', 'turn-end', 'interrupt', 'prompt', 'persona-stop']);
@@ -14,7 +15,7 @@ const agentKey = (session, agent) => `${session}\u0000${agent ?? ''}`;
 
 function sessionOf(sessions, record) {
   const session = sessions.get(record.session) ?? {
-    id: record.session, startedAt: record.t, lastStartAt: 0, endedAt: 0, promptAt: 0, activityAt: 0, closedAt: 0, interruptedAt: 0,
+    id: record.session, startedAt: record.t, lastAt: 0, lastStartAt: 0, endedAt: 0, promptAt: 0, activityAt: 0, closedAt: 0, interruptedAt: 0,
   };
   session.startedAt = Math.min(session.startedAt, record.t);
   sessions.set(record.session, session);
@@ -22,6 +23,7 @@ function sessionOf(sessions, record) {
 }
 
 function noteMainThread(session, record) {
+  session.lastAt = Math.max(session.lastAt, record.t);
   if (record.type === 'session-start') session.lastStartAt = Math.max(session.lastStartAt, record.t);
   if (record.type === 'session-end') session.endedAt = Math.max(session.endedAt, record.t);
   if (record.agent) return;
@@ -139,6 +141,16 @@ function videosOf(agents, launches, launched) {
 }
 
 const isOpen = (session) => session.endedAt === 0 || session.lastStartAt > session.endedAt;
+
+export function sessionsLifeOf(records, now) {
+  const sessions = new Map();
+  for (const record of records) noteMainThread(sessionOf(sessions, record), record);
+  const known = [...sessions.values()];
+  return {
+    open: known.some((session) => isOpen(session) && now - session.lastAt < ABANDONED_SESSION_MS),
+    lastNewsAt: known.length === 0 ? null : Math.max(...known.map((session) => session.lastAt)),
+  };
+}
 
 const isFinished = (agent) => agent.stoppedAt > 0 && agent.stoppedAt + SWAP_TOLERANCE_MS >= agent.lastActivity;
 

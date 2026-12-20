@@ -3,10 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import http from 'node:http';
 import net from 'node:net';
 import {
-  PROJECT, VIDEO, dataFolderWithNode, estudioWithVideos, eventsOf, filesUnder, openPainel, reasonsIn, registryFileOf, report, reportAll, request, stateAt, stopPainel,
+  PROJECT, VIDEO, dataFolderWithNode, estudioWithVideos, eventsOf, filesUnder, followStream, openPainel, reasonsIn, registryFileOf, report, reportAll, request, stateAt, stopPainel,
 } from './support/painel.mjs';
 import { pluginRoot } from './support/mcp-session.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
@@ -251,35 +250,6 @@ test('the server is not reachable beyond the loopback address, and answers the p
   assert.equal((await request(painel.address, 'outro-arquivo')).status, 404);
   stopPainel(painel);
 });
-
-function followStream(painel) {
-  const states = [];
-  let buffered = '';
-  const waiting = [];
-  const asked = http.get(`${painel.address}fluxo`, { agent: false }, (response) => {
-    response.setEncoding('utf8');
-    response.on('data', (chunk) => {
-      buffered += chunk;
-      const messages = buffered.split('\n\n');
-      buffered = messages.pop();
-      for (const message of messages) {
-        const data = message.split('\n').find((row) => row.startsWith('data: '));
-        if (data) states.push(JSON.parse(data.slice('data: '.length)));
-      }
-      waiting.splice(0).forEach((resolve) => resolve());
-    });
-  });
-  asked.on('error', () => {});
-  const until = async (check, limitMs = 5000) => {
-    const deadline = Date.now() + limitMs;
-    while (!states.some(check)) {
-      if (Date.now() > deadline) throw new Error(`the stream never sent the state: ${JSON.stringify(states.at(-1))}`);
-      await new Promise((resolve) => { waiting.push(resolve); setTimeout(resolve, 200); });
-    }
-    return states.find(check);
-  };
-  return { states, until, close: () => asked.destroy() };
-}
 
 test('the stream sends the state to the page as the events arrive, without the page asking again', async () => {
   const { estudio, data, painel } = scene();

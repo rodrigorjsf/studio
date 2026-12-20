@@ -4,9 +4,10 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  OPEN_FILE, REASONS_FILE, SESSIONS_FOLDER, noteReason, painelFolderOf, recordProblem,
+  EXIT_CANNOT_LISTEN, EXIT_CANNOT_WRITE, OPEN_FILE, REASONS_FILE, SESSIONS_FOLDER, noteReason, painelFolderOf, recordProblem,
 } from '../scripts/lib/painel-registro.mjs';
 import { estado } from '../scripts/lib/estado.mjs';
+import { isQuiet, pageContact } from '../scripts/lib/painel-encerramento.mjs';
 import { stateOf } from '../scripts/lib/painel-estado.mjs';
 import { nowOf } from '../scripts/lib/valores.mjs';
 
@@ -38,6 +39,8 @@ const token = crypto.randomBytes(24).toString('base64url');
 const records = [];
 const readers = new Map();
 const watchers = new Set();
+const startedAt = nowOf().getTime();
+const page = pageContact(() => nowOf().getTime());
 let lastPushed = '';
 let waitingRead = { at: 0, videos: [] };
 let lastState = stateOf([], 0);
@@ -180,7 +183,11 @@ function watch(request, response) {
   lastPushed = changeKeyOf(state);
   response.write(`event: estado\ndata: ${JSON.stringify(state)}\n\n`);
   watchers.add(response);
-  request.on('close', () => watchers.delete(response));
+  page.opened();
+  request.on('close', () => {
+    watchers.delete(response);
+    page.closed();
+  });
 }
 
 function handle(request, response, address) {
@@ -190,6 +197,7 @@ function handle(request, response, address) {
   if (request.method !== 'GET') return refuse(response, 405);
   const [, given, ...route] = new URL(request.url, `http://${LOOPBACK}`).pathname.split('/');
   if (!sameToken(given)) return refuse(response, 403);
+  page.asked();
   const target = route.join('/');
   if (target === 'estado') return answerWith(response, 200, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify(currentState()));
   if (target === 'fluxo') return watch(request, response);
@@ -210,8 +218,14 @@ const server = http.createServer((request, response) => {
   }
 });
 
+function stopWhenQuiet() {
+  refresh();
+  if (isQuiet(records, { now: nowOf().getTime(), startedAt, ...page.moment() })) close();
+}
+
 function close() {
   clearInterval(poll);
+  clearInterval(quietWatch);
   clearInterval(keepAlive);
   fs.rmSync(openFile, { force: true });
   fs.rmSync(path.join(folder, REASONS_FILE), { force: true });
@@ -222,11 +236,19 @@ function close() {
 }
 
 const poll = setInterval(pushChanges, POLL_MS);
+const quietWatch = setInterval(stopWhenQuiet, POLL_MS);
 const keepAlive = setInterval(() => watchers.forEach((response) => response.write(': ainda aqui\n\n')), KEEP_ALIVE_MS);
 process.on('SIGTERM', close);
 process.on('SIGINT', close);
 
+const failToListen = () => process.exit(EXIT_CANNOT_LISTEN);
+server.once('error', failToListen);
 server.listen(0, LOOPBACK, () => {
-  fs.mkdirSync(folder, { recursive: true });
-  fs.writeFileSync(openFile, `${JSON.stringify({ pid: process.pid, port: server.address().port, token, since: Date.now(), estudio: root })}\n`, { mode: 0o600 });
+  server.off('error', failToListen);
+  try {
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(openFile, `${JSON.stringify({ pid: process.pid, port: server.address().port, token, since: Date.now(), estudio: root })}\n`, { mode: 0o600 });
+  } catch {
+    process.exit(EXIT_CANNOT_WRITE);
+  }
 });

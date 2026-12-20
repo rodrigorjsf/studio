@@ -1,5 +1,5 @@
 import { after } from 'node:test';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -34,9 +34,19 @@ export function dataFolderWithNode() {
   return data;
 }
 
-const openedPainels = [];
+const dataFoldersWithPainels = new Set();
+const openedPids = new Set();
+
+export function serversOf(data) {
+  const listed = spawnSync('ps', ['-eo', 'pid=,args='], { encoding: 'utf8' });
+  return (listed.stdout ?? '').split('\n')
+    .filter((line) => line.includes(`${path.join('painel', 'servidor.mjs')} `) && line.includes(data))
+    .map((line) => ({ pid: Number(line.trim().split(/\s+/)[0]), args: line }));
+}
+
 after(() => {
-  for (const { pid } of openedPainels) {
+  const running = [...openedPids, ...[...dataFoldersWithPainels].flatMap((data) => serversOf(data).map(({ pid }) => pid))];
+  for (const pid of new Set(running)) {
     try {
       process.kill(pid, 'SIGTERM');
     } catch {
@@ -47,17 +57,40 @@ after(() => {
 
 export const clockOf = (at, step = 2000) => ({ at, step });
 
+const painelEnvironment = (now) => ({ ...process.env, ...(now === undefined ? {} : { ESTUDIO_NOW: new Date(now).toISOString() }) });
+
+function answerOfCommand({ stdout, stderr, status }, data) {
+  if (stderr !== '') throw new Error(`painel wrote to stderr: ${stderr}`);
+  const answer = JSON.parse(stdout);
+  if (!answer.open) return { ...answer, status };
+  const url = new URL(answer.address);
+  const registry = JSON.parse(fs.readFileSync(registryFileOf(data), 'utf8'));
+  openedPids.add(registry.pid);
+  return { ...answer, status, port: Number(url.port), token: url.pathname.split('/')[1], pid: registry.pid };
+}
+
 export function openPainel(estudio, data, { now } = {}) {
-  const ran = spawnSync(process.execPath, [cli, 'painel', estudio, data], { encoding: 'utf8', env: { ...process.env, ...(now === undefined ? {} : { ESTUDIO_NOW: new Date(now).toISOString() }) } });
-  if (ran.stderr !== '') throw new Error(`painel wrote to stderr: ${ran.stderr}`);
-  const answer = JSON.parse(ran.stdout);
-  if (answer.open) {
-    const url = new URL(answer.address);
-    const registry = JSON.parse(fs.readFileSync(registryFileOf(data), 'utf8'));
-    openedPainels.push({ pid: registry.pid });
-    return { ...answer, status: ran.status, port: Number(url.port), token: url.pathname.split('/')[1], pid: registry.pid };
-  }
-  return { ...answer, status: ran.status };
+  dataFoldersWithPainels.add(data);
+  const ran = spawnSync(process.execPath, [cli, 'painel', estudio, data], { encoding: 'utf8', env: painelEnvironment(now) });
+  return answerOfCommand(ran, data);
+}
+
+export function openPainelAsync(estudio, data, { now } = {}) {
+  dataFoldersWithPainels.add(data);
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [cli, 'painel', estudio, data], { env: painelEnvironment(now) });
+    const output = { stdout: '', stderr: '' };
+    child.stdout.setEncoding('utf8').on('data', (chunk) => { output.stdout += chunk; });
+    child.stderr.setEncoding('utf8').on('data', (chunk) => { output.stderr += chunk; });
+    child.on('error', reject);
+    child.on('close', (status) => {
+      try {
+        resolve(answerOfCommand({ ...output, status }, data));
+      } catch (error) {
+        reject(error);
+      }
+    });
+  });
 }
 
 export function painelFolderIn(data) {
@@ -120,3 +153,32 @@ export const filesUnder = (folder) => fs.readdirSync(folder, { withFileTypes: tr
   const full = path.join(folder, entry.name);
   return entry.isDirectory() ? filesUnder(full) : [full];
 });
+
+export function followStream(painel) {
+  const states = [];
+  let buffered = '';
+  const waiting = [];
+  const asked = http.get(`${painel.address}fluxo`, { agent: false }, (response) => {
+    response.setEncoding('utf8');
+    response.on('data', (chunk) => {
+      buffered += chunk;
+      const messages = buffered.split('\n\n');
+      buffered = messages.pop();
+      for (const message of messages) {
+        const data = message.split('\n').find((row) => row.startsWith('data: '));
+        if (data) states.push(JSON.parse(data.slice('data: '.length)));
+      }
+      waiting.splice(0).forEach((resolve) => resolve());
+    });
+  });
+  asked.on('error', () => {});
+  const until = async (check, limitMs = 5000) => {
+    const deadline = Date.now() + limitMs;
+    while (!states.some(check)) {
+      if (Date.now() > deadline) throw new Error(`the stream never sent the state: ${JSON.stringify(states.at(-1))}`);
+      await new Promise((resolve) => { waiting.push(resolve); setTimeout(resolve, 200); });
+    }
+    return states.find(check);
+  };
+  return { states, until, close: () => asked.destroy() };
+}
