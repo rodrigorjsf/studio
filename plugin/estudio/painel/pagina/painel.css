@@ -1,0 +1,78 @@
+:root {
+  color-scheme: light dark;
+  --fundo: #f6f7f9;
+  --cartao: #ffffff;
+  --texto: #14181f;
+  --apagado: #5a6472;
+  --borda: #d5d9e0;
+  --destaque: #1f6feb;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fundo: #12151a;
+    --cartao: #1b2027;
+    --texto: #eef1f5;
+    --apagado: #a4adba;
+    --borda: #343b46;
+    --destaque: #6aa5ff;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font: 16px/1.4 system-ui, sans-serif;
+}
+
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+h1 {
+  font-size: 1.3rem;
+  margin: 0 0 0.75rem;
+}
+
+#aviso {
+  margin: 0 0 0.75rem;
+  color: var(--apagado);
+}
+
+#personas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.persona {
+  background: var(--cartao);
+  border: 1px solid var(--borda);
+  border-left: 0.35rem solid var(--destaque);
+  border-radius: 0.4rem;
+  padding: 0.6rem 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.persona.terminou {
+  border-left-color: var(--borda);
+  color: var(--apagado);
+}
+
+.persona h2 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.persona p {
+  margin: 0.2rem 0 0;
+}

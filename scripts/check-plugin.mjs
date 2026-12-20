@@ -73,6 +73,35 @@ function checkPlugin(dir, expectedName, errors) {
   checkNotionServers(dir, manifest, expectedName, errors);
   checkPreparacaoHosts(dir, expectedName, errors);
   checkRemotionAttribution(dir, expectedName, errors);
+  checkHooks(dir, expectedName, errors);
+}
+
+const HOOK_EVENTS = new Set([
+  'SessionStart', 'SessionEnd', 'UserPromptSubmit', 'SubagentStart', 'SubagentStop', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Notification', 'Stop', 'Interrupt',
+]);
+const REPORTER_FILE = 'hooks/painel-reporter.mjs';
+const PLUGIN_ROOT_FILE = /\$\{CLAUDE_PLUGIN_ROOT\}\/([^"'\s;]+)/g;
+
+function checkHooks(dir, pluginName, errors) {
+  const file = path.join(dir, 'hooks', 'hooks.json');
+  if (!fs.existsSync(file)) return;
+  const where = `${pluginName}: hooks/hooks.json`;
+  const declaration = readJson(file, errors, where);
+  if (!declaration) return;
+  const hooksOf = (event) => (declaration.hooks?.[event] ?? []).flatMap((group) => group.hooks ?? []);
+  for (const event of Object.keys(declaration.hooks ?? {})) {
+    if (!HOOK_EVENTS.has(event)) errors.push(`${where}: declares the event "${event}", which Claude Code does not send to a plugin`);
+    for (const hook of hooksOf(event)) {
+      for (const [, referenced] of String(hook.command ?? '').matchAll(PLUGIN_ROOT_FILE)) {
+        if (!fs.existsSync(path.join(dir, referenced))) errors.push(`${where}: ${event} runs ${referenced}, which the package does not have`);
+      }
+      if (String(hook.command ?? '').includes(REPORTER_FILE) && hook.async !== true) errors.push(`${where}: ${event} runs the Painel reporter without "async": true`);
+    }
+  }
+  if (!fs.existsSync(path.join(dir, REPORTER_FILE))) return;
+  for (const event of HOOK_EVENTS) {
+    if (!hooksOf(event).some((hook) => String(hook.command ?? '').includes(REPORTER_FILE))) errors.push(`${where} does not run the Painel reporter on "${event}"`);
+  }
 }
 
 // The bundled platform reference of the Texto do post (spec #39, ADR 0008): every rule keeps its

@@ -1246,3 +1246,49 @@ test('the Diretor points her only to files inside her Estúdio, never to a tempo
     assert.match(text, /Every file you point her to lives in her Estúdio: a still or frame you made to show her is saved first in the Vídeo's folder/, `skills/${name}/SKILL.md`);
   }
 });
+
+const REPORTER_EVENTS = ['SessionStart', 'SessionEnd', 'UserPromptSubmit', 'SubagentStart', 'SubagentStop', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Notification', 'Stop', 'Interrupt'];
+const REPORTER_FILE = 'plugin/estudio/hooks/painel-reporter.mjs';
+const REPORTER_COMMAND = 'set -- `# <#` ; exec "${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs" ; #> ; exit 0';
+
+function hooksFile(overrides = {}) {
+  const hooks = Object.fromEntries(REPORTER_EVENTS.map((event) => [event, [{ hooks: [{ type: 'command', command: REPORTER_COMMAND, async: true, timeout: 30 }] }]]));
+  return JSON.stringify({ hooks: { ...hooks, ...overrides } });
+}
+
+const withReporter = (hooks) => ({ [REPORTER_FILE]: 'export {};\n', 'plugin/estudio/hooks/hooks.json': hooks });
+
+test('the shipped hooks.json runs the Painel reporter in the background on every event the Painel needs', () => {
+  const { hooks } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'plugin', 'estudio', 'hooks', 'hooks.json'), 'utf8'));
+  for (const event of REPORTER_EVENTS) {
+    const reporting = hooks[event].flatMap((group) => group.hooks).filter((hook) => hook.command.includes('hooks/painel-reporter.mjs'));
+    assert.equal(reporting.length, 1, event);
+    assert.equal(reporting[0].async, true, event);
+  }
+});
+
+test('a package whose hooks.json runs its reporter in the background on every event passes', () => {
+  const { code, verdict } = check(fixture(withReporter(hooksFile())));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
+test('a reporter hook that is not asynchronous is rejected, since the session would wait for every tool call', () => {
+  const blocking = [{ hooks: [{ type: 'command', command: REPORTER_COMMAND, timeout: 30 }] }];
+  assertRejected(fixture(withReporter(hooksFile({ PostToolUse: blocking }))), 'hooks.json: PostToolUse runs the Painel reporter without "async": true');
+});
+
+test('a package with the reporter that leaves one of its events out is rejected', () => {
+  const { Interrupt, ...without } = JSON.parse(hooksFile()).hooks;
+  assertRejected(fixture(withReporter(JSON.stringify({ hooks: without }))), 'hooks.json does not run the Painel reporter on "Interrupt"');
+});
+
+test('a hook that runs a file the package does not have is rejected', () => {
+  const missing = [{ hooks: [{ type: 'command', command: 'exec "${CLAUDE_PLUGIN_ROOT}/hooks/ausente.mjs"' }] }];
+  assertRejected(fixture({ 'plugin/estudio/hooks/hooks.json': JSON.stringify({ hooks: { Stop: missing } }) }), 'hooks.json: Stop runs hooks/ausente.mjs, which the package does not have');
+});
+
+test('a hooks.json that names an event Claude Code does not send is rejected', () => {
+  const lost = [{ hooks: [{ type: 'command', command: 'exit 0' }] }];
+  assertRejected(fixture({ 'plugin/estudio/hooks/hooks.json': JSON.stringify({ hooks: { Eclipse: lost } }) }), 'hooks.json: declares the event "Eclipse"');
+});

@@ -1,8 +1,8 @@
 ---
 title: Plugin architecture
 type: concept
-updated: 2026-12-19
-sources: [../sources/youtube-api-policies-2026.md, ../../raw/research/canal-dark/notes/offline-voice.md, ../sources/google-authorization-spike.md, ../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md, ../sources/canal-dark-research.md]
+updated: 2026-12-20
+sources: [../sources/youtube-api-policies-2026.md, ../../raw/research/canal-dark/notes/offline-voice.md, ../sources/google-authorization-spike.md, ../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md, ../sources/canal-dark-research.md, ../sources/painel-hooks-probe.md]
 ---
 
 # Plugin architecture
@@ -613,3 +613,14 @@ Once a published long Vídeo has its retention curve, the seconds the Crítico d
 - **Not proved here.** That the Crítico's judgment predicts views. The count shows how its notes sat against the drops of the Vídeos that were published, and with few Vídeos it is only a count.
 
 Evidence: `plugin/estudio/scripts/lib/calibracao-do-espectador.mjs`, `plugin/estudio/scripts/lib/analise-do-canal.mjs`, `plugin/estudio/scripts/lib/limites.mjs`, `plugin/estudio/scripts/lib/publicado.mjs`, `plugin/estudio/agents/analista-do-canal.md`, `plugin/estudio/skills/edicao/SKILL.md`, `tests/calibracao-do-espectador.test.mjs`, `tests/analista-calibracao.test.mjs`.
+
+## Built: the Painel's tracer (ticket #191, spec #176)
+
+- **One persona's work reaches a plain page as it happens.** `estudio.mjs painel "<Estúdio>" "<plugin data folder>"` starts the Painel's own server (`plugin/estudio/painel/servidor.mjs`, a detached process that is not the services server and never receives her keys) and answers `{open, address}`; asked again for the same Estúdio it answers the same address, and it says `not-estudio`, `no-data-folder` or `did-not-start` when it cannot run. The server listens on `127.0.0.1` on a free port with a random token in the path, refuses a request without it, with another `Host` or `Origin` (403) or by any method but `GET` (405), and answers the page, `/estado` (the state as JSON) and `/fluxo` (server-sent events).
+- **The reporter** (`plugin/estudio/hooks/painel-reporter.mjs`) is a second, `async` hook of eleven events in `hooks/hooks.json`, built on the file ticket #116 left. Its two-shell command leaves in the shell, before Node starts, outside an Estúdio (`${CLAUDE_PROJECT_DIR}` holds no `estudio.json`) and with no Painel open (no `<data>/painel/*/painel.json`), and the program exits 0 and prints nothing on any input. It reduces each event to a record of the persona, the kind of work taken from the tool's name, the Vídeo's name, the session and its own clock, and appends it to `<data>/painel/<key>/sessoes/<session>.jsonl`; a prompt, a command, a path, a tool's input or answer and a message are never read into a record, and the Vídeo is kept only when the `Agent` call's prompt names a folder that exists in the Estúdio, so no text of the prompt can reach a log as a name.
+- **The state** (`scripts/lib/painel-estado.mjs`) is a pure function of the records: a persona per `agent_id`, its status, work and sentence (a fixed pt-BR table by persona and kind of work, `scripts/lib/painel-personas.mjs`), its Vídeo (from the call's answer when it carries the agent's id, else from the oldest launch of that persona not yet taken, which tolerates the `SubagentStart` that arrives before or after the call's events) and when it started and ended. The server deletes the logs and its address when it stops on `SIGTERM`.
+- **The page** (`painel/pagina/`) is plain HTML, CSS and JavaScript: each persona's name, Vídeo, sentence, how long it has worked and when it finished, as text, with no request outside its address.
+- **Windows.** The PowerShell half of the reporter's command and the server ran on Windows Node 24 from WSL: events fed through `powershell.exe` appeared in the state of a server that Windows Node had started. On Windows through WSL interop, the call of `painel` did not return until its server ended (the server holds the call's pipe); a Windows session of the app was not tried.
+- **Not built here** (other tickets of the spec): the Diretor's four states, work seen by paths, lost ends and the helper (#192); results and the last 20 events (#193); opening late, reopening, stopping by itself and the logs a crash leaves (#194); the page in a headless browser (#195); the characters and rooms (#197); the Diretor's offer (#198); the live journey (#199).
+
+Evidence: `plugin/estudio/hooks/painel-reporter.mjs`, `plugin/estudio/hooks/hooks.json`, `plugin/estudio/painel/servidor.mjs`, `plugin/estudio/scripts/lib/painel.mjs`, `plugin/estudio/scripts/lib/painel-registro.mjs`, `plugin/estudio/scripts/lib/painel-estado.mjs`, `plugin/estudio/scripts/lib/painel-personas.mjs`, `scripts/check-plugin.mjs`, `tests/painel.test.mjs`, `tests/plugin-structure.test.mjs`, `tests/painel-eventos/`.

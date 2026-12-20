@@ -1,0 +1,111 @@
+import { after } from 'node:test';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { asInstalled, placePortableNode, pluginRoot } from './mcp-session.mjs';
+import { newTemporaryFolder } from './temporary-folder.mjs';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const cli = path.join(pluginRoot, 'scripts', 'estudio.mjs');
+export const eventsFolder = path.join(repoRoot, 'tests', 'painel-eventos');
+export const REPORTER = 'painel-reporter.mjs';
+
+export const PROJECT = 'canal-teste';
+export const VIDEO = 'video-um';
+
+export const eventsOf = (name) => fs.readFileSync(path.join(eventsFolder, `${name}.jsonl`), 'utf8')
+  .replace(/\r\n/g, '\n').split('\n').filter(Boolean).map((line) => JSON.parse(line));
+
+export function estudioWithVideos(...videos) {
+  const estudio = path.join(newTemporaryFolder('estudio-painel-'), 'Meu Estúdio');
+  fs.mkdirSync(estudio);
+  fs.writeFileSync(path.join(estudio, 'estudio.json'), '{"schemaVersion": 1}\n');
+  for (const [project, video] of videos.length > 0 ? videos : [[PROJECT, VIDEO]]) {
+    fs.mkdirSync(path.join(estudio, 'projetos', project, 'videos', video), { recursive: true });
+  }
+  return estudio;
+}
+
+export function dataFolderWithNode() {
+  const data = newTemporaryFolder('estudio-painel-dados-');
+  placePortableNode(data);
+  return data;
+}
+
+const openedPainels = [];
+after(() => {
+  for (const { pid } of openedPainels) {
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch {
+      continue;
+    }
+  }
+});
+
+export function openPainel(estudio, data) {
+  const ran = spawnSync(process.execPath, [cli, 'painel', estudio, data], { encoding: 'utf8' });
+  if (ran.stderr !== '') throw new Error(`painel wrote to stderr: ${ran.stderr}`);
+  const answer = JSON.parse(ran.stdout);
+  if (answer.open) {
+    const url = new URL(answer.address);
+    const registry = JSON.parse(fs.readFileSync(registryFileOf(data), 'utf8'));
+    openedPainels.push({ pid: registry.pid });
+    return { ...answer, status: ran.status, port: Number(url.port), token: url.pathname.split('/')[1], pid: registry.pid };
+  }
+  return { ...answer, status: ran.status };
+}
+
+export function registryFileOf(data) {
+  const [folder] = fs.readdirSync(path.join(data, 'painel'));
+  return path.join(data, 'painel', folder, 'painel.json');
+}
+
+export function stopPainel({ pid }) {
+  process.kill(pid, 'SIGTERM');
+}
+
+export const reporterCommand = (eventName) => {
+  const { hooks } = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'hooks', 'hooks.json'), 'utf8'));
+  return hooks[eventName].flatMap((group) => group.hooks).find((hook) => hook.command.includes(REPORTER)).command;
+};
+
+export function report(event, { estudio, data, projectDir = estudio, input = JSON.stringify(event) }) {
+  const command = asInstalled(reporterCommand(event?.hook_event_name ?? 'Stop'), data).replaceAll('${CLAUDE_PROJECT_DIR}', projectDir);
+  return spawnSync('/bin/bash', ['-c', command], { input, encoding: 'utf8', cwd: projectDir });
+}
+
+export function reportAll(events, scene) {
+  for (const event of events) {
+    const ran = report(event, scene);
+    if (ran.status !== 0 || ran.stdout !== '' || ran.stderr !== '') throw new Error(`reporter said something: ${JSON.stringify(ran)}`);
+  }
+}
+
+export function request(address, route, { headers = {}, method = 'GET', host } = {}) {
+  const url = new URL(route, address);
+  return new Promise((resolve, reject) => {
+    const asked = http.request({
+      host: url.hostname, port: url.port, path: url.pathname + url.search, method, headers: { ...(host ? { Host: host } : {}), ...headers }, agent: false,
+    }, (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('end', () => resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks).toString('utf8') }));
+    });
+    asked.on('error', reject);
+    asked.end();
+  });
+}
+
+export async function stateAt(address) {
+  const answer = await request(address, 'estado');
+  if (answer.status !== 200) throw new Error(`state answered ${answer.status}`);
+  return JSON.parse(answer.body);
+}
+
+export const filesUnder = (folder) => fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+  const full = path.join(folder, entry.name);
+  return entry.isDirectory() ? filesUnder(full) : [full];
+});

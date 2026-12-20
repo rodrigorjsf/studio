@@ -35,4 +35,4 @@ What the spike changed in the design:
 
 Not seen: a Mac, the desktop app's own window (issue #265), several sessions side by side on one Painel. If a hook turns out not to fire on a surface, the fallback there stays reading the session's transcripts, which needs a decision of its own before it is built.
 
-Decided in the [2026-12-14 grilling](../../raw/grilling/2026-12-14-channel-strategy-and-painel.md); not built yet.
+Decided in the [2026-12-14 grilling](../../raw/grilling/2026-12-14-channel-strategy-and-painel.md). Built in tickets of spec #176; the first, #191, is the reporter, the server and a plain text page (see the [developer guide](../developer-guide.md#the-painel)).

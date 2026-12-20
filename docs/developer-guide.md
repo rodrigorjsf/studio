@@ -25,7 +25,8 @@ flowchart TB
       A["agents/ — personas and Críticos"]
       C["scripts/estudio.mjs — deterministic CLI"]
       R["template/ — Remotion template"]
-      H["hooks/ — session-start computer check, and the guard that she is told of an archive search while it runs"]
+      H["hooks/ — session-start computer check, the guard that she is told of an archive search while it runs, and the Painel's reporter"]
+      P["painel/ — the Painel's server and its page"]
       V["mcp/ — local services server, the only holder of service keys"]
     end
   end
@@ -36,7 +37,7 @@ flowchart TB
 
   classDef ship fill:#DCEBFF,stroke:#2A6FDB,color:#111
   classDef dev fill:#F2F2F2,stroke:#888,color:#111
-  class S,A,C,R,H,V ship
+  class S,A,C,R,H,P,V ship
   class M,T,W dev
 ```
 
@@ -67,6 +68,7 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 | Runs of `verify-estudio`, and a run's tool calls by turn or by persona (not part of the done-gate) | `.claude/skills/verify-estudio/bin/verify-estudio runs`; `.claude/skills/verify-estudio/bin/verify-estudio calls <run> [--turn N] [--subagents] [--grep <regex>]` |
 | Images read and calls made by the Assistente de edição for the face step of a journey (not part of the done-gate) | `node scripts/journey-face-step.mjs .git/verify-estudio/runs/<run>`: see [The face detector](#the-face-detector) |
 | Agreement of the face detector's `medicoes.json` with another set of boxes, such as an earlier journey's (not part of the done-gate) | `node scripts/concordancia-rosto.mjs <manual medicoes.json> <detector medicoes.json>`: see [The face detector](#the-face-detector) |
+| The Painel: its reporter, server, page and state, through the CLI (seam 1) | `node scripts/test-env.mjs run -- node --test tests/painel.test.mjs`; the hook declaration is checked by `node scripts/check-plugin.mjs .` and `tests/plugin-structure.test.mjs`; see [The Painel](#the-painel) |
 | Local services server tests (seam 4) | `node --test tests/mcp-server.test.mjs tests/mcp-narrate.test.mjs tests/mcp-narrate-retired.test.mjs tests/mcp-narrate-kokoro.test.mjs tests/mcp-narrate-kokoro-numbers.test.mjs tests/mcp-narrate-pendentes.test.mjs tests/mcp-generate-image.test.mjs tests/mcp-generate-thumbnails.test.mjs tests/mcp-gemini-limits.test.mjs tests/mcp-youtube.test.mjs tests/mcp-youtube-retention.test.mjs tests/mcp-youtube-reach.test.mjs tests/mcp-youtube-guards.test.mjs` |
 | Validate with Claude Code | `claude plugin validate --strict --json .` and `… plugin/estudio` |
 | Mirror the speech model on the GitHub Release (maintainer; publishing is outward, see the script header) | `sh scripts/espelhar-modelo.sh [--dry-run]` |
@@ -155,6 +157,28 @@ The 5,200 MB of one render slot is the memory line of ADR 0019 for a version ren
 The largest, `narrado-composicao`, is above one slot; the two largest together, about 9.4 GB, stay below the 10.4 GB of the two slots, which the scheduler opens only when that much memory is free. These peaks come from one computer; a run on the target profile (four tabs) is the measurement that can say whether the line has to move, and whether the gate reaches its 12 minutes there (#206).
 
 The limit on the render class is sized because the class is most of the gate: in the [baseline](#baselines) the render files add up to 1,234 s of its 3,073 s, so with one render at a time no schedule finishes before 20.5 minutes there. The scheduler run over the baseline's per-file seconds (a simulation that ignores the slowdown of files that share a computer, not a measurement) ends in 10.4 minutes with two renders at a time and 20.4 with one. `tests/test-each.test.mjs` covers the scheduler with stand-in test files (`tests/support/test-each-stand-in.mjs`): parallel light files, the limit of each class, the longest file first, the kept times, the same verdict as a serial run and one process per file.
+
+## The Painel
+
+The Painel is a live page on the Criadora's own computer that shows each persona at work (spec #176, [ADR 0018](adr/0018-the-painel-is-a-local-page-fed-by-plugin-hooks.md)). Ticket #191 built the thinnest whole of it: one persona's work reaches a plain text page as it happens. The characters, the Diretor's states, the results, the late opening and the offer to open it come in the other tickets of the spec.
+
+```mermaid
+flowchart LR
+  E["Claude Code hook event"] -- "stdin" --> R["hooks/painel-reporter.mjs"]
+  R -- "one reduced record a line" --> L["plugin data folder: painel/KEY/sessoes/SESSION.jsonl"]
+  L -- "read by offset" --> S["painel/servidor.mjs"]
+  S -- "state, at /TOKEN/estado and /TOKEN/fluxo" --> P["painel/pagina/"]
+  C["estudio.mjs painel FOLDER DATA"] -- "starts or finds" --> S
+```
+
+- **The command** is `node "<plugin root>/scripts/estudio.mjs" painel "<Estúdio folder>" "<plugin data folder>"`. It answers `{"open": true, "address": "http://127.0.0.1:<port>/<token>/"}`, the same address while that Estúdio's server runs, or `{"open": false, "reason": …}` with `not-estudio`, `no-data-folder` or `did-not-start`. It starts the server as a detached process of its own (`painel/servidor.mjs`, run with the Node that ran the command) and waits for the server to write its address. The services server is a different process and never receives the Painel's address or logs.
+- **The folder.** Everything lives in `<plugin data folder>/painel/<key>/`, where the key is a hash of the Estúdio's real path: `painel.json` (the running server's pid, port and token, mode 0600; its presence is what "a Painel is open" means) and `sessoes/<session id>.jsonl` (the logs). The server deletes both when it stops on `SIGTERM`.
+- **The reporter** (`hooks/painel-reporter.mjs`, the code in `scripts/lib/painel-registro.mjs`) is declared in `hooks/hooks.json` as an `async` second hook of eleven events: `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `SubagentStart`, `SubagentStop`, `PreToolUse`, `PostToolUse`, `PermissionRequest`, `Notification`, `Stop` and `Interrupt`. Its command is the two-shell form: the shell half leaves, before Node starts, when `${CLAUDE_PROJECT_DIR}` holds no `estudio.json`, when no `painel/*/painel.json` exists or when the studio's Node is missing; Node leaves again for an Estúdio that has no Painel of its own. It prints nothing and exits 0 on every input. A persona is `agent_id` plus `agent_type` `estudio:<persona>`; an event without them is the Diretor's.
+- **What a log keeps.** Per line: the reporter's own clock (`t`), the session id, the kind of record (`persona-start`, `persona-stop`, `tool-start`, `tool-end`, `launch`, `launched`, `prompt`, `turn-end`, …), the agent id, the persona, the kind of work taken from the tool's name (`reading`, `writing`, `searching`, `narrating`, `imaging`, `checking`, or `working`) and the Vídeo's project and name. It never keeps a prompt, a command, a path, a tool's input or answer, a message or a key. The Vídeo is read from the `Agent` call's prompt, and only a folder that exists under `projetos/<projeto>/videos/` is ever kept, so no text of the prompt can reach a log by being taken for a name.
+- **The server** (`painel/servidor.mjs`) listens on `127.0.0.1` on a port the system picks, with a random token as the first path segment. It refuses a request whose token, `Host` or `Origin` is not its own with 403, and any method but `GET` with 405, and it answers `/<token>/` (the page), `/<token>/estado` (the state as JSON) and `/<token>/fluxo` (the state as server-sent events, sent when it changes). Its state comes from `scripts/lib/painel-estado.mjs`, a pure function of the records, and the sentence of each persona and kind of work from the fixed pt-BR table of `scripts/lib/painel-personas.mjs`. It does not stop by itself yet.
+- **The page** (`painel/pagina/`) is plain HTML, CSS and JavaScript with no build step and no request outside its own address (its Content-Security-Policy allows none).
+- **Tests.** `tests/painel.test.mjs` drives the command, the reporter (through the command in `hooks.json`, one process per event) and the server's address, with the recorded events of `tests/painel-eventos/`. The structure check refuses a reporter hook that is not `async`, a hook that runs a file the package lacks, an event Claude Code does not send and a package with the reporter that leaves one of the eleven events out.
+- **Known limit.** On Windows, run from WSL through interop, the call of the command did not return until the server it had started ended (the server holds the pipe of the call). It was seen only there; whether a Windows session of the app waits too is open (issue filed by ticket #191).
 
 ## Benchmark
 
