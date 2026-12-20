@@ -1,0 +1,89 @@
+import { after } from 'node:test';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { newTemporaryFolder } from './temporary-folder.mjs';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const shellsFolder = path.join(repoRoot, 'node_modules', '.remotion', 'chrome-headless-shell');
+const START_TIMEOUT_MS = 10000;
+
+const wait = (milliseconds) => new Promise((resolve) => { setTimeout(resolve, milliseconds); });
+
+function browserFile() {
+  try {
+    const [version] = fs.readdirSync(shellsFolder);
+    const file = path.join(shellsFolder, version, 'linux64', 'chrome-headless-shell-linux64', 'chrome-headless-shell');
+    return process.platform === 'linux' && fs.existsSync(file) ? file : null;
+  } catch {
+    return null;
+  }
+}
+
+export const browserMissing = () => (browserFile() === null ? 'the headless browser of the Remotion template is not installed' : false);
+
+const freePort = () => new Promise((resolve) => {
+  const server = net.createServer().listen(0, '127.0.0.1', () => {
+    const { port } = server.address();
+    server.close(() => resolve(port));
+  });
+});
+
+const openBrowsers = [];
+after(() => {
+  for (const child of openBrowsers) child.kill('SIGTERM');
+});
+
+async function pageTargetOf(port) {
+  const deadline = Date.now() + START_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    try {
+      const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+      const page = targets.find((target) => target.type === 'page');
+      if (page) return page;
+    } catch {
+      await wait(100);
+    }
+  }
+  throw new Error('the headless browser did not open a page');
+}
+
+export async function openBrowser() {
+  const port = await freePort();
+  const child = spawn(browserFile(), [`--remote-debugging-port=${port}`, '--no-sandbox', `--user-data-dir=${newTemporaryFolder('estudio-navegador-')}`, 'about:blank'], { stdio: 'ignore' });
+  openBrowsers.push(child);
+  const socket = new WebSocket((await pageTargetOf(port)).webSocketDebuggerUrl);
+  await new Promise((resolve) => { socket.onopen = resolve; });
+  let lastId = 0;
+  const pending = new Map();
+  socket.onmessage = ({ data }) => {
+    const message = JSON.parse(data);
+    pending.get(message.id)?.(message);
+  };
+  const send = (method, params = {}) => new Promise((resolve) => {
+    lastId += 1;
+    pending.set(lastId, resolve);
+    socket.send(JSON.stringify({ id: lastId, method, params }));
+  });
+  const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true })).result.result.value;
+  return {
+    open: (address) => send('Page.navigate', { url: address }),
+    evaluate,
+    async until(expression, expected, limitMs = 6000) {
+      const deadline = Date.now() + limitMs;
+      let seen;
+      while (Date.now() < deadline) {
+        seen = await evaluate(expression);
+        if (seen === expected) return seen;
+        await wait(100);
+      }
+      throw new Error(`${expression} stayed ${JSON.stringify(seen)} and never became ${JSON.stringify(expected)}`);
+    },
+    close() {
+      socket.close();
+      child.kill('SIGTERM');
+    },
+  };
+}
