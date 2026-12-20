@@ -20,6 +20,7 @@ import {
   DISMISSAL_RECORD, EVIDENCE_ORIGIN_RECORD, HISTORY_RECORD, HYPOTHESIS_RECORD, PERFORMANCE_ORIGIN_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD, VIDIQ_QUERIES_RECORD,
 } from './registro.mjs';
 import { dueMarkOf, remindersOf } from './lembretes.mjs';
+import { SHORTS_PER_TOPIC } from './limites.mjs';
 import { untoldVersionChanges, videoFolderOf } from './versao-do-plugin.mjs';
 import { byName, isIsoDate, isLine, isNonNegativeNumber, nowOf, wholeCount } from './valores.mjs';
 
@@ -335,6 +336,7 @@ export function estado(folder) {
       if (marco) dueMarks.push({ video: video.id, videoLongo: video.videoLongo, marco });
       return video;
     });
+    if (tipo === 'narrado') addShortsStillToMake(videos);
     reminders.push(...remindersOf(nfc(name), dueMarks));
     return {
       id: nfc(name), tipo, briefing: briefingState, kit, ...(vozAposentada ? { vozAposentada } : {}), caderno: cadernoOf(dir), notion: notion(dir), videos, metricas: metrics(measured),
@@ -371,6 +373,17 @@ export function estado(folder) {
 // a notice is never an error, a Gate or a Vídeo waiting for her, so it changes no next step.
 // Kept apart from estado(), which the other commands call to find a Projeto or a Vídeo and
 // which must not mark a change as told.
+const BUILDING_STATUSES = new Set(['Construção', 'QC interno', 'Ajustes']);
+
+function addShortsStillToMake(videos) {
+  videos
+    .filter((video) => video.videoLongo === null && BUILDING_STATUSES.has(video.status))
+    .forEach((video) => {
+      const shorts = videos.filter((other) => other.videoLongo === video.id && other.status !== 'Arquivado');
+      video.curtosFaltando = Math.max(0, SHORTS_PER_TOPIC - shorts.length);
+    });
+}
+
 export function estadoDaSessao(folder) {
   const state = estado(folder);
   if (!state.isEstudio) return state;
