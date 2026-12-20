@@ -20,6 +20,7 @@ import {
   DISMISSAL_RECORD, EVIDENCE_ORIGIN_RECORD, HISTORY_RECORD, HYPOTHESIS_RECORD, PERFORMANCE_ORIGIN_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD, VIDIQ_QUERIES_RECORD,
 } from './registro.mjs';
 import { dueMarkOf, remindersOf } from './lembretes.mjs';
+import { SHORTS_PER_TOPIC } from './limites.mjs';
 import { untoldVersionChanges, videoFolderOf } from './versao-do-plugin.mjs';
 import { byName, isIsoDate, isLine, isNonNegativeNumber, nowOf, wholeCount } from './valores.mjs';
 
@@ -335,6 +336,7 @@ export function estado(folder) {
       if (marco) dueMarks.push({ video: video.id, videoLongo: video.videoLongo, marco });
       return video;
     });
+    if (tipo === 'narrado') addShortsStillToMake(videos);
     reminders.push(...remindersOf(nfc(name), dueMarks));
     return {
       id: nfc(name), tipo, briefing: briefingState, kit, ...(vozAposentada ? { vozAposentada } : {}), caderno: cadernoOf(dir), notion: notion(dir), videos, metricas: metrics(measured),
@@ -364,6 +366,15 @@ export function estado(folder) {
     tabelaDePrecos: priceTableState(),
     nextStep: nextStep({ errors, perfil, projetos, waiting }),
   };
+}
+
+function addShortsStillToMake(videos) {
+  videos
+    .filter((video) => video.videoLongo === null && BUILDING.has(video.status))
+    .forEach((video) => {
+      const shorts = videos.filter((other) => other.videoLongo === video.id && other.status !== 'Arquivado');
+      video.curtosFaltando = Math.max(0, SHORTS_PER_TOPIC - shorts.length);
+    });
 }
 
 // The `estado` subcommand: the state, plus each change of the plugin's version on a Vídeo in

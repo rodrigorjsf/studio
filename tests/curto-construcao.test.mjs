@@ -93,5 +93,5 @@ test('while the long Vídeo is in Construção, with no mix and no render yet, a
   assert.equal(created.created, true, JSON.stringify(created));
   assert.deepEqual([viewer.recorded, viewer.etapa, viewer.veredito], [true, 'curto', 'aprovado']);
   assert.deepEqual([entryOf(dir, VIDEO).status, entryOf(dir, SHORT).status], ['Construção', 'Planejamento']);
-  assert.deepEqual(entryOf(dir, VIDEO), longBefore);
+  assert.deepEqual(entryOf(dir, VIDEO), { ...longBefore, curtosFaltando: longBefore.curtosFaltando - 1 });
 });

@@ -1,0 +1,87 @@
+{
+  "steps": [
+    {
+      "step": "audio mix",
+      "startedAtMs": 0,
+      "endedAtMs": 1752,
+      "durationMs": 1752
+    },
+    {
+      "step": "packaging and thumbnails",
+      "startedAtMs": 44642,
+      "endedAtMs": 1141393,
+      "durationMs": 1096751
+    },
+    {
+      "step": "Shorts' scripts",
+      "startedAtMs": 57863,
+      "endedAtMs": 506086,
+      "durationMs": 448223
+    },
+    {
+      "step": "first version",
+      "startedAtMs": 98425,
+      "endedAtMs": 1110532,
+      "durationMs": 1012107
+    }
+  ],
+  "firstVersion": {
+    "readyAtMs": 1110532,
+    "oneAfterTheOtherMs": 1013859,
+    "savedMs": -96673
+  },
+  "notRun": [
+    "archive search",
+    "AI images"
+  ],
+  "passedMs": 1141393,
+  "sumMs": 2558833,
+  "savedMs": 1417440,
+  "overlaps": [
+    {
+      "steps": [
+        "packaging and thumbnails",
+        "Shorts' scripts"
+      ],
+      "ms": 448223
+    },
+    {
+      "steps": [
+        "packaging and thumbnails",
+        "first version"
+      ],
+      "ms": 1012107
+    },
+    {
+      "steps": [
+        "Shorts' scripts",
+        "first version"
+      ],
+      "ms": 407661
+    }
+  ],
+  "renders": {
+    "count": 5,
+    "overlapping": []
+  },
+  "conversation": [
+    {
+      "atMs": 500586,
+      "sinceTheTurnEndedMs": 56,
+      "runningSteps": [
+        "packaging and thumbnails",
+        "Shorts' scripts",
+        "first version"
+      ],
+      "answeredAfterMs": 13127
+    }
+  ],
+  "payments": {
+    "spending": [],
+    "gates": {
+      "custo": null,
+      "creditos": null
+    },
+    "beforeTheGate": []
+  }
+}

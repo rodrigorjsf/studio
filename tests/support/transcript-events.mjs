@@ -25,3 +25,34 @@ export const resultOf = (seconds, call, text = 'ok') => ({
 export const bashOf = (seconds, messageId, command, extra = {}) => callOf(seconds, messageId, 'Bash', { command, ...extra });
 export const readOf = (seconds, messageId, file) => callOf(seconds, messageId, 'Read', { file_path: file });
 export const skillOf = (seconds, messageId, skill) => callOf(seconds, messageId, 'Skill', { skill });
+
+export const agentOf = (seconds, messageId, subagentType, description, prompt = description) => callOf(seconds, messageId, 'Agent', {
+  subagent_type: subagentType, description, prompt, run_in_background: true,
+});
+export const servicesCallOf = (seconds, messageId, tool, input = {}) => callOf(seconds, messageId, `mcp__plugin_estudio_services__${tool}`, input);
+
+export const sayOf = (seconds, messageId, text) => ({
+  type: 'assistant', uuid: nextUuid(), timestamp: at(seconds),
+  message: { id: messageId, role: 'assistant', content: [{ type: 'text', text }] },
+});
+export const creatorSaysOf = (seconds, text) => ({
+  type: 'user', uuid: nextUuid(), timestamp: at(seconds), message: { role: 'user', content: text },
+});
+
+const notificationOf = (call) => `<task-notification>\n<tool-use-id>${toolUseIdOf(call)}</tool-use-id>\n<status>completed</status>\n</task-notification>`;
+export const noticeOf = (seconds, call) => ({
+  type: 'attachment', uuid: nextUuid(), timestamp: at(seconds),
+  attachment: { type: 'queued_command', prompt: notificationOf(call) },
+});
+export const wakingNoticeOf = (seconds, call) => {
+  const notice = notificationOf(call);
+  return [
+    { type: 'queue-operation', operation: 'enqueue', timestamp: at(seconds), content: notice },
+    { type: 'user', uuid: nextUuid(), timestamp: at(seconds), message: { role: 'user', content: notice } },
+  ];
+};
+
+export const creatorQueuedOf = (seconds, text) => ({
+  type: 'attachment', uuid: nextUuid(), timestamp: at(seconds),
+  attachment: { type: 'queued_command', prompt: [{ type: 'text', text }] },
+});

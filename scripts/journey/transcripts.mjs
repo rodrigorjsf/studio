@@ -28,7 +28,7 @@ const threadOf = (file) => (file.split(path.sep).includes('subagents') ? path.ba
 function personaOf(file) {
   const metaFile = file.replace(/\.jsonl$/, '.meta.json');
   const meta = fs.existsSync(metaFile) ? JSON.parse(fs.readFileSync(metaFile, 'utf8')) : {};
-  return { agentType: meta.agentType ?? 'unknown', description: meta.description ?? '' };
+  return { agentType: meta.agentType ?? 'unknown', description: meta.description ?? '', prompt: '' };
 }
 
 const textOf = (content) => (typeof content === 'string' ? content : content.filter((block) => block.type === 'text').map((block) => block.text).join('\n'));
@@ -42,6 +42,11 @@ function queuedNoticeOf(entry) {
 function finishedCallOf(entry) {
   const notice = queuedNoticeOf(entry);
   return typeof notice === 'string' && notice.includes('<task-notification>') ? NOTICE_TOOL_USE_ID.exec(notice)?.[1] : undefined;
+}
+
+function isQueuedCreatorMessage(entry, thread) {
+  if (thread !== MAIN_THREAD || entry.type !== 'attachment' || entry.attachment?.type !== 'queued_command') return false;
+  return !textOf(entry.attachment.prompt ?? '').includes('<task-notification>');
 }
 
 export function readConversation(evidenceFolder) {
@@ -61,13 +66,23 @@ export function readConversation(evidenceFolder) {
       const entry = JSON.parse(line);
       const finishedCall = entry.timestamp ? finishedCallOf(entry) : undefined;
       if (finishedCall) finishedAt.set(finishedCall, Math.max(finishedAt.get(finishedCall) ?? 0, Date.parse(entry.timestamp)));
+      if (isQueuedCreatorMessage(entry, thread) && entry.uuid && entry.timestamp && !seen.has(entry.uuid)) {
+        seen.add(entry.uuid);
+        events.push({
+          atMs: Date.parse(entry.timestamp), thread, messageId: null, startsRound: true, fromCreator: true, speaks: false,
+        });
+        continue;
+      }
       if ((entry.type !== 'assistant' && entry.type !== 'user') || !entry.uuid || !entry.timestamp || seen.has(entry.uuid)) continue;
       seen.add(entry.uuid);
       const atMs = Date.parse(entry.timestamp);
       const messageId = entry.type === 'assistant' ? (entry.message?.id ?? entry.uuid) : null;
       const blocks = Array.isArray(entry.message?.content) ? entry.message.content : [];
       const startsRound = entry.type === 'user' && !blocks.some((block) => block.type === 'tool_result') && !textOf(entry.message?.content ?? '').includes('<task-notification>');
-      events.push({ atMs, thread, messageId, startsRound });
+      const fromCreator = startsRound && thread === MAIN_THREAD && entry.isMeta !== true;
+      const speaks = entry.type === 'assistant' && blocks.some((block) => block.type === 'text' && block.text.trim() !== '');
+      events.push({ atMs, thread, messageId, startsRound, fromCreator, speaks });
+      if (startsRound && thread !== MAIN_THREAD && personas.get(thread).prompt === '') personas.get(thread).prompt = textOf(entry.message?.content ?? '');
       for (const block of blocks) {
         if (block.type === 'tool_use') calls.push({ id: block.id, name: block.name, input: block.input, atMs, thread, messageId });
         if (block.type !== 'tool_result') continue;
