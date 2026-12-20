@@ -14,7 +14,7 @@ const PROBE_TIMEOUT_MS = 1500;
 const POLL_MS = 50;
 const LOCK_STALE_MS = START_TIMEOUT_MS + 5000;
 const LOCK_WAIT_MS = LOCK_STALE_MS + 5000;
-const FILE_SYSTEM_ERROR = /^E[A-Z0-9]+$/;
+const FILE_SYSTEM_ERRORS = new Set(['EACCES', 'EPERM', 'EROFS', 'ENOSPC', 'EDQUOT', 'ENOENT', 'ENOTDIR', 'EISDIR', 'EMFILE', 'ENFILE']);
 const REASON_OF_EXIT = new Map([[EXIT_CANNOT_LISTEN, 'cannot-listen'], [EXIT_CANNOT_WRITE, 'cannot-write']]);
 
 const addressOf = ({ port, token }) => `http://127.0.0.1:${port}/${token}/`;
@@ -134,7 +134,7 @@ export async function painel(root, dataDir) {
     release = await takeLock(folder);
     return release ? await openIn(folder, root, dataDir) : refusal('did-not-start');
   } catch (error) {
-    if (FILE_SYSTEM_ERROR.test(error?.code ?? '')) return refusal('cannot-write');
+    if (FILE_SYSTEM_ERRORS.has(error?.code)) return refusal('cannot-write');
     throw error;
   } finally {
     release?.();

@@ -10,7 +10,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const shellsFolder = path.join(repoRoot, 'node_modules', '.remotion', 'chrome-headless-shell');
 const START_TIMEOUT_MS = 10000;
 
-const wait = (milliseconds) => new Promise((resolve) => { setTimeout(resolve, milliseconds); });
+export const wait = (milliseconds) => new Promise((resolve) => { setTimeout(resolve, milliseconds); });
 
 function browserFile() {
   try {

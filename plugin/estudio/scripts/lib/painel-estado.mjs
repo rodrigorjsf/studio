@@ -89,15 +89,20 @@ function noteAgent(agent, record) {
   if (record.video && record.t < agent.videoAt) Object.assign(agent, { video: { project: record.project, video: record.video }, videoAt: record.t });
 }
 
+function sessionsOf(records) {
+  const sessions = new Map();
+  for (const record of records) noteMainThread(sessionOf(sessions, record), record);
+  return sessions;
+}
+
 function collect(records) {
   const agents = new Map();
-  const sessions = new Map();
+  const sessions = sessionsOf(records);
   const launches = [];
   const launched = new Map();
   const permissions = [];
   const replies = new Map();
   for (const record of records) {
-    noteMainThread(sessionOf(sessions, record), record);
     if (record.type === 'launch') launches.push(record);
     if (record.type === 'launched') launched.set(agentKey(record.session, record.target), record);
     if (record.type === 'permission') permissions.push(record);
@@ -143,9 +148,7 @@ function videosOf(agents, launches, launched) {
 const isOpen = (session) => session.endedAt === 0 || session.lastStartAt > session.endedAt;
 
 export function sessionsLifeOf(records, now) {
-  const sessions = new Map();
-  for (const record of records) noteMainThread(sessionOf(sessions, record), record);
-  const known = [...sessions.values()];
+  const known = [...sessionsOf(records).values()];
   return {
     open: known.some((session) => isOpen(session) && now - session.lastAt < ABANDONED_SESSION_MS),
     lastNewsAt: known.length === 0 ? null : Math.max(...known.map((session) => session.lastAt)),

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   VIDEO, clockOf, dataFolderWithNode, estudioWithVideos, eventsOf, followStream, openPainel, openPainelAsync, painelFolderIn, report, reportAll, request, serversOf, stateAt, stopPainel,
 } from './support/painel.mjs';
-import { browserMissing, openBrowser } from './support/navegador.mjs';
+import { browserMissing, openBrowser, wait } from './support/navegador.mjs';
 import { sessionOf } from './support/painel-sessao.mjs';
 import { pluginRoot } from './support/mcp-session.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
@@ -25,8 +25,6 @@ const ABANDONED = 6 * HOUR;
 const CHECKED_FOR = 2 * SECOND;
 
 const untilPersonaStops = (events) => events.slice(0, events.findIndex((event) => event.hook_event_name === 'SubagentStop'));
-
-const wait = (milliseconds) => new Promise((resolve) => { setTimeout(resolve, milliseconds); });
 
 async function untilRefused(painel) {
   const deadline = Date.now() + 5000;
@@ -233,7 +231,7 @@ function pluginWhoseServerExits(code) {
   return copy;
 }
 
-const canLockAFolder = process.platform !== 'win32' && process.getuid?.() !== 0;
+const canMakeFolderUnwritable = process.platform !== 'win32' && process.getuid?.() !== 0;
 
 test('a Painel that cannot start answers at once with the reason: not an Estúdio, no data folder, or a server that ends before it listens', () => {
   const estudio = estudioWithVideos();
@@ -248,7 +246,7 @@ test('a Painel that cannot start answers at once with the reason: not an Estúdi
   assert.deepEqual(fs.readdirSync(painelFolderOf(data, estudio)), []);
 });
 
-test('a Painel whose folder cannot be written answers with the reason, and leaves nothing running', { skip: canLockAFolder ? false : 'a folder cannot be made unwritable for this user here' }, () => {
+test('a Painel whose folder cannot be written answers with the reason, and leaves nothing running', { skip: canMakeFolderUnwritable ? false : 'a folder cannot be made unwritable for this user here' }, () => {
   const estudio = estudioWithVideos();
   const data = dataFolderWithNode();
   const folder = painelFolderOf(data, estudio);
@@ -265,7 +263,7 @@ test('a Painel whose folder cannot be written answers with the reason, and leave
 const serverFile = path.join(pluginRoot, 'painel', 'servidor.mjs');
 const noLoopback = fileURLToPath(new URL('./support/no-loopback.mjs', import.meta.url));
 
-test('the server ends with its own code when it cannot listen on the loopback address and when it cannot write its address', { skip: canLockAFolder ? false : 'a folder cannot be made unwritable for this user here' }, () => {
+test('the server ends with its own code when it cannot listen on the loopback address and when it cannot write its address', { skip: canMakeFolderUnwritable ? false : 'a folder cannot be made unwritable for this user here' }, () => {
   const estudio = estudioWithVideos();
   const data = dataFolderWithNode();
   const folder = painelFolderOf(data, estudio);
