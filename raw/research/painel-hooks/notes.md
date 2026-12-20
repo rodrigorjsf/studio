@@ -62,7 +62,7 @@ All through the app's protocol, with the host answering after 9 s (to let the no
 
 ### 7. Events arrive out of order, and carry no time
 
-No event has a timestamp. Each hook is its own process started in the background, so two hooks fired a few milliseconds apart can arrive swapped. `SubagentStart` arrived after `PostToolUse` of `Agent` in 4 of 5 recordings in WSL (the stream's `hook_started` order has `SubagentStart` first); on Windows it arrived first. Across the 20 recordings of this run, counting each event against the order of `hook_started`: 1 swapped pair in 118 events in WSL, 3 in 144 on Windows. `persona-in-background.jsonl` keeps one such swap, and `windows-persona-in-background.jsonl` the natural order.
+No event has a timestamp. Each hook is its own process started in the background, so two hooks fired a few milliseconds apart can arrive swapped. Counting each event against the order of the stream's `hook_started` records, over the 31 recordings of this run that logged events: 6 swapped pairs in 243 events in WSL (22 recordings) and 3 in 156 on Windows (9 recordings). In WSL, five of the six are the same pair, `SubagentStart` after the `PostToolUse` of the `Agent` call, in the `persona` recordings made once the probe plugin was named `estudio`; the sixth is a `PostToolUse` before a `SubagentStart` in a `running` recording. On Windows two are `UserPromptSubmit` before `SessionStart` and one is `SubagentStart` before the `PreToolUse` of the `Agent` call. `persona-in-background.jsonl` keeps the WSL swap and `windows-persona-in-background.jsonl` the order they were fired in.
 
 ### 8. A session that closes at once cancels the hooks still running
 
