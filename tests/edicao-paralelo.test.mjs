@@ -97,6 +97,14 @@ test('the Críticos of a Short are asked while the preview is judged, the two sc
   assert.ok(askViewer.includes("In one message with the Shorts' `judge_as_viewer` calls"), 'the preview is judged alone');
 });
 
+test('the Shorts are counted and made from the turn of item 1, beside the three, and the missing ones are written when their files are recorded', () => {
+  const shorts = between(narradoBuild, "   **The Shorts are made while the three go on", '   **The archive search.**');
+  for (const token of ['has three Shorts', '`videoLongo`', '`Arquivado`', 'make the missing ones', 'It starts in the turn of item 1, beside the other three', 'every Short whose scenes already have their files', 'in the turn that records their files', '`cenas-without-file`']) {
+    assert.ok(shorts.includes(token), `the Shorts paragraph never says ${token}`);
+  }
+  assert.ok(positionOf(START) < positionOf("**The Shorts are made while the three go on"), 'the Shorts come before the turn of item 1');
+});
+
 test('a thumbnail or a Short that waited for a file or for the packaging is made in the turn that records it, between renders, and never left for the Entrega', () => {
   for (const token of ['in the turn that records what it waited for', 'whose packaging is not registered yet', 'between renders', 'never left for the Entrega']) {
     assert.ok(beforeThePreview.includes(token), `the thumbnails and the Shorts that wait never say ${token}`);
