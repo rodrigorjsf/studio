@@ -228,14 +228,16 @@ test('a Short is not judged on its render, and agy is never started', async () =
   assert.equal(agy.calls().length, 0);
 });
 
-test('the tool lists the render stage and the render it takes, and the persona names every input of the render run', async () => {
+test('the tool lists the render stage and the render it takes', async () => {
   const { server } = await openSession({ ...withoutAgy() });
   const listed = (await server.request('tools/list', {})).result.tools.find((tool) => tool.name === 'judge_as_viewer');
   assert.deepEqual(listed.inputSchema.properties.etapa.enum, ['plano', 'previa', 'curto', 'render']);
   assert.equal(listed.inputSchema.properties.render.type, 'string');
   assert.deepEqual(listed.inputSchema.required, ['folder', 'etapa']);
   assert.match(listed.description, /never the Gemini API/);
+});
 
+test('the persona names every input of the render run', needsFfmpeg, async () => {
   const chosen = noAgy();
   const fixture = videoWithRender({ bytes: realRender(LENGTH_SECONDS) });
   const { answer } = await judgeRender(chosen, { fixture, environment: withFfmpeg(chosen) });
