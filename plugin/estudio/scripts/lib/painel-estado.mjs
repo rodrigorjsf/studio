@@ -169,20 +169,20 @@ function directorOf(session, number, { pending, personas, waiting }) {
 
 const NEED_ORDER = ['question', 'permission', 'video'];
 
-export function stateOf(records, now, waitingVideos = []) {
+export function stateOf(records, now, waitingFromEstado = []) {
   const collected = collect(records);
   const numbers = new Map([...collected.sessions.values()]
     .sort((first, second) => first.startedAt - second.startedAt || first.id.localeCompare(second.id))
     .map((session, index) => [session.id, index + 1]));
   const personas = personasOf(collected.agents, collected.sessions, videosOf(collected.agents, collected.launches, collected.launched), numbers, now);
-  const waiting = waitingVideos.map(({ project, video, status }) => ({ project, video, status }));
+  const waiting = waitingFromEstado.map(({ projeto, video, status }) => ({ project: projeto, video, status }));
   const pending = pendingRequestsOf(collected);
   const directors = [...collected.sessions.values()]
     .filter(isOpen)
     .sort((first, second) => numbers.get(first.id) - numbers.get(second.id))
     .map((session) => directorOf(session, numbers.get(session.id), { pending, personas, waiting }));
   const reasons = directors.filter((director) => director.status === 'waiting-her').map((director) => director.reason);
-  if (directors.length === 0 && waiting.length > 0) reasons.push('video');
+  if (waiting.length > 0) reasons.push('video');
   const neededReason = NEED_ORDER.find((reason) => reasons.includes(reason)) ?? null;
   return {
     now, title: neededReason ? NEEDED_TITLE : PAINEL_TITLE, needed: neededReason !== null, neededReason, waiting, directors, personas,

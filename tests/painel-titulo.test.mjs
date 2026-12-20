@@ -48,7 +48,7 @@ test('the title of the page says when she is needed, for a question, a permissio
     assert.equal(await page.evaluate(DIRECTOR), 'DiretorEsperando a sua decisão sobre um Vídeo');
     assert.equal(await page.evaluate(WAITING_VIDEOS), `Vídeo: ${VIDEO} (Revisão)`);
   } finally {
-    page.close();
+    await page.close();
     stopPainel(painel);
   }
 });

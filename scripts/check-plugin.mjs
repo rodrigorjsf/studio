@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PLATFORM_REFERENCE, platformReferenceFile, platformRules } from '../plugin/estudio/scripts/lib/plataforma.mjs';
+import { HOOK_EVENTS } from '../plugin/estudio/scripts/lib/painel-registro.mjs';
 
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -76,9 +77,6 @@ function checkPlugin(dir, expectedName, errors) {
   checkHooks(dir, expectedName, errors);
 }
 
-const HOOK_EVENTS = new Set([
-  'SessionStart', 'SessionEnd', 'UserPromptSubmit', 'SubagentStart', 'SubagentStop', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Notification', 'Stop', 'Interrupt',
-]);
 const REPORTER_FILE = 'hooks/painel-reporter.mjs';
 const PLUGIN_ROOT_FILE = /\$\{CLAUDE_PLUGIN_ROOT\}\/([^"'\s;]+)/g;
 

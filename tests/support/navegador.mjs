@@ -2,9 +2,9 @@ import { after } from 'node:test';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { newTemporaryFolder } from './temporary-folder.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const shellsFolder = path.join(repoRoot, 'node_modules', '.remotion', 'chrome-headless-shell');
@@ -31,10 +31,24 @@ const freePort = () => new Promise((resolve) => {
   });
 });
 
+const SHUTDOWN_MS = 3000;
 const openBrowsers = [];
-after(() => {
-  for (const child of openBrowsers) child.kill('SIGTERM');
-});
+
+async function stop({ child, profile }) {
+  const exited = new Promise((resolve) => { child.once('exit', resolve); });
+  const stillRunning = () => child.exitCode === null && child.signalCode === null;
+  if (stillRunning()) {
+    child.kill('SIGTERM');
+    await Promise.race([exited, wait(SHUTDOWN_MS)]);
+  }
+  if (stillRunning()) {
+    child.kill('SIGKILL');
+    await exited;
+  }
+  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+}
+
+after(() => Promise.all(openBrowsers.map(stop)));
 
 async function pageTargetOf(port) {
   const deadline = Date.now() + START_TIMEOUT_MS;
@@ -52,8 +66,10 @@ async function pageTargetOf(port) {
 
 export async function openBrowser() {
   const port = await freePort();
-  const child = spawn(browserFile(), [`--remote-debugging-port=${port}`, '--no-sandbox', `--user-data-dir=${newTemporaryFolder('estudio-navegador-')}`, 'about:blank'], { stdio: 'ignore' });
-  openBrowsers.push(child);
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-navegador-'));
+  const child = spawn(browserFile(), [`--remote-debugging-port=${port}`, '--no-sandbox', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+  const browser = { child, profile };
+  openBrowsers.push(browser);
   const socket = new WebSocket((await pageTargetOf(port)).webSocketDebuggerUrl);
   await new Promise((resolve) => { socket.onopen = resolve; });
   let lastId = 0;
@@ -83,7 +99,7 @@ export async function openBrowser() {
     },
     close() {
       socket.close();
-      child.kill('SIGTERM');
+      return stop(browser);
     },
   };
 }

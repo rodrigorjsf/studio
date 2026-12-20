@@ -5,7 +5,7 @@ import path from 'node:path';
 import {
   PROJECT, VIDEO, clockOf, dataFolderWithNode, estudioWithVideos, eventsOf, filesUnder, openPainel, painelFolderIn, reasonsIn, report, reportAll, stateAt, stopPainel,
 } from './support/painel.mjs';
-import { sessionOf } from './support/painel-sessao.mjs';
+import { agentIdOf, sessionOf } from './support/painel-sessao.mjs';
 
 const T0 = Date.parse('2026-12-20T12:00:00.000Z');
 const MINUTE = 60 * 1000;
@@ -150,7 +150,7 @@ test('a Vídeo that estado reports as waiting for her makes the idle Diretor wai
   }
 });
 
-test('a Vídeo waiting for her shows in the state while the Diretor works and does not change his state, and with no session known at all the studio still waits for her', async () => {
+test('a Vídeo waiting for her makes the studio wait for her while the Diretor works or waits for the others, without changing his state, and with no session known at all it still does', async () => {
   const live = scene({ document: ['Revisão'] });
   const bare = await stateAt(live.painel.address);
   assert.deepEqual({ directors: bare.directors, needed: bare.needed, neededReason: bare.neededReason, title: bare.title }, { directors: [], needed: true, neededReason: 'video', title: WAITING_TITLE });
@@ -158,7 +158,18 @@ test('a Vídeo waiting for her shows in the state while the Diretor works and do
   const session = sessionOf(1);
   reportAll([session.started(), session.prompted()], live);
   const busy = await stateAt(live.painel.address);
-  assert.deepEqual({ directors: busy.directors.map(({ status }) => status), waiting: busy.waiting.length, needed: busy.needed, title: busy.title }, { directors: ['working'], waiting: 1, needed: false, title: PLAIN_TITLE });
+  assert.deepEqual(
+    { directors: busy.directors.map(({ status }) => status), waiting: busy.waiting.length, needed: busy.needed, neededReason: busy.neededReason, title: busy.title },
+    { directors: ['working'], waiting: 1, needed: true, neededReason: 'video', title: WAITING_TITLE },
+  );
+  reportAll([
+    session.launching(1, 'motion-designer', 'Trabalhe'), session.launched(1, 1, 'motion-designer', 'Trabalhe'), session.personaStarted(1, 'motion-designer'), session.stopped(1),
+  ], live);
+  const others = await stateAt(live.painel.address);
+  assert.deepEqual(
+    { directors: others.directors.map(({ status }) => status), needed: others.needed, neededReason: others.neededReason, title: others.title },
+    { directors: ['waiting-others'], needed: true, neededReason: 'video', title: WAITING_TITLE },
+  );
   stopPainel(live.painel);
 });
 
@@ -212,7 +223,7 @@ test('the Vídeo of a persona comes from its prompt, then from the paths its too
   }
   reportAll(events, live);
   const state = await stateAt(live.painel.address);
-  const videoOf = (agent) => state.personas.find((persona) => persona.id === `a${String(agent).padStart(16, '0')}`).video;
+  const videoOf = (agent) => state.personas.find((persona) => persona.id === agentIdOf(agent)).video;
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(videoOf), ['video-dois', VIDEO, null, 'vídeo com espaço', VIDEO, null, null]);
   stopPainel(live.painel);
 });
@@ -241,7 +252,7 @@ test('the work of a persona comes from its tool, a render, a check and a narrati
   tools.forEach(([tool, input], index) => events.push(session.personaStarted(index + 1, 'motion-designer'), session.toolStarted(index + 1, tool, input, index + 1, 'motion-designer')));
   reportAll(events, live);
   const { personas } = await stateAt(live.painel.address);
-  const seen = tools.map((_, index) => personas.find((persona) => persona.id === `a${String(index + 1).padStart(16, '0')}`)).map(({ work, sentence }) => [work, sentence]);
+  const seen = tools.map((_, index) => personas.find((persona) => persona.id === agentIdOf(index + 1))).map(({ work, sentence }) => [work, sentence]);
   assert.deepEqual(seen, tools.map(([, , work, sentence]) => [work, sentence]));
   stopPainel(live.painel);
 });

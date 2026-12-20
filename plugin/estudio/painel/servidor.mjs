@@ -51,7 +51,7 @@ function newReader() {
   };
 }
 
-function arrivedOutOfOrder(reader, record) {
+function trackArrival(reader, record) {
   const late = record.t < reader.lastT
     || (record.type === 'tool-end' && Boolean(record.call) && !reader.startedCalls.has(record.call))
     || (record.type === 'persona-start' && reader.agents.has(record.agent))
@@ -75,7 +75,7 @@ function takeLine(reader, line) {
     noteFromServer(problem, problem === 'damaged-line' ? {} : { type: record.type, session: record.session });
     return;
   }
-  if (arrivedOutOfOrder(reader, record)) noteFromServer('out-of-order', { type: record.type, session: record.session });
+  if (trackArrival(reader, record)) noteFromServer('out-of-order', { type: record.type, session: record.session });
   records.push(record);
 }
 
@@ -128,7 +128,7 @@ function waitingVideos() {
   if (at - waitingRead.at < WAITING_CACHE_MS) return waitingRead.videos;
   let videos = [];
   try {
-    videos = (estado(root).waiting ?? []).map(({ projeto, video, status }) => ({ project: projeto, video, status }));
+    videos = estado(root).waiting ?? [];
   } catch {
     videos = waitingRead.videos;
   }

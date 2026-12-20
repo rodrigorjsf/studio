@@ -116,14 +116,13 @@ const runningBackgroundWork = (event) => (Array.isArray(event.background_tasks) 
 function toolRecords(event, base, root) {
   const toolName = typeof event.tool_name === 'string' ? event.tool_name : '';
   const starting = event.hook_event_name === 'PreToolUse';
+  const call = identifierOr(event.tool_use_id) ? { call: event.tool_use_id } : {};
   if (toolName === AGENT_TOOL) {
     const callee = personaOf(event.tool_input?.subagent_type);
     const target = identifierOr(event.tool_response?.agentId);
-    const agentCall = identifierOr(event.tool_use_id) ? { call: event.tool_use_id } : {};
-    if (starting) return [{ ...base, type: 'launch', callee, ...agentCall, ...videoOf(event.tool_input?.prompt, root) }];
-    return target ? [{ ...base, type: 'launched', callee, target, ...agentCall, ...videoOf(event.tool_input?.prompt, root) }] : [];
+    if (starting) return [{ ...base, type: 'launch', callee, ...call, ...videoOf(event.tool_input?.prompt, root) }];
+    return target ? [{ ...base, type: 'launched', callee, target, ...call, ...videoOf(event.tool_input?.prompt, root) }] : [];
   }
-  const call = identifierOr(event.tool_use_id) ? { call: event.tool_use_id } : {};
   const video = base.agent ? videoOfToolInput(event.tool_input, root) : {};
   return [{ ...base, type: starting ? 'tool-start' : 'tool-end', work: workOfTool(toolName, event.tool_input), ...call, ...video }];
 }
