@@ -1,28 +1,88 @@
-import { nameOf, sentenceOf } from './painel-personas.mjs';
+import {
+  NEEDED_TITLE, PAINEL_TITLE, directorSentenceOf, nameOf, sentenceOf,
+} from './painel-personas.mjs';
 
 const SWAP_TOLERANCE_MS = 1000;
+export const SILENCE_LIMIT_MS = 5 * 60 * 1000;
 
-const agentKey = (session, agent) => `${session}\u0000${agent}`;
+const MAIN_THREAD_ACTIVITY = new Set(['tool-start', 'tool-end', 'launch', 'launched']);
+const ANSWERS_A_REQUEST = new Set(['tool-end', 'launched', 'turn-end', 'interrupt', 'prompt', 'persona-stop']);
+const CONTINUES_AFTER_A_REQUEST = new Set(['tool-start', 'launch']);
+
+const agentKey = (session, agent) => `${session}\u0000${agent ?? ''}`;
+
+function sessionOf(sessions, record) {
+  const session = sessions.get(record.session) ?? {
+    id: record.session, startedAt: record.t, lastStartAt: 0, endedAt: 0, promptAt: 0, activityAt: 0, closedAt: 0,
+  };
+  session.startedAt = Math.min(session.startedAt, record.t);
+  sessions.set(record.session, session);
+  return session;
+}
+
+function noteMainThread(session, record) {
+  if (record.type === 'session-start') session.lastStartAt = Math.max(session.lastStartAt, record.t);
+  if (record.type === 'session-end') session.endedAt = Math.max(session.endedAt, record.t);
+  if (record.agent) return;
+  if (record.type === 'prompt') session.promptAt = Math.max(session.promptAt, record.t);
+  if (MAIN_THREAD_ACTIVITY.has(record.type)) session.activityAt = Math.max(session.activityAt, record.t);
+  if (record.type === 'turn-end' || record.type === 'interrupt') session.closedAt = Math.max(session.closedAt, record.t);
+}
+
+function newAgent(record) {
+  return {
+    id: record.agent,
+    session: record.session,
+    persona: record.persona,
+    since: record.t,
+    lastActivity: 0,
+    stoppedAt: 0,
+    work: 'working',
+    workAt: -1,
+    startedCalls: new Set(),
+    endedCalls: new Set(),
+    unnamedCalls: 0,
+    video: null,
+    videoAt: Infinity,
+  };
+}
+
+function noteAgent(agent, record) {
+  agent.since = Math.min(agent.since, record.t);
+  if (record.type === 'persona-stop') agent.stoppedAt = Math.max(agent.stoppedAt, record.t);
+  else agent.lastActivity = Math.max(agent.lastActivity, record.t);
+  if (record.type === 'tool-start' && record.t >= agent.workAt) Object.assign(agent, { work: record.work, workAt: record.t });
+  if (record.type === 'tool-start' || record.type === 'tool-end') {
+    const starting = record.type === 'tool-start';
+    if (record.call) (starting ? agent.startedCalls : agent.endedCalls).add(record.call);
+    else agent.unnamedCalls += starting ? 1 : -1;
+  }
+  if (record.video && record.t < agent.videoAt) Object.assign(agent, { video: { project: record.project, video: record.video }, videoAt: record.t });
+}
 
 function collect(records) {
   const agents = new Map();
+  const sessions = new Map();
   const launches = [];
   const launched = new Map();
+  const permissions = [];
+  const replies = new Map();
   for (const record of records) {
+    noteMainThread(sessionOf(sessions, record), record);
     if (record.type === 'launch') launches.push(record);
     if (record.type === 'launched') launched.set(agentKey(record.session, record.target), record);
+    if (record.type === 'permission') permissions.push(record);
+    const reply = replies.get(agentKey(record.session, record.agent)) ?? { answers: [], continues: [] };
+    if (ANSWERS_A_REQUEST.has(record.type)) reply.answers.push(record.t);
+    if (CONTINUES_AFTER_A_REQUEST.has(record.type)) reply.continues.push(record.t);
+    replies.set(agentKey(record.session, record.agent), reply);
     if (!record.agent) continue;
     const key = agentKey(record.session, record.agent);
-    const agent = agents.get(key) ?? {
-      id: record.agent, session: record.session, persona: record.persona, since: record.t, lastActivity: 0, stoppedAt: 0, work: 'working', workAt: -1,
-    };
-    agent.since = Math.min(agent.since, record.t);
-    if (record.type === 'persona-stop') agent.stoppedAt = Math.max(agent.stoppedAt, record.t);
-    else agent.lastActivity = Math.max(agent.lastActivity, record.t);
-    if (record.type === 'tool-start' && record.t >= agent.workAt) Object.assign(agent, { work: record.work, workAt: record.t });
+    const agent = agents.get(key) ?? newAgent(record);
+    noteAgent(agent, record);
     agents.set(key, agent);
   }
-  return { agents, launches, launched };
+  return { agents, sessions, launches, launched, permissions, replies };
 }
 
 function videosOf(agents, launches, launched) {
@@ -40,31 +100,91 @@ function videosOf(agents, launches, launched) {
     const [launch] = pending.splice(at, 1);
     if (launch.video) videos.set(key, { project: launch.project, video: launch.video });
   }
+  for (const [key, agent] of agents) if (!videos.has(key) && agent.video) videos.set(key, agent.video);
   return videos;
 }
 
+const isOpen = (session) => session.endedAt === 0 || session.lastStartAt > session.endedAt;
+
 const isFinished = (agent) => agent.stoppedAt > 0 && agent.stoppedAt + SWAP_TOLERANCE_MS >= agent.lastActivity;
 
-export function stateOf(records, now) {
-  const { agents, launches, launched } = collect(records);
-  const videos = videosOf(agents, launches, launched);
+const runningTools = (agent) => [...agent.startedCalls].filter((call) => !agent.endedCalls.has(call)).length + Math.max(0, agent.unnamedCalls);
+
+function endOf(agent, session, now) {
+  if (isFinished(agent)) return { status: 'finished', until: agent.stoppedAt };
+  if (session.endedAt > 0 && session.endedAt + SWAP_TOLERANCE_MS >= agent.lastActivity) return { status: 'cut-off', until: session.endedAt };
+  if (now - agent.lastActivity > SILENCE_LIMIT_MS && runningTools(agent) === 0) return { status: 'silent', until: null };
+  return { status: 'working', until: null };
+}
+
+const RANK = { working: 0, silent: 1, finished: 2, 'cut-off': 2 };
+
+function personasOf(agents, sessions, videos, numbers, now) {
   const personas = [...agents].map(([key, agent]) => {
-    const finished = isFinished(agent);
+    const { status, until } = endOf(agent, sessions.get(agent.session), now);
     return {
       id: agent.id,
       session: agent.session,
+      sessionNumber: numbers.get(agent.session),
       persona: agent.persona,
       name: nameOf(agent.persona),
       project: videos.get(key)?.project ?? null,
       video: videos.get(key)?.video ?? null,
-      status: finished ? 'finished' : 'working',
+      status,
       work: agent.work,
       sentence: sentenceOf(agent.persona, agent.work),
       since: agent.since,
-      until: finished ? agent.stoppedAt : null,
+      lastNews: agent.lastActivity || agent.stoppedAt,
+      until,
     };
   });
-  const working = personas.filter((persona) => persona.status === 'working').sort((first, second) => first.since - second.since);
-  const finished = personas.filter((persona) => persona.status === 'finished').sort((first, second) => second.until - first.until);
-  return { now, personas: [...working, ...finished] };
+  return personas.sort((first, second) => RANK[first.status] - RANK[second.status] || (RANK[first.status] === 2 ? second.until - first.until : first.since - second.since));
+}
+
+function pendingRequestsOf({ permissions, sessions, replies }) {
+  return permissions.filter((request) => {
+    if (sessions.get(request.session).endedAt >= request.t) return false;
+    const reply = replies.get(agentKey(request.session, request.agent));
+    return !reply.answers.some((at) => at > request.t) && !reply.continues.some((at) => at > request.t + SWAP_TOLERANCE_MS);
+  });
+}
+
+const isTurnOpen = (session) => session.promptAt > session.closedAt || session.activityAt > session.closedAt + SWAP_TOLERANCE_MS;
+
+function directorOf(session, number, { pending, personas, waiting }) {
+  const asking = pending.filter((request) => request.session === session.id);
+  let status = 'free';
+  let reason = null;
+  if (asking.length > 0) {
+    status = 'waiting-her';
+    reason = asking.some((request) => request.question) ? 'question' : 'permission';
+  } else if (isTurnOpen(session)) status = 'working';
+  else if (personas.some((persona) => persona.session === session.id && persona.status === 'working')) status = 'waiting-others';
+  else if (waiting.length > 0) {
+    status = 'waiting-her';
+    reason = 'video';
+  }
+  return { session: session.id, sessionNumber: number, status, reason, sentence: directorSentenceOf(status, reason) };
+}
+
+const NEED_ORDER = ['question', 'permission', 'video'];
+
+export function stateOf(records, now, waitingVideos = []) {
+  const collected = collect(records);
+  const numbers = new Map([...collected.sessions.values()]
+    .sort((first, second) => first.startedAt - second.startedAt || first.id.localeCompare(second.id))
+    .map((session, index) => [session.id, index + 1]));
+  const personas = personasOf(collected.agents, collected.sessions, videosOf(collected.agents, collected.launches, collected.launched), numbers, now);
+  const waiting = waitingVideos.map(({ project, video, status }) => ({ project, video, status }));
+  const pending = pendingRequestsOf(collected);
+  const directors = [...collected.sessions.values()]
+    .filter(isOpen)
+    .sort((first, second) => numbers.get(first.id) - numbers.get(second.id))
+    .map((session) => directorOf(session, numbers.get(session.id), { pending, personas, waiting }));
+  const reasons = directors.filter((director) => director.status === 'waiting-her').map((director) => director.reason);
+  if (directors.length === 0 && waiting.length > 0) reasons.push('video');
+  const neededReason = NEED_ORDER.find((reason) => reasons.includes(reason)) ?? null;
+  return {
+    now, title: neededReason ? NEEDED_TITLE : PAINEL_TITLE, needed: neededReason !== null, neededReason, waiting, directors, personas,
+  };
 }

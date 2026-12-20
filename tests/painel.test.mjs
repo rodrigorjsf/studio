@@ -6,7 +6,7 @@ import path from 'node:path';
 import http from 'node:http';
 import net from 'node:net';
 import {
-  PROJECT, VIDEO, dataFolderWithNode, estudioWithVideos, eventsOf, filesUnder, openPainel, registryFileOf, report, reportAll, request, stateAt, stopPainel,
+  PROJECT, VIDEO, dataFolderWithNode, estudioWithVideos, eventsOf, filesUnder, openPainel, reasonsIn, registryFileOf, report, reportAll, request, stateAt, stopPainel,
 } from './support/painel.mjs';
 import { pluginRoot } from './support/mcp-session.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
@@ -87,7 +87,13 @@ test('the reporter exits successfully and silently on a damaged event, and the s
     assert.deepEqual({ status: ran.status, stdout: ran.stdout, stderr: ran.stderr }, { status: 0, stdout: '', stderr: '' }, input);
   }
   assert.deepEqual((await stateAt(painel.address)).personas, []);
-  assert.deepEqual(filesUnder(path.join(data, 'painel')).map((file) => path.basename(file)), ['painel.json']);
+  assert.deepEqual(filesUnder(path.join(data, 'painel')).map((file) => path.basename(file)).sort(), ['motivos.jsonl', 'painel.json']);
+  assert.deepEqual(reasonsIn(data).map(({ from, reason, event }) => ({ from, reason, event })), [
+    ...Array(6).fill({ from: 'reporter', reason: 'damaged-event', event: undefined }),
+    ...Array(2).fill({ from: 'reporter', reason: 'no-session', event: undefined }),
+    { from: 'reporter', reason: 'unknown-event', event: 'Eclipse' },
+    { from: 'reporter', reason: 'no-session', event: undefined },
+  ]);
   stopPainel(painel);
 });
 
@@ -135,6 +141,7 @@ const PRIVATE_MARKS = {
 function eventsFullOfSecrets() {
   const base = { session_id: 'sessao-segredos', transcript_path: `/home/${PRIVATE_MARKS.path}/t.jsonl`, cwd: `/home/${PRIVATE_MARKS.path}` };
   const persona = { agent_id: 'a0000000000000042', agent_type: 'estudio:motion-designer' };
+  const reader = { agent_id: 'a0000000000000043', agent_type: 'estudio:critico-de-roteiro' };
   const note = (mark) => `chave sk-${mark} e senha ${mark}`;
   return [
     { ...base, hook_event_name: 'SessionStart' },
@@ -164,6 +171,13 @@ function eventsFullOfSecrets() {
       ...base, ...persona, hook_event_name: 'SubagentStop', last_assistant_message: note(PRIVATE_MARKS.message), background_tasks: [],
     },
     { ...base, hook_event_name: 'Stop', last_assistant_message: note(PRIVATE_MARKS.message), background_tasks: [] },
+    { ...base, ...reader, hook_event_name: 'SubagentStart' },
+    {
+      ...base, ...reader, hook_event_name: 'PreToolUse', tool_name: 'Read', tool_use_id: 'toolu_c1', tool_input: { file_path: `/home/${PRIVATE_MARKS.path}/Meu Estúdio/projetos/canal-teste/videos/video-um/roteiro.md` },
+    },
+    {
+      ...base, ...reader, hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: 'toolu_c2', tool_input: { command: `npx remotion render src/index.ts V "projetos/canal-teste/videos/video-um/x.mp4" --token=${PRIVATE_MARKS.command}` },
+    },
     { ...base, hook_event_name: 'SessionEnd' },
   ];
 }
@@ -172,8 +186,9 @@ test('events whose prompt, command and message carry marked secrets leave none o
   const { estudio, data, painel } = scene();
   reportAll(eventsFullOfSecrets(), { estudio, data });
   const state = await stateAt(painel.address);
-  assert.deepEqual(state.personas.map(({ persona, project, video, status }) => ({ persona, project, video, status })), [
-    { persona: 'motion-designer', project: 'canal-teste', video: 'video-um', status: 'finished' },
+  assert.deepEqual(state.personas.map(({ persona, project, video, status, work }) => ({ persona, project, video, status, work })), [
+    { persona: 'critico-de-roteiro', project: 'canal-teste', video: 'video-um', status: 'cut-off', work: 'rendering' },
+    { persona: 'motion-designer', project: 'canal-teste', video: 'video-um', status: 'finished', work: 'working' },
   ]);
   const everything = [
     ...filesUnder(path.join(data, 'painel')).filter((file) => !file.endsWith('painel.json')).map((file) => fs.readFileSync(file, 'utf8')),

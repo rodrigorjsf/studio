@@ -379,4 +379,4 @@ O detalhe de cada peça de terceiros, com commit e licença, está em [plugin/es
 
 O guia de desenvolvimento (estrutura do repositório, testes, convenções e como publicar uma versão) está em **[docs/developer-guide.md](docs/developer-guide.md)**.
 
-O **Painel**, a página local que vai mostrar cada persona trabalhando, ainda não é oferecido a quem usa o estúdio: o comando, o gancho e a página já existem e estão descritos em [The Painel](docs/developer-guide.md#the-painel).
+O **Painel**, a página local que vai mostrar cada persona trabalhando, ainda não é oferecido a quem usa o estúdio: o comando, o gancho e a página já existem e estão descritos em [The Painel](docs/developer-guide.md#the-painel). O estado dele já diz quem trabalha e em qual Vídeo, os quatro estados do Diretor (trabalhando, esperando as outras personas, esperando por ela ou livre), quando o estúdio espera por ela (uma pergunta, um pedido de permissão ou um Vídeo parado em `estado`) e quando uma persona terminou sem avisar; o título da página avisa quando ela é necessária.

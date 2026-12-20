@@ -3,13 +3,18 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { OPEN_FILE, SESSIONS_FOLDER, painelFolderOf } from '../scripts/lib/painel-registro.mjs';
+import {
+  OPEN_FILE, REASONS_FILE, SESSIONS_FOLDER, noteReason, painelFolderOf, recordProblem,
+} from '../scripts/lib/painel-registro.mjs';
+import { estado } from '../scripts/lib/estado.mjs';
 import { stateOf } from '../scripts/lib/painel-estado.mjs';
+import { nowOf } from '../scripts/lib/valores.mjs';
 
 const [, , root, dataDir] = process.argv;
 const LOOPBACK = '127.0.0.1';
 const POLL_MS = 400;
 const KEEP_ALIVE_MS = 15000;
+const WAITING_CACHE_MS = 1500;
 const pageFolder = path.join(path.dirname(fileURLToPath(import.meta.url)), 'pagina');
 
 const PAGE_FILES = {
@@ -34,10 +39,49 @@ const records = [];
 const readers = new Map();
 const watchers = new Set();
 let lastPushed = '';
+let waitingRead = { at: 0, videos: [] };
+let lastState = stateOf([], 0);
+let stateFailing = false;
+
+const noteFromServer = (reason, details = {}) => noteReason(folder, { from: 'server', reason, ...details }, nowOf().getTime());
+
+function newReader() {
+  return {
+    offset: 0, tail: Buffer.alloc(0), lastT: 0, startedCalls: new Set(), answeredCalls: new Set(), agents: new Set(),
+  };
+}
+
+function arrivedOutOfOrder(reader, record) {
+  const late = record.t < reader.lastT
+    || (record.type === 'tool-end' && Boolean(record.call) && !reader.startedCalls.has(record.call))
+    || (record.type === 'persona-start' && reader.agents.has(record.agent))
+    || (record.type === 'launch' && Boolean(record.call) && reader.answeredCalls.has(record.call));
+  reader.lastT = Math.max(reader.lastT, record.t);
+  if (record.type === 'tool-start' && record.call) reader.startedCalls.add(record.call);
+  if (record.type === 'launched' && record.call) reader.answeredCalls.add(record.call);
+  if (record.agent) reader.agents.add(record.agent);
+  return late;
+}
+
+function takeLine(reader, line) {
+  let record = null;
+  try {
+    record = JSON.parse(line);
+  } catch {
+    record = null;
+  }
+  const problem = recordProblem(record);
+  if (problem) {
+    noteFromServer(problem, problem === 'damaged-line' ? {} : { type: record.type, session: record.session });
+    return;
+  }
+  if (arrivedOutOfOrder(reader, record)) noteFromServer('out-of-order', { type: record.type, session: record.session });
+  records.push(record);
+}
 
 function readNewLines(name) {
   const file = path.join(sessionsFolder, name);
-  const reader = readers.get(name) ?? { offset: 0, tail: Buffer.alloc(0) };
+  const reader = readers.get(name) ?? newReader();
   readers.set(name, reader);
   let size;
   try {
@@ -45,7 +89,7 @@ function readNewLines(name) {
   } catch {
     return;
   }
-  if (size < reader.offset) Object.assign(reader, { offset: 0, tail: Buffer.alloc(0) });
+  if (size < reader.offset) Object.assign(reader, newReader());
   if (size === reader.offset) return;
   const added = Buffer.alloc(size - reader.offset);
   const descriptor = fs.openSync(file, 'r');
@@ -59,12 +103,7 @@ function readNewLines(name) {
   const end = pending.lastIndexOf(0x0a);
   reader.tail = pending.subarray(end + 1);
   for (const line of pending.subarray(0, end + 1).toString('utf8').split('\n')) {
-    try {
-      const record = JSON.parse(line);
-      if (record !== null && typeof record === 'object' && typeof record.type === 'string') records.push(record);
-    } catch {
-      continue;
-    }
+    if (line !== '') takeLine(reader, line);
   }
 }
 
@@ -75,12 +114,38 @@ function refresh() {
   } catch {
     return;
   }
-  names.forEach(readNewLines);
+  for (const name of names) {
+    try {
+      readNewLines(name);
+    } catch {
+      noteFromServer('unreadable-log');
+    }
+  }
+}
+
+function waitingVideos() {
+  const at = Date.now();
+  if (at - waitingRead.at < WAITING_CACHE_MS) return waitingRead.videos;
+  let videos = [];
+  try {
+    videos = (estado(root).waiting ?? []).map(({ projeto, video, status }) => ({ project: projeto, video, status }));
+  } catch {
+    videos = waitingRead.videos;
+  }
+  waitingRead = { at, videos };
+  return videos;
 }
 
 const currentState = () => {
   refresh();
-  return stateOf(records, Date.now());
+  try {
+    lastState = stateOf(records, nowOf().getTime(), waitingVideos());
+    stateFailing = false;
+  } catch {
+    if (!stateFailing) noteFromServer('state-failed');
+    stateFailing = true;
+  }
+  return lastState;
 };
 
 const changeKeyOf = (state) => JSON.stringify({ ...state, now: 0 });
@@ -149,6 +214,7 @@ function close() {
   clearInterval(poll);
   clearInterval(keepAlive);
   fs.rmSync(openFile, { force: true });
+  fs.rmSync(path.join(folder, REASONS_FILE), { force: true });
   fs.rmSync(sessionsFolder, { recursive: true, force: true });
   for (const response of watchers) response.end();
   server.close(() => process.exit(0));

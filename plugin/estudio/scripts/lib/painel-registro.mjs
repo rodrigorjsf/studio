@@ -2,10 +2,22 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MARKER, PROJETOS, VIDEOS } from './layout.mjs';
+import { nowOf } from './valores.mjs';
 
 export const PAINEL_FOLDER = 'painel';
 export const OPEN_FILE = 'painel.json';
 export const SESSIONS_FOLDER = 'sessoes';
+export const REASONS_FILE = 'motivos.jsonl';
+
+const MAX_REASONS_BYTES = 256 * 1024;
+const EVENT_NAME = /^[A-Za-z]{1,40}$/;
+const RECORD_TYPE = /^[a-z-]{1,30}$/;
+export const HOOK_EVENTS = new Set([
+  'SessionStart', 'SessionEnd', 'UserPromptSubmit', 'SubagentStart', 'SubagentStop', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Notification', 'Stop', 'Interrupt',
+]);
+export const RECORD_TYPES = new Set([
+  'session-start', 'session-end', 'prompt', 'persona-start', 'persona-stop', 'tool-start', 'tool-end', 'launch', 'launched', 'permission', 'notice', 'turn-end', 'interrupt',
+]);
 
 const IDENTIFIER = /^[A-Za-z0-9_-]{1,100}$/;
 const SCOPED_PERSONA = /^estudio:([a-z0-9-]{1,60})$/;
@@ -26,7 +38,22 @@ const WORK_OF_TOOL = [
   [/__(?:review_video|judge_as_viewer)$/, 'checking'],
 ];
 
-export const workOfTool = (toolName) => WORK_OF_TOOL.find(([pattern]) => pattern.test(toolName))?.[1] ?? 'working';
+const studioCommand = (names) => new RegExp(`estudio\\.mjs["']?\\s+(?:${names})\\b`);
+const WORK_OF_COMMAND = [
+  [/\bremotion\s+(?:render|still)\b/, 'rendering'],
+  [studioCommand('partes-do-render|juntar-render|previa-do-render|juntar-previa'), 'rendering'],
+  [studioCommand('montar-narracao|alinhar-narracao'), 'narrating'],
+  [studioCommand('qc|qc-interno|prova|segunda-opiniao|dossie|conferir-[a-z-]+'), 'checking'],
+  [/^\s*(?:cat|head|tail|ls|find|grep|rg|wc|stat|file|jq)\b/, 'reading'],
+];
+
+const PATH_INPUTS = ['file_path', 'path', 'notebook_path', 'folder', 'render', 'pattern', 'command'];
+const MAX_SCANNED_TEXT = 20000;
+
+export function workOfTool(toolName, toolInput) {
+  const command = toolName === 'Bash' && typeof toolInput?.command === 'string' ? toolInput.command : '';
+  return WORK_OF_COMMAND.find(([pattern]) => pattern.test(command))?.[1] ?? WORK_OF_TOOL.find(([pattern]) => pattern.test(toolName))?.[1] ?? 'working';
+}
 
 export function estudioKey(root) {
   let resolved;
@@ -68,6 +95,16 @@ export function videoOf(text, root) {
   return {};
 }
 
+export function videoOfToolInput(toolInput, root) {
+  if (toolInput === null || typeof toolInput !== 'object') return {};
+  for (const key of PATH_INPUTS) {
+    const text = toolInput[key];
+    const found = typeof text === 'string' && text.length <= MAX_SCANNED_TEXT ? videoOf(text, root) : {};
+    if (found.video) return found;
+  }
+  return {};
+}
+
 const personaOf = (agentType) => SCOPED_PERSONA.exec(agentType ?? '')?.[1] ?? HELPER;
 
 const identifierOr = (value) => (typeof value === 'string' && IDENTIFIER.test(value) ? value : null);
@@ -82,11 +119,13 @@ function toolRecords(event, base, root) {
   if (toolName === AGENT_TOOL) {
     const callee = personaOf(event.tool_input?.subagent_type);
     const target = identifierOr(event.tool_response?.agentId);
-    const call = identifierOr(event.tool_use_id) ? { call: event.tool_use_id } : {};
-    if (starting) return [{ ...base, type: 'launch', callee, ...call, ...videoOf(event.tool_input?.prompt, root) }];
-    return target ? [{ ...base, type: 'launched', callee, target, ...call, ...videoOf(event.tool_input?.prompt, root) }] : [];
+    const agentCall = identifierOr(event.tool_use_id) ? { call: event.tool_use_id } : {};
+    if (starting) return [{ ...base, type: 'launch', callee, ...agentCall, ...videoOf(event.tool_input?.prompt, root) }];
+    return target ? [{ ...base, type: 'launched', callee, target, ...agentCall, ...videoOf(event.tool_input?.prompt, root) }] : [];
   }
-  return [{ ...base, type: starting ? 'tool-start' : 'tool-end', work: workOfTool(toolName) }];
+  const call = identifierOr(event.tool_use_id) ? { call: event.tool_use_id } : {};
+  const video = base.agent ? videoOfToolInput(event.tool_input, root) : {};
+  return [{ ...base, type: starting ? 'tool-start' : 'tool-end', work: workOfTool(toolName, event.tool_input), ...call, ...video }];
 }
 
 export function recordsOf(event, { now, root }) {
@@ -117,13 +156,44 @@ function parsedObject(raw) {
   }
 }
 
-export function reportEvent(raw, { dataDir, root, now = Date.now() }) {
-  const event = parsedObject(raw);
-  if (!event || !dataDir || !root || !fs.existsSync(path.join(root, MARKER))) return;
+const shortName = (value, pattern) => (typeof value === 'string' && pattern.test(value) ? value : undefined);
+
+export function noteReason(folder, { from, reason, event, type, session }, now) {
+  const details = { event: shortName(event, EVENT_NAME), type: shortName(type, RECORD_TYPE), session: identifierOr(session) ?? undefined };
+  try {
+    const file = path.join(folder, REASONS_FILE);
+    if ((fs.statSync(file, { throwIfNoEntry: false })?.size ?? 0) >= MAX_REASONS_BYTES) return;
+    fs.appendFileSync(file, `${JSON.stringify({ t: now, from, reason, ...details })}\n`);
+  } catch {
+    return;
+  }
+}
+
+export function recordProblem(record) {
+  if (record === null || typeof record !== 'object' || Array.isArray(record)) return 'damaged-line';
+  if (!RECORD_TYPES.has(record.type)) return 'unknown-record';
+  const damaged = !Number.isFinite(record.t) || !identifierOr(record.session) || (record.agent !== undefined && !identifierOr(record.agent));
+  return damaged ? 'damaged-record' : null;
+}
+
+function whyNoRecord(event) {
+  if (event === null) return { reason: 'damaged-event' };
+  if (!identifierOr(event.session_id)) return { reason: 'no-session' };
+  const name = shortName(event.hook_event_name, EVENT_NAME);
+  if (!HOOK_EVENTS.has(name)) return { reason: 'unknown-event', event: name };
+  return { reason: event.tool_name === AGENT_TOOL ? 'no-agent-id' : 'no-record', event: name };
+}
+
+export function reportEvent(raw, { dataDir, root, now = nowOf().getTime() }) {
+  if (!dataDir || !root || !fs.existsSync(path.join(root, MARKER))) return;
   const folder = painelFolderOf(dataDir, root);
   if (!fs.existsSync(path.join(folder, OPEN_FILE))) return;
-  const records = recordsOf(event, { now, root });
-  if (records.length === 0) return;
+  const event = parsedObject(raw);
+  const records = event ? recordsOf(event, { now, root }) : [];
+  if (records.length === 0) {
+    noteReason(folder, { from: 'reporter', ...whyNoRecord(event) }, now);
+    return;
+  }
   const sessions = path.join(folder, SESSIONS_FOLDER);
   fs.mkdirSync(sessions, { recursive: true });
   fs.appendFileSync(path.join(sessions, `${records[0].session}.jsonl`), records.map((record) => `${JSON.stringify(record)}\n`).join(''));

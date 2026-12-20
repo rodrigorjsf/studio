@@ -1,9 +1,13 @@
 const personas = document.getElementById('personas');
+const directors = document.getElementById('diretores');
+const waiting = document.getElementById('esperando');
 const notice = document.getElementById('notice');
+const need = document.getElementById('need');
+const PLAIN_TITLE = 'Painel do Estúdio';
 const POLL_MS = 2000;
 const TICK_MS = 1000;
 
-let shown = { now: 0, personas: [] };
+let shown = { now: 0, title: PLAIN_TITLE, needed: false, waiting: [], directors: [], personas: [] };
 let receivedAt = Date.now();
 let offline = false;
 
@@ -23,6 +27,8 @@ const videoLabelOf = (persona) => (persona.video ? `Vídeo: ${persona.video}` : 
 
 function timeOf(persona, now) {
   if (persona.status === 'finished') return `Terminou às ${clock(persona.until)}, depois de ${lasted(persona.until - persona.since)}`;
+  if (persona.status === 'cut-off') return `Parou sem terminar: a sessão acabou às ${clock(persona.until)}`;
+  if (persona.status === 'silent') return `Sem notícias há ${lasted(now - persona.lastNews)}, desde as ${clock(persona.lastNews)}`;
   return `Trabalhando há ${lasted(now - persona.since)}`;
 }
 
@@ -33,16 +39,42 @@ function elementWith(tag, text, className) {
   return element;
 }
 
+const sessionLabelOf = (sessionNumber, sessions) => (sessions > 1 ? ` · sessão ${sessionNumber}` : '');
+
+function directorItem(director, sessions) {
+  const item = document.createElement('li');
+  item.className = `diretor ${director.status}`;
+  item.append(elementWith('h2', `Diretor${sessionLabelOf(director.sessionNumber, sessions)}`), elementWith('p', director.sentence));
+  return item;
+}
+
+function waitingItem(video) {
+  return elementWith('li', `Vídeo: ${video.video} (${video.status})`, 'esperando-video');
+}
+
+function personaItem(persona, now, sessions) {
+  const item = document.createElement('li');
+  item.className = `persona ${persona.status}`;
+  item.append(
+    elementWith('h2', `${persona.name}${sessionLabelOf(persona.sessionNumber, sessions)}`),
+    elementWith('p', videoLabelOf(persona)),
+    elementWith('p', persona.sentence),
+    elementWith('p', timeOf(persona, now)),
+  );
+  return item;
+}
+
 function render() {
   const now = shown.now + (Date.now() - receivedAt);
+  const sessions = new Set([...shown.directors, ...shown.personas].map((entry) => entry.sessionNumber)).size;
+  document.title = offline ? PLAIN_TITLE : shown.title;
   if (offline) notice.textContent = 'Sem conexão com o Painel.';
   else notice.textContent = shown.personas.length === 0 ? 'Nenhuma persona trabalhou ainda.' : '';
-  personas.replaceChildren(...shown.personas.map((persona) => {
-    const item = document.createElement('li');
-    item.className = persona.status === 'finished' ? 'persona finished' : 'persona';
-    item.append(elementWith('h2', persona.name), elementWith('p', videoLabelOf(persona)), elementWith('p', persona.sentence), elementWith('p', timeOf(persona, now)));
-    return item;
-  }));
+  need.hidden = !shown.needed || offline;
+  need.textContent = shown.needed ? 'O estúdio está esperando por você.' : '';
+  directors.replaceChildren(...shown.directors.map((director) => directorItem(director, sessions)));
+  waiting.replaceChildren(...shown.waiting.map(waitingItem));
+  personas.replaceChildren(...shown.personas.map((persona) => personaItem(persona, now, sessions)));
 }
 
 function show(state) {

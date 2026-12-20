@@ -313,7 +313,7 @@ A report the Diretor writes, stripped of the Criadora's words, names and paths, 
 _Avoid_: bug report, ticket, feedback
 
 **Painel**:
-The live page on the Criadora's own computer that shows each persona as a character in a video studio: whether it is working, on which Vídeo and at what. It only watches; the Esteira never depends on it.
+The live page on the Criadora's own computer that shows each persona as a character in a video studio: whether it is working, on which Vídeo and at what, and when the studio waits for her (a question, a permission request or a Vídeo that waits in `estado`), which its title says. It only watches; the Esteira never depends on it.
 _Avoid_: dashboard, escritório, pixel-agents
 
 **Preparação**:

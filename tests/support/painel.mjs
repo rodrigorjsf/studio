@@ -45,8 +45,10 @@ after(() => {
   }
 });
 
-export function openPainel(estudio, data) {
-  const ran = spawnSync(process.execPath, [cli, 'painel', estudio, data], { encoding: 'utf8' });
+export const clockOf = (at, step = 2000) => ({ at, step });
+
+export function openPainel(estudio, data, { now } = {}) {
+  const ran = spawnSync(process.execPath, [cli, 'painel', estudio, data], { encoding: 'utf8', env: { ...process.env, ...(now === undefined ? {} : { ESTUDIO_NOW: new Date(now).toISOString() }) } });
   if (ran.stderr !== '') throw new Error(`painel wrote to stderr: ${ran.stderr}`);
   const answer = JSON.parse(ran.stdout);
   if (answer.open) {
@@ -58,9 +60,16 @@ export function openPainel(estudio, data) {
   return { ...answer, status: ran.status };
 }
 
-export function registryFileOf(data) {
+export function painelFolderIn(data) {
   const [folder] = fs.readdirSync(path.join(data, 'painel'));
-  return path.join(data, 'painel', folder, 'painel.json');
+  return path.join(data, 'painel', folder);
+}
+
+export const registryFileOf = (data) => path.join(painelFolderIn(data), 'painel.json');
+
+export function reasonsIn(data) {
+  const file = path.join(painelFolderIn(data), 'motivos.jsonl');
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : [];
 }
 
 export function stopPainel({ pid }) {
@@ -72,9 +81,11 @@ export const reporterCommand = (eventName) => {
   return hooks[eventName].flatMap((group) => group.hooks).find((hook) => hook.command.includes(REPORTER)).command;
 };
 
-export function report(event, { estudio, data, projectDir = estudio, input = JSON.stringify(event) }) {
+export function report(event, { estudio, data, projectDir = estudio, input = JSON.stringify(event), clock }) {
   const command = asInstalled(reporterCommand(event?.hook_event_name ?? 'Stop'), data).replaceAll('${CLAUDE_PROJECT_DIR}', projectDir);
-  return spawnSync('/bin/bash', ['-c', command], { input, encoding: 'utf8', cwd: projectDir });
+  const env = clock ? { ...process.env, ESTUDIO_NOW: new Date(clock.at).toISOString() } : process.env;
+  if (clock) clock.at += clock.step;
+  return spawnSync('/bin/bash', ['-c', command], { input, encoding: 'utf8', cwd: projectDir, env });
 }
 
 export function reportAll(events, scene) {
