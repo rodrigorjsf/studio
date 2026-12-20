@@ -49,7 +49,7 @@ function newAgent(record) {
     verdict: undefined,
     codes: [],
     resultAt: -1,
-    outside: null,
+    outsideKind: null,
   };
 }
 
@@ -58,7 +58,7 @@ function newOutsideAgent(record) {
     ...newAgent({ session: record.session, persona: OUTSIDE_WORK[record.kind].persona, t: record.t }),
     id: record.run,
     work: OUTSIDE_WORK[record.kind].work,
-    outside: record.kind,
+    outsideKind: record.kind,
   };
 }
 
@@ -128,7 +128,7 @@ function videosOf(agents, launches, launched) {
   }
   const pending = launches.filter((launch) => !answeredCalls.has(launch.call)).sort((first, second) => first.t - second.t);
   for (const [key, agent] of [...agents].sort(([, first], [, second]) => first.since - second.since)) {
-    if (videos.has(key) || agent.outside) continue;
+    if (videos.has(key) || agent.outsideKind) continue;
     const at = pending.findIndex((launch) => launch.session === agent.session && launch.callee === agent.persona);
     if (at === -1) continue;
     const [launch] = pending.splice(at, 1);
@@ -144,13 +144,13 @@ const isFinished = (agent) => agent.stoppedAt > 0 && agent.stoppedAt + SWAP_TOLE
 
 const runningTools = (agent) => [...agent.startedCalls].filter((call) => !agent.endedCalls.has(call)).length + Math.max(0, agent.unnamedCalls);
 
-const isInterruptedOutside = (agent, session) => agent.outside !== null && OUTSIDE_WORK[agent.outside].endsWithInterrupt && session.interruptedAt > agent.lastActivity + SWAP_TOLERANCE_MS;
+const isInterruptedOutside = (agent, session) => agent.outsideKind !== null && OUTSIDE_WORK[agent.outsideKind].endsWithInterrupt && session.interruptedAt > agent.lastActivity + SWAP_TOLERANCE_MS;
 
 function endOf(agent, session, now) {
   if (isFinished(agent)) return { status: 'finished', until: agent.stoppedAt };
   if (session.endedAt > 0 && session.endedAt + SWAP_TOLERANCE_MS >= agent.lastActivity) return { status: 'cut-off', until: session.endedAt };
   if (isInterruptedOutside(agent, session)) return { status: 'cut-off', until: session.interruptedAt };
-  if (agent.outside === null && now - agent.lastActivity > SILENCE_LIMIT_MS && runningTools(agent) === 0) return { status: 'silent', until: null };
+  if (agent.outsideKind === null && now - agent.lastActivity > SILENCE_LIMIT_MS && runningTools(agent) === 0) return { status: 'silent', until: null };
   return { status: 'working', until: null };
 }
 
@@ -170,8 +170,8 @@ function personasOf(agents, sessions, videos, numbers, now) {
       video: videos.get(key)?.video ?? null,
       status,
       work: agent.work,
-      sentence: agent.outside ? OUTSIDE_WORK[agent.outside].sentence : sentenceOf(agent.persona, agent.work),
-      outside: agent.outside,
+      sentence: agent.outsideKind ? OUTSIDE_WORK[agent.outsideKind].sentence : sentenceOf(agent.persona, agent.work),
+      outsideKind: agent.outsideKind,
       verdict: result?.verdict ?? null,
       result: result?.text ?? null,
       since: agent.since,

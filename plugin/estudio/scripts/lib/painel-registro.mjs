@@ -135,28 +135,28 @@ function answerOf(response) {
 function outsideRecords(event, { t, session }, root) {
   const toolName = typeof event.tool_name === 'string' ? event.tool_name : '';
   const starting = event.hook_event_name === 'PreToolUse';
-  const run = (kind, extra) => [{ t, session, kind, ...extra }];
+  const outsideRecord = (kind, extra) => [{ t, session, kind, ...extra }];
   if (ARCHIVE_SEARCH_START.test(toolName) && !starting) {
     const answer = answerOf(event.tool_response);
     const runId = identifierOr(answer?.runId);
     return answer?.instrumento === RUN_ON_AGY && runId
-      ? run(ARCHIVE_SEARCH, { type: 'outside-start', run: runId, ...videoOfToolInput(event.tool_input, root) })
+      ? outsideRecord(ARCHIVE_SEARCH, { type: 'outside-start', run: runId, ...videoOfToolInput(event.tool_input, root) })
       : [];
   }
   if (ARCHIVE_SEARCH_POLL.test(toolName) && !starting) {
     const runId = identifierOr(event.tool_input?.runId);
-    return runId && FINISHED_POLLS.has(answerOf(event.tool_response)?.status) ? run(ARCHIVE_SEARCH, { type: 'outside-end', run: runId }) : [];
+    return runId && FINISHED_POLLS.has(answerOf(event.tool_response)?.status) ? outsideRecord(ARCHIVE_SEARCH, { type: 'outside-end', run: runId }) : [];
   }
   if (ARCHIVE_SEARCH_CONCLUDE.test(toolName) && !starting) {
     const runId = identifierOr(event.tool_input?.runId);
-    return runId ? run(ARCHIVE_SEARCH, { type: 'outside-end', run: runId }) : [];
+    return runId ? outsideRecord(ARCHIVE_SEARCH, { type: 'outside-end', run: runId }) : [];
   }
   if (SECOND_OPINION_CALL.test(toolName) && event.tool_input?.estimateOnly !== true) {
     const call = identifierOr(event.tool_use_id);
     if (!call) return [];
     return starting
-      ? run(SECOND_OPINION, { type: 'outside-start', run: call, ...videoOfToolInput(event.tool_input, root) })
-      : run(SECOND_OPINION, { type: 'outside-end', run: call });
+      ? outsideRecord(SECOND_OPINION, { type: 'outside-start', run: call, ...videoOfToolInput(event.tool_input, root) })
+      : outsideRecord(SECOND_OPINION, { type: 'outside-end', run: call });
   }
   return [];
 }

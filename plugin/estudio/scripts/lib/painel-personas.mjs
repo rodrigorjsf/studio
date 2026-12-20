@@ -106,6 +106,8 @@ export const PERSONAS = {
 
 const entryOf = (persona) => PERSONAS[persona] ?? PERSONAS[HELPER];
 
+export const codesOf = (persona) => (Object.hasOwn(PERSONAS, persona) ? PERSONAS[persona].codes : undefined);
+
 export const nameOf = (persona) => entryOf(persona).name;
 
 export const sentenceOf = (persona, work) => entryOf(persona).sentences[work] ?? GENERAL_SENTENCES[work] ?? GENERAL_SENTENCES.working;
@@ -149,7 +151,7 @@ const FINISHED_TEXT = 'terminou';
 const VERDICT_TEXTS = { approved: 'aprovado', doubt: 'ficou em dúvida' };
 
 export function finishedResultOf(persona, verdict, codes) {
-  const table = entryOf(persona).codes;
+  const table = codesOf(persona);
   if (!table || typeof verdict !== 'string') return { verdict: 'finished', text: FINISHED_TEXT };
   if (Object.hasOwn(VERDICT_TEXTS, verdict)) return { verdict, text: VERDICT_TEXTS[verdict] };
   if (verdict !== 'rejected') return { verdict: 'finished', text: FINISHED_TEXT };

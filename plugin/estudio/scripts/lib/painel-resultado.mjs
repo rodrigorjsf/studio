@@ -1,4 +1,4 @@
-import { PERSONAS } from './painel-personas.mjs';
+import { codesOf } from './painel-personas.mjs';
 
 const MAX_MESSAGE = 20000;
 const VERDICT_WORDS = {
@@ -21,7 +21,7 @@ function knownCodesIn(wordsOfCodes, table) {
   return [...new Set(wordsOfCodes.filter((word) => Object.hasOwn(table, word)))];
 }
 
-function readJson(text, table) {
+function verdictOfJson(text, table) {
   const unfenced = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   if (!unfenced.startsWith('{')) return null;
   let parsed;
@@ -48,7 +48,7 @@ function codesOfLine(line, table) {
   return Object.hasOwn(table, word) && CODE_END.test(after) ? [word] : [];
 }
 
-function readText(text, table) {
+function verdictOfText(text, table) {
   const [first, ...others] = plain(text).replace(MARKS, '').split(/\r?\n/).filter((line) => line.trim() !== '');
   const match = VERDICT_LINE.exec(bare(first ?? ''));
   if (!match) return {};
@@ -59,9 +59,9 @@ function readText(text, table) {
 }
 
 export function resultOf(persona, message) {
-  const table = Object.hasOwn(PERSONAS, persona) ? PERSONAS[persona].codes : undefined;
+  const table = codesOf(persona);
   if (!table || typeof message !== 'string') return {};
   const text = message.slice(0, MAX_MESSAGE);
-  const read = readJson(text, table) ?? readText(text, table);
+  const read = verdictOfJson(text, table) ?? verdictOfText(text, table);
   return read.verdict ? { verdict: read.verdict, codes: read.codes } : {};
 }

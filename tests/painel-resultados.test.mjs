@@ -5,6 +5,7 @@ import path from 'node:path';
 import {
   PROJECT, VIDEO, clockOf, dataFolderWithNode, estudioWithVideos, eventsOf, filesUnder, openPainel, painelFolderIn, reportAll, request, stateAt, stopPainel,
 } from './support/painel.mjs';
+import { pluginRoot } from './support/mcp-session.mjs';
 import { agentIdOf, sessionOf } from './support/painel-sessao.mjs';
 import { browserMissing, openBrowser } from './support/navegador.mjs';
 
@@ -79,6 +80,41 @@ test('a log line that names a code outside its Crítico\'s table, or a verdict f
   ].map((line) => `${line}\n`).join(''));
   const state = await stateAt(live.painel.address);
   assert.deepEqual(resultsOf(state), { [agentIdOf(1)]: 'reprovou: sem gancho', [agentIdOf(2)]: 'terminou' });
+  stopPainel(live.painel);
+});
+
+const CRITICS = ['critico-de-roteiro', 'critico-do-espectador', 'verificador-de-fatos', 'qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma'];
+const CODE_TABLE_HEADER = /^\| (?:`codigo`|`check`|Code) \|/;
+
+function codesOfBrief(persona) {
+  const lines = fs.readFileSync(path.join(pluginRoot, 'agents', `${persona}.md`), 'utf8').replace(/\r\n/g, '\n').split('\n');
+  const codes = new Set();
+  let inCodeTable = false;
+  for (const line of lines) {
+    if (CODE_TABLE_HEADER.test(line)) inCodeTable = true;
+    else if (!line.startsWith('|')) inCodeTable = false;
+    else if (inCodeTable) for (const [, code] of line.split('|')[1].matchAll(/`([a-z]+(?:-[a-z]+)*)`/g)) codes.add(code);
+  }
+  return [...codes];
+}
+
+test('every code the brief of a Crítico lists in a table gets its plain words, so a rejection never drops one to a bare "reprovou"', async () => {
+  const live = scene();
+  const session = sessionOf(1);
+  const briefs = CRITICS.map((persona) => [persona, codesOfBrief(persona)]);
+  assert.ok(briefs.every(([, codes]) => codes.length >= 3), JSON.stringify(briefs));
+  const events = [session.started(), session.prompted()];
+  briefs.forEach(([persona, codes], index) => {
+    const message = ['reprovado', ...codes.map((code) => `${code}: the reason in English`)].join('\n');
+    events.push(session.personaStarted(index + 1, persona), session.personaStopped(index + 1, persona, message));
+  });
+  reportAll(events, live);
+  const results = resultsOf(await stateAt(live.painel.address));
+  for (const [index, [persona, codes]] of briefs.entries()) {
+    const result = results[agentIdOf(index + 1)];
+    assert.ok(result.startsWith('reprovou: '), `${persona}: ${result}`);
+    assert.equal(result.slice('reprovou: '.length).split(', ').length, codes.length, `${persona} lists ${codes.join(', ')} and shows ${result}`);
+  }
   stopPainel(live.painel);
 });
 
@@ -162,14 +198,14 @@ const videoFolderOf = (estudio) => path.join(estudio, 'projetos', PROJECT, 'vide
 const searchInput = (estudio) => ({ folder: videoFolderOf(estudio), range: { from: 1, to: 3 }, shots: [], kit: 'o kit', dossie: 'o dossiê' });
 const startedOnAgy = { ok: true, instrumento: 'agy', runId: RUN, mensagemParaEla: 'Busco 3 cenas na Antigravity' };
 
-const outsideOf = (state) => state.personas.map(({ persona, status, outside, project, video }) => ({ persona, status, outside, project, video }));
+const outsideOf = (state) => state.personas.map(({ persona, status, outsideKind, project, video }) => ({ persona, status, outsideKind, project, video }));
 const directorStatesOf = (state) => state.directors.map(({ status }) => status);
 
 test('an archive search on agy keeps the Pesquisador de arquivo at work from its start to its end across the Diretor\'s turns, and never as one that gave no news', async () => {
   const live = scene({ now: T0 + 40 * MINUTE });
   const session = sessionOf(1);
   const input = searchInput(live.estudio);
-  const working = [{ persona: 'pesquisador-de-arquivo', status: 'working', outside: 'archive-search', project: PROJECT, video: VIDEO }];
+  const working = [{ persona: 'pesquisador-de-arquivo', status: 'working', outsideKind: 'archive-search', project: PROJECT, video: VIDEO }];
 
   reportAll([
     session.started(), session.prompted(),
@@ -274,7 +310,7 @@ test('a second opinion keeps the QC técnico at work from its call to its answer
   const session = sessionOf(1);
   const quote = { folder: videoFolderOf(live.estudio), render: 'revisao/v01/render.mp4', estimateOnly: true };
   const watch = { folder: videoFolderOf(live.estudio), render: 'revisao/v01/render.mp4', brief: 'um vídeo sobre faróis' };
-  const working = [{ persona: 'qc-tecnico', status: 'working', outside: 'second-opinion', project: PROJECT, video: VIDEO }];
+  const working = [{ persona: 'qc-tecnico', status: 'working', outsideKind: 'second-opinion', project: PROJECT, video: VIDEO }];
 
   reportAll([session.started(), session.prompted(), session.toolStarted(1, REVIEW, quote), session.toolAnswered(1, REVIEW, quote, answerOf({ ok: true, instrument: 'agy', cost: 0 }))], live);
   assert.deepEqual((await stateAt(live.painel.address)).personas, []);
