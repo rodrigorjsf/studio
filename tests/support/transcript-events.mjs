@@ -51,3 +51,8 @@ export const wakingNoticeOf = (seconds, call) => {
     { type: 'user', uuid: nextUuid(), timestamp: at(seconds), message: { role: 'user', content: notice } },
   ];
 };
+
+export const creatorQueuedOf = (seconds, text) => ({
+  type: 'attachment', uuid: nextUuid(), timestamp: at(seconds),
+  attachment: { type: 'queued_command', prompt: [{ type: 'text', text }] },
+});

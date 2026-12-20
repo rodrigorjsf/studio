@@ -44,6 +44,11 @@ function finishedCallOf(entry) {
   return typeof notice === 'string' && notice.includes('<task-notification>') ? NOTICE_TOOL_USE_ID.exec(notice)?.[1] : undefined;
 }
 
+function isQueuedCreatorMessage(entry, thread) {
+  if (thread !== MAIN_THREAD || entry.type !== 'attachment' || entry.attachment?.type !== 'queued_command') return false;
+  return !textOf(entry.attachment.prompt ?? '').includes('<task-notification>');
+}
+
 export function readConversation(evidenceFolder) {
   const folder = path.join(evidenceFolder, 'transcripts');
   const seen = new Set();
@@ -61,6 +66,13 @@ export function readConversation(evidenceFolder) {
       const entry = JSON.parse(line);
       const finishedCall = entry.timestamp ? finishedCallOf(entry) : undefined;
       if (finishedCall) finishedAt.set(finishedCall, Math.max(finishedAt.get(finishedCall) ?? 0, Date.parse(entry.timestamp)));
+      if (isQueuedCreatorMessage(entry, thread) && entry.uuid && entry.timestamp && !seen.has(entry.uuid)) {
+        seen.add(entry.uuid);
+        events.push({
+          atMs: Date.parse(entry.timestamp), thread, messageId: null, startsRound: true, fromCreator: true, speaks: false,
+        });
+        continue;
+      }
       if ((entry.type !== 'assistant' && entry.type !== 'user') || !entry.uuid || !entry.timestamp || seen.has(entry.uuid)) continue;
       seen.add(entry.uuid);
       const atMs = Date.parse(entry.timestamp);

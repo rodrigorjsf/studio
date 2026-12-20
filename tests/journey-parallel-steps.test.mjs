@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { journeyEvidence } from './support/journey-evidence.mjs';
 import {
-  agentOf, bashOf, callOf, creatorSaysOf, noticeOf, resultOf, sayOf, servicesCallOf,
+  agentOf, bashOf, callOf, creatorQueuedOf, creatorSaysOf, noticeOf, resultOf, sayOf, servicesCallOf,
 } from './support/transcript-events.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -355,4 +355,20 @@ test('a journey that never built a version has no first version', () => {
   const root = journeyEvidence({ main: startOfTheBuild() });
 
   assert.equal(reportOf(root).firstVersion, null);
+});
+
+test('a message the creator sent while the Diretor was working, which reaches it as a queued command, is a message of the creator too', () => {
+  const root = journeyEvidence({
+    main: [
+      creatorSaysOf(-5, '/estudio:estudio Pode montar'),
+      ...startOfTheBuild(),
+      creatorQueuedOf(60, 'Uma dúvida enquanto isso: qual título é mais forte?'),
+      sayOf(70, 'm9', 'O segundo.'),
+      ...backgroundCommand(80, 90, 'm10', command('mixar-audio')),
+    ],
+  });
+
+  const { conversation } = reportOf(root);
+
+  assert.deepEqual(conversation.map(({ atMs, answeredAfterMs }) => [atMs, answeredAfterMs]), [[60000, 10000]]);
 });
