@@ -1,0 +1,107 @@
+{
+  "steps": [
+    {
+      "step": "archive search",
+      "startedAtMs": 0,
+      "endedAtMs": 2978919,
+      "durationMs": 2978919
+    },
+    {
+      "step": "audio mix",
+      "startedAtMs": 2657,
+      "endedAtMs": 5501,
+      "durationMs": 2844
+    },
+    {
+      "step": "packaging and thumbnails",
+      "startedAtMs": 13566,
+      "endedAtMs": 151925,
+      "durationMs": 138359
+    },
+    {
+      "step": "first version",
+      "startedAtMs": 2996735,
+      "endedAtMs": 4187565,
+      "durationMs": 1190830
+    }
+  ],
+  "firstVersion": {
+    "readyAtMs": 4187565,
+    "oneAfterTheOtherMs": 4172593,
+    "savedMs": -14972
+  },
+  "notRun": [
+    "AI images",
+    "Shorts' scripts"
+  ],
+  "passedMs": 4187565,
+  "sumMs": 4310952,
+  "savedMs": 123387,
+  "overlaps": [
+    {
+      "steps": [
+        "archive search",
+        "audio mix"
+      ],
+      "ms": 2844
+    },
+    {
+      "steps": [
+        "archive search",
+        "packaging and thumbnails"
+      ],
+      "ms": 138359
+    }
+  ],
+  "renders": {
+    "count": 4,
+    "overlapping": []
+  },
+  "conversation": [
+    {
+      "atMs": 22456,
+      "sinceTheTurnEndedMs": 49,
+      "runningSteps": [
+        "archive search",
+        "packaging and thumbnails"
+      ],
+      "answeredAfterMs": 10865
+    },
+    {
+      "atMs": 1187864,
+      "sinceTheTurnEndedMs": 194574,
+      "runningSteps": [
+        "archive search"
+      ],
+      "answeredAfterMs": 17509
+    },
+    {
+      "atMs": 3362570,
+      "sinceTheTurnEndedMs": 41227,
+      "runningSteps": [
+        "first version"
+      ],
+      "answeredAfterMs": 61026
+    },
+    {
+      "atMs": 4678098,
+      "sinceTheTurnEndedMs": 211163,
+      "runningSteps": [],
+      "answeredAfterMs": 232145
+    },
+    {
+      "atMs": 5257842,
+      "sinceTheTurnEndedMs": 97642,
+      "runningSteps": [],
+      "answeredAfterMs": 53742
+    }
+  ],
+  "payments": {
+    "spending": [],
+    "gates": {
+      "custo": null,
+      "creditos": null
+    },
+    "beforeTheGate": []
+  }
+}
