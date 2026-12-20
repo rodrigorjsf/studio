@@ -63,6 +63,7 @@ Each `npm` script body also runs directly with `node`, for machines where `npm` 
 | macOS job (maintainer; on demand, and every Monday by itself) | `gh workflow run macos.yml --repo rodrigorjsf/studio`: see [macOS job](#macos-job) |
 | Benchmark of the heavy Esteira steps (not part of the done-gate) | `node scripts/test-env.mjs run -- node scripts/bench.mjs run --out <file>`: see [Benchmark](#benchmark) |
 | Timing of a `verify-estudio` journey, model and conversation against commands (not part of the done-gate) | `node scripts/journey-timing.mjs .git/verify-estudio/runs/<run> --kind gravado\|narrado --markdown`: see [Reference journey](#reference-journey) |
+| Steps of a Narrado build that ran at the same time, and the time they saved (not part of the done-gate) | `node scripts/journey-parallel-steps.mjs .git/verify-estudio/runs/<run> --markdown`: see [Parallel steps of a journey](#parallel-steps-of-a-journey) |
 | Runs of `verify-estudio`, and a run's tool calls by turn or by persona (not part of the done-gate) | `.claude/skills/verify-estudio/bin/verify-estudio runs`; `.claude/skills/verify-estudio/bin/verify-estudio calls <run> [--turn N] [--subagents] [--grep <regex>]` |
 | Images read and calls made by the Assistente de edição for the face step of a journey (not part of the done-gate) | `node scripts/journey-face-step.mjs .git/verify-estudio/runs/<run>`: see [The face detector](#the-face-detector) |
 | Agreement of the face detector's `medicoes.json` with another set of boxes, such as an earlier journey's (not part of the done-gate) | `node scripts/concordancia-rosto.mjs <manual medicoes.json> <detector medicoes.json>`: see [The face detector](#the-face-detector) |
@@ -727,6 +728,20 @@ node scripts/journey-timing.mjs .git/verify-estudio/runs/<run> --kind narrado
 `--kind` picks the phases (`gravado`: Setup, Ingest e briefing, Plano, Quadros, v01 build, Críticos, Revisão, Entrega, Arquivo; `narrado` adds Ideia, Pesquisa e Roteiro, Narração, Fontes and Partes); without `--markdown` it prints JSON. A phase starts at the model turn that issues its first marker call (`scripts/journey/phases.mjs` lists them) and never starts again once a later one began. Command time is the wall time during which at least one Bash or services-server call was running, in the Diretor or in a persona, with overlapping calls counted once and a command moved to the background counted until its completion notice; the time between the creator's turns is not counted.
 
 The first reference journeys, a 56 s Gravado Vídeo and a 1:43 Narrado Vídeo of 2026-12-15, are in [raw/research/timed-reference-journey/](../raw/research/timed-reference-journey/report.md) with their tables, the stand-ins they needed and what they show (the Gravado Vídeo is 80% model and orchestration; the Narrado Vídeo spent 44:35 of its 108:07 waiting on Wikimedia Commons). To compare a later change, drive the same journey again (the same recording, the same script length) on a quiet computer, and put the new tables beside those; a different number of Críticos rounds alone moves a Narrado journey by about 20 minutes.
+
+## Parallel steps of a journey
+
+Once the Plano is approved, the archive search, the AI images and the audio mix start together, and the packaging and the Shorts' scripts are made while the long Vídeo is built (spec #175). `scripts/journey-parallel-steps.mjs` (code in `scripts/journey/parallel-steps.mjs`, outside the package) measures that order in a journey driven with the `verify-estudio` skill, from the transcripts of the run's evidence folder: the session's and every persona's.
+
+```sh
+node scripts/journey-parallel-steps.mjs .git/verify-estudio/runs/<run> --markdown
+node scripts/journey-parallel-steps.mjs .git/verify-estudio/runs/<run>
+```
+
+- **A step** is the archive search, the AI images, the audio mix, the packaging and the thumbnails, the Shorts' scripts or the first version. It starts at the first Diretor call or persona message that belongs to it and ends at the end of the last one: a background command or a persona ends at its completion notice, a services call at its answer. A step the journey never started is listed in `notRun`. The markers of each step are in `scripts/journey/parallel-steps.mjs`.
+- **The time that passed** is the end of the last step; **the sum** is the durations of the steps added; **the estimated time saved** is the sum minus the time that passed. It is an estimate of the old order, one step after the other, and not a second journey: it takes each step to last as long alone as it did beside the others, and it counts the waits inside a step (a Short's script waits for the files of its scenes) as part of it.
+- `overlaps` is the time each pair of steps ran together, `renders` lists every Remotion render, still and thumbnail and any two that overlapped (two renders never run at once on the same Estúdio), `conversation` lists each message the creator sent after the first, which steps were running and how long the Diretor took to answer, and `payments` lists every call that spends money (an image, a thumbnail, a `gastar-custo` over USD 0, a `gastar-creditos` over 0) and whether the Gate of its currency (`aprovar-custo`, `aprovar-creditos`) came before it.
+- It is not part of the done-gate: `tests/journey-parallel-steps.test.mjs` runs it on small hand-made evidence folders, never on a real journey.
 
 ## Gemini limits
 

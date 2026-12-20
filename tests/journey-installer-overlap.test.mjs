@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 import {
-  at, bashOf, nextUuid, readOf, resultOf, skillOf, toolUseIdOf,
+  at, bashOf, nextUuid, noticeOf, readOf, resultOf, skillOf, wakingNoticeOf,
 } from './support/transcript-events.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -14,19 +14,6 @@ const overlap = path.join(repoRoot, 'scripts', 'journey-installer-overlap.mjs');
 
 const INSTALLER = 'sh "/plugin/scripts/instalar.sh" tudo "/data" "."; echo "installer-exit=$?"';
 const ESTUDIO = '"/node" "/plugin/scripts/estudio.mjs"';
-
-const notificationOf = (call) => `<task-notification>\n<tool-use-id>${toolUseIdOf(call)}</tool-use-id>\n<status>completed</status>\n</task-notification>`;
-const noticeOf = (seconds, call) => ({
-  type: 'attachment', uuid: nextUuid(), timestamp: at(seconds),
-  attachment: { type: 'queued_command', prompt: notificationOf(call) },
-});
-const wakingNoticeOf = (seconds, call) => {
-  const notice = notificationOf(call);
-  return [
-    { type: 'queue-operation', operation: 'enqueue', timestamp: at(seconds), content: notice },
-    { type: 'user', uuid: nextUuid(), timestamp: at(seconds), message: { role: 'user', content: notice } },
-  ];
-};
 
 function journeyOf(build) {
   const root = newTemporaryFolder('estudio-installer-overlap-');
