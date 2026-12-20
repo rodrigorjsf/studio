@@ -79,6 +79,7 @@ function micro(options) {
     linhasGravadas: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length,
     linhas: rows,
   }, null, 2));
+  fs.rmSync(root, { recursive: true, force: true });
 }
 
 const BLOCKING = /moved to the background \((\d+)ms\)/;
