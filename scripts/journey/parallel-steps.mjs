@@ -33,7 +33,7 @@ const stepsFor = (shorts) => [
     step: 'AI images',
     neededByTheFirstVersion: true,
     calls: [callsService('generate_image'), runsCommand('receber-imagens-geradas')],
-    personas: [allOf(isPersona('artista-generativo'), (run) => !THUMBNAILS.test(`${run.description}\n${run.prompt}`))],
+    personas: [allOf(isPersona('artista-generativo'), (run) => !isAbout(THUMBNAILS)(run))],
   },
   {
     step: 'audio mix',

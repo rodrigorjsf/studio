@@ -368,22 +368,20 @@ export function estado(folder) {
   };
 }
 
-// The `estado` subcommand: the state, plus each change of the plugin's version on a Vídeo in
-// progress, reported once (versao-do-plugin.mjs). The Diretor tells her in one line and goes on:
-// a notice is never an error, a Gate or a Vídeo waiting for her, so it changes no next step.
-// Kept apart from estado(), which the other commands call to find a Projeto or a Vídeo and
-// which must not mark a change as told.
-const BUILDING_STATUSES = new Set(['Construção', 'QC interno', 'Ajustes']);
-
 function addShortsStillToMake(videos) {
   videos
-    .filter((video) => video.videoLongo === null && BUILDING_STATUSES.has(video.status))
+    .filter((video) => video.videoLongo === null && BUILDING.has(video.status))
     .forEach((video) => {
       const shorts = videos.filter((other) => other.videoLongo === video.id && other.status !== 'Arquivado');
       video.curtosFaltando = Math.max(0, SHORTS_PER_TOPIC - shorts.length);
     });
 }
 
+// The `estado` subcommand: the state, plus each change of the plugin's version on a Vídeo in
+// progress, reported once (versao-do-plugin.mjs). The Diretor tells her in one line and goes on:
+// a notice is never an error, a Gate or a Vídeo waiting for her, so it changes no next step.
+// Kept apart from estado(), which the other commands call to find a Projeto or a Vídeo and
+// which must not mark a change as told.
 export function estadoDaSessao(folder) {
   const state = estado(folder);
   if (!state.isEstudio) return state;

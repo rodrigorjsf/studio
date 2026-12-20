@@ -42,6 +42,8 @@ Time is from the start of the first step. The first version ends when its first 
 ## What is not proved
 
 - **The AI images.** The Artista generativo draws only the `ia` shots of a Vídeo whose cost Gate she approved, with a Gemini key, and a keyless run has neither. No run started it, so that its start with the other two parts, and the cost Gate before its first image, were not seen live. What stands for them is `tests/edicao-paralelo.test.mjs` and `tests/custo.test.mjs`. UNVERIFIED until a run with a key typed by the maintainer.
+- **One transcript with everything.** `t189-a` shows the archive search overlapping the mix and the packaging, and no Short or thumbnail; `t189-d` shows the Shorts and the thumbnails overlapping the build, and no archive search (the photographs were given). Each overlap is seen live in one run, and no single transcript shows them all.
+- **A Gate before a payment.** No Vídeo of these runs had a cost Gate or paid anything, so `payments` is empty in each and the order of a Gate and a payment was never seen live. What stands for it: `tests/custo.test.mjs` (no image before the cost Gate) and `tests/journey-parallel-steps.test.mjs` (the script flags a spending call that comes before its Gate).
 - **The Shorts' narration and render.** The runs stopped at the internal review of the first version, with the Shorts judged and not narrated.
 - **The full gate.** `node scripts/check.mjs` waits for the suite gate; the scoped tests of this ticket are green.
 
