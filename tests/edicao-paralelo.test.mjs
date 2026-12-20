@@ -15,6 +15,9 @@ const starting = between(narradoBuild, START, '   **The archive search.**');
 const mixItem = between(narradoBuild, '2. **Mix the audio, once.**', '3. **The Motion designer');
 const motionItem = between(narradoBuild, '3. **The Motion designer', '4. **The Críticos');
 const positionOf = (text) => narradoBuild.indexOf(text);
+const BEFORE_THE_PREVIEW = '   **Before the preview, in the turn the three are in: the thumbnails and the Shorts start';
+const PREVIEW = '   **The preview of the first minute comes before the parts';
+const beforeThePreview = between(narradoBuild, BEFORE_THE_PREVIEW, PREVIEW);
 
 const lane = (name) => {
   const start = starting.indexOf(`   - **${name}**`);
@@ -76,6 +79,28 @@ test('the Motion designer starts only when all three are in, and each part that 
   }
   assert.ok(positionOf(START) < positionOf('2. **Mix the audio, once.**') && positionOf('2. **Mix the audio, once.**') < positionOf('3. **The Motion designer'), 'the items are out of order');
   assert.ok(mixItem.includes('started with item 1'), 'the mix is not said to start with the other two');
+});
+
+test('the thumbnails and the Shorts start in the turn the three are in, after the Motion designer is named and before the preview', () => {
+  assert.ok(positionOf('3. **The Motion designer') < positionOf(BEFORE_THE_PREVIEW), 'the turn of the thumbnails and the Shorts comes before the three are in');
+  assert.ok(positionOf(BEFORE_THE_PREVIEW) < positionOf(PREVIEW), 'the thumbnails and the Shorts wait for the preview');
+  for (const token of ['in the turn in which the last of the three answered', 'before the first call of the preview', '`miniatura`', 'never while a render runs', '`novo-curto`', '`registrar-veredito`', 'none of this holds the preview or the Motion designer up']) {
+    assert.ok(beforeThePreview.toLowerCase().includes(token.toLowerCase()), `the turn of the thumbnails and the Shorts never says ${token}`);
+  }
+});
+
+test('the Críticos of a Short are asked while the preview is judged, the two script Críticos in the background and the viewer in the preview\'s message', () => {
+  for (const token of ['`verificador-de-fatos`', '`critico-de-roteiro`', '`run_in_background: true`', '`judge_as_viewer`', 'in the same message as the preview']) {
+    assert.ok(beforeThePreview.includes(token), `the Critics of a Short never say ${token}`);
+  }
+  const askViewer = between(narradoBuild, '   4. **Ask the Crítico do espectador.**', '   5. **Show her the preview and go on.**');
+  assert.ok(askViewer.includes("In one message with the Shorts' `judge_as_viewer` calls"), 'the preview is judged alone');
+});
+
+test('a thumbnail or a Short that waited for a file or for the packaging is made in the turn that records it, between renders, and never left for the Entrega', () => {
+  for (const token of ['in the turn that records what it waited for', 'whose packaging is not registered yet', 'between renders', 'never left for the Entrega']) {
+    assert.ok(beforeThePreview.includes(token), `the thumbnails and the Shorts that wait never say ${token}`);
+  }
 });
 
 test('the call the skill documents for the generated images, with its arguments in the documented order, records them in the Plano', () => {
