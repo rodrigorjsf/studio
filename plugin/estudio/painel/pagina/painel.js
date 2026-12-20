@@ -1,13 +1,15 @@
 const personas = document.getElementById('personas');
 const directors = document.getElementById('diretores');
 const waiting = document.getElementById('esperando');
+const events = document.getElementById('eventos');
+const eventsTitle = document.getElementById('eventos-titulo');
 const notice = document.getElementById('notice');
 const need = document.getElementById('need');
 const PLAIN_TITLE = 'Painel do Estúdio';
 const POLL_MS = 2000;
 const TICK_MS = 1000;
 
-let shown = { now: 0, title: PLAIN_TITLE, needed: false, waiting: [], directors: [], personas: [] };
+let shown = { now: 0, title: PLAIN_TITLE, needed: false, waiting: [], directors: [], personas: [], events: [] };
 let receivedAt = Date.now();
 let offline = false;
 
@@ -61,7 +63,13 @@ function personaItem(persona, now, sessions) {
     elementWith('p', persona.sentence),
     elementWith('p', timeOf(persona, now)),
   );
+  if (persona.result) item.append(elementWith('p', `Resultado: ${persona.result}`, 'resultado'));
   return item;
+}
+
+function eventItem(event, sessions) {
+  const video = event.video ? ` · Vídeo: ${event.video}` : '';
+  return elementWith('li', `${clock(event.t)} · ${event.name}${sessionLabelOf(event.sessionNumber, sessions)}${video} · ${event.text}`, `evento ${event.kind}`);
 }
 
 function render() {
@@ -75,6 +83,8 @@ function render() {
   directors.replaceChildren(...shown.directors.map((director) => directorItem(director, sessions)));
   waiting.replaceChildren(...shown.waiting.map(waitingItem));
   personas.replaceChildren(...shown.personas.map((persona) => personaItem(persona, now, sessions)));
+  eventsTitle.hidden = shown.events.length === 0;
+  events.replaceChildren(...shown.events.map((event) => eventItem(event, sessions)));
 }
 
 function show(state) {

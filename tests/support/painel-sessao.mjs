@@ -33,6 +33,9 @@ export function sessionOf(number = 1) {
     toolEnded: (call, tool, input, agent, persona) => hookOf('PostToolUse', {
       ...who(agent, persona), tool_name: tool, tool_use_id: callOf(call), tool_input: input, tool_response: { stdout: '' },
     }),
+    toolAnswered: (call, tool, input, response, agent, persona) => hookOf('PostToolUse', {
+      ...who(agent, persona), tool_name: tool, tool_use_id: callOf(call), tool_input: input, tool_response: response,
+    }),
     permissionRequested: (tool, input = {}, agent, persona) => hookOf('PermissionRequest', { ...who(agent, persona), tool_name: tool, tool_input: input }),
     noticed: (kind) => hookOf('Notification', { notification_type: kind, message: 'Claude precisa da sua permissão' }),
   };

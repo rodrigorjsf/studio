@@ -1,9 +1,10 @@
 import {
-  NEEDED_TITLE, PAINEL_TITLE, directorSentenceOf, nameOf, sentenceOf,
+  CUT_OFF_TEXT, NEEDED_TITLE, OUTSIDE_WORK, PAINEL_TITLE, STARTED_TEXT, directorSentenceOf, finishedResultOf, nameOf, sentenceOf,
 } from './painel-personas.mjs';
 
 const SWAP_TOLERANCE_MS = 1000;
 export const SILENCE_LIMIT_MS = 5 * 60 * 1000;
+export const RECENT_EVENTS = 20;
 
 const MAIN_THREAD_ACTIVITY = new Set(['tool-start', 'tool-end', 'launch', 'launched']);
 const ANSWERS_A_REQUEST = new Set(['tool-end', 'launched', 'turn-end', 'interrupt', 'prompt', 'persona-stop']);
@@ -13,7 +14,7 @@ const agentKey = (session, agent) => `${session}\u0000${agent ?? ''}`;
 
 function sessionOf(sessions, record) {
   const session = sessions.get(record.session) ?? {
-    id: record.session, startedAt: record.t, lastStartAt: 0, endedAt: 0, promptAt: 0, activityAt: 0, closedAt: 0,
+    id: record.session, startedAt: record.t, lastStartAt: 0, endedAt: 0, promptAt: 0, activityAt: 0, closedAt: 0, interruptedAt: 0,
   };
   session.startedAt = Math.min(session.startedAt, record.t);
   sessions.set(record.session, session);
@@ -27,6 +28,7 @@ function noteMainThread(session, record) {
   if (record.type === 'prompt') session.promptAt = Math.max(session.promptAt, record.t);
   if (MAIN_THREAD_ACTIVITY.has(record.type)) session.activityAt = Math.max(session.activityAt, record.t);
   if (record.type === 'turn-end' || record.type === 'interrupt') session.closedAt = Math.max(session.closedAt, record.t);
+  if (record.type === 'interrupt') session.interruptedAt = Math.max(session.interruptedAt, record.t);
 }
 
 function newAgent(record) {
@@ -44,13 +46,38 @@ function newAgent(record) {
     unnamedCalls: 0,
     video: null,
     videoAt: Infinity,
+    verdict: undefined,
+    codes: [],
+    resultAt: -1,
+    outside: null,
   };
+}
+
+function newOutsideAgent(record) {
+  return {
+    ...newAgent({ session: record.session, persona: OUTSIDE_WORK[record.kind].persona, t: record.t }),
+    id: record.run,
+    work: OUTSIDE_WORK[record.kind].work,
+    outside: record.kind,
+  };
+}
+
+function noteOutside(agent, record) {
+  agent.since = Math.min(agent.since, record.t);
+  if (record.type === 'outside-end') {
+    agent.stoppedAt = Math.max(agent.stoppedAt, record.t);
+    return;
+  }
+  agent.lastActivity = Math.max(agent.lastActivity, record.t);
+  if (record.video && record.t < agent.videoAt) Object.assign(agent, { video: { project: record.project, video: record.video }, videoAt: record.t });
 }
 
 function noteAgent(agent, record) {
   agent.since = Math.min(agent.since, record.t);
-  if (record.type === 'persona-stop') agent.stoppedAt = Math.max(agent.stoppedAt, record.t);
-  else agent.lastActivity = Math.max(agent.lastActivity, record.t);
+  if (record.type === 'persona-stop') {
+    agent.stoppedAt = Math.max(agent.stoppedAt, record.t);
+    if (record.t >= agent.resultAt) Object.assign(agent, { verdict: record.verdict, codes: record.codes, resultAt: record.t });
+  } else agent.lastActivity = Math.max(agent.lastActivity, record.t);
   if (record.type === 'tool-start' && record.t >= agent.workAt) Object.assign(agent, { work: record.work, workAt: record.t });
   if (record.type === 'tool-start' || record.type === 'tool-end') {
     const starting = record.type === 'tool-start';
@@ -76,6 +103,13 @@ function collect(records) {
     if (ANSWERS_A_REQUEST.has(record.type)) reply.answers.push(record.t);
     if (CONTINUES_AFTER_A_REQUEST.has(record.type)) reply.continues.push(record.t);
     replies.set(agentKey(record.session, record.agent), reply);
+    if ((record.type === 'outside-start' || record.type === 'outside-end') && Object.hasOwn(OUTSIDE_WORK, record.kind) && typeof record.run === 'string') {
+      const key = agentKey(record.session, record.run);
+      const outside = agents.get(key) ?? newOutsideAgent(record);
+      noteOutside(outside, record);
+      agents.set(key, outside);
+      continue;
+    }
     if (!record.agent) continue;
     const key = agentKey(record.session, record.agent);
     const agent = agents.get(key) ?? newAgent(record);
@@ -94,7 +128,7 @@ function videosOf(agents, launches, launched) {
   }
   const pending = launches.filter((launch) => !answeredCalls.has(launch.call)).sort((first, second) => first.t - second.t);
   for (const [key, agent] of [...agents].sort(([, first], [, second]) => first.since - second.since)) {
-    if (videos.has(key)) continue;
+    if (videos.has(key) || agent.outside) continue;
     const at = pending.findIndex((launch) => launch.session === agent.session && launch.callee === agent.persona);
     if (at === -1) continue;
     const [launch] = pending.splice(at, 1);
@@ -110,10 +144,13 @@ const isFinished = (agent) => agent.stoppedAt > 0 && agent.stoppedAt + SWAP_TOLE
 
 const runningTools = (agent) => [...agent.startedCalls].filter((call) => !agent.endedCalls.has(call)).length + Math.max(0, agent.unnamedCalls);
 
+const isInterruptedOutside = (agent, session) => agent.outside !== null && OUTSIDE_WORK[agent.outside].endsWithInterrupt && session.interruptedAt > agent.lastActivity + SWAP_TOLERANCE_MS;
+
 function endOf(agent, session, now) {
   if (isFinished(agent)) return { status: 'finished', until: agent.stoppedAt };
   if (session.endedAt > 0 && session.endedAt + SWAP_TOLERANCE_MS >= agent.lastActivity) return { status: 'cut-off', until: session.endedAt };
-  if (now - agent.lastActivity > SILENCE_LIMIT_MS && runningTools(agent) === 0) return { status: 'silent', until: null };
+  if (isInterruptedOutside(agent, session)) return { status: 'cut-off', until: session.interruptedAt };
+  if (agent.outside === null && now - agent.lastActivity > SILENCE_LIMIT_MS && runningTools(agent) === 0) return { status: 'silent', until: null };
   return { status: 'working', until: null };
 }
 
@@ -122,6 +159,7 @@ const RANK = { working: 0, silent: 1, finished: 2, 'cut-off': 2 };
 function personasOf(agents, sessions, videos, numbers, now) {
   const personas = [...agents].map(([key, agent]) => {
     const { status, until } = endOf(agent, sessions.get(agent.session), now);
+    const result = status === 'finished' ? finishedResultOf(agent.persona, agent.verdict, agent.codes) : null;
     return {
       id: agent.id,
       session: agent.session,
@@ -132,13 +170,31 @@ function personasOf(agents, sessions, videos, numbers, now) {
       video: videos.get(key)?.video ?? null,
       status,
       work: agent.work,
-      sentence: sentenceOf(agent.persona, agent.work),
+      sentence: agent.outside ? OUTSIDE_WORK[agent.outside].sentence : sentenceOf(agent.persona, agent.work),
+      outside: agent.outside,
+      verdict: result?.verdict ?? null,
+      result: result?.text ?? null,
       since: agent.since,
       lastNews: agent.lastActivity || agent.stoppedAt,
       until,
     };
   });
   return personas.sort((first, second) => RANK[first.status] - RANK[second.status] || (RANK[first.status] === 2 ? second.until - first.until : first.since - second.since));
+}
+
+const ENDED_AFTER_STARTED = { started: 0, finished: 1, 'cut-off': 1 };
+
+function eventsOf(personas) {
+  const happened = personas.flatMap((persona) => [
+    { t: persona.since, kind: 'started', text: STARTED_TEXT, persona },
+    ...(persona.until === null ? [] : [{ t: persona.until, kind: persona.status, text: persona.status === 'finished' ? persona.result : CUT_OFF_TEXT, persona }]),
+  ]);
+  return happened
+    .sort((first, second) => first.t - second.t || ENDED_AFTER_STARTED[first.kind] - ENDED_AFTER_STARTED[second.kind] || first.persona.id.localeCompare(second.persona.id))
+    .slice(-RECENT_EVENTS)
+    .map(({ t, kind, text, persona }) => ({
+      t, kind, persona: persona.persona, name: persona.name, project: persona.project, video: persona.video, sessionNumber: persona.sessionNumber, text,
+    }));
 }
 
 function pendingRequestsOf({ permissions, sessions, replies }) {
@@ -185,6 +241,6 @@ export function stateOf(records, now, waitingFromEstado = []) {
   if (waiting.length > 0) reasons.push('video');
   const neededReason = NEED_ORDER.find((reason) => reasons.includes(reason)) ?? null;
   return {
-    now, title: neededReason ? NEEDED_TITLE : PAINEL_TITLE, needed: neededReason !== null, neededReason, waiting, directors, personas,
+    now, title: neededReason ? NEEDED_TITLE : PAINEL_TITLE, needed: neededReason !== null, neededReason, waiting, directors, personas, events: eventsOf(personas),
   };
 }

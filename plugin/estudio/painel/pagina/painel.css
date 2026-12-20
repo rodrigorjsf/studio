@@ -58,7 +58,8 @@ h1 {
 
 #diretores,
 #esperando,
-#personas {
+#personas,
+#eventos {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -106,4 +107,27 @@ h1 {
 .persona p,
 .diretor p {
   margin: 0.2rem 0 0;
+}
+
+.persona .resultado {
+  font-weight: 600;
+}
+
+#eventos-titulo {
+  font-size: 1rem;
+  margin: 1rem 0 0.4rem;
+}
+
+#eventos {
+  list-style: none;
+  gap: 0.25rem;
+}
+
+.evento {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.evento.finished {
+  color: var(--text);
 }

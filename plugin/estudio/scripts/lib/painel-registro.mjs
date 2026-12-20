@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MARKER, PROJETOS, VIDEOS } from './layout.mjs';
+import { HELPER } from './painel-personas.mjs';
+import { resultOf } from './painel-resultado.mjs';
 import { nowOf } from './valores.mjs';
 
 export const PAINEL_FOLDER = 'painel';
@@ -16,7 +18,7 @@ export const HOOK_EVENTS = new Set([
   'SessionStart', 'SessionEnd', 'UserPromptSubmit', 'SubagentStart', 'SubagentStop', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Notification', 'Stop', 'Interrupt',
 ]);
 export const RECORD_TYPES = new Set([
-  'session-start', 'session-end', 'prompt', 'persona-start', 'persona-stop', 'tool-start', 'tool-end', 'launch', 'launched', 'permission', 'notice', 'turn-end', 'interrupt',
+  'session-start', 'session-end', 'prompt', 'persona-start', 'persona-stop', 'tool-start', 'tool-end', 'launch', 'launched', 'permission', 'notice', 'turn-end', 'interrupt', 'outside-start', 'outside-end',
 ]);
 
 const IDENTIFIER = /^[A-Za-z0-9_-]{1,100}$/;
@@ -26,7 +28,15 @@ const AFTER_VIDEO_NAME = /^(?:$|[\s/\\"'`)\]},;:!?]|\.(?:\s|$))/u;
 const PATH_SEPARATOR = /^[\\/]/;
 const QUESTION_TOOL = 'AskUserQuestion';
 const AGENT_TOOL = 'Agent';
-export const HELPER = 'helper';
+
+const ARCHIVE_SEARCH_START = /__start_archive_search$/;
+const ARCHIVE_SEARCH_POLL = /__poll_archive_search$/;
+const ARCHIVE_SEARCH_CONCLUDE = /__conclude_archive_search$/;
+const SECOND_OPINION_CALL = /__review_video$/;
+const ARCHIVE_SEARCH = 'archive-search';
+const SECOND_OPINION = 'second-opinion';
+const RUN_ON_AGY = 'agy';
+const FINISHED_POLLS = new Set(['finished', 'failed', 'unknown-run']);
 
 const WORK_OF_TOOL = [
   [/^(?:Read|Glob|Grep|LS|NotebookRead)$/, 'reading'],
@@ -113,6 +123,44 @@ const agentOf = (event) => (identifierOr(event.agent_id) ? { agent: event.agent_
 
 const runningBackgroundWork = (event) => (Array.isArray(event.background_tasks) ? event.background_tasks.filter((task) => task?.status === 'running').length : 0);
 
+function answerOf(response) {
+  if (typeof response === 'string') return parsedObject(response);
+  if (response === null || typeof response !== 'object') return null;
+  if (!Array.isArray(response) && response.structuredContent !== null && typeof response.structuredContent === 'object') return response.structuredContent;
+  const blocks = Array.isArray(response) ? response : response.content;
+  if (Array.isArray(blocks)) return blocks.map((block) => parsedObject(block?.text)).find(Boolean) ?? null;
+  return Array.isArray(response) ? null : response;
+}
+
+function outsideRecords(event, { t, session }, root) {
+  const toolName = typeof event.tool_name === 'string' ? event.tool_name : '';
+  const starting = event.hook_event_name === 'PreToolUse';
+  const run = (kind, extra) => [{ t, session, kind, ...extra }];
+  if (ARCHIVE_SEARCH_START.test(toolName) && !starting) {
+    const answer = answerOf(event.tool_response);
+    const runId = identifierOr(answer?.runId);
+    return answer?.instrumento === RUN_ON_AGY && runId
+      ? run(ARCHIVE_SEARCH, { type: 'outside-start', run: runId, ...videoOfToolInput(event.tool_input, root) })
+      : [];
+  }
+  if (ARCHIVE_SEARCH_POLL.test(toolName) && !starting) {
+    const runId = identifierOr(event.tool_input?.runId);
+    return runId && FINISHED_POLLS.has(answerOf(event.tool_response)?.status) ? run(ARCHIVE_SEARCH, { type: 'outside-end', run: runId }) : [];
+  }
+  if (ARCHIVE_SEARCH_CONCLUDE.test(toolName) && !starting) {
+    const runId = identifierOr(event.tool_input?.runId);
+    return runId ? run(ARCHIVE_SEARCH, { type: 'outside-end', run: runId }) : [];
+  }
+  if (SECOND_OPINION_CALL.test(toolName) && event.tool_input?.estimateOnly !== true) {
+    const call = identifierOr(event.tool_use_id);
+    if (!call) return [];
+    return starting
+      ? run(SECOND_OPINION, { type: 'outside-start', run: call, ...videoOfToolInput(event.tool_input, root) })
+      : run(SECOND_OPINION, { type: 'outside-end', run: call });
+  }
+  return [];
+}
+
 function toolRecords(event, base, root) {
   const toolName = typeof event.tool_name === 'string' ? event.tool_name : '';
   const starting = event.hook_event_name === 'PreToolUse';
@@ -124,7 +172,8 @@ function toolRecords(event, base, root) {
     return target ? [{ ...base, type: 'launched', callee, target, ...call, ...videoOf(event.tool_input?.prompt, root) }] : [];
   }
   const video = base.agent ? videoOfToolInput(event.tool_input, root) : {};
-  return [{ ...base, type: starting ? 'tool-start' : 'tool-end', work: workOfTool(toolName, event.tool_input), ...call, ...video }];
+  const tool = { ...base, type: starting ? 'tool-start' : 'tool-end', work: workOfTool(toolName, event.tool_input), ...call, ...video };
+  return [tool, ...outsideRecords(event, base, root)];
 }
 
 export function recordsOf(event, { now, root }) {
@@ -135,7 +184,7 @@ export function recordsOf(event, { now, root }) {
     case 'SessionEnd': return [{ ...base, type: 'session-end' }];
     case 'UserPromptSubmit': return [{ ...base, type: 'prompt' }];
     case 'SubagentStart': return [{ ...base, type: 'persona-start' }];
-    case 'SubagentStop': return [{ ...base, type: 'persona-stop' }];
+    case 'SubagentStop': return [{ ...base, type: 'persona-stop', ...resultOf(base.persona, event.last_assistant_message) }];
     case 'PreToolUse':
     case 'PostToolUse': return toolRecords(event, base, root);
     case 'PermissionRequest': return [{ ...base, type: 'permission', question: event.tool_name === QUESTION_TOOL }];
