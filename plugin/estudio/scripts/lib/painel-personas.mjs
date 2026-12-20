@@ -32,6 +32,8 @@ export const PERSONAS = {
   [HELPER]: { name: 'Ajudante', sentences: {} },
 };
 
-export const nameOf = (persona) => (PERSONAS[persona] ?? PERSONAS[HELPER]).name;
+const entryOf = (persona) => PERSONAS[persona] ?? PERSONAS[HELPER];
 
-export const sentenceOf = (persona, work) => (PERSONAS[persona] ?? PERSONAS[HELPER]).sentences[work] ?? GENERAL_SENTENCES[work] ?? GENERAL_SENTENCES.working;
+export const nameOf = (persona) => entryOf(persona).name;
+
+export const sentenceOf = (persona, work) => entryOf(persona).sentences[work] ?? GENERAL_SENTENCES[work] ?? GENERAL_SENTENCES.working;

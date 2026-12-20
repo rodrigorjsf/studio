@@ -1,5 +1,5 @@
 const personas = document.getElementById('personas');
-const notice = document.getElementById('aviso');
+const notice = document.getElementById('notice');
 const POLL_MS = 2000;
 const TICK_MS = 1000;
 
@@ -19,14 +19,14 @@ function lasted(milliseconds) {
 
 const clock = (moment) => new Date(moment).toLocaleTimeString('pt-BR');
 
-const videoOf = (persona) => (persona.video ? `Vídeo: ${persona.video}` : 'Vídeo não identificado');
+const videoLabelOf = (persona) => (persona.video ? `Vídeo: ${persona.video}` : 'Vídeo não identificado');
 
 function timeOf(persona, now) {
   if (persona.status === 'finished') return `Terminou às ${clock(persona.until)}, depois de ${lasted(persona.until - persona.since)}`;
   return `Trabalhando há ${lasted(now - persona.since)}`;
 }
 
-function line(tag, text, className) {
+function elementWith(tag, text, className) {
   const element = document.createElement(tag);
   element.textContent = text;
   if (className) element.className = className;
@@ -39,8 +39,8 @@ function render() {
   else notice.textContent = shown.personas.length === 0 ? 'Nenhuma persona trabalhou ainda.' : '';
   personas.replaceChildren(...shown.personas.map((persona) => {
     const item = document.createElement('li');
-    item.className = persona.status === 'finished' ? 'persona terminou' : 'persona';
-    item.append(line('h2', persona.name), line('p', videoOf(persona)), line('p', persona.sentence), line('p', timeOf(persona, now)));
+    item.className = persona.status === 'finished' ? 'persona finished' : 'persona';
+    item.append(elementWith('h2', persona.name), elementWith('p', videoLabelOf(persona)), elementWith('p', persona.sentence), elementWith('p', timeOf(persona, now)));
     return item;
   }));
 }

@@ -70,7 +70,9 @@ export function videoOf(text, root) {
 
 const personaOf = (agentType) => SCOPED_PERSONA.exec(agentType ?? '')?.[1] ?? HELPER;
 
-const agentOf = (event) => (typeof event.agent_id === 'string' && IDENTIFIER.test(event.agent_id) ? { agent: event.agent_id, persona: personaOf(event.agent_type) } : {});
+const identifierOr = (value) => (typeof value === 'string' && IDENTIFIER.test(value) ? value : null);
+
+const agentOf = (event) => (identifierOr(event.agent_id) ? { agent: event.agent_id, persona: personaOf(event.agent_type) } : {});
 
 const runningBackgroundWork = (event) => (Array.isArray(event.background_tasks) ? event.background_tasks.filter((task) => task?.status === 'running').length : 0);
 
@@ -79,16 +81,16 @@ function toolRecords(event, base, root) {
   const starting = event.hook_event_name === 'PreToolUse';
   if (toolName === AGENT_TOOL) {
     const callee = personaOf(event.tool_input?.subagent_type);
-    const launched = typeof event.tool_response?.agentId === 'string' && IDENTIFIER.test(event.tool_response.agentId) ? { target: event.tool_response.agentId } : null;
-    const call = typeof event.tool_use_id === 'string' && IDENTIFIER.test(event.tool_use_id) ? { call: event.tool_use_id } : {};
+    const target = identifierOr(event.tool_response?.agentId);
+    const call = identifierOr(event.tool_use_id) ? { call: event.tool_use_id } : {};
     if (starting) return [{ ...base, type: 'launch', callee, ...call, ...videoOf(event.tool_input?.prompt, root) }];
-    return launched ? [{ ...base, type: 'launched', callee, ...launched, ...call, ...videoOf(event.tool_input?.prompt, root) }] : [];
+    return target ? [{ ...base, type: 'launched', callee, target, ...call, ...videoOf(event.tool_input?.prompt, root) }] : [];
   }
   return [{ ...base, type: starting ? 'tool-start' : 'tool-end', work: workOfTool(toolName) }];
 }
 
 export function recordsOf(event, { now, root }) {
-  if (event === null || typeof event !== 'object' || Array.isArray(event) || !IDENTIFIER.test(event.session_id ?? '')) return [];
+  if (event === null || typeof event !== 'object' || Array.isArray(event) || !identifierOr(event.session_id)) return [];
   const base = { t: now, session: event.session_id, ...agentOf(event) };
   switch (event.hook_event_name) {
     case 'SessionStart': return [{ ...base, type: 'session-start' }];

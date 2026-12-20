@@ -1,21 +1,21 @@
 :root {
   color-scheme: light dark;
-  --fundo: #f6f7f9;
-  --cartao: #ffffff;
-  --texto: #14181f;
-  --apagado: #5a6472;
-  --borda: #d5d9e0;
-  --destaque: #1f6feb;
+  --background: #f6f7f9;
+  --card: #ffffff;
+  --text: #14181f;
+  --muted: #5a6472;
+  --border: #d5d9e0;
+  --accent: #1f6feb;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --fundo: #12151a;
-    --cartao: #1b2027;
-    --texto: #eef1f5;
-    --apagado: #a4adba;
-    --borda: #343b46;
-    --destaque: #6aa5ff;
+    --background: #12151a;
+    --card: #1b2027;
+    --text: #eef1f5;
+    --muted: #a4adba;
+    --border: #343b46;
+    --accent: #6aa5ff;
   }
 }
 
@@ -25,8 +25,8 @@
 
 body {
   margin: 0;
-  background: var(--fundo);
-  color: var(--texto);
+  background: var(--background);
+  color: var(--text);
   font: 16px/1.4 system-ui, sans-serif;
 }
 
@@ -41,9 +41,9 @@ h1 {
   margin: 0 0 0.75rem;
 }
 
-#aviso {
+#notice {
   margin: 0 0 0.75rem;
-  color: var(--apagado);
+  color: var(--muted);
 }
 
 #personas {
@@ -55,17 +55,17 @@ h1 {
 }
 
 .persona {
-  background: var(--cartao);
-  border: 1px solid var(--borda);
-  border-left: 0.35rem solid var(--destaque);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 0.35rem solid var(--accent);
   border-radius: 0.4rem;
   padding: 0.6rem 0.8rem;
   overflow-wrap: anywhere;
 }
 
-.persona.terminou {
-  border-left-color: var(--borda);
-  color: var(--apagado);
+.persona.finished {
+  border-left-color: var(--border);
+  color: var(--muted);
 }
 
 .persona h2 {

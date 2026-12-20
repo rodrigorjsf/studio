@@ -83,11 +83,11 @@ const currentState = () => {
   return stateOf(records, Date.now());
 };
 
-const withoutClock = (state) => JSON.stringify({ ...state, now: 0 });
+const changeKeyOf = (state) => JSON.stringify({ ...state, now: 0 });
 
 function pushChanges() {
   const state = currentState();
-  const key = withoutClock(state);
+  const key = changeKeyOf(state);
   if (key === lastPushed) return;
   lastPushed = key;
   for (const response of watchers) response.write(`event: estado\ndata: ${JSON.stringify(state)}\n\n`);
@@ -112,7 +112,7 @@ function answerWith(response, status, headers, body) {
 function watch(request, response) {
   response.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'text/event-stream; charset=utf-8', Connection: 'keep-alive' });
   const state = currentState();
-  lastPushed = withoutClock(state);
+  lastPushed = changeKeyOf(state);
   response.write(`event: estado\ndata: ${JSON.stringify(state)}\n\n`);
   watchers.add(response);
   request.on('close', () => watchers.delete(response));
