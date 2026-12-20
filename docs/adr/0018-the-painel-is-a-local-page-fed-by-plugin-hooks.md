@@ -33,6 +33,6 @@ What the spike changed in the design:
 - **"Leaves at once" is decided in the shell, before `exec`**: Node itself costs about 22 ms of CPU a call, the shell test 1 ms, and a tool call is two hook calls. On Windows each hook run makes the call wait about 25 ms.
 - **Her words never reach a log.** The `PostToolUse` of `AskUserQuestion` carries her answer in `tool_input` and `tool_response`, and every `prompt`, `last_assistant_message` and `tool_input` can carry what she or the Diretor wrote; the reporter keeps the persona, the kind of work, the Vídeo's name, the time and a result's code, as decided.
 
-Not seen: a Mac, the desktop app's own window, several sessions side by side on one Painel. If a hook turns out not to fire on a surface, the fallback there stays reading the session's transcripts, which needs a decision of its own before it is built.
+Not seen: a Mac, the desktop app's own window (issue #265), several sessions side by side on one Painel. If a hook turns out not to fire on a surface, the fallback there stays reading the session's transcripts, which needs a decision of its own before it is built.
 
 Decided in the [2026-12-14 grilling](../../raw/grilling/2026-12-14-channel-strategy-and-painel.md); not built yet.

@@ -103,6 +103,8 @@ A tool call waits about 2 ms in WSL and about 50 ms on Windows for its two hooks
 
 ## Not checked, and why
 
+The Mac, the app's window and a terminal session are issue #265.
+
 - **macOS**: no Mac. The command's `sh` half is the POSIX one that runs on Linux here; whether a Mac session behaves as these two do is the first thing the Painel's first Mac user shows. The project's wide Mac gap (the end-to-end run of ticket #19) is the same one.
 - **The desktop app's window** on WSL and on Windows, and a terminal session of the CLI: not driven.
 - **Several sessions side by side on one Painel**: every event carries `session_id`, and no two recordings ran at once.
