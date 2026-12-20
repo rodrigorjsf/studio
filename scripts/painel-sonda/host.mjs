@@ -9,6 +9,19 @@ export const userMessage = (text) => ({
   parent_tool_use_id: null,
 });
 
+const killAfter = (child, timeoutMs) => setTimeout(() => {
+  child.kill('SIGTERM');
+  setTimeout(() => child.kill('SIGKILL'), GRACE_MS).unref();
+}, timeoutMs);
+
+const parsedLine = (line) => {
+  try {
+    return JSON.parse(line);
+  } catch {
+    return { type: 'unparsed', line };
+  }
+};
+
 const controlRequest = (id, request) => ({ type: 'control_request', request_id: id, request });
 
 const controlResponse = (id, response) => ({
@@ -62,18 +75,13 @@ export function runSession({
   };
 
   readline.createInterface({ input: child.stdout }).on('line', (line) => {
-    try {
-      handle(JSON.parse(line));
-    } catch {
-      messages.push({ type: 'unparsed', line });
-    }
+    const message = parsedLine(line);
+    if (message.type === 'unparsed') messages.push(message);
+    else handle(message);
   });
 
   const exited = new Promise((resolve) => child.on('close', (code, signal) => resolve({ code, signal })));
-  const timer = setTimeout(() => {
-    child.kill('SIGTERM');
-    setTimeout(() => child.kill('SIGKILL'), GRACE_MS).unref();
-  }, timeoutMs);
+  const timer = killAfter(child, timeoutMs);
 
   send(controlRequest(nextId('initialize'), { subtype: 'initialize', hooks: null }));
   sendNextPrompt();
@@ -92,19 +100,10 @@ export function runPrint({
   const stderr = [];
   child.stdout.on('data', (chunk) => stdout.push(chunk.toString('utf8')));
   child.stderr.on('data', (chunk) => stderr.push(chunk.toString('utf8')));
-  const timer = setTimeout(() => {
-    child.kill('SIGTERM');
-    setTimeout(() => child.kill('SIGKILL'), GRACE_MS).unref();
-  }, timeoutMs);
+  const timer = killAfter(child, timeoutMs);
   return new Promise((resolve) => child.on('close', (code, signal) => {
     clearTimeout(timer);
-    const messages = stdout.join('').split('\n').filter(Boolean).flatMap((line) => {
-      try {
-        return [JSON.parse(line)];
-      } catch {
-        return [{ type: 'unparsed', line }];
-      }
-    });
+    const messages = stdout.join('').split('\n').filter(Boolean).map(parsedLine);
     resolve({ code, signal, messages, stderr: stderr.join('') });
   }));
 }

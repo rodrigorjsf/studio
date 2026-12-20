@@ -24,7 +24,7 @@ export const HOOK_EVENTS = [
   'Interrupt',
 ];
 
-export const RECORDER = 'gravar.mjs';
+export const RECORDER = 'registrar-evento.mjs';
 
 export const hookCommand = (script) => [
   'set -- `# <#`',

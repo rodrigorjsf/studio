@@ -3,7 +3,8 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { RECORDER_SOURCE, hookCommand } from './plugin.mjs';
+import { parseOptions } from './argumentos.mjs';
+import { RECORDER, RECORDER_SOURCE, hookCommand } from './plugin.mjs';
 
 const USAGE = [
   'usage: node scripts/painel-sonda/custo.mjs micro --node <portable node folder> [--runs 30]',
@@ -26,9 +27,11 @@ const childTicks = () => {
 };
 
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
-const round = (value) => Math.round(value * 10) / 10;
+const toTenths = (value) => Math.round(value * 10) / 10;
 
-function measure(label, command, input, env, runs) {
+function measure({
+  label, command, input, env,
+}, runs) {
   const walls = [];
   const before = childTicks();
   for (let i = 0; i < runs; i += 1) {
@@ -38,7 +41,7 @@ function measure(label, command, input, env, runs) {
   }
   const cpuMs = ((childTicks() - before) * 1000) / TICKS_PER_SECOND / runs;
   return {
-    variante: label, wallMedianaMs: round(median(walls)), wallMinMs: round(Math.min(...walls)), wallMaxMs: round(Math.max(...walls)), cpuPorChamadaMs: round(cpuMs),
+    variante: label, wallMedianaMs: toTenths(median(walls)), wallMinMs: toTenths(Math.min(...walls)), wallMaxMs: toTenths(Math.max(...walls)), cpuPorChamadaMs: toTenths(cpuMs),
   };
 }
 
@@ -52,28 +55,25 @@ function micro(options) {
   fs.symlinkSync(options.node, path.join(withNode, 'runtime', 'node'), 'dir');
   fs.mkdirSync(withoutNode, { recursive: true });
   fs.mkdirSync(path.join(plugin, 'hooks'), { recursive: true });
-  fs.writeFileSync(path.join(plugin, 'hooks', 'gravar.mjs'), RECORDER_SOURCE);
+  fs.writeFileSync(path.join(plugin, 'hooks', RECORDER), RECORDER_SOURCE);
   const log = path.join(root, 'eventos.jsonl');
   const env = (data) => ({
     ...process.env, CLAUDE_PLUGIN_ROOT: plugin, CLAUDE_PLUGIN_DATA: data, SONDA_LOG: log,
   });
-  const command = hookCommand('gravar.mjs');
+  const command = hookCommand(RECORDER);
   const nodeBin = path.join(withNode, 'runtime', 'node', 'bin', 'node');
+  const hookEvent = (bytes) => ({ command, input: payloadOf(bytes) });
   const rows = [
-    measure('shell sozinho (exit 0)', 'exit 0', '', env(withoutNode), runs),
-    measure('o comando do hook, sem o Node do Estúdio', command, payloadOf(KILOBYTE), env(withoutNode), runs),
-    measure('Node do Estúdio, script vazio', `"${nodeBin}" -e ""`, '', env(withNode), runs),
-    ...[KILOBYTE, 100 * KILOBYTE, 2048 * KILOBYTE].map((bytes) => measure(
-      `o comando do hook, com o Node, evento de ${bytes / KILOBYTE} KB`,
-      command,
-      payloadOf(bytes),
-      env(withNode),
-      runs,
-    )),
-  ];
+    { label: 'shell sozinho (exit 0)', command: 'exit 0', input: '', env: env(withoutNode) },
+    { label: 'o comando do hook, sem o Node do Estúdio', ...hookEvent(KILOBYTE), env: env(withoutNode) },
+    { label: 'Node do Estúdio, script vazio', command: `"${nodeBin}" -e ""`, input: '', env: env(withNode) },
+    ...[KILOBYTE, 100 * KILOBYTE, 2048 * KILOBYTE].map((bytes) => ({
+      label: `o comando do hook, com o Node, evento de ${bytes / KILOBYTE} KB`, ...hookEvent(bytes), env: env(withNode),
+    })),
+  ].map((variant) => measure(variant, runs));
   console.log(JSON.stringify({
     maquina: {
-      cpu: os.cpus()[0].model, logicos: os.cpus().length, ramGb: Math.round(os.totalmem() / 2 ** 30 * 10) / 10, so: `${os.type()} ${os.release()}`, node: spawnSync(nodeBin, ['--version'], { encoding: 'utf8' }).stdout.trim(),
+      cpu: os.cpus()[0].model, logicos: os.cpus().length, ramGb: toTenths(os.totalmem() / 2 ** 30), so: `${os.type()} ${os.release()}`, node: spawnSync(nodeBin, ['--version'], { encoding: 'utf8' }).stdout.trim(),
     },
     chamadas: runs,
     linhasGravadas: fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).length,
@@ -98,7 +98,7 @@ function lifetimesOf(lines) {
   return lifetimes;
 }
 
-function session(files) {
+function printHookCostsOf(files) {
   for (const file of files) {
     const lines = fs.readFileSync(file, 'utf8').split('\n');
     const blocking = lines.flatMap((line) => {
@@ -120,11 +120,9 @@ function session(files) {
 
 const [mode, ...rest] = process.argv.slice(2);
 if (mode === 'micro') {
-  const options = {};
-  for (let i = 0; i < rest.length; i += 2) options[rest[i].replace(/^--/, '')] = rest[i + 1];
-  micro(options);
+  micro(parseOptions(rest));
 } else if (mode === 'sessao' && rest.length > 0) {
-  session(rest);
+  printHookCostsOf(rest);
 } else {
   console.error(USAGE);
   process.exitCode = 2;
