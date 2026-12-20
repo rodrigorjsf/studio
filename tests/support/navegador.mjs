@@ -12,17 +12,20 @@ const START_TIMEOUT_MS = 10000;
 
 export const wait = (milliseconds) => new Promise((resolve) => { setTimeout(resolve, milliseconds); });
 
-function browserFile() {
+function browserFile(folder = shellsFolder) {
   try {
-    const [version] = fs.readdirSync(shellsFolder);
-    const file = path.join(shellsFolder, version, 'linux64', 'chrome-headless-shell-linux64', 'chrome-headless-shell');
-    return process.platform === 'linux' && fs.existsSync(file) ? file : null;
+    const [version] = fs.readdirSync(folder);
+    const file = path.join(folder, version, 'linux64', 'chrome-headless-shell-linux64', 'chrome-headless-shell');
+    return fs.existsSync(file) ? file : null;
   } catch {
     return null;
   }
 }
 
-export const browserMissing = () => (browserFile() === null ? 'the headless browser of the Remotion template is not installed' : false);
+export function browserMissing(folder = shellsFolder, platform = process.platform) {
+  if (platform !== 'linux') return `the test helper drives the headless browser of the Remotion template on Linux only, not on ${platform}`;
+  return browserFile(folder) === null ? 'the headless browser of the Remotion template is not installed (npx remotion browser ensure installs it)' : false;
+}
 
 const freePort = () => new Promise((resolve) => {
   const server = net.createServer().listen(0, '127.0.0.1', () => {
@@ -74,9 +77,11 @@ export async function openBrowser() {
   await new Promise((resolve) => { socket.onopen = resolve; });
   let lastId = 0;
   const pending = new Map();
+  const listeners = new Map();
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data);
-    pending.get(message.id)?.(message);
+    if (message.id === undefined) listeners.get(message.method)?.forEach((listener) => listener(message.params));
+    else pending.get(message.id)?.(message);
   };
   const send = (method, params = {}) => new Promise((resolve) => {
     lastId += 1;
@@ -87,6 +92,16 @@ export async function openBrowser() {
   return {
     open: (address) => send('Page.navigate', { url: address }),
     evaluate,
+    async command(method, params) {
+      const answer = await send(method, params);
+      if (answer.error) throw new Error(`${method} failed: ${answer.error.message}`);
+      return answer.result;
+    },
+    heard(method) {
+      const received = [];
+      listeners.set(method, [...(listeners.get(method) ?? []), (params) => received.push(params)]);
+      return received;
+    },
     async until(expression, expected, limitMs = 6000) {
       const deadline = Date.now() + limitMs;
       let seen;
