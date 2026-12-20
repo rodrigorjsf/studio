@@ -7,7 +7,9 @@ import { cleanup, projetoDir, run } from './support/narrado.mjs';
 import {
   MINIATURAS, PROJETO, VIDEO, folha, videoParaEmbalar, writeDossie,
 } from './support/folha.mjs';
+import { PLAIN_PACKAGING, approveCost, register } from './support/embalagem.mjs';
 import { loggingFfmpeg } from './support/ffmpeg-log.mjs';
+import { giveKitStyle, recordThumbnails } from './support/miniatura.mjs';
 import {
   ffmpeg, loudnessOf, needsFfmpeg, tools,
 } from './support/tools.mjs';
@@ -147,6 +149,41 @@ test('a copy that differs by one byte from the proved render is proved again bef
   assert.equal(fs.existsSync(path.join(video, 'entrega', 'prova', 'Pompeia 16x9.mp4', 'pacote.json')), true);
 });
 
+const sheetFromTheRecord = (dir) => run('folha-de-publicacao', dir, PROJETO, VIDEO).out;
+
+test('a Narrado Vídeo whose sheet was made from the packaging recorded during the build is delivered as one with a sheet from a request', needsFfmpeg, () => {
+  const prepared = aprovadoComRender();
+  approveCost(prepared);
+  assert.equal(register(prepared.dir, PLAIN_PACKAGING).registered, true);
+  assert.equal(sheetFromTheRecord(prepared.dir).generated, true);
+  const out = entregar(prepared.dir);
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.deepEqual(out.miniaturas, MINIATURAS);
+});
+
+test('a title the Estrategista changes at the Entrega makes the sheet stale until it is made again from the packaging, and then the Vídeo is delivered', needsFfmpeg, () => {
+  const prepared = aprovadoComRender();
+  const { dir } = prepared;
+  approveCost(prepared);
+  register(dir, PLAIN_PACKAGING);
+  assert.equal(sheetFromTheRecord(dir).generated, true);
+  const titulos = ['Pompeia: o que Plínio viu', ...PLAIN_PACKAGING.titulos.slice(1)];
+  assert.equal(register(dir, { ...PLAIN_PACKAGING, titulos }).registered, true);
+  const stale = entregar(dir);
+
+  assert.deepEqual([stale.delivered, stale.reason, stale.motivo], [false, 'stale-folha', 'packaging-changed']);
+  assert.equal(sheetFromTheRecord(dir).generated, true);
+  const out = entregar(dir);
+  assert.equal(out.delivered, true, JSON.stringify(out));
+});
+
+test('a Vídeo with no packaging recorded is held and delivered by the sheet of the request, as before the packaging was recorded', needsFfmpeg, () => {
+  const { dir } = aprovadoComRender();
+  assert.equal(folha(dir).out.generated, true);
+  assert.equal(entregar(dir).delivered, true);
+});
+
 test('a source added to the Dossiê after the sheet was made makes the sheet stale, and nothing is delivered', needsFfmpeg, () => {
   const { dir, video } = aprovadoComRender();
   folha(dir);
@@ -210,4 +247,58 @@ test('an archived Short and the Short of another long Vídeo do not hold the Ent
 
   assert.equal(out.delivered, true, JSON.stringify(out));
   assert.deepEqual(out.curtos, []);
+});
+
+const COLLAGE_AND_TWO = ['colagem', 'objeto-gigante', 'mapa'];
+
+test('the Entrega of a Vídeo whose Kit has the collage and two other layouts is refused when the collage is missing, and the refusal says so', needsFfmpeg, () => {
+  const { dir, video } = aprovadoComRender();
+  giveKitStyle(dir, COLLAGE_AND_TWO);
+  recordThumbnails(video, { 1: 'colagem', 2: 'mapa', 3: 'objeto-gigante' });
+  assert.equal(folha(dir).out.generated, true);
+  recordThumbnails(video, { 1: 'objeto-gigante', 2: 'mapa' });
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, false);
+  assert.equal(out.reason, 'collage-missing');
+  assert.match(out.message, /colagem/);
+  assert.equal(run('estado', dir).out.projetos[0].videos.find((candidate) => candidate.id === VIDEO).status, 'Aprovado');
+});
+
+test('with the collage among three different layouts the Entrega goes through, and the answer names the layout of each thumbnail', needsFfmpeg, () => {
+  const { dir, video } = aprovadoComRender();
+  giveKitStyle(dir, COLLAGE_AND_TWO);
+  recordThumbnails(video, { 1: 'mapa', 2: 'colagem', 3: 'objeto-gigante' });
+  assert.equal(folha(dir).out.generated, true);
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.deepEqual(out.miniaturas, MINIATURAS);
+  assert.deepEqual(out.layouts.map(({ layout }) => layout), ['mapa', 'colagem', 'objeto-gigante']);
+  assert.equal('layoutsFaltando' in out, false);
+});
+
+test('a Kit with fewer than three approved layouts still delivers, with a thumbnail for each of them, and the answer says which layouts are missing', needsFfmpeg, () => {
+  const { dir, video } = aprovadoComRender();
+  giveKitStyle(dir, ['colagem', 'mapa']);
+  recordThumbnails(video, { 1: 'colagem', 2: 'mapa' });
+  assert.equal(folha(dir).out.generated, true);
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.deepEqual(out.miniaturas, MINIATURAS.slice(0, 2));
+  assert.deepEqual(out.layoutsFaltando, ['objeto-gigante', 'antes-e-depois', 'documento']);
+});
+
+test('a thumbnail redrawn with another layout after the sheet was made makes the sheet stale', needsFfmpeg, () => {
+  const { dir, video } = aprovadoComRender();
+  giveKitStyle(dir, COLLAGE_AND_TWO);
+  recordThumbnails(video, { 1: 'mapa', 2: 'colagem', 3: 'objeto-gigante' });
+  folha(dir);
+  recordThumbnails(video, { 1: 'objeto-gigante', 2: 'colagem', 3: 'mapa' });
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, false);
+  assert.equal(out.reason, 'stale-folha');
+  assert.equal(out.motivo, 'changed');
 });

@@ -1,7 +1,6 @@
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { sha256Of } from '../../mcp/file-hash.mjs';
+import { jsonDigestOf, sha256Of } from '../../mcp/file-hash.mjs';
 import { decisionFile, versions } from './estado.mjs';
 import { kitFileOfVideo, kitOfVideo } from './kit.mjs';
 import {
@@ -9,7 +8,9 @@ import {
 } from './layout.mjs';
 import { filesUnder } from './pastas.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
-import { isObject, nowOf, readJson } from './valores.mjs';
+import {
+  isFile, isObject, nowOf, readJson,
+} from './valores.mjs';
 
 const SCHEMA_VERSION = 1;
 const PARTS = ['composicao', 'props', 'kit', 'fontes', 'ativos'];
@@ -18,8 +19,6 @@ const CONFIG_FILES = ['package.json', 'remotion.config.ts'];
 const VIDEO_ASSET_FOLDERS = ['prints', 'gerados', 'higgsedit'];
 const COMPOSITION_TAG = '<Composition';
 
-const digestOf = (entries) => crypto.createHash('sha256').update(JSON.stringify(entries)).digest('hex');
-const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true;
 const absolute = (root, relative) => path.join(root, ...relative.split('/'));
 const staysInside = (relative) => typeof relative === 'string' && relative !== '' && !path.isAbsolute(relative) && !relative.includes('\\') && !relative.split('/').includes('..');
 
@@ -33,7 +32,7 @@ const belongsToAnotherVideo = (file, composition) => {
 function compositionPart(estudio, composition) {
   const sources = filesUnder(estudio, 'src').filter((file) => file !== ROOT_FILE && !belongsToAnotherVideo(file, composition));
   const configs = CONFIG_FILES.filter((file) => isFile(absolute(estudio, file)));
-  return digestOf([composition, ...[...sources, ...configs].map((file) => hashedFile(estudio, file))]);
+  return jsonDigestOf([composition, ...[...sources, ...configs].map((file) => hashedFile(estudio, file))]);
 }
 
 function elementAround(text, index) {
@@ -60,7 +59,7 @@ function propsPart(estudio, composition) {
   const text = fs.readFileSync(rootFile, 'utf8');
   const anchor = new RegExp(`\\bid=\\{?\\s*["'\`]${composition}["'\`]`).exec(text);
   const registration = anchor ? elementAround(text, anchor.index) : null;
-  return registration === null ? null : digestOf([registration]);
+  return registration === null ? null : jsonDigestOf([registration]);
 }
 
 const fontNamesOf = (kit) => [...new Set([kit.tipografia?.titulo?.arquivo, kit.tipografia?.texto?.arquivo, ...(kit.ativos?.fontes ?? [])]
@@ -76,9 +75,9 @@ function fingerprintOf({ estudio, dir, composition, record, kit }) {
   return {
     composicao: compositionPart(estudio, composition),
     props: propsPart(estudio, composition),
-    kit: digestOf([hashedFile(path.dirname(kitFile), path.basename(kitFile))[1]]),
-    fontes: digestOf(fonts.map((name) => hashedFile(projetoDir, name))),
-    ativos: digestOf([
+    kit: jsonDigestOf([hashedFile(path.dirname(kitFile), path.basename(kitFile))[1]]),
+    fontes: jsonDigestOf(fonts.map((name) => hashedFile(projetoDir, name))),
+    ativos: jsonDigestOf([
       ...[...master, ...videoAssets].map((file) => ['video', ...hashedFile(dir, file)]),
       ...kitAssets.map((file) => ['projeto', ...hashedFile(projetoDir, file)]),
     ]),

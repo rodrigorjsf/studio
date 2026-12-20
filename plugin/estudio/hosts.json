@@ -179,6 +179,36 @@
       "observedIn": "request: the key test's endpoint answered HTTP 401 to an invalid probe key"
     },
     {
+      "host": "accounts.google.com",
+      "usedFor": "Google's own sign-in page, where the Criadora allows the studio to read her YouTube channel. Her browser reaches it, not the local services server: the server only builds the address she opens.",
+      "evidence": "verified",
+      "observedIn": "run: the sign-in of the spike of issue #227 on WSL and on native Windows, 2026-12-18 and 2026-12-19: the browser opened this page and Google returned to the loopback address"
+    },
+    {
+      "host": "oauth2.googleapis.com",
+      "usedFor": "Google's token endpoint and its revoke endpoint, called by the plugin's local services server to keep, renew and end her authorization to read her YouTube channel.",
+      "evidence": "verified",
+      "observedIn": "run: the spike of issue #227 on WSL and on native Windows, 2026-12-18 and 2026-12-19: the code exchange and the refresh answered HTTP 200, a refresh after a revoke answered HTTP 400 invalid_grant, and the revoke answered HTTP 200"
+    },
+    {
+      "host": "www.googleapis.com",
+      "usedFor": "The YouTube Data API, called read only by the plugin's local services server to check that a Vídeo is on the channel she connected. The permission names of her authorization also begin with this host.",
+      "evidence": "verified",
+      "observedIn": "run: the spike of issue #227 on WSL and on native Windows, 2026-12-18 and 2026-12-19: channels.list with mine=true answered her channel's statistics"
+    },
+    {
+      "host": "youtubeanalytics.googleapis.com",
+      "usedFor": "The YouTube Analytics API, called read only by the plugin's local services server for the views and the average percentage viewed of her own Vídeos.",
+      "evidence": "verified",
+      "observedIn": "run: the spike of issue #227 on WSL and on native Windows, 2026-12-18 and 2026-12-19: a 28-day views report answered her channel's views"
+    },
+    {
+      "host": "youtubereporting.googleapis.com",
+      "usedFor": "The YouTube Reporting API, called by the plugin's local services server to switch on, once, the daily report of her channel's thumbnail impressions and click-through rate (the one request that is not a read, and it changes nothing on her channel) and to list and download those reports, read only.",
+      "evidence": "verified",
+      "observedIn": "run: an unauthenticated GET of /v1/reportTypes and an unauthenticated POST of /v1/jobs on 2026-12-19 both answered HTTP 401 UNAUTHENTICATED from this host, with the Reporting service named in the error; a reading of a real channel's reports is for the maintainer's own connection (#248)"
+    },
+    {
       "host": "www.youtube.com",
       "usedFor": "The page and player data of a reference video the Criadora pastes, read by yt-dlp when the studio measures the video's structure for her channel's template.",
       "evidence": "verified",

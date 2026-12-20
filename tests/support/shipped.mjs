@@ -8,4 +8,8 @@ export const shipped = (...parts) => fs.readFileSync(path.join(repoRoot, ...part
 
 export const pluginText = (...parts) => shipped('plugin', 'estudio', ...parts);
 
+export const personaBodyOf = (personaText) => personaText.replace(/^---\n[\s\S]*?\n---\n/, '').trim();
+
+export const wikiLogHasEntry = (pattern) => shipped('wiki', 'log.md').split('\n').some((line) => line.startsWith('## [') && pattern.test(line));
+
 export const sectionOf = (text, heading) => text.split(`### ${heading}\n`)[1]?.split('\n### ')[0] ?? '';

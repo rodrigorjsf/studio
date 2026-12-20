@@ -14,3 +14,7 @@ export function sha256Of(file) {
   }
   return hash.digest('hex');
 }
+
+export const sha256IfPresent = (file) => (fs.statSync(file, { throwIfNoEntry: false })?.isFile() ? sha256Of(file) : null);
+
+export const jsonDigestOf = (value) => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');

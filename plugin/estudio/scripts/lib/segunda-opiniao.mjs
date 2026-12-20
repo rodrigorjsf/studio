@@ -3,7 +3,7 @@ import {
 } from './pacote.mjs';
 import { readInput, videoWithKit } from './creditos.mjs';
 import { wholeCount } from './estado.mjs';
-import { updateVideoRecord } from './video.mjs';
+import { addCostToInternalCounters } from './turnos.mjs';
 import { isObject, isText } from './valores.mjs';
 
 const JUDGE = 'claude-critico';
@@ -56,10 +56,7 @@ export function segundaOpiniao(folder, projetoNome, videoNome, renderPath, input
   const { pacote, pacoteRelative } = loaded;
   if (pacote.checks.some((own) => own.check === SECOND_OPINION && own.judge === 'gemini')) return refuse('gemini-already-judged', { render: located.relative });
 
-  const { data, message } = updateVideoRecord(dir, (current) => {
-    current.tokensInternos = (current.tokensInternos ?? 0) + entry.cost.tokens;
-    current.segundosInternos = (current.segundosInternos ?? 0) + entry.cost.segundos;
-  });
+  const { data, message } = addCostToInternalCounters(dir, entry.cost);
   if (!data) return refuse('invalid-document', { message });
   const next = recordSecondOpinion(loaded, entry);
   return {

@@ -61,3 +61,26 @@ test('a chunk of a Short renders from its own folder in 9:16, muted, as many fra
   const [picture, ...others] = streamsOf(out);
   assert.deepEqual([picture.codec_type, picture.width, picture.height, Number(picture.nb_frames), others.length], ['video', 1080, 1920, 30, 0]);
 });
+
+test('a Short\'s render is refused while the long Vídeo renders, draws nothing, and goes on once that render has ended', needsRender, async () => {
+  const { dir, video } = curtoEmConstrucao();
+  assert.equal(mix(dir).mixed, true);
+  assert.equal(plan(dir, { quadrosPorParte: 30 }).planned, true);
+  const answer = askRenderCommands(dir, PROJETO, SHORT, { partes: true });
+  const { videos, codificacao } = batchOf(answer.comando);
+  const [first] = videos;
+  const lock = path.join(dir, '.bundles', 'render.lock');
+  fs.mkdirSync(path.dirname(lock), { recursive: true });
+  fs.writeFileSync(lock, `${process.pid}\n`);
+
+  const refused = await runBatch(dir, { videos: [first], codificacao }).catch((error) => error);
+
+  const events = refused.stdout.split('\n').filter(Boolean).map((line) => JSON.parse(line));
+  assert.deepEqual([refused.code, events.map(({ evento, etapa }) => [evento, etapa])], [1, [['falha', 'lote']]]);
+  assert.match(events[0].erro, /two renders never run at once/);
+  assert.equal(fs.existsSync(path.join(video, ...first.arquivo.split('/'))), false);
+
+  fs.rmSync(lock);
+  await runBatch(dir, { videos: [first], codificacao });
+  assert.equal(fs.existsSync(path.join(video, ...first.arquivo.split('/'))), true);
+});

@@ -16,17 +16,23 @@
 // their canonical pt-BR spelling.
 import { foldedText } from './valores.mjs';
 
+export const APOSTA_DELA = 'minha';
+export const APOSTA_DO_ESTUDIO = 'do estúdio';
+
 const FREE_TEXT = ['quem-sou', 'trabalho', 'rotina', 'tempo-para-aprovar'];
 const CHOICES = {
   'nivel-tecnico': ['iniciante', 'intermediário', 'avançado'],
   tom: ['explicar mais', 'decidir mais'],
   autonomia: ['baixa', 'média', 'alta'],
 };
+const OPTIONAL_CHOICES = { aposta: [APOSTA_DELA, APOSTA_DO_ESTUDIO] };
+const ALL_CHOICES = { ...CHOICES, ...OPTIONAL_CHOICES };
 export const PERFIL_QUESTIONS = [...FREE_TEXT, ...Object.keys(CHOICES)];
+const DECIDE_VOCE_KEYS = [...PERFIL_QUESTIONS, ...Object.keys(OPTIONAL_CHOICES)];
 
 function choice(key, value) {
   if (typeof value !== 'string') return null;
-  return CHOICES[key].find((option) => foldedText(option) === foldedText(value)) ?? null;
+  return ALL_CHOICES[key].find((option) => foldedText(option) === foldedText(value)) ?? null;
 }
 
 // Returns the Perfil's reported fields and the validation messages (empty when valid).
@@ -38,7 +44,7 @@ export function readPerfil(data) {
     if (!answered(key)) messages.push(`missing answer "${key}"`);
   }
   const values = {};
-  for (const [key, options] of Object.entries(CHOICES)) {
+  for (const [key, options] of Object.entries(ALL_CHOICES)) {
     values[key] = choice(key, data[key]);
     if (answered(key) && !values[key]) messages.push(`${key} ${JSON.stringify(data[key])} must be one of: ${options.join(', ')}`);
   }
@@ -48,10 +54,13 @@ export function readPerfil(data) {
     decideVoce = [];
   }
   for (const key of decideVoce) {
-    if (!PERFIL_QUESTIONS.includes(key)) messages.push(`decide-voce names an unknown question ${JSON.stringify(key)}`);
+    if (!DECIDE_VOCE_KEYS.includes(key)) messages.push(`decide-voce names an unknown question ${JSON.stringify(key)}`);
   }
+  const aposta = answered('aposta') ? values.aposta : APOSTA_DELA;
   return {
     messages,
-    fields: { autonomia: values.autonomia, tom: values.tom, nivelTecnico: values['nivel-tecnico'], decideVoce },
+    fields: {
+      autonomia: values.autonomia, tom: values.tom, nivelTecnico: values['nivel-tecnico'], aposta, decideVoce,
+    },
   };
 }

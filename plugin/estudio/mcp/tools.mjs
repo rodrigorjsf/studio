@@ -8,16 +8,17 @@ import { SERVICES, testKey } from './services.mjs';
 import { VOICES } from './voices.mjs';
 import { MAC_KEEPS_PIPER } from '../scripts/lib/kit.mjs';
 import { MEDIA_SOURCES } from '../scripts/lib/licencas.mjs';
+import { ETAPAS_DO_ESPECTADOR } from '../scripts/lib/espectador.mjs';
 import { SHOT_MEDIA } from '../scripts/lib/lista.mjs';
 import { AGY_MODEL } from './antigravity.mjs';
 import { concludeArchiveSearch } from './archive-conclusion.mjs';
 import { SEARCH_FAILURES, pollArchiveSearch, startArchiveSearch } from './archive-search.mjs';
 import { AGY_FAILURES, REVIEW_MODEL, reviewVideo } from './video-review.mjs';
+import { judgeAsViewer } from './viewer-review.mjs';
+import { structured } from './answers.mjs';
+import { youtubeTools } from './youtube-tools.mjs';
 
-export const structured = (value) => ({
-  content: [{ type: 'text', text: JSON.stringify(value) }],
-  structuredContent: value,
-});
+export { structured };
 
 export const failure = (message) => ({
   content: [{ type: 'text', text: message }],
@@ -58,7 +59,7 @@ export const tools = [
   },
   {
     name: 'narrate',
-    description: `Narrates a text with one provider and voice and writes one audio file into the Vídeo folder, replacing a file of the same name. A long text is split at sentence boundaries within the provider\'s limits and joined with no gap or click. The provider kokoro (voice pm_alex) is the offline voice: it needs no key and no network, only the voice the voz step of the installer installs, and it costs nothing. Kokoro joins the chunks it cuts at sentence ends with 0.35 s of silence, and first writes every number of the text in pt-BR words (years, thousands, decimals, money, percentages, dates, times, ordinals, and Roman numerals after século), so pass the text word for word; a number it cannot read with confidence stays in digits and is listed in numbersLeftAsDigits in the answer. ${MAC_KEEPS_PIPER ? 'On a Mac, where the free voice is not proven yet, the earlier offline provider piper (voice pt_BR-cadu-medium) is kept beside it, keyless and free too. ' : ''}The other providers receive the text unchanged. Returns the file path, its duration and the cost. With pendentes true it narrates, in order and with one voice session for the whole call (the free voice loads its model once), every stretch of the list that the narracao command wrote in the Vídeo's narracao folder, each into its own file, reading each stretch's text from that list, so you never copy a stretch into the call: it takes no text and no fileName, refuses with no-plan when narracao wrote no list, and returns narrados (each stretch's id, arquivo, path, duration and cost) and the total cost. A failure stops the batch: the files already written stay, the refusal carries narrados with what they cost and restantes with the stretches still to narrate, and the same call goes on from the first of them. With the gemini provider, a per-minute limit waits as long as Gemini asks (at most a minute) and the same request goes again; a daily limit is the refusal daily-limit and no balance the refusal no-balance, both at once, and a narration never changes its voice or model because of a limit. The answer never contains a key.`,
+    description: `Narrates a text with one provider and voice and writes one audio file into the Vídeo folder, replacing a file of the same name. A long text is split at sentence boundaries within the provider\'s limits and joined with no gap or click. The provider kokoro (voice pm_alex) is the offline voice: it needs no key and no network, only the voice the voz step of the installer installs, and it costs nothing. Kokoro joins the chunks it cuts at sentence ends with 0.35 s of silence, and first writes every number of the text in pt-BR words (years, thousands, decimals, money, percentages, dates, times, ordinals, and Roman numerals after século), so pass the text word for word; a number it cannot read with confidence stays in digits and is listed in numbersLeftAsDigits in the answer. ${MAC_KEEPS_PIPER ? 'On a Mac, where the free voice is not proven yet, the earlier offline provider piper (voice pt_BR-cadu-medium) is kept beside it, keyless and free too. ' : ''}The other providers receive the text unchanged. Returns the file path, its duration and the cost. With pendentes true it narrates, in order and with one voice session for the whole call (the free voice loads its model once), every stretch of the list that the narracao command wrote in the Vídeo's narracao folder, each into its own file, reading each stretch's text from that list, so you never copy a stretch into the call: it takes no text and no fileName, refuses with no-plan when narracao wrote no list, and returns narrados (each stretch's id, arquivo, path, duration and cost) and the total cost. A failure stops the batch: the files already written stay, the refusal carries narrados with what they cost and restantes with the stretches still to narrate, and the same call goes on from the first of them. A Short is narrated only once the Críticos its kind needs judged it as it stands: the script of a Short that has one of its own (the file roteiro-curto.wav of its narracao folder) needs the Verificador de fatos, the Crítico de roteiro and the Crítico do espectador, and the hook line of a Short cut from the long Narração (gancho.wav) needs the Crítico do espectador. Until then the refusal is no-verdict, verdict-outdated, verdict-rejected, verdict-doubts or invalid-turns, with the critico it names, and nothing is called or written. With the gemini provider, a per-minute limit waits as long as Gemini asks (at most a minute) and the same request goes again; a daily limit is the refusal daily-limit and no balance the refusal no-balance, both at once, and a narration never changes its voice or model because of a limit. The answer never contains a key.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -152,6 +153,23 @@ export const tools = [
     },
   },
   {
+    name: 'judge_as_viewer',
+    description: `Has the Crítico do espectador judge, as a viewer who clicked would, whether a Narrado Vídeo is worth staying for, before it is built on or rendered in full. The stage plano judges the Plano of a long Vídeo in Planejamento: its shot list with the words of the Narração over each shot, its topic and angle, the promise of its Aposta and the Kit's template. The stage previa judges the preview of a long Vídeo being built, its first minute rendered with its sound (previa-do-render, then juntar-previa): agy is given the preview file itself to watch, and the shots that start inside it. The stage curto judges a Short, before any image is paid for it: its promise and what it delivers by itself, and its script (a Short with a script of its own) or the stretch of the long Narração it was cut from, with the topic of the long Vídeo and never its Aposta; a Short is judged by the same four codes, each with the segundo of the Short it is about, in a Short that is not finished. The stage render gives its opinion on the full render of a version of a Vídeo being built, once the internal Críticos are through and before her review opens (abrir-revisao): agy is given the render file itself, as the reduced copy that review_video makes when the render is larger than agy opens, with the whole shot list; the opinion is advice, so its answer holds pontos, each with one of the four codes, the segundo where a viewer would leave and a sentence, never a veredito, and it is recorded with registrar-veredito and the same etapa; a render whose bytes already have an opinion that watched is answered jaJulgado, with that opinion and no call to agy. All four read from the Vídeo folder, which is never written to. The studio makes a work folder of its own outside the Vídeo folder, holding the inputs (inputs.json), and runs the persona's rules and the inputs through the Antigravity CLI (agy, ${AGY_MODEL}) in plan mode, with a time limit of 10 minutes, or for the stage render 2 minutes and 10 seconds for each second of the render, up to an hour (ESTUDIO_AGY_TIMEOUT_MS sets another): no API charge (cost 0 USD, her Antigravity plan quota), the work folder deleted when agy answered, and never the Gemini API, whatever happens to agy: no key is passed to agy and no request is made to Gemini. When agy answers, the answer is instrumento agy with semAssistir false, the veredito (aprovado or reprovado; none on the stage render), its resumo, its motivos (each with one of the four codes, the cena it is about on the Plano or the segundo of the preview or of the Short, and a sentence; on the stage render the pontos, with a segundo and no cena) and its comentarios, and custo, the {tokens, segundos} to record with the verdict. When agy cannot answer, the answer is instrumento claude with semAssistir true, the reason (absent, not-signed-in, unavailable, no-gemini-model, failed, timed-out, unreadable, and on the preview and the render unwatched or too-large), a message and the work folder, kept: on the preview and the render it holds frames, every three seconds (further apart when the render is long, at most 100), and what ffmpeg measured on it. Spawn the Crítico do espectador as a Claude agent on that folder, and record its verdict as one that did not watch (semAssistir true), which advises and never blocks. Record the verdict with registrar-veredito and the same etapa. The answer never contains a key.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        folder: { type: 'string', description: 'Absolute path of the Vídeo folder.' },
+        etapa: { type: 'string', enum: ETAPAS_DO_ESPECTADOR, description: 'What is judged: plano, the Plano of a long Narrado Vídeo, previa, its preview, curto, a Short, or render, the full render of its version.' },
+        render: { type: 'string', description: 'Only for the stage render: the path, inside the Vídeo folder, of the MP4 of the version, such as revisao/v01/render.mp4.' },
+      },
+      required: ['folder', 'etapa'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await judgeAsViewer(args, environment));
+    },
+  },
+  {
     name: 'start_archive_search',
     description: `Starts the search for the free-licence photographs and clips of a range of arquivo shots of an approved Plano, and answers at once; the search itself runs on, with no time limit, and is followed with poll_archive_search. The studio makes a work folder of its own outside the Vídeo folder, holding the inputs (inputs.json: the shots, the Kit's visual rules, the Dossiê de fontes and the media catalogue), and gives the persona Pesquisador de arquivo (agents/pesquisador-de-arquivo.md) that folder. When the Antigravity CLI (agy, ${AGY_MODEL}) is installed and signed in, the studio runs the persona's rules and the inputs through agy with files and web access in that folder and answers instrumento agy and a runId: no API charge (cost 0 USD, her Antigravity plan quota) and no cost Gate. Otherwise it starts nothing and answers instrumento claude with the work folder and the reason agy cannot run (absent, not-signed-in, unavailable, no-gemini-model, or agy-failed when afterAgyFailed skipped it) with its message: spawn the Pesquisador de arquivo as a Claude agent on that folder, which spends her Claude usage window. Both answers carry mensagemParaEla, the message that ends your turn while the search runs: the shots, the runs, the instrument and what it spends. Run one range per call, at most three at once. A run lives in the memory of this server only. The answer never contains a key.`,
     inputSchema: {
@@ -232,4 +250,5 @@ export const tools = [
       return structured(await concludeArchiveSearch(args, environment));
     },
   },
+  ...youtubeTools,
 ];

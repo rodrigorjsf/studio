@@ -15,7 +15,7 @@ import {
 } from './layout.mjs';
 import { HISTORY_RECORD } from './registro.mjs';
 import { recordVersion } from './versao-do-plugin.mjs';
-import { isObject, parseJson } from './valores.mjs';
+import { isLine, isObject, parseJson } from './valores.mjs';
 
 // The Vídeo briefing asks only what a Kit de marca never answers — these five, every time —
 // plus the Kit's own gaps (see kitGaps). Formato, style, captions, music and the rest come
@@ -36,10 +36,13 @@ export function kitGaps(value, where = '') {
 // The Vídeo document: its frontmatter is the Vídeo's record (Status, Nível, cost and the
 // metric counters), its pt-BR body the short briefing she answers.
 // `rodada` is the current Rodada and so also counts the Rodadas; null until the first review.
-function videoDocument(nome, { status, original, sections, videoLongo = null }, iniciadoEm) {
+function videoDocument(nome, {
+  status, original, sections, videoLongo = null, promise = null,
+}, iniciadoEm) {
   const record = {
     status,
     ...(videoLongo === null ? {} : { videoLongo }),
+    ...promise,
     nivel: null,
     rodada: null,
     gate: null,
@@ -62,11 +65,11 @@ function videoDocument(nome, { status, original, sections, videoLongo = null }, 
   return writeDocument(record, `# ${nome}\n\n${body}`);
 }
 
-export function createNarradoVideo(projetoDir, video, { status, videoLongo = null }) {
+export function createNarradoVideo(projetoDir, video, { status, videoLongo = null, promise = null }) {
   const dir = path.join(projetoDir, VIDEOS, video);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, VIDEO_DOC), videoDocument(video, {
-    status, original: null, sections: [], videoLongo,
+    status, original: null, sections: [], videoLongo, promise,
   }, new Date().toISOString()));
   recordVersion(dir);
   return dir;
@@ -156,6 +159,10 @@ export function findProjetoVideos(folder, projetoNome) {
   return { projeto, videosDir: path.join(folder, PROJETOS, findProjeto(folder, projetoNome), VIDEOS) };
 }
 
+export const isShort = (record) => isLine(record?.videoLongo);
+
+export const statusOf = (record) => (typeof record.status === 'string' ? nfc(record.status) : null);
+
 export function findRecordedVideo(folder, projetoNome, videoNome) {
   const found = findVideo(folder, projetoNome, videoNome);
   if (found.refusal || found.tipo !== 'narrado') return found;
@@ -171,6 +178,17 @@ export function readVideoRecord({ dir, projeto, video }) {
   } catch (err) {
     return { refusal: { reason: 'invalid-document', projeto, video, message: err.message } };
   }
+}
+
+export function findPublishedNarrado(folder, projetoNome, videoNome, notPublishedMessage) {
+  const found = findVideo(folder, projetoNome, videoNome);
+  if (found.refusal) return { refusal: found.refusal };
+  const { projeto, video } = found;
+  const { record, refusal: unreadable } = readVideoRecord(found);
+  if (unreadable) return { refusal: unreadable };
+  if (found.tipo !== 'narrado') return { refusal: { reason: 'not-narrado', projeto, video } };
+  if (record.url == null) return { refusal: { reason: 'not-published', projeto, video, message: notPublishedMessage } };
+  return { found, record };
 }
 
 // Reads the Vídeo document's record in `dir`, lets `change` edit it in place and writes it back,
@@ -194,7 +212,7 @@ const isFileInside = (dir, relative) => !path.isAbsolute(relative)
   && !relative.split('/').includes('..')
   && fs.statSync(path.join(dir, ...relative.split('/')), { throwIfNoEntry: false })?.isFile() === true;
 
-export function registrarVideo(folder, projetoNome, videoNome, recordText) {
+export function registrarVideo(folder, projetoNome, videoNome, recordText, guardedFields = {}) {
   const { value: record, problem: notJson } = parseJson(recordText);
   if (notJson) return { recorded: false, reason: 'invalid-record', message: notJson };
   const problem = recordProblem(record);
@@ -217,6 +235,7 @@ export function registrarVideo(folder, projetoNome, videoNome, recordText) {
     if ('status' in record) current.status = record.status;
     if ('gate' in record) current.gate = record.gate;
     for (const [key] of HISTORY_RECORD) if (key in record) current[key] = record[key];
+    Object.assign(current, guardedFields);
     for (const [key, value] of Object.entries(record.somar ?? {})) current[key] = (current[key] ?? 0) + value;
   });
   if (!data) return { recorded: false, reason: 'invalid-document', projeto, video, message };

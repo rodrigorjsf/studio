@@ -155,6 +155,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" concluir-dissecacao "." "<proje
 
 Show her the template in plain pt-BR (the length, the pace, the cold open, the arc, the shots per minute, the mix of pictures, the loudness and the title pattern) and say that the references were deleted and nothing of their text was kept. If she wants a number changed, change that field of `canal.template` in `kit.json` as in step 4.
 
+**Give the Kit something to vary.** The measured template holds one arc and one title formula, which the studio reads as a list of one: every Vídeo of the channel would open, unfold and be titled the same way, and YouTube's [channel monetization policies](https://support.google.com/youtube/answer/1311392) bar content that looks made with a template. Offer her, in one question, to add more: other types of opening (`aberturas`, each a short name such as "pergunta" or "cena no meio da ação"), other arcs (`arcos`, each `{"nome": "<…>", "beats": ["<…>"]}`, in your own words from what the references showed, never a reference's sentences) and other title formulas (`formulasDeTitulo`, with `<placeholders>`). Each list is written with `editar-kit` as `{"canal": {"template": {"aberturas": ["<…>"], "arcos": [{"nome": "<…>", "beats": ["<…>"]}], "formulasDeTitulo": ["<…>"]}}}` and replaces the whole list, so write the measured arc and formula in it too, the arc under the name `arco do canal`. "Não por enquanto" is an answer: the Kit stays with its single arc and formula, and the studio will warn her when the latest Vídeos repeat them. Her voice, fonts, colors and the box are never listed: they are the channel's identity.
+
 ### The channel's keys (Narrado only)
 
 The best narration voices come from services that ask for a **key**: a long secret text that proves to the service that the account is hers. Ask for them once the template step is done or skipped, before the voice. She pastes each key once into the plugin's masked configuration (`/plugin configure`), where it is kept in her computer's secure credential store, never in her Estúdio folder, and only the plugin's local services server reads it. These rules hold in every turn of the step:
@@ -270,6 +272,41 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" escolher-voz "." "<projeto>" '{
 A locked Narração made with Piper stays as it is, and so does its Vídeo. A Vídeo already started with the Kit that names Piper, and not narrated yet, keeps that Kit: once she chose, offer `atualizar-kit-video` for it, so that it narrates with the new voice, and run it only on her yes.
 
 The voice is independent of the Nível: a channel with free archive images can have a paid voice, and the reverse. Later she can change the voice through `/estudio:editar-projeto`, which repeats this step; Vídeos already narrated keep theirs.
+
+### The channel's thumbnail layouts (Narrado only)
+
+A Vídeo's three thumbnails use three different layouts, so YouTube's test compares different ideas, and the collage she approved is always one of them. The collage comes with the style; every other layout (`objeto-gigante`, one giant object; `antes-e-depois`, before and after; `documento`, a real archive document with a circled detail; `mapa`, a map with a marked place) enters her Kit only after she approves an example drawn with her own colors and font. No Autonomia approves it for her: `aprovar-automatico` refuses the gate `layout` (`never-automatic`), and `editar-kit` refuses a layout with no approved example (`layout-not-approved`), as `aprovar-kit` does (`invalid`). Offer this step once the catalogue and the voice are done, as one question ("quer ver exemplos de miniaturas com as cores e a fonte do seu canal?"), with "pular por enquanto": a Kit with no style makes thumbnails with no text, and she can come back through `/estudio:editar-projeto`, which repeats this step. Say in plain pt-BR "jeitos de montar a miniatura" for layouts.
+
+1. **The style.** When `canal.miniatura` is not in the Kit, propose one from the Kit she has, and say it in plain words (the font of her titles, three colors, a frame, the phrase in two lines a little tilted): `fonte` is `tipografia.titulo`; `cores.claro`, `cores.escuro` and `cores.destaque` are her `cores.texto`, `cores.fundo` and `cores.destaque`; the rest is the collage she approved: `"caixa": {"margemX": 28, "margemY": 8}`, `"moldura": 10`, `"inclinacao": -2.5`, `"areaEscura": {"x": 0, "y": 0.5, "largura": 0.72, "altura": 0.5}` and `"layouts": ["colagem"]`. On her yes, write it as `canal.miniatura` of the Kit: straight into `kit.json` while the Kit waits for approval, with `editar-kit` on an approved Kit. A refusal `invalid` names a color pair under 3:1 contrast: ask her for another of her colors instead of inventing one. Never invent a style she did not see.
+2. **Show the examples.** Run `atualizar-modelo "."` once, then, for each of the four other layouts, the command below with the programs from the computer check. It draws a still of the layout with her font and colors over a sample picture and a sample phrase (add `"frase": "<two to four words>"` for her own), and answers with `arquivo`, the path of the picture from the Estúdio folder. Read that picture, so that she sees it, and say in one plain sentence what the layout is for.
+
+   ```bash
+   "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" exemplo-de-miniatura "." "<projeto>" '{"layout": "mapa"}' "<ffmpeg>" "<ffprobe>"
+   ```
+
+   | Result | What to do |
+   |---|---|
+   | `drawn: true` | Show `arquivo`. |
+   | `reason: "no-thumbnail-style"` | The Kit has no style yet: go back to item 1. |
+   | `reason: "no-remotion"`, `"no-thumbnail-composition"` | The Estúdio's Remotion is not ready: run the Preparação, or follow `message` for `src/Root.tsx`, and draw again. |
+   | `reason: "invalid-phrase"`, `"invalid-input"`, `"unknown-layout"` | `message` says what to fix; fix it and run again. |
+   | `reason: "invalid-style"`, `"render-failed"` | Report `errors` or `message` word for word and skip the example. |
+
+3. **She chooses.** Ask one question: which of the layouts she approves, as a multi-select, with "nenhum por enquanto". "Decide você" never approves one: this Gate is always hers. For each layout she picks, run `aprovar-layout`, which records her approval of the example she saw and adds the layout to the Kit's `layouts`:
+
+   ```bash
+   "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" aprovar-layout "." "<projeto>" '{"layout": "mapa"}'
+   ```
+
+   | Result | What to do |
+   |---|---|
+   | `approved: true` | `layouts` is the Kit's list now. On an approved Kit, `videosKeepingTheirKit` names the Vídeos that keep the Kit they began with: they do not get it. Tell her which layouts the Kit has. |
+   | `reason: "no-example"`, `"stale-example"` | The example was never drawn, or the style changed after it: draw it again (item 2) and show it to her before you ask again. |
+   | `reason: "already-in-kit"` | She already has it: say so. |
+   | `reason: "unknown-layout"`, `"invalid-input"` | `layouts` lists the five; use one of them. |
+   | `reason: "no-thumbnail-style"`, `"not-narrado"`, `"kit-unusable"`, `"unknown-projeto"` | This Projeto cannot have a layout yet: tell her why in one line. |
+
+A Kit with fewer than three layouts still delivers: a Vídeo then has as many thumbnails as the Kit has layouts, and the Entrega says which layouts are missing. Tell her that, and that every layout she adds makes the next Vídeos' test richer.
 
 ### Plataformas
 

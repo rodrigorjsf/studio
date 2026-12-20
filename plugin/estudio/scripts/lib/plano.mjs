@@ -30,6 +30,7 @@
 //   }
 import fs from 'node:fs';
 import path from 'node:path';
+import { planoJudgement } from './espectador.mjs';
 import { nfc } from './estado.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
 import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
@@ -38,7 +39,10 @@ import { kitOfVideo } from './kit.mjs';
 import { PALAVRAS, PLANO, PRINTS, VIDEO_DOC, ZONA_DO_ROSTO } from './layout.mjs';
 import { narradoProblems, narradoShotReference } from './plano-narrado.mjs';
 import { notionLevels } from './notion.mjs';
-import { findVideo, kitGaps, registrarVideo } from './video.mjs';
+import { refusedWith } from './turnos.mjs';
+import {
+  findVideo, isShort, kitGaps, registrarVideo,
+} from './video.mjs';
 import { isObject, readJson } from './valores.mjs';
 
 // The scene repertoire of the editorial direction, by the names the Plano uses.
@@ -226,7 +230,7 @@ export function checkedPlano({
   const cenas = Array.isArray(data.cenas) ? data.cenas : [];
   const whole = planoProblems(data, nivel);
   const shots = narrado ? narradoProblems(cenas, {
-    palavras, duracao, template: kit.canal?.template, curto: typeof record.videoLongo === 'string' && record.videoLongo.trim() !== '',
+    palavras, duracao, template: kit.canal?.template, curto: isShort(record),
   }) : null;
   const planoProblemList = [
     ...whole.problems,
@@ -282,6 +286,8 @@ export function aprovarPlano(folder, projetoNome, videoNome, etapa) {
     ...(etapa === 'plano' ? [] : check.problemas.quadros),
   ];
   if (problemas.length > 0) return refuse('not-ready', { problemas });
+  const judgement = etapa === 'quadros' ? { judged: false } : planoJudgement(found, data);
+  if (judgement.refusal) return refusedWith(refuse, judgement.refusal);
 
   const agora = new Date().toISOString();
   if (etapa !== 'quadros') data.aprovadoEm = agora;
@@ -289,5 +295,7 @@ export function aprovarPlano(folder, projetoNome, videoNome, etapa) {
   fs.writeFileSync(planoFile, `${JSON.stringify(data, null, 2)}\n`);
   const record = { gate: null, somar: { gates: 1 }, ...(data.aprovadoEm && data.quadrosAprovadosEm ? { status: 'Construção' } : {}) };
   const { status: novoStatus, gates } = registrarVideo(folder, projetoNome, videoNome, JSON.stringify(record));
-  return { approved: true, projeto, video, etapa, gate: check.gate, status: novoStatus, gates };
+  return {
+    approved: true, projeto, video, etapa, gate: check.gate, status: novoStatus, gates, ...(judgement.judged && { pontoEmAberto: judgement.pontoEmAberto }),
+  };
 }

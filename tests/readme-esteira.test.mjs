@@ -74,6 +74,7 @@ test('the diagram is a top-down flowchart in the README colors and names every a
     'Diretor', 'Entrevistador', 'Assistente de edição', 'Editor de pré-corte', 'Roteirista-estrategista',
     'Diretor de arte', 'Motion designer', 'Guardião da marca', 'Revisor de plataforma', 'QC técnico',
     'Finalizador', 'Artista generativo', 'Montador Higgsedit', 'Criadora', 'Autonomia', 'Verificador de fatos', 'Crítico de roteiro',
+    'Estrategista de embalagem', 'Crítico do espectador', 'Analista do canal',
   ]) assert.ok(diagram.includes(persona), `the diagram never names ${persona}`);
   assert.match(diagram, /\{"[^}]*✋/, 'no Gate drawn as a decision node');
 });
@@ -100,6 +101,105 @@ test('the script Gate row names both Críticos, and the Crítico de roteiro row 
   for (const token of ['sem-gancho', 'sem-promessa', 'promessa-nao-paga', 'cede', 'Decisões que tomei']) assert.ok(row.join(' ').includes(token), `its row never says ${token}`);
 });
 
+test('the Crítico do espectador row names its four codes, Antigravity, the yield and the advice that never blocks, and the Plano Gates name it', () => {
+  const row = tableRows(h3(section(), 'Quem é quem')).find(([name]) => name.startsWith('**Crítico do espectador**'));
+  assert.ok(row, 'no actors-table row for the Crítico do espectador');
+  assert.ok(row[0].includes('(Crítico)'), 'the Crítico do espectador is a Crítico');
+  for (const token of ['trecho-parado', 'promessa-atrasada', 'repeticao', 'sem-valor', 'Antigravity', 'nunca na API do Gemini', 'sem assistir', 'cede', 'Decisões que tomei']) {
+    assert.ok(row.join(' ').includes(token), `its row never says ${token}`);
+  }
+  const gates = tableRows(h3(section(), 'Os Gates'));
+  for (const start of ['**Plano e Quadros**', '**Plano, depois Quadros**']) {
+    const gate = gates.find(([name]) => name.startsWith(start));
+    assert.ok(gate, `no Gate row ${start}`);
+    assert.ok(gate.join(' ').includes('Crítico do espectador'), `the ${start} row never names the Crítico do espectador`);
+  }
+});
+
+test('the README says there are six Críticos, and the glossary and the personas page name the sixth', () => {
+  const part = section();
+  assert.match(part, /Há seis Críticos:[^.]*Crítico do espectador/);
+  const glossary = read('CONTEXT.md');
+  assert.ok(glossary.includes('**Crítico do espectador**:'), 'the glossary never defines the Crítico do espectador');
+  assert.match(glossary, /there are six — [^.]*Crítico do espectador/);
+  const personas = read('wiki/entities/studio-personas.md');
+  assert.ok(personas.includes('agents/critico-do-espectador.md'), 'the personas page never cites agents/critico-do-espectador.md');
+  assert.ok(personas.includes('the sixth Crítico'), 'the personas page never says it is the sixth Crítico');
+});
+
+test('the README and the glossary say the preview is the first minute with its sound, never a Gate or a version, that a note of hers stops the full render, and that the Crítico do espectador judges it', () => {
+  const part = section();
+  const row = tableRows(h3(part, 'Quem é quem')).find(([name]) => name.startsWith('**Crítico do espectador**'));
+  assert.ok(row.join(' ').includes('prévia'), 'its row never names the prévia');
+  assert.ok(row.join(' ').includes('segundo'), 'its row never says a reason names a second');
+  const bullet = part.split('\n').find((line) => line.startsWith('- **Prévia do primeiro minuto.**'));
+  assert.ok(bullet, 'no bullet about the prévia');
+  for (const token of ['60 segundos', '`previa/`', 'nunca é uma versão', 'nunca é a Entrega', 'não é um Gate', 'para a render completa', 'Duas renders nunca rodam ao mesmo tempo']) {
+    assert.ok(bullet.includes(token), `the bullet never says ${token}`);
+  }
+  assert.match(part, /PV\["Prévia: o primeiro minuto/);
+  const glossary = read('CONTEXT.md');
+  assert.ok(glossary.includes('**Prévia**:'), 'the glossary never defines the Prévia');
+});
+
+test('the README says each Short has a promise and a delivery of its own, and that the Crítico do espectador judges it before any image is paid for it', () => {
+  const part = section();
+  const row = tableRows(h3(part, 'Quem é quem')).find(([name]) => name.startsWith('**Crítico do espectador**'));
+  for (const token of ['**Short**', 'antes de gastar com qualquer imagem dele', 'o custo das imagens', 'sem-valor']) {
+    assert.ok(row.join(' ').includes(token), `its row never says ${token}`);
+  }
+  const bullet = part.split('\n').find((line) => line.startsWith('- **Short que vale sozinho.**'));
+  assert.ok(bullet, 'no bullet about the Short that stands alone');
+  for (const token of ['**promessa**', '**entrega**', 'três promessas diferentes', 'Crítico do espectador', 'depois da segunda seguida', 'ponto em aberto', 'mudar uma imagem não', '**sem assistir**', 'continua como estava']) {
+    assert.ok(bullet.includes(token), `the bullet never says ${token}`);
+  }
+  const cost = tableRows(h3(part, 'Os Gates')).find(([name]) => name.startsWith('**Custo em dólares**'));
+  assert.ok(cost.join(' ').includes('Num Short'), 'the cost Gate never says what a Short adds');
+  assert.ok(read('CONTEXT.md').includes('**promessa**'), 'the glossary never says a Short records its promise');
+});
+
+test('the README says the Shorts are made while the long Vídeo is built, are not narrated before their verdicts, and that a render of a Short waits for the long one', () => {
+  const bullet = section().split('\n').find((line) => line.startsWith('- **Os Shorts nascem durante a construção do Vídeo longo.**'));
+  assert.ok(bullet, 'no bullet about the Shorts made during the long build');
+  for (const token of ['`cenas-without-file`', 'assim que o trecho é escolhido', 'Nenhum Short é narrado antes dos vereditos que o seu tipo pede', 'duas renders nunca rodam ao mesmo tempo', 'só esse Short é refeito e julgado de novo', 'os outros ficam como estão']) {
+    assert.ok(bullet.includes(token), `the bullet never says ${token}`);
+  }
+  assert.ok(read('CONTEXT.md').includes('written and judged while the long Vídeo is built'), 'the glossary never says when the Shorts are made');
+});
+
+test('the README says the Crítico do espectador only advises on the full render, that she sees its points when her review opens, and that the opinion follows the bytes of the render', () => {
+  const part = section();
+  const row = tableRows(h3(part, 'Quem é quem')).find(([name]) => name.startsWith('**Crítico do espectador**'));
+  for (const token of ['**render completa**', 'só aconselha', 'nunca reprova a versão', 'nem conta como turno do loop interno']) {
+    assert.ok(row.join(' ').includes(token), `its row never says ${token}`);
+  }
+  const bullet = part.split('\n').find((line) => line.startsWith('- **Opinião do espectador sobre a render.**'));
+  assert.ok(bullet, 'no bullet about the opinion on the render');
+  for (const token of ['É só conselho', 'não abre Gate', 'com muitos pontos, com nenhum e sem opinião nenhuma', 'minuto e o segundo', '**sem assistir**', 'segue os bytes da render', 'uma cópia byte a byte', 'cópia reduzida', 'segunda opinião do Pacote de provas']) {
+    assert.ok(bullet.includes(token), `the bullet never says ${token}`);
+  }
+  assert.match(part, /OP\["Crítico do espectador assiste<br\/>a render completa/);
+  const review = tableRows(h3(part, 'Os Gates')).find(([name]) => name.startsWith('**Sua revisão**'));
+  assert.ok(review[1].includes('opinião do Crítico do espectador'), 'the review Gate never says she sees the opinion');
+});
+
+test('the Estrategista de embalagem row names the Aposta, its limit and its check, and the topic Gate row names the Aposta', () => {
+  const row = tableRows(h3(section(), 'Quem é quem')).find(([name]) => name.startsWith('**Estrategista de embalagem**'));
+  assert.ok(row, 'no actors-table row for the Estrategista de embalagem');
+  for (const token of ['Aposta', 'conferir-apostas', 'no máximo três', 'nunca julga']) assert.ok(row.join(' ').includes(token), `its row never says ${token}`);
+  assert.ok(!row[0].includes('(Crítico)'), 'the Estrategista is an Autor, never a Crítico');
+  const gate = tableRows(h3(section(), 'Os Gates')).find(([name]) => name.startsWith('**Tema**'));
+  assert.ok(gate, 'no Gate row for the topic');
+  assert.ok(gate.join(' ').includes('Aposta'), 'the topic Gate row never names the Aposta');
+});
+
+test('the wiki personas page names the Estrategista de embalagem as an Autor and the glossary names it and the Aposta', () => {
+  const personas = read('wiki/entities/studio-personas.md');
+  assert.ok(personas.includes('agents/estrategista-de-embalagem.md'), 'the personas page never cites agents/estrategista-de-embalagem.md');
+  const glossary = read('CONTEXT.md');
+  for (const term of ['**Estrategista de embalagem**:', '**Aposta**:']) assert.ok(glossary.includes(term), `the glossary never defines ${term}`);
+});
+
 test('the wiki personas page names the Crítico de roteiro among the Críticos', () => {
   const personas = read('wiki/entities/studio-personas.md');
   assert.ok(personas.includes('agents/critico-de-roteiro.md'), 'the personas page never cites agents/critico-de-roteiro.md');
@@ -112,4 +212,30 @@ test('the wiki personas page links to the README section, and the log records th
   assert.ok(!personas.includes('| Persona | Kind |') && !personas.includes('Se aprova'), 'the personas page repeats the README tables');
   const log = read('wiki/log.md');
   assert.match(log, /^## \[\d{4}-\d{2}-\d{2}\] update \| .*Esteira.*README.*\(ticket #36\)$/m);
+});
+
+test('the README counts the agents as the plugin has them', () => {
+  const written = { 17: 'dezessete', 18: 'dezoito', 19: 'dezenove', 20: 'vinte' };
+  assert.ok(written[agentSlugs.length], `no word for ${agentSlugs.length} agents: extend this list`);
+  assert.ok(section().includes(`e ${written[agentSlugs.length]} são agentes que o Diretor chama`), `the README never says there are ${written[agentSlugs.length]} agents`);
+});
+
+test('the Analista do canal row names its numbers, its check, what it could not see, the hypothesis and the one test, and it is an Autor', () => {
+  const row = tableRows(h3(section(), 'Quem é quem')).find(([name]) => name.startsWith('**Analista do canal**'));
+  assert.ok(row, 'no actors-table row for the Analista do canal');
+  assert.ok(!row[0].includes('(Crítico)'), 'the Analista is an Autor, never a Crítico');
+  assert.ok(row[1].includes('`analista-do-canal`'), 'its row never names the agent');
+  for (const token of ['numeros-para-analise', 'conferir-analise', 'Hipótese de desempenho', 'um teste', 'poucos Vídeos', 'curva']) {
+    assert.ok(row.join(' ').includes(token), `its row never says ${token}`);
+  }
+});
+
+test('the diagram draws the Analista do canal after the numbers of a published Vídeo and the README says what comes out of it', () => {
+  const diagram = section().match(/```mermaid\n([\s\S]*?)```/)[1];
+  assert.match(diagram, /ANA\["Analista do canal/);
+  const bullet = section().split('\n').find((line) => line.startsWith('- **Analista do canal.**'));
+  assert.ok(bullet, 'no bullet about the Analista do canal');
+  for (const token of ['numeros-para-analise', 'conferir-analise', 'Hipótese de desempenho', '`registrar-hipotese`', '`registrar-tentativa`', 'tentado', 'Kit', 'Nenhuma Autonomia responde por você']) {
+    assert.ok(bullet.includes(token), `the bullet never says ${token}`);
+  }
 });

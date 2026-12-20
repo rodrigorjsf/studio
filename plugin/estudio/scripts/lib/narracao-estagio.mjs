@@ -6,6 +6,7 @@ import { nfc } from './estado.mjs';
 import {
   NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_REABERTURA, NARRACAO_REGISTRO, ROTEIRO,
 } from './layout.mjs';
+import { roundMs } from './medidas.mjs';
 import { wordsWithSpokenForms } from './numeros-por-extenso.mjs';
 import { narratedLines, sentencesOf } from './roteiro.mjs';
 import { isObject, readJson } from './valores.mjs';
@@ -61,6 +62,10 @@ export function planOf(roteiroText) {
 }
 
 export const openedOnFirstWord = (words) => words.map((word, index) => (index === 0 ? { ...word, s: 0 } : word));
+
+export const wordsOfStretch = (palavras, { inicio, fim }, start) => palavras.slice(inicio.indice, fim.indice + 1).map((word) => ({
+  ...word, s: roundMs(Math.max(0, word.s - start)), e: roundMs(Math.max(0, word.e - start)),
+}));
 
 export const scriptWordsOf = (trechos) => trechos.flatMap(({ id, texto }) => wordsWithSpokenForms(texto).map((word) => ({ ...word, trecho: id })));
 

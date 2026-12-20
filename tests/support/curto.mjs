@@ -28,7 +28,11 @@ export const wordRef = (palavras, indice) => ({ indice, palavra: palavras[indice
 
 export const stretchOf = (palavras, from, to, extra = {}) => ({ inicio: wordRef(palavras, from), fim: wordRef(palavras, to), ...extra });
 
-export const novoCurto = (dir, name, request) => run('novo-curto', dir, PROJETO, VIDEO, name, JSON.stringify(request)).out;
+export const promiseOf = (name) => ({ promessa: `Por que ${name} importa?`, entrega: `${name} entrega a resposta em um minuto.` });
+
+export const withPromise = (name, request) => ({ ...promiseOf(name), ...request });
+
+export const novoCurto = (dir, name, request) => run('novo-curto', dir, PROJETO, VIDEO, name, JSON.stringify(withPromise(name, request))).out;
 
 export const longVideo = (options = {}) => videoPlanejando({ duracao: LONG_SECONDS, ...options });
 
@@ -73,6 +77,10 @@ export function longWithDossie() {
   fs.writeFileSync(path.join(long.video, 'dossie.json'), JSON.stringify({ schemaVersion: 1, afirmacoes: [LONG_CLAIM] }));
   return long;
 }
+
+export const archiveShot = (inicio, fim, extra = {}) => ({
+  tipo: 'arquivo', inicio, fim, visual: 'foto', fonte: 'wikimedia-commons', busca: 'foto', ...extra,
+});
 
 export const LONG_SHOTS = [
   { tipo: 'arquivo', inicio: 0, fim: 60, visual: 'foto verde', fonte: 'wikimedia-commons', busca: 'verde', ativo: 'ativos/verde.png', gatilho: { indice: 0, palavra: 'palavra0' } },

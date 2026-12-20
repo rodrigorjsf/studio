@@ -24,6 +24,23 @@ export const isPercentage = (v) => typeof v === 'number' && Number.isFinite(v) &
 
 export const byName = (a, b) => a.localeCompare(b, 'pt-BR');
 
+export const HOUR_MS = 60 * 60 * 1000;
+
+export const DAY_MS = 24 * HOUR_MS;
+
+export const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0, 10) === v;
+
+export const dayShifted = (day, days) => new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10);
+
+export const clockOf = (seconds) => {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = String(seconds % 60).padStart(2, '0');
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${rest}` : `${minutes}:${rest}`;
+};
+
+export const isFile = (file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile() === true;
+
 export const isLine = (v) => typeof v === 'string' && v.trim() !== '' && !/[\r\n]/.test(v);
 
 export function isHttpUrl(v) {
@@ -66,6 +83,12 @@ export function parseSingleInput(text, key, { of, problemOf }) {
 export const foldedText = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 export const normalizedWords = (text) => foldedText(text).match(/[\p{L}\p{N}]+/gu) ?? [];
+
+export const normalizedLine = (text) => normalizedWords(text).join(' ');
+
+export const sameText = (first, second) => normalizedLine(first) === normalizedLine(second);
+
+export const characterCount = (text) => [...text].length;
 
 export function medianOf(numbers) {
   const sorted = [...numbers].sort((first, second) => first - second);

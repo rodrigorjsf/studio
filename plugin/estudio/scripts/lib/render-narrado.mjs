@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { sha256Of } from '../../mcp/file-hash.mjs';
+import { sha256IfPresent, sha256Of } from '../../mcp/file-hash.mjs';
 import { mixedAudioProblem } from './audio-narrado.mjs';
 import { narradoBuildStage } from './construcao-narrado.mjs';
+import { previaJudgement } from './espectador.mjs';
 import { nfc } from './estado.mjs';
 import { NARRADO_FPS, ONE_FRAME } from './plano-narrado.mjs';
 import { copiesAreCurrent, makeRenderCopies, shotsDrawingCopies } from './fotos-de-render.mjs';
@@ -17,29 +18,30 @@ import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { outdatedSharedFiles } from './modelo.mjs';
 import { plano } from './plano.mjs';
 import { runTool, works } from './programa.mjs';
+import { refusedWith } from './turnos.mjs';
 import {
-  isLine, isObject, parseSingleInput, readJson,
+  isObject, parseSingleInput, readJson,
 } from './valores.mjs';
+import { isShort } from './video.mjs';
 
 export const COMPOSITION = 'NarradoLongo';
 export const SHORT_COMPOSITION = 'NarradoCurto';
 export const FRAMES_PER_PART = 9000;
 const FRAME_TOLERANCE = 0.001;
-const AUDIO_BITRATE = '384k';
-const AUDIO_SAMPLE_RATE = 48000;
+export const AUDIO_BITRATE = '384k';
+export const AUDIO_SAMPLE_RATE = 48000;
 const PARTS_LIST = `${CONSTRUCAO}/partes.txt`;
 const SHOT_KINDS_WITH_FILE = ['arquivo', 'ia'];
-const FRAME_SIZES = {
+export const FRAME_SIZES = {
   [COMPOSITION]: { largura: 1920, altura: 1080 },
   [SHORT_COMPOSITION]: { largura: 1080, altura: 1920 },
 };
 
 const partName = (number, digits) => `parte-${String(number).padStart(digits, '0')}.mp4`;
 const framesOf = (seconds) => Math.round(seconds * NARRADO_FPS);
-export const compositionOf = (record) => (isLine(record.videoLongo) ? SHORT_COMPOSITION : COMPOSITION);
+export const compositionOf = (record) => (isShort(record) ? SHORT_COMPOSITION : COMPOSITION);
 
-function buildContext(folder, projetoNome, videoNome) {
-  const stage = narradoBuildStage(folder, projetoNome, videoNome);
+export function buildContext(folder, projetoNome, videoNome, stage = narradoBuildStage(folder, projetoNome, videoNome)) {
   if (stage.refusal) return { refusal: stage.refusal };
   const { projeto, video, dir, record } = stage;
   const refuse = (reason, extra = {}) => ({ refusal: { reason, projeto, video, ...extra } });
@@ -56,7 +58,7 @@ function buildContext(folder, projetoNome, videoNome) {
   };
 }
 
-function assetProblems({ dir, document, video, folder, projetoNome }) {
+export function assetProblems({ dir, document, video, folder, projetoNome }) {
   const registro = openProjeto(folder, projetoNome);
   const missing = [];
   const unrecorded = [];
@@ -77,7 +79,7 @@ function assetProblems({ dir, document, video, folder, projetoNome }) {
   return { missing, unrecorded };
 }
 
-const hashIfPresent = (dir, relative) => (fs.existsSync(videoPath(dir, relative)) ? sha256Of(videoPath(dir, relative)) : null);
+const hashIfPresent = (dir, relative) => sha256IfPresent(videoPath(dir, relative));
 const framingHashOf = (dir) => hashIfPresent(dir, ENQUADRAMENTO);
 
 function partsPlan(totalFrames, framesPerPart) {
@@ -114,10 +116,18 @@ function writeRenderProps({ dir, projeto, video, document }, copies) {
   fs.writeFileSync(file, `${JSON.stringify(props)}\n`);
 }
 
+export function fullRenderJudgement(folder, { projeto, video, dir }) {
+  const { refusal, ...judgement } = previaJudgement(folder, dir);
+  if (!refusal) return judgement;
+  return { ...judgement, refusal: refusedWith((reason, extra) => ({ reason, projeto, video, ...extra }), refusal) };
+}
+
 export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, requestText) {
   const context = buildContext(folder, projetoNome, videoNome);
   if (context.refusal) return { planned: false, ...context.refusal };
   const { projeto, video, dir, lock, composition, document } = context;
+  const judgement = fullRenderJudgement(folder, context);
+  if (judgement.refusal) return { planned: false, ...judgement.refusal };
   const { framesPerPart, refusal } = framesPerPartOf(requestText);
   if (refusal) return { planned: false, projeto, video, ...refusal };
   if (!works(ffmpeg, '-version') || !works(ffprobe, '-version')) return { planned: false, reason: 'no-ffmpeg', projeto, video };
@@ -159,6 +169,7 @@ export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, 
     pasta: PARTES_DO_RENDER,
     fotos: made.copies.map(({ sha256, ...copy }) => copy),
     partes: partes.map(({ n, de, ate, quadros, arquivo }) => ({ n, quadros: `${de}-${ate}`, total: quadros, arquivo })),
+    ...(judgement.pontoEmAberto?.length > 0 && { pontoEmAberto: judgement.pontoEmAberto }),
   };
 }
 
@@ -175,7 +186,7 @@ function probePart(ffprobe, file) {
   };
 }
 
-function partsProblem(dir, ffprobe, plan) {
+export function partsProblem(dir, ffprobe, plan) {
   const missing = plan.partes.filter(({ arquivo }) => !fs.existsSync(videoPath(dir, arquivo))).map(({ n }) => n);
   if (missing.length > 0) return { reason: 'missing-parts', partes: missing };
   const probed = plan.partes.map((part) => ({ part, media: probePart(ffprobe, videoPath(dir, part.arquivo)) }));
@@ -200,7 +211,7 @@ function timingOf(stream) {
   return Number.isFinite(start) && duration > 0 ? { start, end: start + duration } : null;
 }
 
-function driftOf(ffprobe, file, plan) {
+export function driftOf(ffprobe, file, plan) {
   const pictureTimes = packetTimesOf(ffprobe, file, 'v:0');
   const probed = streamsOf(ffprobe, file);
   const picture = timingOf(probed?.picture);

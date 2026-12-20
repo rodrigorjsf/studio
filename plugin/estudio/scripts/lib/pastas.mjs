@@ -34,3 +34,5 @@ export function filesUnder(root, relativeFolder) {
     })
     .sort();
 }
+
+export const estudioOfVideoFolder = (videoDir) => path.resolve(videoDir, '..', '..', '..', '..');

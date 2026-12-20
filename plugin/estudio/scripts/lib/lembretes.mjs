@@ -1,7 +1,6 @@
 import { dismissedMarksOf, MARKS } from './registro.mjs';
-import { byName, isIsoDate } from './valores.mjs';
+import { DAY_MS, byName, isIsoDate } from './valores.mjs';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const PUBLISHED_STATUSES = new Set(['Publicado', 'Arquivado']);
 
 export function dueMarkOf(status, data, now) {

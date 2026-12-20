@@ -1,19 +1,29 @@
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
+import { documentBody } from '../scripts/lib/frontmatter.mjs';
 import { PRICE_DATE } from './prices.mjs';
 import { isWindows, programOnPath } from './programs.mjs';
+import { Refusal } from './refusal.mjs';
 import { withoutKeys } from './services.mjs';
 
 export const AGY_MODEL = 'gemini-4-neon-high';
 export const AGY_LABEL = 'The Antigravity CLI (agy)';
 export const NO_TOOLS = 'no-tools';
 export const FILES_AND_WEB = 'files-and-web';
+export const INPUTS_FILE = 'inputs.json';
+export const AGY_VIDEO_NAME = 'video.mp4';
+export const AGY_WATCH_TIME_LIMIT = { baseMs: 120000, msPerSecond: 10000, maxMs: 3600000 };
 
 const MODELS_TIMEOUT_MS = 30000;
 const KILL_GRACE_MS = 2000;
 const DETAIL_CHARACTERS = 300;
 const SIGN_IN = /sign in/i;
 const MODE_ARGUMENTS = { [NO_TOOLS]: ['--mode', 'plan'], [FILES_AND_WEB]: [] };
+const INPUTS_HEADING = '## This run\'s inputs';
+const INPUTS_IN_FILE = `They are too long for this prompt: read the file \`${INPUTS_FILE}\` in your work folder.`;
+const MAX_PROMPT_BYTES = { windows: 28000, other: 120000 };
 
 export const agyCost = () => ({
   usd: 0,
@@ -21,6 +31,34 @@ export const agyCost = () => ({
   currency: 'USD',
   priceDate: PRICE_DATE,
 });
+
+const inputsText = (inputs) => JSON.stringify(inputs, null, 2);
+
+export function promptWithInputs(personaFile, inputs) {
+  const rules = documentBody(fs.readFileSync(personaFile, 'utf8')).trim();
+  const inline = `${rules}\n\n${INPUTS_HEADING}\n\n${inputsText(inputs)}\n`;
+  const limit = isWindows() ? MAX_PROMPT_BYTES.windows : MAX_PROMPT_BYTES.other;
+  return Buffer.byteLength(inline) <= limit ? inline : `${rules}\n\n${INPUTS_HEADING}\n\n${INPUTS_IN_FILE}\n`;
+}
+
+export function prepareWorkFolder(inputs, { prefix, keptFolder }) {
+  try {
+    const folder = keptFolder ?? fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+    fs.writeFileSync(path.join(folder, INPUTS_FILE), inputsText(inputs));
+    return folder;
+  } catch {
+    throw new Refusal('unwritable', 'The studio could not create the work folder of the run in the temporary folder. Check that it is writable and has room.');
+  }
+}
+
+export function placeVideoForAgy(videoFile, folder) {
+  const copy = path.join(folder, AGY_VIDEO_NAME);
+  try {
+    fs.linkSync(videoFile, copy);
+  } catch {
+    fs.copyFileSync(videoFile, copy);
+  }
+}
 
 const shortened = (text) => text.replace(/\s+/g, ' ').trim().slice(0, DETAIL_CHARACTERS);
 

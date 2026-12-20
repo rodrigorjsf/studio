@@ -4,9 +4,9 @@ import {
 } from './estado.mjs';
 import { ENTREGA, FOLHA_DE_PUBLICACAO } from './layout.mjs';
 import { folhaProblem } from './folha-de-publicacao.mjs';
+import { thumbnailLayoutProblem } from './miniaturas-do-video.mjs';
 import { textoDoPost } from './texto-do-post.mjs';
-import { isLine } from './valores.mjs';
-import { findProjetoVideos, readVideoRecord } from './video.mjs';
+import { findProjetoVideos, isShort, readVideoRecord } from './video.mjs';
 
 const MP4 = new Set(['.mp4']);
 const ARCHIVED = 'Arquivado';
@@ -17,7 +17,7 @@ export function shortsOf(folder, projetoNome, longVideo) {
   return subfolders(videosDir)
     .map((name) => ({ name: nfc(name), dir: path.join(videosDir, name) }))
     .map(({ name, dir }) => ({ name, dir, ...readVideoRecord({ dir, projeto: projetoNome, video: name }) }))
-    .filter(({ record }) => record && isLine(record.videoLongo) && nfc(record.videoLongo) === nfc(longVideo))
+    .filter(({ record }) => record && isShort(record) && nfc(record.videoLongo) === nfc(longVideo))
     .map(({ name, dir, record }) => ({ video: name, dir, status: typeof record.status === 'string' ? nfc(record.status) : null }))
     .filter(({ status }) => status !== ARCHIVED)
     .sort((a, b) => a.video.localeCompare(b.video));
@@ -35,7 +35,9 @@ function deliveryOf(folder, projetoNome, { video, dir, status }) {
 }
 
 export function narradoPackaging({ folder, projetoNome, video, dir, tipo, record }) {
-  if (tipo !== 'narrado' || isLine(record.videoLongo)) return { report: {} };
+  if (tipo !== 'narrado' || isShort(record)) return { report: {} };
+  const layouts = thumbnailLayoutProblem(dir);
+  if (layouts) return { refusal: layouts };
   const sheet = folhaProblem(folder, projetoNome, video, dir);
   if (sheet.reason) return { refusal: { reason: sheet.reason, ...(sheet.motivo && { motivo: sheet.motivo }) } };
   const shorts = shortsOf(folder, projetoNome, video);
@@ -45,6 +47,8 @@ export function narradoPackaging({ folder, projetoNome, video, dir, tipo, record
     report: {
       folha: `${ENTREGA}/${FOLHA_DE_PUBLICACAO}`,
       miniaturas: sheet.report.miniaturas,
+      ...(sheet.report.layouts && { layouts: sheet.report.layouts }),
+      ...(sheet.report.layoutsFaltando && { layoutsFaltando: sheet.report.layoutsFaltando }),
       curtos: shorts.map((short) => deliveryOf(folder, projetoNome, short)),
     },
   };

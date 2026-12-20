@@ -10,10 +10,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KIT, KIT_ASSETS, MUSICA, VIDEO_KIT } from './layout.mjs';
 import { DEFAULT_TIPO } from './tipo.mjs';
-import { isIsoDate, isObject, readJson } from './valores.mjs';
+import { isIsoDate, isLine, isObject, readJson } from './valores.mjs';
 
 const KIT_SCHEMA_VERSION = 1;
 export const FORMATOS = ['9:16', '16:9', '1:1'];
+export const LAYOUT_DA_COLAGEM = 'colagem';
+export const LAYOUTS_DE_MINIATURA = [LAYOUT_DA_COLAGEM, 'objeto-gigante', 'antes-e-depois', 'documento', 'mapa'];
 // no-app: she adds the music herself in Instagram/TikTok (trending audio, no copyright mute).
 const POLITICAS_MUSICA = ['no-app', 'arquivo-dela', 'sem-musica'];
 // The platforms a Projeto posts on; the Social media writes a Texto do post for each of them.
@@ -114,6 +116,7 @@ const asset = (v, ctx) => {
   return fs.existsSync(path.join(ctx.projetoDir, ...parts)) ? null : `file not found: ${v}`;
 };
 const fraction = (v) => (typeof v === 'number' && v >= 0 && v <= 1 ? null : 'must be a fraction of the frame, from 0 to 1');
+const fractionAboveZero = (v) => (typeof v === 'number' && v > 0 && v <= 1 ? null : 'must be a fraction of the frame above 0');
 const faceZone = shape({ x: fraction, y: fraction, largura: fraction, altura: fraction });
 const font = shape({ familia: text, peso: weight, arquivo: orNull(asset) });
 
@@ -150,6 +153,16 @@ const voice = (v, ctx, where) => {
   return (v.provedor === null) === (v.voz === null) ? null : 'must set provedor and voz together, or neither';
 };
 
+const optionName = (v) => (isLine(v) ? null : 'must be one line of text');
+const optionNames = optional(noRepeats(listOf(optionName)));
+const arcOption = shape({ nome: optionName, beats: nonEmptyListOf(optionName) });
+const arcOptions = optional((v, ctx, where) => {
+  const message = listOf(arcOption)(v, ctx, where);
+  if (message) return message;
+  const names = v.map((arc) => arc?.nome);
+  return new Set(names).size < names.length ? 'must not repeat an arc name' : null;
+});
+
 const assetMixItem = shape({ ativo: text, parte: share });
 const assetMix = (v, ctx, where) => {
   if (!Array.isArray(v)) return 'must be a list';
@@ -159,6 +172,38 @@ const assetMix = (v, ctx, where) => {
   if (new Set(kinds).size < kinds.length) ctx.problem(where, 'must not repeat an asset kind');
   const total = v.reduce((sum, item) => sum + (isNumber(item?.parte) ? item.parte : 0), 0);
   return Math.abs(total - 1) <= 0.01 ? null : 'must add up to 1';
+};
+
+const MAX_TILT_DEGREES = 15;
+const tilt = (v) => (isNumber(v) && Math.abs(v) <= MAX_TILT_DEGREES ? null : `must be a tilt in degrees from -${MAX_TILT_DEGREES} to ${MAX_TILT_DEGREES}`);
+
+const darkArea = (v, ctx, where) => {
+  const message = shape({
+    x: fraction, y: fraction, largura: fractionAboveZero, altura: fractionAboveZero,
+  })(v, ctx, where);
+  if (message) return message;
+  const measured = [v.x, v.y, v.largura, v.altura].every(isNumber);
+  return measured && (v.x + v.largura > 1 || v.y + v.altura > 1) ? 'must stay inside the frame: x plus largura, and y plus altura, are at most 1' : null;
+};
+
+const THUMBNAIL_STYLE_SHAPE = shape({
+  fonte: font,
+  cores: shape({ claro: color, escuro: color, destaque: color }),
+  caixa: shape({ margemX: positiveInt, margemY: positiveInt }),
+  moldura: positiveInt,
+  inclinacao: tilt,
+  areaEscura: darkArea,
+  layouts: noRepeats(nonEmptyListOf(oneOf(LAYOUTS_DE_MINIATURA))),
+});
+
+const checkThumbnailStyle = (v, ctx, where) => {
+  const message = THUMBNAIL_STYLE_SHAPE(v, ctx, where);
+  if (message) return message;
+  const { claro, escuro, destaque } = v.cores;
+  if ([claro, escuro, destaque].some((value) => color(value))) return null;
+  if (contrastRatio(escuro, destaque) < TITLE_CONTRAST_MIN) ctx.problem(`${where}.cores`, `escuro (${escuro}) and destaque (${destaque}) have less than ${TITLE_CONTRAST_MIN}:1 contrast: the phrase in the box could not be read`);
+  if (contrastRatio(claro, escuro) < TITLE_CONTRAST_MIN) ctx.problem(`${where}.cores`, `claro (${claro}) and escuro (${escuro}) have less than ${TITLE_CONTRAST_MIN}:1 contrast: the phrase outside the box could not be read`);
+  return null;
 };
 
 const CANAL_SHAPE = shape({
@@ -177,12 +222,16 @@ const CANAL_SHAPE = shape({
     mixDeAtivos: assetMix,
     loudnessLufs: loudness,
     formulaDoTitulo: text,
+    aberturas: optionNames,
+    arcos: arcOptions,
+    formulasDeTitulo: optionNames,
   }),
   voz: voice,
   visual: shape({ receita: oneOf(VISUAL_RECIPES), estilo: text, ancoras: listOf(asset) }),
   pastaDeMusica: musicFolder,
   custo: shape({ porVideo: dollars, porMes: dollars }),
   segundaOpiniaoGemini: flag,
+  miniatura: optional(checkThumbnailStyle),
 });
 
 const checkCanal = (v, ctx, where) => {
@@ -287,6 +336,34 @@ export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
   if (contrast) problems.push(contrast);
   return problems;
 }
+
+export const thumbnailStyleOf = (kit) => kit?.canal?.miniatura ?? null;
+
+export const SINGLE_ARC_NAME = 'arco do canal';
+
+const namesOf = (list) => (Array.isArray(list) ? list.filter(isLine).map((name) => name.trim()) : []);
+
+export const openingsOf = (kit) => namesOf(kit?.canal?.template?.aberturas);
+
+export function arcsOf(kit) {
+  const template = kit?.canal?.template;
+  const listed = Array.isArray(template?.arcos)
+    ? template.arcos.filter((arc) => isObject(arc) && isLine(arc.nome) && namesOf(arc.beats).length > 0)
+    : [];
+  if (listed.length > 0) return listed.map((arc) => ({ nome: arc.nome.trim(), beats: namesOf(arc.beats) }));
+  const beats = namesOf(template?.arco);
+  return beats.length > 0 ? [{ nome: SINGLE_ARC_NAME, beats }] : [];
+}
+
+export function titleFormulasOf(kit) {
+  const template = kit?.canal?.template;
+  const listed = namesOf(template?.formulasDeTitulo);
+  if (listed.length > 0) return listed;
+  return isLine(template?.formulaDoTitulo) ? [template.formulaDoTitulo.trim()] : [];
+}
+
+export const thumbnailStyleProblems = (style, projetoDir) => validateKit({ canal: { miniatura: style } }, projetoDir, 'narrado')
+  .filter((problem) => problem.startsWith('canal.miniatura'));
 
 export function retiredVoiceOf(kit) {
   const voice = kit?.canal?.voz;

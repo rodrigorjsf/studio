@@ -1,12 +1,14 @@
+import { apostaProblem, tidyAposta } from './aposta.mjs';
 import { nfc } from './estado.mjs';
 import {
-  EVIDENCE_FIELDS, evidenceInput, isEvidenceKey, validationOf,
+  EVIDENCE_FIELDS, evidenceInput, isEvidenceKey, readsVidiq, validationOf,
 } from './evidencia.mjs';
 import { historico } from './publicado.mjs';
 import { isNichoClass, NICHO_RULE } from './registro.mjs';
 import {
   isHttpUrl, isLine, normalizedWords, parseJson, parseJsonObject,
 } from './valores.mjs';
+import { clearedQueries } from './vidiq.mjs';
 import { findVideo, readVideoRecord, registrarVideo } from './video.mjs';
 
 const SMALL_WORDS = new Set([
@@ -14,7 +16,7 @@ const SMALL_WORDS = new Set([
   'the', 'of', 'and', 'in', 'on', 'an',
 ]);
 
-const CHOICE_FIELDS = ['tema', 'foco', 'fontes', 'nicho', 'nichoMotivo', 'mesmoAssim', 'nichoConfirmado'];
+const CHOICE_FIELDS = ['tema', 'foco', 'fontes', 'nicho', 'nichoMotivo', 'aposta', 'mesmoAssim', 'nichoConfirmado'];
 const MIN_SOURCES = 2;
 const ADDRESS = /https?:\/\/\S+/;
 
@@ -58,6 +60,8 @@ function choiceProblem(input) {
   if (!Array.isArray(input.fontes) || !input.fontes.every(isLine)) return 'fontes must be a list of one-line sources';
   if (!isNichoClass(input.nicho)) return `nicho ${NICHO_RULE}: your judgment of the topic against the channel's niche`;
   if (!isLine(input.nichoMotivo)) return 'nichoMotivo must be one line of text, the reason for the niche class';
+  const apostaIssue = apostaProblem(input.aposta);
+  if (apostaIssue) return apostaIssue;
   if ('mesmoAssim' in input && typeof input.mesmoAssim !== 'boolean') return 'mesmoAssim must be true or false';
   if ('nichoConfirmado' in input && typeof input.nichoConfirmado !== 'boolean') return 'nichoConfirmado must be true or false';
   return evidenceInput(input).problem ?? null;
@@ -105,15 +109,25 @@ export function escolherTema(folder, projetoNome, videoNome, choiceText) {
   const {
     tema, foco, fontes, nicho, nichoMotivo,
   } = input;
-  const { evidence, recordFields } = evidenceInput(input);
+  const { evidence, recordFields, originFields } = evidenceInput(input);
+  if (readsVidiq(evidence.origem) && !(clearedQueries(record) >= 1)) {
+    return {
+      chosen: false,
+      reason: 'no-vidiq-query',
+      projeto,
+      video,
+      message: 'the evidence says vidIQ gave it, but no vidIQ query is counted on this Vídeo: clear each query with liberar-consulta-vidiq before it is made',
+    };
+  }
+  const aposta = tidyAposta(input.aposta);
   const moved = registrarVideo(folder, projetoNome, videoNome, JSON.stringify({
     status: 'Pesquisa', gate: null, tema, foco, fontes, nicho, nichoMotivo, ...recordFields, somar: { gates: 1 },
-  }));
+  }), { ...aposta, ...originFields });
   if (!moved.recorded) {
     const { recorded, ...failure } = moved;
     return { chosen: false, ...failure };
   }
   return {
-    chosen: true, projeto, video, status: moved.status, tema, foco, fontes, nicho, nichoMotivo, ...evidence, ...validationOf(evidence), gates: moved.gates,
+    chosen: true, projeto, video, status: moved.status, tema, foco, fontes, nicho, nichoMotivo, aposta, ...evidence, ...validationOf(evidence), gates: moved.gates,
   };
 }

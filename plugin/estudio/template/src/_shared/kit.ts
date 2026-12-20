@@ -17,6 +17,16 @@ export type Formato = '9:16' | '16:9' | '1:1';
 
 export type Font = {familia: string; peso: number; arquivo: string | null};
 
+export type ThumbnailStyle = {
+  fonte: Font;
+  cores: {claro: string; escuro: string; destaque: string};
+  caixa: {margemX: number; margemY: number};
+  moldura: number;
+  inclinacao: number;
+  areaEscura: {x: number; y: number; largura: number; altura: number};
+  layouts: string[];
+};
+
 // The part of kit.json a composition reads. The full schema is validated by `estado`.
 export type Kit = {
   formato: Formato;
@@ -45,6 +55,7 @@ export type Kit = {
     recursos: string[];
   };
   ativos: {logos: string[]; fontes: string[]; cartaoFinal: string | null; outros: string[]};
+  canal?: {miniatura?: ThumbnailStyle};
 };
 
 export const DEFAULT_KIT = kitPadrao as Kit;
