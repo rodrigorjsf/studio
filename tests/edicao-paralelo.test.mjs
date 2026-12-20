@@ -98,11 +98,11 @@ test('the Críticos of a Short are asked while the preview is judged, the two sc
 });
 
 test('the Shorts are counted and made from the turn of item 1, beside the three, and the missing ones are written when their files are recorded', () => {
-  const shorts = between(narradoBuild, "   **The Shorts are made while the three go on", '   **The archive search.**');
+  const shorts = between(narradoBuild, "   **The Shorts' scripts are written and judged while the three go on", '   **The archive search.**');
   for (const token of ['has three Shorts', '`curtosFaltando`', '`videoLongo`', '`Arquivado`', 'make that many', 'The length of the long Vídeo never lowers the number', 'It starts in the turn of item 1, beside the other three', 'every Short whose scenes already have their files', 'in the turn that records their files', '`cenas-without-file`']) {
     assert.ok(shorts.includes(token), `the Shorts paragraph never says ${token}`);
   }
-  assert.ok(positionOf(START) < positionOf("**The Shorts are made while the three go on"), 'the Shorts come before the turn of item 1');
+  assert.ok(positionOf(START) < positionOf("**The Shorts' scripts are written and judged while the three go on"), 'the Shorts come before the turn of item 1');
 });
 
 test('a thumbnail or a Short that waited for a file or for the packaging is made in the turn that records it, between renders, and never left for the Entrega', () => {
