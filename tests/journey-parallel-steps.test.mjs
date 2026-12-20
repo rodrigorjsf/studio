@@ -372,3 +372,35 @@ test('a message the creator sent while the Diretor was working, which reaches it
 
   assert.deepEqual(conversation.map(({ atMs, answeredAfterMs }) => [atMs, answeredAfterMs]), [[60000, 10000]]);
 });
+
+test('a render the Diretor or a persona asks of the render driver is a render, and two of them that overlap are reported', () => {
+  const driver = (seconds, message) => bashOf(seconds, message, 'cd "/estudio" && "/node" "/plugin/scripts/render-driver.mjs" --lote=\'{"videos":[{"composicao":"NarradoLongo"}]}\'');
+  const preview = driver(100, 'r1');
+  const parts = driver(150, 'r2');
+  const root = journeyEvidence({ main: [preview, resultOf(300, preview), parts, resultOf(400, parts)] });
+
+  const { renders } = reportOf(root);
+
+  assert.equal(renders.count, 2);
+  assert.deepEqual(renders.overlapping, [{ from: 50000, to: 200000, ms: 150000 }]);
+});
+
+test('a saving that is below zero is written with its sign in front of the whole time', () => {
+  const root = journeyEvidence({
+    main: [...backgroundCommand(0, 10, 'm1', command('mixar-audio')), ...theBuild(40, 100)],
+  });
+
+  const run = measured(root, '--markdown');
+
+  assert.match(run.stdout, /First version ready: 1:40; the steps it needs one after the other: 1:10; saved: -0:30/);
+});
+
+test('a render the Motion designer asks for and then runs from the script the studio wrote is a render', () => {
+  const parts = bashOf(100, 'r1', `${command('comandos-de-render', `'{"partes": true}'`)} > /scratch/p.json; "/node" -e 'x' /scratch/p.json > /scratch/pcmd.sh && bash /scratch/pcmd.sh`);
+  const planning = bashOf(110, 'r2', command('partes-do-render'));
+  const root = journeyEvidence({ main: [parts, resultOf(300, parts), planning, resultOf(111, planning)] });
+
+  const { renders } = reportOf(root);
+
+  assert.equal(renders.count, 1);
+});

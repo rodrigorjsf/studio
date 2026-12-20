@@ -3,7 +3,7 @@ import { overlapMs } from './intervals.mjs';
 import { MAIN_THREAD, readConversation, readTurns } from './transcripts.mjs';
 
 const SERVICES_PREFIX = 'mcp__plugin_estudio_services__';
-const REMOTION_RENDER = /remotion-cli\.js"?\s+(render|still)\b|\.comando\b/;
+const REMOTION_RENDER = /remotion-cli\.js"?\s+(render|still)\b|render-driver\.mjs"?\s/;
 
 const commandOf = (call) => call.input?.command ?? '';
 const runsCommand = (...commands) => (call) => call.name === 'Bash' && studioCommandPattern(...commands).test(commandOf(call));
@@ -66,7 +66,8 @@ const stepsFor = (shorts) => [
   },
 ];
 
-const isRender = (call) => call.name === 'Bash' && (REMOTION_RENDER.test(commandOf(call)) || studioCommandPattern('miniatura', 'exemplo-de-miniatura').test(commandOf(call)));
+const RUNS_THE_COMMAND_OF_THE_STUDIO = /comandos-de-render[\s\S]*&&\s*(bash|sh)\s/;
+const isRender = (call) => call.name === 'Bash' && [REMOTION_RENDER, RUNS_THE_COMMAND_OF_THE_STUDIO, studioCommandPattern('miniatura', 'exemplo-de-miniatura')].some((pattern) => pattern.test(commandOf(call)));
 
 function spanOf(intervals) {
   return intervals.length === 0 ? null : [Math.min(...intervals.map(([from]) => from)), Math.max(...intervals.map(([, to]) => to))];
