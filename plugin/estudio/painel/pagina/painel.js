@@ -18,6 +18,7 @@ const STATUS_WORDS = { working: 'começou', finished: 'terminou', silent: 'está
 let shown = { now: 0, title: PLAIN_TITLE, needed: false, waiting: [], directors: [], personas: [], events: [] };
 let receivedAt = Date.now();
 let offline = false;
+let lostAt = 0;
 let statuses = null;
 let cast = null;
 let drawing = null;
@@ -88,10 +89,10 @@ function eventItem(event, sessions) {
 }
 
 function render() {
-  const now = shown.now + (Date.now() - receivedAt);
+  const now = shown.now + ((offline ? lostAt : Date.now()) - receivedAt);
   const sessions = new Set([...shown.directors, ...shown.personas].map((entry) => entry.sessionNumber)).size;
   document.title = offline ? PLAIN_TITLE : shown.title;
-  if (offline) notice.textContent = `Sem conexão com o Painel. Se o Painel fechou, peça ao Diretor um novo link: "me dá o link do Painel".`;
+  if (offline) notice.textContent = `Sem conexão com o Painel desde as ${clock(now)}. A lista mostra a última notícia. Se o Painel fechou, peça ao Diretor um novo link: "me dá o link do Painel".`;
   else notice.textContent = shown.personas.length === 0 ? 'Nenhuma persona trabalhou ainda.' : '';
   need.hidden = !shown.needed || offline;
   need.textContent = shown.needed ? 'O estúdio está esperando por você.' : '';
@@ -121,6 +122,7 @@ function show(state) {
 }
 
 function lostConnection() {
+  if (!offline) lostAt = Date.now();
   offline = true;
   render();
 }

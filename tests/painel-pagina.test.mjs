@@ -129,17 +129,22 @@ test('the list of personas is no live region: one status line says when a person
   }
 });
 
-test('when the connection drops the page says how to get a new link', { skip: browserMissing() }, async () => {
+test('when the connection drops the page says how to get a new link, and its clocks stop at the last news instead of counting on a dead connection', { skip: browserMissing() }, async () => {
   const live = await livePage();
   const { page, scene } = live;
   const events = eventsOf('critic-rejects');
   const started = indexOfEvent(events, 'SubagentStart');
+  const TIME_SHOWN = "document.querySelector('#personas > li').children[3].textContent";
   try {
     await page.open(live.painel.address);
     reportAll(events.slice(0, started + 1), scene);
     await page.until(PERSONA_COUNT, 1);
     stopPainel(live.painel);
-    await page.until(text('notice'), 'Sem conexão com o Painel. Se o Painel fechou, peça ao Diretor um novo link: "me dá o link do Painel".');
+    await page.until("document.getElementById('notice').textContent.startsWith('Sem conexão com o Painel')", true);
+    assert.match(await page.evaluate(text('notice')), /^Sem conexão com o Painel desde as \d\d:\d\d:\d\d\. A lista mostra a última notícia\. Se o Painel fechou, peça ao Diretor um novo link: "me dá o link do Painel"\.$/);
+    const frozen = await page.evaluate(TIME_SHOWN);
+    await wait(2500);
+    assert.equal(await page.evaluate(TIME_SHOWN), frozen);
   } finally {
     await page.close();
   }
