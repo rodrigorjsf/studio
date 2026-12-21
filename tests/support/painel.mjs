@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { filesBelow } from '../../scripts/lib/files-below.mjs';
 import { asInstalled, placePortableNode, pluginRoot } from './mcp-session.mjs';
 import { newTemporaryFolder } from './temporary-folder.mjs';
 
@@ -154,10 +155,7 @@ export async function stateAt(address) {
   return JSON.parse(answer.body);
 }
 
-export const filesUnder = (folder) => fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
-  const full = path.join(folder, entry.name);
-  return entry.isDirectory() ? filesUnder(full) : [full];
-});
+export const filesUnder = (folder) => filesBelow(folder).map((relative) => path.join(folder, relative));
 
 export function followStream(painel) {
   const states = [];
