@@ -32,12 +32,14 @@ function compose(space, cast = standInCast(), { output = space.output } = {}) {
   return spawnSync(process.execPath, [composer, '--fonte', space.source, '--elenco', space.castFile, '--manifesto', space.manifestFile, '--saida', output], { encoding: 'utf8' });
 }
 
+const textOrBytes = (file) => (file.endsWith('.json') ? fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n') : fs.readFileSync(file));
+
 function digestsOf(folder) {
   return Object.fromEntries(fs.readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => path.relative(folder, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'))
     .sort()
-    .map((relative) => [relative, createHash('sha256').update(fs.readFileSync(path.join(folder, relative))).digest('hex')]));
+    .map((relative) => [relative, createHash('sha256').update(textOrBytes(path.join(folder, relative))).digest('hex')]));
 }
 
 const pixelOf = (file, x, y) => {
