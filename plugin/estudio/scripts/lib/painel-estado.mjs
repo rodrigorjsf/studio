@@ -192,6 +192,7 @@ function personasOf(agents, sessions, videos, numbers, now) {
       outsideKind: agent.outsideKind,
       verdict: result?.verdict ?? null,
       result: result?.text ?? null,
+      endText: status === 'finished' ? result.text : (status === 'cut-off' ? CUT_OFF_TEXT : null),
       since: agent.since,
       lastNews: agent.lastActivity || agent.stoppedAt,
       until,
@@ -205,7 +206,7 @@ const ENDED_AFTER_STARTED = { started: 0, finished: 1, 'cut-off': 1 };
 function eventsOf(personas) {
   const happened = personas.flatMap((persona) => [
     { t: persona.since, kind: 'started', text: STARTED_TEXT, persona },
-    ...(persona.until === null ? [] : [{ t: persona.until, kind: persona.status, text: persona.status === 'finished' ? persona.result : CUT_OFF_TEXT, persona }]),
+    ...(persona.until === null ? [] : [{ t: persona.until, kind: persona.status, text: persona.endText, persona }]),
   ]);
   return happened
     .sort((first, second) => first.t - second.t || ENDED_AFTER_STARTED[first.kind] - ENDED_AFTER_STARTED[second.kind] || first.persona.id.localeCompare(second.persona.id))

@@ -9,6 +9,7 @@ import {
 import { estado } from '../scripts/lib/estado.mjs';
 import { isQuiet, pageContact } from '../scripts/lib/painel-encerramento.mjs';
 import { stateOf } from '../scripts/lib/painel-estado.mjs';
+import { charactersOf } from './pagina/cena.mjs';
 import { nowOf } from '../scripts/lib/valores.mjs';
 
 const [, , root, dataDir] = process.argv;
@@ -36,7 +37,7 @@ const PAGE_FILES = {
 };
 
 const CAST = JSON.parse(fs.readFileSync(PAGE_FILES['elenco.json'][0], 'utf8'));
-const CHARACTERS = new Set(['diretor', 'ajudante', ...Object.keys(CAST.personas)]);
+const CHARACTERS = new Set(charactersOf(CAST));
 
 function staticFileOf(target) {
   if (Object.hasOwn(PAGE_FILES, target)) return PAGE_FILES[target];

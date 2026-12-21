@@ -1,4 +1,6 @@
-import { TILE, createScene, layoutOf } from './cena.mjs';
+import {
+  TILE, charactersOf, createScene, layoutOf, sheetOf,
+} from './cena.mjs';
 
 const WALL_COLOR = '#3b3a4a';
 const BASEBOARD_COLOR = '#26252f';
@@ -40,12 +42,10 @@ const imageFrom = (address) => new Promise((resolve, reject) => {
 
 export async function loadArt(cast) {
   const record = await (await fetch('arte/arte.json', { cache: 'no-store' })).json();
-  const ids = ['diretor', 'ajudante', ...Object.keys(cast.personas)];
+  const ids = charactersOf(cast);
   const [room, ...sheets] = await Promise.all([imageFrom('arte/sala.png'), ...ids.map((id) => imageFrom(`arte/personagens/${id}.png`))]);
   return { record, room, sheets: Object.fromEntries(ids.map((id, index) => [id, sheets[index]])) };
 }
-
-const sheetIdOf = (persona) => (persona === 'helper' ? 'ajudante' : persona);
 
 function wrapped(ctx, text) {
   const lines = [];
@@ -76,7 +76,7 @@ export function createDrawing(canvas, cast, art, { reducedMotion = () => false }
   let clock = 0;
   let last = 0;
   let handle = 0;
-  let known = false;
+  let firstStateDrawn = false;
 
   function drawPiece(target, name, x, y) {
     const source = pieces[name];
@@ -118,7 +118,7 @@ export function createDrawing(canvas, cast, art, { reducedMotion = () => false }
   }
 
   function spriteOf(figure, time) {
-    const sheet = art.sheets[sheetIdOf(figure.persona)];
+    const sheet = art.sheets[sheetOf(figure.persona)];
     if (!sheet) return null;
     let row = 'baixo';
     let name = 'andar2';
@@ -259,8 +259,8 @@ export function createDrawing(canvas, cast, art, { reducedMotion = () => false }
   }
 
   function resize(available) {
-    const room = Math.max(1, Math.floor((window.innerHeight * MAX_HEIGHT_SHARE) / layout.height));
-    const scale = available >= layout.width ? Math.max(1, Math.min(Math.floor(available / layout.width), room)) : available / layout.width;
+    const largestScaleByHeight = Math.max(1, Math.floor((window.innerHeight * MAX_HEIGHT_SHARE) / layout.height));
+    const scale = available >= layout.width ? Math.max(1, Math.min(Math.floor(available / layout.width), largestScaleByHeight)) : available / layout.width;
     const ratio = window.devicePixelRatio || 1;
     canvas.style.width = `${Math.round(layout.width * scale)}px`;
     canvas.style.height = `${Math.round(layout.height * scale)}px`;
@@ -271,8 +271,8 @@ export function createDrawing(canvas, cast, art, { reducedMotion = () => false }
   }
 
   function update(state, now) {
-    scene.update(state, now, { snap: reducedMotion() || !known });
-    known = true;
+    scene.update(state, now, { snap: reducedMotion() || !firstStateDrawn });
+    firstStateDrawn = true;
     describe();
     wake();
   }

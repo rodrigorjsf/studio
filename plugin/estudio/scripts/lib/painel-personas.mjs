@@ -113,11 +113,11 @@ const entryOf = (persona) => PERSONAS[persona] ?? PERSONAS[HELPER];
 
 export const codesOf = (persona) => (Object.hasOwn(PERSONAS, persona) ? PERSONAS[persona].codes : undefined);
 
-const entryOfCast = (persona) => (Object.hasOwn(cast().personas, persona) ? cast().personas[persona] : cast().ajudante);
+const castEntryOf = (persona) => (Object.hasOwn(cast().personas, persona) ? cast().personas[persona] : cast().ajudante);
 
-export const nameOf = (persona) => entryOfCast(persona).name;
+export const nameOf = (persona) => castEntryOf(persona).name;
 
-export const areaOf = (persona) => entryOfCast(persona).area;
+export const areaOf = (persona) => castEntryOf(persona).area;
 
 const AREA_OF_STAGE_WORK = {
   narrating: 'narracao', searching: 'pesquisa', imaging: 'arte', rendering: 'construcao', checking: 'criticos',

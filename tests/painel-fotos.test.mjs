@@ -12,7 +12,7 @@ const FOLDER = process.env.ESTUDIO_PAINEL_FOTOS;
 const SKIP = FOLDER ? browserMissing() : 'ESTUDIO_PAINEL_FOTOS names the folder where the stills are written, and it is not set (the developer guide says how to record them again)';
 const WIDE = 760;
 const NARROW = 360;
-const NARATE = 'mcp__plugin_estudio_services__narrate';
+const NARRATE = 'mcp__plugin_estudio_services__narrate';
 const prompt = `Trabalhe no vídeo projetos/${PROJECT}/videos/${VIDEO}`;
 const ON_DESK = ['motion-designer', 'pesquisador-de-arquivo', 'roteirista-estrategista', 'artista-generativo', 'finalizador', 'critico-de-roteiro', 'critico-do-espectador', 'verificador-de-fatos', 'qc-tecnico'];
 
@@ -47,7 +47,7 @@ test('records stills of the Painel at a few moments: the studio at rest, a perso
     assert.deepEqual(JSON.parse(await page.evaluate(`JSON.stringify([...new Set(${SCENE}.filter((entry) => entry.persona !== 'diretor').map((entry) => entry.place))])`)), ['rest']);
 
     reportAll([
-      session.started(), session.prompted(), session.toolStarted(90, NARATE, {}),
+      session.started(), session.prompted(), session.toolStarted(90, NARRATE, {}),
       ...ON_DESK.flatMap((persona, index) => [session.launching(index + 1, persona, prompt), session.launched(index + 1, index + 1, persona, prompt), session.personaStarted(index + 1, persona)]),
     ], scene);
     await page.until(`${SCENE}.some((entry) => entry.pose === 'walking')`, true);

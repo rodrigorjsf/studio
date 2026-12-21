@@ -30,6 +30,7 @@ const working = (persona, over = {}) => ({
   outsideKind: null,
   verdict: null,
   result: null,
+  endText: null,
   since: NOW - 5 * SECOND,
   lastNews: NOW - SECOND,
   until: null,
@@ -37,7 +38,7 @@ const working = (persona, over = {}) => ({
 });
 
 const finished = (persona, over = {}) => working(persona, {
-  status: 'finished', verdict: 'finished', result: 'terminou', until: NOW - 2 * SECOND, ...over,
+  status: 'finished', verdict: 'finished', result: over.result ?? 'terminou', endText: over.result ?? 'terminou', until: NOW - 2 * SECOND, ...over,
 });
 
 const director = (over = {}) => ({
@@ -172,7 +173,7 @@ test('a persona that finished keeps its desk and shows its result in a balloon f
 
 test('a persona found already finished long ago is resting with no balloon when the page opens, and one that stopped without finishing says so for a while', () => {
   const long = finished('critico-de-roteiro', { until: NOW - 10 * BALLOON_MS, result: 'aprovado', verdict: 'approved' });
-  const cut = working('motion-designer', { status: 'cut-off', until: NOW - SECOND });
+  const cut = working('motion-designer', { status: 'cut-off', until: NOW - SECOND, endText: 'parou sem terminar' });
   const silent = working('social-media', { status: 'silent', lastNews: NOW - 6 * 60 * SECOND });
   const scene = sceneWith(stateOf({ personas: [long, cut, silent] }));
   assert.deepEqual([figureOf(scene, 'critico-de-roteiro').place, figureOf(scene, 'critico-de-roteiro').balloon], ['rest', null]);

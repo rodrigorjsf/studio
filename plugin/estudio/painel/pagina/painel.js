@@ -1,3 +1,4 @@
+import { videoLabelOf } from './cena.mjs';
 import { createDrawing, loadArt } from './desenho.mjs';
 
 const personas = document.getElementById('personas');
@@ -29,8 +30,6 @@ function lasted(milliseconds) {
 }
 
 const clock = (moment) => new Date(moment).toLocaleTimeString('pt-BR');
-
-const videoLabelOf = (persona) => (persona.video ? `Vídeo: ${persona.video}` : 'Vídeo não identificado');
 
 function timeOf(persona, now) {
   if (persona.status === 'finished') return `Terminou às ${clock(persona.until)}, depois de ${lasted(persona.until - persona.since)}`;

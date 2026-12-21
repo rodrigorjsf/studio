@@ -202,10 +202,11 @@ export function pathOf(layout, from, to) {
 const feetOf = (tile) => ({ x: tile.col * TILE + TILE / 2, y: tile.row * TILE + TILE });
 const tileAt = (point) => ({ col: Math.floor(point.x / TILE), row: Math.floor((point.y - 1) / TILE) });
 const READING_WORK = new Set(['reading', 'checking']);
-const CUT_OFF_TEXT = 'parou sem terminar';
 const SILENT_TEXT = 'sem notícias';
 
-const videoLabelOf = (persona) => (persona.video ? `Vídeo: ${persona.video}` : 'Vídeo não identificado');
+export const videoLabelOf = (persona) => (persona.video ? `Vídeo: ${persona.video}` : 'Vídeo não identificado');
+export const charactersOf = (cast) => [DIRECTOR, 'ajudante', ...Object.keys(cast.personas)];
+export const sheetOf = (persona) => (persona === HELPER ? 'ajudante' : persona);
 const RESTING_TEXT = 'descansando';
 
 const activityOf = (persona) => (persona.status === 'working' && READING_WORK.has(persona.work) ? 'reading' : 'typing');
@@ -225,7 +226,7 @@ function personaPresences(personas, now) {
     if (persona.status === 'working') present.push({ ...base, activity: activityOf(persona), balloon: null });
     else if (persona.status === 'silent') present.push({ ...base, activity: 'idle', balloon: { text: SILENT_TEXT, tone: 'quiet' } });
     else if (now - persona.until < BALLOON_MS) {
-      const balloon = persona.status === 'finished' ? { text: persona.result, tone: persona.verdict ?? 'finished' } : { text: CUT_OFF_TEXT, tone: 'quiet' };
+      const balloon = persona.status === 'finished' ? { text: persona.endText, tone: persona.verdict ?? 'finished' } : { text: persona.endText, tone: 'quiet' };
       present.push({ ...base, activity: 'idle', balloon });
     }
   }

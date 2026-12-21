@@ -176,3 +176,25 @@ test('the state carries the plain sentence of what the studio waits for, so that
     stopPainel(live.painel);
   }
 });
+
+test('the state carries the words that end each persona, so that whatever draws it says them as the list does: its result when it finished, that it stopped when its session ended, nothing while it works', async () => {
+  const live = liveStudio();
+  const first = sessionOf(1);
+  const second = sessionOf(2);
+  try {
+    reportAll([
+      first.started(), first.prompted(), first.personaStarted(1, 'critico-de-roteiro'), first.personaStarted(2, 'motion-designer'),
+      first.personaStopped(1, 'critico-de-roteiro', 'reprovado\nsem-gancho: "Olá" the opening greets'),
+      second.started(), second.prompted(), second.personaStarted(1, 'finalizador'), second.ended(),
+    ], live);
+    const state = await stateAt(live.painel.address);
+    const endOf = Object.fromEntries(state.personas.map(({ persona, status, endText }) => [persona, [status, endText]]));
+    assert.deepEqual(endOf, {
+      'critico-de-roteiro': ['finished', 'reprovou: sem gancho'],
+      'motion-designer': ['working', null],
+      finalizador: ['cut-off', 'parou sem terminar'],
+    });
+  } finally {
+    stopPainel(live.painel);
+  }
+});
