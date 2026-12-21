@@ -121,19 +121,26 @@ function restsOf(cast) {
   return Object.fromEntries(personas.map(([id], index) => [id, tiles[index]]));
 }
 
-function reachableFrom(blocked, start) {
-  const seen = new Set([key(start)]);
+function breadthFirst(start, walkable, isGoal = () => false) {
+  const cameFrom = new Map([[key(start), null]]);
   const queue = [start];
   for (let head = 0; head < queue.length; head += 1) {
+    const tile = queue[head];
+    if (isGoal(tile)) return { cameFrom, reached: tile };
     for (const [dx, dy] of NEIGHBOURS) {
-      const next = { col: queue[head].col + dx, row: queue[head].row + dy };
-      if (next.col >= 0 && next.col < COLUMNS && next.row >= WALL_ROWS && next.row < ROWS && !seen.has(key(next)) && !blocked.has(key(next))) {
-        seen.add(key(next));
+      const next = { col: tile.col + dx, row: tile.row + dy };
+      if (!cameFrom.has(key(next)) && walkable(next)) {
+        cameFrom.set(key(next), key(tile));
         queue.push(next);
       }
     }
   }
-  return seen;
+  return { cameFrom, reached: null };
+}
+
+function reachableFrom(blocked, start) {
+  const walkable = (tile) => tile.col >= 0 && tile.col < COLUMNS && tile.row >= WALL_ROWS && tile.row < ROWS && !blocked.has(key(tile));
+  return new Set(breadthFirst(start, walkable).cameFrom.keys());
 }
 
 export function layoutOf(cast) {
@@ -172,31 +179,17 @@ export function layoutOf(cast) {
 }
 
 export function pathOf(layout, from, to) {
-  const start = key(from);
   const goal = key(to);
-  const cameFrom = new Map([[start, null]]);
-  const queue = [from];
   const walkable = (tile) => tile.col >= 0 && tile.col < layout.columns && tile.row >= layout.wallRows && tile.row < layout.rows
     && (key(tile) === goal || !layout.blocked.has(key(tile)));
-  for (let head = 0; head < queue.length; head += 1) {
-    const tile = queue[head];
-    if (key(tile) === goal) {
-      const path = [];
-      for (let step = key(tile); step !== null; step = cameFrom.get(step)) {
-        const [col, row] = step.split(',').map(Number);
-        path.unshift({ col, row });
-      }
-      return path;
-    }
-    for (const [dx, dy] of NEIGHBOURS) {
-      const next = { col: tile.col + dx, row: tile.row + dy };
-      if (!cameFrom.has(key(next)) && walkable(next)) {
-        cameFrom.set(key(next), key(tile));
-        queue.push(next);
-      }
-    }
+  const { cameFrom, reached } = breadthFirst(from, walkable, (tile) => key(tile) === goal);
+  if (!reached) return null;
+  const path = [];
+  for (let step = goal; step !== null; step = cameFrom.get(step)) {
+    const [col, row] = step.split(',').map(Number);
+    path.unshift({ col, row });
   }
-  return null;
+  return path;
 }
 
 const feetOf = (tile) => ({ x: tile.col * TILE + TILE / 2, y: tile.row * TILE + TILE });
