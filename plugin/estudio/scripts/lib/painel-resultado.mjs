@@ -1,4 +1,5 @@
 import { codesOf, codesInListItems } from './painel-personas.mjs';
+import { foldedText } from './valores.mjs';
 
 const MAX_MESSAGE = 20000;
 const VERDICT_WORDS = {
@@ -24,8 +25,6 @@ const CODE_END = /^(?:\s*[:(,;–—]|\s+-\s|\s*$)/;
 const CODE_WORD = /[a-z]+(?:-[a-z]+)*/g;
 const CONNECTORS = new Set(['e', 'and', 'ou', 'or']);
 
-const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-
 const bare = (line) => line.replace(LEADING_MARKS, '').replace(LABEL, '').replace(LEADING_MARKS, '');
 
 function knownCodesIn(wordsOfCodes, table) {
@@ -42,10 +41,10 @@ function verdictOfJson(text, table) {
     return null;
   }
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
-  const verdict = typeof parsed.veredito === 'string' ? VERDICT_WORDS[plain(parsed.veredito.trim())] : undefined;
+  const verdict = typeof parsed.veredito === 'string' ? VERDICT_WORDS[foldedText(parsed.veredito)] : undefined;
   if (!verdict) return {};
   const reasons = Array.isArray(parsed.motivos) ? parsed.motivos : [];
-  const codes = reasons.map((reason) => (typeof reason?.codigo === 'string' ? plain(reason.codigo.trim()) : ''));
+  const codes = reasons.map((reason) => (typeof reason?.codigo === 'string' ? foldedText(reason.codigo) : ''));
   return { verdict, codes: verdict === 'rejected' ? knownCodesIn(codes, table) : [] };
 }
 
@@ -94,7 +93,7 @@ function verdictLineOf(line) {
 }
 
 function verdictOfText(text, table, inListItems) {
-  const [first = '', ...others] = plain(text).split(/\r?\n/).filter((line) => line.trim() !== '');
+  const [first = '', ...others] = foldedText(text).split(/\r?\n/).filter((line) => line.trim() !== '');
   const match = verdictLineOf(first);
   if (!match) return {};
   const verdict = VERDICT_WORDS[match[1]];
