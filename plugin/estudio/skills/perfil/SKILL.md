@@ -46,6 +46,8 @@ Explain the Autonomia options to her in plain words:
 - **média** (recomendada) — o que o Kit de marca do projeto já responde, eu não te pergunto de novo; as aprovações (plano, custo, revisão antes do vídeo final) continuam com você.
 - **alta** — resultado primeiro: eu faço o vídeo inteiro (roteiro checado, narração, plano, visual e o custo dentro do teto do Kit) e te mostro o resultado com a lista do que decidi; você ajusta ou aprova a partir dele. O tema é a única decisão que você ainda toma, a menos que você me deixe escolher (a pergunta seguinte).
 
+The Painel is not a question of the Grilling: the Diretor offers it once, in the [estudio skill](../estudio/SKILL.md#the-painel), and her answer lives in the optional key `painel` (`sim` or `não`), and no key means she was never asked. Never ask it here, never add it to `decide-voce` and never write it by hand.
+
 Only a Criadora who picks `alta` is asked `aposta`, right after `autonomia`; with `baixa` or `média` the Gate of the topic is hers anyway, so do not ask it and do not add the key (one already in the document stays). Explain it in plain words:
 
 - **minha** (recomendada) — eu te mostro até três temas, cada um com a promessa do vídeo, dois ou três títulos e a ideia da miniatura, e você escolhe. É a escolha que mais muda o resto, então fica com você.
@@ -73,10 +75,10 @@ Whatever the Autonomia, **spending Higgsfield credits and any cost over the Kit'
 
 ## Edit (`/estudio:perfil` with a Perfil)
 
-1. Read `perfil.md`. Show her the current answers in a short pt-BR list, marking those in `decide-voce` as "decidido por mim".
+1. Read `perfil.md`. Show her the current answers in a short pt-BR list, marking those in `decide-voce` as "decidido por mim", and the Painel with her answer (`sim`, `não` or "ainda não perguntado").
 2. Ask which ones she wants to change (`AskUserQuestion` with `multiSelect` when available; include "Está tudo certo"). If she already said what to change ("quero autonomia alta"), skip this question.
-3. Ask only the chosen questions, the same way as the Grilling, showing the current answer; "Decide você" is still offered. When the answer to `autonomia` becomes `alta`, ask `aposta` right after it, showing the current answer (`minha` when the document has none). When she asks to change the Aposta while her Autonomia is not `alta`, do not ask it: tell her in one line that it counts only under `alta`. Changing `autonomia` away from `alta` leaves an `aposta` already in the document as it is, and it counts again if she returns to `alta`.
-4. Update only those answers, in the frontmatter **and** in the body. In `decide-voce`: add the key when she picked "decide você"; **remove** it when she answered herself. Leave every other answer, and anything she wrote in the document herself, untouched.
+3. Ask only the chosen questions, the same way as the Grilling, showing the current answer; "Decide você" is still offered. When the answer to `autonomia` becomes `alta`, ask `aposta` right after it, showing the current answer (`minha` when the document has none). When she asks to change the Aposta while her Autonomia is not `alta`, do not ask it: tell her in one line that it counts only under `alta`. Changing `autonomia` away from `alta` leaves an `aposta` already in the document as it is, and it counts again if she returns to `alta`. When she asks to change her answer on the Painel ("quero o Painel", "não quero mais o Painel"), it is not a question of the Grilling and the document does not change by hand: run `registrar-painel` as [the estudio skill](../estudio/SKILL.md#changing-her-answer) says, and with `sim` it opens now.
+4. Update only those answers, in the frontmatter **and** in the body. Keep the `painel` key as it is, whatever you change: it is not an answer of the Grilling and her Perfil's text does not mention it. In `decide-voce`: add the key when she picked "decide você"; **remove** it when she answered herself. Leave every other answer, and anything she wrote in the document herself, untouched.
 5. Validate with `estado` as in the Grilling, then confirm in one line what changed and when it takes effect (from now on; delivered Vídeos do not change). End by saying the next step (from `estado`'s `nextStep`) and that she can type `/estudio:estudio` to continue or `/estudio:perfil` to change something else.
 
 ## The Perfil document

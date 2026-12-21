@@ -18,6 +18,8 @@ import { foldedText } from './valores.mjs';
 
 export const APOSTA_DELA = 'minha';
 export const APOSTA_DO_ESTUDIO = 'do estúdio';
+export const PAINEL_SIM = 'sim';
+export const PAINEL_NAO = 'não';
 
 const FREE_TEXT = ['quem-sou', 'trabalho', 'rotina', 'tempo-para-aprovar'];
 const CHOICES = {
@@ -26,13 +28,14 @@ const CHOICES = {
   autonomia: ['baixa', 'média', 'alta'],
 };
 const OPTIONAL_CHOICES = { aposta: [APOSTA_DELA, APOSTA_DO_ESTUDIO] };
-const ALL_CHOICES = { ...CHOICES, ...OPTIONAL_CHOICES };
+export const PAINEL_ANSWERS = [PAINEL_SIM, PAINEL_NAO];
+const ALL_CHOICES = { ...CHOICES, ...OPTIONAL_CHOICES, painel: PAINEL_ANSWERS };
 export const PERFIL_QUESTIONS = [...FREE_TEXT, ...Object.keys(CHOICES)];
 const DECIDE_VOCE_KEYS = [...PERFIL_QUESTIONS, ...Object.keys(OPTIONAL_CHOICES)];
 
-function choice(key, value) {
+export function choiceOf(options, value) {
   if (typeof value !== 'string') return null;
-  return ALL_CHOICES[key].find((option) => foldedText(option) === foldedText(value)) ?? null;
+  return options.find((option) => foldedText(option) === foldedText(value)) ?? null;
 }
 
 // Returns the Perfil's reported fields and the validation messages (empty when valid).
@@ -45,7 +48,7 @@ export function readPerfil(data) {
   }
   const values = {};
   for (const [key, options] of Object.entries(ALL_CHOICES)) {
-    values[key] = choice(key, data[key]);
+    values[key] = choiceOf(options, data[key]);
     if (answered(key) && !values[key]) messages.push(`${key} ${JSON.stringify(data[key])} must be one of: ${options.join(', ')}`);
   }
   let decideVoce = data['decide-voce'] ?? [];
@@ -60,7 +63,7 @@ export function readPerfil(data) {
   return {
     messages,
     fields: {
-      autonomia: values.autonomia, tom: values.tom, nivelTecnico: values['nivel-tecnico'], aposta, decideVoce,
+      autonomia: values.autonomia, tom: values.tom, nivelTecnico: values['nivel-tecnico'], aposta, painel: values.painel, decideVoce,
     },
   };
 }

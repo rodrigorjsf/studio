@@ -111,7 +111,8 @@ It prints JSON. **This output is your only source for the Estúdio's state**: do
 | `isEstudio` | `false`: this folder is not an Estúdio yet. |
 | `isEmpty` | `true`: nothing of hers is in the folder (hidden and system files do not count). |
 | `errors` | `[{file, message}]`: documents that are missing or malformed, path relative to the Estúdio. |
-| `perfil` | `present`: whether her Perfil exists. When present: `autonomia` (`baixa` / `média` / `alta`), `tom` (`explicar mais` / `decidir mais`), `nivelTecnico` (`iniciante` / `intermediário` / `avançado`), `aposta` (`minha` / `do estúdio`: under `alta`, who chooses the topic and its Aposta; `minha` when her Perfil has no answer, see [autonomia](references/autonomia.md#the-aposta-under-alta)) and `decideVoce`, the answers she left to you. |
+| `perfil` | `present`: whether her Perfil exists. When present: `autonomia` (`baixa` / `média` / `alta`), `tom` (`explicar mais` / `decidir mais`), `nivelTecnico` (`iniciante` / `intermediário` / `avançado`), `aposta` (`minha` / `do estúdio`: under `alta`, who chooses the topic and its Aposta; `minha` when her Perfil has no answer, see [autonomia](references/autonomia.md#the-aposta-under-alta)) `painel` (`sim` / `não`, or `null` when she was never asked: see [the Painel](#the-painel)) and `decideVoce`, the answers she left to you. |
+| `painel` | Whether her browser can reach this computer, which decides whether the Painel is offered: `{reachable, reason}`. `reachable` is `false` with `reason` `cloud-session` (a cloud session), `remote-shell` (a shell she reached over SSH) or `no-screen` (a Linux computer with no screen); it is `true`, with `reason` `null`, everywhere else. See [the Painel](#the-painel). |
 | `projetos` | Each Projeto: `id` (folder name), `tipo` (`gravado` = its Vídeos start from her recording, also what a Projeto from before kinds existed reads as / `narrado` = a faceless channel the studio narrates / `null` when its briefing names an unknown kind, which `errors` reports), `briefing` (`completo` / `incompleto` = its interview has unanswered sections), `kit` (`ok` = approved / `aguardando-aprovacao` / `pendente` = no Kit yet / `invalido`), `vozAposentada` (`{provedor, voz}`, present only when the Kit still names the retired voice Piper; absent for every other voice), `videos` with `id`, `status`, `rodada`, `nivel`, `briefing` (`incompleto` = the Vídeo briefing has unanswered sections), `ingest` (`transcricao`, `zonaDoRosto`: whether the Assistente de edição finished each), `plano` (`ausente` / `rascunho` / `aprovado`) and `quadros` (`ausentes` / `rascunho` / `aprovados`): the Plano and its Quadros de estilo, `versao` (`{nome, decisao}`: the latest version of the edit, `v01`, `v02`…, and her decision on it, `null` while her review is pending; `null` before the first version), `aprovacoesAutomaticas` (`[{gate, autonomia, em}]`: the Gates you approved on her behalf, each with its `decisao`, see [autonomia](references/autonomia.md)), `notion`, `waitingForCriadora`. Each Projeto has `metricas` (see the [projetos skill](../projetos/SKILL.md)). Each Projeto and Vídeo has `notion`: `paginas` (how many Páginas Notion are linked) and `resumo` (`sem-paginas` / `ausente` / `atualizado` / `desatualizado`), see [notion.md](references/notion.md). |
 | `caderno` | Her Caderno: `{caminho, existe}`, the absolute path of the Estúdio's Caderno (`caderno.md` at its root) and whether it has been written yet. Each Projeto has its own `caderno` (`{caminho, existe}`) in `projetos`. See [caderno.md](references/caderno.md). |
 | `waiting` | What waits for her now: `{projeto, video, status}`. |
@@ -127,10 +128,12 @@ Act on `nextStep.action`:
 
 - **`criar-estudio`** — greet her in one line and ask **one** question (`AskUserQuestion` when available): may you turn this folder into her Estúdio? Say in plain pt-BR what that means: a small marker file, a `projetos` folder where her Projetos and Vídeos will live, and the files the editing program (Remotion) needs. If `isEmpty` is `false`, add that her files there stay exactly as they are. Offer "sim" and "agora não". On "sim", run `"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" criar "."`; it never overwrites a file and refuses an existing Estúdio (`"created": false, "reason": "already-estudio"`). Then run `estado` again and continue. On "agora não", tell her she can type `/estudio:estudio` whenever she wants, and stop.
 - **`corrigir-erros`** — a document is broken. Fix the files you or the studio wrote, using `errors`; never delete a file of hers to make an error go away. If you cannot fix one, tell her in one plain sentence which Projeto or Vídeo is affected. An error in `perfil.md` about a missing or invalid answer means asking her that one question again, as `/estudio:perfil` does.
-- **`perfil`** — she has no Perfil yet: this is her first time. Greet her in one line, then run the **Perfil Grilling** as the Entrevistador: invoke the `estudio:perfil` skill (or read [its instructions](../perfil/SKILL.md) and follow them). When it is written, run `estado` again and continue.
+- **`perfil`** — she has no Perfil yet: this is her first time. Greet her in one line, then run the **Perfil Grilling** as the Entrevistador: invoke the `estudio:perfil` skill (or read [its instructions](../perfil/SKILL.md) and follow them). When it is written, run `estado` again, offer the Painel as [the Painel section](#the-painel) says, and continue.
 - **`novo-projeto`**, **`concluir-projeto`**, **`aprovar-kit`** — she has no Projeto yet, a Projeto whose interview was interrupted (`projeto`), or a Projeto whose Kit de marca waits for her approval (`projeto`). Follow the [novo-projeto skill](../novo-projeto/SKILL.md): it runs the Projeto interview, writes the briefing and the Kit, and holds the Kit approval Gate. A Projeto whose `kit` is not `ok` cannot take a Vídeo yet.
 - **`continuar-video`** — tell her in one sentence where that Vídeo stopped (`status`, `rodada`) and, if it is in `waiting`, what she needs to decide. Mention any other item in `waiting` in one line each. A Vídeo in `Briefing` resumes in the [novo-video skill](../novo-video/SKILL.md); a Narrado Vídeo in `Ideia` resumes in [the Ideia section of the novo-video skill](../novo-video/SKILL.md#ideia-the-outliers-and-the-topic), one in `Pesquisa` or `Roteiro` in [the Pesquisa and Roteiro section of the novo-video skill](../novo-video/SKILL.md#pesquisa-and-roteiro-the-dossiê-and-the-script), one in `Narração` in [the Narração section of the novo-video skill](../novo-video/SKILL.md#narração-narrate-listen-fix-a-stretch-lock); a Vídeo in `Planejamento` in the [plano skill](../plano/SKILL.md); a Vídeo in `Construção`, `QC interno`, `Revisão`, `Ajustes` or `Aprovado` in the [edicao skill](../edicao/SKILL.md).
 - **`novo-video`** — everything is up to date; offer to start a new Vídeo, from her recording in a Gravado Projeto or with no recording in a Narrado Projeto: follow the [novo-video skill](../novo-video/SKILL.md) (`/estudio:novo-video`).
+
+Whatever the action, when `perfil.painel` is `null` and her Perfil exists, offer the Painel as [the Painel section](#the-painel) says, before you go on with the long work of the action. Whatever the action, when `perfil.painel` is `sim`, open the Painel at the start of the session, before the first long work and without asking, as [Opening it](#opening-it) says. Both wait, saying nothing about the Painel, when `painel.reachable` is `false` or the computer check's `missing` lists `node`.
 
 Whatever the action, when a Projeto has `vozAposentada`, tell her in one line that its offline voice was retired, and before that Projeto's next Narração go through [the channel's voice step](../novo-projeto/SKILL.md#the-channels-voice-narrado-only) (the part "A Kit that still names Piper"): you play her a `pm_alex` sample and record her choice, because the voice is her Gate. A Vídeo with a locked Narração made with Piper stays as it is.
 
@@ -180,6 +183,55 @@ You watch her video with the plugin's own frame sampler and read the frames as i
 - `--modo visao-geral`: an overview of the whole video, near-identical frames dropped. Read it to understand the video.
 - `--modo zona-do-rosto`: one frame per second over the whole video, nothing dropped. Use it to measure where her face is, across the whole clip.
 - Add `--start`/`--end` to look closer at a stretch, and (overview only) `--cues <times>` for the moments she points at the screen.
+
+## The Painel
+
+The Painel is a page on her own computer that shows the studio at work: each persona, on which Vídeo, doing what, and when the studio waits for her. It spends none of her Claude usage, sends nothing outside her computer and only watches: when it fails or she closes it, the studio works exactly as before. Her answer on it lives in her Perfil (`perfil.painel`: `sim`, `não`, or `null` when she was never asked) and is not one of the Perfil Grilling's seven questions.
+
+### When it is offered
+
+Offer it **once**, in **one question**, and only when all of these hold:
+
+- `perfil.painel` is `null`, the Perfil exists and `errors` names no problem of it. A Perfil with no `painel` is valid and means she was never asked.
+- `painel.reachable` is `true`. When `painel.reachable` is `false` you say nothing about the Painel: her browser cannot reach this computer, because the session runs in the cloud (`painel.reason` is `cloud-session`), in a shell she reached over SSH (`remote-shell`) or on a Linux computer with no screen (`no-screen`). The offer waits for a session where it can.
+- the computer check's `missing` does not list `node`: the Painel's reporter runs on the studio's own Node, and without it the page would show an empty studio. While the installer still prepares it, the offer waits for the next session.
+
+Offer it right after the Perfil exists (when the Perfil Grilling closes, or at the first session after a Perfil written before the Painel existed) and before the first long work of the session (watching a video, research, narration, a build, a render), never in the middle of one.
+
+Ask (`AskUserQuestion` when available, with the options "sim" and "não"): **"Quer acompanhar o estúdio trabalhando, numa página no seu navegador?"** Say in two plain pt-BR sentences what it is: a page that exists only on her computer and shows each persona at work, on which Vídeo and doing what, and tells her when the studio waits for her answer; it spends none of her Claude usage, sends nothing to the internet and only watches, so if it fails or she closes it, the studio goes on the same.
+
+- On her "sim", run `registrar-painel` with `sim`, then open it now ([Opening it](#opening-it)). Tell her in one line that from now on it opens by itself whenever she starts to work, and that she can change her mind with one sentence.
+- On her "não", run `registrar-painel` with `não` and tell her in one line that you will not ask again and that she can ask for the Painel whenever she wants. A "não" is kept and is never asked about again.
+- If she does not answer the question, write nothing and do not ask again in this session.
+
+Once `perfil.painel` is `sim` or `não`, you never ask the question again, not in this session and not in a later one: she changes it only when she says so ([Changing her answer](#changing-her-answer)).
+
+### Opening it
+
+Run, with every path quoted, where `<node>` is `tools.node` from the computer check:
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" painel "." "${CLAUDE_PLUGIN_DATA}"
+```
+
+It always exits 0 and answers `{open, address, watching, abrir}`, or `{open: false, reason}`:
+
+- `open: false`: the Painel could not open. The `reason` is `not-estudio`, `no-data-folder`, `cannot-write`, `cannot-listen` or `did-not-start`. Tell her in one plain pt-BR line that it did not open this time and that the studio works the same, and go on: never try again in a loop and never ask her to fix anything.
+- `open: true`: `address` is the link. When `abrir` is not `null`, run it the way the Entrega's folder is opened: `"<abrir.programa>" "<abrir.argumentos[0]>"`. Explorer (Windows, WSL) exits with code 1 even when it opened the page: do not report that as a failure. On a computer with no desktop no window opens: the link is enough.
+- `watching` is `true` when a page of her browser already shows this Painel (a session of hers left it open). `abrir` is `null` then: open nothing, so tabs do not pile up, and tell her her browser already shows it.
+- Always give her the link, in one line, whether it opened by itself, her browser already shows it or no window could open: "O Painel está aberto no seu navegador: <address>".
+
+Open it right after her "sim", at the start of each session when `perfil.painel` is `sim` (without asking), and when she asks for it. When she asks for the Painel, whatever her answer was ("abre o painel", "me dá o link do painel"), open it, even after a "não" or with no answer yet: asking for it never changes her answer. When `painel.reachable` is `false`, open nothing and say in one line that the Painel only works when she uses Claude on her own computer; when `node` is in the check's `missing`, say it needs the computer's preparation first.
+
+### Changing her answer
+
+She changes it at any time, with one sentence ("quero o Painel", "não quero mais o Painel") or in her Perfil ([the perfil skill](../perfil/SKILL.md)). Run:
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" registrar-painel "." "<sim|não>"
+```
+
+It writes `painel` in the Perfil's frontmatter and nothing else, and answers `{recorded: true, painel}` or `{recorded: false, reason}` with `reason` `invalid-answer`, `no-perfil` or `invalid-perfil` (run `estado` and fix as `corrigir-erros` says). Never write the key by hand. The Perfil's text does not mention the Painel: the key is the record. With `sim`, open it now; with `não`, tell her in one line that it will not open by itself again.
 
 ## Connecting her YouTube channel
 

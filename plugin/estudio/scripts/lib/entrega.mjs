@@ -11,11 +11,11 @@
 // program that opens the delivery folder on this computer, for the Diretor to run, and the
 // photosensitivity check left to a person.
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
 import path from 'node:path';
 import { narradoPackaging } from './entrega-narrado.mjs';
 import { filesWithExtension, nfc } from './estado.mjs';
 import { ENTREGA } from './layout.mjs';
+import { onWsl } from './navegador.mjs';
 import { provaProblem } from './pacote.mjs';
 import {
   durationProblem, measure, PHOTOSENSITIVITY, probe, referenceOf, renderProblems,
@@ -50,8 +50,7 @@ function fileProblems(name, file, reference, {
 function opener(folder) {
   if (process.platform === 'darwin') return { programa: 'open', argumentos: [folder] };
   if (process.platform === 'win32') return { programa: 'explorer', argumentos: [folder] };
-  const wsl = /microsoft/i.test(fs.existsSync('/proc/version') ? fs.readFileSync('/proc/version', 'utf8') : '');
-  const windowsPath = wsl ? spawnSync('wslpath', ['-w', folder], { encoding: 'utf8' }) : null;
+  const windowsPath = onWsl() ? spawnSync('wslpath', ['-w', folder], { encoding: 'utf8' }) : null;
   if (windowsPath?.status === 0) return { programa: 'explorer.exe', argumentos: [windowsPath.stdout.trim()] };
   return { programa: 'xdg-open', argumentos: [folder] };
 }

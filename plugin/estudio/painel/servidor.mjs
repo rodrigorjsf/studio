@@ -218,8 +218,9 @@ function handle(request, response, address) {
   if (request.method !== 'GET') return refuse(response, 405);
   const [, given, ...route] = new URL(request.url, `http://${LOOPBACK}`).pathname.split('/');
   if (!sameToken(given)) return refuse(response, 403);
-  page.asked();
   const target = route.join('/');
+  if (target === 'paginas') return answerWith(response, 200, { 'Content-Type': JSON_TYPE }, JSON.stringify({ pages: watchers.size }));
+  page.asked();
   if (target === 'estado') return answerWith(response, 200, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify(currentState()));
   if (target === 'fluxo') return watch(request, response);
   if (route.length === 0) return answerWith(response, 302, { Location: `/${token}/` }, '');

@@ -155,6 +155,13 @@ test('the server stops by itself when no session is open and no page watches for
   stopPainel(again);
 });
 
+test('asking how many pages watch is no contact of a page, so the command that opens the Painel does not keep the server up', async () => {
+  const ended = painelWithSession({ endedAgo: QUIET, holdEnd: true });
+  assert.equal((await request(ended.painel.address, 'paginas')).status, 200);
+  ended.end();
+  await untilStopped(ended);
+});
+
 test('the server does not stop before the quiet period has passed since the last session ended, while a session is open, or while a page watches or has just asked', async () => {
   const watched = painelWithSession({ endedAgo: HOUR, holdEnd: true });
   const asked = painelWithSession({ endedAgo: HOUR, holdEnd: true });

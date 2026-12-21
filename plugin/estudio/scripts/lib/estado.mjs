@@ -7,6 +7,7 @@ import { unansweredSections } from './briefing.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
 import { transcriptProblem, zonaProblem } from './ingest.mjs';
 import { retiredVoiceOf, validateKit } from './kit.mjs';
+import { browserReach } from './navegador.mjs';
 import { readNotion } from './notion.mjs';
 import { readPerfil } from './perfil.mjs';
 import { declaredTipo, tipoProblem } from './tipo.mjs';
@@ -360,7 +361,7 @@ export function estado(folder) {
     .map(({ id, tipo, titulo, arquivo }) => ({ id, tipo, titulo, arquivo }));
 
   return {
-    folder, isEstudio, isEmpty, errors, perfil, caderno: cadernoOf(folder), projetos, waiting, aprendizadosPendentes, rascunhosPendentes, lembretesDeNumeros: reminders,
+    folder, isEstudio, isEmpty, errors, perfil, painel: browserReach(), caderno: cadernoOf(folder), projetos, waiting, aprendizadosPendentes, rascunhosPendentes, lembretesDeNumeros: reminders,
     // The bundled platform reference of the Texto do post: `desatualizada` once its newest `sourced:` date is over 6 months old.
     referenciaDePlataforma: platformReferenceState(),
     tabelaDePrecos: priceTableState(),

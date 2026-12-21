@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MARKER } from './layout.mjs';
+import { browserOpener } from './navegador.mjs';
 import {
   EXIT_CANNOT_LISTEN, EXIT_CANNOT_WRITE, OPENING_LOCK, OPEN_FILE, REASONS_FILE, SESSIONS_FOLDER, painelFolderOf,
 } from './painel-registro.mjs';
@@ -49,15 +50,30 @@ function registryIn(folder) {
   }
 }
 
-function answersState(registry) {
+function askServer(registry, route) {
   return new Promise((resolve) => {
-    const asked = http.get(`${addressOf(registry)}estado`, { agent: false, timeout: PROBE_TIMEOUT_MS }, (response) => {
-      response.resume();
-      resolve(response.statusCode === 200);
+    const asked = http.get(`${addressOf(registry)}${route}`, { agent: false, timeout: PROBE_TIMEOUT_MS }, (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('end', () => resolve({ status: response.statusCode, body: Buffer.concat(chunks).toString('utf8') }));
+      response.on('close', () => resolve(null));
     });
     asked.on('timeout', () => asked.destroy());
-    asked.on('error', () => resolve(false));
+    asked.on('error', () => resolve(null));
   });
+}
+
+async function answersState(registry) {
+  return (await askServer(registry, 'estado'))?.status === 200;
+}
+
+async function pageIsWatching(registry) {
+  const answer = await askServer(registry, 'paginas');
+  try {
+    return JSON.parse(answer?.body).pages > 0;
+  } catch {
+    return false;
+  }
 }
 
 async function runningIn(folder) {
@@ -106,7 +122,7 @@ function startServer(folder, root, dataDir) {
     };
     const listening = setInterval(() => {
       const started = registryIn(folder);
-      if (started) settle({ open: true, address: addressOf(started) });
+      if (started) settle({ open: true, registry: started });
     }, POLL_MS);
     const timeout = setTimeout(() => {
       stop(server.pid);
@@ -119,9 +135,16 @@ function startServer(folder, root, dataDir) {
 
 async function openIn(folder, root, dataDir) {
   const running = await runningIn(folder);
-  if (running) return { open: true, address: addressOf(running) };
+  if (running) return { open: true, registry: running };
   deleteLeftovers(folder);
   return startServer(folder, root, dataDir);
+}
+
+async function openingAnswer(opened) {
+  if (!opened.open) return opened;
+  const address = addressOf(opened.registry);
+  const watching = await pageIsWatching(opened.registry);
+  return { open: true, address, watching, abrir: watching ? null : browserOpener(address) };
 }
 
 export async function painel(root, dataDir) {
@@ -132,7 +155,7 @@ export async function painel(root, dataDir) {
   try {
     fs.mkdirSync(folder, { recursive: true });
     release = await takeLock(folder);
-    return release ? await openIn(folder, root, dataDir) : refusal('did-not-start');
+    return release ? await openingAnswer(await openIn(folder, root, dataDir)) : refusal('did-not-start');
   } catch (error) {
     if (FILE_SYSTEM_ERRORS.has(error?.code)) return refusal('cannot-write');
     throw error;
