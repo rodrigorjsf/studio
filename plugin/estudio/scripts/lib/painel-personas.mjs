@@ -1,4 +1,9 @@
+import fs from 'node:fs';
+
 export const HELPER = 'helper';
+
+let castTable;
+const cast = () => (castTable ??= JSON.parse(fs.readFileSync(new URL('../../painel/elenco.json', import.meta.url), 'utf8')));
 
 const GENERAL_SENTENCES = {
   reading: 'Lendo o material do Vídeo',
@@ -83,32 +88,32 @@ const PLATFORM_REVIEWER_CODES = {
 };
 
 export const PERSONAS = {
-  'analista-do-canal': { name: 'Analista do canal', sentences: { reading: 'Lendo os números do canal', working: 'Explicando os números do Vídeo' } },
-  'artista-generativo': { name: 'Artista generativo', sentences: { working: 'Gerando as imagens e os clipes do Vídeo', imaging: 'Gerando as imagens e os clipes do Vídeo' } },
-  'assistente-de-edicao': { name: 'Assistente de edição', sentences: { reading: 'Lendo o que a gravação diz', working: 'Preparando a gravação para a edição' } },
-  'critico-de-roteiro': { name: 'Crítico de roteiro', codes: SCRIPT_CRITIC_CODES, sentences: { reading: 'Lendo o roteiro para julgá-lo', working: 'Julgando o roteiro' } },
-  'critico-do-espectador': { name: 'Crítico do espectador', codes: VIEWER_CRITIC_CODES, sentences: { reading: 'Assistindo como um espectador', working: 'Julgando se vale a pena assistir' } },
-  'diretor-de-arte': { name: 'Diretor de arte', sentences: { reading: 'Olhando os quadros da gravação', working: 'Desenhando os quadros de estilo' } },
-  'editor-de-pre-corte': { name: 'Editor de pré-corte', sentences: { reading: 'Lendo a fala para achar os cortes', working: 'Propondo os cortes da gravação' } },
-  'estrategista-de-embalagem': { name: 'Estrategista de embalagem', sentences: { reading: 'Lendo os temas do canal', working: 'Escrevendo a promessa do Vídeo' } },
-  finalizador: { name: 'Finalizador', sentences: { reading: 'Conferindo o Vídeo aprovado', working: 'Entregando o Vídeo aprovado' } },
-  'guardiao-da-marca': { name: 'Guardião da marca', codes: BRAND_GUARD_CODES, sentences: { reading: 'Olhando os quadros contra a marca', working: 'Conferindo cores, letras e logo' } },
-  'montador-higgsedit': { name: 'Montador Higgsedit', sentences: { working: 'Montando o efeito no Higgsedit' } },
-  'motion-designer': { name: 'Motion designer', sentences: { reading: 'Lendo o plano do Vídeo', writing: 'Montando a edição do Vídeo', rendering: 'Renderizando a edição do Vídeo', working: 'Construindo a edição do Vídeo' } },
-  'pesquisador-de-arquivo': { name: 'Pesquisador de arquivo', sentences: { searching: 'Buscando fotos e clipes de arquivo', reading: 'Lendo a licença da fonte', working: 'Pesquisando o arquivo do Vídeo' } },
-  'qc-tecnico': { name: 'QC técnico', codes: TECHNICAL_QC_CODES, sentences: { reading: 'Lendo as medidas do render', working: 'Medindo o render do Vídeo' } },
-  'revisor-de-plataforma': { name: 'Revisor de plataforma', codes: PLATFORM_REVIEWER_CODES, sentences: { reading: 'Olhando os quadros contra a plataforma', working: 'Conferindo o que a plataforma pede' } },
-  'roteirista-estrategista': { name: 'Roteirista-estrategista', sentences: { reading: 'Lendo a fala e o briefing', writing: 'Escrevendo o plano do Vídeo', working: 'Montando o plano do Vídeo' } },
-  'social-media': { name: 'Social media', sentences: { writing: 'Escrevendo o texto do post', working: 'Escrevendo o texto do post' } },
-  'verificador-de-fatos': { name: 'Verificador de fatos', codes: FACT_CHECKER_CODES, sentences: { reading: 'Lendo o roteiro e as fontes', searching: 'Conferindo as fontes na internet', working: 'Conferindo os fatos do roteiro' } },
-  [HELPER]: { name: 'Ajudante', sentences: {} },
+  'analista-do-canal': { sentences: { reading: 'Lendo os números do canal', working: 'Explicando os números do Vídeo' } },
+  'artista-generativo': { sentences: { working: 'Gerando as imagens e os clipes do Vídeo', imaging: 'Gerando as imagens e os clipes do Vídeo' } },
+  'assistente-de-edicao': { sentences: { reading: 'Lendo o que a gravação diz', working: 'Preparando a gravação para a edição' } },
+  'critico-de-roteiro': { codes: SCRIPT_CRITIC_CODES, sentences: { reading: 'Lendo o roteiro para julgá-lo', working: 'Julgando o roteiro' } },
+  'critico-do-espectador': { codes: VIEWER_CRITIC_CODES, sentences: { reading: 'Assistindo como um espectador', working: 'Julgando se vale a pena assistir' } },
+  'diretor-de-arte': { sentences: { reading: 'Olhando os quadros da gravação', working: 'Desenhando os quadros de estilo' } },
+  'editor-de-pre-corte': { sentences: { reading: 'Lendo a fala para achar os cortes', working: 'Propondo os cortes da gravação' } },
+  'estrategista-de-embalagem': { sentences: { reading: 'Lendo os temas do canal', working: 'Escrevendo a promessa do Vídeo' } },
+  finalizador: { sentences: { reading: 'Conferindo o Vídeo aprovado', working: 'Entregando o Vídeo aprovado' } },
+  'guardiao-da-marca': { codes: BRAND_GUARD_CODES, sentences: { reading: 'Olhando os quadros contra a marca', working: 'Conferindo cores, letras e logo' } },
+  'montador-higgsedit': { sentences: { working: 'Montando o efeito no Higgsedit' } },
+  'motion-designer': { sentences: { reading: 'Lendo o plano do Vídeo', writing: 'Montando a edição do Vídeo', rendering: 'Renderizando a edição do Vídeo', working: 'Construindo a edição do Vídeo' } },
+  'pesquisador-de-arquivo': { sentences: { searching: 'Buscando fotos e clipes de arquivo', reading: 'Lendo a licença da fonte', working: 'Pesquisando o arquivo do Vídeo' } },
+  'qc-tecnico': { codes: TECHNICAL_QC_CODES, sentences: { reading: 'Lendo as medidas do render', working: 'Medindo o render do Vídeo' } },
+  'revisor-de-plataforma': { codes: PLATFORM_REVIEWER_CODES, sentences: { reading: 'Olhando os quadros contra a plataforma', working: 'Conferindo o que a plataforma pede' } },
+  'roteirista-estrategista': { sentences: { reading: 'Lendo a fala e o briefing', writing: 'Escrevendo o plano do Vídeo', working: 'Montando o plano do Vídeo' } },
+  'social-media': { sentences: { writing: 'Escrevendo o texto do post', working: 'Escrevendo o texto do post' } },
+  'verificador-de-fatos': { codes: FACT_CHECKER_CODES, sentences: { reading: 'Lendo o roteiro e as fontes', searching: 'Conferindo as fontes na internet', working: 'Conferindo os fatos do roteiro' } },
+  [HELPER]: { sentences: {} },
 };
 
 const entryOf = (persona) => PERSONAS[persona] ?? PERSONAS[HELPER];
 
 export const codesOf = (persona) => (Object.hasOwn(PERSONAS, persona) ? PERSONAS[persona].codes : undefined);
 
-export const nameOf = (persona) => entryOf(persona).name;
+export const nameOf = (persona) => (Object.hasOwn(cast().personas, persona) ? cast().personas[persona] : cast().ajudante).name;
 
 export const sentenceOf = (persona, work) => entryOf(persona).sentences[work] ?? GENERAL_SENTENCES[work] ?? GENERAL_SENTENCES.working;
 

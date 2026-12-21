@@ -131,3 +131,16 @@ h1 {
 .evento.finished {
   color: var(--text);
 }
+
+footer {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 0 1rem 1rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+footer p {
+  margin: 0;
+}

@@ -1,0 +1,114 @@
+{
+  "areas": {
+    "direcao": { "name": "Direção", "floor": { "tile": "floor_1", "color": "#b89a72" } },
+    "pesquisa": { "name": "Pesquisa", "floor": { "tile": "floor_3", "color": "#8fa9b8" } },
+    "roteiro": { "name": "Roteiro", "floor": { "tile": "floor_2", "color": "#b8a4c8" } },
+    "narracao": { "name": "Narração", "floor": { "tile": "floor_5", "color": "#c98f8f" } },
+    "arte": { "name": "Arte", "floor": { "tile": "floor_4", "color": "#8fbf9f" } },
+    "construcao": { "name": "Construção", "floor": { "tile": "floor_6", "color": "#d1b36a" } },
+    "criticos": { "name": "Sala dos Críticos", "floor": { "tile": "floor_7", "color": "#a9a2a0" } },
+    "entrega": { "name": "Entrega", "floor": { "tile": "floor_8", "color": "#7fb0cf" } }
+  },
+  "diretor": {
+    "name": "Diretor",
+    "area": "direcao",
+    "look": { "body": "flat", "skin": "Tan", "hair": { "part": "slicked_back", "color": "#2a1c14" }, "full": { "part": "suit_and_tie" }, "shoes": { "part": "boots", "colorway": "Black" }, "watch": { "part": "watch", "colorway": "Silver" } }
+  },
+  "ajudante": {
+    "name": "Ajudante",
+    "area": "direcao",
+    "look": { "body": "flat", "skin": "Pale", "hair": { "part": "bowl_cut", "color": "#6b6b6b" }, "top": { "part": "tank_top", "colorway": "White" }, "pants": { "part": "shorts", "colorway": "Original" }, "shoes": { "part": "sneakers", "colorway": "White" } }
+  },
+  "personas": {
+    "analista-do-canal": {
+      "name": "Analista do canal",
+      "area": "pesquisa",
+      "look": { "body": "bust", "skin": "Pale", "hair": { "part": "bob", "color": "#b04e26" }, "top": { "part": "long_sleeved_shirt", "color": "#3f9e5a" }, "pants": { "part": "jeans", "colorway": "Original" }, "shoes": { "part": "sneakers", "colorway": "White" }, "shades": { "part": "glasses", "colorway": "Tortoise" }, "necklace": { "part": "necklace", "colorway": "Silver" } }
+    },
+    "artista-generativo": {
+      "name": "Artista generativo",
+      "area": "arte",
+      "look": { "body": "bust", "skin": "Dark", "hair": { "part": "high_ponytail", "color": "#221e1e" }, "top": { "part": "tank_top", "color": "#e07a2f" }, "pants": { "part": "fitted_shorts", "colorway": "Black" }, "shoes": { "part": "sneakers", "colorway": "Original" }, "earrings": { "part": "earrings", "colorway": "Rose gold" } }
+    },
+    "assistente-de-edicao": {
+      "name": "Assistente de edição",
+      "area": "construcao",
+      "look": { "body": "flat", "skin": "Dark", "hair": { "part": "bowl_cut", "color": "#221e1e" }, "top": { "part": "tshirt", "color": "#36b3c7" }, "jacket": { "part": "open_shirt", "colorway": "Original" }, "pants": { "part": "jeans", "colorway": "Original" }, "shoes": { "part": "sneakers", "colorway": "Black" } }
+    },
+    "critico-de-roteiro": {
+      "name": "Crítico de roteiro",
+      "area": "criticos",
+      "look": { "body": "bust", "skin": "Tan", "hair": { "part": "long", "color": "#342218" }, "top": { "part": "turtleneck", "color": "#3f6fd1" }, "jacket": { "part": "blazer", "color": "#2c3e66" }, "pants": { "part": "skirt", "colorway": "Original" }, "shoes": { "part": "boots", "colorway": "Black" }, "shades": { "part": "glasses", "colorway": "Tortoise" } }
+    },
+    "critico-do-espectador": {
+      "name": "Crítico do espectador",
+      "area": "criticos",
+      "look": { "body": "flat", "skin": "Pale", "hair": { "part": "side_swept", "color": "#be7743" }, "top": { "part": "tshirt", "colorway": "White" }, "jacket": { "part": "blazer", "color": "#36b3c7" }, "pants": { "part": "jeans", "colorway": "Navy" }, "shoes": { "part": "sneakers", "colorway": "Original" }, "shades": { "part": "glasses", "colorway": "White" } }
+    },
+    "diretor-de-arte": {
+      "name": "Diretor de arte",
+      "area": "arte",
+      "look": { "body": "flat", "skin": "Pale", "hair": { "part": "parted", "color": "#57351a" }, "top": { "part": "turtleneck", "color": "#8a5bd0" }, "pants": { "part": "jeans", "colorway": "Navy" }, "shoes": { "part": "boots", "colorway": "Black" }, "hat": { "part": "plain_cap", "color": "#8a5bd0" } }
+    },
+    "editor-de-pre-corte": {
+      "name": "Editor de pré-corte",
+      "area": "construcao",
+      "look": { "body": "bust", "skin": "Tan", "hair": { "part": "low_ponytail", "color": "#8d2d27" }, "top": { "part": "tank_long", "color": "#36b3c7" }, "pants": { "part": "short_skirt", "colorway": "Black" }, "shoes": { "part": "sneakers", "colorway": "Black" }, "watch": { "part": "watch", "colorway": "Black" } }
+    },
+    "estrategista-de-embalagem": {
+      "name": "Estrategista de embalagem",
+      "area": "roteiro",
+      "look": { "body": "flat", "skin": "Dark", "hair": { "part": "spiky", "color": "#57351a" }, "top": { "part": "tshirt", "color": "#8a5bd0" }, "jacket": { "part": "bomber", "color": "#4a3a78" }, "pants": { "part": "jeans", "colorway": "Original" }, "shoes": { "part": "sneakers", "colorway": "White" } }
+    },
+    "finalizador": {
+      "name": "Finalizador",
+      "area": "entrega",
+      "look": { "body": "flat", "skin": "Pale", "hair": { "part": "short", "color": "#cc741d" }, "top": { "part": "long_sleeved_shirt", "color": "#3f9e5a" }, "jacket": { "part": "long_coat", "color": "#2e5d3e" }, "pants": { "part": "jeans", "colorway": "Navy" }, "shoes": { "part": "boots", "colorway": "Original" } }
+    },
+    "guardiao-da-marca": {
+      "name": "Guardião da marca",
+      "area": "criticos",
+      "look": { "body": "bust", "skin": "Dark", "hair": { "part": "bob", "color": "#221e1e" }, "top": { "part": "tshirt", "colorway": "White" }, "jacket": { "part": "blazer", "color": "#d9b43a" }, "pants": { "part": "skirt", "colorway": "Original" }, "shoes": { "part": "sneakers", "colorway": "Black" }, "necklace": { "part": "necklace_chain", "colorway": "Silver" } }
+    },
+    "montador-higgsedit": {
+      "name": "Montador Higgsedit",
+      "area": "construcao",
+      "look": { "body": "flat", "skin": "Tan", "hair": { "part": "short", "color": "#342218" }, "top": { "part": "tshirt", "color": "#e07a2f" }, "pants": { "part": "shorts", "colorway": "Dark" }, "shoes": { "part": "sneakers", "colorway": "Black" }, "hat": { "part": "badge_cap", "color": "#e07a2f" } }
+    },
+    "motion-designer": {
+      "name": "Motion designer",
+      "area": "construcao",
+      "look": { "body": "bust", "skin": "Pale", "hair": { "part": "long_bangs", "color": "#3167a5" }, "top": { "part": "long_sleeved_shirt", "color": "#3f6fd1" }, "pants": { "part": "low_cut_jeans", "colorway": "Navy" }, "shoes": { "part": "boots", "colorway": "Black" } }
+    },
+    "pesquisador-de-arquivo": {
+      "name": "Pesquisador de arquivo",
+      "area": "pesquisa",
+      "look": { "body": "flat", "skin": "Tan", "hair": { "part": "mop", "color": "#8f6439" }, "top": { "part": "tshirt", "color": "#3f9e5a" }, "jacket": { "part": "vest", "colorway": "Original" }, "pants": { "part": "jeans", "colorway": "Original" }, "shoes": { "part": "boots", "colorway": "Original" }, "lanyard": { "part": "lanyard", "colorway": "Original" }, "hat": { "part": "flap_cap", "color": "#6b5a3a" } }
+    },
+    "qc-tecnico": {
+      "name": "QC técnico",
+      "area": "criticos",
+      "look": { "body": "flat", "skin": "Pale", "hair": { "part": "spiky", "color": "#221e1e" }, "top": { "part": "tshirt", "colorway": "White" }, "jacket": { "part": "blazer", "color": "#c94c4c" }, "pants": { "part": "jeans", "colorway": "Navy" }, "shoes": { "part": "sneakers", "colorway": "Black" }, "shades": { "part": "glasses", "colorway": "White" } }
+    },
+    "revisor-de-plataforma": {
+      "name": "Revisor de plataforma",
+      "area": "criticos",
+      "look": { "body": "bust", "skin": "Pale", "hair": { "part": "long_waves", "color": "#a53175" }, "top": { "part": "tank_top", "color": "#e06ea8" }, "jacket": { "part": "blazer", "color": "#e06ea8" }, "pants": { "part": "short_skirt", "colorway": "White" }, "shoes": { "part": "sneakers", "colorway": "White" }, "earrings": { "part": "earrings", "colorway": "Silver" } }
+    },
+    "roteirista-estrategista": {
+      "name": "Roteirista-estrategista",
+      "area": "roteiro",
+      "look": { "body": "bust", "skin": "Tan", "hair": { "part": "long_waves", "color": "#8d2d27" }, "top": { "part": "turtleneck", "color": "#8a5bd0" }, "pants": { "part": "jeans", "colorway": "Original" }, "shoes": { "part": "sneakers", "colorway": "Original" }, "shades": { "part": "glasses", "colorway": "Tortoise" } }
+    },
+    "social-media": {
+      "name": "Social media",
+      "area": "entrega",
+      "look": { "body": "bust", "skin": "Pale", "hair": { "part": "shoulder_length", "color": "#be7743" }, "top": { "part": "tshirt", "color": "#36b3c7" }, "pants": { "part": "short_skirt", "colorway": "White" }, "shoes": { "part": "sneakers", "colorway": "Original" }, "earrings": { "part": "earrings", "colorway": "Rose gold" } }
+    },
+    "verificador-de-fatos": {
+      "name": "Verificador de fatos",
+      "area": "criticos",
+      "look": { "body": "flat", "skin": "Dark", "hair": { "part": "parted", "color": "#daccc9" }, "top": { "part": "long_sleeved_shirt", "colorway": "White" }, "jacket": { "part": "blazer", "color": "#e07a2f" }, "pants": { "part": "jeans", "colorway": "Navy" }, "shoes": { "part": "boots", "colorway": "Black" }, "shades": { "part": "glasses", "colorway": "Tortoise" }, "beard": { "part": "goatee", "colorway": "White" } }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 export const inThePage = (page, inPageFunction, ...inputs) => page.evaluate(`(${inPageFunction.toString()})(...${JSON.stringify(inputs)})`);
 
-export const TEXT_SELECTORS = ['h1', '#need', '.diretor h2', '.diretor p', '.esperando-video', '.persona h2', '.persona p', '.persona.finished p', '.persona.cut-off p', '.persona .resultado', '.evento', '.evento.finished'];
+export const TEXT_SELECTORS = ['h1', '#need', '.diretor h2', '.diretor p', '.esperando-video', '.persona h2', '.persona p', '.persona.finished p', '.persona.cut-off p', '.persona .resultado', '.evento', '.evento.finished', '#creditos p'];
 
 export function measureLayout() {
   const viewport = document.documentElement.clientWidth;

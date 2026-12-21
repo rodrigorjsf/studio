@@ -11,6 +11,7 @@
 // WHEN  Run by `npm test` (tests/plugin-structure.test.mjs); run by hand after touching plugin/.
 // HOW   node scripts/check-plugin.mjs [marketplace-root]   (default: this repo)
 //       Prints {"ok":bool,"plugins":[names],"errors":[messages]} and exits 1 when not ok.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -75,6 +76,105 @@ function checkPlugin(dir, expectedName, errors) {
   checkPreparacaoHosts(dir, expectedName, errors);
   checkRemotionAttribution(dir, expectedName, errors);
   checkHooks(dir, expectedName, errors);
+  checkPainelCast(dir, expectedName, errors);
+}
+
+const PAINEL_FOLDER = 'painel';
+const CAST_FILE = `${PAINEL_FOLDER}/elenco.json`;
+const ART_FOLDER = `${PAINEL_FOLDER}/arte`;
+const ART_RECORD = 'arte.json';
+const ART_SOURCE_ID = 'painel-art';
+const SINGLE_CHARACTERS = ['diretor', 'ajudante'];
+const ART_CREDITS = [
+  ['Pablo De Lucca', 'does not credit Pablo De Lucca'],
+  ['MetroCity', 'does not credit the MetroCity pack of JIK-A-4'],
+];
+
+const isFilled = (value) => typeof value === 'string' && value.trim() !== '';
+
+function checkCastEntry(id, entry, areas, errors, where) {
+  if (!isFilled(entry?.name)) errors.push(`${where}: "${id}" needs a name`);
+  if (!areas.includes(entry?.area)) errors.push(`${where}: "${id}" is in the area "${entry?.area}", which the table does not define`);
+  if (!entry?.look || typeof entry.look !== 'object') errors.push(`${where}: "${id}" needs a look`);
+}
+
+function checkCast(dir, pluginName, errors) {
+  const file = path.join(dir, CAST_FILE);
+  const where = `${pluginName}: ${CAST_FILE}`;
+  if (!fs.existsSync(file)) {
+    errors.push(`${where} is missing (it ties every persona, the Diretor and the helper to a name, a look and an area)`);
+    return null;
+  }
+  const cast = readJson(file, errors, where);
+  if (!cast) return null;
+  const areas = Object.keys(cast.areas ?? {});
+  const agentsDir = path.join(dir, 'agents');
+  const personas = fs.existsSync(agentsDir) ? fs.readdirSync(agentsDir).filter((name) => name.endsWith('.md')).map((name) => name.replace(/\.md$/, '')) : [];
+  for (const id of SINGLE_CHARACTERS) {
+    if (cast[id]) checkCastEntry(id, cast[id], areas, errors, where);
+    else errors.push(`${where} has no entry for "${id}"`);
+  }
+  for (const id of personas.filter((name) => !cast.personas?.[name])) errors.push(`${where} has no entry for the persona "${id}"`);
+  for (const [id, entry] of Object.entries(cast.personas ?? {})) {
+    if (personas.includes(id)) checkCastEntry(id, entry, areas, errors, where);
+    else errors.push(`${where} lists "${id}", which is no persona of the package (agents/${id}.md is missing)`);
+  }
+  return [...SINGLE_CHARACTERS, ...Object.keys(cast.personas ?? {})];
+}
+
+function filesBelow(folder, rel = '') {
+  return fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const relPath = rel ? `${rel}/${entry.name}` : entry.name;
+    return entry.isDirectory() ? filesBelow(path.join(folder, entry.name), relPath) : [relPath];
+  });
+}
+
+function checkArtRecord(dir, pluginName, errors, characters) {
+  const where = `${pluginName}: ${ART_FOLDER}`;
+  const recordFile = path.join(dir, ART_FOLDER, ART_RECORD);
+  if (!fs.existsSync(recordFile)) {
+    errors.push(`${where}/${ART_RECORD} is missing (the record of every image of the Painel's characters and rooms)`);
+    return null;
+  }
+  const record = readJson(recordFile, errors, `${where}/${ART_RECORD}`);
+  if (!record) return null;
+  const listed = record.arquivos ?? {};
+  for (const id of characters) {
+    const image = `personagens/${id}.png`;
+    if (!(image in listed) || !fs.existsSync(path.join(dir, ART_FOLDER, image))) errors.push(`${where}/${image} is missing`);
+  }
+  for (const image of filesBelow(path.join(dir, ART_FOLDER)).filter((name) => name !== ART_RECORD)) {
+    if (!(image in listed)) errors.push(`${where}/${image} is not listed in ${ART_RECORD}`);
+  }
+  for (const [image, sha256] of Object.entries(listed)) {
+    const imageFile = path.join(dir, ART_FOLDER, image);
+    if (fs.existsSync(imageFile) && createHash('sha256').update(fs.readFileSync(imageFile)).digest('hex') !== sha256) {
+      errors.push(`${where}/${image} does not match the sha256 ${ART_RECORD} keeps`);
+    }
+  }
+  return record;
+}
+
+function checkArtCredit(dir, pluginName, errors, record) {
+  const vendorFile = path.join(dir, 'vendor.json');
+  const vendor = fs.existsSync(vendorFile) ? readJson(vendorFile, errors, `${pluginName}: vendor.json`) : null;
+  const source = vendor?.sources?.find((candidate) => candidate.id === ART_SOURCE_ID);
+  if (!source) errors.push(`${pluginName}: vendor.json has no ${ART_SOURCE_ID} source for the Painel art`);
+  else if (source.sha !== record.origem?.commit) errors.push(`${pluginName}: vendor.json ${ART_SOURCE_ID} pins a commit other than the one ${ART_RECORD} records`);
+  const noticeFile = path.join(dir, 'THIRD_PARTY.md');
+  const notice = fs.existsSync(noticeFile) ? fs.readFileSync(noticeFile, 'utf8') : '';
+  if (!record.origem?.commit || !notice.includes(record.origem.commit)) errors.push(`${pluginName}: THIRD_PARTY.md does not name the pixel-agents commit`);
+  for (const [phrase, problem] of ART_CREDITS) {
+    if (!notice.includes(phrase)) errors.push(`${pluginName}: THIRD_PARTY.md ${problem}`);
+  }
+}
+
+function checkPainelCast(dir, pluginName, errors) {
+  if (!fs.existsSync(path.join(dir, PAINEL_FOLDER))) return;
+  const characters = checkCast(dir, pluginName, errors);
+  if (!characters) return;
+  const record = checkArtRecord(dir, pluginName, errors, characters);
+  if (record) checkArtCredit(dir, pluginName, errors, record);
 }
 
 const REPORTER_FILE = 'hooks/painel-reporter.mjs';

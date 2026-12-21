@@ -269,3 +269,19 @@ test('without the headless browser the page tests skip and say why, and on a pla
   assert.match(browserMissing(nowhere, 'darwin'), /Linux only, not on darwin/);
   assert.match(browserMissing(path.join(nowhere, 'not-there'), 'linux'), /not installed/);
 });
+
+test('the page names the art it is drawn with: pixel-agents and its licence, and the MetroCity pack and its licence, in the footer of the page', { skip: browserMissing() }, async () => {
+  const live = await livePainel();
+  try {
+    await live.page.open(live.painel.address);
+    await live.page.until(text('notice'), 'Nenhuma persona trabalhou ainda.');
+    const credit = await live.page.evaluate(text('creditos'));
+    for (const named of ['pixel-agents', 'Pablo De Lucca', 'MIT', 'MetroCity', 'JIK-A-4', 'CC0']) assert.ok(credit.includes(named), named);
+    const tree = await accessibleTree(live.page);
+    const [footer] = tree.withRole('contentinfo');
+    assert.ok(footer, 'the credit sits in a footer landmark');
+    assert.match(tree.textUnder(footer).join(' '), /pixel-agents.*MetroCity/);
+  } finally {
+    await live.close();
+  }
+});

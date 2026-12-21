@@ -25,6 +25,8 @@ test('the repo marketplace and the estudio package pass the structure check', ()
 // ---- fixture marketplaces: a minimal valid package, then one defect per test ----
 import fs from 'node:fs';
 import os from 'node:os';
+import { createHash } from 'node:crypto';
+import { encodePng } from '../scripts/lib/png.mjs';
 
 const fixtureRoots = [];
 
@@ -1291,4 +1293,104 @@ test('a hook that runs a file the package does not have is rejected', () => {
 test('a hooks.json that names an event Claude Code does not send is rejected', () => {
   const lost = [{ hooks: [{ type: 'command', command: 'exit 0' }] }];
   assertRejected(fixture({ 'plugin/estudio/hooks/hooks.json': JSON.stringify({ hooks: { Eclipse: lost } }) }), 'hooks.json: declares the event "Eclipse"');
+});
+
+const CAST_PERSONAS = ['social-media', 'verificador-de-fatos', 'pesquisador-de-arquivo', 'critico-de-roteiro', 'critico-do-espectador', 'estrategista-de-embalagem', 'analista-do-canal'];
+const ART_COMMIT = '746663cbc0a35ac7a9ed27b2e5f26f1ad5fe38bc';
+const THIRD_PARTY_FILE = 'plugin/estudio/THIRD_PARTY.md';
+const VENDOR_FILE = 'plugin/estudio/vendor.json';
+const sha256Of = (bytes) => createHash('sha256').update(bytes).digest('hex');
+const blankSheet = encodePng({ width: 128, height: 96, data: new Uint8Array(128 * 96 * 4) });
+const blankRoom = encodePng({ width: 32, height: 32, data: new Uint8Array(32 * 32 * 4) });
+
+function paintedPackage(change = {}) {
+  const castEntry = { name: 'Nome', area: 'pesquisa', look: { body: 'flat' } };
+  const cast = {
+    areas: { direcao: { name: 'Direção' }, pesquisa: { name: 'Pesquisa' } },
+    diretor: { ...castEntry, area: 'direcao' },
+    ajudante: { ...castEntry, area: 'direcao' },
+    personas: Object.fromEntries(CAST_PERSONAS.map((id) => [id, { ...castEntry }])),
+  };
+  change.cast?.(cast);
+  const images = new Map([['sala.png', blankRoom]]);
+  for (const id of ['diretor', 'ajudante', ...CAST_PERSONAS]) images.set(`personagens/${id}.png`, blankSheet);
+  change.images?.(images);
+  const record = {
+    origem: { commit: ART_COMMIT, inputsSha256: 'a'.repeat(64) },
+    arquivos: Object.fromEntries([...images].map(([name, bytes]) => [name, sha256Of(bytes)])),
+  };
+  change.record?.(record);
+  const vendor = { sources: [{ id: 'painel-art', sha: ART_COMMIT, license: 'MIT AND CC0-1.0', mode: 'composed', files: [] }] };
+  change.vendor?.(vendor);
+  const notice = change.thirdParty ? change.thirdParty(THIRD_PARTY_TEXT) : THIRD_PARTY_TEXT;
+  const files = {
+    'plugin/estudio/painel/elenco.json': JSON.stringify(cast),
+    'plugin/estudio/painel/arte/arte.json': JSON.stringify(record),
+    [VENDOR_FILE]: JSON.stringify(vendor),
+    [THIRD_PARTY_FILE]: notice,
+  };
+  for (const [name, bytes] of images) files[`plugin/estudio/painel/arte/${name}`] = bytes;
+  return files;
+}
+
+const THIRD_PARTY_TEXT = `# Third-party material\n\npixel-agents at ${ART_COMMIT}, MIT, Copyright (c) 2026 Pablo De Lucca; its characters are based on JIK-A-4's MetroCity pack, CC0 1.0.\n`;
+
+test('a package whose Painel table ties every persona, the Diretor and the helper to a name, an area and a look, with an image and a credit for each, passes', () => {
+  const { code, verdict } = check(fixture(paintedPackage()));
+  assert.deepEqual(verdict.errors, []);
+  assert.equal(code, 0);
+});
+
+test('a persona the Painel table leaves out is rejected, so a new persona is never invisible', () => {
+  assertRejected(fixture(paintedPackage({ cast: (cast) => { delete cast.personas['social-media']; } })), 'painel/elenco.json has no entry for the persona "social-media"');
+});
+
+test('a Painel table entry with no persona behind it is rejected', () => {
+  assertRejected(fixture(paintedPackage({ cast: (cast) => { cast.personas.fantasma = { name: 'Fantasma', area: 'pesquisa', look: { body: 'flat' } }; } })), 'painel/elenco.json lists "fantasma", which is no persona of the package');
+});
+
+test('a Painel table without the Diretor or without the helper is rejected', () => {
+  assertRejected(fixture(paintedPackage({ cast: (cast) => { delete cast.diretor; } })), 'painel/elenco.json has no entry for "diretor"');
+  assertRejected(fixture(paintedPackage({ cast: (cast) => { delete cast.ajudante; } })), 'painel/elenco.json has no entry for "ajudante"');
+});
+
+test('a Painel table entry without a name, an area of the table or a look is rejected', () => {
+  assertRejected(fixture(paintedPackage({ cast: (cast) => { cast.personas['social-media'].name = ''; } })), 'painel/elenco.json: "social-media" needs a name');
+  assertRejected(fixture(paintedPackage({ cast: (cast) => { cast.personas['social-media'].area = 'cozinha'; } })), 'painel/elenco.json: "social-media" is in the area "cozinha", which the table does not define');
+  assertRejected(fixture(paintedPackage({ cast: (cast) => { delete cast.personas['social-media'].look; } })), 'painel/elenco.json: "social-media" needs a look');
+});
+
+test('a Painel folder without its table is rejected', () => {
+  assertRejected(fixture({ 'plugin/estudio/painel/servidor.mjs': 'export {};\n' }), 'painel/elenco.json is missing');
+});
+
+test('a character with no image is rejected', () => {
+  assertRejected(fixture(paintedPackage({ images: (images) => images.delete('personagens/social-media.png') })), 'painel/arte/personagens/social-media.png is missing');
+});
+
+test('an image the art record does not list is rejected, since art with no credit cannot hide in the package', () => {
+  assertRejected(fixture(paintedPackage({ images: (images) => images.set('personagens/extra.png', blankSheet), record: (record) => { delete record.arquivos['personagens/extra.png']; } })), 'painel/arte/personagens/extra.png is not listed in arte.json');
+});
+
+test('an image that no longer matches the sha256 its art record keeps is rejected', () => {
+  assertRejected(fixture(paintedPackage({ record: (record) => { record.arquivos['sala.png'] = 'b'.repeat(64); } })), 'painel/arte/sala.png does not match the sha256 arte.json keeps');
+});
+
+test('art whose source the third-party material does not record is rejected', () => {
+  assertRejected(fixture(paintedPackage({ vendor: (vendor) => { vendor.sources = []; } })), 'vendor.json has no painel-art source for the Painel art');
+  assertRejected(fixture(paintedPackage({ vendor: (vendor) => { vendor.sources[0].sha = 'c'.repeat(40); } })), 'vendor.json painel-art pins a commit other than the one arte.json records');
+});
+
+test('art whose third-party notice leaves out the commit or either licence holder is rejected', () => {
+  assertRejected(fixture(paintedPackage({ thirdParty: (text) => text.replace(ART_COMMIT, 'unknown') })), 'THIRD_PARTY.md does not name the pixel-agents commit');
+  assertRejected(fixture(paintedPackage({ thirdParty: (text) => text.replace('Pablo De Lucca', 'someone') })), 'THIRD_PARTY.md does not credit Pablo De Lucca');
+  assertRejected(fixture(paintedPackage({ thirdParty: (text) => text.replace('MetroCity', 'a pack') })), 'THIRD_PARTY.md does not credit the MetroCity pack of JIK-A-4');
+});
+
+test('the shipped package carries the table, an image for every persona, and the credit of its art', () => {
+  const root = path.join(repoRoot, 'plugin', 'estudio');
+  const cast = JSON.parse(fs.readFileSync(path.join(root, 'painel', 'elenco.json'), 'utf8'));
+  const agents = fs.readdirSync(path.join(root, 'agents')).map((file) => file.replace(/\.md$/, '')).sort();
+  assert.deepEqual(Object.keys(cast.personas).sort(), agents);
+  for (const id of ['diretor', 'ajudante', ...agents]) assert.ok(fs.existsSync(path.join(root, 'painel', 'arte', 'personagens', `${id}.png`)), id);
 });
