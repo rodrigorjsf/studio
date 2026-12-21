@@ -4,7 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  EXIT_CANNOT_LISTEN, EXIT_CANNOT_WRITE, OPEN_FILE, REASONS_FILE, SESSIONS_FOLDER, noteReason, painelFolderOf, recordProblem,
+  EXIT_CANNOT_LISTEN, EXIT_CANNOT_WRITE, OPEN_FILE, SESSIONS_FOLDER, clearPainelFolder, noteReason, painelFolderOf, recordProblem,
 } from '../scripts/lib/painel-registro.mjs';
 import { estado } from '../scripts/lib/estado.mjs';
 import { isQuiet, pageContact } from '../scripts/lib/painel-encerramento.mjs';
@@ -247,9 +247,7 @@ function close() {
   clearInterval(poll);
   clearInterval(quietWatch);
   clearInterval(keepAlive);
-  fs.rmSync(openFile, { force: true });
-  fs.rmSync(path.join(folder, REASONS_FILE), { force: true });
-  fs.rmSync(sessionsFolder, { recursive: true, force: true });
+  clearPainelFolder(folder);
   for (const response of watchers) response.end();
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 1000).unref();

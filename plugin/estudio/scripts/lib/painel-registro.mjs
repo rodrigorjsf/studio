@@ -80,6 +80,10 @@ export function estudioKey(root) {
   return crypto.createHash('sha256').update(process.platform === 'win32' ? normalized.toLowerCase() : normalized).digest('hex').slice(0, 16);
 }
 
+export function clearPainelFolder(folder) {
+  for (const leftover of [OPEN_FILE, REASONS_FILE, SESSIONS_FOLDER]) fs.rmSync(path.join(folder, leftover), { recursive: true, force: true });
+}
+
 export const painelFolderOf = (dataDir, root) => path.join(dataDir, PAINEL_FOLDER, estudioKey(root));
 
 const foldersIn = (dir) => {

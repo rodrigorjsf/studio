@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { MARKER } from './layout.mjs';
 import { openerOf } from './navegador.mjs';
 import {
-  EXIT_CANNOT_LISTEN, EXIT_CANNOT_WRITE, OPENING_LOCK, OPEN_FILE, REASONS_FILE, SESSIONS_FOLDER, painelFolderOf,
+  EXIT_CANNOT_LISTEN, EXIT_CANNOT_WRITE, OPENING_LOCK, OPEN_FILE, clearPainelFolder, painelFolderOf,
 } from './painel-registro.mjs';
 
 const SERVER_FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'painel', 'servidor.mjs');
@@ -113,10 +113,6 @@ async function takeLock(folder) {
   return null;
 }
 
-function deleteLeftovers(folder) {
-  for (const leftover of [OPEN_FILE, REASONS_FILE, SESSIONS_FOLDER]) fs.rmSync(path.join(folder, leftover), { recursive: true, force: true });
-}
-
 function detachedServer(root, dataDir) {
   const server = spawn(process.execPath, [SERVER_FILE, root, dataDir], { detached: true, stdio: 'ignore', windowsHide: true });
   server.unref();
@@ -173,7 +169,7 @@ function startServer(folder, root, dataDir) {
 async function openIn(folder, root, dataDir) {
   const running = await runningIn(folder);
   if (running) return { open: true, registry: running };
-  deleteLeftovers(folder);
+  clearPainelFolder(folder);
   return startServer(folder, root, dataDir);
 }
 
