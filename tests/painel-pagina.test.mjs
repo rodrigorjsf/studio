@@ -447,6 +447,7 @@ test('when the art cannot be loaded the page still lists the whole studio as tex
     await page.until(text('notice'), 'Nenhuma persona trabalhou ainda.');
     reportAll(events, scene);
     await page.until(PERSONA_COUNT, 1);
+    await page.until(`document.querySelector('#personas .resultado')?.textContent ?? ''`, 'Resultado: reprovou: sem gancho');
     assert.equal(await page.evaluate("document.getElementById('estudio').hidden"), true);
     const [critic] = await personasOf(page);
     assert.deepEqual([critic[0], critic.at(-2)], ['Crítico de roteiro', 'Resultado: reprovou: sem gancho']);
