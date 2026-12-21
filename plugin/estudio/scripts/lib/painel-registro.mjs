@@ -31,6 +31,7 @@ const AFTER_VIDEO_NAME = /^(?:$|[\s/\\"'`)\]},;:!?]|\.(?:\s|$))/u;
 const PATH_SEPARATOR = /^[\\/]/;
 const QUESTION_TOOL = 'AskUserQuestion';
 const AGENT_TOOL = 'Agent';
+const COMPLETED_CALL = 'completed';
 
 const ARCHIVE_SEARCH_START = /__start_archive_search$/;
 const ARCHIVE_SEARCH_POLL = /__poll_archive_search$/;
@@ -172,7 +173,8 @@ function toolRecords(event, base, root) {
     const callee = personaOf(event.tool_input?.subagent_type);
     const target = identifierOr(event.tool_response?.agentId);
     if (starting) return [{ ...base, type: 'launch', callee, ...call, ...videoOf(event.tool_input?.prompt, root) }];
-    return target ? [{ ...base, type: 'launched', callee, target, ...call, ...videoOf(event.tool_input?.prompt, root) }] : [];
+    const completed = event.tool_response?.status === COMPLETED_CALL ? { completed: true } : {};
+    return target ? [{ ...base, type: 'launched', callee, target, ...completed, ...call, ...videoOf(event.tool_input?.prompt, root) }] : [];
   }
   const video = base.agent ? videoOfToolInput(event.tool_input, root) : {};
   const tool = { ...base, type: starting ? 'tool-start' : 'tool-end', work: workOfTool(toolName, event.tool_input), ...call, ...video };

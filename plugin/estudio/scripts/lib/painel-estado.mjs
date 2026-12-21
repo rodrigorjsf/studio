@@ -1,5 +1,5 @@
 import {
-  CUT_OFF_TEXT, NEEDED_TITLE, OUTSIDE_WORK, PAINEL_TITLE, STARTED_TEXT, areaOf, directorAreaOf, directorSentenceOf, finishedResultOf, isStageWork, nameOf, sentenceOf,
+  CUT_OFF_TEXT, NEEDED_TITLE, OUTSIDE_WORK, PAINEL_TITLE, STARTED_TEXT, areaOf, codesOf, directorAreaOf, directorSentenceOf, finishedResultOf, isStageWork, nameOf, sentenceOf,
 } from './painel-personas.mjs';
 
 const SWAP_TOLERANCE_MS = 1000;
@@ -102,11 +102,13 @@ function collect(records) {
   const sessions = sessionsOf(records);
   const launches = [];
   const launched = new Map();
+  const completedCalls = [];
   const permissions = [];
   const replies = new Map();
   for (const record of records) {
     if (record.type === 'launch') launches.push(record);
     if (record.type === 'launched') launched.set(agentKey(record.session, record.target), record);
+    if (record.type === 'launched' && record.completed === true) completedCalls.push(record);
     if (record.type === 'permission') permissions.push(record);
     const reply = replies.get(agentKey(record.session, record.agent)) ?? { answers: [], continues: [] };
     if (ANSWERS_A_REQUEST.has(record.type)) reply.answers.push(record.t);
@@ -124,6 +126,10 @@ function collect(records) {
     const agent = agents.get(key) ?? newAgent(record);
     noteAgent(agent, record);
     agents.set(key, agent);
+  }
+  for (const record of completedCalls) {
+    const agent = agents.get(agentKey(record.session, record.target));
+    if (agent && codesOf(agent.persona) === undefined) agent.stoppedAt = Math.max(agent.stoppedAt, record.t);
   }
   return { agents, sessions, launches, launched, permissions, replies };
 }

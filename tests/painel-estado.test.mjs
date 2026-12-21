@@ -284,6 +284,56 @@ test('a session that ends mid-work ends its personas as cut off, leaves the ones
   stopPainel(live.painel);
 });
 
+const FETCH = { url: 'https://example.com' };
+const DELEGATION = { subagent_type: 'web-fetch', prompt: 'Abra a página' };
+const foregroundHelper = (session, agent, answer = { status: 'completed' }) => [
+  session.started(), session.prompted(),
+  session.toolStarted(1, 'Agent', DELEGATION),
+  session.toolStarted(2, 'WebFetch', FETCH, agent), session.toolEnded(2, 'WebFetch', FETCH, agent),
+  session.toolAnswered(1, 'Agent', DELEGATION, { ...answer, agentId: agentIdOf(agent), agentType: 'web-fetch' }),
+];
+
+test('a foreground helper whose start and stop never reach the Painel is working while its call is open and finished when the call answers completed, and the end of the session does not cut it off', async () => {
+  const live = scene();
+  const session = sessionOf(1);
+  const shown = async () => (await stateAt(live.painel.address)).personas.map(({ persona, status, endText }) => ({ persona, status, endText }));
+
+  reportAll(foregroundHelper(session, 7).slice(0, -1), live);
+  assert.deepEqual(await shown(), [{ persona: 'helper', status: 'working', endText: null }]);
+
+  reportAll([...foregroundHelper(session, 7).slice(-1), session.stopped(), session.ended()], live);
+  assert.deepEqual(await shown(), [{ persona: 'helper', status: 'finished', endText: 'terminou' }]);
+  stopPainel(live.painel);
+});
+
+test('a foreground persona that answers completed keeps the verdict of its own stop, whichever of the two arrives first', async () => {
+  const stopFirst = scene();
+  const session = sessionOf(1);
+  const judging = { subagent_type: 'estudio:critico-de-roteiro', prompt: `Julgue projetos/${PROJECT}/videos/${VIDEO}/roteiro.md` };
+  const delegated = (stops) => [
+    session.started(), session.prompted(),
+    session.toolStarted(1, 'Agent', judging),
+    session.personaStarted(3, 'critico-de-roteiro'), session.toolStarted(2, 'Read', { file_path: 'x' }, 3, 'critico-de-roteiro'),
+    ...stops,
+  ];
+  const answered = session.toolAnswered(1, 'Agent', judging, { status: 'completed', agentId: agentIdOf(3), agentType: 'estudio:critico-de-roteiro' });
+  const stopped = session.personaStopped(3, 'critico-de-roteiro', 'aprovado');
+
+  reportAll(delegated([stopped, answered]), stopFirst);
+  const [first] = (await stateAt(stopFirst.painel.address)).personas;
+  assert.deepEqual({ status: first.status, verdict: first.verdict, result: first.result }, { status: 'finished', verdict: 'approved', result: 'aprovado' });
+  stopPainel(stopFirst.painel);
+
+  const answerFirst = scene();
+  reportAll(delegated([answered]), answerFirst);
+  const [working] = (await stateAt(answerFirst.painel.address)).personas;
+  assert.equal(working.status, 'working', 'a Crítico ends with its own stop, which carries the verdict');
+  reportAll([stopped], answerFirst);
+  const [done] = (await stateAt(answerFirst.painel.address)).personas;
+  assert.deepEqual({ status: done.status, verdict: done.verdict, result: done.result }, { status: 'finished', verdict: 'approved', result: 'aprovado' });
+  stopPainel(answerFirst.painel);
+});
+
 test('a persona with no news for the limit and no tool running is shown with no news, one that is inside the limit or has a tool running is not, and a late event brings it back', async () => {
   const session = sessionOf(1);
   const quiet = personaWorking(session, 1, { endWith: [session.toolEnded(1, 'Read', { file_path: 'x' }, 1, 'motion-designer'), session.stopped(1)] });
