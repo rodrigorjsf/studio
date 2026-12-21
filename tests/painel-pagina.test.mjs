@@ -171,8 +171,7 @@ test('at 360 px wide the page fits with nothing wider than the window, and in th
     await page.until(PERSONA_COUNT, 3);
     await page.until(text('need'), 'O estúdio está esperando por você.');
     await page.until("document.querySelectorAll('#esperando > li').length", 1, 8000);
-    const statuses = await page.evaluate("JSON.stringify([...document.querySelectorAll('#personas > li')].map((item) => item.className).sort())");
-    assert.equal(statuses, JSON.stringify(['persona cut-off', 'persona finished', 'persona working']));
+    await page.until("JSON.stringify([...document.querySelectorAll('#personas > li')].map((item) => item.className).sort())", JSON.stringify(['persona cut-off', 'persona finished', 'persona working']), 8000);
     const picture = await inThePage(page, measureCanvas);
     assert.equal(picture.hidden, false);
     assert.ok(picture.shown >= 300 && picture.shown <= PHONE_WIDTH - 32 + 8, `the drawing is ${picture.shown} px wide in a ${PHONE_WIDTH} px window`);
