@@ -51,7 +51,38 @@ export function measureReadability(selectors) {
   };
 }
 
+export function measureCanvas() {
+  const canvas = document.getElementById('estudio');
+  const { width, height } = canvas;
+  const pixels = canvas.getContext('2d').getImageData(0, 0, width, height).data;
+  const colors = new Set();
+  let hash = 2166136261;
+  for (let index = 0; index < pixels.length; index += 4) {
+    const color = (pixels[index] << 16) | (pixels[index + 1] << 8) | pixels[index + 2];
+    colors.add(color);
+    hash = Math.imul(hash ^ color, 16777619) >>> 0;
+  }
+  const corner = (width + 1) * 4;
+  return {
+    hidden: canvas.hidden,
+    shown: canvas.getBoundingClientRect().width,
+    hash,
+    colors: colors.size,
+    corner: [pixels[corner], pixels[corner + 1], pixels[corner + 2]],
+    scene: JSON.parse(canvas.dataset.cena ?? '[]'),
+    needed: canvas.dataset.atencao === 'true',
+  };
+}
+
 export function measureMotion() {
+  const canvasHash = () => {
+    const canvas = document.getElementById('estudio');
+    if (!canvas || canvas.hidden) return null;
+    const pixels = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    let hash = 2166136261;
+    for (let index = 0; index < pixels.length; index += 4) hash = Math.imul(hash ^ ((pixels[index] << 16) | (pixels[index + 1] << 8) | pixels[index + 2]), 16777619) >>> 0;
+    return hash;
+  };
   const boxes = [...document.body.querySelectorAll('*')].map((element) => {
     const box = element.getBoundingClientRect();
     return [box.left, box.top, box.width, box.height].map(Math.round);
@@ -60,6 +91,7 @@ export function measureMotion() {
     reducedMotionAsked: matchMedia('(prefers-reduced-motion: reduce)').matches,
     running: document.getAnimations().length,
     boxes: JSON.stringify(boxes),
+    canvas: canvasHash(),
   };
 }
 

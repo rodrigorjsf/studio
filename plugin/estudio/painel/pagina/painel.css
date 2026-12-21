@@ -7,6 +7,8 @@
   --border: #d5d9e0;
   --accent: #1f6feb;
   --attention: #b45f06;
+  --on-attention: #ffffff;
+  --studio-floor: #2b2a33;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -18,6 +20,7 @@
     --border: #343b46;
     --accent: #6aa5ff;
     --attention: #f2a65a;
+    --on-attention: #14181f;
   }
 }
 
@@ -51,9 +54,24 @@ h1 {
 #need {
   margin: 0 0 0.75rem;
   padding: 0.6rem 0.8rem;
-  border: 1px solid var(--attention);
+  border: 2px solid var(--attention);
   border-radius: 0.4rem;
-  font-weight: 600;
+  background: var(--attention);
+  color: var(--on-attention);
+  font-weight: 700;
+}
+
+#moldura {
+  margin: 0 0 0.75rem;
+  text-align: center;
+  line-height: 0;
+}
+
+#estudio {
+  max-width: 100%;
+  background: var(--studio-floor);
+  border: 1px solid var(--border);
+  image-rendering: pixelated;
 }
 
 #diretores,

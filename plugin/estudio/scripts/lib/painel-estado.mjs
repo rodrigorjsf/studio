@@ -1,5 +1,5 @@
 import {
-  CUT_OFF_TEXT, NEEDED_TITLE, OUTSIDE_WORK, PAINEL_TITLE, STARTED_TEXT, directorSentenceOf, finishedResultOf, nameOf, sentenceOf,
+  CUT_OFF_TEXT, NEEDED_TITLE, OUTSIDE_WORK, PAINEL_TITLE, STARTED_TEXT, areaOf, directorAreaOf, directorSentenceOf, finishedResultOf, isStageWork, nameOf, sentenceOf,
 } from './painel-personas.mjs';
 
 const SWAP_TOLERANCE_MS = 1000;
@@ -15,7 +15,7 @@ const agentKey = (session, agent) => `${session}\u0000${agent ?? ''}`;
 
 function sessionOf(sessions, record) {
   const session = sessions.get(record.session) ?? {
-    id: record.session, startedAt: record.t, lastAt: 0, lastStartAt: 0, endedAt: 0, promptAt: 0, activityAt: 0, closedAt: 0, interruptedAt: 0,
+    id: record.session, startedAt: record.t, lastAt: 0, lastStartAt: 0, endedAt: 0, promptAt: 0, activityAt: 0, closedAt: 0, interruptedAt: 0, workAt: 0, work: null, stageAt: 0, stage: null,
   };
   session.startedAt = Math.min(session.startedAt, record.t);
   sessions.set(record.session, session);
@@ -29,6 +29,8 @@ function noteMainThread(session, record) {
   if (record.agent) return;
   if (record.type === 'prompt') session.promptAt = Math.max(session.promptAt, record.t);
   if (MAIN_THREAD_ACTIVITY.has(record.type)) session.activityAt = Math.max(session.activityAt, record.t);
+  if (record.type === 'tool-start' && record.t >= session.workAt) Object.assign(session, { workAt: record.t, work: record.work });
+  if (record.type === 'tool-start' && isStageWork(record.work) && record.t >= session.stageAt) Object.assign(session, { stageAt: record.t, stage: record.work });
   if (record.type === 'turn-end' || record.type === 'interrupt') session.closedAt = Math.max(session.closedAt, record.t);
   if (record.type === 'interrupt') session.interruptedAt = Math.max(session.interruptedAt, record.t);
 }
@@ -181,6 +183,7 @@ function personasOf(agents, sessions, videos, numbers, now) {
       sessionNumber: numbers.get(agent.session),
       persona: agent.persona,
       name: nameOf(agent.persona),
+      area: areaOf(agent.persona),
       project: videos.get(key)?.project ?? null,
       video: videos.get(key)?.video ?? null,
       status,
@@ -222,6 +225,8 @@ function pendingRequestsOf({ permissions, sessions, replies }) {
 
 const isTurnOpen = (session) => session.promptAt > session.closedAt || session.activityAt > session.closedAt + SWAP_TOLERANCE_MS;
 
+const isInTurn = (session, at) => at > 0 && at >= session.promptAt && at > session.closedAt;
+
 function directorOf(session, number, { pending, personas, waiting }) {
   const asking = pending.filter((request) => request.session === session.id);
   let status = 'free';
@@ -235,7 +240,16 @@ function directorOf(session, number, { pending, personas, waiting }) {
     status = 'waiting-her';
     reason = 'video';
   }
-  return { session: session.id, sessionNumber: number, status, reason, sentence: directorSentenceOf(status, reason) };
+  const working = status === 'working';
+  return {
+    session: session.id,
+    sessionNumber: number,
+    status,
+    reason,
+    sentence: directorSentenceOf(status, reason),
+    work: working && isInTurn(session, session.workAt) ? session.work : null,
+    area: directorAreaOf(working && isInTurn(session, session.stageAt) ? session.stage : null),
+  };
 }
 
 const NEED_ORDER = ['question', 'permission', 'video'];
@@ -256,6 +270,14 @@ export function stateOf(records, now, waitingFromEstado = []) {
   if (waiting.length > 0) reasons.push('video');
   const neededReason = NEED_ORDER.find((reason) => reasons.includes(reason)) ?? null;
   return {
-    now, title: neededReason ? NEEDED_TITLE : PAINEL_TITLE, needed: neededReason !== null, neededReason, waiting, directors, personas, events: eventsOf(personas),
+    now,
+    title: neededReason ? NEEDED_TITLE : PAINEL_TITLE,
+    needed: neededReason !== null,
+    neededReason,
+    neededSentence: neededReason ? directorSentenceOf('waiting-her', neededReason) : null,
+    waiting,
+    directors,
+    personas,
+    events: eventsOf(personas),
   };
 }

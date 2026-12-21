@@ -1,3 +1,5 @@
+import { createDrawing, loadArt } from './desenho.mjs';
+
 const personas = document.getElementById('personas');
 const directors = document.getElementById('diretores');
 const waiting = document.getElementById('esperando');
@@ -5,6 +7,7 @@ const events = document.getElementById('eventos');
 const eventsTitle = document.getElementById('eventos-titulo');
 const notice = document.getElementById('notice');
 const need = document.getElementById('need');
+const canvas = document.getElementById('estudio');
 const PLAIN_TITLE = 'Painel do Estúdio';
 const POLL_MS = 2000;
 const TICK_MS = 1000;
@@ -12,6 +15,8 @@ const TICK_MS = 1000;
 let shown = { now: 0, title: PLAIN_TITLE, needed: false, waiting: [], directors: [], personas: [], events: [] };
 let receivedAt = Date.now();
 let offline = false;
+let cast = null;
+let drawing = null;
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 
@@ -43,10 +48,16 @@ function elementWith(tag, text, className) {
 
 const sessionLabelOf = (sessionNumber, sessions) => (sessions > 1 ? ` · sessão ${sessionNumber}` : '');
 
+function areaLineOf(area) {
+  const name = cast?.areas[area]?.name;
+  return name ? [elementWith('p', `Área: ${name}`, 'area')] : [];
+}
+
 function directorItem(director, sessions) {
   const item = document.createElement('li');
   item.className = `diretor ${director.status}`;
-  item.append(elementWith('h2', `Diretor${sessionLabelOf(director.sessionNumber, sessions)}`), elementWith('p', director.sentence));
+  item.dataset.area = director.area;
+  item.append(elementWith('h2', `Diretor${sessionLabelOf(director.sessionNumber, sessions)}`), elementWith('p', director.sentence), ...areaLineOf(director.area));
   return item;
 }
 
@@ -57,6 +68,7 @@ function waitingItem(video) {
 function personaItem(persona, now, sessions) {
   const item = document.createElement('li');
   item.className = `persona ${persona.status}`;
+  item.dataset.area = persona.area;
   item.append(
     elementWith('h2', `${persona.name}${sessionLabelOf(persona.sessionNumber, sessions)}`),
     elementWith('p', videoLabelOf(persona)),
@@ -64,6 +76,7 @@ function personaItem(persona, now, sessions) {
     elementWith('p', timeOf(persona, now)),
   );
   if (persona.result) item.append(elementWith('p', `Resultado: ${persona.result}`, 'resultado'));
+  item.append(...areaLineOf(persona.area));
   return item;
 }
 
@@ -85,6 +98,7 @@ function render() {
   personas.replaceChildren(...shown.personas.map((persona) => personaItem(persona, now, sessions)));
   eventsTitle.hidden = shown.events.length === 0;
   events.replaceChildren(...shown.events.map((event) => eventItem(event, sessions)));
+  if (drawing && !offline) drawing.update(shown, now);
 }
 
 function show(state) {
@@ -114,6 +128,26 @@ function followByStream() {
   stream.addEventListener('error', lostConnection);
 }
 
+async function startDrawing() {
+  try {
+    cast = await (await fetch('elenco.json', { cache: 'no-store' })).json();
+    const art = await loadArt(cast);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    drawing = createDrawing(canvas, cast, art, { reducedMotion: () => reduced.matches });
+    const fit = () => drawing.resize(canvas.parentElement.clientWidth);
+    new ResizeObserver(fit).observe(canvas.parentElement);
+    addEventListener('resize', fit);
+    reduced.addEventListener('change', render);
+    canvas.hidden = false;
+    fit();
+    render();
+  } catch {
+    drawing = null;
+    canvas.hidden = true;
+  }
+}
+
+startDrawing();
 if (typeof EventSource === 'function') followByStream();
 else followByPolling();
 setInterval(render, TICK_MS);

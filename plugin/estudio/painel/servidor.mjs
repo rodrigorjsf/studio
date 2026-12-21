@@ -16,20 +16,40 @@ const LOOPBACK = '127.0.0.1';
 const POLL_MS = 400;
 const KEEP_ALIVE_MS = 15000;
 const WAITING_CACHE_MS = 1500;
-const pageFolder = path.join(path.dirname(fileURLToPath(import.meta.url)), 'pagina');
+const painelFolder = path.dirname(fileURLToPath(import.meta.url));
+const pageFolder = path.join(painelFolder, 'pagina');
+const artFolder = path.join(painelFolder, 'arte');
+
+const JSON_TYPE = 'application/json; charset=utf-8';
+const SCRIPT_TYPE = 'text/javascript; charset=utf-8';
+const CHARACTER_ROUTE = /^arte\/personagens\/([a-z0-9-]{1,60})\.png$/;
 
 const PAGE_FILES = {
-  '': ['index.html', 'text/html; charset=utf-8'],
-  'painel.js': ['painel.js', 'text/javascript; charset=utf-8'],
-  'painel.css': ['painel.css', 'text/css; charset=utf-8'],
+  '': [path.join(pageFolder, 'index.html'), 'text/html; charset=utf-8'],
+  'painel.js': [path.join(pageFolder, 'painel.js'), SCRIPT_TYPE],
+  'cena.mjs': [path.join(pageFolder, 'cena.mjs'), SCRIPT_TYPE],
+  'desenho.mjs': [path.join(pageFolder, 'desenho.mjs'), SCRIPT_TYPE],
+  'painel.css': [path.join(pageFolder, 'painel.css'), 'text/css; charset=utf-8'],
+  'elenco.json': [path.join(painelFolder, 'elenco.json'), JSON_TYPE],
+  'arte/arte.json': [path.join(artFolder, 'arte.json'), JSON_TYPE],
+  'arte/sala.png': [path.join(artFolder, 'sala.png'), 'image/png'],
 };
+
+const CAST = JSON.parse(fs.readFileSync(PAGE_FILES['elenco.json'][0], 'utf8'));
+const CHARACTERS = new Set(['diretor', 'ajudante', ...Object.keys(CAST.personas)]);
+
+function staticFileOf(target) {
+  if (Object.hasOwn(PAGE_FILES, target)) return PAGE_FILES[target];
+  const character = CHARACTER_ROUTE.exec(target)?.[1];
+  return character && CHARACTERS.has(character) ? [path.join(artFolder, 'personagens', `${character}.png`), 'image/png'] : null;
+}
 
 const SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'no-referrer',
   'Cross-Origin-Resource-Policy': 'same-origin',
-  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
 };
 
 const folder = painelFolderOf(dataDir, root);
@@ -202,10 +222,8 @@ function handle(request, response, address) {
   if (target === 'estado') return answerWith(response, 200, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify(currentState()));
   if (target === 'fluxo') return watch(request, response);
   if (route.length === 0) return answerWith(response, 302, { Location: `/${token}/` }, '');
-  if (Object.hasOwn(PAGE_FILES, target)) {
-    const [file, type] = PAGE_FILES[target];
-    return answerWith(response, 200, { 'Content-Type': type }, fs.readFileSync(path.join(pageFolder, file)));
-  }
+  const served = staticFileOf(target);
+  if (served) return answerWith(response, 200, { 'Content-Type': served[1] }, fs.readFileSync(served[0]));
   return answerWith(response, 404, { 'Content-Type': 'text/plain; charset=utf-8' }, 'Não encontrado.\n');
 }
 
