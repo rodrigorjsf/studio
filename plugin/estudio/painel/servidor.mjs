@@ -221,7 +221,7 @@ function handle(request, response, address) {
   const target = route.join('/');
   if (target === 'paginas') return answerWith(response, 200, { 'Content-Type': JSON_TYPE }, JSON.stringify({ pages: watchers.size }));
   page.asked();
-  if (target === 'estado') return answerWith(response, 200, { 'Content-Type': 'application/json; charset=utf-8' }, JSON.stringify(currentState()));
+  if (target === 'estado') return answerWith(response, 200, { 'Content-Type': JSON_TYPE }, JSON.stringify(currentState()));
   if (target === 'fluxo') return watch(request, response);
   if (route.length === 0) return answerWith(response, 302, { Location: `/${token}/` }, '');
   const served = staticFileOf(target);
