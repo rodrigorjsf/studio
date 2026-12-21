@@ -902,7 +902,7 @@ The Painel ([ADR 0018](adr/0018-the-painel-is-a-local-page-fed-by-plugin-hooks.m
 | What | Command |
 |---|---|
 | One session of a scenario, on a surface (`real-*` scenarios run the plugin's own personas and `services` server, with only its hooks replaced; `real-archive-search` takes about 25 minutes of `agy`) | `with-claude-token node scripts/painel-sonda/gravar.mjs <scenario> --surface <wsl-app\|wsl-cli\|windows-app> --out <folder>`; `wsl-app` is the binary the desktop app runs in WSL, started the way the app starts it (stream-json in and out, permission requests and interrupts over the control protocol), `windows-app` the app's `claude.exe` run from WSL through interop; the scenarios are in `cenarios.mjs` |
-| The recorded events, with private content removed | `node scripts/painel-sonda/anonimizar.mjs <folder> tests/painel-eventos/<name>.jsonl`; `tests/painel-eventos.test.mjs` checks them, and `tests/painel-eventos/README.md` says how to record them again |
+| The recorded events, with private content removed | `node scripts/painel-sonda/anonimizar.mjs <folder> tests/painel-eventos/<name>.jsonl`; `tests/painel-eventos.test.mjs` checks them, `tests/painel-sonda-estudio.test.mjs` pins the Estúdio the `real-*` scenarios build, and `tests/painel-eventos/README.md` says how to record them again |
 | The cost of a reporter call | `node scripts/painel-sonda/custo.mjs micro --node <folder of the portable Node>`, and `custo.mjs sessao <depuracao.log>` for a session |
 | A Windows browser reaching a page served in WSL | `node scripts/painel-sonda/loopback.mjs` |
 

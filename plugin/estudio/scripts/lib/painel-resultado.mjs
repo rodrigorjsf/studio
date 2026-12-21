@@ -12,7 +12,7 @@ const TITLE = /^[^:=]{1,160}?[:=]\s*(?=(?:aprovado|aprovou|reprovado|reprovou|du
 const FENCED_JSON = /^\s*```(?:json)?[^\S\n]*\n([\s\S]*?)\n\s*```/i;
 const BOLD_HEADING = /^\s*(?:#+\s*)?\*\*[^*]+\*\*:?\s*$/;
 const LABEL_HEADING = /^[^\s\-*•\d][^\n]{0,78}:\s*$/;
-const NOT_REJECTIONS = /inconclusiv|pass|checked|found fine|observation|comentario|comment|cost|custo|manual|paths?\b|loudness|other|demais/;
+const NOT_REJECTIONS = /inconclusiv|pass|checked|found fine|observation|comentario|comment|cost|custo|manual|paths?\b|loudness|other\b[^:]*\bchecks?\b|demais/;
 const LIST_ITEM = /^\s*(?:[-*•]|\d+[.)])\s/;
 const BACKTICKED_CODE = /`([a-z]+(?:-[a-z]+)*)`/g;
 const NO_REJECTION = /\brejected no\b|\brejeitei nenhum/;
