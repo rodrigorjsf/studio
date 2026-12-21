@@ -293,7 +293,7 @@ test('with reduced motion asked nothing on the page moves, while it works and wh
     assert.deepEqual(await runningAnimationsOver(page, MOTION_SAMPLES), Array(MOTION_SAMPLES).fill(0));
 
     const settled = await inThePage(page, measureMotion);
-    await page.evaluate("document.querySelector('.persona').animate([{ transform: 'translateX(0)' }, { transform: 'translateX(40px)' }], { duration: 1000, iterations: Infinity, direction: 'alternate' }).currentTime = 400");
+    await page.evaluate("document.querySelector('h1').animate([{ transform: 'translateX(0)' }, { transform: 'translateX(40px)' }], { duration: 1000, iterations: Infinity, direction: 'alternate' }).currentTime = 400");
     await wait(SAMPLE_GAP_MS);
     const moving = await inThePage(page, measureMotion);
     assert.ok(moving.running > 0, 'the check never saw the motion that was let in');
