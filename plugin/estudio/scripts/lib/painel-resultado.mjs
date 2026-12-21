@@ -67,15 +67,15 @@ function backtickedCodesIn(line, table) {
 }
 
 function linesOfRejections(lines) {
-  let reading = true;
+  let inRejections = true;
   return lines.filter((line) => {
     const unmarked = line.replace(/[*`#]/g, '');
     if (BOLD_HEADING.test(line) || LABEL_HEADING.test(unmarked)) {
-      reading = !NOT_REJECTIONS.test(unmarked);
+      inRejections = !NOT_REJECTIONS.test(unmarked);
       return false;
     }
-    if (!LIST_ITEM.test(line) && !/^\s/.test(line)) reading = !statesPass(unmarked);
-    return reading;
+    if (!LIST_ITEM.test(line) && !/^\s/.test(line)) inRejections = !statesPass(unmarked);
+    return inRejections;
   });
 }
 

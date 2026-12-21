@@ -277,10 +277,10 @@ test('an archive search on agy keeps the Pesquisador de arquivo at work from its
 test('the archive search recorded on agy keeps the Pesquisador de arquivo at work outside the conversation until the poll that reports it finished', async () => {
   const live = scene();
   const events = hookedEventsOf('real-archive-search');
-  const answered = (name) => events.map((event, index) => [event, index])
-    .filter(([event]) => event.hook_event_name === 'PostToolUse' && event.tool_name === `mcp__plugin_estudio_services__${name}`);
-  const [[, started]] = answered('start_archive_search');
-  const [[last, ended]] = answered('poll_archive_search').slice(-1);
+  const answered = (tool) => events.map((event, index) => [event, index])
+    .filter(([event]) => event.hook_event_name === 'PostToolUse' && event.tool_name === tool);
+  const [[, started]] = answered(START);
+  const [[last, ended]] = answered(POLL).slice(-1);
   assert.equal(JSON.parse(last.tool_response).status, 'finished');
   assert.ok(ended - started > 10);
   const working = [{ persona: 'pesquisador-de-arquivo', status: 'working', outsideKind: 'archive-search' }];

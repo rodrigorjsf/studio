@@ -95,11 +95,12 @@ export function writeProbePlugin(dir) {
   return dir;
 }
 
-const REAL_PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'plugin', 'estudio');
+export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const PLUGIN_ROOT = path.join(REPO_ROOT, 'plugin', 'estudio');
 
 export function copyRealPlugin(dir) {
-  const ownHooks = path.join(REAL_PLUGIN, 'hooks');
-  fs.cpSync(REAL_PLUGIN, dir, { recursive: true, filter: (source) => source !== ownHooks });
+  const ownHooks = path.join(PLUGIN_ROOT, 'hooks');
+  fs.cpSync(PLUGIN_ROOT, dir, { recursive: true, filter: (source) => source !== ownHooks });
   fs.mkdirSync(path.join(dir, 'hooks'));
   fs.writeFileSync(path.join(dir, 'hooks', RECORDER), RECORDER_SOURCE);
   fs.writeFileSync(path.join(dir, 'hooks', 'hooks.json'), `${JSON.stringify(hooksDeclaration(), null, 2)}\n`);

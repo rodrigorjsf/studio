@@ -75,9 +75,9 @@ function prepareSandbox(options, windows, scenario) {
   };
   fs.mkdirSync(sandbox.work, { recursive: true });
   fs.mkdirSync(sandbox.config, { recursive: true });
-  if (scenario.real) seedEstudio(sandbox.work, scenario.real);
+  if (scenario.seed) seedEstudio(sandbox.work, scenario.seed);
   else seedWork(sandbox.work, options['rejected-script']);
-  if (scenario.real && !options.plugin) {
+  if (scenario.seed && !options.plugin) {
     copyRealPlugin(sandbox.plugin);
   } else if (!options.plugin) {
     writeProbePlugin(sandbox.plugin);

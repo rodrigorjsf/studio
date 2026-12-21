@@ -1,11 +1,10 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { PROJECT, VIDEO } from './materiais.mjs';
+import { PLUGIN_ROOT, REPO_ROOT } from './plugin.mjs';
 
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const PLUGIN_CLI = path.join(REPO_ROOT, 'plugin', 'estudio', 'scripts', 'estudio.mjs');
+const PLUGIN_CLI = path.join(PLUGIN_ROOT, 'scripts', 'estudio.mjs');
 const PROFILE = path.join(REPO_ROOT, 'tests', 'fixtures', 'estudios', 'valido', 'perfil.md');
 const BRIEFING_PLACEHOLDER = '_A preencher na entrevista._';
 
@@ -15,14 +14,14 @@ function runCli(...args) {
   return JSON.parse(ran.stdout);
 }
 
+export const kitFileOf = (work) => path.join(work, 'projetos', PROJECT, 'kit.json');
+
 function approveKit(work) {
-  const project = path.join(work, 'projetos', PROJECT);
-  const briefing = path.join(project, 'projeto.md');
+  const briefing = path.join(work, 'projetos', PROJECT, 'projeto.md');
   fs.writeFileSync(briefing, fs.readFileSync(briefing, 'utf8').replaceAll(BRIEFING_PLACEHOLDER, 'Respondido.'));
-  const kitFile = path.join(project, 'kit.json');
-  const kit = JSON.parse(fs.readFileSync(kitFile, 'utf8'));
+  const kit = JSON.parse(fs.readFileSync(kitFileOf(work), 'utf8'));
   kit.canal = { ...kit.canal, nicho: 'História', subnicho: 'Monumentos do mundo antigo' };
-  fs.writeFileSync(kitFile, JSON.stringify(kit));
+  fs.writeFileSync(kitFileOf(work), JSON.stringify(kit));
   runCli('aprovar-kit', work, PROJECT);
 }
 

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { videoFolderOf } from './estudio.mjs';
+import { kitFileOf, videoFolderOf } from './estudio.mjs';
 import {
   ANGLE, ARCHIVE_DOSSIER, ARCHIVE_KIT, ARCHIVE_SHOT, DOSSIER_TO_CHECK, PROJECT, SCRIPT_THAT_HOLDS, SCRIPT_TO_CHECK, SCRIPT_WITHOUT_HOOK, THEME, VIDEO,
 } from './materiais.mjs';
@@ -28,7 +28,7 @@ const criticMessage = ({ work }) => [
   `<tema>: ${THEME}`,
   `<foco>: ${ANGLE}`,
   '<aposta>: nenhuma',
-  `<kit>: ${quoted(path.join(work, 'projetos', PROJECT, 'kit.json'))}`,
+  `<kit>: ${quoted(kitFileOf(work))}`,
   `<vereditos>: ${quoted(path.join(videoFolderOf(work), 'roteiro-vereditos.json'))}`,
   ...cadernosOf(work),
 ].join('\n');
@@ -41,7 +41,7 @@ const factCheckerMessage = ({ work, plugin, node }) => [
   `<nome do vídeo>: ${VIDEO}`,
   `<plugin>: ${quoted(plugin)}`,
   `<node>: ${quoted(node)}`,
-  `<kit>: ${quoted(path.join(work, 'projetos', PROJECT, 'kit.json'))}`,
+  `<kit>: ${quoted(kitFileOf(work))}`,
   'her answers: none',
   ...cadernosOf(work),
 ].join('\n');
@@ -89,22 +89,22 @@ export const SCENARIOS = {
   },
   ola: { prompts: ['Diga só: ok.'] },
   'real-critic-rejects': {
-    real: { script: SCRIPT_WITHOUT_HOOK },
+    seed: { script: SCRIPT_WITHOUT_HOOK },
     prompts: (context) => [backgroundWithMessage('estudio:critico-de-roteiro', criticMessage(context))],
     minResults: 2,
   },
   'real-critic-approves': {
-    real: { script: SCRIPT_THAT_HOLDS },
+    seed: { script: SCRIPT_THAT_HOLDS },
     prompts: (context) => [backgroundWithMessage('estudio:critico-de-roteiro', criticMessage(context))],
     minResults: 2,
   },
   'real-fact-checker-rejects': {
-    real: { script: SCRIPT_TO_CHECK, dossier: DOSSIER_TO_CHECK },
+    seed: { script: SCRIPT_TO_CHECK, dossier: DOSSIER_TO_CHECK },
     prompts: (context) => [backgroundWithMessage('estudio:verificador-de-fatos', factCheckerMessage(context))],
     minResults: 2,
   },
   'real-archive-search': {
-    real: { script: SCRIPT_THAT_HOLDS },
+    seed: { script: SCRIPT_THAT_HOLDS },
     prompts: (context) => [archiveSearchPrompt(context)],
     allowedTools: [START_SEARCH, POLL_SEARCH, 'Bash(sleep:*)'],
   },
