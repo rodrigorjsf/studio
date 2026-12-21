@@ -133,10 +133,10 @@ test('a look that names a part the wardrobe does not have is refused with the pe
 
 test('a look with a colour on art that only takes a colourway, or a colourway the part lacks, is refused', () => {
   const space = workspace();
-  const colouredSkin = standInCast();
-  colouredSkin.personas['social-media'].look.shades.color = '#aabbcc';
-  delete colouredSkin.personas['social-media'].look.shades.colorway;
-  assert.match(compose(space, colouredSkin).stderr, /social-media: glasses is not gray art, so it takes a colorway and no colour/);
+  const colouredShades = standInCast();
+  colouredShades.personas['social-media'].look.shades.color = '#aabbcc';
+  delete colouredShades.personas['social-media'].look.shades.colorway;
+  assert.match(compose(space, colouredShades).stderr, /social-media: glasses is not gray art, so it takes a colorway and no colour/);
   const missingColorway = standInCast();
   missingColorway.personas.finalizador.look.top.colorway = 'Neon';
   assert.match(compose(space, missingColorway).stderr, /finalizador: tshirt has no colorway "Neon"/);
@@ -174,6 +174,7 @@ const SHEET_SIZE = { width: 128, height: 96 };
 const shippedCast = JSON.parse(fs.readFileSync(path.join(shipped, 'elenco.json'), 'utf8'));
 const shippedRecord = JSON.parse(fs.readFileSync(path.join(shipped, 'arte', 'arte.json'), 'utf8'));
 const castedIds = ['diretor', 'ajudante', ...Object.keys(shippedCast.personas)];
+const castEntryOf = (id) => (id === 'diretor' || id === 'ajudante' ? shippedCast[id] : shippedCast.personas[id]);
 
 test('every shipped character is a sheet of 128 by 96 pixels with something drawn in its three rows', () => {
   for (const id of castedIds) {
@@ -198,8 +199,7 @@ test('the room pieces of the shipped picture lie inside it, and include the thre
 test('the shipped images were composed from the looks the table holds now', () => {
   assert.deepEqual(Object.keys(shippedRecord.aparencias).sort(), [...castedIds].sort());
   for (const id of castedIds) {
-    const entry = id === 'diretor' || id === 'ajudante' ? shippedCast[id] : shippedCast.personas[id];
-    assert.equal(shippedRecord.aparencias[id], lookDigest(entry.look), `${id}: run node scripts/compor-personagens.mjs after changing a look`);
+    assert.equal(shippedRecord.aparencias[id], lookDigest(castEntryOf(id).look), `${id}: run node scripts/compor-personagens.mjs after changing a look`);
   }
 });
 
@@ -210,7 +210,7 @@ test('the six Críticos work in the room of the Críticos and nobody else does',
 });
 
 test('every persona has a look of its own, so a character is recognised without reading its name', () => {
-  const looks = castedIds.map((id) => lookDigest((id === 'diretor' || id === 'ajudante' ? shippedCast[id] : shippedCast.personas[id]).look));
+  const looks = castedIds.map((id) => lookDigest(castEntryOf(id).look));
   assert.equal(new Set(looks).size, castedIds.length);
 });
 

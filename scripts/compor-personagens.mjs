@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { filesBelow } from './lib/files-below.mjs';
 import { decodePng, encodePng } from './lib/png.mjs';
 import { drawnPieces } from './lib/pecas-de-estudio.mjs';
 
@@ -57,7 +58,6 @@ const fail = (message) => {
 };
 
 const sha256 = (buffer) => createHash('sha256').update(buffer).digest('hex');
-const toPosix = (file) => file.split(path.sep).join('/');
 const isHexColor = (value) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
 
 function canonicalJson(value) {
@@ -71,9 +71,7 @@ export const lookDigest = (look) => sha256(canonicalJson(look));
 function filesUnder(root, folder) {
   const base = path.join(root, folder);
   if (!fs.existsSync(base)) fail(`${folder} is missing from the pixel-agents folder ${root}`);
-  return fs.readdirSync(base, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => toPosix(path.relative(root, path.join(entry.parentPath, entry.name))));
+  return filesBelow(base).map((relative) => `${folder}/${relative}`);
 }
 
 const withoutCarriageReturns = (relative, bytes) => (relative.endsWith('.png') ? bytes : Buffer.from(bytes.toString('utf8').replaceAll('\r\n', '\n')));

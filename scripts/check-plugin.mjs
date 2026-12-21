@@ -17,6 +17,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PLATFORM_REFERENCE, platformReferenceFile, platformRules } from '../plugin/estudio/scripts/lib/plataforma.mjs';
 import { HOOK_EVENTS } from '../plugin/estudio/scripts/lib/painel-registro.mjs';
+import { filesBelow } from './lib/files-below.mjs';
 
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -120,13 +121,6 @@ function checkCast(dir, pluginName, errors) {
     else errors.push(`${where} lists "${id}", which is no persona of the package (agents/${id}.md is missing)`);
   }
   return [...SINGLE_CHARACTERS, ...Object.keys(cast.personas ?? {})];
-}
-
-function filesBelow(folder, rel = '') {
-  return fs.readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
-    const relPath = rel ? `${rel}/${entry.name}` : entry.name;
-    return entry.isDirectory() ? filesBelow(path.join(folder, entry.name), relPath) : [relPath];
-  });
 }
 
 function checkArtRecord(dir, pluginName, errors, characters) {
