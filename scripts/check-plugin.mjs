@@ -181,7 +181,7 @@ function checkHooks(dir, pluginName, errors) {
   if (!declaration) return;
   const hooksOf = (event) => (declaration.hooks?.[event] ?? []).flatMap((group) => group.hooks ?? []);
   for (const event of Object.keys(declaration.hooks ?? {})) {
-    if (!REPORTED_HOOK_EVENTS.has(event)) errors.push(`${where}: declares the event "${event}", which the Painel reporter does not read`);
+    if (!REPORTED_HOOK_EVENTS.has(event)) errors.push(`${where}: declares the event "${event}", which the Painel reporter does not read: add it to REPORTED_HOOK_EVENTS in plugin/estudio/scripts/lib/painel-registro.mjs, or remove it from hooks.json`);
     for (const hook of hooksOf(event)) {
       for (const [, referenced] of String(hook.command ?? '').matchAll(PLUGIN_ROOT_FILE)) {
         if (!fs.existsSync(path.join(dir, referenced))) errors.push(`${where}: ${event} runs ${referenced}, which the package does not have`);

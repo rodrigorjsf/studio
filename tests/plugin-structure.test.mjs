@@ -1292,7 +1292,7 @@ test('a hook that runs a file the package does not have is rejected', () => {
 
 test('a hooks.json that names an event the Painel reporter does not read is rejected', () => {
   const lost = [{ hooks: [{ type: 'command', command: 'exit 0' }] }];
-  assertRejected(fixture({ 'plugin/estudio/hooks/hooks.json': JSON.stringify({ hooks: { Eclipse: lost } }) }), 'hooks.json: declares the event "Eclipse"');
+  assertRejected(fixture({ 'plugin/estudio/hooks/hooks.json': JSON.stringify({ hooks: { Eclipse: lost } }) }), 'hooks.json: declares the event "Eclipse", which the Painel reporter does not read: add it to REPORTED_HOOK_EVENTS in plugin/estudio/scripts/lib/painel-registro.mjs, or remove it from hooks.json');
 });
 
 const CAST_PERSONAS = ['social-media', 'verificador-de-fatos', 'pesquisador-de-arquivo', 'critico-de-roteiro', 'critico-do-espectador', 'estrategista-de-embalagem', 'analista-do-canal'];
