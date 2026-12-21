@@ -129,6 +129,22 @@ test('the list of personas is no live region: one status line says when a person
   }
 });
 
+test('when the connection drops the page says how to get a new link', { skip: browserMissing() }, async () => {
+  const live = await livePage();
+  const { page, scene } = live;
+  const events = eventsOf('critic-rejects');
+  const started = indexOfEvent(events, 'SubagentStart');
+  try {
+    await page.open(live.painel.address);
+    reportAll(events.slice(0, started + 1), scene);
+    await page.until(PERSONA_COUNT, 1);
+    stopPainel(live.painel);
+    await page.until(text('notice'), 'Sem conexão com o Painel. Se o Painel fechou, peça ao Diretor um novo link: "me dá o link do Painel".');
+  } finally {
+    await page.close();
+  }
+});
+
 test('the title of the page and its announcement say when the studio waits for her, from the recorded events of a question, and go back when she answers', { skip: browserMissing() }, async () => {
   const live = await livePage();
   const { page, scene } = live;

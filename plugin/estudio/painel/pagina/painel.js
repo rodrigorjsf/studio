@@ -91,7 +91,7 @@ function render() {
   const now = shown.now + (Date.now() - receivedAt);
   const sessions = new Set([...shown.directors, ...shown.personas].map((entry) => entry.sessionNumber)).size;
   document.title = offline ? PLAIN_TITLE : shown.title;
-  if (offline) notice.textContent = 'Sem conexão com o Painel.';
+  if (offline) notice.textContent = `Sem conexão com o Painel. Se o Painel fechou, peça ao Diretor um novo link: "me dá o link do Painel".`;
   else notice.textContent = shown.personas.length === 0 ? 'Nenhuma persona trabalhou ainda.' : '';
   need.hidden = !shown.needed || offline;
   need.textContent = shown.needed ? 'O estúdio está esperando por você.' : '';
