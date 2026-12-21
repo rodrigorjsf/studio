@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export const PLUGIN_NAME = 'estudio';
 export const PERSONA = 'critico-de-roteiro';
@@ -89,6 +90,17 @@ export function writeProbePlugin(dir) {
   );
   fs.writeFileSync(path.join(dir, 'agents', `${PERSONA}.md`), PERSONA_SOURCE);
   fs.writeFileSync(path.join(dir, 'agents', `${SLOW_PERSONA}.md`), SLOW_PERSONA_SOURCE);
+  fs.writeFileSync(path.join(dir, 'hooks', RECORDER), RECORDER_SOURCE);
+  fs.writeFileSync(path.join(dir, 'hooks', 'hooks.json'), `${JSON.stringify(hooksDeclaration(), null, 2)}\n`);
+  return dir;
+}
+
+const REAL_PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'plugin', 'estudio');
+
+export function copyRealPlugin(dir) {
+  const ownHooks = path.join(REAL_PLUGIN, 'hooks');
+  fs.cpSync(REAL_PLUGIN, dir, { recursive: true, filter: (source) => source !== ownHooks });
+  fs.mkdirSync(path.join(dir, 'hooks'));
   fs.writeFileSync(path.join(dir, 'hooks', RECORDER), RECORDER_SOURCE);
   fs.writeFileSync(path.join(dir, 'hooks', 'hooks.json'), `${JSON.stringify(hooksDeclaration(), null, 2)}\n`);
   return dir;

@@ -6,7 +6,8 @@ import path from 'node:path';
 import { parseOptions } from './argumentos.mjs';
 import { BURST_FILES, SCENARIOS, VIDEO_FOLDER } from './cenarios.mjs';
 import { runPrint, runSession } from './host.mjs';
-import { PLUGIN_NAME, hooksDeclaration, writeProbePlugin } from './plugin.mjs';
+import { seedEstudio } from './estudio.mjs';
+import { PLUGIN_NAME, copyRealPlugin, hooksDeclaration, writeProbePlugin } from './plugin.mjs';
 
 const USAGE = [
   'usage: node scripts/painel-sonda/gravar.mjs <scenario> --surface <wsl-app|wsl-cli|windows-app> --out <folder>',
@@ -60,7 +61,9 @@ function seedWork(work, rejected) {
   }
 }
 
-function prepareSandbox(options, windows) {
+const nodeOf = (sandbox) => path.join(sandbox.config, 'plugins', 'data', `${PLUGIN_NAME}-inline`, 'runtime', 'node', 'bin', 'node');
+
+function prepareSandbox(options, windows, scenario) {
   const root = fs.mkdtempSync(path.join(windows ? windowsTemp() : os.tmpdir(), 'sonda-'));
   const sandbox = {
     root,
@@ -72,8 +75,11 @@ function prepareSandbox(options, windows) {
   };
   fs.mkdirSync(sandbox.work, { recursive: true });
   fs.mkdirSync(sandbox.config, { recursive: true });
-  seedWork(sandbox.work, options['rejected-script']);
-  if (!options.plugin) {
+  if (scenario.real) seedEstudio(sandbox.work, scenario.real);
+  else seedWork(sandbox.work, options['rejected-script']);
+  if (scenario.real && !options.plugin) {
+    copyRealPlugin(sandbox.plugin);
+  } else if (!options.plugin) {
     writeProbePlugin(sandbox.plugin);
     const declaration = options['without-hooks'] ? { hooks: {} } : hooksDeclaration();
     fs.writeFileSync(path.join(sandbox.plugin, 'hooks', 'hooks.json'), `${JSON.stringify(declaration, null, 2)}\n`);
@@ -144,6 +150,7 @@ function runScenario(scenario, surface, launch, sandbox, timeoutMs) {
       ...launch.prefix, '--output-format', 'stream-json', '--verbose', '--input-format', 'stream-json',
       '--permission-prompt-tool=stdio', '--permission-mode=default', '--setting-sources=user,project,local',
       '--include-partial-messages', '--replay-user-messages', '--include-hook-events', '--await-initialize', ...launch.common,
+      ...(scenario.allowedTools ? ['--allowedTools', scenario.allowedTools.join(' ')] : []),
     ],
     env: launch.env,
     cwd: sandbox.work,
@@ -187,11 +194,14 @@ async function main() {
     console.error(USAGE);
     return 2;
   }
-  const sandbox = prepareSandbox(options, surface === 'windows-app');
+  const sandbox = prepareSandbox(options, surface === 'windows-app', scenario);
   const launch = launchOf(options, surface, sandbox);
+  const prompts = typeof scenario.prompts === 'function'
+    ? scenario.prompts({ work: sandbox.work, plugin: sandbox.plugin, node: nodeOf(sandbox) })
+    : scenario.prompts;
   const version = spawnSync(launch.binary, [...launch.prefix, '--version'], { env: launch.env, encoding: 'utf8' }).stdout.trim();
   const started = Date.now();
-  const outcome = await runScenario(scenario, surface, launch, sandbox, Number(options.timeout ?? 600) * SECOND);
+  const outcome = await runScenario({ ...scenario, prompts }, surface, launch, sandbox, Number(options.timeout ?? 600) * SECOND);
   const elapsedMs = Date.now() - started;
   const hookLog = fs.existsSync(sandbox.log) ? fs.readFileSync(sandbox.log, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line)) : [];
   const summary = {

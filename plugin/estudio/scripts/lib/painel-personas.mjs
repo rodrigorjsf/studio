@@ -105,13 +105,15 @@ export const PERSONAS = {
   'revisor-de-plataforma': { codes: PLATFORM_REVIEWER_CODES, sentences: { reading: 'Olhando os quadros contra a plataforma', working: 'Conferindo o que a plataforma pede' } },
   'roteirista-estrategista': { sentences: { reading: 'Lendo a fala e o briefing', writing: 'Escrevendo o plano do Vídeo', working: 'Montando o plano do Vídeo' } },
   'social-media': { sentences: { writing: 'Escrevendo o texto do post', working: 'Escrevendo o texto do post' } },
-  'verificador-de-fatos': { codes: FACT_CHECKER_CODES, sentences: { reading: 'Lendo o roteiro e as fontes', searching: 'Conferindo as fontes na internet', working: 'Conferindo os fatos do roteiro' } },
+  'verificador-de-fatos': { codes: FACT_CHECKER_CODES, codesInListItems: true, sentences: { reading: 'Lendo o roteiro e as fontes', searching: 'Conferindo as fontes na internet', working: 'Conferindo os fatos do roteiro' } },
   [HELPER]: { sentences: {} },
 };
 
 const entryOf = (persona) => PERSONAS[persona] ?? PERSONAS[HELPER];
 
 export const codesOf = (persona) => (Object.hasOwn(PERSONAS, persona) ? PERSONAS[persona].codes : undefined);
+
+export const codesInListItems = (persona) => Object.hasOwn(PERSONAS, persona) && PERSONAS[persona].codesInListItems === true;
 
 const castEntryOf = (persona) => (Object.hasOwn(cast().personas, persona) ? cast().personas[persona] : cast().ajudante);
 

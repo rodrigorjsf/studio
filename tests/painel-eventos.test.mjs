@@ -24,11 +24,16 @@ const FIXTURES = [
   'interrupted-at-permission-request',
   'windows-persona-in-background',
   'foreground-helper',
+  'real-critic-rejects',
+  'real-critic-approves',
+  'real-fact-checker-rejects',
+  'real-archive-search',
 ];
 
 const CRITIC = 'estudio:critico-de-roteiro';
 const MOTION_DESIGNER = 'estudio:motion-designer';
 const VIDEO_FOLDER = 'projetos/canal-teste/videos/video-um';
+const SERVICES = 'mcp__plugin_estudio_services__';
 
 test('every recorded fixture is a list of Claude Code events with no private content in it', () => {
   const forbidden = [/rodrigo/i, /\/home\/(?!criadora\b)/, /Users\\+(?!Criadora\b)[^\\\s"]/, /sk-ant-/, /\beyJ/, /@/, /OAUTH/i];
@@ -40,6 +45,40 @@ test('every recorded fixture is a list of Claude Code events with no private con
       assert.match(event.session_id, /^00000000-0000-4000-8000-0000000000\d\d$/, name);
     }
   }
+});
+
+test('the final messages of Críticos kept from the live runs hold no private content either', () => {
+  const forbidden = [/rodrigo/i, /\/home\//, /Users\\+/, /sk-ant-/, /\beyJ/, /@/, /OAUTH/i];
+  const text = fs.readFileSync(path.join(folder, 'real-critic-messages.json'), 'utf8');
+  for (const pattern of forbidden) assert.doesNotMatch(text, pattern);
+});
+
+test('a real Crítico de roteiro and a real Verificador de fatos end with their verdict in a real model\'s words, as their briefs ask', () => {
+  const expected = [
+    ['real-critic-rejects', CRITIC, 'reprovado'],
+    ['real-critic-approves', CRITIC, 'aprovado'],
+    ['real-fact-checker-rejects', 'estudio:verificador-de-fatos', 'reprovado'],
+  ];
+  for (const [name, persona, verdict] of expected) {
+    const [stop] = ofKind(eventsOf(name), 'SubagentStop');
+    assert.equal(stop.agent_type, persona, name);
+    assert.ok(stop.last_assistant_message.replace(/[*`]/g, '').startsWith(`Verdict: ${verdict}`), name);
+    assert.ok(stop.last_assistant_message.split('\n').length > 5, name);
+  }
+});
+
+test('the answer of an MCP tool reaches PostToolUse as one string holding the JSON of its answer, with the same run id in each call that follows', () => {
+  const events = ofKind(eventsOf('real-archive-search'), 'PostToolUse');
+  const [start] = events.filter((event) => event.tool_name === `${SERVICES}start_archive_search`);
+  assert.equal(typeof start.tool_response, 'string');
+  const answer = JSON.parse(start.tool_response);
+  assert.equal(answer.ok, true);
+  assert.equal(answer.instrumento, 'agy');
+  assert.match(answer.runId, /^00000000-0000-4000-8000-\d{12}$/);
+  const polls = events.filter((event) => event.tool_name === `${SERVICES}poll_archive_search`);
+  assert.ok(polls.length > 2);
+  assert.ok(polls.every((poll) => poll.tool_input.runId === answer.runId));
+  assert.deepEqual(polls.map((poll) => JSON.parse(poll.tool_response).status), [...polls.slice(1).map(() => 'running'), 'finished']);
 });
 
 test('a plugin persona reports its scoped name and its id on its start, tool calls and stop, and the main thread reports neither', () => {

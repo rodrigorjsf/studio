@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  PROJECT, VIDEO, clockOf, dataFolderWithNode, estudioWithVideos, eventsOf, filesUnder, openPainel, painelFolderIn, reportAll, request, stateAt, stopPainel,
+  PROJECT, VIDEO, clockOf, dataFolderWithNode, estudioWithVideos, eventsFolder, eventsOf, filesUnder, hookedEventsOf, openPainel, painelFolderIn, reportAll, request, stateAt, stopPainel,
 } from './support/painel.mjs';
 import { pluginRoot } from './support/mcp-session.mjs';
 import { agentIdOf, sessionOf } from './support/painel-sessao.mjs';
@@ -118,6 +118,40 @@ test('every code the brief of a Crítico lists in a table gets its plain words, 
   stopPainel(live.painel);
 });
 
+const REAL_SESSIONS = [
+  ['real-critic-rejects', 'critico-de-roteiro', 'Crítico de roteiro', 'reprovou: sem gancho, sem promessa, promessa não paga'],
+  ['real-critic-approves', 'critico-de-roteiro', 'Crítico de roteiro', 'aprovado'],
+  ['real-fact-checker-rejects', 'verificador-de-fatos', 'Verificador de fatos', 'reprovou: fonte que não sustenta, além das fontes, fato disfarçado de cena'],
+];
+
+test('the real Crítico de roteiro and the real Verificador de fatos, recorded with a real model, show their verdict and the reasons their briefs name', async () => {
+  for (const [fixture, persona, name, expected] of REAL_SESSIONS) {
+    const live = scene();
+    reportAll(hookedEventsOf(fixture), live);
+    const state = await stateAt(live.painel.address);
+    assert.deepEqual(state.personas.map((entry) => [entry.persona, entry.status, entry.result]), [[persona, 'finished', expected]], fixture);
+    assert.deepEqual(state.events.map(({ kind, text }) => [kind, text]), [['started', 'começou'], ['finished', expected]], fixture);
+    assert.equal(state.events[0].name, name, fixture);
+    stopPainel(live.painel);
+  }
+});
+
+const REAL_MESSAGES = JSON.parse(fs.readFileSync(path.join(eventsFolder, 'real-critic-messages.json'), 'utf8'));
+
+test('the final message of each Crítico in the live runs shows its verdict and the codes of its rejections, and no code of a check it says it passed', async () => {
+  const live = scene();
+  const session = sessionOf(1);
+  const events = [session.started(), session.prompted()];
+  REAL_MESSAGES.forEach(({ persona, message }, index) => events.push(session.personaStarted(index + 1, persona), session.personaStopped(index + 1, persona, message)));
+  reportAll(events, live);
+  const results = resultsOf(await stateAt(live.painel.address));
+  assert.deepEqual(
+    REAL_MESSAGES.map(({ persona, run }, index) => `${persona} ${run}: ${results[agentIdOf(index + 1)]}`),
+    REAL_MESSAGES.map(({ persona, run, shows }) => `${persona} ${run}: ${shows}`),
+  );
+  stopPainel(live.painel);
+});
+
 const MARKS = ['SEGREDO-DA-FRASE-81', 'SEGREDO-DA-DUVIDA-82', 'SEGREDO-DO-RESUMO-83', 'SEGREDO-DO-DEVANEIO-84'];
 const note = (mark) => `chave sk-${mark} e senha ${mark}`;
 
@@ -198,6 +232,7 @@ const videoFolderOf = (estudio) => path.join(estudio, 'projetos', PROJECT, 'vide
 const searchInput = (estudio) => ({ folder: videoFolderOf(estudio), range: { from: 1, to: 3 }, shots: [], kit: 'o kit', dossie: 'o dossiê' });
 const startedOnAgy = { ok: true, instrumento: 'agy', runId: RUN, mensagemParaEla: 'Busco 3 cenas na Antigravity' };
 
+const workOutsideOf = (state) => state.personas.map(({ persona, status, outsideKind }) => ({ persona, status, outsideKind }));
 const outsideOf = (state) => state.personas.map(({ persona, status, outsideKind, project, video }) => ({ persona, status, outsideKind, project, video }));
 const directorStatesOf = (state) => state.directors.map(({ status }) => status);
 
@@ -236,6 +271,31 @@ test('an archive search on agy keeps the Pesquisador de arquivo at work from its
   assert.equal(afterEnd.personas[0].result, 'terminou');
   assert.deepEqual(directorStatesOf(afterEnd), ['free']);
   assert.deepEqual(afterEnd.events.map(({ kind, name, text }) => [kind, name, text]), [['started', 'Pesquisador de arquivo', 'começou'], ['finished', 'Pesquisador de arquivo', 'terminou']]);
+  stopPainel(live.painel);
+});
+
+test('the archive search recorded on agy keeps the Pesquisador de arquivo at work outside the conversation until the poll that reports it finished', async () => {
+  const live = scene();
+  const events = hookedEventsOf('real-archive-search');
+  const answered = (name) => events.map((event, index) => [event, index])
+    .filter(([event]) => event.hook_event_name === 'PostToolUse' && event.tool_name === `mcp__plugin_estudio_services__${name}`);
+  const [[, started]] = answered('start_archive_search');
+  const [[last, ended]] = answered('poll_archive_search').slice(-1);
+  assert.equal(JSON.parse(last.tool_response).status, 'finished');
+  assert.ok(ended - started > 10);
+  const working = [{ persona: 'pesquisador-de-arquivo', status: 'working', outsideKind: 'archive-search' }];
+
+  reportAll(events.slice(0, started + 1), live);
+  assert.deepEqual(workOutsideOf(await stateAt(live.painel.address)), working);
+
+  reportAll(events.slice(started + 1, ended), live);
+  assert.deepEqual(workOutsideOf(await stateAt(live.painel.address)), working);
+
+  reportAll([events[ended]], live);
+  const finished = await stateAt(live.painel.address);
+  assert.deepEqual(workOutsideOf(finished), [{ ...working[0], status: 'finished' }]);
+  assert.equal(finished.personas[0].result, 'terminou');
+  assert.deepEqual(finished.events.map(({ kind, name, text }) => [kind, name, text]), [['started', 'Pesquisador de arquivo', 'começou'], ['finished', 'Pesquisador de arquivo', 'terminou']]);
   stopPainel(live.painel);
 });
 

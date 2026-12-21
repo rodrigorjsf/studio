@@ -18,6 +18,11 @@ export const VIDEO = 'video-um';
 export const eventsOf = (name) => fs.readFileSync(path.join(eventsFolder, `${name}.jsonl`), 'utf8')
   .replace(/\r\n/g, '\n').split('\n').filter(Boolean).map((line) => JSON.parse(line));
 
+export const hookedEventsOf = (name) => {
+  const { hooks } = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'hooks', 'hooks.json'), 'utf8'));
+  return eventsOf(name).filter((event) => Object.hasOwn(hooks, event.hook_event_name));
+};
+
 export function estudioWithVideos(...videos) {
   const estudio = path.join(newTemporaryFolder('estudio-painel-'), 'Meu Estúdio');
   fs.mkdirSync(estudio);
