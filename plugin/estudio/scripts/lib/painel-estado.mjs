@@ -66,6 +66,10 @@ function newOutsideAgent(record) {
   };
 }
 
+function noteVideo(agent, record) {
+  if (record.video && record.t < agent.videoAt) Object.assign(agent, { video: { project: record.project, video: record.video }, videoAt: record.t });
+}
+
 function noteOutside(agent, record) {
   agent.since = Math.min(agent.since, record.t);
   if (record.type === 'outside-end') {
@@ -73,7 +77,7 @@ function noteOutside(agent, record) {
     return;
   }
   agent.lastActivity = Math.max(agent.lastActivity, record.t);
-  if (record.video && record.t < agent.videoAt) Object.assign(agent, { video: { project: record.project, video: record.video }, videoAt: record.t });
+  noteVideo(agent, record);
 }
 
 function noteAgent(agent, record) {
@@ -88,7 +92,7 @@ function noteAgent(agent, record) {
     if (record.call) (starting ? agent.startedCalls : agent.endedCalls).add(record.call);
     else agent.unnamedCalls += starting ? 1 : -1;
   }
-  if (record.video && record.t < agent.videoAt) Object.assign(agent, { video: { project: record.project, video: record.video }, videoAt: record.t });
+  noteVideo(agent, record);
 }
 
 function sessionsOf(records) {
