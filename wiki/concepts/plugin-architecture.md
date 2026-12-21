@@ -1,7 +1,7 @@
 ---
 title: Plugin architecture
 type: concept
-updated: 2026-12-20
+updated: 2026-12-21
 sources: [../sources/youtube-api-policies-2026.md, ../../raw/research/canal-dark/notes/offline-voice.md, ../sources/google-authorization-spike.md, ../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md, ../sources/canal-dark-research.md, ../sources/painel-hooks-probe.md]
 ---
 
@@ -729,3 +729,10 @@ Evidence: `plugin/estudio/scripts/lib/painel.mjs`, `tests/painel-windows.test.mj
 - **Not recorded.** The second opinion (`review_video`): the Painel reads nothing from its answer, and its call is the same kind as the archive search's. A message that gives a verdict per Short (one Verificador message in the evidence) reads `terminou`.
 
 Evidence: `plugin/estudio/scripts/lib/painel-resultado.mjs`, `plugin/estudio/scripts/lib/painel-personas.mjs`, `scripts/painel-sonda/gravar.mjs`, `scripts/painel-sonda/cenarios.mjs`, `scripts/painel-sonda/estudio.mjs`, `scripts/painel-sonda/materiais.mjs`, `scripts/painel-sonda/plugin.mjs`, `tests/painel-resultados.test.mjs`, `tests/painel-eventos.test.mjs`, `tests/painel-eventos/`, `docs/developer-guide.md`.
+
+## Built: the Painel's page announces changes, not the clock, and says how to recover (review of spec #176)
+
+- **A screen reader hears only the changes.** The list of personas is no longer a live region: the page rebuilt it every second for the time shown, so a screen reader read the whole list again on each tick. A separate status line, hidden to the eye, now says when a persona starts, finishes, falls silent or stops without finishing (`Crítico de roteiro, Vídeo: video-um: terminou`), and nothing while only the clock moves.
+- **A dropped connection is said as such.** The clocks stop at the moment the connection dropped instead of counting on, and the notice reads `Sem conexão com o Painel desde as <hora>. A lista mostra a última notícia.` followed by the way back: a closed Painel answers at a new address with a new token, so the page asks her to ask the Diretor for a new link (`me dá o link do Painel`).
+
+Evidence: `plugin/estudio/painel/pagina/painel.js`, `plugin/estudio/painel/pagina/index.html`, `plugin/estudio/painel/pagina/painel.css`, `tests/painel-pagina.test.mjs`.
