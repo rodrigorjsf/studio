@@ -3,19 +3,13 @@ import assert from 'node:assert/strict';
 import {
   dataFolderWithNode, estudioWithVideos, followStream, openPainel, request, serversOf, stopPainel,
 } from './support/painel.mjs';
-import { setTimeout as wait } from 'node:timers/promises';
 import { openerOf } from '../plugin/estudio/scripts/lib/navegador.mjs';
+import { waitUntil } from './support/wait-until.mjs';
 
-async function untilPagesWatching(painel, expected) {
-  const deadline = Date.now() + 5000;
-  let answer;
-  while (Date.now() < deadline) {
-    answer = JSON.parse((await request(painel.address, 'paginas')).body);
-    if (answer.pages === expected) return answer;
-    await wait(50);
-  }
-  throw new Error(`the server never counted ${expected} pages: ${JSON.stringify(answer)}`);
-}
+const untilPagesWatching = (painel, expected) => waitUntil(async () => JSON.parse((await request(painel.address, 'paginas')).body), {
+  done: (answer) => answer.pages === expected,
+  failure: (answer) => `the server never counted ${expected} pages: ${JSON.stringify(answer)}`,
+});
 
 test('the command names the program that opens the address in her browser, the way the Entrega names the one that opens its folder', () => {
   const data = dataFolderWithNode();

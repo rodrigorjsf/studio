@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { waitUntil } from './wait-until.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const shellsFolder = path.join(repoRoot, 'node_modules', '.remotion', 'chrome-headless-shell');
@@ -52,19 +53,14 @@ async function stop({ child, profile }) {
 
 after(() => Promise.all(openBrowsers.map(stop)));
 
-async function pageTargetOf(port) {
-  const deadline = Date.now() + START_TIMEOUT_MS;
-  while (Date.now() < deadline) {
-    try {
-      const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-      const page = targets.find((target) => target.type === 'page');
-      if (page) return page;
-    } catch {
-      await wait(100);
-    }
+const pageTargetOf = (port) => waitUntil(async () => {
+  try {
+    const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    return targets.find((target) => target.type === 'page');
+  } catch {
+    return undefined;
   }
-  throw new Error('the headless browser did not open a page');
-}
+}, { limitMs: START_TIMEOUT_MS, everyMs: 100, failure: () => 'the headless browser did not open a page' });
 
 export async function openBrowser() {
   const port = await freePort();
@@ -101,15 +97,13 @@ export async function openBrowser() {
       listeners.set(method, [...(listeners.get(method) ?? []), (params) => received.push(params)]);
       return received;
     },
-    async until(expression, expected, limitMs = 6000) {
-      const deadline = Date.now() + limitMs;
-      let seen;
-      while (Date.now() < deadline) {
-        seen = await evaluate(expression);
-        if (seen === expected) return seen;
-        await wait(100);
-      }
-      throw new Error(`${expression} stayed ${JSON.stringify(seen)} and never became ${JSON.stringify(expected)}`);
+    until(expression, expected, limitMs = 6000) {
+      return waitUntil(() => evaluate(expression), {
+        done: (seen) => seen === expected,
+        limitMs,
+        everyMs: 100,
+        failure: (seen) => `${expression} stayed ${JSON.stringify(seen)} and never became ${JSON.stringify(expected)}`,
+      });
     },
     close() {
       socket.close();

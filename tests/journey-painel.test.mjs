@@ -8,19 +8,12 @@ import {
   dataFolderWithNode, estudioWithVideos, eventsOf, openPainel, reportAll, stopPainel,
 } from './support/painel.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
+import { waitUntil } from './support/wait-until.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const journeyPainel = path.join(repoRoot, 'scripts', 'journey-painel.mjs');
 
-const waitUntil = async (check, what, limitMs = 15000) => {
-  const deadline = Date.now() + limitMs;
-  for (;;) {
-    const found = check();
-    if (found) return found;
-    if (Date.now() > deadline) throw new Error(`never happened: ${what}`);
-    await new Promise((resolve) => { setTimeout(resolve, 100); });
-  }
-};
+const untilObserved = (check, what) => waitUntil(check, { limitMs: 15000, everyMs: 100, failure: () => `never happened: ${what}` });
 
 const observedLines = (evidence) => {
   const file = path.join(evidence, 'painel', 'estados.jsonl');
@@ -51,7 +44,7 @@ test('the observer records what the Painel sent, with the time it arrived, from 
   const events = eventsOf('critic-rejects');
   reportAll(events, { estudio, data });
 
-  const finished = await waitUntil(
+  const finished = await untilObserved(
     () => observedStates(evidence).find(({ state }) => state.personas.some((persona) => persona.status === 'finished')),
     'a state with the Crítico finished',
   );
@@ -103,7 +96,7 @@ test('the comparison lines a persona of the transcript up with what the Painel s
   const observer = startObserving(evidence, data);
   const painel = openPainel(estudio, data);
   reportAll(eventsOf('critic-rejects'), { estudio, data });
-  await waitUntil(
+  await untilObserved(
     () => observedStates(evidence).find(({ state }) => state.personas.some((persona) => persona.status === 'finished')),
     'a state with the Crítico finished',
   );

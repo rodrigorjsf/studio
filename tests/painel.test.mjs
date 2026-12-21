@@ -9,6 +9,7 @@ import {
 } from './support/painel.mjs';
 import { pluginRoot } from './support/mcp-session.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
+import { waitUntil } from './support/wait-until.mjs';
 
 const CRITIC = 'critico-de-roteiro';
 const untilToolEnds = (events) => events.slice(0, events.findIndex((event) => event.hook_event_name === 'SubagentStop'));
@@ -271,8 +272,7 @@ test('the Painel stops on SIGTERM, takes its address away so the reporter leaves
   const folder = path.dirname(registryFileOf(data));
   assert.ok(fs.existsSync(path.join(folder, 'sessoes')));
   stopPainel(painel);
-  const deadline = Date.now() + 5000;
-  while (fs.existsSync(path.join(folder, 'painel.json')) && Date.now() < deadline) await new Promise((resolve) => { setTimeout(resolve, 50); });
+  await waitUntil(() => !fs.existsSync(path.join(folder, 'painel.json')), { failure: () => 'the Painel never took its address away' });
   assert.deepEqual(fs.readdirSync(folder), []);
   reportAll(eventsOf('persona-in-background'), { estudio, data });
   assert.deepEqual(fs.readdirSync(folder), []);

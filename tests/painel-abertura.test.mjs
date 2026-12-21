@@ -12,6 +12,7 @@ import { browserMissing, openBrowser } from './support/navegador.mjs';
 import { sessionOf } from './support/painel-sessao.mjs';
 import { pluginRoot } from './support/mcp-session.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
+import { waitUntil } from './support/wait-until.mjs';
 import {
   QUIET_MS, isQuiet, pageContact, quietFor,
 } from '../plugin/estudio/scripts/lib/painel-encerramento.mjs';
@@ -27,18 +28,7 @@ const CHECKED_FOR = 2 * SECOND;
 
 const untilPersonaStops = (events) => events.slice(0, events.findIndex((event) => event.hook_event_name === 'SubagentStop'));
 
-async function untilRefused(painel) {
-  const deadline = Date.now() + 5000;
-  while (Date.now() < deadline) {
-    try {
-      await request(painel.address, 'estado');
-    } catch {
-      return;
-    }
-    await wait(50);
-  }
-  throw new Error('the server still answers');
-}
+const untilRefused = (painel) => waitUntil(() => request(painel.address, 'estado').then(() => false, () => true), { failure: () => 'the server still answers' });
 
 test('commands that ask at the same moment for the Painel of one Estúdio start one server and answer one address', async () => {
   const estudio = estudioWithVideos();
@@ -129,9 +119,7 @@ function painelWithSession({ endedAgo, lastNewsAgo, holdEnd = false }) {
 }
 
 async function untilStopped({ folder, data }) {
-  const deadline = Date.now() + 6000;
-  while (fs.existsSync(path.join(folder, 'painel.json')) && Date.now() < deadline) await wait(50);
-  assert.equal(fs.existsSync(path.join(folder, 'painel.json')), false, 'the Painel never stopped');
+  await waitUntil(() => !fs.existsSync(path.join(folder, 'painel.json')), { limitMs: 6000, failure: () => 'the Painel never stopped' });
   assert.deepEqual(serversOf(data), []);
 }
 

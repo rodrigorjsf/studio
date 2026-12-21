@@ -8,6 +8,7 @@ import { filesBelow } from '../../scripts/lib/files-below.mjs';
 import { statesIn } from '../../scripts/journey/painel-observer.mjs';
 import { asInstalled, placePortableNode, pluginRoot } from './mcp-session.mjs';
 import { newTemporaryFolder } from './temporary-folder.mjs';
+import { waitUntil } from './wait-until.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const cli = path.join(pluginRoot, 'scripts', 'estudio.mjs');
@@ -161,24 +162,19 @@ export const filesUnder = (folder) => filesBelow(folder).map((relative) => path.
 export function followStream(painel) {
   const states = [];
   let buffered = '';
-  const waiting = [];
   const asked = http.get(`${painel.address}fluxo`, { agent: false }, (response) => {
     response.setEncoding('utf8');
     response.on('data', (chunk) => {
       const { states: arrived, rest } = statesIn(buffered + chunk);
       buffered = rest;
       states.push(...arrived);
-      waiting.splice(0).forEach((resolve) => resolve());
     });
   });
   asked.on('error', () => {});
-  const until = async (check, limitMs = 5000) => {
-    const deadline = Date.now() + limitMs;
-    while (!states.some(check)) {
-      if (Date.now() > deadline) throw new Error(`the stream never sent the state: ${JSON.stringify(states.at(-1))}`);
-      await new Promise((resolve) => { waiting.push(resolve); setTimeout(resolve, 200); });
-    }
-    return states.find(check);
-  };
+  const until = (check, limitMs = 5000) => waitUntil(() => states.find(check), {
+    limitMs,
+    everyMs: 20,
+    failure: () => `the stream never sent the state: ${JSON.stringify(states.at(-1))}`,
+  });
   return { states, until, close: () => asked.destroy() };
 }
