@@ -8,14 +8,17 @@ const events = document.getElementById('eventos');
 const eventsTitle = document.getElementById('eventos-titulo');
 const notice = document.getElementById('notice');
 const need = document.getElementById('need');
+const changes = document.getElementById('mudancas');
 const canvas = document.getElementById('estudio');
 const PLAIN_TITLE = 'Painel do Estúdio';
 const POLL_MS = 2000;
 const TICK_MS = 1000;
+const STATUS_WORDS = { working: 'começou', finished: 'terminou', silent: 'está sem notícias', 'cut-off': 'parou sem terminar' };
 
 let shown = { now: 0, title: PLAIN_TITLE, needed: false, waiting: [], directors: [], personas: [], events: [] };
 let receivedAt = Date.now();
 let offline = false;
+let statuses = null;
 let cast = null;
 let drawing = null;
 
@@ -100,7 +103,17 @@ function render() {
   if (drawing && !offline) drawing.update(shown, now);
 }
 
+function announceChanges(personasNow) {
+  const started = statuses !== null;
+  const lines = personasNow
+    .filter((persona) => started && statuses.get(persona.id) !== persona.status && STATUS_WORDS[persona.status])
+    .map((persona) => `${persona.name}, ${videoLabelOf(persona)}: ${STATUS_WORDS[persona.status]}`);
+  statuses = new Map(personasNow.map((persona) => [persona.id, persona.status]));
+  if (lines.length > 0) changes.textContent = lines.join('. ');
+}
+
 function show(state) {
+  announceChanges(state.personas);
   shown = state;
   receivedAt = Date.now();
   offline = false;

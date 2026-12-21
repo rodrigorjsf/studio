@@ -8,7 +8,8 @@ export function measureLayout() {
     const box = element.getBoundingClientRect();
     return box.width > 0 && (box.left < -0.5 || box.right > viewport + 0.5);
   };
-  const clipped = (element) => element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1;
+  const shownToTheEye = (element) => getComputedStyle(element).clipPath === 'none';
+  const clipped = (element) => element.clientWidth > 0 && element.scrollWidth > element.clientWidth + 1 && shownToTheEye(element);
   const nameOf = (element) => `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}${element.className ? `.${String(element.className).split(' ').join('.')}` : ''}`;
   const sticking = [...document.body.querySelectorAll('*')].filter((element) => outside(element) || clipped(element));
   return {

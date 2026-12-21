@@ -104,6 +104,31 @@ test('the text list of the page changes as the recorded events of a Crítico tha
   }
 });
 
+test('the list of personas is no live region: one status line says when a persona starts and when it ends, and the ticking clock is never announced', { skip: browserMissing() }, async () => {
+  const live = await livePage();
+  const { page, scene } = live;
+  const events = eventsOf('critic-rejects');
+  const started = indexOfEvent(events, 'SubagentStart');
+  const stopped = indexOfEvent(events, 'SubagentStop');
+  try {
+    await page.open(live.painel.address);
+    await page.until(text('notice'), 'Nenhuma persona trabalhou ainda.');
+    assert.equal(await page.evaluate("document.getElementById('personas').hasAttribute('aria-live')"), false);
+    assert.equal(await page.evaluate("document.getElementById('mudancas').getAttribute('role')"), 'status');
+
+    reportAll(events.slice(0, started + 1), scene);
+    await page.until(text('mudancas'), `Crítico de roteiro, Vídeo: ${VIDEO}: começou`);
+    await page.evaluate("window.statusChanges = 0; new MutationObserver(() => { window.statusChanges += 1; }).observe(document.getElementById('mudancas'), { childList: true, characterData: true, subtree: true }); 0");
+    await wait(2500);
+    assert.equal(await page.evaluate('window.statusChanges'), 0);
+
+    reportAll(events.slice(started + 1, stopped + 1), scene);
+    await page.until(text('mudancas'), `Crítico de roteiro, Vídeo: ${VIDEO}: terminou`);
+  } finally {
+    await live.close();
+  }
+});
+
 test('the title of the page and its announcement say when the studio waits for her, from the recorded events of a question, and go back when she answers', { skip: browserMissing() }, async () => {
   const live = await livePage();
   const { page, scene } = live;
