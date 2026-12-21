@@ -16,6 +16,13 @@ const POLL_MS = 50;
 const LOCK_STALE_MS = START_TIMEOUT_MS + 5000;
 const LOCK_WAIT_MS = LOCK_STALE_MS + 5000;
 const FILE_SYSTEM_ERRORS = new Set(['EACCES', 'EPERM', 'EROFS', 'ENOSPC', 'EDQUOT', 'ENOENT', 'ENOTDIR', 'EISDIR', 'EMFILE', 'ENFILE']);
+const WINDOWS_LAUNCHER_MARGIN_MS = 2000;
+const WINDOWS_LAUNCHER = [
+  '$server = Start-Process -FilePath $env:ESTUDIO_PAINEL_NODE -ArgumentList $env:ESTUDIO_PAINEL_ARGUMENTS -WindowStyle Hidden -PassThru',
+  '$deadline = [DateTime]::UtcNow.AddMilliseconds([double]$env:ESTUDIO_PAINEL_WAIT_MS)',
+  'while (-not $server.HasExited -and -not (Test-Path -LiteralPath $env:ESTUDIO_PAINEL_OPEN_FILE)) { if ([DateTime]::UtcNow -gt $deadline) { Stop-Process -Id $server.Id -Force; exit 5 }; Start-Sleep -Milliseconds 50 }',
+  'if ($server.HasExited) { exit $server.ExitCode }',
+].join('; ');
 const REASON_OF_EXIT = new Map([[EXIT_CANNOT_LISTEN, 'cannot-listen'], [EXIT_CANNOT_WRITE, 'cannot-write']]);
 
 const addressOf = ({ port, token }) => `http://127.0.0.1:${port}/${token}/`;
@@ -111,10 +118,31 @@ function deleteLeftovers(folder) {
   for (const leftover of [OPEN_FILE, REASONS_FILE, SESSIONS_FOLDER]) fs.rmSync(path.join(folder, leftover), { recursive: true, force: true });
 }
 
+function detachedServer(root, dataDir) {
+  const server = spawn(process.execPath, [SERVER_FILE, root, dataDir], { detached: true, stdio: 'ignore', windowsHide: true });
+  server.unref();
+  return server;
+}
+
+const windowsArgument = (text) => `"${text.replace(/\\+$/, (run) => run + run)}"`;
+
+function serverThroughPowerShell(folder, root, dataDir) {
+  return spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_LAUNCHER], {
+    stdio: 'ignore',
+    windowsHide: true,
+    env: {
+      ...process.env,
+      ESTUDIO_PAINEL_NODE: process.execPath,
+      ESTUDIO_PAINEL_ARGUMENTS: [SERVER_FILE, root, dataDir].map(windowsArgument).join(' '),
+      ESTUDIO_PAINEL_OPEN_FILE: path.join(folder, OPEN_FILE),
+      ESTUDIO_PAINEL_WAIT_MS: String(START_TIMEOUT_MS - WINDOWS_LAUNCHER_MARGIN_MS),
+    },
+  });
+}
+
 function startServer(folder, root, dataDir) {
   return new Promise((resolve) => {
-    const server = spawn(process.execPath, [SERVER_FILE, root, dataDir], { detached: true, stdio: 'ignore', windowsHide: true });
-    server.unref();
+    let launched = null;
     const settle = (answer) => {
       clearInterval(listening);
       clearTimeout(timeout);
@@ -125,11 +153,19 @@ function startServer(folder, root, dataDir) {
       if (started) settle({ open: true, registry: started });
     }, POLL_MS);
     const timeout = setTimeout(() => {
-      stop(server.pid);
+      stop(launched.pid);
       settle(refusal('did-not-start'));
     }, START_TIMEOUT_MS);
-    server.on('error', () => settle(refusal('did-not-start')));
-    server.on('exit', (code) => settle(refusal(REASON_OF_EXIT.get(code) ?? 'did-not-start')));
+    const watch = (child, { fallback }) => {
+      launched = child;
+      child.on('error', () => (fallback ? watch(detachedServer(root, dataDir), { fallback: false }) : settle(refusal('did-not-start'))));
+      child.on('exit', (code) => {
+        const started = code === 0 ? registryIn(folder) : null;
+        settle(started ? { open: true, registry: started } : refusal(REASON_OF_EXIT.get(code) ?? 'did-not-start'));
+      });
+    };
+    if (process.platform === 'win32') watch(serverThroughPowerShell(folder, root, dataDir), { fallback: true });
+    else watch(detachedServer(root, dataDir), { fallback: false });
   });
 }
 
