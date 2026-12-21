@@ -1,5 +1,5 @@
 import { codesOf, codesInListItems } from './painel-personas.mjs';
-import { foldedText } from './valores.mjs';
+import { foldedText, isObject } from './valores.mjs';
 
 const MAX_MESSAGE = 20000;
 const VERDICT_WORDS = {
@@ -40,7 +40,7 @@ function verdictOfJson(text, table) {
   } catch {
     return null;
   }
-  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+  if (!isObject(parsed)) return null;
   const verdict = typeof parsed.veredito === 'string' ? VERDICT_WORDS[foldedText(parsed.veredito)] : undefined;
   if (!verdict) return {};
   const reasons = Array.isArray(parsed.motivos) ? parsed.motivos : [];

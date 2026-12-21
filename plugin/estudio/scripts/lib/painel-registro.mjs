@@ -4,7 +4,7 @@ import path from 'node:path';
 import { MARKER, PROJETOS, VIDEOS } from './layout.mjs';
 import { HELPER } from './painel-personas.mjs';
 import { resultOf } from './painel-resultado.mjs';
-import { nowOf } from './valores.mjs';
+import { isObject, nowOf } from './valores.mjs';
 
 export const PAINEL_FOLDER = 'painel';
 export const OPEN_FILE = 'painel.json';
@@ -182,7 +182,7 @@ function toolRecords(event, base, root) {
 }
 
 export function recordsOf(event, { now, root }) {
-  if (event === null || typeof event !== 'object' || Array.isArray(event) || !identifierOr(event.session_id)) return [];
+  if (!isObject(event) || !identifierOr(event.session_id)) return [];
   const base = { t: now, session: event.session_id, ...agentOf(event) };
   switch (event.hook_event_name) {
     case 'SessionStart': return [{ ...base, type: 'session-start' }];
@@ -203,7 +203,7 @@ export function recordsOf(event, { now, root }) {
 function parsedObject(raw) {
   try {
     const parsed = JSON.parse(raw);
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+    return isObject(parsed) ? parsed : null;
   } catch {
     return null;
   }
@@ -223,7 +223,7 @@ export function noteReason(folder, { from, reason, event, type, session }, now) 
 }
 
 export function recordProblem(record) {
-  if (record === null || typeof record !== 'object' || Array.isArray(record)) return 'damaged-line';
+  if (!isObject(record)) return 'damaged-line';
   if (!RECORD_TYPES.has(record.type)) return 'unknown-record';
   const damaged = !Number.isFinite(record.t) || !identifierOr(record.session) || (record.agent !== undefined && !identifierOr(record.agent));
   return damaged ? 'damaged-record' : null;
