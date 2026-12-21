@@ -151,6 +151,16 @@ test('a look that leaves the character without clothes is refused', () => {
   assert.match(run.stderr, /diretor: a character wears a full outfit or a top and pants/);
 });
 
+test('a persona id that could write outside the art folder is refused', () => {
+  const space = workspace();
+  const cast = standInCast();
+  cast.personas['../fora'] = cast.personas.finalizador;
+  const run = compose(space, cast);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /"\.\.\/fora" is not an id a character can have/);
+  assert.equal(fs.existsSync(space.output), false);
+});
+
 test('the image of a persona that left the cast is removed, and the others stay', () => {
   const space = workspace();
   assert.equal(compose(space).status, 0);

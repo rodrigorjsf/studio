@@ -199,9 +199,11 @@ function layersOf(look, source, wardrobe) {
   const shape = EYES_OF_BODY[look.body];
   const bodyImage = art(source, `${WARDROBE_FOLDER}/body/${look.body}.png`);
   const skin = look.skin ? swapColors(bodyImage, partOf(wardrobe, 'body', look.body).swaps[look.skin]) : bodyImage;
-  const eyePiece = (piece, color) => (hasArt(source, `${WARDROBE_FOLDER}/eyes/${shape}/${piece}.png`)
-    ? [color ? colorize(art(source, `${WARDROBE_FOLDER}/eyes/${shape}/${piece}.png`), color) : art(source, `${WARDROBE_FOLDER}/eyes/${shape}/${piece}.png`)]
-    : []);
+  const eyePiece = (piece, color) => {
+    const relative = `${WARDROBE_FOLDER}/eyes/${shape}/${piece}.png`;
+    if (!hasArt(source, relative)) return [];
+    return [color ? colorize(art(source, relative), color) : art(source, relative)];
+  };
   const layers = new Map([
     ['body', [skin]],
     ['whites', eyePiece('whites')],
@@ -280,8 +282,14 @@ function packAtlas(pieces) {
   return { atlas, placements };
 }
 
+const CHARACTER_ID = /^[a-z][a-z0-9-]*$/;
+
 function castEntries(cast) {
-  return [['diretor', cast.diretor], ['ajudante', cast.ajudante], ...Object.entries(cast.personas)];
+  const entries = [['diretor', cast.diretor], ['ajudante', cast.ajudante], ...Object.entries(cast.personas)];
+  for (const [id] of entries) {
+    if (!CHARACTER_ID.test(id)) fail(`"${id}" is not an id a character can have: lowercase letters, digits and hyphens`);
+  }
+  return entries;
 }
 
 export function composeArt({ sourceFolder, cast, pinned }) {
