@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PLATFORM_REFERENCE, platformReferenceFile, platformRules } from '../plugin/estudio/scripts/lib/plataforma.mjs';
-import { HOOK_EVENTS } from '../plugin/estudio/scripts/lib/painel-registro.mjs';
+import { REPORTED_HOOK_EVENTS } from '../plugin/estudio/scripts/lib/painel-registro.mjs';
 import { filesBelow } from './lib/files-below.mjs';
 import { isText } from '../plugin/estudio/scripts/lib/valores.mjs';
 
@@ -181,7 +181,7 @@ function checkHooks(dir, pluginName, errors) {
   if (!declaration) return;
   const hooksOf = (event) => (declaration.hooks?.[event] ?? []).flatMap((group) => group.hooks ?? []);
   for (const event of Object.keys(declaration.hooks ?? {})) {
-    if (!HOOK_EVENTS.has(event)) errors.push(`${where}: declares the event "${event}", which Claude Code does not send to a plugin`);
+    if (!REPORTED_HOOK_EVENTS.has(event)) errors.push(`${where}: declares the event "${event}", which the Painel reporter does not read`);
     for (const hook of hooksOf(event)) {
       for (const [, referenced] of String(hook.command ?? '').matchAll(PLUGIN_ROOT_FILE)) {
         if (!fs.existsSync(path.join(dir, referenced))) errors.push(`${where}: ${event} runs ${referenced}, which the package does not have`);
@@ -190,7 +190,7 @@ function checkHooks(dir, pluginName, errors) {
     }
   }
   if (!fs.existsSync(path.join(dir, REPORTER_FILE))) return;
-  for (const event of HOOK_EVENTS) {
+  for (const event of REPORTED_HOOK_EVENTS) {
     if (!hooksOf(event).some((hook) => String(hook.command ?? '').includes(REPORTER_FILE))) errors.push(`${where} does not run the Painel reporter on "${event}"`);
   }
 }

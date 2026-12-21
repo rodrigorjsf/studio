@@ -1290,7 +1290,7 @@ test('a hook that runs a file the package does not have is rejected', () => {
   assertRejected(fixture({ 'plugin/estudio/hooks/hooks.json': JSON.stringify({ hooks: { Stop: missing } }) }), 'hooks.json: Stop runs hooks/ausente.mjs, which the package does not have');
 });
 
-test('a hooks.json that names an event Claude Code does not send is rejected', () => {
+test('a hooks.json that names an event the Painel reporter does not read is rejected', () => {
   const lost = [{ hooks: [{ type: 'command', command: 'exit 0' }] }];
   assertRejected(fixture({ 'plugin/estudio/hooks/hooks.json': JSON.stringify({ hooks: { Eclipse: lost } }) }), 'hooks.json: declares the event "Eclipse"');
 });

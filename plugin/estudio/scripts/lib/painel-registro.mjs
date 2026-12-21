@@ -17,7 +17,7 @@ export const EXIT_CANNOT_WRITE = 4;
 const MAX_REASONS_BYTES = 256 * 1024;
 const EVENT_NAME = /^[A-Za-z]{1,40}$/;
 const RECORD_TYPE = /^[a-z-]{1,30}$/;
-export const HOOK_EVENTS = new Set([
+export const REPORTED_HOOK_EVENTS = new Set([
   'SessionStart', 'SessionEnd', 'UserPromptSubmit', 'SubagentStart', 'SubagentStop', 'PreToolUse', 'PostToolUse', 'PermissionRequest', 'Notification', 'Stop', 'Interrupt',
 ]);
 export const RECORD_TYPES = new Set([
@@ -233,7 +233,7 @@ function whyNoRecord(event) {
   if (event === null) return { reason: 'damaged-event' };
   if (!identifierOr(event.session_id)) return { reason: 'no-session' };
   const name = shortName(event.hook_event_name, EVENT_NAME);
-  if (!HOOK_EVENTS.has(name)) return { reason: 'unknown-event', event: name };
+  if (!REPORTED_HOOK_EVENTS.has(name)) return { reason: 'unknown-event', event: name };
   return { reason: event.tool_name === AGENT_TOOL ? 'no-agent-id' : 'no-record', event: name };
 }
 
