@@ -27,25 +27,25 @@ test('the title of the page says when she is needed, for a question, a permissio
     assert.equal(await page.evaluate(NEED), '');
 
     reportAll([session.started(), session.prompted(), session.toolStarted(1, 'AskUserQuestion', { questions: [] })], scene);
-    await page.until(DIRECTOR, 'DiretorConduzindo o estúdio');
+    await page.until(DIRECTOR, 'DiretorConduzindo o estúdioÁrea: Direção');
     reportAll([session.permissionRequested('AskUserQuestion', { questions: [] })], scene);
     await page.until('document.title', WAITING_TITLE);
     assert.equal(await page.evaluate(NEED), 'O estúdio está esperando por você.');
-    assert.equal(await page.evaluate(DIRECTOR), 'DiretorEsperando a sua resposta');
+    assert.equal(await page.evaluate(DIRECTOR), 'DiretorEsperando a sua respostaÁrea: Direção');
     reportAll([session.toolEnded(1, 'AskUserQuestion', { questions: [] })], scene);
     await page.until('document.title', PLAIN_TITLE);
     assert.equal(await page.evaluate(NEED), '');
 
     reportAll([session.toolStarted(2, 'Bash', { command: 'sleep 1' }), session.permissionRequested('Bash', { command: 'sleep 1' })], scene);
     await page.until('document.title', WAITING_TITLE);
-    assert.equal(await page.evaluate(DIRECTOR), 'DiretorEsperando a sua permissão');
+    assert.equal(await page.evaluate(DIRECTOR), 'DiretorEsperando a sua permissãoÁrea: Direção');
     reportAll([session.toolEnded(2, 'Bash', { command: 'sleep 1' }), session.stopped()], scene);
     await page.until('document.title', PLAIN_TITLE);
-    assert.equal(await page.evaluate(DIRECTOR), 'DiretorLivre, sem nada em andamento');
+    assert.equal(await page.evaluate(DIRECTOR), 'DiretorLivre, sem nada em andamentoÁrea: Direção');
 
     fs.writeFileSync(path.join(estudio, 'projetos', PROJECT, 'videos', VIDEO, 'video.md'), '---\nstatus: Revisão\nnivel: 1\n---\n# Um vídeo\n');
     await page.until('document.title', WAITING_TITLE, 8000);
-    assert.equal(await page.evaluate(DIRECTOR), 'DiretorEsperando a sua decisão sobre um Vídeo');
+    assert.equal(await page.evaluate(DIRECTOR), 'DiretorEsperando a sua decisão sobre um VídeoÁrea: Direção');
     assert.equal(await page.evaluate(WAITING_VIDEOS), `Vídeo: ${VIDEO} (Revisão)`);
   } finally {
     await page.close();

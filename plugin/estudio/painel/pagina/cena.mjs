@@ -202,7 +202,6 @@ export function pathOf(layout, from, to) {
 const feetOf = (tile) => ({ x: tile.col * TILE + TILE / 2, y: tile.row * TILE + TILE });
 const tileAt = (point) => ({ col: Math.floor(point.x / TILE), row: Math.floor((point.y - 1) / TILE) });
 const READING_WORK = new Set(['reading', 'checking']);
-const TONES = { approved: 'approved', rejected: 'rejected', doubt: 'doubt', finished: 'finished' };
 const CUT_OFF_TEXT = 'parou sem terminar';
 const SILENT_TEXT = 'sem notícias';
 
@@ -226,7 +225,7 @@ function personaPresences(personas, now) {
     if (persona.status === 'working') present.push({ ...base, activity: activityOf(persona), balloon: null });
     else if (persona.status === 'silent') present.push({ ...base, activity: 'idle', balloon: { text: SILENT_TEXT, tone: 'quiet' } });
     else if (now - persona.until < BALLOON_MS) {
-      const balloon = persona.status === 'finished' ? { text: persona.result, tone: TONES[persona.verdict] ?? 'finished' } : { text: CUT_OFF_TEXT, tone: 'quiet' };
+      const balloon = persona.status === 'finished' ? { text: persona.result, tone: persona.verdict ?? 'finished' } : { text: CUT_OFF_TEXT, tone: 'quiet' };
       present.push({ ...base, activity: 'idle', balloon });
     }
   }
