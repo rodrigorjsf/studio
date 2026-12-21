@@ -258,8 +258,7 @@ test('the stream sends the state to the page as the events arrive, without the p
   const events = eventsOf('persona-in-background');
   const stopAt = events.findIndex((event) => event.hook_event_name === 'SubagentStop');
   reportAll(events.slice(0, stopAt), { estudio, data });
-  const working = await stream.until((state) => state.personas.some((persona) => persona.status === 'working' && persona.video === VIDEO));
-  assert.equal(working.personas[0].sentence, 'Lendo o roteiro para julgá-lo');
+  await stream.until((state) => state.personas.some((persona) => persona.status === 'working' && persona.video === VIDEO && persona.sentence === 'Lendo o roteiro para julgá-lo'));
   reportAll(events.slice(stopAt), { estudio, data });
   await stream.until((state) => state.personas.some((persona) => persona.status === 'finished'));
   stream.close();
