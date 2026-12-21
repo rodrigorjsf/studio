@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -147,6 +148,27 @@ test('when the connection drops the page says how to get a new link, and its clo
     assert.equal(await page.evaluate(TIME_SHOWN), frozen);
   } finally {
     await page.close();
+  }
+});
+
+test('when the Painel cannot be reached before any news arrives, the page names no moment of a drop and no last news it never had', { skip: browserMissing() }, async () => {
+  const PAGE_FILES = { '': 'index.html', 'painel.js': 'painel.js', 'cena.mjs': 'cena.mjs', 'desenho.mjs': 'desenho.mjs', 'painel.css': 'painel.css' };
+  const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css' };
+  const unreachable = http.createServer((request, response) => {
+    const file = PAGE_FILES[request.url.slice(1)];
+    if (!file) return response.writeHead(503).end();
+    response.writeHead(200, { 'content-type': TYPES[path.extname(file)] });
+    return response.end(fs.readFileSync(path.join(PAINEL_FOLDER, 'pagina', file)));
+  });
+  await new Promise((resolve) => { unreachable.listen(0, '127.0.0.1', resolve); });
+  const page = await openBrowser();
+  try {
+    await page.open(`http://127.0.0.1:${unreachable.address().port}/`);
+    await page.until("document.getElementById('notice').textContent.startsWith('Sem conexão com o Painel')", true);
+    assert.equal(await page.evaluate(text('notice')), 'Sem conexão com o Painel. Se o Painel fechou, peça ao Diretor um novo link: "me dá o link do Painel".');
+  } finally {
+    await page.close();
+    unreachable.close();
   }
 });
 

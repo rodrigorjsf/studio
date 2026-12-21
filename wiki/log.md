@@ -771,3 +771,7 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/pa
 ## [2026-12-21] update | the Painel's page announces persona changes through a status line instead of making the whole persona list a live region (which re-read it on every one-second tick), stops its clocks when the connection drops, and says how to get a new link (review of spec #176)
 
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/painel/pagina/painel.js, plugin/estudio/painel/pagina/index.html, tests/painel-pagina.test.mjs.
+
+## [2026-12-21] update | the Painel's offline notice leaves out the time of the drop and the last news when the connection fails before any state arrived (review of spec #176)
+
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/painel/pagina/painel.js, tests/painel-pagina.test.mjs.
