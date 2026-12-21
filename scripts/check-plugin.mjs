@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { PLATFORM_REFERENCE, platformReferenceFile, platformRules } from '../plugin/estudio/scripts/lib/plataforma.mjs';
 import { HOOK_EVENTS } from '../plugin/estudio/scripts/lib/painel-registro.mjs';
 import { filesBelow } from './lib/files-below.mjs';
+import { isText } from '../plugin/estudio/scripts/lib/valores.mjs';
 
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -91,10 +92,8 @@ const ART_CREDITS = [
   ['MetroCity', 'does not credit the MetroCity pack of JIK-A-4'],
 ];
 
-const isFilled = (value) => typeof value === 'string' && value.trim() !== '';
-
 function checkCastEntry(id, entry, areas, errors, where) {
-  if (!isFilled(entry?.name)) errors.push(`${where}: "${id}" needs a name`);
+  if (!isText(entry?.name)) errors.push(`${where}: "${id}" needs a name`);
   if (!areas.includes(entry?.area)) errors.push(`${where}: "${id}" is in the area "${entry?.area}", which the table does not define`);
   if (!entry?.look || typeof entry.look !== 'object') errors.push(`${where}: "${id}" needs a look`);
 }
