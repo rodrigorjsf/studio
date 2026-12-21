@@ -4,7 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MARKER } from './layout.mjs';
-import { browserOpener } from './navegador.mjs';
+import { openerOf } from './navegador.mjs';
 import {
   EXIT_CANNOT_LISTEN, EXIT_CANNOT_WRITE, OPENING_LOCK, OPEN_FILE, REASONS_FILE, SESSIONS_FOLDER, painelFolderOf,
 } from './painel-registro.mjs';
@@ -144,7 +144,7 @@ async function openingAnswer(opened) {
   if (!opened.open) return opened;
   const address = addressOf(opened.registry);
   const watching = await pageIsWatching(opened.registry);
-  return { open: true, address, watching, abrir: watching ? null : browserOpener(address) };
+  return { open: true, address, watching, abrir: watching ? null : openerOf(address) };
 }
 
 export async function painel(root, dataDir) {

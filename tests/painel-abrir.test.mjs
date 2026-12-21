@@ -4,7 +4,7 @@ import {
   dataFolderWithNode, estudioWithVideos, followStream, openPainel, request, serversOf, stopPainel,
 } from './support/painel.mjs';
 import { wait } from './support/navegador.mjs';
-import { browserOpener } from '../plugin/estudio/scripts/lib/navegador.mjs';
+import { openerOf } from '../plugin/estudio/scripts/lib/navegador.mjs';
 
 async function untilPagesWatching(painel, expected) {
   const deadline = Date.now() + 5000;
@@ -22,7 +22,7 @@ test('the command names the program that opens the address in her browser, the w
   const painel = openPainel(estudioWithVideos(), data);
   assert.equal(painel.open, true);
   assert.equal(painel.watching, false);
-  assert.deepEqual(painel.abrir, browserOpener(painel.address));
+  assert.deepEqual(painel.abrir, openerOf(painel.address));
   assert.deepEqual(painel.abrir.argumentos, [painel.address]);
   stopPainel(painel);
 });
@@ -45,7 +45,7 @@ test('while a page watches the Painel the command answers the same address and o
   const closed = openPainel(estudio, data);
   assert.equal(closed.address, first.address);
   assert.equal(closed.watching, false);
-  assert.deepEqual(closed.abrir, browserOpener(first.address));
+  assert.deepEqual(closed.abrir, openerOf(first.address));
   stopPainel(first);
 });
 

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cli } from './support/painel.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
-import { browserOpener, browserReach } from '../plugin/estudio/scripts/lib/navegador.mjs';
+import { openerOf, browserReach } from '../plugin/estudio/scripts/lib/navegador.mjs';
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'estudios');
 const URL_OF_PAINEL = 'http://127.0.0.1:41234/abc_DEF-123/';
@@ -58,8 +58,8 @@ test('a Linux computer with no screen cannot show a page, but Windows, a Mac and
 });
 
 test('the program that shows the page is the computer\'s own: open on a Mac, explorer on Windows and in WSL, xdg-open on a Linux desktop', () => {
-  assert.deepEqual(browserOpener(URL_OF_PAINEL, { platform: 'darwin', wsl: false }), { programa: 'open', argumentos: [URL_OF_PAINEL] });
-  assert.deepEqual(browserOpener(URL_OF_PAINEL, { platform: 'win32', wsl: false }), { programa: 'explorer', argumentos: [URL_OF_PAINEL] });
-  assert.deepEqual(browserOpener(URL_OF_PAINEL, { platform: 'linux', wsl: true }), { programa: 'explorer.exe', argumentos: [URL_OF_PAINEL] });
-  assert.deepEqual(browserOpener(URL_OF_PAINEL, { platform: 'linux', wsl: false }), { programa: 'xdg-open', argumentos: [URL_OF_PAINEL] });
+  assert.deepEqual(openerOf(URL_OF_PAINEL, { platform: 'darwin', wsl: false }), { programa: 'open', argumentos: [URL_OF_PAINEL] });
+  assert.deepEqual(openerOf(URL_OF_PAINEL, { platform: 'win32', wsl: false }), { programa: 'explorer', argumentos: [URL_OF_PAINEL] });
+  assert.deepEqual(openerOf(URL_OF_PAINEL, { platform: 'linux', wsl: true }), { programa: 'explorer.exe', argumentos: [URL_OF_PAINEL] });
+  assert.deepEqual(openerOf(URL_OF_PAINEL, { platform: 'linux', wsl: false }), { programa: 'xdg-open', argumentos: [URL_OF_PAINEL] });
 });

@@ -15,7 +15,7 @@ import path from 'node:path';
 import { narradoPackaging } from './entrega-narrado.mjs';
 import { filesWithExtension, nfc } from './estado.mjs';
 import { ENTREGA } from './layout.mjs';
-import { onWsl } from './navegador.mjs';
+import { onWsl, openerOf } from './navegador.mjs';
 import { provaProblem } from './pacote.mjs';
 import {
   durationProblem, measure, PHOTOSENSITIVITY, probe, referenceOf, renderProblems,
@@ -48,11 +48,8 @@ function fileProblems(name, file, reference, {
 // Linux desktop's; in WSL, Windows' Explorer on the folder's Windows path. Explorer exits 1 even
 // when it opened the folder.
 function opener(folder) {
-  if (process.platform === 'darwin') return { programa: 'open', argumentos: [folder] };
-  if (process.platform === 'win32') return { programa: 'explorer', argumentos: [folder] };
   const windowsPath = onWsl() ? spawnSync('wslpath', ['-w', folder], { encoding: 'utf8' }) : null;
-  if (windowsPath?.status === 0) return { programa: 'explorer.exe', argumentos: [windowsPath.stdout.trim()] };
-  return { programa: 'xdg-open', argumentos: [folder] };
+  return windowsPath?.status === 0 ? openerOf(windowsPath.stdout.trim(), { wsl: true }) : openerOf(folder, { wsl: false });
 }
 
 export function entregar(folder, projetoNome, videoNome, ffmpeg, ffprobe) {

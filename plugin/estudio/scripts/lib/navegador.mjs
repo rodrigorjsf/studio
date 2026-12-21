@@ -12,8 +12,8 @@ export function browserReach({ env = process.env, platform = process.platform, w
   return { reachable: true, reason: null };
 }
 
-export function browserOpener(url, { platform = process.platform, wsl = onWsl() } = {}) {
-  if (platform === 'darwin') return { programa: 'open', argumentos: [url] };
-  if (platform === 'win32') return { programa: 'explorer', argumentos: [url] };
-  return { programa: wsl ? 'explorer.exe' : 'xdg-open', argumentos: [url] };
+export function openerOf(target, { platform = process.platform, wsl = onWsl() } = {}) {
+  if (platform === 'darwin') return { programa: 'open', argumentos: [target] };
+  if (platform === 'win32') return { programa: 'explorer', argumentos: [target] };
+  return { programa: wsl ? 'explorer.exe' : 'xdg-open', argumentos: [target] };
 }
