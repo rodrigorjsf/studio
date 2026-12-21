@@ -5,6 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { filesBelow } from '../../scripts/lib/files-below.mjs';
+import { statesIn } from '../../scripts/journey/painel-observer.mjs';
 import { asInstalled, placePortableNode, pluginRoot } from './mcp-session.mjs';
 import { newTemporaryFolder } from './temporary-folder.mjs';
 
@@ -164,13 +165,9 @@ export function followStream(painel) {
   const asked = http.get(`${painel.address}fluxo`, { agent: false }, (response) => {
     response.setEncoding('utf8');
     response.on('data', (chunk) => {
-      buffered += chunk;
-      const messages = buffered.split('\n\n');
-      buffered = messages.pop();
-      for (const message of messages) {
-        const data = message.split('\n').find((row) => row.startsWith('data: '));
-        if (data) states.push(JSON.parse(data.slice('data: '.length)));
-      }
+      const { states: arrived, rest } = statesIn(buffered + chunk);
+      buffered = rest;
+      states.push(...arrived);
       waiting.splice(0).forEach((resolve) => resolve());
     });
   });

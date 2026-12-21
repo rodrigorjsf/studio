@@ -22,7 +22,7 @@ export function addressOf(dataFolder) {
 
 const lineOf = (record) => `${JSON.stringify(record)}\n`;
 
-function statesIn(chunks) {
+export function statesIn(chunks) {
   const messages = chunks.split(MESSAGE_END);
   const rest = messages.pop();
   const states = messages
