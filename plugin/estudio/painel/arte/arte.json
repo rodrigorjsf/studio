@@ -1,0 +1,289 @@
+{
+  "origem": {
+    "commit": "746663cbc0a35ac7a9ed27b2e5f26f1ad5fe38bc",
+    "inputsSha256": "6bb60f72b56cacec653637483a4110f660f412867825f715505fe8d476b47d6d"
+  },
+  "personagens": {
+    "largura": 128,
+    "altura": 96,
+    "quadroLargura": 16,
+    "quadroAltura": 32,
+    "quadrosPorLinha": 8,
+    "linhas": [
+      "baixo",
+      "cima",
+      "direita"
+    ],
+    "quadros": [
+      "andar1",
+      "andar2",
+      "andar3",
+      "digitar1",
+      "digitar2",
+      "ler1",
+      "ler2",
+      "sentado"
+    ]
+  },
+  "sala": {
+    "imagem": "sala.png",
+    "ladrilho": 16,
+    "pecas": {
+      "cadeira-costas": {
+        "x": 1,
+        "y": 1,
+        "w": 16,
+        "h": 32
+      },
+      "cadeira-frente": {
+        "x": 18,
+        "y": 1,
+        "w": 16,
+        "h": 32
+      },
+      "cafe": {
+        "x": 35,
+        "y": 1,
+        "w": 16,
+        "h": 16
+      },
+      "camera": {
+        "x": 52,
+        "y": 1,
+        "w": 16,
+        "h": 32
+      },
+      "computador-apagado": {
+        "x": 69,
+        "y": 1,
+        "w": 16,
+        "h": 32
+      },
+      "computador-costas": {
+        "x": 86,
+        "y": 1,
+        "w": 16,
+        "h": 32
+      },
+      "computador-ligado-1": {
+        "x": 103,
+        "y": 1,
+        "w": 16,
+        "h": 32
+      },
+      "computador-ligado-2": {
+        "x": 120,
+        "y": 1,
+        "w": 16,
+        "h": 32
+      },
+      "computador-ligado-3": {
+        "x": 137,
+        "y": 1,
+        "w": 16,
+        "h": 32
+      },
+      "estante": {
+        "x": 154,
+        "y": 1,
+        "w": 32,
+        "h": 16
+      },
+      "estante-dupla": {
+        "x": 187,
+        "y": 1,
+        "w": 32,
+        "h": 32
+      },
+      "lixeira": {
+        "x": 220,
+        "y": 1,
+        "w": 16,
+        "h": 16
+      },
+      "mesa": {
+        "x": 237,
+        "y": 1,
+        "w": 48,
+        "h": 32
+      },
+      "mesa-de-centro": {
+        "x": 1,
+        "y": 34,
+        "w": 32,
+        "h": 32
+      },
+      "mesa-de-edicao": {
+        "x": 34,
+        "y": 34,
+        "w": 48,
+        "h": 32
+      },
+      "mesa-grande": {
+        "x": 83,
+        "y": 34,
+        "w": 48,
+        "h": 64
+      },
+      "mesa-pequena": {
+        "x": 132,
+        "y": 34,
+        "w": 32,
+        "h": 32
+      },
+      "microfone": {
+        "x": 165,
+        "y": 34,
+        "w": 16,
+        "h": 32
+      },
+      "parede": {
+        "x": 182,
+        "y": 34,
+        "w": 64,
+        "h": 128
+      },
+      "piso-arte": {
+        "x": 247,
+        "y": 34,
+        "w": 16,
+        "h": 16
+      },
+      "piso-construcao": {
+        "x": 264,
+        "y": 34,
+        "w": 16,
+        "h": 16
+      },
+      "piso-criticos": {
+        "x": 1,
+        "y": 163,
+        "w": 16,
+        "h": 16
+      },
+      "piso-direcao": {
+        "x": 18,
+        "y": 163,
+        "w": 16,
+        "h": 16
+      },
+      "piso-entrega": {
+        "x": 35,
+        "y": 163,
+        "w": 16,
+        "h": 16
+      },
+      "piso-narracao": {
+        "x": 52,
+        "y": 163,
+        "w": 16,
+        "h": 16
+      },
+      "piso-pesquisa": {
+        "x": 69,
+        "y": 163,
+        "w": 16,
+        "h": 16
+      },
+      "piso-roteiro": {
+        "x": 86,
+        "y": 163,
+        "w": 16,
+        "h": 16
+      },
+      "planta": {
+        "x": 103,
+        "y": 163,
+        "w": 16,
+        "h": 32
+      },
+      "planta-grande": {
+        "x": 120,
+        "y": 163,
+        "w": 32,
+        "h": 48
+      },
+      "poltrona": {
+        "x": 153,
+        "y": 163,
+        "w": 16,
+        "h": 16
+      },
+      "quadro-branco": {
+        "x": 170,
+        "y": 163,
+        "w": 32,
+        "h": 32
+      },
+      "quadro-grande": {
+        "x": 203,
+        "y": 163,
+        "w": 32,
+        "h": 32
+      },
+      "quadro-pequeno": {
+        "x": 236,
+        "y": 163,
+        "w": 16,
+        "h": 32
+      },
+      "relogio": {
+        "x": 253,
+        "y": 163,
+        "w": 16,
+        "h": 32
+      },
+      "sofa": {
+        "x": 1,
+        "y": 212,
+        "w": 32,
+        "h": 16
+      }
+    }
+  },
+  "aparencias": {
+    "diretor": "f96de5dbb7f56a58293822548d61d3a4a450f37e6214710c9ccfa6e8ccf839eb",
+    "ajudante": "ca89cc62a3025e41b935762b66eee0b956c9aa65345bfcb11db4e702e3d452a4",
+    "analista-do-canal": "3ebfcf8890b6e5aa814500bb7aeae32f24e98781380f313be1776340aab78d06",
+    "artista-generativo": "158fc9bbe2a8fe9bf7b64de3afa2dc51f94da5fa597b0437c165d0c01d1764a5",
+    "assistente-de-edicao": "288a718b9c7effd86a4f258758e8c1aa3052f1191bc371e23649d9155c9f53ea",
+    "critico-de-roteiro": "67bacef8826127080f0eca46d048079269c59dad03cf3bf70db82e8d00ae2256",
+    "critico-do-espectador": "2ff05c380cf8366b5ee6f28c1c26fb07c4702887661e8d7c249bb3121b112eff",
+    "diretor-de-arte": "0ad73bd0f5df700e91d47f199d0369c861722e96caa8b9a42b7a02e7ab5e10ea",
+    "editor-de-pre-corte": "1d8a86312834ec07de1fc59408cbf6b5bcbef1a919f531fe50e1014cb9ce3d13",
+    "estrategista-de-embalagem": "cd773f4094b98292d61de3a059c6324b02aac4399f97a2ddbd6fccc14efd695c",
+    "finalizador": "0b473833eeb90e52e385a613d7328a768015a6375fe28710ae7ac21f4b75fc76",
+    "guardiao-da-marca": "e8c830ccc50cb06d1a66dfab3d02ccaefcbb316382ff23b119052fb9bb08ca87",
+    "montador-higgsedit": "57ae29e098424fa857f55abc626f9e5a9131bd1f29ad1f76ee84ad48da9c1fd3",
+    "motion-designer": "ec6e8774b1a1334840fe3be907763f12d460512cda28ca2febbb1f7c122e7c36",
+    "pesquisador-de-arquivo": "0b70b56f62caa8b4812bf93277252152ad67ca2ce4d39927753e77a3dc305e73",
+    "qc-tecnico": "d999e95907ffb8e98701862b6f47bb822d7407559c95250458efd7c931c8943b",
+    "revisor-de-plataforma": "1183f8d5b2adb07a4f836a1dbbff42272b105b6bf2b0f1a31a71b96a1104b506",
+    "roteirista-estrategista": "e8560116cfe5411c015db191f5921c3f26d487e31de6ee29889c8f549195a4c1",
+    "social-media": "9bf7c3dd20c41d040b0494e1face029c076d467af36228cb3de5f80eae87870a",
+    "verificador-de-fatos": "64a891cd4446e4087dd84893bced371ae3dd7a2808ad85047b4b844b26a39e18"
+  },
+  "arquivos": {
+    "personagens/ajudante.png": "e0360c722de3815d21e35eb9b38f43e6b22dca2dae8705e4a04193c782507fff",
+    "personagens/analista-do-canal.png": "720410ceecc84d3f1919bd6a1cd7f3e2af8295b050ff5c12e220bb1e7d679204",
+    "personagens/artista-generativo.png": "4abbf4a828c810621c8d06aacb106e076c98d6fc2a7e1f49327dd07cda3b3103",
+    "personagens/assistente-de-edicao.png": "22b6e095001ff8cba1c7e2f62948f758d2192864546b99680874b2f676f412a0",
+    "personagens/critico-de-roteiro.png": "87ac0056650a3fee5bca74363eb47b5b5d4f06ca6713d361b8ed1565c1dece97",
+    "personagens/critico-do-espectador.png": "1bcb187ed52ab06ff67d00145288dc3144209d5d471326db3d8862c916ae7e39",
+    "personagens/diretor-de-arte.png": "7940c7f95877acd8575f1f2dc3acc9ecfa44ffb65f817dfccdf9c41cbda5fe9f",
+    "personagens/diretor.png": "96cf8ea8cd5aeb412a0a7242d0f8d9809800ac3651121d29ae13193c9b8da469",
+    "personagens/editor-de-pre-corte.png": "1aa71e20175cebac088b6c6177ae5854db62632ade0b2e69b88d34b7860025d4",
+    "personagens/estrategista-de-embalagem.png": "7d68843eca859e52b72c42703c9840b61ce66531b904ce2b714f616e2f3c19e1",
+    "personagens/finalizador.png": "1e6a59a5184286b9e224bd147b43dfcae665276b7476e8f54943c8e9fcda5295",
+    "personagens/guardiao-da-marca.png": "6746f42ff91829412195a759db556f6c16fba94b6536ec4aade5a7718e072ecc",
+    "personagens/montador-higgsedit.png": "14c584cd744a581f3ef1202af465f0e0a8a35e18582d6f80dd0ef57145eed74a",
+    "personagens/motion-designer.png": "88922a409151a4fd76a30716dc6e37095ebf27731aea590cf8ebb6fde478e2e6",
+    "personagens/pesquisador-de-arquivo.png": "d3f54b32b35839537f53657c7afdf0a0d58527d327f266a01e2513ad1273be75",
+    "personagens/qc-tecnico.png": "94641724ca934ea51ab8dff991d9eb9cb84571c0f5170befeef1dfc848fd63db",
+    "personagens/revisor-de-plataforma.png": "3bc98c94a04a92f384c9660a64120d01ee159668d092593ccbef3813cd9b46ba",
+    "personagens/roteirista-estrategista.png": "af76bdb3e3a072198fe3ff1d3853346e420cb13ee6249bd23a259300bf3d12da",
+    "personagens/social-media.png": "1d64c58cb8e2b753cbbb7097cdf1e1fb7cbdd8182cdfb50d486153ef8a8652bb",
+    "personagens/verificador-de-fatos.png": "9c180e4e7b45322c14bf4fc2b2e8b8e79979922a30bc2bcfd097da5169445852",
+    "sala.png": "e8bb1f4b7339faaeb328c102931fb783a97b9744a71d0629f15da57fe44ce444"
+  }
+}

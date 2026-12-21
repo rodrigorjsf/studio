@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "note": "Third-party material in this package. Attribution and license texts: THIRD_PARTY.md. Each files[] entry of a vendored-subset source is a verbatim copy; its sha256 is checked by the repo's tests, so a change without updating this manifest fails. A mirrored source (the speech model, the offline voice, the second listener's model, the face detector's model) is not bundled: its files[] entries (name, sha256, Release URL) are what the Preparação downloads and verifies.",
+  "note": "Third-party material in this package. Attribution and license texts: THIRD_PARTY.md. Each files[] entry of a vendored-subset source is a verbatim copy; its sha256 is checked by the repo's tests, so a change without updating this manifest fails. A composed source (the Painel's characters and rooms) is not copied either: its finished images are made by scripts/compor-personagens.mjs from the pinned commit, and painel/arte/arte.json records each image's sha256. A mirrored source (the speech model, the offline voice, the second listener's model, the face detector's model) is not bundled: its files[] entries (name, sha256, Release URL) are what the Preparação downloads and verifies.",
   "sources": [
     {
       "id": "watch-skill",
@@ -40,6 +40,36 @@
       "mode": "distilled",
       "upstreamPath": "packages/skills/skills/remotion/rules",
       "distilledInto": "skills/estudio/references/remotion",
+      "files": []
+    },
+    {
+      "id": "painel-art",
+      "host": "github.com",
+      "owner": "pixel-agents-hq",
+      "repo": "pixel-agents",
+      "sha": "746663cbc0a35ac7a9ed27b2e5f26f1ad5fe38bc",
+      "license": "MIT AND CC0-1.0",
+      "licenses": [
+        {
+          "spdx": "MIT",
+          "holder": "Pablo De Lucca",
+          "year": 2026,
+          "covers": "pixel-agents: its wardrobe, floors, walls and furniture",
+          "licenseFileSha256": "20729e3cb9d06d64cdf78d43070ead3eae96e67a5b35b1aa35b5520906cb8ab5"
+        },
+        {
+          "spdx": "CC0-1.0",
+          "holder": "JIK-A-4",
+          "covers": "the MetroCity free top-down character pack that the wardrobe characters are based on",
+          "url": "https://jik-a-4.itch.io/metrocity-free-topdown-character-pack",
+          "licenseTextSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+        }
+      ],
+      "mode": "composed",
+      "inputsSha256": "6bb60f72b56cacec653637483a4110f660f412867825f715505fe8d476b47d6d",
+      "composedBy": "scripts/compor-personagens.mjs",
+      "composedInto": "painel/arte",
+      "record": "painel/arte/arte.json",
       "files": []
     },
     {

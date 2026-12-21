@@ -1,0 +1,113 @@
+import { after } from 'node:test';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { waitUntil } from './wait-until.mjs';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const shellsFolder = path.join(repoRoot, 'node_modules', '.remotion', 'chrome-headless-shell');
+const START_TIMEOUT_MS = 10000;
+
+function browserFile(folder = shellsFolder) {
+  try {
+    const [version] = fs.readdirSync(folder);
+    const file = path.join(folder, version, 'linux64', 'chrome-headless-shell-linux64', 'chrome-headless-shell');
+    return fs.existsSync(file) ? file : null;
+  } catch {
+    return null;
+  }
+}
+
+export function browserMissing(folder = shellsFolder, platform = process.platform) {
+  if (platform !== 'linux') return `the test helper drives the headless browser of the Remotion template on Linux only, not on ${platform}`;
+  return browserFile(folder) === null ? 'the headless browser of the Remotion template is not installed (npx remotion browser ensure installs it)' : false;
+}
+
+const freePort = () => new Promise((resolve) => {
+  const server = net.createServer().listen(0, '127.0.0.1', () => {
+    const { port } = server.address();
+    server.close(() => resolve(port));
+  });
+});
+
+const SHUTDOWN_MS = 3000;
+const openBrowsers = [];
+
+async function stop({ child, profile }) {
+  const exited = new Promise((resolve) => { child.once('exit', resolve); });
+  const stillRunning = () => child.exitCode === null && child.signalCode === null;
+  if (stillRunning()) {
+    child.kill('SIGTERM');
+    await Promise.race([exited, wait(SHUTDOWN_MS)]);
+  }
+  if (stillRunning()) {
+    child.kill('SIGKILL');
+    await exited;
+  }
+  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+}
+
+after(() => Promise.all(openBrowsers.map(stop)));
+
+const pageTargetOf = (port) => waitUntil(async () => {
+  try {
+    const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    return targets.find((target) => target.type === 'page');
+  } catch {
+    return undefined;
+  }
+}, { limitMs: START_TIMEOUT_MS, everyMs: 100, failure: () => 'the headless browser did not open a page' });
+
+export async function openBrowser() {
+  const port = await freePort();
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-navegador-'));
+  const child = spawn(browserFile(), [`--remote-debugging-port=${port}`, '--no-sandbox', `--user-data-dir=${profile}`, 'about:blank'], { stdio: 'ignore' });
+  const browser = { child, profile };
+  openBrowsers.push(browser);
+  const socket = new WebSocket((await pageTargetOf(port)).webSocketDebuggerUrl);
+  await new Promise((resolve) => { socket.onopen = resolve; });
+  let lastId = 0;
+  const pending = new Map();
+  const listeners = new Map();
+  socket.onmessage = ({ data }) => {
+    const message = JSON.parse(data);
+    if (message.id === undefined) listeners.get(message.method)?.forEach((listener) => listener(message.params));
+    else pending.get(message.id)?.(message);
+  };
+  const send = (method, params = {}) => new Promise((resolve) => {
+    lastId += 1;
+    pending.set(lastId, resolve);
+    socket.send(JSON.stringify({ id: lastId, method, params }));
+  });
+  const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true })).result.result.value;
+  return {
+    open: (address) => send('Page.navigate', { url: address }),
+    evaluate,
+    async command(method, params) {
+      const answer = await send(method, params);
+      if (answer.error) throw new Error(`${method} failed: ${answer.error.message}`);
+      return answer.result;
+    },
+    heard(method) {
+      const received = [];
+      listeners.set(method, [...(listeners.get(method) ?? []), (params) => received.push(params)]);
+      return received;
+    },
+    until(expression, expected, limitMs = 6000) {
+      return waitUntil(() => evaluate(expression), {
+        done: (seen) => seen === expected,
+        limitMs,
+        everyMs: 100,
+        failure: (seen) => `${expression} stayed ${JSON.stringify(seen)} and never became ${JSON.stringify(expected)}`,
+      });
+    },
+    close() {
+      socket.close();
+      return stop(browser);
+    },
+  };
+}

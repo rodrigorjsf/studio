@@ -12,7 +12,7 @@ This directory is the maintained source for verifying what a creator can do with
 
 ## Driving conventions
 
-- Start each feature from the state its preconditions name; features build on each other in this order: [first session](./estudio-preparacao-perfil.md), [Narrado Projeto](./projeto-narrado.md), [Narrado script and Narração](./narrado-roteiro-narracao.md), [Narrado Plano to Entrega](./narrado-plano-render-entrega.md). [Gravado Vídeo](./video-gravado.md) is an independent branch after the first session.
+- Start each feature from the state its preconditions name; features build on each other in this order: [first session](./estudio-preparacao-perfil.md), [Narrado Projeto](./projeto-narrado.md), [Narrado script and Narração](./narrado-roteiro-narracao.md), [Narrado Plano to Entrega](./narrado-plano-render-entrega.md). [Gravado Vídeo](./video-gravado.md) is an independent branch after the first session, and [the Painel](./painel.md) comes after the Narrado script, whose Críticos it shows at work.
 - Every creator action is one `verify-estudio turn <run> -- "<pt-BR message>"`. The first turn of a run passes `--new`; every later turn resumes the run's session.
 - Play the creator: answer in pt-BR, front-load every answer a stage will ask for in one paragraph, and give explicit Gate answers (`aprovar`, a topic name). Never type a key, never answer for the Diretor, never run `estudio.mjs` to do a step the Diretor should do.
 - `verify-estudio estado <run> <label>` is the only direct CLI use: a read-only second view after a turn.
@@ -40,6 +40,7 @@ Status after run `20261201-134834` and run `t124-gravado-b`: first session, Narr
 - [Narrado script and Narração](./narrado-roteiro-narracao.md) covers Ideia (outliers, brainstorm with niche class and Validação do tema, topic Gate), Pesquisa (Dossiê), Roteiro with the Verificador de fatos and the Crítico de roteiro, and the Narração with its lock.
 - [Narrado Plano to Entrega](./narrado-plano-render-entrega.md) covers the shot list and its Críticos, sourcing free-licence assets, the render, the Pacote de provas, her review, the Entrega requirements, and after publishing the reminder to paste a Vídeo's numbers, the comparison with the channel's mediana, the Hipótese de desempenho and the next brainstorm reading it.
 - [Gravado Vídeo](./video-gravado.md) covers a recorded Vídeo from the Original to the delivered vertical MP4.
+- [The Painel](./painel.md) covers the offer and her answer, the opening by the Diretor, the reporter of the hooks, and the proof that the page shows each persona of a journey on its Vídeo and ends it as it ended, with no change in the results or the token use beyond the run-to-run noise.
 
 ## Not in the map
 

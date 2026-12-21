@@ -1,5 +1,5 @@
 {
-  "description": "At session start, report which editing tools are missing on this computer. Never installs. The command is valid in bash (macOS, Linux, Windows with Git Bash) and in PowerShell (Windows without Git Bash): bash runs verificar.sh and exits; PowerShell reads everything from <# to #> as a comment and runs verificar.ps1. While an archive search runs, with the portable Node in place (the same two-shell command does nothing before the Preparação), keep the Diretor from ending a turn until she has read its shots, runs, instrument and cost, and run the Pesquisador de arquivo in the background so that the turn can end.",
+  "description": "At session start, report which editing tools are missing on this computer. Never installs. The command is valid in bash (macOS, Linux, Windows with Git Bash) and in PowerShell (Windows without Git Bash): bash runs verificar.sh and exits; PowerShell reads everything from <# to #> as a comment and runs verificar.ps1. While an archive search runs, with the portable Node in place (the same two-shell command does nothing before the Preparação), keep the Diretor from ending a turn until she has read its shots, runs, instrument and cost, and run the Pesquisador de arquivo in the background so that the turn can end. While an Estúdio's Painel is open, report each persona's start, work and end to the Painel's log, in the background: the same two-shell command leaves in the shell, before Node starts, outside an Estúdio and with no Painel open, and never prints or fails.",
   "hooks": {
     "SessionStart": [
       {
@@ -7,6 +7,16 @@
           {
             "type": "command",
             "command": "set -- `# <#` ; sh \"${CLAUDE_PLUGIN_ROOT}/scripts/verificar.sh\" \"${CLAUDE_PLUGIN_DATA}\" ; exit 0 ; #> ; powershell -NoProfile -ExecutionPolicy Bypass -File \"${CLAUDE_PLUGIN_ROOT}/scripts/verificar.ps1\" -DataDir \"${CLAUDE_PLUGIN_DATA}\" ; exit 0",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "set -- `# <#` ; [ -f \"${CLAUDE_PROJECT_DIR}/estudio.json\" ] || exit 0 ; set -- \"${CLAUDE_PLUGIN_DATA}\"/painel/*/painel.json ; [ -e \"$1\" ] || exit 0 ; node=\"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node\" ; [ -x \"$node\" ] || exit 0 ; exec \"$node\" \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" ; #> ; if (-not (Test-Path -LiteralPath \"${CLAUDE_PROJECT_DIR}/estudio.json\")) { exit 0 } ; if (-not (Test-Path -Path \"${CLAUDE_PLUGIN_DATA}/painel/*/painel.json\")) { exit 0 } ; $node = \"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node.exe\" ; if (Test-Path -LiteralPath $node) { & $node \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" } ; exit 0",
+            "async": true,
             "timeout": 30
           }
         ]
@@ -22,6 +32,16 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "set -- `# <#` ; [ -f \"${CLAUDE_PROJECT_DIR}/estudio.json\" ] || exit 0 ; set -- \"${CLAUDE_PLUGIN_DATA}\"/painel/*/painel.json ; [ -e \"$1\" ] || exit 0 ; node=\"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node\" ; [ -x \"$node\" ] || exit 0 ; exec \"$node\" \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" ; #> ; if (-not (Test-Path -LiteralPath \"${CLAUDE_PROJECT_DIR}/estudio.json\")) { exit 0 } ; if (-not (Test-Path -Path \"${CLAUDE_PLUGIN_DATA}/painel/*/painel.json\")) { exit 0 } ; $node = \"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node.exe\" ; if (Test-Path -LiteralPath $node) { & $node \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" } ; exit 0",
+            "async": true,
+            "timeout": 30
+          }
+        ]
       }
     ],
     "Stop": [
@@ -30,6 +50,112 @@
           {
             "type": "command",
             "command": "set -- `# <#` ; node=\"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node\" ; [ -x \"$node\" ] || exit 0 ; exec \"$node\" \"${CLAUDE_PLUGIN_ROOT}/hooks/archive-search-told.mjs\" ; #> ; $node = \"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node.exe\" ; if (Test-Path -LiteralPath $node) { & $node \"${CLAUDE_PLUGIN_ROOT}/hooks/archive-search-told.mjs\" } ; exit 0",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "set -- `# <#` ; [ -f \"${CLAUDE_PROJECT_DIR}/estudio.json\" ] || exit 0 ; set -- \"${CLAUDE_PLUGIN_DATA}\"/painel/*/painel.json ; [ -e \"$1\" ] || exit 0 ; node=\"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node\" ; [ -x \"$node\" ] || exit 0 ; exec \"$node\" \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" ; #> ; if (-not (Test-Path -LiteralPath \"${CLAUDE_PROJECT_DIR}/estudio.json\")) { exit 0 } ; if (-not (Test-Path -Path \"${CLAUDE_PLUGIN_DATA}/painel/*/painel.json\")) { exit 0 } ; $node = \"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node.exe\" ; if (Test-Path -LiteralPath $node) { & $node \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" } ; exit 0",
+            "async": true,
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "set -- `# <#` ; [ -f \"${CLAUDE_PROJECT_DIR}/estudio.json\" ] || exit 0 ; set -- \"${CLAUDE_PLUGIN_DATA}\"/painel/*/painel.json ; [ -e \"$1\" ] || exit 0 ; node=\"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node\" ; [ -x \"$node\" ] || exit 0 ; exec \"$node\" \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" ; #> ; if (-not (Test-Path -LiteralPath \"${CLAUDE_PROJECT_DIR}/estudio.json\")) { exit 0 } ; if (-not (Test-Path -Path \"${CLAUDE_PLUGIN_DATA}/painel/*/painel.json\")) { exit 0 } ; $node = \"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node.exe\" ; if (Test-Path -LiteralPath $node) { & $node \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" } ; exit 0",
+            "async": true,
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "set -- `# <#` ; [ -f \"${CLAUDE_PROJECT_DIR}/estudio.json\" ] || exit 0 ; set -- \"${CLAUDE_PLUGIN_DATA}\"/painel/*/painel.json ; [ -e \"$1\" ] || exit 0 ; node=\"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node\" ; [ -x \"$node\" ] || exit 0 ; exec \"$node\" \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" ; #> ; if (-not (Test-Path -LiteralPath \"${CLAUDE_PROJECT_DIR}/estudio.json\")) { exit 0 } ; if (-not (Test-Path -Path \"${CLAUDE_PLUGIN_DATA}/painel/*/painel.json\")) { exit 0 } ; $node = \"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node.exe\" ; if (Test-Path -LiteralPath $node) { & $node \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" } ; exit 0",
+            "async": true,
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "set -- `# <#` ; [ -f \"${CLAUDE_PROJECT_DIR}/estudio.json\" ] || exit 0 ; set -- \"${CLAUDE_PLUGIN_DATA}\"/painel/*/painel.json ; [ -e \"$1\" ] || exit 0 ; node=\"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node\" ; [ -x \"$node\" ] || exit 0 ; exec \"$node\" \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" ; #> ; if (-not (Test-Path -LiteralPath \"${CLAUDE_PROJECT_DIR}/estudio.json\")) { exit 0 } ; if (-not (Test-Path -Path \"${CLAUDE_PLUGIN_DATA}/painel/*/painel.json\")) { exit 0 } ; $node = \"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node.exe\" ; if (Test-Path -LiteralPath $node) { & $node \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" } ; exit 0",
+            "async": true,
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "set -- `# <#` ; [ -f \"${CLAUDE_PROJECT_DIR}/estudio.json\" ] || exit 0 ; set -- \"${CLAUDE_PLUGIN_DATA}\"/painel/*/painel.json ; [ -e \"$1\" ] || exit 0 ; node=\"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node\" ; [ -x \"$node\" ] || exit 0 ; exec \"$node\" \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" ; #> ; if (-not (Test-Path -LiteralPath \"${CLAUDE_PROJECT_DIR}/estudio.json\")) { exit 0 } ; if (-not (Test-Path -Path \"${CLAUDE_PLUGIN_DATA}/painel/*/painel.json\")) { exit 0 } ; $node = \"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node.exe\" ; if (Test-Path -LiteralPath $node) { & $node \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" } ; exit 0",
+            "async": true,
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "set -- `# <#` ; [ -f \"${CLAUDE_PROJECT_DIR}/estudio.json\" ] || exit 0 ; set -- \"${CLAUDE_PLUGIN_DATA}\"/painel/*/painel.json ; [ -e \"$1\" ] || exit 0 ; node=\"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node\" ; [ -x \"$node\" ] || exit 0 ; exec \"$node\" \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" ; #> ; if (-not (Test-Path -LiteralPath \"${CLAUDE_PROJECT_DIR}/estudio.json\")) { exit 0 } ; if (-not (Test-Path -Path \"${CLAUDE_PLUGIN_DATA}/painel/*/painel.json\")) { exit 0 } ; $node = \"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node.exe\" ; if (Test-Path -LiteralPath $node) { & $node \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" } ; exit 0",
+            "async": true,
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "set -- `# <#` ; [ -f \"${CLAUDE_PROJECT_DIR}/estudio.json\" ] || exit 0 ; set -- \"${CLAUDE_PLUGIN_DATA}\"/painel/*/painel.json ; [ -e \"$1\" ] || exit 0 ; node=\"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node\" ; [ -x \"$node\" ] || exit 0 ; exec \"$node\" \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" ; #> ; if (-not (Test-Path -LiteralPath \"${CLAUDE_PROJECT_DIR}/estudio.json\")) { exit 0 } ; if (-not (Test-Path -Path \"${CLAUDE_PLUGIN_DATA}/painel/*/painel.json\")) { exit 0 } ; $node = \"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node.exe\" ; if (Test-Path -LiteralPath $node) { & $node \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" } ; exit 0",
+            "async": true,
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "set -- `# <#` ; [ -f \"${CLAUDE_PROJECT_DIR}/estudio.json\" ] || exit 0 ; set -- \"${CLAUDE_PLUGIN_DATA}\"/painel/*/painel.json ; [ -e \"$1\" ] || exit 0 ; node=\"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node\" ; [ -x \"$node\" ] || exit 0 ; exec \"$node\" \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" ; #> ; if (-not (Test-Path -LiteralPath \"${CLAUDE_PROJECT_DIR}/estudio.json\")) { exit 0 } ; if (-not (Test-Path -Path \"${CLAUDE_PLUGIN_DATA}/painel/*/painel.json\")) { exit 0 } ; $node = \"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node.exe\" ; if (Test-Path -LiteralPath $node) { & $node \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" } ; exit 0",
+            "async": true,
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "set -- `# <#` ; [ -f \"${CLAUDE_PROJECT_DIR}/estudio.json\" ] || exit 0 ; set -- \"${CLAUDE_PLUGIN_DATA}\"/painel/*/painel.json ; [ -e \"$1\" ] || exit 0 ; node=\"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node\" ; [ -x \"$node\" ] || exit 0 ; exec \"$node\" \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" ; #> ; if (-not (Test-Path -LiteralPath \"${CLAUDE_PROJECT_DIR}/estudio.json\")) { exit 0 } ; if (-not (Test-Path -Path \"${CLAUDE_PLUGIN_DATA}/painel/*/painel.json\")) { exit 0 } ; $node = \"${CLAUDE_PLUGIN_DATA}/runtime/node/bin/node.exe\" ; if (Test-Path -LiteralPath $node) { & $node \"${CLAUDE_PLUGIN_ROOT}/hooks/painel-reporter.mjs\" \"${CLAUDE_PLUGIN_DATA}\" \"${CLAUDE_PROJECT_DIR}\" } ; exit 0",
+            "async": true,
             "timeout": 30
           }
         ]

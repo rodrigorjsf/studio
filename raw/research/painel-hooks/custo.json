@@ -1,0 +1,55 @@
+{
+  "maquina": {
+    "cpu": "Intel(R) Core(TM) i7-10700K CPU @ 3.80GHz",
+    "logicos": 12,
+    "ramGb": 7.8,
+    "so": "Linux 6.18.58.1-microsoft-standard-WSL2",
+    "node": "v22.23.3"
+  },
+  "chamadas": 30,
+  "linhasGravadas": 90,
+  "linhas": [
+    {
+      "variante": "shell sozinho (exit 0)",
+      "wallMedianaMs": 1,
+      "wallMinMs": 0.9,
+      "wallMaxMs": 4.7,
+      "cpuPorChamadaMs": 0.3
+    },
+    {
+      "variante": "o comando do hook, sem o Node do Estúdio",
+      "wallMedianaMs": 0.9,
+      "wallMinMs": 0.9,
+      "wallMaxMs": 1.3,
+      "cpuPorChamadaMs": 0.7
+    },
+    {
+      "variante": "Node do Estúdio, script vazio",
+      "wallMedianaMs": 20.8,
+      "wallMinMs": 17.1,
+      "wallMaxMs": 89.1,
+      "cpuPorChamadaMs": 21.7
+    },
+    {
+      "variante": "o comando do hook, com o Node, evento de 1 KB",
+      "wallMedianaMs": 26.6,
+      "wallMinMs": 24.8,
+      "wallMaxMs": 33.5,
+      "cpuPorChamadaMs": 27
+    },
+    {
+      "variante": "o comando do hook, com o Node, evento de 100 KB",
+      "wallMedianaMs": 28.8,
+      "wallMinMs": 26.3,
+      "wallMaxMs": 31.3,
+      "cpuPorChamadaMs": 28.7
+    },
+    {
+      "variante": "o comando do hook, com o Node, evento de 2048 KB",
+      "wallMedianaMs": 45.6,
+      "wallMinMs": 41.4,
+      "wallMaxMs": 54.8,
+      "cpuPorChamadaMs": 45
+    }
+  ]
+}

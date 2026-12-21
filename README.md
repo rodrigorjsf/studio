@@ -286,7 +286,7 @@ Evite pastas sincronizadas com iCloud, OneDrive ou Google Drive: vídeos grandes
 ### 3. Abra a pasta e chame o Diretor
 
 1. Na aba **Code**, escolha **abrir pasta** e selecione a pasta `Estúdio` que você criou. Deixe a sessão como **local**.
-   - **No Windows:** use uma sessão local do Windows, não uma sessão dentro do WSL (lá os plugins não aparecem).
+   - **No Windows:** use uma sessão local do Windows. Uma sessão dentro do WSL só carrega os plugins instalados dentro do próprio WSL, não os do Windows.
 2. Digite:
 
    ```text
@@ -301,7 +301,7 @@ Pronto: a partir daí, para cada vídeo novo, abra a mesma pasta e digite `/estu
 **Se o Claude não reconhecer `/estudio:estudio`:** o plugin não está carregado nesta sessão.
 
 1. Em **Personalizar → Plugins**, confira se o `estudio` está instalado e **ativado**.
-2. Confirme que a sessão é **local** (no Windows, uma sessão do Windows, não do WSL).
+2. Confirme de que lado a sessão roda: uma sessão **local** carrega os plugins do Windows (ou do Mac); uma sessão dentro do WSL só carrega os plugins instalados dentro do WSL.
 3. Abra uma **sessão nova** na mesma pasta: plugins instalados com uma sessão aberta só aparecem na próxima.
 
 ### 4. (Opcional) Conecte a Higgsfield para o Nível 2
@@ -361,7 +361,7 @@ Em **Personalizar → Plugins**, desinstale o **estudio**. Os programas que ele 
 | `/estudio:novo-video` | editar um vídeo novo |
 | `/estudio:projetos` | ver seus Projetos, o que está em andamento e as métricas de cada um |
 | `/estudio:editar-projeto` | mudar o briefing ou o Kit de marca de um Projeto |
-| `/estudio:perfil` | mudar o seu Perfil e a sua Autonomia |
+| `/estudio:perfil` | mudar o seu Perfil, a sua Autonomia e a sua resposta sobre o Painel |
 
 ## Créditos
 
@@ -378,3 +378,5 @@ O detalhe de cada peça de terceiros, com commit e licença, está em [plugin/es
 ## Para quem mantém o plugin
 
 O guia de desenvolvimento (estrutura do repositório, testes, convenções e como publicar uma versão) está em **[docs/developer-guide.md](docs/developer-guide.md)**.
+
+O **Painel**, a página local que mostra cada persona trabalhando, é oferecido pelo Diretor uma única vez, depois do Perfil, e abre sozinho nas sessões seguintes; o comando, o gancho e a página estão descritos em [The Painel](docs/developer-guide.md#the-painel). O estado dele já diz quem trabalha e em qual Vídeo, os quatro estados do Diretor (trabalhando, esperando as outras personas, esperando por ela ou livre), quando o estúdio espera por ela (uma pergunta, um pedido de permissão ou um Vídeo parado em `estado`) e quando uma persona terminou sem avisar; o título da página avisa quando ela é necessária. Ele também mostra o resultado de cada persona que termina (de um Crítico, "aprovado", "reprovou: sem gancho" ou "ficou em dúvida"; das outras, "terminou"), os últimos 20 acontecimentos com a hora de cada um, e mantém no trabalho a busca de arquivo e a segunda opinião, que rodam fora da conversa, do começo ao fim delas; nada do texto das mensagens é guardado. Pedido duas vezes (ou por dois comandos ao mesmo tempo), o Painel responde o mesmo endereço em vez de abrir um segundo; abrir a página no meio de um Vídeo ou recarregá-la mostra o mesmo estado, o que já foi registrado; sem nenhuma sessão desse Estúdio aberta e sem nenhuma página olhando por cerca de cinco minutos, o servidor para sozinho e apaga os registros, e os que uma queda deixar são apagados na próxima abertura; quando o Painel não pode abrir, o comando diz o motivo (`not-estudio`, `no-data-folder`, `cannot-write`, `cannot-listen` ou `did-not-start`). A página é testada num navegador sem janela: a lista em texto muda conforme os eventos chegam, o título avisa quando ela é necessária, com 360 px de largura nada passa da janela, o texto se lê nos temas claro e escuro, com movimento reduzido nada se move e a página não faz nenhum pedido a outro endereço. Cada persona, e o Diretor, tem um personagem de aparência fixa e uma área do estúdio, numa tabela (`plugin/estudio/painel/elenco.json`) que a verificação de estrutura do pacote exige completa: uma persona fora da tabela, ou uma entrada sem persona, reprova. As imagens dos personagens e das peças do estúdio já estão no pacote, compostas de antemão por um script do mantenedor (`scripts/compor-personagens.mjs`) a partir da arte do pixel-agents (licença MIT, de Pablo De Lucca, com personagens baseados no pacote MetroCity de JIK-A-4, em domínio público CC0), creditada em `THIRD_PARTY.md` e em `vendor.json`; a página as desenha como um pequeno estúdio de vídeo em pixel art, com uma sala para cada etapa (pesquisa, roteiro, narração, arte, construção, a sala dos Críticos e entrega) e uma sala de descanso: cada persona caminha até a sala da sua etapa quando começa, trabalha na sua mesa e mostra o resultado num balão quando termina ("aprovado", "reprovou: sem gancho", "ficou em dúvida", "terminou"), depois volta a descansar; o Diretor fica na mesa dele e vai até a sala da etapa em que trabalha (a narração, a busca, as imagens, o render ou a conferência); quando o estúdio espera por ela, o desenho ganha uma moldura laranja, o Diretor mostra um balão com o que é preciso e a linha acima do desenho vira um aviso cheio. A lista em texto continua sendo a versão acessível e diz o mesmo (inclusive a área de cada persona); com movimento reduzido o desenho fica parado, e apontar para um personagem diz o nome dele, o Vídeo e o que faz. Fotos de alguns momentos estão em [docs/painel-stills](docs/painel-stills/); o nome das fontes da arte continua no rodapé. O convite: depois que o Perfil existe e antes do primeiro trabalho longo, o Diretor pergunta uma vez, numa frase, se você quer acompanhar o estúdio numa página do navegador. A resposta, `sim` ou `não`, fica no Perfil (`painel`); um Perfil sem ela continua válido e quer dizer que você nunca foi perguntada, e ela não é uma das sete perguntas do Perfil. Com "sim", o Painel abre no seu navegador na hora e no começo de cada sessão, como a pasta da Entrega abre, e o Diretor sempre dá o endereço; um Painel que já está aberto numa aba é reaproveitado, sem abrir outra. Com "não", o Diretor nunca mais pergunta. Você pede o Painel, ou muda a resposta, a qualquer momento, numa frase ou em `/estudio:perfil`. Onde o seu navegador não alcança o computador (uma sessão na nuvem, um shell por SSH ou um Linux sem tela) o Diretor não oferece nem abre o Painel.

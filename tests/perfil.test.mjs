@@ -36,7 +36,7 @@ test('a complete Perfil is valid and reports Autonomia, tone and the answers lef
   const out = estado(estudio());
   assert.deepEqual(out.errors, []);
   assert.deepEqual(out.perfil, {
-    present: true, autonomia: 'média', tom: 'explicar mais', nivelTecnico: 'iniciante', aposta: 'minha', decideVoce: ['tom', 'autonomia'],
+    present: true, autonomia: 'média', tom: 'explicar mais', nivelTecnico: 'iniciante', aposta: 'minha', painel: null, decideVoce: ['tom', 'autonomia'],
   });
 });
 
@@ -68,7 +68,7 @@ test('a Perfil with every question answered by her has nothing left to the Diret
   const out = estado(dir);
   assert.deepEqual(out.errors, []);
   assert.deepEqual(out.perfil, {
-    present: true, autonomia: 'alta', tom: 'decidir mais', nivelTecnico: 'intermediário', aposta: 'minha', decideVoce: [],
+    present: true, autonomia: 'alta', tom: 'decidir mais', nivelTecnico: 'intermediário', aposta: 'minha', painel: null, decideVoce: [],
   });
 });
 
@@ -153,4 +153,46 @@ test('an empty Aposta option reads as the Aposta being hers, and "decide você" 
   const decided = estado(dir);
   assert.deepEqual(decided.errors, []);
   assert.deepEqual(decided.perfil.decideVoce, ['aposta']);
+});
+
+test('a Perfil with her answer on the Painel reads it, and one without reads that she was never asked', () => {
+  const dir = estudio();
+  assert.equal(estado(dir).perfil.painel, null);
+  for (const answer of ['sim', 'não']) {
+    writePerfil(dir, [...COMPLETE, `painel: ${answer}`].join('\n'));
+    const out = estado(dir);
+    assert.deepEqual(out.errors, [], answer);
+    assert.equal(out.perfil.painel, answer);
+  }
+});
+
+test('the answer on the Painel is read ignoring accents and case, and an empty one reads as never asked', () => {
+  const dir = estudio();
+  for (const [written, read] of [['Nao', 'não'], ['NÃO', 'não'], ['Sim', 'sim'], [`${'não'.normalize('NFD')}`, 'não']]) {
+    writePerfil(dir, [...COMPLETE, `painel: ${written}`].join('\n'));
+    const out = estado(dir);
+    assert.deepEqual(out.errors, [], written);
+    assert.equal(out.perfil.painel, read, written);
+  }
+  writePerfil(dir, [...COMPLETE, 'painel:'].join('\n'));
+  const empty = estado(dir);
+  assert.deepEqual(empty.errors, []);
+  assert.equal(empty.perfil.painel, null);
+});
+
+test('an answer on the Painel that is neither sim nor não is a validation error to fix first, and reads as never asked', () => {
+  const dir = estudio();
+  writePerfil(dir, [...COMPLETE, 'painel: talvez'].join('\n'));
+  const out = estado(dir);
+  assert.deepEqual(out.errors, [{ file: 'perfil.md', message: 'painel "talvez" must be one of: sim, não' }]);
+  assert.equal(out.perfil.painel, null);
+  assert.deepEqual(out.nextStep, { action: 'corrigir-erros' });
+});
+
+test('the Painel is not one of the Perfil\'s questions: it is never required, and "decide você" cannot name it', () => {
+  const dir = estudio();
+  writePerfil(dir, COMPLETE.join('\n'));
+  assert.deepEqual(estado(dir).errors, []);
+  writePerfil(dir, [...COMPLETE, 'painel: sim', 'decide-voce:', '  - painel'].join('\n'));
+  assert.deepEqual(estado(dir).errors, [{ file: 'perfil.md', message: 'decide-voce names an unknown question "painel"' }]);
 });

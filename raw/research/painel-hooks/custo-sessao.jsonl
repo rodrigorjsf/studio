@@ -1,0 +1,3 @@
+{"superficie":"wsl-app","hooks":43,"bloqueioMedianoMs":1,"bloqueioMaximoMs":13,"bloqueioTotalMs":69,"vidaMedianaMs":30,"vidaMaximaMs":85}
+{"superficie":"windows-git-bash","hooks":43,"bloqueioMedianoMs":25,"bloqueioMaximoMs":46,"bloqueioTotalMs":1095,"vidaMedianaMs":433,"vidaMaximaMs":1146}
+{"superficie":"windows-powershell","hooks":43,"bloqueioMedianoMs":22,"bloqueioMaximoMs":55,"bloqueioTotalMs":968,"vidaMedianaMs":592,"vidaMaximaMs":1812}

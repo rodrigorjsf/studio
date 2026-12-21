@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel do Estúdio</title>
+<link rel="stylesheet" href="painel.css">
+</head>
+<body>
+<main>
+<h1>Painel do Estúdio</h1>
+<p id="notice" role="status"></p>
+<p id="need" role="status" hidden></p>
+<div id="moldura"><canvas id="estudio" aria-hidden="true" hidden></canvas></div>
+<ul id="diretores" aria-label="Diretor"></ul>
+<ul id="esperando" aria-label="Vídeos esperando por você"></ul>
+<ul id="personas" aria-label="Personas"></ul>
+<p id="mudancas" class="para-leitor" role="status"></p>
+<h2 id="eventos-titulo" hidden>Últimos acontecimentos</h2>
+<ol id="eventos" aria-labelledby="eventos-titulo"></ol>
+</main>
+<footer id="creditos">
+<p>Arte dos personagens e do estúdio: pixel-agents, de Pablo De Lucca (licença MIT), com personagens baseados no pacote MetroCity de JIK-A-4 (CC0).</p>
+</footer>
+<script type="module" src="painel.js"></script>
+</body>
+</html>

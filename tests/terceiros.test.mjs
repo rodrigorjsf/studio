@@ -427,3 +427,37 @@ test('the third-party notice carries the face detector as MIT, mirrored and not 
   const sections = [...notice.matchAll(/^## (\d+)\. /gm)].map((match) => Number(match[1]));
   assert.deepEqual(sections, sections.map((_, index) => index + 1));
 });
+
+const PAINEL_ART_COMMIT = '746663cbc0a35ac7a9ed27b2e5f26f1ad5fe38bc';
+const painelArt = manifest.sources.find((s) => s.id === 'painel-art');
+
+test('the painel-art source pins pixel-agents at its commit with the MIT licence of its art and the CC0 licence of the characters it is based on, and bundles none of its files', () => {
+  assert.ok(painelArt, 'vendor.json has a painel-art source');
+  assert.equal(painelArt.owner, 'pixel-agents-hq');
+  assert.equal(painelArt.repo, 'pixel-agents');
+  assert.equal(painelArt.sha, PAINEL_ART_COMMIT);
+  assert.equal(painelArt.mode, 'composed');
+  assert.equal(painelArt.license, 'MIT AND CC0-1.0');
+  assert.deepEqual(painelArt.licenses.map(({ spdx, holder }) => [spdx, holder]), [['MIT', 'Pablo De Lucca'], ['CC0-1.0', 'JIK-A-4']]);
+  assert.deepEqual(painelArt.files, []);
+  assert.match(painelArt.inputsSha256, /^[0-9a-f]{64}$/);
+  assert.ok(fs.existsSync(path.join(repoRoot, painelArt.composedBy)), 'the script that composes the images is in the repository');
+  const record = JSON.parse(fs.readFileSync(path.join(pluginRoot, painelArt.record), 'utf8'));
+  assert.equal(record.origem.commit, painelArt.sha, 'the images were composed from the commit the manifest pins');
+  assert.equal(record.origem.inputsSha256, painelArt.inputsSha256);
+});
+
+test('the third-party notice credits pixel-agents and the MetroCity pack and carries the MIT and CC0 texts the manifest hashes', () => {
+  const notice = fs.readFileSync(path.join(pluginRoot, 'THIRD_PARTY.md'), 'utf8').replaceAll('\r\n', '\n');
+  const section = notice.slice(notice.indexOf("## 10. The Painel's characters and rooms"));
+  assert.ok(section.includes(PAINEL_ART_COMMIT), 'names the pinned commit');
+  assert.match(section, /Copyright \(c\) 2026 Pablo De Lucca/);
+  assert.match(section, /JIK-A-4/);
+  assert.match(section, /MetroCity/);
+  assert.match(section, /Creative Commons Zero v1\.0/);
+  assert.match(section, /No code of pixel-agents is copied/);
+  const [mit, cc0] = [...section.matchAll(/```text\n([\s\S]*?)\n```/g)].map((match) => match[1]);
+  assert.equal(createHash('sha256').update(`${mit}\n`).digest('hex'), painelArt.licenses[0].licenseFileSha256, 'the MIT text is the LICENSE of pixel-agents at the pinned commit');
+  assert.match(cc0, /^Creative Commons Legal Code\n\nCC0 1\.0 Universal/);
+  assert.equal(createHash('sha256').update(`${cc0}\n`).digest('hex'), painelArt.licenses[1].licenseTextSha256, 'the CC0 text is the legal code published by Creative Commons');
+});

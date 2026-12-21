@@ -113,6 +113,8 @@ const COMMANDS = {
   'gastar-custo': { load: () => import('./lib/custo.mjs'), exportName: 'gastarCusto', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'anular-custo': { load: () => import('./lib/custo.mjs'), exportName: 'anularCusto', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   custo: { load: () => import('./lib/custo.mjs'), exportName: 'custo', args: ['"<projeto>"'] },
+  painel: { load: () => import('./lib/painel.mjs'), exportName: 'painel', args: ['"<dados>"'] },
+  'registrar-painel': { load: () => import('./lib/painel-resposta.mjs'), exportName: 'registrarPainel', args: ['"<resposta>"'] },
   'aprovar-higgsedit': { load: () => import('./lib/creditos.mjs'), exportName: 'aprovarHiggsedit', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'gastar-higgsedit': { load: () => import('./lib/creditos.mjs'), exportName: 'gastarHiggsedit', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
 };
