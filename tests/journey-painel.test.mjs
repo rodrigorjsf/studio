@@ -128,16 +128,16 @@ test('the comparison lines a persona of the transcript up with what the Painel s
 
 test('the comparison names each miss: a persona never shown, one on the wrong Vídeo, one that ended another way, a wrong result and one the transcript never had', () => {
   const evidence = newTemporaryFolder('estudio-journey-painel-');
-  const path1 = 'projetos/canal/videos/video-um/';
-  const path2 = 'projetos/canal/videos/video-dois/';
+  const videoOneFolder = 'projetos/canal/videos/video-um/';
+  const videoTwoFolder = 'projetos/canal/videos/video-dois/';
   writeTurn(evidence, [
-    taskStarted('a1', 'estudio:critico-de-roteiro', path1, '2026-12-21T01:00:00.000Z'),
+    taskStarted('a1', 'estudio:critico-de-roteiro', videoOneFolder, '2026-12-21T01:00:00.000Z'),
     ...taskEnded('a1', 'completed', 'Veredito: aprovado', '2026-12-21T01:00:10.000Z'),
-    taskStarted('a2', 'estudio:verificador-de-fatos', path1, '2026-12-21T01:00:01.000Z'),
+    taskStarted('a2', 'estudio:verificador-de-fatos', videoOneFolder, '2026-12-21T01:00:01.000Z'),
     ...taskEnded('a2', 'completed', 'Veredito: duvidas', '2026-12-21T01:00:11.000Z'),
-    taskStarted('a3', 'estudio:critico-de-roteiro', path2, '2026-12-21T01:00:02.000Z'),
+    taskStarted('a3', 'estudio:critico-de-roteiro', videoTwoFolder, '2026-12-21T01:00:02.000Z'),
     ...taskEnded('a3', 'stopped', '', '2026-12-21T01:00:12.000Z'),
-    taskStarted('a4', 'estudio:critico-de-roteiro', path1, '2026-12-21T01:00:03.000Z'),
+    taskStarted('a4', 'estudio:critico-de-roteiro', videoOneFolder, '2026-12-21T01:00:03.000Z'),
     ...taskEnded('a4', 'completed', 'Veredito: aprovado', '2026-12-21T01:00:13.000Z'),
     taskStarted('a5', 'web-fetch', 'Read https://example.org', '2026-12-21T01:00:04.000Z'),
     ...taskEnded('a5', 'completed', 'I read the page.', '2026-12-21T01:00:14.000Z'),
@@ -211,7 +211,7 @@ test('the comparison refuses a folder with no observed Painel and says why', () 
   writeTurn(evidence, []);
   const ran = runCli('compare', evidence);
   assert.equal(ran.status, 2);
-  assert.match(ran.stderr, /no painel\/estados\.jsonl/);
+  assert.match(ran.stderr, /^journey-painel: .* is not a verify-estudio evidence folder: it has no painel\/estados\.jsonl\n$/);
 });
 
 function writeTurnResults(evidence, results) {

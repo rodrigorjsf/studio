@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-import fs from 'node:fs';
 import path from 'node:path';
-import { failWith } from './journey/evidence-folder.mjs';
+import { evidenceFolderOf, failWith } from './journey/evidence-folder.mjs';
 import { comparePainel, markdownOfComparison, resultsOf } from './journey/painel-comparison.mjs';
 import { observe } from './journey/painel-observer.mjs';
 import { compareTokens, markdownOfTokens } from './journey/painel-tokens.mjs';
@@ -27,8 +26,7 @@ function observeUntilStopped(data) {
 }
 
 function compare(markdown) {
-  const missing = ['turns', path.join('painel', 'estados.jsonl')].find((entry) => !fs.existsSync(path.join(evidence, entry)));
-  if (missing) fail(`${evidence} has no ${missing.split(path.sep).join('/')}`);
+  evidenceFolderOf('journey-painel', evidence, ['turnEvents', 'painelStates'], USAGE);
   const report = comparePainel(evidence);
   process.stdout.write(markdown ? `${markdownOfComparison(report)}\n` : `${JSON.stringify(report, null, 2)}\n`);
 }
@@ -40,15 +38,14 @@ function tokens(arguments_) {
     const [, label, folder] = LABELLED_RUN.exec(argument);
     return { label, folder };
   });
-  const missing = runs.find(({ folder }) => !fs.existsSync(path.join(folder, 'turns')));
-  if (missing) fail(`${missing.folder} has no turns`);
+  runs.forEach(({ folder }) => evidenceFolderOf('journey-painel', folder, ['turnEvents'], USAGE));
   if (!runs.some(({ label }) => label === 'open') || !runs.some(({ label }) => label === 'closed')) fail(USAGE);
   const report = compareTokens(runs);
   process.stdout.write(arguments_.includes('--markdown') ? `${markdownOfTokens(report)}\n` : `${JSON.stringify(report, null, 2)}\n`);
 }
 
 function results() {
-  if (!fs.existsSync(path.join(evidence, 'turns'))) fail(`${evidence} has no turns`);
+  evidenceFolderOf('journey-painel', evidence, ['turnEvents'], USAGE);
   process.stdout.write(`${JSON.stringify(resultsOf(evidence), null, 2)}\n`);
 }
 

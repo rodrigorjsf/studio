@@ -4,6 +4,8 @@ import path from 'node:path';
 const ENTRIES = {
   turns: { name: 'turns.log', hasExpectedKind: (stat) => stat.isFile(), label: 'turns.log' },
   transcripts: { name: 'transcripts', hasExpectedKind: (stat) => stat.isDirectory(), label: 'transcripts folder' },
+  turnEvents: { name: 'turns', hasExpectedKind: (stat) => stat.isDirectory(), label: 'turns folder' },
+  painelStates: { name: path.join('painel', 'estados.jsonl'), hasExpectedKind: (stat) => stat.isFile(), label: 'painel/estados.jsonl' },
 };
 
 function evidenceFolderRefusal(folder, needed) {

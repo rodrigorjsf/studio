@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { linesOf, turnEventsOf } from './turn-events.mjs';
 
 const VIDEO_FOLDER = /projetos\/([^/"\n]+)\/videos\/([^/"\n]+)/;
 const STUDIO_PERSONA = /^estudio:(.+)$/;
@@ -15,18 +16,6 @@ const STILL_RUNNING = ['working', 'silent'];
 
 const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[*`_>#]/g, '').trim();
 const seconds = (milliseconds) => Math.round(milliseconds / 100) / 10;
-
-function linesOf(file) {
-  return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean).flatMap((line) => {
-    try {
-      return [JSON.parse(line)];
-    } catch {
-      return [];
-    }
-  });
-}
-
-const turnFiles = (folder) => fs.readdirSync(path.join(folder, 'turns')).filter((name) => name.endsWith('.jsonl')).sort().map((name) => path.join(folder, 'turns', name));
 
 function videoOf(prompt) {
   const match = VIDEO_FOLDER.exec(prompt ?? '');
@@ -46,23 +35,21 @@ const firstLineOf = (summary) => {
 
 export function transcriptPersonas(folder) {
   const tasks = new Map();
-  for (const file of turnFiles(folder)) {
-    for (const event of linesOf(file)) {
-      if (event.type !== 'system' || !event.task_id) continue;
-      if (event.subtype === 'task_started' && event.task_type === 'local_agent') {
-        tasks.set(event.task_id, {
-          id: event.task_id, agentType: event.subagent_type, description: event.description, startedAt: Date.parse(event.written_at), endedAt: null, status: null, video: videoOf(event.prompt), verdict: null, firstLine: '',
-        });
-      }
-      const task = tasks.get(event.task_id);
-      if (!task) continue;
-      if (event.subtype === 'task_updated' && event.patch?.end_time) task.endedAt = event.patch.end_time;
-      if (event.subtype === 'task_notification') {
-        task.status = event.status;
-        task.endedAt ??= Date.parse(event.written_at);
-        task.verdict = verdictOf(event.summary);
-        task.firstLine = firstLineOf(event.summary);
-      }
+  for (const event of turnEventsOf(folder)) {
+    if (event.type !== 'system' || !event.task_id) continue;
+    if (event.subtype === 'task_started' && event.task_type === 'local_agent') {
+      tasks.set(event.task_id, {
+        id: event.task_id, agentType: event.subagent_type, description: event.description, startedAt: Date.parse(event.written_at), endedAt: null, status: null, video: videoOf(event.prompt), verdict: null, firstLine: '',
+      });
+    }
+    const task = tasks.get(event.task_id);
+    if (!task) continue;
+    if (event.subtype === 'task_updated' && event.patch?.end_time) task.endedAt = event.patch.end_time;
+    if (event.subtype === 'task_notification') {
+      task.status = event.status;
+      task.endedAt ??= Date.parse(event.written_at);
+      task.verdict = verdictOf(event.summary);
+      task.firstLine = firstLineOf(event.summary);
     }
   }
   return [...tasks.values()].sort((first, second) => first.startedAt - second.startedAt);
