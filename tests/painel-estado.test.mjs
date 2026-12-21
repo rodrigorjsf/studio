@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  PROJECT, VIDEO, clockOf, dataFolderWithNode, estudioWithVideos, eventsOf, filesUnder, openPainel, painelFolderIn, reasonsIn, report, reportAll, stateAt, stopPainel,
+  PROJECT, VIDEO, clockOf, estudioWithVideos, eventsOf, filesUnder, livePainel, painelFolderIn, reasonsIn, report, reportAll, stateAt, stopPainel,
 } from './support/painel.mjs';
 import { agentIdOf, sessionOf } from './support/painel-sessao.mjs';
 
@@ -18,9 +18,7 @@ const writeVideoDocument = (estudio, status, extra = '') => fs.writeFileSync(
 function scene({ now = T0 + MINUTE, videos = [], document } = {}) {
   const estudio = estudioWithVideos(...videos);
   if (document) writeVideoDocument(estudio, ...document);
-  const data = dataFolderWithNode();
-  const painel = openPainel(estudio, data, { now });
-  return { estudio, data, painel, clock: clockOf(T0) };
+  return livePainel({ estudio, now, clockAt: T0 });
 }
 
 const directorsOf = async (painel) => (await stateAt(painel.address)).directors.map(({ status, reason }) => ({ status, reason }));

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  PROJECT, VIDEO, clockOf, dataFolderWithNode, estudioWithVideos, eventsFolder, eventsOf, filesUnder, hookedEventsOf, openPainel, painelFolderIn, reportAll, request, stateAt, stopPainel,
+  PROJECT, VIDEO, clockOf, eventsFolder, eventsOf, filesUnder, hookedEventsOf, livePainel, painelFolderIn, reportAll, request, stateAt, stopPainel,
 } from './support/painel.mjs';
 import { pluginRoot } from './support/mcp-session.mjs';
 import { agentIdOf, sessionOf } from './support/painel-sessao.mjs';
@@ -13,12 +13,7 @@ const T0 = Date.parse('2026-12-20T12:00:00.000Z');
 const MINUTE = 60 * 1000;
 const STEP_MS = 2000;
 
-function scene({ now = T0 + MINUTE, videos = [] } = {}) {
-  const estudio = estudioWithVideos(...videos);
-  const data = dataFolderWithNode();
-  const painel = openPainel(estudio, data, { now });
-  return { estudio, data, painel, clock: clockOf(T0, STEP_MS) };
-}
+const scene = ({ now = T0 + MINUTE, videos = [] } = {}) => livePainel({ videos, now, clockAt: T0, step: STEP_MS });
 
 const resultsOf = ({ personas }) => Object.fromEntries(personas.map((persona) => [persona.id, persona.result]));
 

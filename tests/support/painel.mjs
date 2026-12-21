@@ -83,6 +83,11 @@ export function openPainel(estudio, data, { now } = {}) {
   return answerOfCommand(ran, data);
 }
 
+export function livePainel({ videos = [], estudio = estudioWithVideos(...videos), now, clockAt = Date.now(), step } = {}) {
+  const data = dataFolderWithNode();
+  return { estudio, data, painel: openPainel(estudio, data, { now }), clock: clockOf(clockAt, step) };
+}
+
 export function openPainelAsync(estudio, data, { now } = {}) {
   dataFoldersWithPainels.add(data);
   return new Promise((resolve, reject) => {

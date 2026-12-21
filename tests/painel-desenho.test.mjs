@@ -5,7 +5,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { pluginRoot } from './support/mcp-session.mjs';
 import {
-  PROJECT, VIDEO, clockOf, dataFolderWithNode, estudioWithVideos, openPainel, reportAll, request, stateAt, stopPainel,
+  PROJECT, VIDEO, livePainel, reportAll, request, stateAt, stopPainel,
 } from './support/painel.mjs';
 import { sessionOf } from './support/painel-sessao.mjs';
 
@@ -15,12 +15,7 @@ const NARRATE = 'mcp__plugin_estudio_services__narrate';
 const GENERATE_IMAGE = 'mcp__plugin_estudio_services__generate_image';
 const PROMPT = `Trabalhe no vídeo projetos/${PROJECT}/videos/${VIDEO}`;
 
-function liveStudio() {
-  const estudio = estudioWithVideos();
-  const data = dataFolderWithNode();
-  const painel = openPainel(estudio, data, { now: T0 + MINUTE });
-  return { estudio, data, painel, clock: clockOf(T0) };
-}
+const liveStudio = () => livePainel({ now: T0 + MINUTE, clockAt: T0 });
 
 const directorsOf = async (live) => (await stateAt(live.painel.address)).directors.map(({ status, work, area }) => ({ status, work, area }));
 

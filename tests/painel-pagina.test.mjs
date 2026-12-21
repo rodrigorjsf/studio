@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
-  PROJECT, VIDEO, clockOf, dataFolderWithNode, estudioWithVideos, eventsOf, openPainel, reportAll, stopPainel,
+  PROJECT, VIDEO, eventsOf, livePainel, reportAll, stopPainel,
 } from './support/painel.mjs';
 import { sessionOf } from './support/painel-sessao.mjs';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -37,16 +37,14 @@ const personasOf = async (page) => JSON.parse(await page.evaluate(PERSONAS_SHOWN
 const eventsOnPage = async (page) => JSON.parse(await page.evaluate(EVENTS_SHOWN));
 const indexOfEvent = (events, name, tool) => events.findIndex((event) => event.hook_event_name === name && (tool === undefined || event.tool_name === tool));
 
-async function livePainel(videos = []) {
-  const estudio = estudioWithVideos(...videos);
-  const data = dataFolderWithNode();
-  const painel = openPainel(estudio, data);
+async function livePage(videos = []) {
+  const { estudio, data, painel, clock } = livePainel({ videos, step: 50 });
   const page = await openBrowser();
   return {
     estudio,
     painel,
     page,
-    scene: { estudio, data, clock: clockOf(Date.now(), 50) },
+    scene: { estudio, data, clock },
     async close() {
       await page.close();
       stopPainel(painel);
@@ -55,7 +53,7 @@ async function livePainel(videos = []) {
 }
 
 test('the text list of the page changes as the recorded events of a Crítico that rejects arrive, and a screen reader is given the same words', { skip: browserMissing() }, async () => {
-  const live = await livePainel();
+  const live = await livePage();
   const { page, scene } = live;
   const events = eventsOf('critic-rejects');
   const launch = indexOfEvent(events, 'PreToolUse', 'Agent');
@@ -107,7 +105,7 @@ test('the text list of the page changes as the recorded events of a Crítico tha
 });
 
 test('the title of the page and its announcement say when the studio waits for her, from the recorded events of a question, and go back when she answers', { skip: browserMissing() }, async () => {
-  const live = await livePainel();
+  const live = await livePage();
   const { page, scene } = live;
   const events = eventsOf('question-to-her');
   const asked = indexOfEvent(events, 'PermissionRequest');
@@ -160,7 +158,7 @@ function busyStudio({ estudio, scene }) {
 }
 
 test('at 360 px wide the page fits with nothing wider than the window, and in the light and the dark theme its text is readable', { skip: browserMissing() }, async () => {
-  const live = await livePainel([[PROJECT, LONG_VIDEO], [PROJECT, SPACED_VIDEO]]);
+  const live = await livePage([[PROJECT, LONG_VIDEO], [PROJECT, SPACED_VIDEO]]);
   const { page } = live;
   try {
     await page.command('Emulation.setDeviceMetricsOverride', {
@@ -219,7 +217,7 @@ async function runningAnimationsOver(page, samples) {
 }
 
 test('with reduced motion asked nothing on the page moves, while it works and when a persona arrives, and the check does see a motion that is let in', { skip: browserMissing() }, async () => {
-  const live = await livePainel();
+  const live = await livePage();
   const { page, scene } = live;
   const session = sessionOf(1);
   const prompt = `Trabalhe no vídeo projetos/${PROJECT}/videos/${VIDEO}`;
@@ -260,7 +258,7 @@ test('with reduced motion asked nothing on the page moves, while it works and wh
 });
 
 test('the page makes no request beyond its own address, nor tries one that its policy blocks, however the state changes and whichever the theme', { skip: browserMissing() }, async () => {
-  const live = await livePainel();
+  const live = await livePage();
   const { page, scene } = live;
   const requested = page.heard('Network.requestWillBeSent');
   const sockets = page.heard('Network.webSocketCreated');
@@ -297,7 +295,7 @@ test('without the headless browser the page tests skip and say why, and on a pla
 });
 
 test('the page names the art it is drawn with: pixel-agents and its licence, and the MetroCity pack and its licence, in the footer of the page', { skip: browserMissing() }, async () => {
-  const live = await livePainel();
+  const live = await livePage();
   try {
     await live.page.open(live.painel.address);
     await live.page.until(text('notice'), 'Nenhuma persona trabalhou ainda.');
@@ -316,7 +314,7 @@ const sceneOf = async (page) => (await inThePage(page, measureCanvas)).scene;
 const deskOf = (scene, persona) => scene.find((figure) => figure.persona === persona);
 
 test('every persona of the cast table is drawn at the area of its entry when the recorded events of its work arrive, and the ones that do not work rest', { skip: browserMissing() }, async () => {
-  const live = await livePainel();
+  const live = await livePage();
   const { page, scene } = live;
   const session = sessionOf(1);
   const prompt = `Trabalhe no vídeo projetos/${PROJECT}/videos/${VIDEO}`;
@@ -350,7 +348,7 @@ test('every persona of the cast table is drawn at the area of its entry when the
 });
 
 test('a Crítico that rejects sits in the Sala dos Críticos while it works and says its verdict in a balloon when it finishes, and the picture changes with the balloon', { skip: browserMissing() }, async () => {
-  const live = await livePainel();
+  const live = await livePage();
   const { page, scene } = live;
   const events = eventsOf('critic-rejects');
   const started = indexOfEvent(events, 'SubagentStart');
@@ -378,7 +376,7 @@ test('a Crítico that rejects sits in the Sala dos Críticos while it works and 
 });
 
 test('when the studio waits for her the picture stands out with a frame and a balloon on the Diretor, and it goes back to plain when she answers', { skip: browserMissing() }, async () => {
-  const live = await livePainel();
+  const live = await livePage();
   const { page, scene } = live;
   const events = eventsOf('question-to-her');
   const asked = indexOfEvent(events, 'PermissionRequest');
@@ -414,7 +412,7 @@ test('when the studio waits for her the picture stands out with a frame and a ba
 });
 
 test('without reduced motion the picture moves while a persona works, so the stillness the other test finds is the page doing it and not a check that sees nothing', { skip: browserMissing() }, async () => {
-  const live = await livePainel();
+  const live = await livePage();
   const { page, scene } = live;
   const session = sessionOf(1);
   const prompt = `Trabalhe no vídeo projetos/${PROJECT}/videos/${VIDEO}`;
@@ -438,7 +436,7 @@ test('without reduced motion the picture moves while a persona works, so the sti
 });
 
 test('when the art cannot be loaded the page still lists the whole studio as text, and shows no picture, so that the drawing is never what the page depends on', { skip: browserMissing() }, async () => {
-  const live = await livePainel();
+  const live = await livePage();
   const { page, scene } = live;
   const events = eventsOf('critic-rejects');
   try {
@@ -459,7 +457,7 @@ test('when the art cannot be loaded the page still lists the whole studio as tex
 });
 
 test('pointing at a character names it: at rest, and at its desk with the Vídeo and what it does', { skip: browserMissing() }, async () => {
-  const live = await livePainel();
+  const live = await livePage();
   const { page, scene } = live;
   const session = sessionOf(1);
   const prompt = `Trabalhe no vídeo projetos/${PROJECT}/videos/${VIDEO}`;

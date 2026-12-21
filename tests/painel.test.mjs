@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import {
-  PROJECT, VIDEO, dataFolderWithNode, estudioWithVideos, eventsOf, filesUnder, followStream, openPainel, reasonsIn, registryFileOf, report, reportAll, request, stateAt, stopPainel,
+  PROJECT, VIDEO, dataFolderWithNode, estudioWithVideos, eventsOf, filesUnder, followStream, livePainel, openPainel, reasonsIn, registryFileOf, report, reportAll, request, stateAt, stopPainel,
 } from './support/painel.mjs';
 import { pluginRoot } from './support/mcp-session.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
@@ -14,11 +14,7 @@ import { waitUntil } from './support/wait-until.mjs';
 const CRITIC = 'critico-de-roteiro';
 const untilToolEnds = (events) => events.slice(0, events.findIndex((event) => event.hook_event_name === 'SubagentStop'));
 
-function scene() {
-  const estudio = estudioWithVideos();
-  const data = dataFolderWithNode();
-  return { estudio, data, painel: openPainel(estudio, data) };
-}
+const scene = () => livePainel();
 
 test('the Painel answers an address, and the recorded events of a persona show in its state from its start to its end', async () => {
   const { estudio, data, painel } = scene();
