@@ -9,7 +9,7 @@ export const hasWindows = spawnSync('powershell.exe', ['-NoProfile', '-Command',
 
 export const windows = (linuxPath) => spawnSync('wslpath', ['-w', linuxPath], { encoding: 'utf8' }).stdout.trim();
 export const linux = (windowsPath) => spawnSync('wslpath', ['-u', windowsPath], { encoding: 'utf8' }).stdout.trim();
-const powershellAnswer = (question) => firstAnswer(() => spawnSync('powershell.exe', ['-NoProfile', '-Command', question], { encoding: 'utf8' }).stdout, { question });
+export const powershellAnswer = (question) => firstAnswer(() => spawnSync('powershell.exe', ['-NoProfile', '-Command', question], { encoding: 'utf8' }).stdout, { question });
 let systemFolder;
 const systemProgram = (name) => {
   systemFolder ??= linux(powershellAnswer('"$env:SystemRoot\\System32"'));
@@ -38,12 +38,17 @@ export function windowsPythonStandIn(program, mirror, packageFiles = [], report 
 
 let counter = 0;
 
-export function windowsComputer() {
+export function windowsScratchRoot(name) {
   const temp = powershellAnswer('[IO.Path]::GetTempPath()');
   counter += 1;
-  const root = linux(`${temp}estúdio verificar ${process.pid} ${counter}`);
+  const root = linux(`${temp}${name} ${process.pid} ${counter}`);
   fs.mkdirSync(root, { recursive: true });
   tempRoots.push(root);
+  return root;
+}
+
+export function windowsComputer() {
+  const root = windowsScratchRoot('estúdio verificar');
 
   const mirror = pluginMirror(root);
 

@@ -124,7 +124,7 @@ function detachedServer(root, dataDir) {
   return server;
 }
 
-const windowsArgument = (text) => `"${text.replace(/\\+$/, (run) => run + run)}"`;
+const quotedForWindowsCommandLine = (text) => `"${text.replace(/\\+$/, (run) => run + run)}"`;
 
 function serverThroughPowerShell(folder, root, dataDir) {
   return spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_LAUNCHER], {
@@ -133,7 +133,7 @@ function serverThroughPowerShell(folder, root, dataDir) {
     env: {
       ...process.env,
       ESTUDIO_PAINEL_NODE: process.execPath,
-      ESTUDIO_PAINEL_ARGUMENTS: [SERVER_FILE, root, dataDir].map(windowsArgument).join(' '),
+      ESTUDIO_PAINEL_ARGUMENTS: [SERVER_FILE, root, dataDir].map(quotedForWindowsCommandLine).join(' '),
       ESTUDIO_PAINEL_OPEN_FILE: path.join(folder, OPEN_FILE),
       ESTUDIO_PAINEL_WAIT_MS: String(START_TIMEOUT_MS - WINDOWS_LAUNCHER_MARGIN_MS),
     },
@@ -148,24 +148,26 @@ function startServer(folder, root, dataDir) {
       clearTimeout(timeout);
       resolve(answer);
     };
-    const listening = setInterval(() => {
+    const settleIfStarted = () => {
       const started = registryIn(folder);
       if (started) settle({ open: true, registry: started });
-    }, POLL_MS);
+      return started !== null;
+    };
+    const listening = setInterval(settleIfStarted, POLL_MS);
     const timeout = setTimeout(() => {
       stop(launched.pid);
       settle(refusal('did-not-start'));
     }, START_TIMEOUT_MS);
-    const watch = (child, { fallback }) => {
+    const followLaunch = (child, { detachedOnError }) => {
       launched = child;
-      child.on('error', () => (fallback ? watch(detachedServer(root, dataDir), { fallback: false }) : settle(refusal('did-not-start'))));
+      child.on('error', () => (detachedOnError ? followLaunch(detachedServer(root, dataDir), { detachedOnError: false }) : settle(refusal('did-not-start'))));
       child.on('exit', (code) => {
-        const started = code === 0 ? registryIn(folder) : null;
-        settle(started ? { open: true, registry: started } : refusal(REASON_OF_EXIT.get(code) ?? 'did-not-start'));
+        if (code === 0 && settleIfStarted()) return;
+        settle(refusal(REASON_OF_EXIT.get(code) ?? 'did-not-start'));
       });
     };
-    if (process.platform === 'win32') watch(serverThroughPowerShell(folder, root, dataDir), { fallback: true });
-    else watch(detachedServer(root, dataDir), { fallback: false });
+    if (process.platform === 'win32') followLaunch(serverThroughPowerShell(folder, root, dataDir), { detachedOnError: true });
+    else followLaunch(detachedServer(root, dataDir), { detachedOnError: false });
   });
 }
 

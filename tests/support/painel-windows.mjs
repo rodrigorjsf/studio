@@ -2,16 +2,13 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tempRoots } from './stand-in-programs.mjs';
 import { pluginRoot } from './mcp-session.mjs';
-import { hasWindows, linux, windows } from './windows-computer.mjs';
+import { hasWindows, linux, windows, windowsScratchRoot } from './windows-computer.mjs';
 
 const harness = path.join(path.dirname(fileURLToPath(import.meta.url)), 'painel-windows-harness.mjs');
 const HARNESS_TIMEOUT_MS = 120000;
 
-const powershellAnswer = (question) => spawnSync('powershell.exe', ['-NoProfile', '-Command', question], { encoding: 'utf8' }).stdout.trim();
-
-const programNamed = (name) => (hasWindows ? powershellAnswer(`(Get-Command ${name} -ErrorAction SilentlyContinue).Source`) : '');
+const programNamed = (name) => (hasWindows ? spawnSync('powershell.exe', ['-NoProfile', '-Command', `(Get-Command ${name} -ErrorAction SilentlyContinue).Source`], { encoding: 'utf8' }).stdout.trim() : '');
 
 const gitBashProgram = () => {
   if (!hasWindows) return '';
@@ -27,14 +24,8 @@ export const windowsGitBash = gitBashProgram();
 export const withWindowsNode = hasWindows && windowsNode ? {} : { skip: 'needs powershell.exe and a Windows node.exe (WSL)' };
 export const withWindowsGitBash = hasWindows && windowsNode && windowsGitBash ? {} : { skip: 'needs powershell.exe, a Windows node.exe and Git Bash (WSL)' };
 
-let counter = 0;
-
 export function windowsPainelScene({ serverScript } = {}) {
-  const temp = linux(powershellAnswer('[IO.Path]::GetTempPath()'));
-  counter += 1;
-  const root = path.join(temp, `estúdio painel ${process.pid} ${counter}`);
-  fs.mkdirSync(root, { recursive: true });
-  tempRoots.push(root);
+  const root = windowsScratchRoot('estúdio painel');
   const plugin = path.join(root, 'plugin', 'estudio');
   fs.cpSync(pluginRoot, plugin, { recursive: true, filter: (source) => !source.split(path.sep).includes('node_modules') });
   if (serverScript) fs.writeFileSync(path.join(plugin, 'painel', 'servidor.mjs'), serverScript);
