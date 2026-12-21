@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   dataFolderWithNode, estudioWithVideos, followStream, openPainel, request, serversOf, stopPainel,
 } from './support/painel.mjs';
-import { wait } from './support/navegador.mjs';
+import { setTimeout as wait } from 'node:timers/promises';
 import { openerOf } from '../plugin/estudio/scripts/lib/navegador.mjs';
 
 async function untilPagesWatching(painel, expected) {

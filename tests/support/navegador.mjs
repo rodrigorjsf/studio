@@ -4,13 +4,12 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const shellsFolder = path.join(repoRoot, 'node_modules', '.remotion', 'chrome-headless-shell');
 const START_TIMEOUT_MS = 10000;
-
-export const wait = (milliseconds) => new Promise((resolve) => { setTimeout(resolve, milliseconds); });
 
 function browserFile(folder = shellsFolder) {
   try {

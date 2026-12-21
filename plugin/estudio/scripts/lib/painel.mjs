@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { MARKER } from './layout.mjs';
 import { openerOf } from './navegador.mjs';
@@ -28,8 +29,6 @@ const REASON_OF_EXIT = new Map([[EXIT_CANNOT_LISTEN, 'cannot-listen'], [EXIT_CAN
 const addressOf = ({ port, token }) => `http://127.0.0.1:${port}/${token}/`;
 
 const refusal = (reason) => ({ open: false, reason });
-
-const wait = (milliseconds) => new Promise((resolve) => { setTimeout(resolve, milliseconds); });
 
 function isRunning(pid) {
   try {

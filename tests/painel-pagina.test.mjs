@@ -7,7 +7,8 @@ import {
   PROJECT, VIDEO, clockOf, dataFolderWithNode, estudioWithVideos, eventsOf, openPainel, reportAll, stopPainel,
 } from './support/painel.mjs';
 import { sessionOf } from './support/painel-sessao.mjs';
-import { browserMissing, openBrowser, wait } from './support/navegador.mjs';
+import { setTimeout as wait } from 'node:timers/promises';
+import { browserMissing, openBrowser } from './support/navegador.mjs';
 import {
   TEXT_SELECTORS, accessibleTree, inThePage, measureCanvas, measureLayout, measureMotion, measureReadability,
 } from './support/painel-pagina.mjs';

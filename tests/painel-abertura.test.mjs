@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import {
   VIDEO, clockOf, dataFolderWithNode, estudioWithVideos, eventsOf, followStream, openPainel, openPainelAsync, painelFolderIn, report, reportAll, request, serversOf, stateAt, stopPainel,
 } from './support/painel.mjs';
-import { browserMissing, openBrowser, wait } from './support/navegador.mjs';
+import { setTimeout as wait } from 'node:timers/promises';
+import { browserMissing, openBrowser } from './support/navegador.mjs';
 import { sessionOf } from './support/painel-sessao.mjs';
 import { pluginRoot } from './support/mcp-session.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';

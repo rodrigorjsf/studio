@@ -6,7 +6,8 @@ import {
   PROJECT, VIDEO, clockOf, dataFolderWithNode, estudioWithVideos, openPainel, reportAll, stopPainel,
 } from './support/painel.mjs';
 import { sessionOf } from './support/painel-sessao.mjs';
-import { browserMissing, openBrowser, wait } from './support/navegador.mjs';
+import { setTimeout as wait } from 'node:timers/promises';
+import { browserMissing, openBrowser } from './support/navegador.mjs';
 
 const FOLDER = process.env.ESTUDIO_PAINEL_FOTOS;
 const SKIP = FOLDER ? browserMissing() : 'ESTUDIO_PAINEL_FOTOS names the folder where the stills are written, and it is not set (the developer guide says how to record them again)';

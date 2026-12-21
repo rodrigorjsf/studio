@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout as wait } from 'node:timers/promises';
 import { parseOptions } from './argumentos.mjs';
 import { BURST_FILES, SCENARIOS, VIDEO_FOLDER } from './cenarios.mjs';
 import { runPrint, runSession } from './host.mjs';
@@ -121,8 +122,6 @@ const usesTool = (message) => message.type === 'assistant' && message.message?.c
 
 const interruptTrigger = (scenario) => (message) => (scenario.interruptOn === 'tool_use' && usesTool(message))
   || (scenario.interruptOn === 'permission_request' && message.type === 'control_request');
-
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const permissionDecider = (scenario) => async (request) => {
   await wait(scenario.answerDelayMs ?? 0);
