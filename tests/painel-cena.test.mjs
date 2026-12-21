@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { pluginRoot } from './support/mcp-session.mjs';
 
-const { TILE, BALLOON_MS, layoutOf, pathOf, createScene } = await import(new URL(`file://${path.join(pluginRoot, 'painel', 'pagina', 'cena.mjs').replaceAll('\\', '/')}`));
+const { TILE, BALLOON_MS, layoutOf, pathOf, createScene } = await import(pathToFileURL(path.join(pluginRoot, 'painel', 'pagina', 'cena.mjs')).href);
 
 const cast = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'painel', 'elenco.json'), 'utf8'));
 const layout = layoutOf(cast);

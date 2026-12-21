@@ -37,7 +37,7 @@ const WALL_PROPS = [
 
 const PROPS = [
   { piece: 'estante', col: 10, row: 3 },
-  { piece: 'microfone', col: 12, row: 5 },
+  { piece: 'microfone', col: 11, row: 5 },
   { piece: 'planta', col: 14, row: 4 },
   { piece: 'lixeira', col: 5, row: 15 },
   { piece: 'planta', col: 14, row: 15 },
@@ -88,7 +88,7 @@ function freeColumnsOf(room, stations) {
 
 function visitsOf(room, stations, blocked) {
   const columns = freeColumnsOf(room, stations);
-  const heads = Array.from({ length: Math.max(room.deskRows, 1) }, (_, line) => room.row + 1 + STATION_ROWS_HEIGHT * line);
+  const heads = Array.from({ length: Math.max(room.deskRows, 1) }, (_, line) => room.row + 2 + STATION_ROWS_HEIGHT * line);
   const rows = Array.from({ length: room.rows - 1 }, (_, index) => room.row + 1 + index);
   const ordered = [
     ...heads.flatMap((row) => columns.map((col) => ({ col, row }))),
