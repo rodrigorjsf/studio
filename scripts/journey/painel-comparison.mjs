@@ -117,6 +117,16 @@ function rowOf(task, shown, startedAt) {
   };
 }
 
+export function resultsOf(folder) {
+  const personas = transcriptPersonas(folder).map((task) => ({
+    agentType: task.agentType, video: task.video?.video ?? null, status: task.status, verdict: task.verdict,
+  }));
+  const file = path.join(folder, 'estado', 'final.json');
+  const projects = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).projetos ?? [] : [];
+  const videos = projects.flatMap((project) => project.videos.map((video) => ({ project: project.id, video: video.id, status: video.status })));
+  return { personas, videos };
+}
+
 const countOf = (rows, problem) => rows.filter((row) => row.problems.includes(problem)).length;
 
 export function comparePainel(folder) {

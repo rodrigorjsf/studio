@@ -14,6 +14,9 @@ export const SCENARIOS = {
   foreground: {
     prompts: [`Use o agente ${SCOPED_PERSONA}, com a ferramenta Agent, com este prompt exato: "Leia o roteiro ${SCRIPT} e dê o veredito". Quando ele responder, diga só o veredito.`],
   },
+  'foreground-helper': {
+    prompts: ['Use o agente web-fetch, com a ferramenta Agent, com este prompt exato: "Abra https://example.com e diga o título da página". Quando ele responder, diga só o título.'],
+  },
   permission: { prompts: [TOUCH], answer: 'allow', answerDelayMs: 9 * SECOND },
   'permission-deny': { prompts: [TOUCH], answer: 'deny', answerDelayMs: SECOND },
   question: {

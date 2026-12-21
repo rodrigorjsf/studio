@@ -306,6 +306,15 @@ test('a foreground helper whose start and stop never reach the Painel is working
   stopPainel(live.painel);
 });
 
+test('a recorded foreground helper, with its start and its stop taken away, still ends when the call that started it answers', async () => {
+  const live = scene();
+  const recorded = eventsOf('foreground-helper').filter((event) => !['SubagentStart', 'SubagentStop', 'SessionEnd'].includes(event.hook_event_name));
+  reportAll(recorded, live);
+  const { personas } = await stateAt(live.painel.address);
+  assert.deepEqual(personas.map(({ persona, status, endText }) => ({ persona, status, endText })), [{ persona: 'helper', status: 'finished', endText: 'terminou' }]);
+  stopPainel(live.painel);
+});
+
 test('a foreground persona that answers completed keeps the verdict of its own stop, whichever of the two arrives first', async () => {
   const stopFirst = scene();
   const session = sessionOf(1);

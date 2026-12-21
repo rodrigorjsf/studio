@@ -23,6 +23,7 @@ const FIXTURES = [
   'interrupted-turn',
   'interrupted-at-permission-request',
   'windows-persona-in-background',
+  'foreground-helper',
 ];
 
 const CRITIC = 'estudio:critico-de-roteiro';
@@ -129,3 +130,15 @@ test('a Windows session reports Windows paths for the folder it works in and for
   const [read] = ofKind(events, 'PreToolUse').filter((event) => event.tool_name === 'Read');
   assert.match(read.tool_input.file_path, /^C:\\Users\\Criadora\\.*roteiro\.md$/);
 });
+
+test('a helper run in the foreground answers the call that started it as completed, with its id, after its own stop', () => {
+  const events = eventsOf('foreground-helper');
+  const [start] = ofKind(events, 'SubagentStart');
+  const stop = events.findIndex((event) => event.hook_event_name === 'SubagentStop');
+  const answer = events.findIndex((event) => event.hook_event_name === 'PostToolUse' && event.tool_name === 'Agent');
+  assert.equal(start.agent_type, 'general-purpose');
+  assert.equal(events[answer].tool_response.status, 'completed');
+  assert.equal(events[answer].tool_response.agentId, start.agent_id);
+  assert.ok(answer > stop);
+});
+

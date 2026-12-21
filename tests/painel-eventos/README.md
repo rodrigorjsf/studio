@@ -13,6 +13,7 @@ Each `.jsonl` file is one session's hook events, one JSON object per line, in th
 | `interrupted-turn.jsonl` | `interrupt` | the same |
 | `interrupted-at-permission-request.jsonl` | `interrupt-at-prompt` | the same |
 | `windows-persona-in-background.jsonl` | `persona` | Windows, the engine of the desktop app |
+| `foreground-helper.jsonl` | `foreground-helper` | WSL, the CLI (`claude -p`) |
 
 The order is the order of arrival, not of firing: `persona-in-background.jsonl` has `SubagentStart` after the `PostToolUse` of the `Agent` call, which Claude Code fired the other way round.
 

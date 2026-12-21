@@ -283,3 +283,66 @@ test('the token comparison needs one run with the Painel open and one with it cl
   assert.equal(ran.status, 2);
   assert.match(ran.stderr, /usage: /);
 });
+
+test('the results of a run are its personas with their Vídeo, end and verdict, and where each Vídeo stood at the end, with no Painel needed', () => {
+  const evidence = newTemporaryFolder('estudio-journey-painel-');
+  writeTurn(evidence, [
+    taskStarted('a1', 'estudio:critico-de-roteiro', 'projetos/canal/videos/video-um/', '2026-12-21T01:00:00.000Z'),
+    ...taskEnded('a1', 'completed', '**Verdict: reprovado**\n\nsem-gancho: flat', '2026-12-21T01:00:10.000Z'),
+    taskStarted('a2', 'general-purpose', 'Read a page', '2026-12-21T01:00:01.000Z'),
+    ...taskEnded('a2', 'stopped', '', '2026-12-21T01:00:12.000Z'),
+  ]);
+  fs.mkdirSync(path.join(evidence, 'estado'));
+  fs.writeFileSync(path.join(evidence, 'estado', 'final.json'), JSON.stringify({
+    projetos: [{ id: 'canal', videos: [{ id: 'video-um', status: 'Narração' }, { id: 'video-dois', status: 'Roteiro' }] }],
+  }));
+
+  const ran = runCli('results', evidence);
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.deepEqual(JSON.parse(ran.stdout), {
+    personas: [
+      { agentType: 'estudio:critico-de-roteiro', video: 'video-um', status: 'completed', verdict: 'rejected' },
+      { agentType: 'general-purpose', video: null, status: 'stopped', verdict: null },
+    ],
+    videos: [{ project: 'canal', video: 'video-um', status: 'Narração' }, { project: 'canal', video: 'video-dois', status: 'Roteiro' }],
+  });
+});
+
+const progressOf = (id, tokens) => ({ type: 'system', subtype: 'task_progress', task_id: id, usage: { total_tokens: tokens, tool_uses: 1, duration_ms: 1000 } });
+
+function runWithPersonas(...personas) {
+  const evidence = newTemporaryFolder('estudio-journey-painel-');
+  writeTurnResults(evidence, [resultOfSession('s1', 1, { opus: [1, 1, 1, 1] })]);
+  writeTurn(evidence, personas.flatMap(([agentType, ...tokens], index) => tokens.flatMap((total, round) => {
+    const id = `a${index}-${round}`;
+    return [taskStarted(id, agentType, '', '2026-12-21T01:00:00.000Z'), progressOf(id, total - 10), progressOf(id, total)];
+  })));
+  return evidence;
+}
+
+test('the token use of each kind of persona is its tokens at the end of each run, so a run that took more rounds does not hide a difference', () => {
+  const critic = 'estudio:critico-de-roteiro';
+  const checker = 'estudio:verificador-de-fatos';
+  const open = runWithPersonas([critic, 6400, 6500], [checker, 15000]);
+  const closedOne = runWithPersonas([critic, 6500, 6600, 6700, 6500], [checker, 15100, 15300]);
+  const closedTwo = runWithPersonas([critic, 6300, 6500]);
+
+  const report = JSON.parse(runCli('tokens', `open=${open}`, `closed=${closedOne}`, `closed=${closedTwo}`).stdout);
+  assert.deepEqual(report.personas[critic], {
+    open: { runs: 2, tokensPerRun: 6450 }, closed: { runs: 6, tokensPerRun: 6516.7 }, noise: 175, difference: -66.7, withinNoise: true,
+  });
+  assert.deepEqual(report.personas[checker], {
+    open: { runs: 1, tokensPerRun: 15000 }, closed: { runs: 2, tokensPerRun: 15200 }, noise: null, difference: -200, withinNoise: null,
+  });
+
+  const dearer = JSON.parse(runCli('tokens', `open=${runWithPersonas([critic, 7600, 7800])}`, `closed=${closedOne}`, `closed=${closedTwo}`).stdout);
+  assert.equal(dearer.personas[critic].withinNoise, false);
+});
+
+test('the token table names each kind of persona with its tokens for each run and the noise', () => {
+  const critic = 'estudio:critico-de-roteiro';
+  const ran = runCli('tokens', `open=${runWithPersonas([critic, 6400])}`, `closed=${runWithPersonas([critic, 6500])}`, `closed=${runWithPersonas([critic, 6300])}`, '--markdown');
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.match(ran.stdout, /\| Persona \| Painel open \| Painel closed \| Open minus closed \| Noise \| Within the noise \|/);
+  assert.match(ran.stdout, /\| critico-de-roteiro \| 6400 \(1 runs\) \| 6400 \(2 runs\) \| 0 \| 200 \| yes \|/);
+});

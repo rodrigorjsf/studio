@@ -2,13 +2,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { failWith } from './journey/evidence-folder.mjs';
-import { comparePainel, markdownOfComparison } from './journey/painel-comparison.mjs';
+import { comparePainel, markdownOfComparison, resultsOf } from './journey/painel-comparison.mjs';
 import { observe } from './journey/painel-observer.mjs';
 import { compareTokens, markdownOfTokens } from './journey/painel-tokens.mjs';
 
 const USAGE = [
   'usage: node scripts/journey-painel.mjs observe <verify-estudio evidence folder> <plugin data folder>',
   '       node scripts/journey-painel.mjs compare <verify-estudio evidence folder> [--markdown]',
+  '       node scripts/journey-painel.mjs results <verify-estudio evidence folder>',
   '       node scripts/journey-painel.mjs tokens open=<evidence folder> closed=<evidence folder> [closed=<evidence folder>|open=<evidence folder>...] [--markdown]',
 ].join('\n');
 
@@ -46,7 +47,13 @@ function tokens(arguments_) {
   process.stdout.write(arguments_.includes('--markdown') ? `${markdownOfTokens(report)}\n` : `${JSON.stringify(report, null, 2)}\n`);
 }
 
+function results() {
+  if (!fs.existsSync(path.join(evidence, 'turns'))) fail(`${evidence} has no turns`);
+  process.stdout.write(`${JSON.stringify(resultsOf(evidence), null, 2)}\n`);
+}
+
 if (command === 'tokens') tokens(process.argv.slice(3));
 else if (command === 'observe' && evidence && rest[0]) observeUntilStopped(rest[0]);
 else if (command === 'compare' && evidence) compare(rest.includes('--markdown'));
+else if (command === 'results' && evidence) results();
 else fail(USAGE);
