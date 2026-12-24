@@ -1,7 +1,7 @@
 ---
 title: Spec — Estúdio plugin v1
 type: source
-updated: 2026-09-29
+updated: 2026-12-24
 sources: [../../raw/specs/estudio-plugin-v1.md, ../../raw/specs/estudio-plugin-v1.1.md]
 ---
 
@@ -19,4 +19,4 @@ Vertical slices #2–#19, each with native `blocked_by` edges: #2 skeleton+marke
 
 ## Revision 1.1 (2026-09-29)
 
-[estudio-plugin-v1.1.md](../../raw/specs/estudio-plugin-v1.1.md) replaces issue #1's body: stories 87–95 and a decision for read-only [Notion context](../concepts/notion-context.md); new slice #20 (blocked by #10; #19 now also blocked by #20); notes on #3, #6, #7, #9, #10; Notion write-back is follow-up #21.
+[estudio-plugin-v1.1.md](../../raw/specs/estudio-plugin-v1.1.md) replaces issue #1's body: stories 87–95 and a decision for read-only [Notion context](../concepts/notion-context.md); new slice #20 (blocked by #10; #19 now also blocked by #20); notes on #3, #6, #7, #9, #10; Notion write-back was follow-up #21, closed as not wanted on 2026-12-24.
