@@ -340,10 +340,11 @@ test('a shot the framing file shows whole on a dark Kit background is held again
     cenas: names.map((name, index) => ({ ...shotsOf()[index], visual: name, ativo: `ativos/${name}.png` })),
   }));
   fs.mkdirSync(path.join(dark.video, 'construcao'), { recursive: true });
-  fs.writeFileSync(path.join(dark.video, 'construcao', 'enquadramento.json'), JSON.stringify({ cenas: { 2: { modo: 'inteiro' } } }));
+  fs.writeFileSync(path.join(dark.video, 'construcao', 'enquadramento.json'), JSON.stringify({ cenas: { 2: { modo: 'inteiro' }, 3: { modo: 'inteiro', escala: 0.5 } } }));
   ffmpeg('-f', 'lavfi', '-i', `color=c=0x${fundo.slice(1)}:s=1280x720`, '-i', path.join(ativos, 'figura.png'), '-filter_complex', '[0:v][1:v]overlay=(W-w)/2:0', '-frames:v', '1', path.join(ativos, 'figura-no-quadro.png'));
+  ffmpeg('-i', path.join(ativos, 'marte.png'), '-vf', `scale=640:360,pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=0x${fundo.slice(1)}`, '-frames:v', '1', path.join(ativos, 'marte-no-quadro.png'));
   const relative = 'revisao/v01/inteira.mp4';
-  const timeline = ['noite', 'figura-no-quadro', 'marte', 'sonda'];
+  const timeline = ['noite', 'figura-no-quadro', 'marte-no-quadro', 'sonda'];
   const inputs = timeline.flatMap((name) => ['-loop', '1', '-framerate', '30', '-t', String(SHOT_SECONDS), '-i', path.join(ativos, `${name}.png`)]);
   const scaled = timeline.map((_, index) => `[${index}:v]scale=1280:720,setsar=1,format=yuv420p[v${index}]`).join(';');
   ffmpeg(...inputs, '-i', path.join(dark.video, 'narracao', 'narracao.wav'), '-filter_complex', `${scaled};${timeline.map((_, index) => `[v${index}]`).join('')}concat=n=4:v=1:a=0[v]`,

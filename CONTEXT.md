@@ -155,7 +155,7 @@ The dated summary of what the studio took from the linked Páginas Notion, store
 _Avoid_: snapshot, export, cache
 
 **Dossiê de fontes**:
-The record of every factual claim a Vídeo's script makes, each with the sources that support it: one primary source, or two independent reliable secondary sources. An encyclopedia or a blog points to sources but never counts as one; where sources disagree, the script says so.
+The record of every factual claim a Vídeo's script makes, each with the sources that support it: one primary source, or two independent reliable secondary sources. An encyclopedia or a blog points to sources but never counts as one; where sources disagree, the script says so. It also lists the footage of the event the research found free to use, which proves no claim.
 _Avoid_: research packet, bibliografia, referências
 
 **Classe de nicho**:
@@ -233,6 +233,22 @@ _Avoid_: glossário, dicionário de pronúncia, léxico
 **Registro de licenças**:
 The Projeto's record of every third-party image, video, music, sound or map a Vídeo uses: where it came from, its licence and the credit line it requires.
 _Avoid_: licence ledger (in chat), créditos (alone), atribuições
+
+**Efeito sonoro**:
+A short sound the studio makes by calculation (air going by, a rise, a hit, a key, a run of keys, a shutter) and plays under the voice, on a word or on the arrival it belongs to. It is no file and has no licence; the Kit says whether a channel has none, subtle or striking ones.
+_Avoid_: SFX, som de biblioteca, trilha (that is the music)
+
+**Notas de retenção**:
+The five marks from 0 to 10 the Crítico de roteiro gives a script, and the Crítico do espectador a Short: hook, being understood alone, emotion, value and ending. The studio weighs them into one total and says which to improve first. They advise and never reject.
+_Avoid_: score, nota do vídeo, retenção (alone: that is what YouTube measures after publication)
+
+**Parada**:
+A stretch of the Prévia where the picture stays nearly the same for more than three seconds, captions left out. It is a measure handed to the Motion designer and to the Crítico do espectador, never a rejection by itself.
+_Avoid_: congelado (a frozen frame, which the QC técnico reports), trecho-parado (the Crítico's code)
+
+**Filmagem**:
+Real footage from a free source shown in an `arquivo` shot, with who filmed it. It is of the event itself (`acontecimento`) or of the same kind of thing (`ilustracao`), and the second is never passed off as the first.
+_Avoid_: b-roll (in chat), clipe de IA, stock
 
 **Lista de arquivo**:
 The Pesquisador de arquivo's answer for a range of shots: one entry per shot, either the file found with its source, author, licence and why it fits, or "nenhum" with every source tried. A shot answered "nenhum" becomes a card.

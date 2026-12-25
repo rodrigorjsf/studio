@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { NO_SOURCE_ENTRY, PHOTO_ENTRY } from './support/archive-search.mjs';
+import { FILMED, NO_SOURCE_ENTRY, PHOTO_ENTRY } from './support/archive-search.mjs';
 import {
   PROJETO, VIDEO, planoNarrado, videoFolderOf, videoPlanejando, writePlano,
 } from './support/construcao.mjs';
@@ -145,6 +145,90 @@ test('a shot searched again that ends with no source becomes a card without the 
   writePlano(prepared.video, plano);
   assert.equal(receber(prepared, [noSourceEntry(3)], { 3: CARD_TEXT }).out.received, true);
   assert.equal('ativo' in planoOf(prepared.video).cenas[2], false);
+});
+
+const CLIP = {
+  tipo: 'video',
+  autor: FILMED.filmadoPor,
+  arquivo: 'ativos/cena-2.mp4',
+  fonte: 'internet-archive',
+  urls: { pagina: 'https://archive.org/details/ash-cloud', arquivo: null },
+  modificado: true,
+  filmagem: { ...FILMED, registro: 'acontecimento', gravadoEm: 'março de 1944', comprova: 'Vesuvius, March 1944' },
+};
+
+function videoComPedidoDeClipe(shot = {}) {
+  const prepared = videoComPlano();
+  const plano = structuredClone(prepared.plano);
+  Object.assign(plano.cenas[1], { midia: 'video', registro: 'ilustracao', pagina: 'https://archive.org/details/planned', ...shot });
+  writePlano(prepared.video, plano);
+  return { ...prepared, plano };
+}
+
+test('a found clip writes what it is and when it was filmed into its shot, and the Registro keeps who filmed it', () => {
+  const prepared = videoComPedidoDeClipe();
+  ativo(prepared.video, 'cena-2.mp4');
+
+  const { out } = receber(prepared, [foundEntry(2, CLIP)]);
+
+  assert.equal(out.received, true, JSON.stringify(out));
+  const { pagina, ...shot } = prepared.plano.cenas[1];
+  assert.deepEqual(planoOf(prepared.video).cenas[1], {
+    ...shot, ativo: 'ativos/cena-2.mp4', fonte: 'internet-archive', midia: 'video', registro: 'acontecimento', gravadoEm: 'março de 1944',
+  });
+  const { revisaoPendente, ...kept } = CLIP.filmagem;
+  assert.deepEqual(registroOf(prepared.dir).entradas[0].filmagem, kept);
+  assert.deepEqual(receber(prepared, [foundEntry(2, CLIP)]).out.escritas, [], 'receiving it again changes nothing');
+});
+
+test('a photograph found for a shot that asked for a clip leaves an ordinary photograph shot, and nenhum an ordinary card', () => {
+  const prepared = videoComPedidoDeClipe();
+  ativo(prepared.video, 'cena-2.jpg');
+  receber(prepared, [foundEntry(2)]);
+  const { midia, registro, pagina, ...shot } = prepared.plano.cenas[1];
+  assert.deepEqual(planoOf(prepared.video).cenas[1], { ...shot, ativo: 'ativos/cena-2.jpg', busca: shot.busca });
+
+  const unfound = videoComPedidoDeClipe();
+  assert.equal(receber(unfound, [noSourceEntry(2)], { 2: CARD_TEXT }).out.received, true);
+  assert.deepEqual(planoOf(unfound.video).cenas[1], { ...shot, tipo: 'cartao', texto: CARD_TEXT });
+});
+
+test('a clip whose description is broken is refused and changes nothing', () => {
+  const prepared = videoComPedidoDeClipe();
+  ativo(prepared.video, 'cena-2.mp4');
+  const before = stateOf(prepared);
+
+  const { out } = receber(prepared, [foundEntry(2, { ...CLIP, filmagem: { ...CLIP.filmagem, filmadoPor: '' } })]);
+
+  assert.deepEqual([out.received, out.reason], [false, 'footage-not-described']);
+  assert.match(out.message, /filmadoPor/);
+  assert.deepEqual(stateOf(prepared), before);
+});
+
+test('a clip somebody else filmed, or whose licence nobody confirmed, is refused though its Lista was concluded', () => {
+  for (const [filmagem, reason] of [[{ filmadoPor: 'MPF-MG' }, 'footage-owner-unproven'], [{ revisaoPendente: true }, 'licence-review-pending']]) {
+    const prepared = videoComPedidoDeClipe();
+    ativo(prepared.video, 'cena-2.mp4');
+    const before = stateOf(prepared);
+
+    const { out } = receber(prepared, [foundEntry(2, { ...CLIP, filmagem: { ...CLIP.filmagem, ...filmagem } })]);
+
+    assert.deepEqual([out.received, out.reason], [false, reason]);
+    assert.deepEqual(stateOf(prepared), before);
+  }
+});
+
+test('two ranges concluded side by side never show the same illustration twice: the second one received is refused', () => {
+  const prepared = videoComPedidoDeClipe();
+  const illustration = { ...CLIP, filmagem: FILMED };
+  ativo(prepared.video, 'cena-2.mp4');
+  ativo(prepared.video, 'cena-3.mp4', 'another cut of the same footage');
+  assert.equal(receber(prepared, [foundEntry(2, illustration)]).out.received, true);
+
+  const { out } = receber(prepared, [foundEntry(3, { ...illustration, arquivo: 'ativos/cena-3.mp4' })]);
+
+  assert.deepEqual([out.received, out.reason], [false, 'clip-already-shown']);
+  assert.match(out.message, /cena 2/);
 });
 
 test('receiving the same Lista again changes nothing and adds no entry or placement', () => {

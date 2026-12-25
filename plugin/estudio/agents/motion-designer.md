@@ -85,6 +85,8 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 
 - `modo` `cobrir` (default): the file fills the frame; `foco` `[x%, y%]` is the part kept and `ate` slides it there by the shot's end (a pan over a panorama or a portrait photo). `inteiro`: the whole file is shown, on the Kit's `fundo` or on a blurred copy of itself (`fundo` `desfocado`); `clarear` lets a picture on black melt into a dark background; `area` `livre` keeps it above or below the caption band.
 - `zoom`: how much the slow move grows the picture (0 holds it still); an `ia` shot is drawn in 1K, 1376 px wide, unless its scene in the Plano has `"tamanho": "2K"`, so keep its `zoom` at 0.15 or less and tell the Diretor when a shot needs a deeper move than its image holds; `escurecer` (0 to 1): how dark the shot ends.
+- **An archive clip** (`midia` `video` in the Plano) plays muted at its own speed: `foco` crops it, and no `zoom` or `camera` moves it. `modo` `inteiro` with `escala` (0 to 1, the share of the frame it takes) shows footage too small to fill the frame, small and sharp on the Kit's background: a clip is never drawn at more than twice its size, so a 640x360 one must be framed so, and a wide 1280x720 one in a vertical frame. `partes-do-render` and `previa-do-render` refuse with `clips-not-ready` what would freeze or blur, each shot with its `problema`: `clip-too-enlarged` (write `modo` `inteiro` and an `escala` up to its `escalaMaxima`), `clip-too-short` or `clip-unreadable` (report it: the Diretor changes the shot or its file).
+- **Never let a clip pass for what it is not.** The Plano says it in `registro`. An `ilustracao` whose words tell what happened to the people, the boat or the place of the story gets `"aviso": "Imagem ilustrativa"`, a note in the top right corner for the whole shot; where the words speak of the sea or the rain in general, it needs none. An `acontecimento` gets a `rotulo` with its place and, in `linha`, its `gravadoEm`, unless the words over it say when it was filmed.
 - `tom` is the light of the pictures, at the top for the whole Vídeo and inside a shot for that shot alone (the shot's wins). Always set the top one, to the Kit's `canal.visual.tom`, or to `"claro"` when the Kit has none:
   - `"claro"` keeps the picture's own light and colour, with soft dark edges. It is the look of a Vídeo people watch on a phone.
   - `"sombrio"` takes most of the light and colour away. Give it to the few shots whose words ask for it (a night, a blackout, mourning), never to the whole Vídeo unless the Kit says so or the Diretor hands you her request for it in this Vídeo: at the top of the file it takes the whole Vídeo out of the brightness check, and the QC técnico reports it.
@@ -118,6 +120,34 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 - `rotulo` on a photo puts a documentary label in the top left corner: `titulo` (a place, a person) and an optional `linha` (a date, a role) typed under it. Give it to the first shot of a new place or time.
 - A diagram or a map the story explains is drawn by you as a clean SVG file in the Vídeo's `construcao/` folder (strokes for its outline, fills for its parts, no text: the narration names the parts), in place of a small scan stretched over the frame; `desenhar: true` on its shot draws it line by line, then fills it. Record it in the Registro de licenças like any asset (a drawing traced from a source keeps that source and `modificado: true`).
 - Render two or three stills inside a moving shot (its start, its middle, its end) when you check a version: one still per shot no longer shows the motion.
+- **Keep something new coming.** A slow zoom over one photo looks still to a viewer. A shot that lasts more than about 4 seconds gets something that arrives while it is on screen: a camera that goes into the picture (`aproximar` with a `zoom` its image holds), a pan (`ate`), a `rotulo`, a drawing that draws itself. The Plano says in a long shot's `mudanca` what changes in it and when: make that happen.
+
+**Sound effects: `sons`, inside a shot.** The studio makes six sounds by calculation, so there is no file to find, no licence and no credit. Each falls on a word of the Narração, or on the start of its shot when it has no `gatilho`; `atraso` (0 to 3 seconds) moves it later:
+
+```json
+{"cenas": {"2": {"cartao": "carimbo", "sons": [{"som": "impacto", "atraso": 0.2}]},
+           "7": {"entrada": "deslize", "sons": [{"som": "passagem"}]},
+           "9": {"sons": [{"som": "subida", "gatilho": {"indice": 214, "palavra": "escada"}}]}}}
+```
+
+| `som` | What it is | Give it to |
+|---|---|---|
+| `passagem` | air going by | an arrival the eye sees move (`deslize`, `luz`, `desfoque`), a map or a drawing that comes in |
+| `subida` | a rise that ends on its second | the word a passage has been building to |
+| `impacto` | a low hit | a `carimbo` as it lands (`"atraso": 0.2`), a number or a death the words stress |
+| `tecla`, `digitacao` | one key, a run of keys | a date or a short text that appears; a `dossie` card |
+| `obturador` | a camera shutter | an archive photograph shown as evidence |
+
+- A sound belongs to something the viewer sees or a word that matters, never to every cut. The opening minute carries the most, up to one every three or four seconds; after it, one or two a minute at the turns of the story. Never two running of the same kind, and none over a passage of mourning: silence is stronger there. A shot takes at most four.
+- The Kit's `som.efeitos` sets how loud: subtle (also when it says nothing), striking, or none, and then `sons` plays nothing and you write none.
+- `gatilho` is `{indice, palavra}` from `palavras.json`, as in the Plano, and its word is said inside the shot.
+- **Mix again whenever `sons` changed**, before the preview or the chunks are planned, keeping the music the Diretor chose:
+
+  ```bash
+  "<node>" "<plugin>/scripts/estudio.mjs" mixar-audio "<estudio>" "<projeto>" "<nome do vídeo>" "<ffmpeg>" "<ffprobe>" '{"manterMusica": true}'
+  ```
+
+  Its `sons` says how many play (`tocados`, `porMinuto`). `invalid-sons` lists each `cena` with its `problema`: fix them and mix again. Without a new mix, the preview and the chunks are refused with `stale-mix` and `mudou` `sons`.
 
 0. Bring the Estúdio's template up to date, once per Vídeo: an Estúdio created before a plugin update keeps the old shared composition, and the motion above lives in it. It copies only the plugin's newer `src/_shared` files and answers `atualizados` (empty when nothing was old); nothing of hers is touched.
 
@@ -125,7 +155,7 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
    "<node>" "<plugin>/scripts/estudio.mjs" atualizar-modelo "<estudio>"
    ```
 
-1. Plan the chunks. It refuses `modelo-desatualizado` with `arquivos` when you skipped step 0: run it, then plan again. It refuses when a shot has no file or no record in the Registro de licenças, or when the audio is not mixed: report `reason` and `cenas` word for word (`no-ffmpeg` and `render-copy-failed`, with its `ativo` and `message`, the same way). It also makes, once per file, a render copy of each photo that is more than about twice the frame on its long side (`fotos` in its answer lists them, under the Vídeo's `construcao/fotos/`), and the commands you ask for next draw those copies instead of the photos: the photo files and their Registro de licenças entries stay as they are. A photo replaced after the plan makes it `stale-partes`: plan again.
+1. Plan the chunks. It refuses `modelo-desatualizado` with `arquivos` when you skipped step 0: run it, then plan again. It refuses when a shot has no file or no record in the Registro de licenças, or when the audio is not mixed: report `reason` and `cenas` word for word (a `stale-mix` whose `mudou` is `sons`, or `invalid-sons`, is yours to fix, as in "Sound effects" above) (`no-ffmpeg` and `render-copy-failed`, with its `ativo` and `message`, the same way). It also makes, once per file, a render copy of each photo that is more than about twice the frame on its long side (`fotos` in its answer lists them, under the Vídeo's `construcao/fotos/`), and the commands you ask for next draw those copies instead of the photos: the photo files and their Registro de licenças entries stay as they are. A photo replaced after the plan makes it `stale-partes`: plan again.
 
    ```bash
    "<node>" "<plugin>/scripts/estudio.mjs" partes-do-render "<estudio>" "<projeto>" "<nome do vídeo>" "<ffmpeg>" "<ffprobe>"
@@ -151,7 +181,7 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 
 ## Fixing the first minute after the preview
 
-The Diretor renders the preview of the first minute (`previa/<nome do vídeo> previa.mp4`) and the Crítico do espectador watches it. When it rejects, or when she writes a note about that minute, the Diretor hands you the reasons word for word, each a code (`trecho-parado`, `promessa-atrasada`, `repeticao`, `sem-valor`) with the second of the preview it is about, and the shots that start there (find a second's shot in `plano.json` by `inicio` and `fim`). You are the one who changes the edit, and only the edit: re-direct the motion and the framing of those shots in `construcao/enquadramento.json`, as above, so that something new reaches the eye where the viewer would leave. You never change the Plano, the Kit, the Narração or a file she approved: when the reasons need another image or other words on a card, report in one line which shots and why, and stop, because the Diretor changes the Plano and hands you the shots again. Report which shots you changed. The Diretor then plans and judges a new preview of the new first minute before any part is rendered.
+The Diretor renders the preview of the first minute (`previa/<nome do vídeo> previa.mp4`) and the Crítico do espectador watches it. When it rejects, or when she writes a note about that minute, the Diretor hands you the reasons word for word, each a code (`trecho-parado`, `promessa-atrasada`, `repeticao`, `sem-valor`) with the second of the preview it is about, and the shots that start there (find a second's shot in `plano.json` by `inicio` and `fim`). You are the one who changes the edit, and only the edit: re-direct the motion and the framing of those shots in `construcao/enquadramento.json`, as above, so that something new reaches the eye where the viewer would leave. The Diretor may also hand you `paradas`, the stretches `{inicio, fim, cenas}` of the preview where the studio measured that the picture stays nearly the same for more than three seconds: look at each and give it something that changes, or leave it still when the words ask for it (a silence, a face, a name) and say which you left and why. Captions do not count as change. You never change the Plano, the Kit, the Narração or a file she approved: when the reasons need another image or other words on a card, report in one line which shots and why, and stop, because the Diretor changes the Plano and hands you the shots again. Report which shots you changed. The Diretor then plans and judges a new preview of the new first minute before any part is rendered.
 
 ## Render the key stills
 

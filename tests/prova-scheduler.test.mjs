@@ -150,7 +150,7 @@ test('a check that cannot run stays inconclusive when the others run beside it',
     for (const profile of [TARGET, FLOOR]) {
       const { out } = prova(relative, profile);
       assert.deepEqual(statusesOf(out), {
-        loudness: 'passed', clipping: 'passed', silence: 'passed', frames: 'passed', speech: 'passed', sync: 'inconclusive',
+        loudness: 'passed', clipping: 'passed', silence: 'passed', frames: 'passed', brightness: 'passed', captions: 'passed', speech: 'passed', sync: 'inconclusive',
       });
       assert.equal(out.veredito, 'inconclusivo');
     }

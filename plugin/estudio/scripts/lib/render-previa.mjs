@@ -16,7 +16,7 @@ import {
 } from './previa.mjs';
 import { runTool, works } from './programa.mjs';
 import {
-  AUDIO_BITRATE, AUDIO_SAMPLE_RATE, FRAME_SIZES, assetProblems, buildContext, driftOf, narradoProps, partsProblem,
+  AUDIO_BITRATE, AUDIO_SAMPLE_RATE, FRAME_SIZES, assetProblems, buildContext, clipProblems, driftOf, narradoProps, partsProblem,
 } from './render-narrado.mjs';
 import { nowOf, readJson } from './valores.mjs';
 import { isShort } from './video.mjs';
@@ -54,6 +54,8 @@ export function previaDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe) 
   const assets = assetProblems({ ...context, document: { cenas: minute.shots } });
   if (assets.missing.length > 0) return refuse('missing-assets', { cenas: assets.missing });
   if (assets.unrecorded.length > 0) return refuse('unrecorded-assets', { cenas: assets.unrecorded });
+  const clips = clipProblems({ ...context, document: { cenas: minute.shots } }, ffprobe);
+  if (clips.length > 0) return refuse('clips-not-ready', { cenas: clips });
 
   const kept = readPreview(dir);
   const answer = {

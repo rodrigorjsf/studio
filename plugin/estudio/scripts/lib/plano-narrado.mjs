@@ -1,5 +1,6 @@
 import { DEFAULT_IMAGE_SIZE } from '../../mcp/image-models.mjs';
 import { dollars, imageCost } from '../../mcp/prices.mjs';
+import { footageOf, shotFootageProblem } from './filmagens.mjs';
 import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
 import { imageRepeats, reuseProblem } from './imagem-repetida.mjs';
 import { CLIP_FILE, PALAVRAS } from './layout.mjs';
@@ -45,7 +46,7 @@ function sourceProblem(cena) {
   if (cena.tipo === 'ia' && !isText(cena.semRegistro)) return 'ia needs semRegistro: why no archive record shows this scene, since archive comes first';
   if (cena.tipo === 'cartao' && !isText(cena.texto)) return 'cartao needs its texto';
   if ('ativo' in cena && !isInsideVideo(cena.ativo)) return 'ativo must be a file path inside the Vídeo folder';
-  return imageSizeProblem(cena);
+  return shotFootageProblem(cena) ?? imageSizeProblem(cena);
 }
 
 function startProblem(cena, palavras) {
@@ -122,7 +123,7 @@ function longestShotOf(alvo) {
   return fastest !== null && 60 / fastest > CENA_SEM_MUDANCA_MAX_SEGUNDOS ? round((60 / alvo) * 1.5) : CENA_SEM_MUDANCA_MAX_SEGUNDOS;
 }
 
-const changesByItself = (cena) => isText(cena.mudanca) || (typeof cena.ativo === 'string' && CLIP_FILE.test(cena.ativo));
+const changesByItself = (cena) => isText(cena.mudanca) || cena.midia === 'video' || (typeof cena.ativo === 'string' && CLIP_FILE.test(cena.ativo));
 
 // Only a Plano still being written is held to it: an approved one is checked again at every file
 // it receives, and the work in progress goes on.
@@ -164,5 +165,6 @@ export function narradoProblems(cenas, {
     ritmo,
     mix: mixOf(cenas),
     imagensDeIa: imagesCostOf(cenas),
+    filmagens: footageOf(cenas),
   };
 }

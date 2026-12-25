@@ -225,6 +225,7 @@ export function mixarAudio(folder, projetoNome, videoNome, ffmpeg, ffprobe, requ
   if (context.refusal) return refuse(context.refusal.reason, { message: context.refusal.message });
   const { music, refusal: missing } = requestedMusic({ ...context, videoDir: dir }, request);
   if (missing) return refuse(missing.reason, missing);
+  if (music && kit?.musica?.politica === 'sem-musica') return refuse('music-not-allowed');
   const sounds = soundsOfVideo(dir);
   if (sounds.problemas.length > 0) return refuse('invalid-sons', { problemas: sounds.problemas });
 

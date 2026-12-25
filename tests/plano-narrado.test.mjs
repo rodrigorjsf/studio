@@ -100,6 +100,8 @@ test('a shot over eight seconds is refused, unless it says what changes in it or
   assert.match(refused[0], NOTHING_NEW);
   assert.deepEqual(longShotsOf(fixture, (cena) => { cena.mudanca = 'a linha desenha o caminho da lava aos 4 s'; }), []);
   assert.deepEqual(longShotsOf(fixture, (cena) => { cena.ativo = 'ativos/mar.mp4'; }), []);
+  const filmed = longShotsOf(fixture, (cena, index) => { if (index === 0) Object.assign(cena, { midia: 'video', registro: 'ilustracao' }); });
+  assert.deepEqual(filmed.map((problem) => problem.split(':')[0]), ['cena 2', 'cena 3', 'cena 4', 'cena 5']);
   assert.equal(checked(fixture, (plano) => { plano.cenas[0].mudanca = 3; }).problemas.plano[0], 'cena 1: mudanca must say what changes on screen during the shot');
 });
 
@@ -165,6 +167,31 @@ test('the size of an AI image is one the Plano may ask for, and only an ia shot 
   assert.deepEqual(out.problemas.plano, [
     'cena 1: tamanho is the size of an AI image: only an ia shot has it',
     'cena 5: tamanho must be one of: 1K, 2K (1K when left out)',
+  ]);
+});
+
+test('the Plano counts the shots that ask for real footage, of the event and as an illustration', () => {
+  const fixture = planejando();
+  const out = checked(fixture, (plano) => {
+    Object.assign(plano.cenas[0], { midia: 'video', registro: 'acontecimento', pagina: 'https://commons.wikimedia.org/wiki/File:Vesuvius_1944.webm', gravadoEm: 'março de 1944' });
+    Object.assign(plano.cenas[1], { midia: 'video', registro: 'ilustracao' });
+    Object.assign(plano.cenas[2], { midia: 'imagem' });
+  });
+  assert.deepEqual(out.problemas.plano, []);
+  assert.deepEqual(out.filmagens, { acontecimento: 1, ilustracao: 1 });
+});
+
+test('a shot that asks for a clip says whether it is the event or an illustration, and only an archive shot asks for one', () => {
+  const fixture = planejando();
+  const out = checked(fixture, (plano) => {
+    plano.cenas[0].midia = 'video';
+    plano.cenas[4].midia = 'video';
+    plano.cenas[5].registro = 'ilustracao';
+  });
+  assert.deepEqual(out.problemas.plano, [
+    'cena 1: a video shot needs its registro: acontecimento (footage of the event the words tell) or ilustracao (footage of the same kind of thing)',
+    'cena 5: midia is about archive footage: only an arquivo shot has it',
+    'cena 6: registro is about a clip: only a shot with midia video has it',
   ]);
 });
 

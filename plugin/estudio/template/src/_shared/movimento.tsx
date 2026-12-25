@@ -420,7 +420,7 @@ const LABEL_TYPE_PER_SECOND = 24;
 
 // In a vertical frame the apps draw their own buttons over the top 13%: the label sits under them,
 // and its line is drawn at the Kit's body size, since a phone shows the frame small.
-const LABEL_TOP_SHARE = {horizontal: 0.08, vertical: 0.15};
+export const LABEL_TOP_SHARE = {horizontal: 0.08, vertical: 0.15};
 const LABEL_LINE_SIZE = 32;
 
 // A documentary label over a photo: a place and a date, in the top left corner, clear of the

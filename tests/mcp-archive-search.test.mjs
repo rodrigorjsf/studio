@@ -172,7 +172,7 @@ for (const [label, agy, reason] of [
 test('the persona file names every input the run gives it, so the rules and the inputs never drift apart', async () => {
   const { answer } = await startSearch(standInAgy({ signedIn: false }));
   const inputs = JSON.parse(fs.readFileSync(path.join(answer.folder, 'inputs.json'), 'utf8'));
-  const names = [...Object.keys(inputs), ...Object.keys(inputs.shots[0]), ...Object.keys(inputs.catalogo), ...Object.keys(inputs.catalogo.fontes[0])];
+  const names = [...Object.keys(inputs), ...inputs.shots.flatMap((shot) => Object.keys(shot)), ...Object.keys(inputs.catalogo), ...Object.keys(inputs.catalogo.fontes[0])];
 
   const persona = personaText();
 
@@ -243,7 +243,7 @@ test('a range agy failed on is started again with afterAgyFailed, which skips a 
   assert.equal(again.instrumento, 'claude');
   assert.equal(again.reason, 'agy-failed');
   assert.match(again.mensagemParaEla, /gasta a sua janela de uso do Claude/);
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(again.folder, 'inputs.json'), 'utf8')).shots.map(({ ordem, ...shot }) => shot), SHOTS);
+  assert.deepEqual(withoutOrder(JSON.parse(fs.readFileSync(path.join(again.folder, 'inputs.json'), 'utf8')).shots), SHOTS);
   assert.equal(agy.tasks().length, 1);
 });
 
@@ -370,6 +370,8 @@ const INVALID_STARTS = [
   ['a shot with no narration words', { shots: [{ ...SHOTS[0], narracao: '' }, SHOTS[1]] }],
   ['a shot with a source the catalogue does not know', { shots: [{ ...SHOTS[0], fonte: 'google-images' }, SHOTS[1]] }],
   ['a shot that is neither a photo nor a clip', { shots: [{ ...SHOTS[0], midia: 'audio' }, SHOTS[1]] }],
+  ['a clip that does not say whether it is the event or an illustration', { shots: [SHOTS[0], { ...SHOTS[1], registro: undefined }] }],
+  ['a clip whose page is not a web address', { shots: [SHOTS[0], { ...SHOTS[1], pagina: 'File:Ash.webm' }] }],
   ['no Kit rules', { kit: '' }],
   ['no Dossiê de fontes', { dossie: undefined }],
   ['an afterAgyFailed that is not a reason a poll gives', { afterAgyFailed: 'bored' }],
@@ -399,13 +401,25 @@ test('poll refuses a request with no run id', async () => {
   assert.equal(result.structuredContent.reason, 'invalid');
 });
 
-test('each shot of the inputs carries its sources in the order to search them: its own, its first category, then the rest of the catalogue', async () => {
+test('a shot that asks for a clip carries the page the research found, and both carry what the Plano says they show', async () => {
+  const shots = [{ ...SHOTS[0], visual: 'gravura do Vesúvio em 1822' }, { ...SHOTS[1], registro: 'acontecimento', pagina: 'https://commons.wikimedia.org/wiki/File:Ash.webm' }];
+  const { answer } = await startSearch(standInAgy({ signedIn: false }), { shots });
+  const inputs = JSON.parse(fs.readFileSync(path.join(answer.folder, 'inputs.json'), 'utf8'));
+
+  assert.deepEqual(withoutOrder(inputs.shots), shots);
+});
+
+test('each shot of the inputs carries its sources in the order to search them: its own, its first category, then the rest of the catalogue; a clip, only the sources of footage', async () => {
   const shots = [SHOTS[0], { ...SHOTS[1], fonte: 'nasa' }];
   const { answer } = await startSearch(standInAgy({ signedIn: false }), { shots });
   const inputs = JSON.parse(fs.readFileSync(path.join(answer.folder, 'inputs.json'), 'utf8'));
 
   assert.deepEqual(inputs.shots.map(({ ordem }) => ordem), [
     ['wikimedia-commons', 'smithsonian', 'the-met', 'internet-archive', 'pexels', 'pixabay', 'nasa', 'esa-eso', 'natural-earth'],
+    ['nasa', 'wikimedia-commons', 'pexels', 'pixabay', 'internet-archive'],
+  ]);
+  assert.deepEqual(inputs.shots.map(({ ordemDaFotografia }) => ordemDaFotografia), [
+    undefined,
     ['nasa', 'esa-eso', 'wikimedia-commons', 'pexels', 'pixabay', 'internet-archive', 'smithsonian', 'the-met', 'natural-earth'],
   ]);
 });
