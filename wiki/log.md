@@ -802,4 +802,4 @@ Updated entities/studio-personas.md, concepts/plugin-architecture.md and overvie
 
 ## [2026-12-25] update | a shot of a Narrado Vídeo is changed during the build with no second approval of the Plano (plugin 0.9.3): the edicao skill sent four such changes to a Gate that `aprovar-plano` refuses once the build starts
 
-Updated concepts/plugin-architecture.md and overview.md; evidence: plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/skills/plano/SKILL.md, plugin/estudio/skills/estudio/references/autonomia.md, plugin/estudio/agents/motion-designer.md, tests/plano-na-montagem.test.mjs, docs/adr/0014-archive-search-runs-on-agy-without-a-time-limit.md.
+Updated concepts/plugin-architecture.md, entities/studio-personas.md and overview.md; evidence: plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/skills/plano/SKILL.md, plugin/estudio/skills/estudio/references/autonomia.md, plugin/estudio/agents/motion-designer.md, plugin/estudio/scripts/lib/lista-de-arquivo.mjs, tests/plano-na-montagem.test.mjs, tests/receber-lista.test.mjs, docs/adr/0014-archive-search-runs-on-agy-without-a-time-limit.md.

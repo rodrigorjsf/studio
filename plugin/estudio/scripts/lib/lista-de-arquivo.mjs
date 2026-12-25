@@ -82,7 +82,8 @@ function receiveNothing(entry, shot, textos) {
   }
   if (shot?.tipo === 'cartao' && shot.texto === texto) return { shot, cartao: null };
   if (shot?.tipo !== 'arquivo') return { refusal: notArquivoShot(cena, shot) };
-  return { shot: { ...shot, tipo: 'cartao', texto }, cartao: { cena, texto, motivo: entry.motivo ?? null } };
+  const { ativo, ...withoutFile } = shot;
+  return { shot: { ...withoutFile, tipo: 'cartao', texto }, cartao: { cena, texto, motivo: entry.motivo ?? null } };
 }
 
 function receiveAll(entries, {

@@ -48,4 +48,4 @@ A topic outside the channel's niche (`nicho` `fora`) is hers too, but it has a r
 
 ## Showing what you decided
 
-When her review opens, put **Decisões que tomei** above the stills: each entry of `aprovacoesAutomaticas` in `estado` with its `decisao`, in order, one line each. An entry with a `pontoEmAberto` (the script's or a Short's, when the Crítico de roteiro yielded) says on its line what that Crítico still found, word for word. Her notes on any of them reopen only that decision: redo the work from that stop, keeping the rest.
+When her review opens, put **Decisões que tomei** above the stills: each entry of `aprovacoesAutomaticas` in `estado` with its `decisao`, in order, one line each. An entry with a `pontoEmAberto` (the script's or a Short's, when the Crítico de roteiro yielded) says on its line what that Crítico still found, word for word. Her notes on any of them reopen only that decision: redo the work from that stop, keeping the rest. A shot of the Plano of a Narrado Vídeo is changed as "A change to the Plano during the build" of the [edicao skill](../../edicao/SKILL.md) says, never by approving the Plano again.
