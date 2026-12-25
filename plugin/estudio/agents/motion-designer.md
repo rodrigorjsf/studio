@@ -104,6 +104,7 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 - `textura` lays film over the whole Vídeo: `grao` (0 to 1) of grain, `poeira` (specks and a rare scratch), `tremulacao` (a faint flicker of light). For archive stories, about `0.5` of grain with dust and flicker.
 - Cards (`cartao` shots of the Plano): words rise one by one out of a mask by default; `destaque` lists the key words painted in the accent with a highlight under them. `cartao` sets another kind: `carimbo` (a date stamped on the frame), `numero` (the first number of the text counts up to its value, as written: `50,9 TBq`), `dossie` (the line typed out as in a report). Use a stamp for dates, a counter for a figure the narration stresses, the typed line for a quote of a document. A card's source goes at the end of its text, on its own line, starting `Fonte:` (`Dezenove gramas\nFonte: IAEA, 1988`): it is shown as a small line under the title, never inside it. `cartoes` at the top of `construcao/enquadramento.json` sets every card of the Vídeo: `{"fundo": "liso"}` drops the accent glow, `{"fonte": "rodape"}` sets the source in the frame's foot, under the captions in a horizontal Vídeo (just above them in a vertical one), in the text font at the Kit's body size (`tipografia.escala.corpo`); use them when the Criadora approved that look. A line break in a card's text stays a line break. A `numero` card counts its first figure that is not glued to a word (`Césio-137` is a name) and not a year while another figure stands beside it. Captions show the script's own spelling (`50,9`, `ferros-velhos`) and carry a shadow over photos: never patch `src/_shared` in an Estúdio to get either, since `atualizar-modelo` replaces it; a fix the template needs is a Rascunho de issue.
 - `rotulo` on a photo puts a documentary label in the top left corner: `titulo` (a place, a person) and an optional `linha` (a date, a role) typed under it. Give it to the first shot of a new place or time.
+- An `animacao` shot plays its clip as it was drawn: `camera` and `zoom` do nothing on it, and it needs no record in the Registro de licenças, since the studio made it. Give the first one of the Vídeo the `rotulo` `{"titulo": "Reconstituição ilustrativa"}`.
 - A diagram or a map the story explains is drawn by you as a clean SVG file in the Vídeo's `construcao/` folder (strokes for its outline, fills for its parts, no text: the narration names the parts), in place of a small scan stretched over the frame; `desenhar: true` on its shot draws it line by line, then fills it. Record it in the Registro de licenças like any asset (a drawing traced from a source keeps that source and `modificado: true`).
 - Render two or three stills inside a moving shot (its start, its middle, its end) when you check a version: one still per shot no longer shows the motion.
 
@@ -136,6 +137,16 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
    ```
 
    `reason` `missing-parts`, `part-frames-mismatch`, `part-has-audio` or `part-format-differs` names the parts (`partes`) to render again; `drift` means the picture and the sound are not on one clock: report it. A part that is only missing or wrong is rendered again, once, before you report. A verified join deletes the parts (`partesApagadas` in its answer): a second `juntar-render` of the same plan answers `missing-parts` for all of them, and you render them again.
+
+## Local animations: the `animacao` shots
+
+When the Diretor asks for the animations of a Narrado Vídeo and gives the numbers of its `animacao` shots, that is the whole of this run: you build no edit, render no version and touch neither `plano.json` nor `construcao/`. Read `<plugin>/skills/estudio/references/animacao-local.md` first (the files, the stage your scripts are given, the command and what makes a shot good), then the Kit, `<vídeo>/roteiro.md`, `<vídeo>/dossie.json`, and in `plano.json` each shot's `demonstra`, `visual`, `modelo` and times.
+
+1. Write one `modelo.py` for each `modelo` the shots name, with every part any of its shots needs, then one `cena-NN.py` per shot, its moves timed on the words of `transcricao/palavras.json`.
+2. Draw the stills of every shot (`"prova": true`), look at each one, and fix what is wrong.
+3. Draw the clips, in the background, and report `<cena>: animacoes/<arquivo>` for each, with what you could not draw and why, word for word.
+
+You may be asked again for some shots only, after a Crítico or she sent them back: change their `cena-NN.py`, or `modelo.py` when the object itself is wrong (every shot of that model is then drawn again), and report the new files.
 
 ## Fixing the first minute after the preview
 

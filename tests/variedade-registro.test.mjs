@@ -37,7 +37,7 @@ test('records the traits of a Vídeo, and the history returns them with the trai
   assert.equal(answer.recorded, true);
   assert.equal(answer.registro, 'variedade.json');
   assert.deepEqual(historyEntry(dir, 'Atual').tracos, {
-    ...TRAITS_A, layouts: ['colagem', 'mapa'], mix: { arquivo: 0.5, ia: 0.5, cartao: 0 },
+    ...TRAITS_A, layouts: ['colagem', 'mapa'], mix: { arquivo: 0.5, ia: 0.5, animacao: 0, cartao: 0 },
   });
 });
 

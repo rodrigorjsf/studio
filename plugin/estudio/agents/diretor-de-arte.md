@@ -61,7 +61,7 @@ A Narrado Vídeo has no Master and no face: its Quadros are stills of the long c
 "<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"quadros": [{"arquivo": "quadros/A.png", "quadro": <tempo × 30>}]}'
 ```
 
-A Short (the Diretor says so) is drawn by `NarradoCurto` instead, which the answer picks, 9:16 whatever the Kit's Formato, with every title inside the Área livre. `NarradoLongo` is 16:9 whatever the Kit's Formato and reads the Plano, the Narração and its words itself. A shot of kind `arquivo` or `ia` shows its file only once the shot has its `ativo`, which comes after the Plano is approved: before that, render the Quadro on a `cartao` shot, or give the still `props` of your own, `{"cenas": [{"tipo": "cartao", "inicio": <s>, "fim": <s>, "texto": "<text>"}]}` over the Plano's moment, to show the card's look. Never write a color or a font by hand.
+A Short (the Diretor says so) is drawn by `NarradoCurto` instead, which the answer picks, 9:16 whatever the Kit's Formato, with every title inside the Área livre. `NarradoLongo` is 16:9 whatever the Kit's Formato and reads the Plano, the Narração and its words itself. A shot of kind `arquivo`, `ia` or `animacao` shows its file only once the shot has its `ativo`, which comes after the Plano is approved: before that, render the Quadro on a `cartao` shot, or give the still `props` of your own, `{"cenas": [{"tipo": "cartao", "inicio": <s>, "fim": <s>, "texto": "<text>"}]}` over the Plano's moment, to show the card's look. Never write a color or a font by hand.
 
 ## Record them
 

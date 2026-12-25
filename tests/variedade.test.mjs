@@ -55,7 +55,7 @@ test('names every trait when all of them repeat', () => {
     { traco: 'formulaDoTitulo', valor: 'A TRAGÉDIA DE <LUGAR>: <consequência>', em: ['Primeiro'] },
     { traco: 'layouts', valor: 'mapa', em: ['Primeiro'] },
     { traco: 'layouts', valor: 'documento', em: ['Primeiro'] },
-    { traco: 'mix', valor: { arquivo: 0.5, ia: 0.4, cartao: 0.1 }, em: ['Primeiro'] },
+    { traco: 'mix', valor: { arquivo: 0.5, ia: 0.4, animacao: 0, cartao: 0.1 }, em: ['Primeiro'] },
   ]);
 });
 
@@ -137,7 +137,7 @@ test('a mix of images within a tenth of each kind repeats, and one further away 
     { mix: { arquivo: 6, ia: 3, cartao: 1 } },
   );
   const answer = check(dir, 'Atual', { etapa: 'plano' });
-  assert.deepEqual(answer.repetido, [{ traco: 'mix', valor: { arquivo: 0.6, ia: 0.3, cartao: 0.1 }, em: ['Primeiro'] }]);
+  assert.deepEqual(answer.repetido, [{ traco: 'mix', valor: { arquivo: 0.6, ia: 0.3, animacao: 0, cartao: 0.1 }, em: ['Primeiro'] }]);
 });
 
 test('a trait the new Vídeo does not know yet is named, and never compared', () => {

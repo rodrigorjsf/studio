@@ -98,15 +98,15 @@ test('archive comes first: an archive shot names its source, an AI shot says why
     'cena 2: arquivo needs the busca it was found with',
     'cena 5: ia needs semRegistro: why no archive record shows this scene, since archive comes first',
     'cena 7: cartao needs its texto',
-    'cena 8: tipo "camera" is not a shot of a Narrado Vídeo (arquivo, ia, cartao)',
+    'cena 8: tipo "camera" is not a shot of a Narrado Vídeo (arquivo, ia, animacao, cartao)',
     'cena 9: ativo must be a file path inside the Vídeo folder',
   ]);
 });
 
-test('the Plano reports how its shots divide between archive, AI and cards', () => {
+test('the Plano reports how its shots divide between archive, AI, animations and cards', () => {
   const fixture = planejando();
   const out = checked(fixture);
-  assert.deepEqual(out.mix, { arquivo: 0.78, ia: 0.11, cartao: 0.11 });
+  assert.deepEqual(out.mix, { arquivo: 0.78, ia: 0.11, animacao: 0, cartao: 0.11 });
 });
 
 test('the Plano prices its AI images: 1K each, 2K only for the shot that asks for it', () => {
