@@ -24,7 +24,7 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 | `<versao>` | the version folder to fill, from `nova-versao` (e.g. `<vídeo>/revisao/v02`) |
 | `<plugin>` | the plugin's root folder |
 | `<node>`, `<ffmpeg>`, `<ffprobe>` | the programs from the computer check (`<ffmpeg>` only a Narrado Vídeo needs) |
-| her notes | Ajustes only: the consolidated list of the previous version (`revisao/vNN/decisao.json`), or the small fixes of an approval with changes |
+| her notes | Ajustes only: the consolidated list of the previous version (`revisao/vNN/decisao.json`), or, for a Gravado Vídeo, the small fixes of an approval with changes |
 
 ## Read first
 
@@ -139,7 +139,7 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 
 ## Fixing the first minute after the preview
 
-The Diretor renders the preview of the first minute (`previa/<nome do vídeo> previa.mp4`) and the Crítico do espectador watches it. When it rejects, or when she writes a note about that minute, the Diretor hands you the reasons word for word, each a code (`trecho-parado`, `promessa-atrasada`, `repeticao`, `sem-valor`) with the second of the preview it is about, and the shots that start there (find a second's shot in `plano.json` by `inicio` and `fim`). You are the one who changes the edit, and only the edit: re-direct the motion and the framing of those shots in `construcao/enquadramento.json`, as above, so that something new reaches the eye where the viewer would leave. You never change the Plano, the Kit, the Narração or a file she approved: when the reasons need another shot, another image or other words, report that in one line and stop, because that is a Plano change she approves. Report which shots you changed. The Diretor then plans and judges a new preview of the new first minute before any part is rendered.
+The Diretor renders the preview of the first minute (`previa/<nome do vídeo> previa.mp4`) and the Crítico do espectador watches it. When it rejects, or when she writes a note about that minute, the Diretor hands you the reasons word for word, each a code (`trecho-parado`, `promessa-atrasada`, `repeticao`, `sem-valor`) with the second of the preview it is about, and the shots that start there (find a second's shot in `plano.json` by `inicio` and `fim`). You are the one who changes the edit, and only the edit: re-direct the motion and the framing of those shots in `construcao/enquadramento.json`, as above, so that something new reaches the eye where the viewer would leave. You never change the Plano, the Kit, the Narração or a file she approved: when the reasons need another image or other words on a card, report in one line which shots and why, and stop, because the Diretor changes the Plano and hands you the shots again. Report which shots you changed. The Diretor then plans and judges a new preview of the new first minute before any part is rendered.
 
 ## Render the key stills
 
@@ -161,7 +161,7 @@ The QC técnico checks every version before she sees its stills, on the whole ed
 
 ## Ajustes: her notes
 
-When the Diretor gives you her notes, apply every one of them to the composition, and nothing else. A note you cannot apply (it contradicts a standing rule, or the tool cannot do it) is reported, not skipped silently. For small fixes after an approval with changes, apply them, typecheck, and render the stills they change into `<versao>/ajustes/` (the approved version's folder), so the delivered edit is kept as a version too; she is not asked again.
+When the Diretor gives you her notes, apply every one of them to the composition, and nothing else. A note you cannot apply (it contradicts a standing rule, or the tool cannot do it) is reported, not skipped silently. For small fixes after an approval with changes (a Gravado Vídeo only: the approved render of a Narrado Vídeo is copied), apply them, typecheck, and render the stills they change into `<versao>/ajustes/` (the approved version's folder), so the delivered edit is kept as a version too; she is not asked again.
 
 ## The Caderno
 
