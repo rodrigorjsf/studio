@@ -3,11 +3,12 @@ import path from 'node:path';
 import { curtoJudgement, shortReferenceOf } from '../scripts/lib/espectador.mjs';
 import { RETIRED_SPEECH_PROVIDERS } from '../scripts/lib/kit.mjs';
 import {
-  GANCHO_AUDIO, NARRACAO, NARRACAO_PENDENTES, NARRACAO_REABERTURA, NARRACAO_REGISTRO, ROTEIRO_CURTO_AUDIO,
+  GANCHO_AUDIO, NARRACAO, NARRACAO_PENDENTES, NARRACAO_PRONUNCIA, NARRACAO_REABERTURA, NARRACAO_REGISTRO, ROTEIRO_CURTO_AUDIO, VIDEO_DOC,
 } from '../scripts/lib/layout.mjs';
 import {
   WAV_FILE_NAME, fileNameOf, pendingPlanText, plannedStretchesOf,
 } from '../scripts/lib/narracao-pendentes.mjs';
+import { NO_NAMES, checkPronunciation, voicedText } from '../scripts/lib/pronuncia.mjs';
 import { readJson } from '../scripts/lib/valores.mjs';
 import { scriptJudgement } from '../scripts/lib/veredito.mjs';
 import { readVideoRecord } from '../scripts/lib/video.mjs';
@@ -63,6 +64,22 @@ function unjudgedShort(folder, fileName) {
   return new Refusal(reason, SHORT_HOLDS[reason](details), details);
 }
 
+const videoOf = (folder) => [folder, path.dirname(folder)].find((candidate) => fs.existsSync(path.join(candidate, VIDEO_DOC)));
+
+const listedNames = (names) => names.map(({ nome }) => nome).join(', ');
+
+// The names of what is about to be narrated, as the Vídeo's list says they sound. A text outside a
+// Vídeo (a voice audition) has no list.
+function namesOf(folder, stretches) {
+  const video = videoOf(folder);
+  if (!video) return NO_NAMES;
+  const { list, pronta, problemas, faltam } = checkPronunciation(video, stretches);
+  if (pronta) return list;
+  const arquivo = path.join(video, ...NARRACAO_PRONUNCIA.split('/'));
+  if (problemas.length > 0) throw new Refusal('names-invalid', `The list of names in ${NARRACAO_PRONUNCIA} is not valid: ${problemas.join('; ')}. Fix it, then narrate.`, { arquivo, problemas });
+  throw new Refusal('names-missing', `Nothing was narrated: ${NARRACAO_PRONUNCIA} does not say how these names sound: ${listedNames(faltam)}. Add each one to the list, then narrate.`, { arquivo, faltam });
+}
+
 const retiredProviderRefusal = (provider) => new Refusal('retired', `The provider ${provider} was retired. The free voice is now kokoro, with the voice pm_alex: go through the voice step of the Grilling (/estudio:editar-projeto repeats it) to hear pm_alex and choose it, then narrate again.`);
 
 function speechRequestOf(args) {
@@ -84,7 +101,9 @@ function requestOf(args) {
   if (typeof fileName !== 'string' || !WAV_FILE_NAME.test(fileName)) throw refuseInput('The file name must be a plain name ending in .wav, without folders.');
   const unjudged = unjudgedShort(folder, fileName);
   if (unjudged) throw unjudged;
-  return { ...request, text, folder, fileName };
+  return {
+    ...request, text, folder, fileName, names: namesOf(folder, [{ id: fileName, texto: text }]),
+  };
 }
 
 function pendingPlanOf(folder) {
@@ -105,7 +124,9 @@ function batchRequestOf(args) {
   if (locked && !reopeningOf(folder)) throw lockedRefusal();
   const plan = pendingPlanOf(folder);
   if (locked && plan.stretches.some((stretch) => !reopenedFor(folder, fileNameOf(stretch)))) throw staleListRefusal();
-  return { ...request, folder, plan };
+  return {
+    ...request, folder, plan, names: namesOf(folder, plan.stretches),
+  };
 }
 
 function accessOf(provider, environment, timeoutMs) {
@@ -138,18 +159,18 @@ function speakerOf(request, access) {
   const voice = VOICES[request.provider];
   if (voice.open) return voice.open({ ...access, voice: request.voice });
   return {
-    synthesize: ({ text }) => voice.synthesize({
-      serviceId: request.provider, ...access, text, voice: request.voice, style: request.style,
+    synthesize: ({ text, style }) => voice.synthesize({
+      serviceId: request.provider, ...access, text, voice: request.voice, style,
     }),
     close: async () => {},
   };
 }
 
-async function synthesizeChunks(chunks, request, speaker, today) {
+async function synthesizeChunks(chunks, styleOf, request, speaker, today) {
   const spoken = { clips: [], completed: 0, sampleRate: null, frames: 0, characters: 0 };
   for (const chunk of chunks) {
     try {
-      const part = await speaker.synthesize({ text: chunk });
+      const part = await speaker.synthesize({ text: chunk, style: styleOf(chunk) });
       if (spoken.sampleRate !== null && part.sampleRate !== spoken.sampleRate) {
         throw new Refusal('unexpected', `${labelOf(request.provider)} changed the sample rate between parts of the narration.`);
       }
@@ -172,9 +193,11 @@ function writeNarration({ folder, fileName }, spoken) {
 }
 
 async function narrateText(request, speaker, { text, folder, fileName }, today) {
-  const prepared = VOICES[request.provider].prepareText?.(text);
-  const chunks = chunkText(prepared?.text ?? text, VOICES[request.provider].limit);
-  const spoken = await synthesizeChunks(chunks, request, speaker, today);
+  const { prepareText, limit, takesStyle = false } = VOICES[request.provider];
+  const voiced = voicedText(text, request.names, { style: request.style, takesStyle });
+  const prepared = prepareText?.(voiced.text);
+  const chunks = chunkText(prepared?.text ?? voiced.text, limit);
+  const spoken = await synthesizeChunks(chunks, voiced.styleOf, request, speaker, today);
   const audioFile = writeNarration({ folder, fileName }, spoken);
   return {
     path: audioFile,
@@ -184,6 +207,7 @@ async function narrateText(request, speaker, { text, folder, fileName }, today) 
     characters: spoken.characters,
     cost: costOf(request, spoken, today),
     ...(prepared ? { numbersLeftAsDigits: prepared.numbersLeftAsDigits } : {}),
+    ...(voiced.nomes.length > 0 ? { nomes: voiced.nomes } : {}),
   };
 }
 
