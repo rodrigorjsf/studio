@@ -56,7 +56,7 @@ Take the nationality from the Dossiê's sources. If they do not say it, look it 
 | `nacionalidade` | Only a person, and required: it decides the reading. A person takes no `leitura`. |
 | `leitura` | Only `outro`: `brasileira` or `original`. |
 | `idioma` | Required when the name is read in its own language: that language. |
-| `som` | Required when it is read the Brazilian way: what is heard, spelled as a Brazilian would write it, in lower case, with an accent on the stressed vowel and **one word for each word of the name**, so a part said alone finds its sound. Optional for a name read in its own language, as an approximation. |
+| `som` | Required when it is read the Brazilian way: what is heard, spelled as a Brazilian would write it, in lower case, with an accent on the stressed vowel and **one word for each word of the name**, so a part said alone finds its sound. For a name read in its own language it is an approximation, and the file does not require it: give it whenever the language is not one the voice hears every day in Brazil. In a blind test a Dutch name (Jacob van Zanten) came out almost right with the language alone and right with its sound ("iácob fan zânten"); an English and an Italian name were right without it. |
 | `trocarNoTexto` | `true` writes `som` in place of the name in what the voice receives. Use it when you narrated the name with the instruction and it still came out wrong. |
 | `fonte` | Where the reading comes from: a URL, a Dossiê claim, or the rule below you applied. |
 
@@ -85,7 +85,7 @@ For a foreigner the same letters follow the person's language, which is why `idi
 
 ## What the voice receives
 
-- **Gemini** takes an instruction with each stretch, naming only the names that stretch says. The text it reads is the script, word for word.
+- **Gemini** takes an instruction with each stretch, naming only the names that stretch says. The text it reads is the script, word for word. It says most names right by itself, so the instruction is a guard for the rare ones, and a take can still miss: the names to hear are for that.
 - **The other voices take no instruction.** They receive a name that has a `som` already written by its sound, and a foreign name with no `som` as it is spelled.
 - `narrate` answers `nomes` for each stretch: `como` is `instrucao`, `texto` (written by its sound) or `sem-indicacao` (the voice got nothing, so listen to it first).
 

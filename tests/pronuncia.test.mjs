@@ -122,6 +122,12 @@ test('with a voice that takes an instruction, each stretch asks only for the nam
   ]);
 });
 
+test('a foreign name with a sound is asked for in its language and by its sound, in the words the listening test approved', async () => {
+  const dir = narrando(GEMINI, { lista: { nomes: [WESLEY, { ...SCHETTINO, som: 'frantchésco squetíno' }], comuns: COMUNS } });
+  const { provider } = await narrate(dir, GEMINI);
+  assert.equal(provider.heardRequests[2].style, 'Pronúncia dos nomes neste trecho: "Francesco Schettino" é dito na pronúncia original em italiano, sem aportuguesar; soa aproximadamente "frantchésco squetíno".');
+});
+
 test('a name marked trocarNoTexto is written by its sound only in what the voice hears, and the narration still matches the script', async () => {
   const dir = narrando(GEMINI, { lista: { nomes: [{ ...WESLEY, trocarNoTexto: true }, SCHETTINO], comuns: COMUNS } });
 

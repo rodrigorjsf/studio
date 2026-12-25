@@ -807,3 +807,7 @@ Updated concepts/plugin-architecture.md, entities/studio-personas.md and overvie
 ## [2026-12-25] update | every name of a Narração is listed with its reading before it is paid (plugin 0.9.4): a foreigner keeps the original pronunciation, a Brazilian with an English-origin name is read the Brazilian way; `narrate` refuses a stretch with an unlisted name, tells the voice only the names of each chunk, and the alignment answers which names to hear and when
 
 Updated concepts/narration-tts.md, concepts/plugin-architecture.md, index.md and overview.md; evidence: plugin/estudio/scripts/lib/pronuncia.mjs, plugin/estudio/mcp/narration.mjs, plugin/estudio/skills/estudio/references/pronuncia.md, plugin/estudio/skills/novo-video/SKILL.md, tests/pronuncia.test.mjs, docs/adr/0025-a-name-is-read-by-who-the-person-is-before-it-is-paid.md, docs/developer-guide.md.
+
+## [2026-12-25] ingest | Blind test: how a name is asked for (28 clips of the Gemini voice)
+
+Added raw/research/pronuncia-de-nomes/ and sources/pronuncia-de-nomes.md; updated concepts/narration-tts.md and index.md. The verdict keeps the instruction of plugin 0.9.4 and its guide now asks for the sound of a foreign name in a language Brazil does not hear every day.

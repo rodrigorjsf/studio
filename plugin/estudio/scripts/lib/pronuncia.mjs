@@ -290,7 +290,7 @@ const namesSaidIn = (text, list) => mentionsIn(text, list).mentions.filter(isLis
 // approximate sound only as help.
 function requestedSound({ entry, nome, som }) {
   if (readsBrazilian(entry)) return `"${nome}" soa "${som}"`;
-  return `"${nome}" é dito na pronúncia original em ${entry.idioma}, sem aportuguesar${som ? `, e soa aproximadamente "${som}"` : ''}`;
+  return `"${nome}" é dito na pronúncia original em ${entry.idioma}, sem aportuguesar${som ? `; soa aproximadamente "${som}"` : ''}`;
 }
 
 const isWhole = ({ entry, nome }) => wordsOf(nome).length === entry.words.length;
