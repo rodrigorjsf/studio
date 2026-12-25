@@ -1,7 +1,7 @@
 ---
 title: Narration TTS
 type: concept
-updated: 2026-12-05
+updated: 2026-12-25
 sources: [../sources/canal-dark-research.md, ../sources/tts-local-pt-br-survey.md, ../sources/tts-local-pt-br-bakeoff.md, ../sources/concat-research.md, ../../raw/research/canal-dark/notes/tts-providers-pt-br.md, ../../raw/research/canal-dark/notes/google-ai-pro-plan.md]
 ---
 
@@ -23,4 +23,5 @@ AI text-to-speech narration in Brazilian Portuguese for [canal dark](canal-dark-
 - Excluded: non-commercial free tiers (ElevenLabs Free, Fish, Hume), XTTS-v2 and F5 pt-BR licences, unofficial edge-tts, and OpenAI TTS (shutdown January 2027) [verified].
 - ElevenLabs' local MCP server was archived on 2026-08-20; a hosted OAuth MCP replaces it, untested for this use [sourced].
 - The local faster-whisper aligner ([plugin architecture](plugin-architecture.md), ADR 0006) transcribes rather than force-aligns, and matched to the approved script it is the single timing source for every voice: median start error 25–34 ms, p90 under 0.1 s on three Microsoft voices; its wrong words are names and numbers, whose timing stays right ([alignment spike](../sources/whisper-alignment-spike.md), ADR 0012) [verified]. Chirp 3 HD and ElevenLabs are unmeasured.
+- **Names (maintainer's rule, 2026-12-25; plugin 0.9.4, [ADR 0025](../../docs/adr/0025-a-name-is-read-by-who-the-person-is-before-it-is-paid.md)):** a foreigner's name keeps its original pronunciation, and a Brazilian's name is read the Brazilian way even when it came from English. W is a V in names of German origin or long adapted (Wagner, Waldir, Volkswagen) and a U in names of English origin (Wellington, Washington, Wi-Fi), and how the person says the name wins over both; the table of the letters is `plugin/estudio/skills/estudio/references/pronuncia.md`. The Gemini speech API has no phoneme field and its guide advises against names in the style, so the effect of a pronunciation instruction is judged by ear. A transcription cannot judge it: the speech model writes a known name right however it was said.
 - Keys reach the local server through the plugin's sensitive configuration, proven in the WSL CLI with a real Gemini key; on WSL they sit in plain `.credentials.json` ([key path spike](../sources/key-path-spike-wsl.md), ADR 0009 accepted) [verified].
