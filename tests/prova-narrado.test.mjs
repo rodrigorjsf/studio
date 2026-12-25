@@ -340,7 +340,8 @@ test('a shot the framing file shows whole on a dark Kit background is held again
     cenas: names.map((name, index) => ({ ...shotsOf()[index], visual: name, ativo: `ativos/${name}.png` })),
   }));
   fs.mkdirSync(path.join(dark.video, 'construcao'), { recursive: true });
-  fs.writeFileSync(path.join(dark.video, 'construcao', 'enquadramento.json'), JSON.stringify({ cenas: { 2: { modo: 'inteiro' }, 3: { modo: 'inteiro', escala: 0.5 } } }));
+  const frameWith = (figura) => fs.writeFileSync(path.join(dark.video, 'construcao', 'enquadramento.json'), JSON.stringify({ cenas: { 2: { modo: 'inteiro', ...figura }, 3: { modo: 'inteiro', escala: 0.5 } } }));
+  frameWith({});
   ffmpeg('-f', 'lavfi', '-i', `color=c=0x${fundo.slice(1)}:s=1280x720`, '-i', path.join(ativos, 'figura.png'), '-filter_complex', '[0:v][1:v]overlay=(W-w)/2:0', '-frames:v', '1', path.join(ativos, 'figura-no-quadro.png'));
   ffmpeg('-i', path.join(ativos, 'marte.png'), '-vf', `scale=640:360,pad=1280:720:(ow-iw)/2:(oh-ih)/2:color=0x${fundo.slice(1)}`, '-frames:v', '1', path.join(ativos, 'marte-no-quadro.png'));
   const relative = 'revisao/v01/inteira.mp4';
@@ -355,14 +356,14 @@ test('a shot the framing file shows whole on a dark Kit background is held again
   assert.ok(frames.quadros[1].brilho > 120, `the bars beside the whole picture were measured with it: ${frames.quadros[1].brilho}`);
   assert.deepEqual([brightness.status, brightness.escuras], ['failed', [1]], brightness.message);
 
-  fs.writeFileSync(path.join(dark.video, 'construcao', 'enquadramento.json'), JSON.stringify({ cenas: { 2: { modo: 'inteiro', fundo: 'desfocado' } } }));
+  frameWith({ fundo: 'desfocado' });
   const blurred = 'revisao/v01/desfocada.mp4';
   ffmpeg('-i', path.join(dark.video, relative), '-vf', "drawbox=x=0:w=460:h=ih:c=0x404040:t=fill,drawbox=x=820:w=460:h=ih:c=0x404040:t=fill", '-c:v', 'libx264', '-c:a', 'copy', path.join(dark.video, blurred));
   standIn('desfocada', { whisper: SCRIPT, vosk: shifted(SCRIPT, 0.04) });
   const beside = byCheck(prova(blurred, { folder: dark.dir })).frames.quadros[1].brilho;
   assert.ok(Math.abs(beside - frames.quadros[1].brilho) <= 3, `the blurred copy beside the whole picture was measured with it: ${beside} against ${frames.quadros[1].brilho}`);
 
-  fs.writeFileSync(path.join(dark.video, 'construcao', 'enquadramento.json'), JSON.stringify({ cenas: { 2: { modo: 'inteiro', area: 'livre' } } }));
+  frameWith({ area: 'livre' });
   const { tamanho } = readKit(dark.dir, PROJETO).legendas;
   const freeUntil = Math.round(720 * (1 - 0.22 - 0.06) - (tamanho / 1080) * 720 * 2.4);
   const freeFrom = Math.round(720 * 0.06);
