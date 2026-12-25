@@ -40,8 +40,17 @@ def build_model(request):
     say(evento='modelo', segundos=round(time.time() - started, 1))
 
 
+def keep_colours(scene):
+    """Blender's own default view greys every colour; this one shows the Kit's as they are."""
+    try:
+        scene.view_settings.view_transform = 'Khronos PBR Neutral'
+    except TypeError:
+        scene.view_settings.view_transform = 'Standard'
+
+
 def set_renderer(request, shot):
     scene = bpy.context.scene
+    keep_colours(scene)
     render = scene.render
     engines = [item.identifier for item in render.bl_rna.properties['engine'].enum_items]
     wanted = request.get('motor') or ('BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in engines else 'BLENDER_EEVEE')

@@ -221,14 +221,18 @@ class Palco:
         return made
 
     def label(self, name, text, at, size=0.6, color='texto', parent=None):
-        """A few words standing in the scene, always turned to the camera. Call it after camera()."""
+        """A few words on a plate, standing in the scene and always turned to the camera. Call it after camera()."""
         data = bpy.data.curves.new(name, 'FONT')
         data.body, data.size, data.align_x, data.align_y = text, size, 'CENTER', 'CENTER'
         made = self.link(name, data, self.material(f'texto {color}', color, rough=1, glow=1.0), parent)
         made.location = at
-        made.visible_shadow = False
         turned = made.constraints.new('COPY_ROTATION')
         turned.target = self.scene.camera
+        bpy.context.view_layer.update()
+        wide, high = made.dimensions.x + size * 0.7, size * 1.35
+        plate = self.mesh(f'{name} fundo', [(sx * wide / 2, sy * high / 2, 0) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], [(0, 1, 2, 3)], self.material('placa', 'fundo', rough=1), made)
+        plate.location.z = -size * 0.05
+        made.visible_shadow = plate.visible_shadow = False
         return made
 
     # -- light and camera ---------------------------------------------------------------------
