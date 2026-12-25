@@ -138,6 +138,13 @@ test('a shot searched again that ends with no source becomes a card without the 
   assert.equal(receber(prepared, [noSourceEntry(3)], { 3: CARD_TEXT }).out.received, true);
   const card = planoOf(prepared.video).cenas[2];
   assert.deepEqual([card.tipo, card.texto, 'ativo' in card], ['cartao', CARD_TEXT, false]);
+
+  // A card written by hand that kept the old file loses it when the same answer is received again.
+  const plano = planoOf(prepared.video);
+  plano.cenas[2].ativo = 'ativos/cena-3.jpg';
+  writePlano(prepared.video, plano);
+  assert.equal(receber(prepared, [noSourceEntry(3)], { 3: CARD_TEXT }).out.received, true);
+  assert.equal('ativo' in planoOf(prepared.video).cenas[2], false);
 });
 
 test('receiving the same Lista again changes nothing and adds no entry or placement', () => {

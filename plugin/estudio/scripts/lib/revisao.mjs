@@ -143,12 +143,15 @@ function readDecision(text) {
 export function decidirRevisao(folder, projetoNome, videoNome, decisionText) {
   const decision = readDecision(decisionText);
   if (decision.refusal) return { decided: false, ...decision.refusal };
-  const { projeto, video, dir, status, latest, pending, refusal } = locate(folder, projetoNome, videoNome);
+  const { projeto, video, tipo, dir, status, latest, pending, refusal } = locate(folder, projetoNome, videoNome);
   if (refusal) return { decided: false, ...refusal };
   if (status !== 'Revisão' || !pending) return { decided: false, reason: 'not-in-review', projeto, video, status };
 
   const rodada = versionNumber(latest);
   const { decisao, notas, mudancasDeEscopo } = decision;
+  if (decisao === 'aprovar-com-ajustes' && tipo === 'narrado') {
+    return { decided: false, reason: 'narrado-delivery-is-a-copy', projeto, video, message: 'the approved render of a Narrado Vídeo is copied, never made again: her notes take pedir-mudancas' };
+  }
   const record = { versao: latest, rodada, decisao, notas, mudancasDeEscopo, decididoEm: new Date().toISOString() };
   const { data, message } = updateVideoRecord(dir, (current) => {
     current.status = decisao === 'pedir-mudancas' ? 'Ajustes' : 'Aprovado';

@@ -203,16 +203,19 @@ test('a preview rejected for its picture goes on with another one: the shot wait
   assert.equal(planFullRender(dir).reason, 'not-building');
 });
 
-test('an AI shot that keeps the photo of its old picture is planned with it, so the skill says to take it out', needsFfmpeg, () => {
+test('an AI shot that keeps the photo of its old picture is planned with it', needsFfmpeg, () => {
   const fixture = previewMade();
   changePlano(fixture, ({ cenas }) => Object.assign(cenas[0], IA));
   assert.equal(planoCheck(fixture.dir).pronto.plano, true);
   assert.equal(planPreview(fixture.dir).planned, true);
+});
+
+test('the route takes out the file of the old picture', () => {
   assert.match(changeSection(), /Take out every field of the old picture, `ativo` above all/);
 });
 
 const PLACES = [
-  'waiting for her with no escalation', 'The Artista generativo that stops', "Gemini's limits", 'Write the card texts', 'List every card',
+  '`Construção`, `QC interno` or `Ajustes`, waiting for her', 'The Artista generativo that stops', "Gemini's limits", 'Write the card texts', 'List every card',
   'Ask the Crítico do espectador', 'Show her the preview', '**`escalar`**: the third turn in a row was rejected, so the loop stops; the Vídeo now waits', '`pedir-mudancas` → **Ajustes**',
 ];
 
@@ -242,6 +245,39 @@ test('the route names who decides, the refusals of the cost and what follows eac
   ]) {
     assert.ok(change.includes(token), `the change during the build never says ${token}`);
   }
+});
+
+test('a Vídeo waiting for her is matched before the build goes on, and each kind of question has its own test', () => {
+  const rows = edicao.split('\n').filter((line) => line.startsWith('| `Construção`'));
+  assert.equal(rows.length, 2);
+  assert.match(rows[0], /^\| `Construção`, `QC interno` or `Ajustes`, waiting for her \|/);
+  assert.match(rows[1], /not waiting for her/);
+  for (const token of ['`custoParadoEm`', '`registradoEm`', 'no `ativo`', '`creditosParadosEm`', '`higgseditParadoEm`', '`escalado` `true`', '`previa-vereditos.json`']) {
+    assert.ok(rows[0].includes(token), `the row of a Vídeo waiting for her never says ${token}`);
+  }
+});
+
+test('the new total holds everything still to be paid, the second opinion included', () => {
+  assert.match(changeSection(), /what the Vídeo already spent and all that is still to be paid: every image to be made, with room for one redo of each, the thumbnails, and in `revisao` the second opinion/);
+});
+
+test('a picture she asked for that departs from the words is made by whoever brings it, not only accepted by the Guardião', () => {
+  assert.match(changeSection(), /say it openly in the `visual`, and in the `busca` of an `arquivo`/);
+  assert.match(pluginText('agents', 'artista-generativo.md'), /A departure the `visual` states openly \([^)]*a picture she asked for\) is drawn as it says/);
+  assert.match(pluginText('agents', 'pesquisador-de-arquivo.md'), /what its `busca` says, when it states openly that the picture departs from the words/);
+  assert.match(pluginText('agents', 'guardiao-da-marca.md'), /what the Plano's `visual` states openly/);
+});
+
+test('small fixes of an approved Narrado Vídeo are refused with the review still open, and her notes go on as changes', () => {
+  const { dir, video } = videoInBuild();
+  fs.mkdirSync(path.join(video, 'revisao', 'v01'), { recursive: true });
+  register(dir, { status: 'Revisão', gate: 'aberto' });
+  const notas = ['Outra foto do porto'];
+  const small = run('decidir-revisao', dir, PROJETO, VIDEO, JSON.stringify({ decisao: 'aprovar-com-ajustes', notas })).out;
+  assert.deepEqual([small.decided, small.reason], [false, 'narrado-delivery-is-a-copy']);
+  assert.match(recordOf({ video }), /status: Revisão/);
+  assert.equal(fs.existsSync(path.join(video, 'revisao', 'v01', 'decisao.json')), false);
+  assert.equal(run('decidir-revisao', dir, PROJETO, VIDEO, JSON.stringify({ decisao: 'pedir-mudancas', notas })).out.status, 'Ajustes');
 });
 
 test('her review offers a Narrado Vídeo no small fixes, since its approved render is copied and never made again', () => {

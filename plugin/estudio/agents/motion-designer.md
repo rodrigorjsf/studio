@@ -24,7 +24,7 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 | `<versao>` | the version folder to fill, from `nova-versao` (e.g. `<vídeo>/revisao/v02`) |
 | `<plugin>` | the plugin's root folder |
 | `<node>`, `<ffmpeg>`, `<ffprobe>` | the programs from the computer check (`<ffmpeg>` only a Narrado Vídeo needs) |
-| her notes | Ajustes only: the consolidated list of the previous version (`revisao/vNN/decisao.json`), or the small fixes of an approval with changes |
+| her notes | Ajustes only: the consolidated list of the previous version (`revisao/vNN/decisao.json`), or, for a Gravado Vídeo, the small fixes of an approval with changes |
 
 ## Read first
 
@@ -161,7 +161,7 @@ The QC técnico checks every version before she sees its stills, on the whole ed
 
 ## Ajustes: her notes
 
-When the Diretor gives you her notes, apply every one of them to the composition, and nothing else. A note you cannot apply (it contradicts a standing rule, or the tool cannot do it) is reported, not skipped silently. For small fixes after an approval with changes, apply them, typecheck, and render the stills they change into `<versao>/ajustes/` (the approved version's folder), so the delivered edit is kept as a version too; she is not asked again.
+When the Diretor gives you her notes, apply every one of them to the composition, and nothing else. A note you cannot apply (it contradicts a standing rule, or the tool cannot do it) is reported, not skipped silently. For small fixes after an approval with changes (a Gravado Vídeo only: the approved render of a Narrado Vídeo is copied), apply them, typecheck, and render the stills they change into `<versao>/ajustes/` (the approved version's folder), so the delivered edit is kept as a version too; she is not asked again.
 
 ## The Caderno
 

@@ -80,9 +80,10 @@ function receiveNothing(entry, shot, textos) {
   if (palavras > MAX_CARD_WORDS) {
     return { refusal: { reason: 'card-text-too-long', cena, palavras, limite: MAX_CARD_WORDS, message: `the card text of cena ${cena} has ${palavras} words; a card holds at most ${MAX_CARD_WORDS}` } };
   }
-  if (shot?.tipo === 'cartao' && shot.texto === texto) return { shot, cartao: null };
-  if (shot?.tipo !== 'arquivo') return { refusal: notArquivoShot(cena, shot) };
-  const { ativo, ...withoutFile } = shot;
+  const { ativo, ...withoutFile } = shot ?? {};
+  const sameCard = shot?.tipo === 'cartao' && shot.texto === texto;
+  if (sameCard && ativo === undefined) return { shot, cartao: null };
+  if (!sameCard && shot?.tipo !== 'arquivo') return { refusal: notArquivoShot(cena, shot) };
   return { shot: { ...withoutFile, tipo: 'cartao', texto }, cartao: { cena, texto, motivo: entry.motivo ?? null } };
 }
 
