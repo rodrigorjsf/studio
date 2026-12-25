@@ -24,38 +24,47 @@ const PEAK_OVER_VOICE_DB = {
 const LOUDER_BY_DB = { [STRIKING]: 0, [SUBTLE]: -5 };
 
 // "No" alone or before the word is English; "no começo" is Portuguese.
-const NO = /\b(nenhum\w*|nada|nao|sem|nunca|nem|jamais|evit\w+|desligad\w+|none|no(?=$| sound| effect)|not|never|without|off)\b/;
+const NO = /\b(nenhum\w*|nada|nao|sem|zero|nunca|nem|jamais|evit\w+|desligad\w+|dispens\w+|proibid\w+|tir(a|ar|e)|remov\w+|none|no(?=$| sound| effect)|not|never|without|off)\b/;
+const NO_BY_ITSELF = /^(nenhum\w*|nada|nao|sem|zero|nunca|jamais|desligad\w+|dispens\w+|none|no|never|off)( (quero|usar|use|ter|colocar|por|precisa|gosto|obrigad\w))*$/;
 const LESS = /\b(menos|pouco|less)\b/;
 const EFFECT = /\b(efeitos?|som|sons|sounds?|effects?)\b/;
 const SUBTLE_WORD = /\b(suti[ls]|subtle|discret\w+|leves?|suaves?)\b/;
 const STRIKING_WORD = /\b(marcante|forte|intens|impactante|exager|striking|strong)/;
-const MUSIC = /\b(musica|trilha|music)\b/;
-// "Sem efeitos de desenho animado" leaves out some effects, not all of them.
-const ONLY_SOME = /\b(efeitos?|sons?|sounds?|effects?)\b( sonoros?| de som)? (de|em|nas|durante|quando|tipo|como|during|when|like)\b/;
+const ONLY_VOICE_OR_MUSIC = /\b(so|somente|apenas|only)\b.*\b(voz|narracao|locucao|musica|trilha|voice|music)\b/;
+const ANOTHER_SUBJECT = /\b(voz|tom|narracao|locucao|clima|ritmo|musica|trilha|voice|tone|music)\b/;
+// "Sem efeitos de desenho animado" leaves out some effects, "sem efeitos no final" some moments.
+const ONLY_SOME = /\bquase\b|\b(efeitos?|sons?|sounds?|effects?)\b( sonoros?| de som)? (de (?!som\b|nenhum)|tipo\b|como\b|like\b)/;
+const ONLY_SOMEWHERE = /\b(em|no|na|nos|nas|durante|quando|during|in|when)\b/;
 
 const clausesOf = (text) => text.split(/[^\p{L}\p{N}\s-]+|\b(?:mas|porem|com|but|with)\b/u).map((clause) => clause.trim()).filter((clause) => clause !== '');
 
-// A word asked for, and not one the words before it in the same clause rule out.
+const isAboutEffects = (clause) => EFFECT.test(clause) || !ANOTHER_SUBJECT.test(clause);
+
+// A word asked for, and not one that the rest of its clause rules out.
 function asksFor(clause, word) {
   const at = clause.search(word);
-  if (at === -1 || (MUSIC.test(clause) && !EFFECT.test(clause))) return false;
+  if (at === -1 || !isAboutEffects(clause)) return false;
   const before = clause.slice(0, at);
-  return !NO.test(before) && !LESS.test(before);
+  return !NO.test(before) && !LESS.test(before) && !/\b(nao|nunca|jamais)$/.test(clause);
 }
 
-const isAboutEffects = (clause) => EFFECT.test(clause) || !MUSIC.test(clause);
-
-const asksForNone = (clause) => NO.test(clause) && isAboutEffects(clause) && !STRIKING_WORD.test(clause) && !SUBTLE_WORD.test(clause) && !ONLY_SOME.test(clause);
+function asksForNone(clause) {
+  if (STRIKING_WORD.test(clause) || SUBTLE_WORD.test(clause) || ONLY_SOME.test(clause)) return false;
+  return NO_BY_ITSELF.test(clause) || (EFFECT.test(clause) ? NO.test(clause) : ONLY_VOICE_OR_MUSIC.test(clause));
+}
 
 // New Kits hold one of the three words. An older one says it in the Criadora's own words, read by
-// clause: a text that asks for neither none nor striking ones means subtle ones.
+// clause. Playing sounds in a channel that asked for none is the worst reading, so none comes
+// first; a text that asks for neither none nor striking ones means subtle ones.
 export function soundLevelOf(kit) {
   const asked = foldedText(typeof kit?.som?.efeitos === 'string' ? kit.som.efeitos : '');
   if ([SEM_SONS, SUBTLE, STRIKING].includes(asked)) return asked;
   const clauses = clausesOf(asked);
+  const without = clauses.filter(asksForNone);
+  if (without.some((clause) => !ONLY_SOMEWHERE.test(clause))) return SEM_SONS;
   if (clauses.some((clause) => asksFor(clause, SUBTLE_WORD))) return SUBTLE;
   if (clauses.some((clause) => asksFor(clause, STRIKING_WORD))) return STRIKING;
-  return clauses.some(asksForNone) ? SEM_SONS : SUBTLE;
+  return without.length > 0 ? SEM_SONS : SUBTLE;
 }
 
 function delayProblem(atraso) {
@@ -92,8 +101,8 @@ function soundsOfShot(sons, context) {
 // The shot list may have changed since the framing was written: a sound under a number it no longer
 // has would be lost without a word.
 const soundsOfNoShot = (framing, cenas) => Object.entries(isObject(framing?.cenas) ? framing.cenas : {})
-  .filter(([n, shot]) => shot?.sons !== undefined && !(Number.isInteger(Number(n)) && cenas[Number(n) - 1]))
-  .map(([n]) => ({ cena: Number(n) || n, problema: `the Plano has no shot ${n}: move its sons to the shot they belong to` }));
+  .filter(([n, shot]) => shot?.sons !== undefined && shot.sons?.length !== 0 && !(String(Number(n)) === n && cenas[Number(n) - 1]))
+  .map(([n]) => ({ cena: n, problema: `the Plano has no shot ${n}: move its sons to the shot they belong to` }));
 
 export function soundsAsked({
   framing, cenas, palavras, nivel,

@@ -189,8 +189,9 @@ function produceMix({
   };
 }
 
-// What the first minute is mixed from. A sound after it brings the whole mix to the same loudness by
-// a hair more or less, which is not a change of the first minute, though every sample moves.
+// What the first minute is mixed from. The whole mix is levelled at once, so a sound after the minute
+// moves every sample in it, most often by a tenth of a decibel (1.2 at worst, with a voice already
+// near the peak limit). That is not a change of the first minute.
 function firstMinuteSoundOf({
   lock, music, sounds, target,
 }) {

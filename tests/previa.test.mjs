@@ -219,12 +219,12 @@ test('a sound effect after the first minute keeps the preview, though the whole 
   const prepared = previewMade();
   const audio = () => fs.readFileSync(inVideo(prepared.video, 'construcao/audio.wav'));
   const before = audio();
-  mixWithSounds(prepared, { 4: { sons: [{ som: 'impacto', atraso: 3 }] } });
+  mixWithSounds(prepared, { 3: { sons: [{ som: 'tecla', gatilho: { indice: 121, palavra: 'palavra121' } }] }, 4: { sons: [{ som: 'impacto', atraso: 3 }] } });
   assert.equal(audio().equals(before), false);
   assert.deepEqual([planPreview(prepared.dir).needed, planPreview(prepared.dir).motivo], [false, 'first-minute-unchanged']);
 
   mixWithSounds(prepared, { 2: { sons: [{ som: 'impacto' }] } });
-  assert.deepEqual(planPreview(prepared.dir).mudou, ['enquadramento', 'som']);
+  assert.deepEqual(planPreview(prepared.dir).mudou, ['som']);
 });
 
 test('planning a new preview deletes the file of the old one and clears its chunk', needsFfmpeg, () => {

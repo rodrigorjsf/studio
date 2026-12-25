@@ -80,14 +80,19 @@ test('the Kit says in words whether sounds are played and how loud', () => {
     nenhum: [
       'nenhum', 'Nenhum efeito sonoro', 'sem efeitos', 'não', 'nada', 'Não usar', 'Não usar efeitos', 'nada de efeitos sonoros', 'evitar efeitos',
       'nunca', 'desligados', 'efeitos: não', 'só música, sem efeitos sonoros', 'música forte, sem efeitos', 'sem efeitos no canal', 'no sound effects',
+      'Sem efeitos de som', 'Não quero efeitos de som', 'Não usar efeitos de som, só música', 'Sem efeitos sonoros em nenhum momento', 'Sem efeitos em todo o vídeo',
+      'Sem efeitos sonoros durante a narração', 'Sem efeitos, voz suave', 'Sem efeitos sonoros, tom leve e calmo', 'Tom leve, sem efeitos', 'nenhum, voz suave',
+      'Discreto, sem efeitos', 'No sound effects during the narration', 'Só a voz e a música', 'Só voz', 'Zero efeitos', 'Tirar os efeitos', 'dispenso efeitos',
+      'Efeitos proibidos', 'Efeitos sonoros desligados',
     ],
     marcantes: [
       'marcantes', 'Fortes e secos', 'efeitos impactantes nas viradas', 'sem música, mas com efeitos marcantes', 'marcantes, nunca sons de desenho animado',
-      'efeitos fortes sem música',
+      'efeitos fortes sem música', 'marcantes, sem efeitos no final', 'Efeitos fortes, voz suave',
     ],
     sutis: [
       'sutis', '', 'sutis, sem exageros', 'sem exageros', 'nada muito forte', 'discretos', 'sutis, nunca marcantes', 'menos fortes', 'sem efeitos exagerados, sutis',
       'nem fortes nem marcantes', 'nenhum efeito forte', 'sem efeitos de desenho animado', 'sem música', 'poucos, no começo',
+      'Nada chamativo, efeitos leves', 'Quase nenhum', 'Efeitos fortes não', 'sutis, nenhum no luto',
     ],
   };
   for (const [level, texts] of Object.entries(said)) for (const text of texts) assert.equal(levelOf(text), level, text);
@@ -99,9 +104,9 @@ test('a Kit with no sound effects plays none, whatever the framing asks', () => 
 });
 
 test('a sound left under a shot the Plano no longer has is named, never lost in silence', () => {
-  const { sons, problemas } = asked({ 1: { sons: [{ som: 'impacto' }] }, 9: { sons: [{ som: 'tecla' }] }, 8: { zoom: 'para-dentro' } });
+  const { sons, problemas } = asked({ 1: { sons: [{ som: 'impacto' }] }, 9: { sons: [{ som: 'tecla' }] }, '02': { sons: [{ som: 'tecla' }] }, 8: { zoom: 'para-dentro' }, 7: { sons: [] } });
   assert.deepEqual(sons, [{ cena: 1, som: 'impacto', segundo: 0 }]);
-  assert.deepEqual(problemas, [{ cena: 9, problema: 'the Plano has no shot 9: move its sons to the shot they belong to' }]);
+  assert.deepEqual(problemas, ['9', '02'].map((cena) => ({ cena, problema: `the Plano has no shot ${cena}: move its sons to the shot they belong to` })));
 });
 
 test('a sound is as loud as its Kit asks over the voice, never over full scale', () => {

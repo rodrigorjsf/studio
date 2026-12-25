@@ -67,9 +67,17 @@ function soundOfFirstMinute(dir, seconds) {
   return readJson(videoPath(dir, AUDIO_MIXADO_REGISTRO))?.primeiroMinuto ?? soundDigest(mixed, seconds);
 }
 
+// The sounds of a shot are heard, not drawn: `som` answers for the ones of the first minute, and a
+// shot that crosses its end may hold one after it.
+function drawnFraming(shot) {
+  if (!isObject(shot) || shot.sons === undefined) return shot ?? null;
+  const { sons, ...drawn } = shot;
+  return Object.keys(drawn).length > 0 ? drawn : null;
+}
+
 // The framing of the first shots, and what the Vídeo sets for every shot (`tom`, `textura`, `cartoes`).
 function framingOfShots(framing, count) {
-  const ofShots = Array.from({ length: count }, (_, index) => framing?.cenas?.[String(index + 1)] ?? null);
+  const ofShots = Array.from({ length: count }, (_, index) => drawnFraming(framing?.cenas?.[String(index + 1)]));
   const { cenas, ...ofVideo } = isObject(framing) ? framing : {};
   return Object.keys(ofVideo).length > 0 ? [ofVideo, ...ofShots] : ofShots;
 }
