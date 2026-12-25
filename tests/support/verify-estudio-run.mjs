@@ -76,6 +76,7 @@ export function helperRun({ seeded, machine = null, plugin = pluginRoot, estudio
   return {
     evidence,
     sandbox,
+    helper: runHelper,
     doctor: () => runHelper('doctor', run),
     turn: (...options) => runHelper('turn', run, ...options),
     stream: (inbox, ...options) => runHelper('stream', run, inbox, ...options),
