@@ -161,6 +161,7 @@ export const NARRACAO_ALINHAMENTO = 'narracao/alinhamento.json';
 export const NARRACAO_FALA = 'narracao/fala';
 export const NARRACAO_REGISTRO = 'narracao/narracao.json';
 export const NARRACAO_PENDENTES = 'narracao/pendentes.json';
+export const NARRACAO_PRONUNCIA = 'narracao/pronuncia.json';
 // A locked Narração reopened for a few stretches: the record of her request, and the locked audio,
 // map and stretch files kept as they were, so the correction can be undone byte for byte.
 export const NARRACAO_REABERTURA = 'narracao/reabertura.json';

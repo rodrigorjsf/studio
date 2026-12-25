@@ -88,6 +88,7 @@ export const VOICES = {
   },
   gemini: {
     limit: { unit: 'bytes', max: 4000 },
+    takesStyle: true,
     // A minute limit waits and the same request goes again; a day limit or no balance stops the
     // narration (limits.mjs). The voice and the model never change because of a limit.
     async synthesize({
