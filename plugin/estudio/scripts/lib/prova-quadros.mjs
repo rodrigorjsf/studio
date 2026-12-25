@@ -3,7 +3,7 @@ import path from 'node:path';
 import { kitOfVideo } from './kit.mjs';
 import { captionRowsOf, unreadableCaptions } from './legenda-legivel.mjs';
 import {
-  CLIP_FILE, ENQUADRAMENTO, FOLHA_DE_CONTATO, IMAGE_FILE, PLANO, QUADROS_DA_PROVA,
+  ENQUADRAMENTO, FOLHA_DE_CONTATO, IMAGE_FILE, PLANO, QUADROS_DA_PROVA,
 } from './layout.mjs';
 import { inconclusive, insideVideo } from './pacote.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
@@ -88,17 +88,22 @@ const FREE_MARGIN = 0.06;
 const isPercentPair = (value) => Array.isArray(value) && value.length === 2 && value.every((part) => typeof part === 'number' && part >= 0 && part <= 100);
 const isColor = (value) => typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test(value);
 
-// The template shows a clip over the whole frame whatever its `modo`.
-const isShownWhole = (framing, file) => framing.modo === 'inteiro' && !CLIP_FILE.test(file);
-
 // The box the template's `Whole` fits a picture in (template/src/_shared/narrado.tsx), as shares of
 // the frame: all of it, or with `area` "livre" what the captions leave free, inside a margin.
-function wholeBox({ area }, legendas, size) {
+function roomOf({ area }, legendas, size) {
   if (area !== 'livre') return { left: 0, top: 0, right: 1, bottom: 1 };
   const box = { left: FREE_MARGIN, top: FREE_MARGIN, right: 1 - FREE_MARGIN, bottom: 1 - FREE_MARGIN };
   if (legendas?.ativas !== true || legendas.posicao === 'centro') return box;
   const captions = captionRowsOf(legendas, size);
   return captions.top < MIDDLE_OF_FRAME ? { ...box, top: captions.bottom + FREE_MARGIN } : { ...box, bottom: captions.top - FREE_MARGIN };
+}
+
+// `escala` shows the picture smaller than that room, around the room's centre.
+function wholeBox(framing, legendas, size) {
+  const { left, top, right, bottom } = roomOf(framing, legendas, size);
+  const given = framing.escala > 0 && framing.escala < 1 ? (1 - framing.escala) / 2 : 0;
+  const [side, foot] = [(right - left) * given, (bottom - top) * given];
+  return { left: left + side, top: top + foot, right: right - side, bottom: bottom - foot };
 }
 
 function wholePicture(size, { framing, legendas }, background) {
@@ -114,7 +119,7 @@ function wholePicture(size, { framing, legendas }, background) {
 export async function pictureMask({
   scheduler, ffmpeg, file, frame, size, framed,
 }) {
-  if (!isShownWhole(framed.framing, file)) return null;
+  if (framed.framing.modo !== 'inteiro') return null;
   const graph = `format=rgb24,lutrgb=r=255:g=255:b=255,${wholePicture(frame, framed, '#000000')},scale=${size.width}:${size.height}:flags=area,format=gray`;
   const run = await scheduler.run(FFMPEG_STEP, () => runToolAsync(
     ffmpeg,
@@ -124,10 +129,10 @@ export async function pictureMask({
   return run.status === 0 && run.stdout.length === size.width * size.height ? run.stdout : null;
 }
 
-function framingGraph(size, framed, file) {
+function framingGraph(size, framed) {
   const { width, height } = size;
   const { framing, background } = framed;
-  if (isShownWhole(framing, file)) return wholePicture(size, framed, background);
+  if (framing.modo === 'inteiro') return wholePicture(size, framed, background);
   const [x, y] = isPercentPair(framing.foco) ? framing.foco : [50, 50];
   const [toX, toY] = isPercentPair(framing.ate) ? framing.ate : [x, y];
   const kept = (from, to) => (from + (to - from) * MIDDLE_OF_SHOT) / 100;
@@ -243,7 +248,7 @@ export async function lookOf(scheduler, ffmpeg, file, size, {
   framing = {}, background = '#000000', accent = '#000000', legendas = null, tom = null, escurecer = 0, tensao = false,
 } = {}, second = 0) {
   const picture = tom ? `${pictureFilter(tom)},` : '';
-  const graph = `format=rgb24,${picture}${framingGraph(size, { framing, background, legendas }, file)},format=rgb24`;
+  const graph = `format=rgb24,${picture}${framingGraph(size, { framing, background, legendas })},format=rgb24`;
   const { width, height } = size;
   const run = await scheduler.run(FFMPEG_STEP, () => runToolAsync(
     ffmpeg,

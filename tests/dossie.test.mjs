@@ -24,6 +24,7 @@ test('a Dossiê whose claims each rest on a primary source or two independent se
     video: VIDEO,
     status: 'Roteiro',
     afirmacoes: 2,
+    gravacoes: null,
     pronto: true,
     problemas: [],
     frasesSemAfirmacao: [],
@@ -33,6 +34,25 @@ test('a Dossiê whose claims each rest on a primary source or two independent se
 
 const comAfirmacoes = (afirmacoes) => ({ ...DOSSIE, afirmacoes });
 const primeira = (changes) => ({ ...DOSSIE.afirmacoes[0], ...changes });
+
+const GRAVACAO = {
+  pagina: 'https://commons.wikimedia.org/wiki/File:Vesuvius_1944.webm', mostra: 'a coluna de cinzas vista de Nápoles', gravadoEm: 'março de 1944', autor: 'US Army', filmadoPor: 'US Army', licenca: 'Public-Domain',
+};
+
+test('the Dossiê counts the footage of the event the research found, and a search that found none is not a search never made', () => {
+  const comGravacoes = (gravacoes) => conferir(videoComDossie({ dossie: { ...DOSSIE, gravacoes } }));
+
+  assert.deepEqual([comGravacoes([GRAVACAO]).gravacoes, comGravacoes([GRAVACAO]).pronto], [1, true]);
+  assert.equal(comGravacoes([]).gravacoes, 0);
+});
+
+test('footage the research writes down without its page or without who filmed it is refused', () => {
+  for (const [field, message] of [['pagina', /gravacoes\[0\]\.pagina/], ['filmadoPor', /gravacoes\[0\]\.filmadoPor/]]) {
+    const out = conferir(videoComDossie({ dossie: { ...DOSSIE, gravacoes: [{ ...GRAVACAO, [field]: undefined }] } }));
+    assert.deepEqual([out.checked, out.reason], [false, 'invalid-dossie']);
+    assert.match(out.message, message);
+  }
+});
 
 test('a claim with no source is refused, and the Dossiê is not ready', () => {
   const dir = videoComDossie({ dossie: comAfirmacoes([primeira({ fontes: [] }), DOSSIE.afirmacoes[1]]) });

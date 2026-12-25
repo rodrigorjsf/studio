@@ -9,7 +9,9 @@ import { askRenderCommands, runAnswered } from './support/comandos.mjs';
 import { filesUnder } from './support/files-under.mjs';
 import { lateAudioFfmpeg } from './support/late-audio-ffmpeg.mjs';
 import { loggingFfmpeg } from './support/ffmpeg-log.mjs';
-import { PROJETO, VIDEO, videoComRender } from './support/construcao.mjs';
+import {
+  PROJETO, VIDEO, recordAsset, videoComRender,
+} from './support/construcao.mjs';
 import { toneSamples } from './support/narracao.mjs';
 import {
   failingFfmpegScript, ffmpeg, needsFfmpeg, needsRender, streamsOf, tools,
@@ -295,6 +297,30 @@ test('the plan of the chunks needs the shots to have their files, recorded in th
 
   const silent = fixture();
   assert.equal(plan(silent.dir).reason, 'not-mixed');
+});
+
+function withClip(size, seconds, framing) {
+  const clip = { ...SHOTS[1], midia: 'video', registro: 'acontecimento', gravadoEm: '2015', ativo: 'ativos/azul.mp4' };
+  const prepared = fixture({ cenas: [SHOTS[0], clip], assets: { 'verde.png': '#20A060' }, recorded: false });
+  ffmpeg('-f', 'lavfi', '-i', `color=c=blue:s=${size}:r=30:d=${seconds}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', inVideo(prepared.video, clip.ativo));
+  recordAsset(prepared.dir, SHOTS[0].ativo, 1);
+  recordAsset(prepared.dir, clip.ativo, 2);
+  fs.mkdirSync(inVideo(prepared.video, 'construcao'), { recursive: true });
+  if (framing) fs.writeFileSync(inVideo(prepared.video, 'construcao/enquadramento.json'), JSON.stringify({ cenas: { 2: framing } }));
+  mix(prepared.dir);
+  return prepared;
+}
+
+test('the plan of the chunks refuses an archive clip that would freeze before its shot ends or blur stretched over the frame', needsFfmpeg, () => {
+  const short = plan(withClip('1920x1080', 1).dir);
+  assert.equal(short.reason, 'clips-not-ready');
+  assert.deepEqual(short.cenas.map(({ cena, ativo, problema }) => [cena, ativo, problema]), [[2, 'ativos/azul.mp4', 'clip-too-short']]);
+
+  const small = plan(withClip('640x360', 2.5).dir);
+  assert.deepEqual(small.cenas.map(({ problema, escalaMaxima }) => [problema, escalaMaxima]), [['clip-too-enlarged', 0.66]]);
+
+  assert.equal(plan(withClip('640x360', 2.5, { modo: 'inteiro', escala: 0.6 }).dir).planned, true);
+  assert.equal(plan(withClip('1920x1080', 2.5).dir).planned, true);
 });
 
 test('the plan splits the Narração into chunks of equal frames, the last one shorter, and clears the chunks of an earlier plan', needsFfmpeg, () => {
