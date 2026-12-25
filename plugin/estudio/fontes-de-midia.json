@@ -36,7 +36,8 @@
     "foto-historica": ["wikimedia-commons", "smithsonian", "the-met", "internet-archive"],
     "b-roll": ["pexels", "pixabay", "internet-archive"],
     "espaco": ["nasa", "esa-eso", "wikimedia-commons", "pexels", "pixabay"],
-    "mapa": ["natural-earth", "wikimedia-commons"]
+    "mapa": ["natural-earth", "wikimedia-commons"],
+    "filmagem": ["wikimedia-commons", "pexels", "pixabay", "internet-archive", "nasa"]
   },
   "musica": {
     "busca": "https://pixabay.com/music/search/{termo}/",

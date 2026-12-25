@@ -1,8 +1,11 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { MEDIA_CATALOGUE, MEDIA_SOURCES, searchOrder } from '../scripts/lib/licencas.mjs';
+import { FOOTAGE_RECORDS } from '../scripts/lib/filmagens.mjs';
+import {
+  MEDIA_CATALOGUE, MEDIA_SOURCES, clipsAlreadyShown, footageOrder, searchOrder,
+} from '../scripts/lib/licencas.mjs';
 import { LISTA_STATUSES, SHOT_MEDIA, isLista } from '../scripts/lib/lista.mjs';
-import { isObject, isText } from '../scripts/lib/valores.mjs';
+import { isHttpUrl, isObject, isText } from '../scripts/lib/valores.mjs';
 import {
   AGY_LABEL, FILES_AND_WEB, INPUTS_FILE, agyCost, agyReadiness, prepareWorkFolder, promptWithInputs, refusedToolsNote, runAgyTask,
 } from './antigravity.mjs';
@@ -42,6 +45,18 @@ const LISTA_ENTRY_SCHEMA = {
     usoComercial: flag,
     somenteHotlink: flag,
     modificado: flag,
+    filmagem: {
+      type: 'object',
+      properties: {
+        registro: { type: 'string', enum: FOOTAGE_RECORDS },
+        gravadoEm: optionalText,
+        filmadoPor: text,
+        cessao: optionalText,
+        comprova: optionalText,
+        revisaoPendente: flag,
+      },
+      required: ['registro', 'filmadoPor', 'revisaoPendente'],
+    },
     porQueServe: text,
     busca: text,
     motivo: text,
@@ -49,7 +64,7 @@ const LISTA_ENTRY_SCHEMA = {
       type: 'array',
       items: {
         type: 'object',
-        properties: { fonte: text, resultado: { type: 'string', enum: ATTEMPT_RESULTS } },
+        properties: { midia: { type: 'string', enum: SHOT_MEDIA }, fonte: text, resultado: { type: 'string', enum: ATTEMPT_RESULTS } },
         required: ['fonte', 'resultado'],
       },
     },
@@ -96,8 +111,17 @@ function shotProblem(shot, range, answered) {
   if (missing) return `needs ${missing}, in text`;
   if (!MEDIA_SOURCES.includes(shot.fonte)) return `needs a fonte, one of: ${MEDIA_SOURCES.join(', ')}`;
   if (!SHOT_MEDIA.includes(shot.midia)) return `needs midia, one of: ${SHOT_MEDIA.join(', ')}`;
-  return null;
+  if (shot.visual !== undefined && !isText(shot.visual)) return 'has a visual that is not text';
+  if (shot.midia !== 'video') return null;
+  if (!FOOTAGE_RECORDS.includes(shot.registro)) return `needs registro, since its midia is video, one of: ${FOOTAGE_RECORDS.join(', ')}`;
+  return shot.pagina === undefined || isHttpUrl(shot.pagina) ? null : 'has a pagina that is not a web address';
 }
+
+const searchesOf = (shot) => (shot.midia === 'video'
+  ? {
+    registro: shot.registro, ...(shot.pagina && { pagina: shot.pagina }), ordem: footageOrder(shot.fonte), ordemDaFotografia: searchOrder(shot.fonte),
+  }
+  : { ordem: searchOrder(shot.fonte) });
 
 const shotOf = (shot) => ({
   cena: shot.cena,
@@ -105,11 +129,14 @@ const shotOf = (shot) => ({
   fim: shot.fim,
   palavraGatilho: shot.palavraGatilho,
   narracao: shot.narracao,
+  ...(shot.visual && { visual: shot.visual }),
   fonte: shot.fonte,
   busca: shot.busca,
   midia: shot.midia,
-  ordem: searchOrder(shot.fonte),
+  ...searchesOf(shot),
 });
+
+const pagesAlreadyShown = (folder) => [...new Set(clipsAlreadyShown(folder).filter((clip) => clip.mesmoVideo || !clip.mesmaFamilia).map(({ pagina }) => pagina))];
 
 function inputsOf(args) {
   const {
@@ -133,6 +160,7 @@ function inputsOf(args) {
     shots: shots.map(shotOf),
     kit,
     dossie,
+    clipesUsados: pagesAlreadyShown(folder),
     catalogo: {
       fontes: MEDIA_CATALOGUE.fontes,
       busca: MEDIA_CATALOGUE.busca,

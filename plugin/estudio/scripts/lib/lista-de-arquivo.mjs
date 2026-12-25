@@ -7,12 +7,15 @@ import {
   FOUND, NOTHING_FOUND, SHOT_MEDIA, isLista,
 } from './lista.mjs';
 import { readPlano, receivedPlano, savePlano } from './plano.mjs';
-import { isText, parseJsonObject, readJson } from './valores.mjs';
+import {
+  isObject, isText, parseJsonObject, readJson,
+} from './valores.mjs';
 import { findVideo } from './video.mjs';
 
 const MAX_CARD_WORDS = 8;
 const RECORDED_FIELDS = ['tipo', 'fonte', 'urls', 'licenca', 'urlDaLicenca', 'textoDaLicenca', 'credito', 'usoComercial', 'somenteHotlink', 'modificado'];
-const WRITTEN_FIELDS = ['ativo', 'fonte', 'busca'];
+const FOOTAGE_SHOT_FIELDS = ['midia', 'registro', 'pagina', 'gravadoEm'];
+const WRITTEN_FIELDS = ['ativo', 'fonte', 'busca', ...FOOTAGE_SHOT_FIELDS];
 
 const videoFolderOf = (video) => `videos/${video}`;
 
@@ -38,7 +41,10 @@ const notArquivoShot = (cena, shot) => ({
 function recordFound(entry, context, video) {
   const { cena } = entry;
   if (!SHOT_MEDIA.includes(entry.tipo)) return { refusal: { reason: 'invalid-request', cena, message: `tipo must be one of: ${SHOT_MEDIA.join(', ')}` } };
-  const recorded = Object.fromEntries(RECORDED_FIELDS.map((field) => [field, entry[field]]));
+  const recorded = {
+    ...Object.fromEntries(RECORDED_FIELDS.map((field) => [field, entry[field]])),
+    ...(entry.tipo === 'video' && isObject(entry.filmagem) && { filmagem: entry.filmagem }),
+  };
   const parsed = parseEntryRequest(
     JSON.stringify({ ...recorded, arquivo: `${videoFolderOf(video)}/${entry.arquivo}` }),
     { colocacoes: [{ video, onde: `cena ${cena}` }] },
@@ -54,6 +60,15 @@ function recordFound(entry, context, video) {
   };
 }
 
+const withoutFields = (shot, fields) => Object.fromEntries(Object.entries(shot).filter(([field]) => !fields.includes(field)));
+
+// What the shot says about its clip, as the file found really is: a photograph found for a shot
+// that asked for a clip leaves an ordinary photograph shot.
+function footageFieldsOf({ tipo, filmagem }) {
+  if (tipo !== 'video' || !isObject(filmagem)) return {};
+  return { midia: 'video', registro: filmagem.registro, ...(isText(filmagem.gravadoEm) && { gravadoEm: filmagem.gravadoEm.trim() }) };
+}
+
 function receiveFound(entry, shot, context, video) {
   if (shot?.tipo !== 'arquivo') return { refusal: notArquivoShot(entry.cena, shot) };
   const recorded = recordFound(entry, context, video);
@@ -62,10 +77,11 @@ function receiveFound(entry, shot, context, video) {
     ativo: path.posix.relative(videoFolderOf(video), recorded.arquivo),
     fonte: entry.fonte,
     busca: isText(entry.busca) ? entry.busca.trim() : shot.busca,
+    ...footageFieldsOf(entry),
   };
   const changed = WRITTEN_FIELDS.some((field) => shot[field] !== written[field]);
   return {
-    shot: changed ? { ...shot, ...written } : shot,
+    shot: changed ? { ...withoutFields(shot, FOOTAGE_SHOT_FIELDS), ...written } : shot,
     escrita: changed ? { cena: entry.cena, ...written } : null,
     registrada: recorded.registrada,
     entradas: recorded.entradas,
@@ -82,7 +98,7 @@ function receiveNothing(entry, shot, textos) {
   }
   if (shot?.tipo === 'cartao' && shot.texto === texto) return { shot, cartao: null };
   if (shot?.tipo !== 'arquivo') return { refusal: notArquivoShot(cena, shot) };
-  return { shot: { ...shot, tipo: 'cartao', texto }, cartao: { cena, texto, motivo: entry.motivo ?? null } };
+  return { shot: { ...withoutFields(shot, ['ativo', ...FOOTAGE_SHOT_FIELDS]), tipo: 'cartao', texto }, cartao: { cena, texto, motivo: entry.motivo ?? null } };
 }
 
 function receiveAll(entries, {

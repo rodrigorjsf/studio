@@ -4,11 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { narradoProjeto } from './canal.mjs';
 import { nfc } from './estado.mjs';
+import { FOOTAGE_FIELDS, footageShapeProblem } from './filmagens.mjs';
 import { KIT, REGISTRO_DE_LICENCAS } from './layout.mjs';
 import {
   isHttpUrl, isLine, isObject, isText, normalizedWords, parseJsonObject, readJson,
 } from './valores.mjs';
-import { findVideo } from './video.mjs';
+import { findVideo, readVideoRecord } from './video.mjs';
 
 const CATALOGUE_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'fontes-de-midia.json');
 
@@ -20,15 +21,21 @@ export const AUDIO_EXTENSIONS = ['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.opus'
 const OTHER_SOURCE = 'outra';
 export const MEDIA_SOURCES = [...MEDIA_CATALOGUE.fontes.map((source) => source.id), OTHER_SOURCE];
 
+const isCatalogued = (source) => MEDIA_CATALOGUE.fontes.some(({ id }) => id === source);
+
 export function searchOrder(plannedSource) {
   const catalogue = MEDIA_CATALOGUE.fontes.map((source) => source.id);
   const category = Object.values(MEDIA_CATALOGUE.busca).find((sources) => sources.includes(plannedSource)) ?? [];
-  return [...new Set([plannedSource, ...category, ...catalogue])].filter((source) => catalogue.includes(source));
+  return [...new Set([plannedSource, ...category, ...catalogue])].filter(isCatalogued);
 }
+
+// A clip is searched only in the sources that hold footage, the one the Plano names first.
+export const footageOrder = (plannedSource) => [...new Set([plannedSource, ...MEDIA_CATALOGUE.busca.filmagem])].filter(isCatalogued);
+
 const REGISTRO_SCHEMA_VERSION = 1;
 const ENTRY_FIELDS = [
   'arquivo', 'tipo', 'fonte', 'urls', 'licenca', 'urlDaLicenca', 'textoDaLicenca', 'credito',
-  'usoComercial', 'somenteHotlink', 'modificado', 'colocacoes', 'humores',
+  'usoComercial', 'somenteHotlink', 'modificado', 'colocacoes', 'humores', 'filmagem',
 ];
 const NOT_RECORDED_AS_GIVEN = ['somenteHotlink', 'colocacoes'];
 const RECORDED_FACTS = ENTRY_FIELDS.filter((field) => !NOT_RECORDED_AS_GIVEN.includes(field));
@@ -52,6 +59,11 @@ function moodsProblem(request) {
   return unknown === undefined ? null : `humores holds "${unknown}", which is not a mood of: ${Object.keys(MOOD_SEARCH_TERMS).join(', ')}`;
 }
 
+function filmedProblem({ tipo, filmagem }) {
+  if (filmagem === undefined) return null;
+  return tipo === 'video' ? footageShapeProblem(filmagem) : 'filmagem is only for a clip (tipo video)';
+}
+
 function shapeProblem(request) {
   if (!isLine(request.arquivo)) return 'arquivo must be the path of the file, in one line';
   if (!MEDIA_KINDS.includes(request.tipo)) return `tipo must be one of: ${MEDIA_KINDS.join(', ')}`;
@@ -65,7 +77,7 @@ function shapeProblem(request) {
   for (const key of ['usoComercial', 'somenteHotlink', 'modificado']) {
     if (typeof request[key] !== 'boolean') return `${key} must be true or false`;
   }
-  return placementProblem(request.colocacoes ?? []) ?? moodsProblem(request);
+  return placementProblem(request.colocacoes ?? []) ?? moodsProblem(request) ?? filmedProblem(request);
 }
 
 function licenceRefusal(request) {
@@ -139,6 +151,7 @@ export function parseEntryRequest(requestText, decidedByCommand = {}) {
       urlDaLicenca: request.urlDaLicenca ?? null,
       colocacoes: (request.colocacoes ?? []).map(({ video, onde }) => ({ video, onde })),
       ...(request.tipo === 'musica' && { humores: [...new Set(request.humores.map(moodKey))] }),
+      ...(request.filmagem && { filmagem: Object.fromEntries(FOOTAGE_FIELDS.map((field) => [field, request.filmagem[field] ?? null])) }),
     },
   };
 }
@@ -160,6 +173,22 @@ function readRegistro(dir) {
   if (!Array.isArray(value.entradas)) return { problem: 'entradas must be a list' };
   const broken = value.entradas.map(entryProblem).find(Boolean);
   return broken ? { problem: broken } : { entradas: value.entradas };
+}
+
+const longVideoNameOf = (videosDir, video) => nfc(readVideoRecord({ dir: path.join(videosDir, video) }).record?.videoLongo ?? video);
+
+// The clips the channel already shows, for a search that must not repeat them: the page each came
+// from, the Vídeo and where in it. A Short may show again what its long Vídeo shows, so the clips
+// of the Vídeo's own family (a long Vídeo and its Shorts) carry `mesmaFamilia`.
+export function clipsAlreadyShown(videoFolder) {
+  const videosDir = path.dirname(videoFolder);
+  const family = longVideoNameOf(videosDir, path.basename(videoFolder));
+  const { entradas = [] } = readRegistro(path.dirname(videosDir));
+  return entradas.filter((entry) => entry.tipo === 'video' && isHttpUrl(entry.urls?.pagina)).flatMap((entry) => entry.colocacoes
+    .filter((place) => isLine(place?.video))
+    .map(({ video, onde }) => ({
+      pagina: entry.urls.pagina, video, onde, mesmoVideo: nfc(video) === nfc(path.basename(videoFolder)), mesmaFamilia: longVideoNameOf(videosDir, video) === family,
+    })));
 }
 
 export function saveRegistro(dir, entradas) {

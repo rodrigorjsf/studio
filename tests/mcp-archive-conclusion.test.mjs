@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { callTool, openSession as openAnySession, startProvider } from './support/mcp-session.mjs';
 import {
-  DOSSIE, KIT, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, untilAsked, untilSettled,
+  DOSSIE, FILMED, KIT, NO_CLIP_ATTEMPTS, NO_SOURCE_ENTRY, PHOTO_ENTRY, SHOTS, resultOf, untilAsked, untilSettled,
 } from './support/archive-search.mjs';
 import { standInAgy, withoutAgy } from './support/fake-review.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
@@ -30,14 +30,21 @@ const CLIP_ENTRY = {
   usoComercial: true,
   somenteHotlink: false,
   modificado: true,
+  filmagem: FILMED,
   porQueServe: 'A column of ash rising over a mountain.',
 };
+const filmed = (changes) => [PHOTO_ENTRY, { ...CLIP_ENTRY, filmagem: { ...FILMED, ...changes } }];
+const EVENT = { registro: 'acontecimento', gravadoEm: '1980-05-18', comprova: 'Mount St. Helens, 18 May 1980' };
 const LISTA = [PHOTO_ENTRY, CLIP_ENTRY];
 const REFUSED_LISTA = [PHOTO_ENTRY, { ...CLIP_ENTRY, licenca: 'GFDL-1.2' }];
 
 function makeClip(name, seconds, ...outputArguments) {
+  return makeClipOf('1280x720', name, seconds, ...outputArguments);
+}
+
+function makeClipOf(size, name, seconds, ...outputArguments) {
   const file = path.join(FIXTURES, name);
-  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=1280x720:r=25:d=${seconds}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...outputArguments, file);
+  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=${size}:r=25:d=${seconds}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', ...outputArguments, file);
   return file;
 }
 
@@ -68,6 +75,8 @@ const files = needsFfmpeg.skip ? {} : {
   otherPhoto: makePhoto('other-photo.jpg', '1024x768'),
   clip: makeClip('clip.mp4', 4.6),
   shortClip: makeClip('short-clip.mp4', 2),
+  smallClip: makeClipOf('640x360', 'small-clip.mp4', 4.6),
+  tinyClip: makeClipOf('426x240', 'tiny-clip.mp4', 4.6),
   garbage: garbage('garbage.bin'),
 };
 if (!needsFfmpeg.skip) files.cutOffClip = cutOffClip('cut-off-clip.mp4', 4.6);
@@ -152,7 +161,9 @@ test('concluding the work folder of a Claude fallback, with its Lista and files 
 });
 
 const photoAndClip = (overrides = {}) => ({ 'cena-4.jpg': files.photo, 'cena-5.mp4': files.clip, ...overrides });
-const secondPhotoEntry = { ...PHOTO_ENTRY, cena: 5, arquivo: 'cena-5.jpg' };
+const secondPhotoEntry = {
+  ...PHOTO_ENTRY, cena: 5, arquivo: 'cena-5.jpg', tentativas: NO_CLIP_ATTEMPTS,
+};
 
 const REFUSED_LISTAS = [
   ['a shot the Lista leaves unanswered', { lista: [PHOTO_ENTRY] }, [[5, 'unanswered']]],
@@ -162,8 +173,8 @@ const REFUSED_LISTAS = [
   ['a file name that leaves the folder', { lista: [{ ...PHOTO_ENTRY, arquivo: '../cena-4.jpg' }, CLIP_ENTRY] }, [[4, 'file-missing']]],
   ['a file that does not decode as an image', { copies: photoAndClip({ 'cena-4.jpg': files.garbage }) }, [[4, 'file-not-decoded']]],
   ['a clip whose download was cut off, which still announces its whole length', { copies: photoAndClip({ 'cena-5.mp4': files.cutOffClip }) }, [[5, 'file-not-decoded']]],
-  ['a clip the Lista calls a photograph', { lista: [PHOTO_ENTRY, { ...CLIP_ENTRY, tipo: 'imagem' }] }, [[5, 'tipo-mismatch']]],
-  ['a photograph the Lista calls a clip', { lista: [{ ...PHOTO_ENTRY, tipo: 'video' }, CLIP_ENTRY] }, [[4, 'tipo-mismatch']]],
+  ['a clip the Lista calls a photograph', { lista: [PHOTO_ENTRY, { ...CLIP_ENTRY, tipo: 'imagem', tentativas: NO_CLIP_ATTEMPTS }] }, [[5, 'tipo-mismatch']]],
+  ['a photograph the Lista calls a clip', { lista: [{ ...PHOTO_ENTRY, tipo: 'video', filmagem: { ...FILMED, filmadoPor: PHOTO_ENTRY.autor } }, CLIP_ENTRY] }, [[4, 'tipo-mismatch']]],
   ['a file that does not decode as a video', { copies: photoAndClip({ 'cena-5.mp4': files.garbage }) }, [[5, 'file-not-decoded']]],
   ['a clip shorter than its shot', { copies: photoAndClip({ 'cena-5.mp4': files.shortClip }) }, [[5, 'clip-too-short']]],
   [
@@ -181,18 +192,29 @@ const REFUSED_LISTAS = [
   ],
   [
     'a shot answered nenhum while sources of the catalogue were never searched',
-    { lista: [PHOTO_ENTRY, { ...NO_SOURCE_ENTRY, tentativas: NO_SOURCE_ENTRY.tentativas.slice(0, 4) }], copies: { 'cena-4.jpg': files.photo } },
+    { lista: [PHOTO_ENTRY, { ...NO_SOURCE_ENTRY, tentativas: NO_SOURCE_ENTRY.tentativas.slice(0, NO_CLIP_ATTEMPTS.length + 4) }], copies: { 'cena-4.jpg': files.photo } },
     [[5, 'sources-not-searched']],
   ],
   [
     'a shot answered nenhum after searching every source out of its order',
     { lista: [PHOTO_ENTRY, { ...NO_SOURCE_ENTRY, tentativas: NO_SOURCE_ENTRY.tentativas.toReversed() }], copies: { 'cena-4.jpg': files.photo } },
-    [[5, 'sources-out-of-order']],
+    [[5, 'sources-out-of-order'], [5, 'sources-out-of-order']],
   ],
+  [
+    'a shot that asks for a clip answered with a photograph before the sources of footage were searched',
+    { lista: [PHOTO_ENTRY, { ...secondPhotoEntry, tentativas: undefined }], copies: { 'cena-4.jpg': files.photo, 'cena-5.jpg': files.otherPhoto } },
+    [[5, 'clip-not-searched']],
+  ],
+  ['a clip that does not say what was filmed and by whom', { lista: [PHOTO_ENTRY, { ...CLIP_ENTRY, filmagem: undefined }] }, [[5, 'footage-not-described']]],
+  ['a clip its publisher credits to somebody else, with no permission of theirs', { lista: filmed({ filmadoPor: 'MPF-MG' }) }, [[5, 'footage-owner-unproven']]],
+  ['a clip whose licence nobody reviewed yet', { lista: filmed({ revisaoPendente: true }) }, [[5, 'licence-review-pending']]],
+  ['footage called the event whose page never says what it shows', { lista: filmed({ ...EVENT, comprova: null }) }, [[5, 'footage-not-described']]],
+  ['an illustration smaller than 720p', { copies: photoAndClip({ 'cena-5.mp4': files.smallClip }) }, [[5, 'clip-too-small']]],
+  ['footage of the event smaller than 360p', { lista: filmed(EVENT), copies: photoAndClip({ 'cena-5.mp4': files.tinyClip }) }, [[5, 'clip-too-small']]],
   [
     'a shot answered nenhum with no source tried',
     { lista: [PHOTO_ENTRY, { cena: 5, status: 'nenhum', motivo: 'Nothing found.' }], copies: { 'cena-4.jpg': files.photo } },
-    [[5, 'sources-not-searched']],
+    [[5, 'clip-not-searched'], [5, 'sources-not-searched']],
   ],
   ['an entry that is not a photograph or a clip', { lista: [{ ...PHOTO_ENTRY, tipo: 'musica' }, CLIP_ENTRY] }, [[4, 'invalid-request']]],
   ['an entry missing a field of the licence', { lista: [{ ...PHOTO_ENTRY, credito: undefined }, CLIP_ENTRY] }, [[4, 'invalid-request']]],
@@ -247,13 +269,76 @@ test('a shot answered nenhum too early names the sources left, in the order of t
   const tried = ['nasa', 'wikimedia-commons', 'internet-archive', 'smithsonian'].map((fonte) => ({ fonte, resultado: 'sem-resultado' }));
   const { server } = await openSession(withoutAgy());
   const video = videoFolder();
-  const shot = { ...SHOTS[1], fonte: 'nasa' };
+  const shot = { ...SHOTS[1], fonte: 'nasa', midia: 'imagem' };
   const started = resultOf(await callTool(server, 'start_archive_search', { ...startArguments(video), shots: [shot] }));
   fs.writeFileSync(path.join(started.folder, 'lista.json'), JSON.stringify({ lista: [{ ...NO_SOURCE_ENTRY, tentativas: tried }] }));
 
   const [left] = (await concludeFolder({ server, video, workFolder: started.folder })).structuredContent.problems;
 
   assert.deepEqual(left.fontes, ['esa-eso', 'pexels', 'pixabay', 'the-met', 'natural-earth']);
+});
+
+async function concludedShots(shots, lista, copies, video = videoFolder()) {
+  const { server } = await openSession(withoutAgy());
+  const started = resultOf(await callTool(server, 'start_archive_search', { ...startArguments(video), shots }));
+  for (const [name, source] of Object.entries(copies)) fs.copyFileSync(source, path.join(started.folder, name));
+  fs.writeFileSync(path.join(started.folder, 'lista.json'), JSON.stringify({ lista }));
+  return { inputs: JSON.parse(fs.readFileSync(path.join(started.folder, 'inputs.json'), 'utf8')), result: await concludeFolder({ server, video, workFolder: started.folder }) };
+}
+
+const problemsOf = ({ result }) => result.structuredContent.problems.map(({ cena, problem }) => [cena, problem]);
+
+test('footage of the event is taken at 360p, and with the permission of whoever filmed it when its publisher is another', needsFfmpeg, async () => {
+  const shot = { ...SHOTS[1], registro: 'acontecimento' };
+  const entry = { ...CLIP_ENTRY, filmagem: { ...FILMED, ...EVENT, filmadoPor: 'Fire Department', cessao: 'Footage released by the Fire Department under CC BY 3.0, https://fire.example.org/licence' } };
+
+  const { result } = await concludedShots([shot], [entry], { 'cena-5.mp4': files.smallClip });
+
+  assert.equal(result.isError, undefined, result.content[0].text);
+});
+
+test('a shot that asks for footage of the event does not take an illustration for it', needsFfmpeg, async () => {
+  const refused = await concludedShots([{ ...SHOTS[1], registro: 'acontecimento' }], [CLIP_ENTRY], { 'cena-5.mp4': files.clip });
+
+  assert.deepEqual(problemsOf(refused), [[5, 'footage-not-the-event']]);
+});
+
+test('two shots of one Lista never show the same illustration, even as two cuts of it', needsFfmpeg, async () => {
+  const shots = [SHOTS[1], { ...SHOTS[1], cena: 4 }];
+  const lista = [CLIP_ENTRY, { ...CLIP_ENTRY, cena: 4, arquivo: 'cena-4.mp4' }];
+
+  const refused = await concludedShots(shots, lista, { 'cena-5.mp4': files.clip, 'cena-4.mp4': makeClip('another-cut.mp4', 4.8) });
+
+  assert.deepEqual(problemsOf(refused), [[4, 'clip-already-shown'], [5, 'clip-already-shown']]);
+});
+
+function channelShowing(placement, { tipo = 'video', videoLongo } = {}) {
+  const projeto = newTemporaryFolder('estudio-projeto-');
+  const video = path.join(projeto, 'videos', 'Vulcão');
+  fs.mkdirSync(video, { recursive: true });
+  if (videoLongo) fs.writeFileSync(path.join(video, 'video.md'), `---\nvideoLongo: ${videoLongo}\n---\n`);
+  fs.writeFileSync(path.join(projeto, 'licencas.json'), JSON.stringify({
+    schemaVersion: 1, entradas: [{ id: 'L001', arquivo: 'videos/x/ativos/x.mp4', hash: 'x', tipo, urls: CLIP_ENTRY.urls, colocacoes: [placement] }],
+  }));
+  return video;
+}
+
+test('an illustration another Vídeo of the channel shows is named to the search and refused when it comes back', needsFfmpeg, async () => {
+  const video = channelShowing({ video: 'Pompeia', onde: 'cena 12' });
+
+  const { inputs, result } = await concludedShots([SHOTS[1]], [CLIP_ENTRY], { 'cena-5.mp4': files.clip }, video);
+
+  assert.deepEqual(inputs.clipesUsados, [CLIP_ENTRY.urls.pagina]);
+  const [{ problem, message }] = result.structuredContent.problems;
+  assert.equal(problem, 'clip-already-shown');
+  assert.match(message, /Pompeia, cena 12/);
+});
+
+test('the clip a Short shares with its long Vídeo, and the one already placed on the same shot, are not repetitions', needsFfmpeg, async () => {
+  for (const video of [channelShowing({ video: 'Pompeia', onde: 'cena 12' }, { videoLongo: 'Pompeia' }), channelShowing({ video: 'Vulcão', onde: 'cena 5' })]) {
+    const { result } = await concludedShots([SHOTS[1]], [CLIP_ENTRY], { 'cena-5.mp4': files.clip }, video);
+    assert.equal(result.isError, undefined, result.content[0].text);
+  }
 });
 
 test('a refused agy run is corrected by a new run in the same folder, which gets the Lista and its problems and keeps the good files', needsFfmpeg, async () => {
