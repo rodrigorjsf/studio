@@ -132,7 +132,7 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - **The rule.** Each shot of the Plano states its `funcao` (`situar`, `mostrar`, `explicar`, `provar`, `sentir`); `plugin/estudio/scripts/lib/visuais.mjs` holds the looks each one takes and `plano` refuses the rest. `visuais` in the answer counts the looks and advises where they stop changing; an advice never refuses. A Plano with no `funcao` stays valid.
 - **The living photo.** `tratamento: "viva"` on an `arquivo` photograph or an `ia` image: the camera moves into it by a depth map (`profundidade`, MiDaS v2.1 small, MIT, on her computer, optional, about 65 MB). Drawn in `foto-viva.tsx` on a canvas, with no graphics card and no new package, so `atualizar-modelo` brings it to an Estúdio already created. Fire, smoke or water moves only in a generated picture (`vivo` in `enquadramento.json`), never in a record. Without the model the photo is drawn flat.
 - **The marks.** `marcas` in `enquadramento.json`: a circle, an arrow, a line, a strike or a written word, drawn on its Palavra-gatilho and tied to a point of the picture. The renders refuse `invalid-enquadramento` with what is wrong in each shot.
-- **Not built yet.** The explanatory drawing, a quick maquette drawn by the template, the paper collage and the Blender maquette for a main moment are the next looks of the rule.
+- **Next.** The drawing, the quick maquette and the collage came with 0.9.10, below. The Blender maquette for a main moment is not built yet.
 - Proof: `tests/visuais.test.mjs`, `tests/enquadramento.test.mjs`, `tests/profundidade.test.mjs`, `tests/narrado-foto-viva.test.mjs`, `tests/preparar.test.mjs`. No Vídeo has been made with it yet, and the Windows installer step was not run on Windows.
 
 ## Built: what would stop or waste a paid call, checked before it (plugin 0.9.9, ADR 0030)
@@ -142,6 +142,24 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - **The spend caps** are classes of their own in `limits.mjs`: `no-balance` with `limite` `teto` (the project's, which she raises) or `teto-da-conta` (the one Google sets on the billing account by its tier) [verified: Gemini API docs "Billing", 2026-12-25], beside `saldo`. They are read from the message; the wording on HTTP 429 comes from Google's developer forum, not from a Vídeo of ours.
 - **The facts of a picture.** Every image request, thumbnail and Google Flow shot says `era`, `absent` (what did not exist yet) and `people` (the exact number); `plugin/estudio/mcp/picture-facts.mjs` refuses it `invalid` before it is paid when one is missing, the prompt names what the list excludes or the prompt counts more people than the number given. The list is written as part of the scene, as Gemini's guide asks [verified: Gemini API docs "Image generation", best practices, 2026-12-25].
 - Proof: `tests/mcp-check-before-spending.test.mjs`, `tests/mcp-picture-facts.test.mjs`. Neither ran on the real API yet, and no Vídeo was made with them.
+
+## Built: drawings and quick maquettes, a stage several shots share (plugin 0.9.10, ADR 0031)
+
+- **Why.** What a tragedy needs explained is mostly what nobody photographed: why the stairs filled with smoke, how far a ladder reached. A photograph shows one instant, a generated picture gets floors and distances wrong, a card is read and not seen.
+- **What the Plano states.** `tipo` `desenho` or `maquete`, only for `situar` and `explicar`, with `entende` (the one thing the viewer understands after it), `ativo` (the file it will be drawn in) and, for a maquette, `medidas`, each with its source. `plano` refuses the shot without them.
+- **The stage.** Shots with the same `ativo` share one SVG drawing or one JSON of pieces in metres. It stays as the shot before left it, and two in a row have no cut. The `passos` of each shot, in `construcao/enquadramento.json`, say what happens on which word: a part rises, is named, measured, struck out, moved, burns, and the camera goes to what is said.
+- **How it is drawn.** By the template, on the processor, with no new package and no graphics card, the same frame everywhere. The drawing is traced by hand and trembles; the maquette has a small renderer of its own with sun, shadow and smoke, about 20 seconds of render for a second of video on four cores.
+- **What is refused before a frame is drawn** (`invalid-enquadramento`): a file that names a piece or a colour the template does not have, a step on a part that does not exist or on a word not said in the shot, a measure whose line has another length, a step that would change nothing, a text too small for a phone. A still is held only against the shot it shows and those that share its stage, and is refused with `modelo-desatualizado` in an Estúdio whose template cannot draw it yet.
+- **Two levels of maquette.** The quick one is for several moments a Vídeo and is judged by whether a viewer understands it on a phone; the Blender one is for a main moment. A wrong measure, era or fact rejects both (maintainer, 2026-12-25).
+- Proof: `tests/palco.test.mjs` (also holds the Motion designer's manual to the rules), `tests/narrado-palco.test.mjs` (renders both), `tests/enquadramento.test.mjs`. A 31-second example on the fire of Vídeo 03 was drawn with it; no Vídeo has been made with it yet.
+
+## Built: the collage, one paper table several shots share (plugin 0.9.10, ADR 0032)
+
+- **What it is.** `tratamento: "colagem"` on photographs or images in a row: each lands on the same table at the start of its shot, tied by a thread to the one before, and the camera travels with no cut. For `provar`, `explicar` and `situar`, never `mostrar` or `sentir`.
+- **What the Motion designer sets**, in `construcao/enquadramento.json`, with every point measured on the picture: a name typed under it (`nome`), the outline of a cut-out (`recorte`), where the camera closes in (`foco`, `zoom`), and the marks, now with a highlighter for a line of a page (`grifo`).
+- **What is refused.** An AI image laid as evidence (`provar`) or on the same table as evidence, a picture shorter than 1.5 seconds, a record cut out when it is there to prove, and any field of another look on such a shot.
+- **The cut-out needs no model.** It follows points given by hand, with a white edge, as scissors do. A subject with no clear shape stays a print.
+- Proof: `tests/narrado-colagem.test.mjs` (renders), `tests/enquadramento.test.mjs`, `tests/visuais.test.mjs`, `tests/prova-narrado.test.mjs`. No Vídeo has been made with it yet.
 
 ## Built: Gemini limits told apart (issue #223)
 

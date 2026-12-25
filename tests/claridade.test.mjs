@@ -54,6 +54,17 @@ test('the brightness of each picture is estimated from its file before any rende
   assert.deepEqual([out.problemas, out.semMedida, out.minimo, out.alvo], [[], [], { video: 65, cena: 40 }, [90, 130]]);
 });
 
+test('a photo on the paper of a collage, a drawing and a maquette are no pictures to be lit', needsFfmpeg, () => {
+  const prepared = videoWith([120, 20, 120, 120], { enquadramento: { cenas: { 2: { nome: 'o laudo' } } } });
+  const plano = JSON.parse(fs.readFileSync(path.join(prepared.video, 'plano.json'), 'utf8'));
+  plano.cenas[1].tratamento = 'colagem';
+  Object.assign(plano.cenas[2], { tipo: 'desenho', ativo: 'construcao/desenhos/corte.svg' });
+  Object.assign(plano.cenas[3], { tipo: 'maquete', ativo: 'construcao/maquetes/predio.json' });
+  fs.writeFileSync(path.join(prepared.video, 'plano.json'), JSON.stringify(plano));
+  const out = claridade(prepared);
+  assert.deepEqual([out.passed, out.cenas.map(({ cena }) => cena), out.semMedida], [true, [1], []], JSON.stringify(out));
+});
+
 const DARK_NUMBERS = { brilho: 0.62, saturacao: 0.25, azul: 0.15 };
 
 test('the bright look barely dims a picture, and a dark grade written in numbers takes a well lit Vídeo under the limit', needsFfmpeg, () => {

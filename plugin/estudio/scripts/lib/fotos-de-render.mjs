@@ -6,11 +6,13 @@ import { streamsOf } from './medidas.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { isNonNegativeNumber } from './valores.mjs';
 import { runTool } from './programa.mjs';
+import { isCollage } from './visuais.mjs';
 
 const JPEG_FILE = /\.jpe?g$/i;
 const FRAME_LONG_SIDE_MULTIPLE = 2;
 const KEN_BURNS_ZOOM = 0.08;
 const KEN_BURNS_DRIFT = 0.02;
+const CUT_OUT_ZOOM = 2;
 const MAX_COPY_SHARE = 0.9;
 const JPEG_QUALITY = 2;
 const NAME_HASH_LENGTH = 16;
@@ -49,12 +51,16 @@ function copySizeOf(photo, frame, zoom) {
   return { largura: Math.round(photo.largura * share), altura: Math.round(photo.altura * share) };
 }
 
+// A cut-out fills its place on the table with a share of the picture, so the picture is drawn that much larger.
+const largerSideOf = (recorte) => Math.max(...[0, 1].map((axis) => Math.max(...recorte.map((point) => point[axis])) - Math.min(...recorte.map((point) => point[axis])))) / 100;
+
 function zoomsByFile(document, framing) {
   const zooms = new Map();
   document.cenas.forEach((cena, index) => {
     if (typeof cena.ativo !== 'string' || !IMAGE_FILE.test(cena.ativo)) return;
-    const stated = framing?.cenas?.[String(index + 1)]?.zoom;
-    const zoom = isNonNegativeNumber(stated) ? stated : KEN_BURNS_ZOOM;
+    const { zoom: stated, recorte } = framing?.cenas?.[String(index + 1)] ?? {};
+    const asked = isNonNegativeNumber(stated) ? stated : KEN_BURNS_ZOOM;
+    const zoom = isCollage(cena) && Array.isArray(recorte) ? Math.max(asked, CUT_OUT_ZOOM) / largerSideOf(recorte) : asked;
     zooms.set(cena.ativo, Math.max(zoom, zooms.get(cena.ativo) ?? 0));
   });
   return zooms;

@@ -121,6 +121,22 @@ test('the inputs hold the Plano\'s shots with the words spoken over each, the to
   assert.ok(inputs.cenas.every((cena) => !('funcao' in cena) && !('aparencia' in cena)), 'a Plano with no funcao says nothing about looks');
 });
 
+test('the viewer is told what a drawing or a maquette is meant to make clear', async () => {
+  const agy = standInAgy({ review: 'fails' });
+  const fixture = videoComPlano({ comAposta: true });
+  const plano = planoOf(fixture);
+  const cenas = plano.cenas.map((cena, index) => ({
+    ...cena, funcao: 'explicar', ...(index === 0 ? { tipo: 'desenho', entende: 'a lava desce pelo lado da cidade', ativo: 'construcao/desenhos/vulcao.svg' } : {}),
+  }));
+  fs.writeFileSync(path.join(fixture.video, 'plano.json'), JSON.stringify({ ...plano, cenas }));
+
+  const { answer } = await judge(agy, { fixture });
+
+  const [drawn, ...others] = JSON.parse(fs.readFileSync(path.join(answer.folder, 'inputs.json'), 'utf8')).cenas;
+  assert.deepEqual([drawn.aparencia, drawn.entende], ['desenho', 'a lava desce pelo lado da cidade']);
+  assert.ok(others.every((cena) => !('entende' in cena)));
+});
+
 test('the viewer is told what each shot is there to do and how it looks, when the Plano says it', async () => {
   const agy = standInAgy({ review: 'fails' });
   const fixture = videoComPlano({ comAposta: true });
@@ -135,7 +151,7 @@ test('the viewer is told what each shot is there to do and how it looks, when th
     inputs.cenas.map(({ funcao, aparencia }) => [funcao, aparencia]),
     cenas.map(({ tipo, funcao }) => [funcao, tipo === 'cartao' ? 'cartao' : 'viva']),
   );
-  for (const name of ['funcao', 'aparencia']) assert.ok(personaText().includes(`\`${name}\``), `the persona names ${name}`);
+  for (const name of ['funcao', 'aparencia', 'entende']) assert.ok(personaText().includes(`\`${name}\``), `the persona names ${name}`);
 });
 
 test('the persona names every input the run gives it, so the rules and the inputs never drift apart', async () => {

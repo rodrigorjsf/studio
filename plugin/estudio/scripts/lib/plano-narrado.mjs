@@ -5,10 +5,11 @@ import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
 import { PALAVRAS } from './layout.mjs';
 import { MEDIA_SOURCES } from './licencas.mjs';
 import { intactLock, videoPath } from './narracao-estagio.mjs';
+import { STAGE_KINDS, stageShotProblem } from './palco.mjs';
 import { isText, readJson } from './valores.mjs';
 import { looksOf, shotLookProblem, statesPurposes } from './visuais.mjs';
 
-export const NARRADO_SCENES = ['arquivo', 'ia', 'cartao'];
+export const NARRADO_SCENES = ['arquivo', 'ia', 'cartao', ...STAGE_KINDS];
 export const NARRADO_FPS = 30;
 // The sizes the Plano may ask an AI image in: a larger one is only for a shot the picture is
 // zoomed or cropped in, since it costs half as much again.
@@ -45,7 +46,7 @@ function sourceProblem(cena) {
   if (cena.tipo === 'ia' && !isText(cena.semRegistro)) return 'ia needs semRegistro: why no archive record shows this scene, since archive comes first';
   if (cena.tipo === 'cartao' && !isText(cena.texto)) return 'cartao needs its texto';
   if ('ativo' in cena && !isInsideVideo(cena.ativo)) return 'ativo must be a file path inside the Vídeo folder';
-  return shotFootageProblem(cena) ?? imageSizeProblem(cena);
+  return stageShotProblem(cena) ?? shotFootageProblem(cena) ?? imageSizeProblem(cena);
 }
 
 function startProblem(cena, palavras) {
@@ -60,7 +61,8 @@ function startProblem(cena, palavras) {
   return null;
 }
 
-function sceneProblems(cena, n, { palavras, duracao, purposesAreStated }) {
+function sceneProblems(cenas, index, { palavras, duracao, purposesAreStated }) {
+  const [cena, n] = [cenas[index], index + 1];
   const say = (message) => (message ? [`cena ${n}: ${message}`] : []);
   if (!isNumber(cena?.inicio) || !isNumber(cena?.fim) || cena.inicio < 0 || cena.inicio >= cena.fim) {
     return say('needs inicio and fim in seconds, inicio before fim');
@@ -69,7 +71,7 @@ function sceneProblems(cena, n, { palavras, duracao, purposesAreStated }) {
     ? sourceProblem(cena)
     : `tipo ${JSON.stringify(cena.tipo ?? null)} is not a shot of a Narrado Vídeo (${NARRADO_SCENES.join(', ')})`;
   return [
-    ...say(kindProblem ?? shotLookProblem(cena, purposesAreStated)),
+    ...say(kindProblem ?? shotLookProblem(cenas, index, purposesAreStated)),
     ...say(startProblem(cena, palavras)),
     ...say(cena.fim > duracao + SAME_TIME ? `ends at ${cena.fim} s, after the Narração (${duracao} s)` : null),
   ];
@@ -110,8 +112,10 @@ function rhythmProblem({ planosPorMinuto, alvo, faixa }) {
   return [`the shot list runs at ${planosPorMinuto} shots a minute; the channel's template asks for ${alvo}, within ${SHOTS_PER_MINUTE_TOLERANCE * 100}%`];
 }
 
+// The share of each kind of shot; a drawing or a maquette is named only when the Vídeo has one.
 export function mixOf(cenas) {
-  const counts = Object.fromEntries(NARRADO_SCENES.map((tipo) => [tipo, cenas.filter((cena) => cena?.tipo === tipo).length]));
+  const counts = Object.fromEntries(NARRADO_SCENES.map((tipo) => [tipo, cenas.filter((cena) => cena?.tipo === tipo).length])
+    .filter(([tipo, count]) => count > 0 || !STAGE_KINDS.includes(tipo)));
   return Object.fromEntries(Object.entries(counts).map(([tipo, count]) => [tipo, cenas.length === 0 ? 0 : round(count / cenas.length)]));
 }
 
@@ -131,7 +135,7 @@ export function narradoProblems(cenas, {
   const purposesAreStated = statesPurposes(cenas);
   return {
     problems: [
-      ...cenas.flatMap((cena, index) => sceneProblems(cena, index + 1, { palavras, duracao, purposesAreStated })),
+      ...cenas.flatMap((_, index) => sceneProblems(cenas, index, { palavras, duracao, purposesAreStated })),
       ...coverageProblems(cenas, duracao),
       ...rhythmProblem(ritmo),
     ],
