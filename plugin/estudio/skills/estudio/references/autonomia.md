@@ -40,6 +40,10 @@ The topic Gate is where she chooses the Aposta: the topic with its promise, its 
 
 The option changes nothing under `baixa` and `média`, where the Gate is hers anyway (`not-eligible`), and nothing after the topic: every other stop under `alta` is yours. A topic outside the niche is hers whatever the option says. She changes the option with `/estudio:perfil`.
 
+## Freeing the disk
+
+Deleting the files of a published Vídeo ([edicao](../../edicao/SKILL.md) step 9) does not follow her Autonomia: it cannot be undone, so it has an answer of its own, `perfil.limpeza`, recorded by `registrar-limpeza`. With `automática` you show her the list and clean the drafts, the images and the narration once each stage is released, without a question; with `perguntar`, or with no answer, she says yes to each list. Her `automática` covers what she publishes from the day she gave it. The delivered files, everything of a Short she discarded and a Vídeo older than that answer are hers: `limpar-publicado` refuses them from you with `final-needs-her-word`, `discarded-needs-her-word` and `older-needs-her-word`.
+
 ## What stays hers at any Autonomia
 
 Higgsfield credits and Higgsedit (her account), the Pré-corte (it changes her recording), the Kit de marca and its learnings (her identity), the issue drafts, her answer to a Hipótese de desempenho (the gate `hipotese`, with the one test kept beside it) and her word that a Vídeo tries that test, a cost over the Kit's ceilings, and her review of the edit. `aprovar-automatico` refuses these with `never-automatic`. Her answer to a hypothesis is never a `decisao`: it is recorded by `registrar-hipotese` (and the Vídeo that tries its test by `registrar-tentativa`) only with what she said ([edicao](../../edicao/SKILL.md) step 8).

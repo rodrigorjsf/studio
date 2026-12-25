@@ -338,7 +338,7 @@ When it refuses with `over-video-ceiling` or `over-monthly-ceiling` (the Kit's c
 | `reason: "not-ready"` | The alignment has problems (`problemas`): narrate the stretch they name again. |
 | `reason: "narracao-locked"` | It is locked already (`aprovadoEm`). |
 
-After the lock nothing changes the Narração unless she reopens stretches (below): `montar-narracao`, `alinhar-narracao` and `aprovar-narracao` refuse with `narracao-locked`, `narrate` refuses its folder with `locked` (nothing is spent), and `narracao` reports `travada.intacta: false` if the file itself was touched, which you tell her at once. A later voice change in the Kit never reaches a Vídeo already narrated.
+After the lock nothing changes the Narração unless she reopens stretches (below): `montar-narracao`, `alinhar-narracao` and `aprovar-narracao` refuse with `narracao-locked`, `narrate` refuses its folder with `locked` (nothing is spent), and `narracao` reports `travada.intacta: false` if the file itself was touched, which you tell her at once (`travada.limpa: true` is no such thing: the file was freed from the disk after the publication). A later voice change in the Kit never reaches a Vídeo already narrated.
 
 #### Reopening a few stretches after the lock
 
@@ -370,7 +370,7 @@ Each topic yields the long Vídeo and three **Shorts**. A Short is a Vídeo of i
 
 | Result | What to do |
 |---|---|
-| `created: true`, `narracao: "travada"` | The Short exists at `Planejamento` with its own locked Narração (the stretch cut from the long one, with its words timed from 0) and its own copy of the long Vídeo's Kit. `ativos` lists the files of the long Plano's shots over the stretch that were copied into the Short's folder (`registrado: true` when the asset's licence now also lists the Short, so its credit follows; a clip also has its `midia`, `registro`, `gravadoEm` and `segundos`, how long it surely lasts: hand them to the Roteirista with the file). The Plano of the Short is the [plano skill](../plano/SKILL.md)'s, with the shots on the Short's own clock. Tell her in one line. |
+| `created: true`, `narracao: "travada"` | The Short exists at `Planejamento` with its own locked Narração (the stretch cut from the long one, with its words timed from 0) and its own copy of the long Vídeo's Kit, with the captions of a Short: `legendas` says where they come from (`estudio`, the studio's large outlined capitals; `kit`, the Kit's `legendas.curtos`; `video-longo`, the same as the long Vídeo). `ativos` lists the files of the long Plano's shots over the stretch that were copied into the Short's folder (`registrado: true` when the asset's licence now also lists the Short, so its credit follows; a clip also has its `midia`, `registro`, `gravadoEm` and `segundos`, how long it surely lasts: hand them to the Roteirista with the file). The Plano of the Short is the [plano skill](../plano/SKILL.md)'s, with the shots on the Short's own clock. Tell her in one line. |
 | `created: true`, `narracao: "aguardando-gancho"` | The stretch was given with a `gancho`: see "The hook line" below. |
 | `reason: "stretch-outside-narracao"` | A word index is not in the Narração, the stretch runs backwards, or a word is not the one at that index (`message`). Read the words again. |
 | `reason: "stretch-length"` | The stretch lasts less than 45 or more than 60 seconds (`duracaoSeg`, `message`). Choose another end. With a `gancho`, the stretch lasts 35 to 60 seconds. |
@@ -409,6 +409,7 @@ Until the hook line is joined, `plano` on the Short answers `no-plano` or `narra
 | `reason: "roteiro-claimless"` | A sentence looks factual and restates no claim (`frases`): reword it to a claim, or add it to `afirmacoes`. |
 | `reason: "afirmacao-unknown"`, `"afirmacao-not-in-roteiro"` | An `afirmacoes` entry names a claim the long Dossiê does not have, or its `frase` is not said in the script (`afirmacoes`). |
 | `reason: "cenas-outside-plano"` | A scene number is past the long Plano's scenes (`cenas`, `cenasDoLongo`). |
+| `reason: "media-cleaned"` | The long Vídeo was published and its images and narration were freed from the disk ([edicao skill](../edicao/SKILL.md) step 9). Tell her in one line that a new Short of this topic needs new images and a new narration, so it is a new Vídeo with its own cost. |
 | `reason: "cenas-without-file"` | A scene the script names has no file yet (`cenas`): the archive search or the images have not brought it. Name other scenes, or write the Short once `receber-lista-de-arquivo` or `receber-imagens-geradas` has brought it. A `cartao` shot needs no file. |
 
 A Short cut from the long Narração, with or without a hook line, needs no verdict on its facts or its script: its words are the long Vídeo's, already judged. It needs only the Crítico do espectador's verdict below. Only the Short with a script of its own is held at `montar-curto`, by the verdicts of the two Críticos of its script.

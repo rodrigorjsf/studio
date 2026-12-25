@@ -5,12 +5,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { estado, isFinished, nfc, subfolders } from './estado.mjs';
-import { channelAnswerProblems, plataformasDoKit, validateKit } from './kit.mjs';
+import {
+  channelAnswerProblems, kitOfShort, plataformasDoKit, validateKit,
+} from './kit.mjs';
 import { KIT, PROJETOS, VIDEO_KIT, VIDEOS } from './layout.mjs';
 import { layoutsWithoutApproval } from './miniatura-aprovacao.mjs';
 import { findProjeto, freezeVideoKits } from './projeto.mjs';
-import { isObject, parseJson } from './valores.mjs';
-
+import { isObject, parseJson, readJson } from './valores.mjs';
 
 // The edit is a JSON object holding only the fields that change. Objects merge field by
 // field; any other value (text, number, list, null) replaces the old one whole.
@@ -88,7 +89,7 @@ export function atualizarKitVideo(folder, nome, videoNome) {
   }
   const videoDir = subfolders(path.join(dir, VIDEOS)).find((name) => nfc(name) === video.id);
   const kitFile = path.join(dir, KIT);
-  fs.copyFileSync(kitFile, path.join(dir, VIDEOS, videoDir, VIDEO_KIT));
-  const { aprovadoEm } = JSON.parse(fs.readFileSync(kitFile, 'utf8'));
-  return { updated: true, projeto: projeto.id, video: video.id, aprovadoEm };
+  const kit = readJson(kitFile);
+  fs.writeFileSync(path.join(dir, VIDEOS, videoDir, VIDEO_KIT), `${JSON.stringify(video.videoLongo ? kitOfShort(kit).kit : kit, null, 2)}\n`);
+  return { updated: true, projeto: projeto.id, video: video.id, aprovadoEm: kit.aprovadoEm };
 }

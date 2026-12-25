@@ -106,7 +106,7 @@ test('the Prova runs on a Short: a vertical render that follows the Short\'s own
   const out = prova(render('boa'));
   assert.equal(out.veredito, 'aprovado', JSON.stringify(out.problemas));
   assert.deepEqual(out.checks.map((entry) => [entry.check, entry.status]), [
-    ['loudness', 'passed'], ['clipping', 'passed'], ['silence', 'passed'], ['frames', 'passed'], ['speech', 'passed'], ['sync', 'passed'],
+    ['loudness', 'passed'], ['clipping', 'passed'], ['silence', 'passed'], ['frames', 'passed'], ['brightness', 'passed'], ['captions', 'passed'], ['speech', 'passed'], ['sync', 'passed'],
   ]);
   const { speech, sync } = byCheck(out);
   assert.deepEqual([speech.palavrasDoMaster, speech.palavrasDoRender, speech.taxaDeErro], [111, 111, 0]);

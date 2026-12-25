@@ -1,4 +1,4 @@
-import { CLIP_FILE } from './filmagens.mjs';
+import { CLIP_FILE } from './layout.mjs';
 import { isNumber } from './gatilho.mjs';
 
 // What a shot is there to do for whoever watches (`funcao`), and the looks that can do it

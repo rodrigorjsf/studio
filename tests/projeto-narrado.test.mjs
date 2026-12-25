@@ -41,7 +41,7 @@ test('a Narrado Projeto is created with a Kit holding its channel block, a music
       formulaDoTitulo: '',
     },
     voz: { provedor: null, voz: null, estilo: '' },
-    visual: { receita: 'C', estilo: '', ancoras: [] },
+    visual: { receita: 'C', estilo: '', ancoras: [], tom: 'claro' },
     pastaDeMusica: 'musica',
     custo: { porVideo: null, porMes: null },
     segundaOpiniaoGemini: false,

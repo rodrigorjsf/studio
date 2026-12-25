@@ -9,7 +9,7 @@ import { claimlessSentences, claimsInScript } from './dossie.mjs';
 import { shortsOf } from './entrega-narrado.mjs';
 import { nfc } from './estado.mjs';
 import { SAME_TIME, isNumber, plain } from './gatilho.mjs';
-import { kitOfVideo } from './kit.mjs';
+import { kitOfShort, kitOfVideo } from './kit.mjs';
 import {
   CURTO_REFERENCIA, DOSSIE, GANCHO_AUDIO, GANCHO_FALA, NARRACAO, NARRACAO_AUDIO, NARRACAO_PRONUNCIA, NARRACAO_REGISTRO, PALAVRAS, PLANO, ROTEIRO,
   ROTEIRO_CURTO_AUDIO, ROTEIRO_CURTO_FALA, VIDEO_KIT,
@@ -407,7 +407,7 @@ export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText
   if (checked.refusal) return { created: false, ...checked.refusal };
   const { cut = null, restated = [] } = checked;
 
-  const kit = kitOfVideo(long.dir);
+  const { kit, legendas } = kitOfShort(kitOfVideo(long.dir));
   const video = nfc(curtoNome);
   const promise = { promessa: request.promessa, entrega: request.entrega };
   const dir = createNarradoVideo(path.resolve(long.dir, '..', '..'), video, { status: 'Planejamento', videoLongo: long.video, promise });
@@ -425,6 +425,7 @@ export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText
     status: 'Planejamento',
     ...promise,
     path: `projetos/${long.projeto}/videos/${video}`,
+    legendas,
     trecho: cut === null ? null : {
       inicio: request.inicio, fim: request.fim, deSeg: cut.de, ateSeg: cut.ate,
     },

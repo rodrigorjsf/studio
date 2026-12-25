@@ -197,6 +197,10 @@ test('a change inside the first minute, in a shot, its framing or the sound, nee
       fs.mkdirSync(inVideo(prepared.video, 'construcao'), { recursive: true });
       fs.writeFileSync(inVideo(prepared.video, 'construcao/enquadramento.json'), '{"cenas": {"1": {"modo": "inteiro"}}}\n');
     },
+    'enquadramento ': (prepared) => {
+      fs.mkdirSync(inVideo(prepared.video, 'construcao'), { recursive: true });
+      fs.writeFileSync(inVideo(prepared.video, 'construcao/enquadramento.json'), '{"tom": "claro"}\n');
+    },
     som: (prepared) => replaceMixedAudio(prepared, (wav) => { wav[wav.length >> 3] ^= 0x7f; }),
   };
   for (const [part, edit] of Object.entries(edits)) {
@@ -205,7 +209,7 @@ test('a change inside the first minute, in a shot, its framing or the sound, nee
     const answer = planPreview(prepared.dir);
     assert.equal(answer.planned, true, `${part}: ${JSON.stringify(answer)}`);
     assert.equal(answer.needed, true, part);
-    assert.deepEqual(answer.mudou, [part], part);
+    assert.deepEqual(answer.mudou, [part.trim()], part);
   }
 });
 
