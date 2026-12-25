@@ -58,6 +58,8 @@ const TECHNICAL_QC_CODES = {
   'frozen-frames': 'quadros congelados',
   speech: 'fala',
   clipping: 'som estourado',
+  brightness: 'imagens escuras',
+  captions: 'legenda difícil de ler',
   silence: 'silêncio',
   frames: 'quadros',
   sync: 'sincronia',
