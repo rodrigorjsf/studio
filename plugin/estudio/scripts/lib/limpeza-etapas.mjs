@@ -32,15 +32,17 @@ export const isPublished = (record, now) => PUBLISHED_STATUSES.has(statusOf(reco
 export const isDiscarded = ({ record, dir }) => isShort(record) && statusOf(record) === 'Arquivado'
   && record.url == null && record.entregueEm == null && !hasFinalVideo(dir);
 
-const longVideoOf = (video, record) => (isShort(record) ? nfc(record.videoLongo) : video);
+export const longVideoOf = (video, record) => (isShort(record) ? nfc(record.videoLongo) : video);
 
-// Every Vídeo of the Projeto. One whose document cannot be read is `ilegivel`: it counts as not
-// published, so what it uses stays, and it may be a Short of any family.
+// Every Vídeo of the Projeto. One whose document cannot be read is `ilegivel`: it counts as in
+// production, so what it uses stays, and it may be a Short of any family.
 export const recordedVideosOf = (projetoDir) => videosOf(path.join(projetoDir, VIDEOS))
   .map(({ video, dir }) => {
     const { record } = readVideoRecord({ dir, video });
     return isObject(record) ? { video, dir, record } : { video, dir, record: {}, ilegivel: true };
   });
+
+export const inProductionOf = (videos, now) => videos.filter((other) => !isPublished(other.record, now) && !isDiscarded(other));
 
 const daysAfter = (publicadoEm, days) => new Date(Date.parse(publicadoEm) + days * DAY_MS);
 
@@ -72,11 +74,11 @@ function mediaStage({ video, record, tipo }, videos, now) {
   return released(MIDIAS);
 }
 
-// The Vídeos that may still draw a file: every one in production, and a published one while its own
-// images wait, since the Short or the Formato they wait for is made from what it uses. With no `tipo`
-// (a damaged briefing) nobody can tell what waits, so all of them count.
-export const stillDrawingOf = (videos, tipo, now) => videos.filter((other) => !isDiscarded(other)
-  && (!isPublished(other.record, now) || tipo === null || !mediaStage({ ...other, tipo }, videos, now).liberada));
+// The published Vídeos whose own images wait: the Short or the Formato they wait for is made from what
+// they use, another family's file included. With no `tipo` (a damaged briefing) nobody can tell what
+// waits, so all of them count.
+export const waitingForMoreOf = (videos, tipo, now) => videos.filter((other) => isPublished(other.record, now)
+  && (tipo === null || !mediaStage({ ...other, tipo }, videos, now).liberada));
 
 function finalStage(record, now) {
   const from = daysAfter(record.publicadoEm, LIMPEZA_DIAS_DO_VIDEO_FINAL);

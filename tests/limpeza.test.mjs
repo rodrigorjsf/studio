@@ -273,10 +273,14 @@ test('correcting the link of an older Vídeo does not make it new for her standi
   stay(folder, DRAFTS);
 });
 
-test('her standing yes covers what she published on the day she gave it', async () => {
+test('her standing yes covers a Vídeo dated the same day, and not one published hours before it', async () => {
   const { dir } = publishedFamily();
   runWithEnv({ ESTUDIO_NOW: `${PUBLICADO_EM}T18:00:00.000Z` }, 'registrar-limpeza', dir, 'automática');
-  assert.equal((await confirmed(await cleaner(dir), LONGO, { autorizadoPor: 'estudio' })).cleaned, true);
+  const clean = await cleaner(dir);
+  publish(dir, LONGO, `${PUBLICADO_EM}T01:00:00.000Z`);
+  assert.equal((await confirmed(clean, LONGO, { autorizadoPor: 'estudio' })).reason, 'older-needs-her-word');
+  publish(dir, LONGO, PUBLICADO_EM);
+  assert.equal((await confirmed(clean, LONGO, { autorizadoPor: 'estudio' })).cleaned, true);
 });
 
 test('with no final file in entrega the versions stay: one of them may be the only copy', async () => {
@@ -598,6 +602,19 @@ test('estado lists the published Vídeos with something a released stage lets go
     write(folderOf(dir, LONGO), 'limpeza.json', record);
     assert.equal(run('estado', dir).out.isEstudio, true, record);
   }
+});
+
+test('the edit of a published Vídeo holds nothing of its own family, whatever it says', async () => {
+  const { dir, folder } = publishedFamily({ shorts: SHORTS.slice(0, 1) });
+  write(dir, 'src/videos/minutos-finais-pompeia/Video.tsx', 'export const Video = () => <Titulo>O último dia de Pompeia</Titulo>;');
+  write(dir, 'src/videos/minutos-finais-curto-1/Video.tsx', '// Pompeia, part 1');
+  write(projetoDir(dir, PROJETO), 'licencas.json', json({
+    schemaVersion: 1,
+    entradas: [{ id: 'imagem-1', arquivo: `videos/${LONGO}/quadros/A.png`, colocacoes: [{ video: LONGO, onde: 'cena 3' }] }],
+  }));
+  const cleaned = await confirmed(await cleaner(dir), LONGO);
+  assert.equal(cleaned.cleaned, true);
+  left(folder, DRAFTS);
 });
 
 test('estado never says the published file left while it is still on disk', async () => {

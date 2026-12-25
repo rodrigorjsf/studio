@@ -146,12 +146,18 @@ const reportOf = (folder, { stages, chosen, lists, confirmacao, descartado }, no
   discoDoWsl: insideWslDisk(folder),
 });
 
-const dayOf = (date) => new Date(date).toISOString().slice(0, 10);
+const DAY_ALONE = /^\d{4}-\d{2}-\d{2}$/;
+const localDayOf = (moment) => {
+  const date = new Date(moment);
+  return [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+};
+// A date with no time may be any moment of its day, so it is older only when her yes came on a later day.
+const cameBefore = (publicadoEm, moment) => (DAY_ALONE.test(publicadoEm) ? publicadoEm < localDayOf(moment) : Date.parse(publicadoEm) < Date.parse(moment));
 
-// Her standing yes is for the Vídeos she publishes from that day on. An older one is covered only
-// after she said yes to a cleanup of its own.
+// Her standing yes is for the Vídeos she publishes from then on. An older one is covered only after
+// she said yes to a cleanup of its own.
 const isOlderThanHerYes = ({ publicadoEm }, limpezas, desde) => !limpezas.some(({ autorizadoPor }) => autorizadoPor === HER)
-  && (desde === null || dayOf(publicadoEm) < dayOf(desde));
+  && (desde === null || cameBefore(publicadoEm, desde));
 
 function authorityRefusal(folder, input, { record }, { lists, limpezas, descartado }) {
   if (input.autorizadoPor === HER) return null;

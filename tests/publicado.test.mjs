@@ -126,6 +126,11 @@ test('publicar keeps the date of the publication when she corrects only the link
   assert.equal(publicar({ url: URL_DO_VIDEO }).publicadoEm, '2026-12-01');
   publicar({ url: URL_DO_VIDEO, publicadoEm: '2126-12-01' });
   assert.ok(Date.parse(publicar({ url: URL_DO_VIDEO }).publicadoEm) <= Date.now());
+
+  // Delivered again after changes, it goes out again: a new publication, not a correction.
+  publicar({ url: URL_DO_VIDEO, publicadoEm: '2026-12-01' });
+  record(dir, NARRADO, 'Pompeia', { status: 'Entregue' });
+  assert.notEqual(publicar({ url: URL_DO_VIDEO }).publicadoEm, '2026-12-01');
 });
 
 test('publicar on an Arquivado Vídeo records where it went up and keeps it Arquivado', () => {

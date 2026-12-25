@@ -104,7 +104,7 @@ export const isMainVideo = (name) => name.toLowerCase().endsWith('.mp4');
 // The full Vídeos of the Entrega: an overlay (MOV) is a layer without her voice, never the Vídeo.
 function deliveredIn(dir) {
   const folder = path.join(dir, ENTREGA);
-  if (!fs.existsSync(folder)) return [];
+  if (!fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return [];
   return fs.readdirSync(folder, { withFileTypes: true })
     .filter((entry) => entry.isFile() && isMainVideo(entry.name) && fs.statSync(path.join(folder, entry.name)).size > 0)
     .map((entry) => nfc(entry.name));

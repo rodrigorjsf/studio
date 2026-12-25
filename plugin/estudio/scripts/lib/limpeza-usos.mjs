@@ -6,7 +6,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { nfc, subfolders } from './estado.mjs';
-import { recordedVideosOf, stillDrawingOf } from './limpeza-etapas.mjs';
+import {
+  inProductionOf, longVideoOf, recordedVideosOf, waitingForMoreOf,
+} from './limpeza-etapas.mjs';
 import { KIT, PROJETO_DOC, PROJETOS, REGISTRO_DE_LICENCAS } from './layout.mjs';
 import { briefingTipo } from './tipo.mjs';
 import { isObject } from './valores.mjs';
@@ -130,6 +132,16 @@ const once = (compute) => {
   };
 };
 
+const remembering = (compute) => {
+  const kept = new Map();
+  return (key) => {
+    if (!kept.has(key)) kept.set(key, compute(key));
+    return kept.get(key);
+  };
+};
+
+const familyOf = (projeto, { video, record }) => `${projeto}/${longVideoOf(video, record)}`;
+
 // Reads the Estúdio at most once, and only when somebody asks: `usersOf({projeto, video, dir})`
 // answers the function that says who uses a file of that Vídeo, or null.
 export function usesIn(folder, now) {
@@ -137,38 +149,49 @@ export function usesIn(folder, now) {
   const everyone = once(() => subfolders(projetosDir).flatMap((name) => {
     const dir = path.join(projetosDir, name);
     const videos = recordedVideosOf(dir);
-    const stillDrawing = new Set(stillDrawingOf(videos, briefingTipo(path.join(dir, PROJETO_DOC)), now));
-    return videos.map((video) => ({ ...video, projeto: nfc(name), aindaUsa: stillDrawing.has(video) }));
+    const inProduction = new Set(inProductionOf(videos, now));
+    const waiting = new Set(waitingForMoreOf(videos, briefingTipo(path.join(dir, PROJETO_DOC)), now));
+    return videos.map((video) => ({
+      ...video, projeto: nfc(name), familia: familyOf(nfc(name), video), emProducao: inProduction.has(video), esperaMais: waiting.has(video),
+    }));
   }));
-  const videoDocuments = once(() => everyone().filter(({ aindaUsa }) => aindaUsa)
-    .map((video) => ({ ...video, documents: [...filesOf(video.dir, DOCUMENTS)].map(documentOf) })));
+  // Whether a Vídeo may still draw the files of a family: every one in production and, of the other
+  // families, a published one that waits. The images of one family are released together, so its own
+  // published Vídeos, the one being cleaned among them, hold nothing of it.
+  const drawsFrom = (familia) => (other) => other.emProducao || (other.esperaMais && other.familia !== familia);
+  const videoDocuments = remembering((dir) => [...filesOf(dir, DOCUMENTS)].map(documentOf));
   const projetoDocuments = once(() => subfolders(projetosDir).map((name) => {
     const [kit, licences] = [KIT, REGISTRO_DE_LICENCAS].map((file) => path.join(projetosDir, name, file)).map((file) => (fs.existsSync(file) ? documentOf(file) : null));
     return { projeto: nfc(name), kit, licences };
   }));
-  const sources = once(() => {
-    const isDrawing = new Map();
-    const learn = (key, aindaUsa) => isDrawing.set(key, aindaUsa || isDrawing.get(key) === true);
-    everyone().forEach((video) => [...slugsOf(video), folded(video.video)].forEach((key) => learn(key, video.aindaUsa)));
+  const allSources = once(() => {
     const registered = registeredIn(path.join(folder, SOURCE_FOLDER, 'Root.tsx'));
     const ownerOf = (relative) => {
       const [, group, owner, ...inside] = relative.split('/');
       if (!FOLDERS_OF_ONE_VIDEO.includes(group) || owner === undefined) return null;
       return inside.length > 0 ? owner : owner.replace(/\.[^.]+$/, '');
     };
-    const isFinished = (slug) => slug !== null && isDrawing.get(registered.get(slug) ?? slug) === false;
-    const all = [...filesOf(path.join(folder, SOURCE_FOLDER), SOURCES)].map((file) => {
+    return [...filesOf(path.join(folder, SOURCE_FOLDER), SOURCES)].map((file) => {
       const relative = path.relative(folder, file).split(path.sep).join('/');
-      return { file, relative, slug: ownerOf(relative) };
+      const slug = ownerOf(relative);
+      return { file, relative, slug, owner: registered.get(slug) ?? slug };
     });
-    const read = all.filter(({ slug }) => !isFinished(slug)).map((source) => ({ ...source, document: documentOf(source.file) }));
+  });
+  const sourceDocument = remembering(documentOf);
+  const importsOf = remembering((file) => remembering((slug) => importsFrom(sourceDocument(file), slug)));
+  const sourcesFor = remembering((familia) => {
+    const draws = drawsFrom(familia);
+    const isDrawing = new Map();
+    everyone().forEach((video) => [...slugsOf(video), folded(video.video)].forEach((key) => isDrawing.set(key, draws(video) || isDrawing.get(key) === true)));
+    const isFinished = ({ slug, owner }) => slug !== null && isDrawing.get(owner) === false;
+    const read = allSources().filter((source) => !isFinished(source));
     // The edit of a finished Vídeo needs nothing, unless one that is still read takes a part of it.
-    let waiting = all.filter(({ slug }) => isFinished(slug));
+    let unread = allSources().filter(isFinished);
     for (let found = read; found.length > 0;) {
       const importers = found.filter(({ relative }) => !NAMES_EVERY_VIDEO.test(relative));
-      const imported = new Set(waiting.map(({ slug }) => slug).filter((slug) => importers.some(({ document }) => importsFrom(document, slug))));
-      found = waiting.filter(({ slug }) => imported.has(slug)).map((source) => ({ ...source, document: documentOf(source.file) }));
-      waiting = waiting.filter(({ slug }) => !imported.has(slug));
+      const imported = new Set(unread.map(({ slug }) => slug).filter((slug) => importers.some(({ file }) => importsOf(file)(slug))));
+      found = unread.filter(({ slug }) => imported.has(slug));
+      unread = unread.filter(({ slug }) => !imported.has(slug));
       read.push(...found);
     }
     return read;
@@ -177,16 +200,19 @@ export function usesIn(folder, now) {
   return function usersOf({ projeto, video, dir }) {
     const name = folded(video);
     const nameFrom = (other) => (other.projeto === projeto ? other.video : `${other.projeto}/${other.video}`);
+    const isItself = (other) => path.resolve(other.dir) === path.resolve(dir);
+    const familia = once(() => everyone().find(isItself)?.familia ?? null);
+    const drawing = once(() => everyone().filter(drawsFrom(familia())).filter((other) => !isItself(other)));
     const uses = once(() => [
-      ...videoDocuments().filter((other) => path.resolve(other.dir) !== path.resolve(dir)).map((other) => ({
+      ...drawing().map((other) => ({
         usadoPor: nameFrom(other),
-        paths: other.documents.flatMap((document) => usesOf(document, name)),
+        paths: videoDocuments(other.dir).flatMap((document) => usesOf(document, name)),
       })),
       ...projetoDocuments().filter(({ kit }) => kit).map((other) => ({
         usadoPor: `${other.projeto}/${KIT}`, paths: usesOf(other.kit, name),
       })),
-      ...projetoDocuments().filter(({ licences }) => licences).flatMap((other) => licencedUses(other, name, everyone(), nameFrom)),
-      ...sources().map(({ relative, document }) => ({ usadoPor: relative, ...sourceUse(relative, document, name) })),
+      ...projetoDocuments().filter(({ licences }) => licences).flatMap((other) => licencedUses(other, name, drawing(), nameFrom)),
+      ...sourcesFor(familia()).map(({ file, relative }) => ({ usadoPor: relative, ...sourceUse(relative, sourceDocument(file), name) })),
     ].filter(({ paths, everything }) => everything || paths.length > 0));
     const byFolder = new Map();
     return (arquivo) => {
@@ -201,11 +227,11 @@ export function usesIn(folder, now) {
 
 // The Registro de licenças names every Vídeo an asset was placed in: it is in use while one of them
 // may still draw it.
-function licencedUses({ projeto, licences }, name, videos, nameFrom) {
+function licencedUses({ projeto, licences }, name, drawing, nameFrom) {
   return licences.objects.map(({ object }) => object).filter(({ arquivo, colocacoes }) => typeof arquivo === 'string' && Array.isArray(colocacoes)).flatMap(({ arquivo, colocacoes }) => {
     const paths = spellingsOf(arquivo).flatMap((text) => pathsAfter(text, `${name}/`));
     if (paths.length === 0) return [];
     const placed = new Set(colocacoes.map((place) => (typeof place?.video === 'string' ? nfc(place.video) : null)));
-    return videos.filter((other) => other.aindaUsa && other.projeto === projeto && placed.has(other.video)).map((other) => ({ usadoPor: nameFrom(other), paths }));
+    return drawing.filter((other) => other.projeto === projeto && placed.has(other.video)).map((other) => ({ usadoPor: nameFrom(other), paths }));
   });
 }
