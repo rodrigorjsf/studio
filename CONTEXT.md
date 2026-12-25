@@ -336,6 +336,10 @@ _Avoid_: legenda (that is the burned-in caption), caption, descrição (alone), 
 The sheet delivered with a long Narrado Vídeo's Entrega that the Criadora applies in YouTube Studio by copy and paste, generated last because it reads what the build settles: three title variants, the description (summary, the Dossiê's sources, the credits block of the Registro de licenças and chapters from the script's beats), the three thumbnails (each with its phrase drawn in the Kit's thumbnail style, when the Kit has one) and the reminder to set the "AI use" field. Its titles, summary, keywords and category are the packaging the Estrategista de embalagem wrote during the build, and its thumbnails are the ones made during it. The studio never uploads it.
 _Avoid_: packaging sheet (in the Criadora's words), ficha, metadata
 
+**Limpeza**:
+The freeing of the disk after a Vídeo is published, in three stages: the working files once it is on air, the images and the narration once the long Vídeo and its Shorts are published (28 days later in a Gravado Projeto), and the delivered files after the 28-day numbers. A Short archived without ever being delivered is freed once its long Vídeo is published. She is shown the list first, and the script, the Plano, the licences, the costs, the decisions, the texts, the thumbnails and the numbers always stay, with a small sheet of the images. Her Perfil says whether the studio does the first two stages by itself for what she publishes from then on; the delivered files and a discarded Short are asked for every time.
+_Avoid_: arquivar (that is closing the Vídeo), backup, faxina, cleanup (in the Criadora's words)
+
 **Rascunho de issue**:
 A report the Diretor writes, stripped of the Criadora's words, names and paths, proposing a fix or an improvement to the studio itself; it leaves her computer only when she approves it.
 _Avoid_: bug report, ticket, feedback

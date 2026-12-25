@@ -6,6 +6,7 @@ import {
   decodeAudio, edgeSilence, encodeWav, joinWithoutClicks,
 } from '../../mcp/wav.mjs';
 import { kitOfVideo } from './kit.mjs';
+import { hashEvenCleaned, wasCleaned } from './limpeza-registro.mjs';
 import {
   NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_PENDENTES, NARRACAO_PRONUNCIA, NARRACAO_REGISTRO, PALAVRAS,
 } from './layout.mjs';
@@ -65,6 +66,7 @@ function stretchMap(dir, trechos, clips, sampleRate, pauses) {
 }
 
 const hasAudioIn = (dir) => ({ arquivo }) => fs.existsSync(videoPath(dir, arquivo));
+const hadAudioIn = (dir) => ({ arquivo }) => hasAudioIn(dir)({ arquivo }) || wasCleaned(dir, arquivo);
 
 const hasAudioOfAnotherText = (dir, assembledStretches, { arquivo, texto }) => assembledStretches
   .some((entry) => entry.arquivo === arquivo && entry.texto !== texto && entry.sha256 === sha256Of(videoPath(dir, arquivo)));
@@ -83,7 +85,12 @@ function pendingStretches(dir, { locked, reaberta, trechos }, isNarrated) {
 
 const writePendingPlan = (dir, stretches) => fs.writeFileSync(videoPath(dir, NARRACAO_PENDENTES), pendingPlanText(stretches));
 
-const isIntact = (dir, locked) => fs.existsSync(videoPath(dir, NARRACAO_AUDIO)) && sha256Of(videoPath(dir, NARRACAO_AUDIO)) === locked.sha256;
+// `limpa`: the audio is the locked one and the cleanup after the publication deleted it, which is no damage.
+const lockShown = (dir, locked) => ({
+  aprovadoEm: locked.aprovadoEm,
+  intacta: hashEvenCleaned(dir, NARRACAO_AUDIO) === locked.sha256,
+  ...(wasCleaned(dir, NARRACAO_AUDIO) && { limpa: true }),
+});
 
 export function narracao(folder, projetoNome, videoNome) {
   const {
@@ -93,7 +100,7 @@ export function narracao(folder, projetoNome, videoNome) {
   const voz = locked?.voz ?? kitOfVideo(dir)?.canal?.voz;
   if (!voz?.provedor) return { checked: false, reason: 'no-voice', projeto, video };
   if (!locked) fs.mkdirSync(videoPath(dir, NARRACAO), { recursive: true });
-  const isNarrated = locked ? hasAudioIn(dir) : narratedWithItsTextIn(dir);
+  const isNarrated = locked ? hadAudioIn(dir) : narratedWithItsTextIn(dir);
   const listed = trechos.map((trecho) => {
     const { id, arquivo, texto } = trecho;
     const narrado = isNarrated(trecho);
@@ -119,7 +126,7 @@ export function narracao(folder, projetoNome, videoNome) {
     },
     montada: assembled,
     alinhada: assembled && alignmentOf(dir, trechos).alignment !== undefined,
-    travada: locked ? { aprovadoEm: locked.aprovadoEm, intacta: isIntact(dir, locked) } : null,
+    travada: locked ? lockShown(dir, locked) : null,
     reaberta: reaberta ? { abertaEm: reaberta.abertaEm, pedido: reaberta.pedido, trechos: reopenedStretches(dir, reaberta, trechos) } : null,
   };
 }

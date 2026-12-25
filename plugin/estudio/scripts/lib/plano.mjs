@@ -37,6 +37,7 @@ import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
 import { boxProblem } from './ingest.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { PALAVRAS, PLANO, PRINTS, VIDEO_DOC, ZONA_DO_ROSTO } from './layout.mjs';
+import { wasCleaned } from './limpeza-registro.mjs';
 import { narradoProblems, narradoShotReference } from './plano-narrado.mjs';
 import { notionLevels } from './notion.mjs';
 import { refusedWith } from './turnos.mjs';
@@ -154,7 +155,7 @@ function quadrosProblems(quadros, dir, duracao, labelled) {
     const say = (message) => problems.push(`quadro ${i + 1}: ${message}`);
     if (!isNumber(quadro.tempo) || quadro.tempo < 0 || quadro.tempo > duracao) say(`tempo must be a moment of the Master (0 to ${duracao} s)`);
     const arquivo = typeof quadro.arquivo === 'string' ? quadro.arquivo : '';
-    if (!arquivo.endsWith('.png') || !fs.existsSync(path.join(dir, ...arquivo.split('/')))) say(`${arquivo || 'arquivo'} has not been rendered`);
+    if (!arquivo.endsWith('.png') || !(fs.existsSync(path.join(dir, ...arquivo.split('/'))) || wasCleaned(dir, arquivo))) say(`${arquivo || 'arquivo'} has not been rendered`);
     return problems;
   });
 }

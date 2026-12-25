@@ -31,3 +31,4 @@ export const CLARIDADE_MINIMA_DA_CENA = 40;
 export const CLARIDADE_ALVO = [90, 130];
 export const PARADA_SEGUNDOS = 3;
 export const CENA_SEM_MUDANCA_MAX_SEGUNDOS = 8;
+export const LIMPEZA_DIAS_DO_VIDEO_FINAL = 28;

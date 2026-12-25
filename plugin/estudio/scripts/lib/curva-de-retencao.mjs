@@ -77,7 +77,7 @@ function inputProblem(input) {
 }
 
 function sceneSourceOf(dir, publishedSeconds) {
-  const reference = narradoShotReference(dir);
+  const reference = narradoShotReference(dir, { evenCleaned: true });
   if (reference.reason) return { entregaSeg: null, reason: reference.reason };
   if (!isSameLength(reference.duracao, publishedSeconds)) return { entregaSeg: reference.duracao, reason: DIFFERENT_LENGTH };
   const scenes = scenesOf(readJson(path.join(dir, PLANO)));
