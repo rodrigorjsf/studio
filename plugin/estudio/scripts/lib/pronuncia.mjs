@@ -117,7 +117,7 @@ function readList(file) {
 const sameWord = (listed, said) => listed === said || (isLowerCase(listed) && listed === said.toLowerCase());
 
 // Nothing but a space between two words, or the dot of an initial ("George S. Patton", "J.J. Abrams").
-const isOneName = (text, before, after) => (isInitial(before.word) ? /^(?:\.\s*|\s+)$/ : /^\s+$/).test(text.slice(before.end, after.at));
+const isOneName = (text, before, after) => (isInitial(before.word) ? /^(?:\.[^\S\n]*|[^\S\n]+)$/ : /^[^\S\n]+$/).test(text.slice(before.end, after.at));
 
 const saysWhole = (text, tokens, start) => ({ words }) => words.every((word, index) => {
   const token = tokens[start + index];
@@ -199,7 +199,7 @@ const isNameBy = ({ names, common }) => ({
   const lower = word.toLowerCase();
   if (SENTENCE_OPENERS.has(lower) || common.has(lower)) return false;
   const next = tokens[index + 1];
-  return place === 'after-initial' || (next !== undefined && next.at - end === 1 && isCapitalized(next.word));
+  return place === 'after-initial' || needsSound(word) || (next !== undefined && next.at - end === 1 && isCapitalized(next.word));
 };
 
 // How two neighbours of a text hang together as one name: 'direct' ("Bento Rodrigues", "George S.
@@ -217,8 +217,11 @@ const isSingleWhole = (unit) => unit.whole && unit.first === unit.last;
 
 // A name made of a listed word and another one is someone else ("Wesley Snipes" when the list has
 // "Wesley Izabel"), so the listed word does not decide it. A word she lists as common that only
-// opens the sentence ("Enquanto Wesley chorava") is no part of the name after it.
+// opens the sentence ("Enquanto Wesley chorava") is no part of the name after it, and neither is an
+// acronym ("o PM Wesley") or a listed word that owns the surname ("a Alemanha de Hitler").
 function changesReading(part, other, link, { names }) {
+  if (other.whole && isAcronym(other.nome)) return false;
+  if (link === 'particle' && other.whole && other.last < part.first && part.nome === part.entry.words.at(-1)) return false;
   if (link === null || (link === 'particle' && other.whole && !isSingleWhole(other))) return false;
   if (!other.whole && other.entry === part.entry && !other.isNew) return false;
   return !(other.whole && !isListed(other.entry) && other.place === 'opening' && !names.has(other.nome));

@@ -203,6 +203,8 @@ test('a surname said alone is covered by the whole name, and two names joined by
 test('a name after a title or an initial is a name, and the title is not', () => {
   assert.deepEqual(missingIn('O capitão, Sr. Schettino, negou tudo. Ninguém acreditou no Dr. Hoffmann, da Av. Paulista.'), ['Schettino', 'Hoffmann', 'Paulista']);
   assert.deepEqual(missingIn('O general George S. Patton falou. Com ele, George H. Bush e J. J. Abrams.'), ['George S. Patton', 'George H. Bush', 'Abrams']);
+  assert.deepEqual(missingIn('O Cmte. Schettino negou. Quem escreveu foi J. K. Rowling.'), ['Schettino', 'Rowling']);
+  assert.deepEqual(missingIn('Schettino fugiu antes de todos.'), ['Schettino']);
   assert.deepEqual(missingIn('Era o plano B. Hoje ninguém lembra. Tomou vitamina C. Depois dormiu.'), []);
 });
 
@@ -218,12 +220,22 @@ test('a word of a listed name inside another name decides nothing: the other per
   assert.deepEqual(missingWith('O ator Wesley Snipes chegou.', { nomes: [WESLEY, SNIPES], comuns: [] }), []);
   assert.deepEqual(missingWith('O piloto John Silva decolou.', { nomes: [KENNEDY], comuns: ['Maria Silva'] }), ['John Silva']);
   assert.deepEqual(missingWith('O irmão, John da Silva, ficou.', { nomes: [KENNEDY], comuns: ['Silva'] }), ['John da Silva']);
+  assert.deepEqual(missingWith('O piloto Carlos Kennedy decolou.', { nomes: [KENNEDY], comuns: ['Carlos'] }), ['Carlos Kennedy']);
+  assert.deepEqual(missingWith('Ali, John Kennedy parou.', { nomes: [{ ...KENNEDY, nome: 'John F. Kennedy' }], comuns: [] }), []);
   assert.deepEqual(missingWith('O capitão Schettino da Costa Crociere fugiu.', { nomes: [SCHETTINO], comuns: ['Costa Crociere'] }), []);
 });
 
 test('a word that only opens the sentence and is listed as common does not join the name after it', () => {
   assert.deepEqual(missingWith('Fugiram Wesley e a filha.', { nomes: [WESLEY], comuns: [] }), ['Fugiram Wesley']);
   assert.deepEqual(missingWith('Fugiram Wesley e a filha.', { nomes: [WESLEY], comuns: ['Fugiram'] }), []);
+});
+
+test('a listed surname beside a listed word that is no part of the name keeps its reading, and one entry for the surname settles the rest', () => {
+  assert.deepEqual(missingWith('O PM Wesley atirou.', { nomes: [WESLEY], comuns: ['PM'] }), []);
+  assert.deepEqual(missingWith('A Alemanha de Kennedy mudou.', { nomes: [KENNEDY], comuns: ['Alemanha'] }), []);
+  assert.deepEqual(missingWith('Na Itália Schettino virou símbolo.', { nomes: [SCHETTINO], comuns: ['Itália'] }), ['Itália Schettino']);
+  assert.deepEqual(missingWith('Na Itália Schettino virou símbolo.', { nomes: [SCHETTINO, { ...SCHETTINO, nome: 'Schettino' }], comuns: ['Itália'] }), []);
+  assert.deepEqual(missingWith('Carlos Kennedy decolou. Era de Carlos.', { nomes: [KENNEDY], comuns: ['Carlos'] }), ['Carlos Kennedy']);
 });
 
 test('a word said alone is missing while the names that hold it disagree, or none gives its sound', () => {

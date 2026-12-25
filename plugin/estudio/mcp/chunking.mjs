@@ -2,7 +2,7 @@ const SENTENCE_END = /(?<ending>[.!?…]+["'”’»)\]]*)\s+|\n[ \t]*\n\s*/g;
 const CLAUSE_END = /[,;:—–]\s+/g;
 const WORD_END = /\s+/g;
 export const TITLE_ABBREVIATIONS = new Set([
-  'sr', 'sra', 'srta', 'dr', 'dra', 'prof', 'profa', 'av', 'exmo', 'exma', 'cel', 'gen', 'cap', 'maj', 'ten', 'brig', 'eng', 'des',
+  'sr', 'sra', 'srta', 'dr', 'dra', 'prof', 'profa', 'av', 'exmo', 'exma', 'cel', 'gen', 'cap', 'maj', 'ten', 'cmte', 'sgt', 'brig', 'eng', 'des', 'sen', 'dep', 'gov', 'mr', 'mrs',
 ]);
 
 const measurers = {

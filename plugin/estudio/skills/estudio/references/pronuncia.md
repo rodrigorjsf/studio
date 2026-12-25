@@ -60,7 +60,7 @@ Take the nationality from the Dossiê's sources. If they do not say it, look it 
 | `trocarNoTexto` | `true` writes `som` in place of the name in what the voice receives. Use it when you narrated the name with the instruction and it still came out wrong. |
 | `fonte` | Where the reading comes from: a URL, a Dossiê claim, or the rule below you applied. |
 
-`faltam` can carry a word that is no part of the name, because it opens the sentence ("Morreu Paula"): put that word alone in `comuns` ("Morreu") and list the name as it is ("Paula").
+`faltam` can carry a word that is no part of the name, because it opens the sentence ("Morreu Paula"): put that word alone in `comuns` ("Morreu") and list the name as it is ("Paula"). It can also join two things that are not one name ("Itália Schettino", "Capitão Schettino"). Never list the joined words, or the voice is told to read both that way: list each word alone, the surname in `nomes` with its person's reading ("Schettino") and the other word in `comuns` or `nomes`.
 
 `comuns` lists the names any Brazilian reads right from the spelling, with nothing to add. A foreign person never goes there, and neither does a name with W, K, Y or a spelling Portuguese does not have (`grafiaEstrangeira: true` in `faltam`): the list refuses it. The studio cannot see every foreign word: one with no capital letter and no W, K or Y ("design", "cockpit de voo"), or a French or Spanish name spelled with ordinary letters ("Bateau Mouche"), is yours to notice and put in `nomes`.
 

@@ -81,7 +81,7 @@ function namesOf(folder, stretches) {
   if (pronta) return list;
   const arquivo = path.join(video, ...NARRACAO_PRONUNCIA.split('/'));
   if (problemas.length > 0) throw new Refusal('names-invalid', `The list of names in ${NARRACAO_PRONUNCIA} is not valid: ${problemas.join('; ')}. Fix it, then narrate.`, { arquivo, problemas });
-  throw new Refusal('names-missing', `Nothing was narrated: ${NARRACAO_PRONUNCIA} does not say how these names sound: ${listedNames(faltam)}. Add each one to the list, then narrate.`, { arquivo, faltam });
+  throw new Refusal('names-missing', `Nothing was narrated: ${NARRACAO_PRONUNCIA} does not say how these names sound: ${listedNames(faltam)}. Add each one to the list, then narrate. When two of the words are not one name, list each word alone, never the two joined.`, { arquivo, faltam });
 }
 
 const retiredProviderRefusal = (provider) => new Refusal('retired', `The provider ${provider} was retired. The free voice is now kokoro, with the voice pm_alex: go through the voice step of the Grilling (/estudio:editar-projeto repeats it) to hear pm_alex and choose it, then narrate again.`);
