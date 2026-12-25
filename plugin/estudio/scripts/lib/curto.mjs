@@ -468,9 +468,9 @@ function hookClip(dir, reference) {
 
 const hookWords = (dir, reference, hookSeconds, tools) => heardScript(dir, reference.gancho, hookSeconds, tools, { audio: GANCHO_AUDIO, fala: GANCHO_FALA });
 
-function ownScriptClip(dir, reference) {
+function ownScriptClip(dir, reference, texto) {
   const file = videoPath(dir, ROTEIRO_CURTO_AUDIO);
-  if (!fs.existsSync(file)) return { reason: 'roteiro-not-narrated', details: { texto: reference.roteiro, arquivo: ROTEIRO_CURTO_AUDIO, voz: reference.voz } };
+  if (!fs.existsSync(file)) return { reason: 'roteiro-not-narrated', details: { texto, arquivo: ROTEIRO_CURTO_AUDIO, voz: reference.voz } };
   try {
     return { clip: decodeAudio(fs.readFileSync(file)) };
   } catch {
@@ -490,7 +490,8 @@ function heardScript(dir, text, seconds, { python, modelos }, { audio, fala }) {
 }
 
 // A Short with a script of its own: its narration is the take of that script alone, checked
-// word by word against the script, and locked once it lasts as long as a Short may.
+// word by word against the script, and locked once it lasts as long as a Short may. The script is
+// `roteiro.md`, the text the Críticos judged: the one in the reference is only what it started as.
 function montarRoteiroProprio(stage, tools, refuse) {
   const {
     projeto, video, dir, reference, long,
@@ -498,14 +499,15 @@ function montarRoteiroProprio(stage, tools, refuse) {
   const { refusal, pontoEmAberto } = scriptJudgement(dir);
   const { reason: unjudged, ...unjudgedDetails } = refusal ?? {};
   if (unjudged) return refuse(unjudged, unjudgedDetails);
-  const take = ownScriptClip(dir, reference);
+  const roteiro = fs.readFileSync(path.join(dir, ROTEIRO), 'utf8').trim();
+  const take = ownScriptClip(dir, reference, roteiro);
   if (take.reason) return refuse(take.reason, take.details);
   const { samples, sampleRate } = take.clip;
   const duracaoSeg = roundMs(samples.length / sampleRate);
   if (!isShortLength(duracaoSeg, OWN_SCRIPT_MIN_SECONDS)) {
     return refuse('short-length', { duracaoSeg, message: `the Short's own narration lasts ${duracaoSeg} s; it lasts ${OWN_SCRIPT_MIN_SECONDS} to ${SHORT_MAX_SECONDS} s` });
   }
-  const heard = heardScript(dir, reference.roteiro, duracaoSeg, tools, { audio: ROTEIRO_CURTO_AUDIO, fala: ROTEIRO_CURTO_FALA });
+  const heard = heardScript(dir, roteiro, duracaoSeg, tools, { audio: ROTEIRO_CURTO_AUDIO, fala: ROTEIRO_CURTO_FALA });
   if (heard.reason) return refuse(heard.reason, heard.details);
   lockNarracao(dir, {
     long, reference, samples, sampleRate, words: heard.words,

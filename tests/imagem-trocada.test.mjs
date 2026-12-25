@@ -7,7 +7,7 @@ import {
   PROJETO, VIDEO, planoNarrado, videoPlanejando, writePlano,
 } from './support/construcao.mjs';
 import {
-  SHORT, curtoEmConstrucao, folderOf, readJsonFile,
+  FROM, SHORT, TO, curtoEmConstrucao, folderOf, novoCurto, readJsonFile, stretchOf,
 } from './support/curto.mjs';
 import { curtoAprovado, custoDasImagens, gastarImagem } from './support/curto-espectador.mjs';
 import { cleanup, projetoDir, run } from './support/narrado.mjs';
@@ -66,7 +66,7 @@ test('in the internal review the Plano can no longer be approved, and a wrong pi
   assert.equal(planoOf(video).aprovadoEm, APPROVED_AT);
 });
 
-test('a Short takes the long Vídeo\'s new picture at no cost: the image by its command, the photo by its licence and its shot', () => {
+test('a Short takes a copy of the long Vídeo\'s new picture: the image by its command, the photo by its licence and its shot', () => {
   const { dir, video } = curtoEmConstrucao();
   const long = folderOf(dir, VIDEO);
   const [archive] = shotsOf(video, 'arquivo');
@@ -91,13 +91,44 @@ test('a Short takes the long Vídeo\'s new picture at no cost: the image by its 
   assert.equal(planoCheck(dir, SHORT).pronto.plano, true);
 });
 
-test('a Short that paid for no image has its redo refused until it is Nível 2 and its cost is approved', () => {
-  const { dir } = curtoEmConstrucao();
-  assert.equal(gastarImagem(dir, NEW_IMAGE).reason, 'not-nivel-2');
-  assert.equal(run('registrar-video', dir, PROJETO, SHORT, JSON.stringify({ nivel: 2 })).out.nivel, 2);
-  assert.equal(gastarImagem(dir, NEW_IMAGE).reason, 'no-cost-approval');
+test('a Short that paid for no image has its redo refused until it is Nível 2 and its cost is approved with the Gate closed', () => {
+  const { dir, video } = curtoEmConstrucao();
+  const register = (record) => assert.equal(run('registrar-video', dir, PROJETO, SHORT, JSON.stringify(record)).out.recorded, true);
+  const refusal = () => gastarImagem(dir, NEW_IMAGE).reason;
+  assert.equal(refusal(), 'not-nivel-2');
+  register({ nivel: 2 });
+  assert.equal(refusal(), 'no-cost-approval');
+
+  writePlano(video, { ...planoOf(video), creditosEstimados: 0 });
+  register({ gate: 'aberto' });
   assert.equal(curtoAprovado(dir).recorded, true);
   const approved = custoDasImagens(dir);
   assert.equal(approved.approved, true, JSON.stringify(approved));
+  assert.equal(refusal(), 'awaiting-approval');
+  register({ gate: null });
   assert.equal(gastarImagem(dir, NEW_IMAGE).authorized, true);
+
+  const [drawn] = shotsOf(video, 'ia');
+  writeInto(video, NEW_IMAGE);
+  const received = run('receber-imagens-geradas', dir, PROJETO, SHORT, JSON.stringify({ [drawn]: NEW_IMAGE })).out;
+  assert.deepEqual(received.escritas, [{ cena: drawn, ativo: NEW_IMAGE }], JSON.stringify(received));
+});
+
+test('a Short whose version was approved takes no new render, and the one made again shows the new picture', () => {
+  const { dir } = curtoEmConstrucao();
+  const long = folderOf(dir, VIDEO);
+  const register = (record) => assert.equal(run('registrar-video', dir, PROJETO, SHORT, JSON.stringify(record)).out.recorded, true);
+  for (const status of ['Revisão', 'Aprovado', 'Entregue']) {
+    register({ status });
+    assert.equal(run('nova-versao', dir, PROJETO, SHORT).out.reason, 'not-building', status);
+  }
+
+  const [drawn] = shotsOf(long, 'ia');
+  writeInto(long, NEW_IMAGE);
+  changeShot(long, drawn, { ativo: NEW_IMAGE });
+  register({ status: 'Arquivado' });
+  const palavras = readJsonFile(path.join(long, 'transcricao', 'palavras.json'));
+  const again = novoCurto(dir, 'Pompeia Curto 1 refeito', stretchOf(palavras, FROM, TO));
+  assert.equal(again.created, true, JSON.stringify(again));
+  assert.ok(again.ativos.some(({ arquivo }) => arquivo === NEW_IMAGE), JSON.stringify(again.ativos));
 });

@@ -356,6 +356,23 @@ test('a Short with a script of its own is narrated whole, shows the long Plano\'
   }
 });
 
+test('a Short\'s take is held against the script the Críticos judged, not the one the Short was created with', { skip: !hasShell && 'needs /bin/sh' }, () => {
+  const speech = speechStandIn();
+  try {
+    const { dir } = longWithDossie();
+    novoCurto(dir, SHORT, ownScript({ roteiro: `${OWN_SCRIPT} E esta frase saiu na revisão.` }));
+    const roteiro = path.join(folderOf(dir, SHORT), 'roteiro.md');
+    fs.writeFileSync(roteiro, `${OWN_SCRIPT}\n`);
+    curtoJulgado(dir);
+    assert.equal(montarDoRoteiro(dir, speech).texto, OWN_SCRIPT);
+    narrateOwnScript(dir, 32);
+    const out = montarDoRoteiro(dir, speech);
+    assert.deepEqual([out.assembled, out.palavras], [true, 11], JSON.stringify(out));
+  } finally {
+    speech.remove();
+  }
+});
+
 test('a Short\'s own narration lasts 20 to 60 seconds', { skip: !hasShell && 'needs /bin/sh' }, () => {
   const speech = speechStandIn();
   try {

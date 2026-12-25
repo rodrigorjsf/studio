@@ -44,7 +44,7 @@ It reports `pronto`, the `problemas` (each with a `codigo`, the claim `afirmacao
 | `disagreement-not-stated` | a source disagrees and the sentence does not say that the sources disagree |
 | `claim-not-in-script` | the sentence a claim supports is not in the script |
 | `claimless-factual-sentence` | a sentence with a number, a name or a quote has no claim |
-| `script-size` | the script is more than 10% away from the length the template asks for (a Short's is held to what a Short may last at the template's pace, never to the long Vídeo's length) |
+| `script-size` | the script is more than 10% away from the length the template asks for; a Short's holds fewer or more words than 20 to 60 seconds take at the template's pace, with no tolerance and never by the long Vídeo's length |
 | `no-roteiro`, `empty-roteiro` | the script does not exist, or has no sentence to narrate |
 
 When `pronto` is `false`, stop here: return `reprovado` with every problem word for word. Reading sources for a script that cannot pass wastes her time and the studio's.
