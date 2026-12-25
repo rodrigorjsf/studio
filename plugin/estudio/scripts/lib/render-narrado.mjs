@@ -7,7 +7,7 @@ import { previaJudgement } from './espectador.mjs';
 import { nfc } from './estado.mjs';
 import { framingRefusal } from './enquadramento.mjs';
 import { clipDrawingRefusal } from './filmagens.mjs';
-import { NARRADO_FPS, ONE_FRAME } from './plano-narrado.mjs';
+import { NARRADO_FPS, ONE_FRAME, SHOT_KINDS_WITH_FILE } from './plano-narrado.mjs';
 import { copiesAreCurrent, makeRenderCopies, shotsDrawingCopies } from './fotos-de-render.mjs';
 import {
   AUDIO_MIXADO, CLIP_FILE, CONSTRUCAO, ENQUADRAMENTO, PARTES_DO_RENDER, PARTES_PLANO, PLANO, PROPS_DO_RENDER,
@@ -18,7 +18,7 @@ import {
 } from './medidas.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { outdatedSharedFiles } from './modelo.mjs';
-import { STAGE_KINDS, stagesHash } from './palco.mjs';
+import { stagesHash } from './palco.mjs';
 import { plano } from './plano.mjs';
 import { depthMapsHash, forgetOldMaps, shotsWithoutDepth } from './profundidade.mjs';
 import { runTool, works } from './programa.mjs';
@@ -35,7 +35,6 @@ const FRAME_TOLERANCE = 0.001;
 export const AUDIO_BITRATE = '384k';
 export const AUDIO_SAMPLE_RATE = 48000;
 const PARTS_LIST = `${CONSTRUCAO}/partes.txt`;
-const SHOT_KINDS_WITH_FILE = ['arquivo', 'ia', ...STAGE_KINDS];
 export const FRAME_SIZES = {
   [COMPOSITION]: { largura: 1920, altura: 1080 },
   [SHORT_COMPOSITION]: { largura: 1080, altura: 1920 },

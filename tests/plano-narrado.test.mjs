@@ -98,7 +98,7 @@ test('archive comes first: an archive shot names its source, an AI shot says why
     'cena 2: arquivo needs the busca it was found with',
     'cena 5: ia needs semRegistro: why no archive record shows this scene, since archive comes first',
     'cena 7: cartao needs its texto',
-    'cena 8: tipo "camera" is not a shot of a Narrado Vídeo (arquivo, ia, cartao, desenho, maquete)',
+    'cena 8: tipo "camera" is not a shot of a Narrado Vídeo (arquivo, ia, animacao, cartao, desenho, maquete)',
     'cena 9: ativo must be a file path inside the Vídeo folder',
   ]);
 });
