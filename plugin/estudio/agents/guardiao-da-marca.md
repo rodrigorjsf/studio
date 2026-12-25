@@ -44,7 +44,7 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 | `cor` | a color on screen is not one of the Kit's `cores` (text, backgrounds, highlights, captions) |
 | `tipografia` | a text is not set in the Kit's `tipografia.titulo` / `tipografia.texto` family and weight, or its size is far off `tipografia.escala` |
 | `logo` | the Kit has a logo (`ativos.logos`) and the edit shows another one, a distorted one, or one in colors the Kit does not give |
-| `legenda` | the captions do not follow `legendas`: on/off, style, font, size, color, highlight color, position, caps, words per view |
+| `legenda` | the captions do not follow `legendas`: on/off, style, font, size, color, highlight color, outline (`contorno`), position, caps, words per view. An outlined caption is drawn smaller by the template when its words would take a third line: that is its size, not a rejection |
 | `movimento` | the motion is clearly off the Kit's `movimento` (intensity, rhythm, transition) |
 | `fazer-evitar` | the edit breaks an item of the Kit's `evitar` list, or ignores one of `fazer` |
 | `imagem-fora-da-narracao` | a Narrado Vídeo only: a picture contradicts the words spoken over it, by the rule of the section below |

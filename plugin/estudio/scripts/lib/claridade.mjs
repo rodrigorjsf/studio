@@ -119,9 +119,9 @@ async function estimatedShot({
     ?? (at > 0 ? await lookOf(scheduler, ffmpeg, file, size, framing) : null);
   if (!look) return none;
   const mask = await pictureMask({
-    scheduler, ffmpeg, file, frame: size, size, framing: framing.framing,
+    scheduler, ffmpeg, file, frame: size, size, framed: framing,
   });
-  return { brilho: brightnessOfLook(look, mask), ilegiveis: captionsNeedAPicture(kit) ? unreadableCaptions(kit, look, size) : [] };
+  return { brilho: brightnessOfLook(look, mask, framing), ilegiveis: captionsNeedAPicture(kit) ? unreadableCaptions(kit, look, size) : [] };
 }
 
 export async function claridade(folder, projetoNome, videoNome, ffmpeg) {

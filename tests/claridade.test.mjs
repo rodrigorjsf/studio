@@ -101,6 +101,12 @@ test('a picture that came dark is measured as the template lifts it, however muc
   near(brilhos(out)[3], 255);
 });
 
+test('a strong colour is measured too, past what one ffmpeg mixer takes', needsFfmpeg, () => {
+  const out = claridade(videoWith([110], { enquadramento: { tom: { brilho: 1, saturacao: 3, azul: 0, sombra: 0 } } }));
+  assert.deepEqual(out.semMedida, []);
+  near(brilhos(out)[1], 110);
+});
+
 test('a framing file that is not JSON is a problem before the render stops on it', needsFfmpeg, () => {
   const prepared = videoWith([110], { enquadramento: { tom: 'claro' } });
   fs.writeFileSync(path.join(prepared.video, 'construcao', 'enquadramento.json'), '{"tom": "cla');
@@ -115,6 +121,16 @@ test('a picture shown whole is judged by itself, not by the bars of Kit backgrou
   const out = claridade(prepared);
   near(brilhos(out)[1], 110, 5);
   near(brilhos(out)[2], 110, 5);
+});
+
+test('a picture on black that melts into a dark background is judged by what is seen of it', needsFfmpeg, () => {
+  const melted = { modo: 'inteiro', fundo: 'kit', clarear: true };
+  const prepared = videoWith([110, 110], { enquadramento: { cenas: { 1: melted } } });
+  ffmpeg('-y', '-f', 'lavfi', '-i', 'color=c=black:s=640x360,drawbox=x=280:y=140:w=80:h=80:c=0xA0A0A0:t=fill', '-frames:v', '1', path.join(prepared.video, 'ativos', 'foto-1.png'));
+  const kitFile = path.join(prepared.video, '..', '..', 'kit.json');
+  const kit = JSON.parse(fs.readFileSync(kitFile, 'utf8'));
+  fs.writeFileSync(kitFile, JSON.stringify({ ...kit, cores: { ...kit.cores, fundo: '#05080F', primaria: '#F5E6C8', texto: '#F5E6C8' } }));
+  assert.ok(brilhos(claridade(prepared))[1] > 100, 'the black around the subject was measured with it');
 });
 
 test('cards and drawings are not pictures, and a picture with no file yet is listed as not measured', needsFfmpeg, () => {

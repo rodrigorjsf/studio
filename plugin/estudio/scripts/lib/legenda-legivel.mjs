@@ -19,13 +19,18 @@ const bandTopOf = (posicao, height) => {
 
 export const captionsNeedAPicture = (kit) => kit?.legendas?.ativas === true && !kit.legendas.contorno;
 
-export function captionBandOf(kit, { width, height }) {
-  const bandHeight = (kit.legendas.tamanho / KIT_SHORT_SIDE) * (Math.min(width, height) / height) * CAPTION_LINES_HEIGHT;
+// Its top and bottom, as shares of the height of a frame shaped like `size`.
+export function captionRowsOf({ tamanho, posicao }, { width, height }) {
+  const share = (tamanho / KIT_SHORT_SIDE) * (Math.min(width, height) / height) * CAPTION_LINES_HEIGHT;
+  const top = bandTopOf(posicao, share);
+  return { top, bottom: top + share };
+}
+
+export function captionBandOf({ legendas }, size) {
+  const { width, height } = size;
+  const { top, bottom } = captionRowsOf(legendas, size);
   return {
-    left: Math.floor(width * CAPTION_SIDE),
-    right: Math.ceil(width * (1 - CAPTION_SIDE)),
-    top: Math.floor(height * bandTopOf(kit.legendas.posicao, bandHeight)),
-    bottom: Math.ceil(height * (bandTopOf(kit.legendas.posicao, bandHeight) + bandHeight)),
+    left: Math.floor(width * CAPTION_SIDE), right: Math.ceil(width * (1 - CAPTION_SIDE)), top: Math.floor(height * top), bottom: Math.ceil(height * bottom),
   };
 }
 

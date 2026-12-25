@@ -360,6 +360,19 @@ test('a shot the framing file shows whole on a dark Kit background is held again
   standIn('desfocada', { whisper: SCRIPT, vosk: shifted(SCRIPT, 0.04) });
   const beside = byCheck(prova(blurred, { folder: dark.dir })).frames.quadros[1].brilho;
   assert.ok(Math.abs(beside - frames.quadros[1].brilho) <= 3, `the blurred copy beside the whole picture was measured with it: ${beside} against ${frames.quadros[1].brilho}`);
+
+  fs.writeFileSync(path.join(dark.video, 'construcao', 'enquadramento.json'), JSON.stringify({ cenas: { 2: { modo: 'inteiro', area: 'livre' } } }));
+  const { tamanho } = readKit(dark.dir, PROJETO).legendas;
+  const freeUntil = Math.round(720 * (1 - 0.22 - 0.06) - (tamanho / 1080) * 720 * 2.4);
+  const freeFrom = Math.round(720 * 0.06);
+  const above = 'revisao/v01/livre.mp4';
+  ffmpeg('-i', path.join(dark.video, relative), '-i', path.join(ativos, 'figura.png'), '-filter_complex',
+    `[0:v]drawbox=x=0:y=0:w=iw:h=ih:c=0x${fundo.slice(1)}:t=fill:enable='between(t,${SHOT_SECONDS},${2 * SHOT_SECONDS})'[plain];[1:v]scale=-2:${freeUntil - freeFrom}[figure];[plain][figure]overlay=(W-w)/2:${freeFrom}:enable='between(t,${SHOT_SECONDS},${2 * SHOT_SECONDS})'[v]`,
+    '-map', '[v]', '-map', '0:a', '-c:v', 'libx264', '-c:a', 'copy', path.join(dark.video, above));
+  standIn('livre', { whisper: SCRIPT, vosk: shifted(SCRIPT, 0.04) });
+  const free = byCheck(prova(above, { folder: dark.dir })).frames;
+  assert.equal(free.status, 'passed', free.message);
+  assert.ok(Math.abs(free.quadros[1].brilho - frames.quadros[1].brilho) <= 4, `a picture kept above the captions was measured where it is not: ${free.quadros[1].brilho} against ${frames.quadros[1].brilho}`);
 });
 
 test('a render graded with the framing file\'s dark tom is held against references graded the same way, so no shot is mistaken for another', needsFfmpeg, () => {
