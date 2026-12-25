@@ -68,7 +68,7 @@ The studio's local server draws the image with the Gemini API and holds her key:
 Read, beside the Plano, the Kit's `canal.visual`: `estilo` (the sentence that fixes the look: pass it as `style`) and `ancoras` (the reference images: pass their absolute paths as `references`, at most 14, never a photograph of a real person). The frame is the Kit's `formato` (`aspectRatio`, `16:9` when the Kit says nothing).
 
 1. **Say what the image shows.** `shows` is one of `place`, `object`, `scene`, `crowd`, `invented-figure`, `abstract`. The studio never generates a document (a newspaper page, a letter, a certificate, any paper) nor the face of a real person who exists in photographs, and the server refuses both (`forbidden`). When a scene needs one of them, do not generate it: report the scene, so the real archive item is used, or an anonymous figure seen from behind.
-2. **Quote the price.** The `imageSize` entry of the tool's list gives the dated list price of each size. Use `2K` unless the Diretor says otherwise.
+2. **Quote the price.** The `imageSize` entry of the tool's list gives the dated list price of each size. Draw each shot in the `tamanho` its scene has in the Plano, and in `1K` when it has none, for a redo too: a larger size is paid for only where the Plano asks for it.
 3. **Clear it with the studio before paying**:
 
    ```bash

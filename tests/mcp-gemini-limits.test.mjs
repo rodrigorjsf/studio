@@ -168,7 +168,7 @@ test('a day limit draws the image with Nano Banana 2.1, and the answer says whic
   assert.deepEqual(fs.readFileSync(image.path), PNG_BYTES);
   assert.deepEqual(provider.models(), [MODEL_3, MODEL_2_1]);
   assert.match(image.cost.basis, /Nano Banana 2\.1/);
-  assert.equal(image.cost.usd, 0.0504);
+  assert.equal(image.cost.usd, 0.0336);
 });
 
 test('2.1 gets the whole request 3 got: text, references, JPEG, frame and size', async () => {

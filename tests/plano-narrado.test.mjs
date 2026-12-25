@@ -109,6 +109,30 @@ test('the Plano reports how its shots divide between archive, AI and cards', () 
   assert.deepEqual(out.mix, { arquivo: 0.78, ia: 0.11, cartao: 0.11 });
 });
 
+test('the Plano prices its AI images: 1K each, 2K only for the shot that asks for it', () => {
+  const fixture = planejando();
+  const drawn = (size) => ({ tipo: 'ia', semRegistro: 'nenhuma fotografia da cena sobreviveu', ...size });
+  const out = checked(fixture, (plano) => {
+    Object.assign(plano.cenas[0], drawn());
+    Object.assign(plano.cenas[1], drawn({ tamanho: '1K' }));
+    Object.assign(plano.cenas[2], drawn({ tamanho: '2K' }));
+  });
+  assert.deepEqual(out.problemas.plano, []);
+  assert.deepEqual(out.imagensDeIa, { porTamanho: { '1K': 3, '2K': 1 }, usd: 0.1512 });
+});
+
+test('the size of an AI image is one the Plano may ask for, and only an ia shot has it', () => {
+  const fixture = planejando();
+  const out = checked(fixture, (plano) => {
+    plano.cenas[0].tamanho = '2K';
+    plano.cenas[4].tamanho = '4K';
+  });
+  assert.deepEqual(out.problemas.plano, [
+    'cena 1: tamanho is the size of an AI image: only an ia shot has it',
+    'cena 5: tamanho must be one of: 1K, 2K (1K when left out)',
+  ]);
+});
+
 test('the Plano is not checked before the Narração is locked, or once its file changed', () => {
   const unlocked = planejando();
   fs.rmSync(path.join(unlocked.video, 'narracao', 'narracao.json'));

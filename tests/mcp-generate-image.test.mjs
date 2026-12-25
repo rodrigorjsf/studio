@@ -41,14 +41,14 @@ test('an image is written into the gerados folder of the Vídeo, and its path co
   assert.equal(image.bytes, PNG_BYTES.length);
 });
 
-test('the Gemini API is asked for one image of the 16:9 frame at 2K, with the key in the header', async () => {
+test('the Gemini API is asked for one image of the 16:9 frame at 1K, with the key in the header', async () => {
   const { provider } = await generateWith();
 
   assert.equal(provider.heardRequests.length, 1);
   const [{ headers, body }] = provider.heardRequests;
   assert.equal(headers['x-goog-api-key'], GOOD_KEY);
   assert.equal(body.model, IMAGE_MODEL);
-  assert.deepEqual(body.response_format, { type: 'image', mime_type: 'image/jpeg', aspect_ratio: '16:9', image_size: '2K' });
+  assert.deepEqual(body.response_format, { type: 'image', mime_type: 'image/jpeg', aspect_ratio: '16:9', image_size: '1K' });
 });
 
 test('the frame and the size the caller asks for are the ones the API is asked for', async () => {

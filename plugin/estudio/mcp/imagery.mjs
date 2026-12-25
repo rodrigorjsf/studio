@@ -3,7 +3,9 @@ import path from 'node:path';
 import { GERADOS, MODELO_DE_IMAGEM } from '../scripts/lib/layout.mjs';
 import { nowOf, readJson } from '../scripts/lib/valores.mjs';
 import { API_REVISION, INTERACTIONS_PATH, lastOutputBlock } from './gemini-interactions.mjs';
-import { FALLBACK_IMAGE_MODEL, IMAGE_MODEL, IMAGE_MODEL_NAMES } from './image-models.mjs';
+import {
+  DEFAULT_IMAGE_SIZE, FALLBACK_IMAGE_MODEL, IMAGE_MODEL, IMAGE_MODEL_NAMES,
+} from './image-models.mjs';
 import { LIMITS, limitedRefusal, withLimitWaits } from './limits.mjs';
 import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
 import { imageCost } from './prices.mjs';
@@ -17,7 +19,6 @@ export const IMAGE_SIZES = ['1K', '2K', '4K'];
 export const SHOWS = ['place', 'object', 'scene', 'crowd', 'invented-figure', 'abstract'];
 
 const DEFAULT_ASPECT_RATIO = '16:9';
-const DEFAULT_IMAGE_SIZE = '2K';
 const IMAGE_TIMEOUT_MS = 120000;
 const MAX_REFERENCES = 14;
 const NO_TEXT_CLAUSE = 'Absolutely no text, no letters, no numbers, no logos, no watermark.';

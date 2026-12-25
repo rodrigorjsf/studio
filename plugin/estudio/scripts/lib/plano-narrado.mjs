@@ -1,3 +1,5 @@
+import { DEFAULT_IMAGE_SIZE } from '../../mcp/image-models.mjs';
+import { dollars, imageCost } from '../../mcp/prices.mjs';
 import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
 import { PALAVRAS } from './layout.mjs';
 import { MEDIA_SOURCES } from './licencas.mjs';
@@ -6,6 +8,9 @@ import { isText, readJson } from './valores.mjs';
 
 export const NARRADO_SCENES = ['arquivo', 'ia', 'cartao'];
 export const NARRADO_FPS = 30;
+// The sizes the Plano may ask an AI image in: a larger one is only for a shot the picture is
+// zoomed or cropped in, since it costs half as much again.
+export const SHOT_IMAGE_SIZES = [DEFAULT_IMAGE_SIZE, '2K'];
 export const ONE_FRAME = 1 / NARRADO_FPS + SAME_TIME;
 const SHOTS_PER_MINUTE_TOLERANCE = 0.2;
 export const START_WINDOW_AFTER_WORD = 0.3;
@@ -24,6 +29,12 @@ export function narradoShotReference(dir) {
   return { palavras, duracao: lock.duracaoSeg, lock };
 }
 
+function imageSizeProblem({ tipo, tamanho }) {
+  if (tamanho === undefined) return null;
+  if (tipo !== 'ia') return 'tamanho is the size of an AI image: only an ia shot has it';
+  return SHOT_IMAGE_SIZES.includes(tamanho) ? null : `tamanho must be one of: ${SHOT_IMAGE_SIZES.join(', ')} (${DEFAULT_IMAGE_SIZE} when left out)`;
+}
+
 function sourceProblem(cena) {
   if (cena.tipo === 'arquivo') {
     if (!MEDIA_SOURCES.includes(cena.fonte)) return `arquivo needs a fonte, one of: ${MEDIA_SOURCES.join(', ')}`;
@@ -32,7 +43,7 @@ function sourceProblem(cena) {
   if (cena.tipo === 'ia' && !isText(cena.semRegistro)) return 'ia needs semRegistro: why no archive record shows this scene, since archive comes first';
   if (cena.tipo === 'cartao' && !isText(cena.texto)) return 'cartao needs its texto';
   if ('ativo' in cena && !isInsideVideo(cena.ativo)) return 'ativo must be a file path inside the Vídeo folder';
-  return null;
+  return imageSizeProblem(cena);
 }
 
 function startProblem(cena, palavras) {
@@ -102,6 +113,15 @@ export function mixOf(cenas) {
   return Object.fromEntries(Object.entries(counts).map(([tipo, count]) => [tipo, cenas.length === 0 ? 0 : round(count / cenas.length)]));
 }
 
+// What the AI images of the shot list cost at the list price, one image per `ia` shot: the redo
+// margin and the thumbnails are the Roteirista's to add.
+export function imagesCostOf(cenas) {
+  const sizes = cenas.filter((cena) => cena?.tipo === 'ia').map((cena) => cena.tamanho ?? DEFAULT_IMAGE_SIZE);
+  const porTamanho = Object.fromEntries(SHOT_IMAGE_SIZES.map((size) => [size, sizes.filter((each) => each === size).length]));
+  const usd = Object.entries(porTamanho).reduce((sum, [imageSize, count]) => sum + count * imageCost({ imageSize }).usd, 0);
+  return { porTamanho, usd: dollars(usd) };
+}
+
 export function narradoProblems(cenas, {
   palavras, duracao, template, curto = false,
 }) {
@@ -114,5 +134,6 @@ export function narradoProblems(cenas, {
     ],
     ritmo,
     mix: mixOf(cenas),
+    imagensDeIa: imagesCostOf(cenas),
   };
 }

@@ -783,3 +783,7 @@ Added raw/grilling/2026-12-24-open-issues-on-wsl-and-windows.md and sources/gril
 ## [2026-12-24] update | issues #21, #78, #202, #203 and #206 to #209 closed: the pages that cited them as open say what was decided
 
 Updated concepts/plugin-architecture.md, concepts/notion-context.md, sources/timed-reference-journey.md, sources/spec-estudio-plugin-v1.md; also docs/developer-guide.md and ADRs 0019, 0020 and 0021.
+
+## [2026-12-25] update | an AI image is drawn in 1K by default and in 2K only for the shot whose Plano asks for it (`tamanho`), and `plano` answers what the AI images cost (`imagensDeIa`): images were 92% of what the first four long Vídeos cost, and the first one was published with 1K images
+
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/image-models.mjs, plugin/estudio/mcp/imagery.mjs, plugin/estudio/scripts/lib/plano-narrado.mjs, plugin/estudio/scripts/lib/plano.mjs, plugin/estudio/agents/roteirista-estrategista.md, plugin/estudio/agents/artista-generativo.md, plugin/estudio/agents/motion-designer.md, tests/plano-narrado.test.mjs, tests/mcp-generate-image.test.mjs, docs/developer-guide.md.
