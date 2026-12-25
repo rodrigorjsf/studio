@@ -11,8 +11,8 @@ import {
 } from './support/narrado.mjs';
 import { json, gravadoComVideo, URL_DO_VIDEO } from './support/publicado.mjs';
 import {
-  DRAFTS, FINAL, LONGO, MEDIA, OFFLINE, PROJETO, PUBLICADO_EM, RECORDS, SHORTS, TEN_DAYS_LATER, THIRTY_DAYS_LATER,
-  addVideo, cleaner, confirmed, exists, filesIn, fillFolder, folderOf, publish, publishedFamily, readRecord, write,
+  DRAFTS, FINAL, LONGO, MEDIA, NO_AR, OFFLINE, PROJETO, PUBLICADO_EM, RECORDS, SHORTS, TEN_DAYS_LATER, THIRTY_DAYS_LATER,
+  addVideo, cleaner, confirmed, exists, filesIn, fillFolder, folderOf, publish, publishedFamily, readRecord, standInFfmpeg, write,
 } from './support/limpeza.mjs';
 import { needsFfmpeg, tools } from './support/tools.mjs';
 
@@ -33,7 +33,7 @@ test('without confirmar the command deletes nothing and answers the list, the to
 
   assert.equal(out.cleaned, false);
   assert.equal(out.simulacao, true);
-  assert.deepEqual(out.noAr, { situacao: 'no-ar', detalhe: null });
+  assert.deepEqual(out.noAr, NO_AR);
   assert.deepEqual(out.etapas, ['rascunhos', 'midias']);
   assert.deepEqual(groupsOf(out.sai), {
     versoes: 3, trabalho: 4, provas: 2, imagens: 2, narracao: 2,
@@ -114,7 +114,7 @@ test('a link YouTube says is not on air is refused, whatever she answers', async
 });
 
 test('when YouTube gives no clear answer only her word that the Vídeo is on air lets the cleanup go on', async () => {
-  for (const options of [{ oembed: OFFLINE }, { statusOf: () => 401 }]) {
+  for (const options of [{ oembed: OFFLINE }, { statusOf: () => 401 }, { description: '<html>Entre na sua conta</html>' }, { description: '{}' }]) {
     const { dir, folder } = publishedFamily({ shorts: [] });
     const clean = await cleaner(dir, options);
     const shown = await clean(LONGO);
@@ -183,6 +183,11 @@ test('a Short she archived without delivering is a discarded version: it frees e
   assert.equal((await clean('Descartado')).reason, 'long-video-not-published');
 
   publish(dir, LONGO);
+  run('registrar-limpeza', dir, 'automática');
+  const shown = await clean('Descartado');
+  assert.equal(shown.descartado, true);
+  assert.equal((await clean('Descartado', { confirmar: shown.confirmacao, autorizadoPor: 'estudio' })).reason, 'discarded-needs-her-word');
+  stay(discarded, ['revisao/v01/Pompeia 16x9.mp4']);
   const out = await confirmed(clean, 'Descartado');
   assert.equal(out.cleaned, true, json(out));
   left(discarded, MEDIA);
@@ -281,6 +286,132 @@ test('a file another Vídeo in production uses stays until that Vídeo is publis
   stay(folder, ['folha-de-imagens.jpg', 'folha-de-imagens-2.jpg']);
 });
 
+test('a file is in use however another Vídeo writes its path, and in whatever Projeto it is', async () => {
+  const { dir, folder } = publishedFamily();
+  const free = 'gerados/livre.png';
+  const kept = {
+    'gerados/relativo.png': ['Herculano', 'plano.json', json({ ativo: `../${LONGO}/gerados/relativo.png` })],
+    'gerados/maré.png': ['Herculano', 'construcao/partes/props.json', `{"src": "videos/${LONGO}/gerados/mar\\u00e9.png"}`],
+    'gerados/frase.png': ['Herculano', 'notas.md', `Usar videos/${LONGO}/gerados/frase.png, a mesma da cena 3.`],
+    'gerados/CAIXA.png': ['Herculano', 'plano.json', json({ ativo: `videos/${LONGO.toUpperCase()}/gerados/caixa.PNG` })],
+    'gerados/par.png': ['Herculano', 'gerados/usos.json', json({ usos: [{ video: LONGO, arquivo: 'gerados/par.png' }] })],
+    'gerados/quebrado.png': ['Herculano', 'plano.json', `{"ativo": "videos/${LONGO}/gerados/quebrado.png"`],
+    'ativos/pasta/a.jpg': ['Herculano', 'plano.json', json({ pasta: `videos/${LONGO}/ativos/pasta/` })],
+  };
+  addVideo(dir, 'Herculano', { status: 'Construção' });
+  const clean = await cleaner(dir);
+  for (const [file, [video, document, text]] of Object.entries(kept)) {
+    [file, free].forEach((name) => write(folder, name));
+    const place = folderOf(dir, video);
+    write(place, document, text);
+    const shown = await clean(LONGO);
+    assert.deepEqual(shown.retidos.map(({ motivo, usadoPor, arquivos }) => [motivo, usadoPor, arquivos]), [['used-by-another-video', video, 1]], file);
+    fs.rmSync(path.join(place, ...document.split('/')));
+    fs.rmSync(path.join(folder, ...file.split('/')));
+  }
+
+  write(folder, 'gerados/outro-canal.png');
+  const elsewhere = path.join(projetoDir(dir, 'Outro Canal'), 'videos', 'Titanic');
+  write(elsewhere, 'video.md', '---\nstatus: Construção\n---\n');
+  write(elsewhere, 'plano.json', json({ ativo: `projetos/${PROJETO}/videos/${LONGO}/gerados/outro-canal.png` }));
+  assert.deepEqual((await clean(LONGO)).retidos.map(({ usadoPor, arquivos }) => [usadoPor, arquivos]), [['Outro Canal/Titanic', 1]]);
+});
+
+test('an image a Kit shows stays, whoever uses it', async () => {
+  const { dir, folder } = publishedFamily();
+  const kit = path.join(projetoDir(dir, PROJETO), 'kit.json');
+  const data = JSON.parse(fs.readFileSync(kit, 'utf8'));
+  fs.writeFileSync(kit, json({ ...data, referencia: `videos/${LONGO}/gerados/cidade.png` }));
+  assert.equal((await confirmed(await cleaner(dir), LONGO)).cleaned, true);
+  stay(folder, ['gerados/cidade.png']);
+  left(folder, ['ativos/porto.jpg']);
+});
+
+test('the edit of another Vídeo keeps the files it draws, and all of them when it does not say which', async () => {
+  const { dir, folder } = publishedFamily();
+  write(folder, 'gerados/farol.png');
+  const clean = await cleaner(dir);
+  const heldBy = async (source, text) => {
+    write(dir, source, text);
+    const shown = await clean(LONGO);
+    fs.rmSync(path.join(dir, ...source.split('/')));
+    return shown.retidos.map(({ usadoPor, arquivos }) => [usadoPor, arquivos]);
+  };
+  const other = 'src/videos/minutos-finais-herculano/Cena.tsx';
+  const all = DRAFTS.length + MEDIA.length + 1;
+  assert.deepEqual(await heldBy(other, `<Gerado projeto={projeto} video="${LONGO}" arquivo="gerados/farol.png" />`), [[other, 1]]);
+  assert.deepEqual(await heldBy(other, `const src = staticFile('${PROJETO}/videos/${LONGO}/gerados/farol.png');`), [[other, 1]]);
+  assert.deepEqual(await heldBy(other, `const src = (nome) => staticFile(\`${PROJETO}/videos/${LONGO}/gerados/\${nome}\`);`), [[other, 2]]);
+  assert.deepEqual(await heldBy(other, `<Gerado projeto={projeto} video="${LONGO}" arquivo={props.arquivo} />`), [[other, all]]);
+  // The Vídeo's own edit, and the list of every composition, use nothing of it any more.
+  assert.deepEqual(await heldBy('src/videos/minutos-finais-pompeia/Cena.tsx', `<Gerado video="${LONGO}" arquivo="gerados/farol.png" />`), []);
+  assert.deepEqual(await heldBy('src/Root.tsx', `<Composition id="pompeia" defaultProps={{video: '${LONGO}'}} />`), []);
+});
+
+test('a file another Vídeo came to use while the sheet was drawn is not deleted, and the new list is shown', async () => {
+  const { dir, folder } = publishedFamily();
+  const other = addVideo(dir, 'Herculano', { status: 'Construção' });
+  const document = path.join(other, 'plano.json');
+  const ffmpeg = standInFfmpeg(`printf '{"ativo": "videos/${LONGO}/gerados/cidade.png"}' > '${document}'`);
+  const before = filesIn(folder);
+  const out = await confirmed(await cleaner(dir, { ffmpeg }), LONGO);
+  assert.equal(out.reason, 'list-changed', json(out));
+  assert.equal(out.retidos[0].usadoPor, 'Herculano');
+  assert.deepEqual(filesIn(folder), before);
+});
+
+test('a Vídeo whose document cannot be read holds the images and the narration: it may be a Short of the family', async () => {
+  for (const damaged of ['---\nvideoLongo: Pompeia\nstatus: Planejamento\n', '---\nvideoLongo: Pompéia\nstatus: Planejamento\n---\n', '']) {
+    const { dir, folder } = publishedFamily({ shorts: SHORTS.slice(0, 2) });
+    write(addVideo(dir, SHORTS[2], { longo: LONGO, status: 'Planejamento' }), 'video.md', damaged);
+    const out = await confirmed(await cleaner(dir), LONGO, { now: THIRTY_DAYS_LATER });
+    assert.equal(out.cleaned, true, json(out));
+    const waiting = waitingOf(out, 'midias');
+    assert.deepEqual([waiting.motivo, waiting.ilegiveis], ['unreadable-video', [SHORTS[2]]], damaged);
+    stay(folder, MEDIA);
+  }
+});
+
+test('the thumbnail on her record stays, wherever it is in the folder', async () => {
+  for (const [file, written] of [['revisao/v02/capa.png', 'revisao/v02/capa.png'], ['quadros/A.png', './quadros/A.png'], ['gerados/capa.png', 'gerados/capa.png']]) {
+    const { dir, folder } = publishedFamily();
+    write(folder, file);
+    assert.equal(run('registrar-video', dir, PROJETO, LONGO, json({ miniatura: written })).out.recorded, true);
+    const clean = await cleaner(dir);
+    assert.deepEqual((await clean(LONGO)).retidos.map(({ motivo, arquivos }) => [motivo, arquivos]), [['recorded-thumbnail', 1]], file);
+    assert.equal((await confirmed(clean, LONGO)).cleaned, true);
+    stay(folder, [file]);
+  }
+});
+
+test('with several delivered files only the one in the Kit Formato is called published, and an overlay is never a final file', async () => {
+  const { dir, folder } = publishedFamily();
+  ['entrega/Pompeia 9x16.mp4', 'entrega/Pompeia sobreposição.mov'].forEach((file) => write(folder, file));
+  run('registrar-desempenho', dir, PROJETO, LONGO, json({ visualizacoes28dias: 10 }));
+  const clean = await cleaner(dir);
+  const shown = await clean(LONGO, { etapas: ['final'] }, { now: THIRTY_DAYS_LATER });
+  assert.deepEqual(groupsOf(shown.sai), { final: 1, formatos: 2 });
+  assert.deepEqual(shown.sai.grupos[0].maiores.map(({ arquivo }) => arquivo), [FINAL]);
+
+  [FINAL, 'entrega/Pompeia 9x16.mp4'].forEach((file) => fs.rmSync(path.join(folder, ...file.split('/'))));
+  assert.deepEqual((await clean(LONGO)).retidos.map(({ motivo, arquivos }) => [motivo, arquivos]), [['no-final-video', 3]]);
+});
+
+test('only an Entrega put aside by its version is the studio\'s: any other folder of hers is reported and stays', async () => {
+  const { dir, folder } = publishedFamily();
+  const hers = [
+    'entrega-instagram/corte dela.mp4', 'revisao-cliente/versao final.mp4', 'narracao-minha-voz/gravação dela.wav', 'entrega-16x9/Pompeia 16x9.mp4',
+    'ativos/trilha.mp3', 'gerados/efeito.wav',
+  ];
+  hers.forEach((file) => write(folder, file));
+  write(folder, 'entrega-v03-guardada-2026-12-15/Pompeia 16x9.mp4');
+  const out = await confirmed(await cleaner(dir), LONGO);
+  assert.equal(out.cleaned, true, json(out));
+  stay(folder, hers);
+  left(folder, ['entrega-v03-guardada-2026-12-15/Pompeia 16x9.mp4']);
+  assert.equal((await (await cleaner(dir))(LONGO)).naoReconhecidos.reduce((sum, { arquivos }) => sum + arquivos, 0), hers.length);
+});
+
 test('a folder the studio does not know is reported and never deleted, and a link is never followed', async () => {
   const { dir, folder } = publishedFamily();
   write(folder, 'fotos-em-espera/torre.jpg');
@@ -288,6 +419,7 @@ test('a folder the studio does not know is reported and never deleted, and a lin
   const outside = path.join(dir, 'fora');
   write(outside, 'dela.png');
   fs.symlinkSync(outside, path.join(folder, 'gerados', 'atalho'), 'junction');
+  if (process.platform !== 'win32') fs.symlinkSync(path.join(outside, 'dela.png'), path.join(folder, 'gerados', 'ligada.png'));
   const clean = await cleaner(dir);
   const shown = await clean(LONGO);
   assert.deepEqual(shown.naoReconhecidos.map(({ pasta, arquivos }) => [pasta, arquivos]).sort(), [['.', 1], ['fotos-em-espera', 1]]);
@@ -322,6 +454,46 @@ test('without a working ffmpeg there is no sheet, so nothing is deleted; the dra
   stay(folder, MEDIA);
 });
 
+test('a new sheet never takes the place of an earlier one, even with no record of it', async () => {
+  const { dir, folder } = publishedFamily();
+  const clean = await cleaner(dir);
+  await confirmed(clean, LONGO);
+  write(folder, 'folha-de-imagens.jpg', 'a primeira folha');
+  fs.rmSync(path.join(folder, 'limpeza.json'));
+  write(folder, 'gerados/farol.png');
+  assert.equal((await confirmed(clean, LONGO)).folhaDeImagens, 'folha-de-imagens-2.jpg');
+  assert.equal(fs.readFileSync(path.join(folder, 'folha-de-imagens.jpg'), 'utf8'), 'a primeira folha');
+});
+
+test('a file that changes while the sheet is drawn stays, and a record that cannot be written stops the deletion', { skip: process.platform === 'win32' && 'needs a shell stand-in' }, async () => {
+  const { dir, folder } = publishedFamily();
+  const audio = path.join(folder, 'narracao', 'narracao.wav');
+  const before = filesIn(folder);
+  const out = await confirmed(await cleaner(dir, { ffmpeg: standInFfmpeg(`printf 'outra' > '${audio}'`) }), LONGO);
+  assert.equal(out.reason, 'list-changed');
+  assert.deepEqual(filesIn(folder), before);
+
+  fs.mkdirSync(path.join(folder, 'limpeza.json'));
+  const refused = await (await cleaner(dir))(LONGO);
+  assert.equal(refused.reason, 'invalid-record');
+  assert.deepEqual(filesIn(folder), before);
+});
+
+test('a cleanup cut short is finished by the next one, which keeps the first sheet and its record', async () => {
+  const { dir, folder } = publishedFamily();
+  const clean = await cleaner(dir);
+  await confirmed(clean, LONGO);
+  const { limpezas: [first] } = readRecord(folder);
+  // As a run stopped halfway leaves it: everything listed, the end never written, some files still there.
+  write(folder, 'limpeza.json', json({ schemaVersion: 1, limpezas: [{ ...first, concluidaEm: null }] }));
+  write(folder, 'narracao/trecho-001.wav');
+  const out = await confirmed(clean, LONGO);
+  assert.equal(out.cleaned, true, json(out));
+  assert.equal(out.apagados.arquivos, 1);
+  left(folder, MEDIA);
+  assert.deepEqual(readRecord(folder).limpezas.map(({ concluidaEm }) => concluidaEm !== null), [false, true]);
+});
+
 test('a damaged record of earlier cleanups stops the command instead of being written over', async () => {
   const { dir, folder } = publishedFamily();
   write(folder, 'limpeza.json', '{"limpezas": "?"}');
@@ -329,16 +501,21 @@ test('a damaged record of earlier cleanups stops the command instead of being wr
   stay(folder, DRAFTS);
 });
 
-test('a Gravado Vídeo frees its drafts and its generated images, never her recording', async () => {
+test('a Gravado Vídeo frees its drafts, and its generated images 28 days later, never her recording', async () => {
   const dir = gravadoComVideo('Dica rápida', 'Entregue');
   assert.equal(run('publicar', dir, 'Minha Empresa', 'Dica rápida', json({ url: URL_DO_VIDEO, publicadoEm: PUBLICADO_EM })).out.published, true);
   const folder = folderOf(dir, 'Dica rápida', 'Minha Empresa');
   fillFolder(folder);
   write(folder, 'frames/visao-geral/0001.jpg');
   const recordings = fs.readdirSync(path.join(folder, 'original'));
-  const out = await confirmed(await cleaner(dir), 'Dica rápida', { projeto: 'Minha Empresa' });
+  const clean = await cleaner(dir);
+  const out = await confirmed(clean, 'Dica rápida', { projeto: 'Minha Empresa' });
   assert.equal(out.cleaned, true, json(out));
-  left(folder, [...DRAFTS, ...MEDIA, 'frames/visao-geral/0001.jpg']);
+  left(folder, [...DRAFTS, 'frames/visao-geral/0001.jpg']);
+  stay(folder, MEDIA);
+  assert.equal(waitingOf(out, 'midias').motivo, 'other-formats-may-come');
+  assert.equal((await confirmed(clean, 'Dica rápida', { projeto: 'Minha Empresa', now: THIRTY_DAYS_LATER })).cleaned, true);
+  left(folder, MEDIA);
   stay(folder, [FINAL, ...RECORDS]);
   assert.deepEqual(fs.readdirSync(path.join(folder, 'original')), recordings);
 });
@@ -352,6 +529,15 @@ test('estado lists the published Vídeos with something a released stage lets go
   await confirmed(await cleaner(dir), LONGO);
   assert.deepEqual(listed(TEN_DAYS_LATER), []);
   assert.deepEqual(listed(THIRTY_DAYS_LATER), [{ projeto: PROJETO, video: LONGO, etapas: ['midias'] }]);
+
+  const videos = run('estado', dir).out.projetos[0].videos;
+  assert.deepEqual(videos.filter(({ limpo }) => limpo).map(({ id, limpo }) => [id, limpo]), [[LONGO, ['rascunhos']]]);
+
+  // A notice never breaks the state, whatever is written in the record it reads.
+  for (const record of ['{"limpezas": [{"mantidos": [null], "arquivos": [null, 3]}]}', '{"limpezas": 7}', 'nada']) {
+    write(folderOf(dir, LONGO), 'limpeza.json', record);
+    assert.equal(run('estado', dir).out.isEstudio, true, record);
+  }
 });
 
 test('an unknown input, stage or authority is refused before anything is read', async () => {

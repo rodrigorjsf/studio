@@ -14,6 +14,8 @@ export const PUBLICADO_EM = '2026-12-01';
 export const TEN_DAYS_LATER = '2026-12-11T12:00:00.000Z';
 export const THIRTY_DAYS_LATER = '2026-12-31T12:00:00.000Z';
 
+export const NO_AR = { situacao: 'no-ar', detalhe: null, titulo: 'O último dia de Pompeia' };
+
 export const linkOf = (id) => `https://www.youtube.com/watch?v=${id.padEnd(11, 'x').slice(0, 11)}`;
 export const folderOf = (dir, video, projeto = PROJETO) => path.join(projetoDir(dir, projeto), 'videos', video);
 
@@ -27,11 +29,11 @@ export const exists = (dir, relative) => fs.existsSync(path.join(dir, ...relativ
 export const readRecord = (dir) => JSON.parse(fs.readFileSync(path.join(dir, 'limpeza.json'), 'utf8'));
 
 // YouTube's embed description, answered on this machine: every Vídeo is on air unless `statusOf` says otherwise.
-export async function youtube(statusOf = () => 200) {
+export async function youtube(statusOf = () => 200, description = JSON.stringify({ title: NO_AR.titulo })) {
   const provider = await startProvider((request, response) => {
     const watched = new URL(new URL(request.url, 'http://local').searchParams.get('url'));
     response.writeHead(statusOf(watched.searchParams.get('v')), { 'content-type': 'application/json' });
-    response.end('{}');
+    response.end(description);
   });
   return provider.url;
 }
@@ -39,7 +41,8 @@ export async function youtube(statusOf = () => 200) {
 export const OFFLINE = 'http://127.0.0.1:9';
 
 // Reads an image unless its content says it is broken, and writes a tile or a sheet of a few bytes.
-export function standInFfmpeg() {
+// `meanwhile` is a shell command that runs while the images are being drawn.
+export function standInFfmpeg(meanwhile = ':') {
   const program = path.join(tempRoot(), 'ffmpeg');
   stub(program, `[ "$1" = "-version" ] && exit 0
 previous=""
@@ -47,12 +50,15 @@ for argument in "$@"; do
   if [ "$previous" = "-i" ] && [ -f "$argument" ] && grep -q "broken" "$argument"; then exit 1; fi
   previous="$argument"
 done
-printf 'picture' > "$previous"`);
+printf 'picture' > "$previous"
+${meanwhile}`);
   return program;
 }
 
-export async function cleaner(dir, { statusOf, ffmpeg = standInFfmpeg(), oembed = null } = {}) {
-  const url = oembed ?? await youtube(statusOf);
+export async function cleaner(dir, {
+  statusOf, description, ffmpeg = standInFfmpeg(), oembed = null,
+} = {}) {
+  const url = oembed ?? await youtube(statusOf, description);
   return async (video, input, { now = TEN_DAYS_LATER, projeto = PROJETO } = {}) => {
     const args = [cli, 'limpar-publicado', dir, projeto, video, ffmpeg, ...(input === undefined ? [] : [json(input)])];
     const ran = await spawnAndCollect(process.execPath, args, { env: { ...process.env, ESTUDIO_NOW: now, ESTUDIO_YOUTUBE_OEMBED_URL: url } });

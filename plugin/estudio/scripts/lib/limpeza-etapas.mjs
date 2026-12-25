@@ -10,7 +10,7 @@ import { VIDEOS } from './layout.mjs';
 import { LIMPEZA_DIAS_DO_VIDEO_FINAL, SHORTS_PER_TOPIC } from './limites.mjs';
 import { dismissedMarksOf } from './registro.mjs';
 import {
-  DAY_MS, isHttpUrl, isIsoDate,
+  DAY_MS, isHttpUrl, isIsoDate, isObject,
 } from './valores.mjs';
 import { isShort, readVideoRecord, statusOf } from './video.mjs';
 
@@ -33,17 +33,32 @@ export const isDiscarded = ({ record, dir }) => isShort(record) && statusOf(reco
 
 const longVideoOf = (video, record) => (isShort(record) ? nfc(record.videoLongo) : video);
 
-// Every Vídeo of the Projeto. One whose document cannot be read has an empty record, so it counts as
-// in production and what it uses stays.
+// Every Vídeo of the Projeto. One whose document cannot be read is `ilegivel`: it counts as in
+// production, so what it uses stays, and it may be a Short of any family.
 export const recordedVideosOf = (projetoDir) => videosOf(path.join(projetoDir, VIDEOS))
-  .map(({ video, dir }) => ({ video, dir, record: readVideoRecord({ dir, video }).record ?? {} }));
+  .map(({ video, dir }) => {
+    const { record } = readVideoRecord({ dir, video });
+    return isObject(record) ? { video, dir, record } : { video, dir, record: {}, ilegivel: true };
+  });
 
 export const inProductionOf = (videos, now) => videos.filter((other) => !isPublished(other.record, now) && !isDiscarded(other));
 
 const daysAfter = (publicadoEm, days) => new Date(Date.parse(publicadoEm) + days * DAY_MS);
 
+// A Vídeo that may be a Short of any family: its document cannot be read, or it is still being made
+// and names a long Vídeo the Projeto does not have.
+const isOfUnknownFamily = ({ record, ilegivel }, videos, now) => ilegivel === true
+  || (isShort(record) && !isPublished(record, now) && !videos.some((other) => other.video === nfc(record.videoLongo)));
+
+// The images of a Gravado Vídeo serve another Formato or an overlay she may still ask for, so they
+// wait too, though it has no Shorts to wait for.
 function mediaStage({ video, record, tipo }, videos, now) {
-  if (tipo === 'gravado') return released(MIDIAS);
+  if (tipo === 'gravado') {
+    const until = daysAfter(record.publicadoEm, LIMPEZA_DIAS_DO_VIDEO_FINAL);
+    return now < until ? waits(MIDIAS, 'other-formats-may-come', { aPartirDe: until.toISOString() }) : released(MIDIAS);
+  }
+  const ilegiveis = videos.filter((other) => isOfUnknownFamily(other, videos, now)).map((other) => other.video);
+  if (ilegiveis.length > 0) return waits(MIDIAS, 'unreadable-video', { ilegiveis });
   const longName = longVideoOf(video, record);
   const long = videos.find((other) => other.video === longName);
   if (!long) return waits(MIDIAS, 'long-video-missing', { videoLongo: longName });

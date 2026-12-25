@@ -5,9 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { nfc, subfolders } from './estado.mjs';
 import {
-  CONSTRUCAO, ENTREGA, GERADOS, HIGGSEDIT, KIT_ASSETS, MASTER, NARRACAO, ORIGINAL, PREVIA, PRINTS, PROVA, QUADROS, REGISTRO_DE_LICENCAS, REVISAO,
+  CONSTRUCAO, ENTREGA, GERADOS, HIGGSEDIT, KIT_ASSETS, MASTER, NARRACAO, ORIGINAL, PREVIA, PRINTS, PROVA, QUADROS, REVISAO, renderFileOf,
 } from './layout.mjs';
-import { isObject, readJson } from './valores.mjs';
+import { kitOfVideo } from './kit.mjs';
 
 export const RASCUNHOS = 'rascunhos';
 export const MIDIAS = 'midias';
@@ -21,6 +21,7 @@ export const GRUPOS = {
   imagens: { etapa: MIDIAS, descricao: 'imagens e fotos usadas' },
   narracao: { etapa: MIDIAS, descricao: 'áudio da narração' },
   final: { etapa: FINAL, descricao: 'vídeo final publicado' },
+  formatos: { etapa: FINAL, descricao: 'outros formatos entregues e sobreposições, que não estão no link publicado' },
 };
 
 const KINDS = {
@@ -32,20 +33,19 @@ const NEVER_TOUCHED = new Set([ORIGINAL, MASTER, PRINTS, KIT_ASSETS]);
 const WORK_FOLDERS = new Set([CONSTRUCAO, PREVIA, 'frames']);
 const IMAGE_FOLDERS = new Set([GERADOS, 'ativos', HIGGSEDIT]);
 const MEASURES = 'medidas';
-const ASIDE = '-';
+// An Entrega put aside whole when a newer version replaced it: entrega-v03-guardada-2026-12-15.
+const ENTREGA_PUT_ASIDE = /^entrega-v\d{2,}-guardada(-\d{4}-\d{2}-\d{2})?$/;
 const THUMBNAIL_ART = /^miniatura/i;
 const IMAGE_SHEET = /^folha-de-imagens(-\d+)?\.jpg$/;
 const UNKNOWN = 'desconhecido';
 
 export const kindOf = (relative) => Object.keys(KINDS).find((kind) => KINDS[kind].includes(path.posix.extname(relative).toLowerCase())) ?? null;
 
-const isOrPutAside = (top, folder) => top === folder || top.startsWith(`${folder}${ASIDE}`);
-
 const reviewGroupOf = (kind) => ({ video: 'versoes', audio: 'trabalho', imagem: 'provas' })[kind];
 
 function deliveryGroupOf(kind, [name, ...deeper]) {
   if (deeper.length > 0) return name === MEASURES || name === PROVA ? reviewGroupOf(kind) : null;
-  return kind === 'video' ? 'final' : null;
+  return kind === 'video' ? 'formatos' : null;
 }
 
 // The group a file belongs to, null for a file that stays, UNKNOWN for media nobody recognises.
@@ -55,13 +55,13 @@ function groupOf(relative) {
   if (!kind || NEVER_TOUCHED.has(top)) return null;
   if (rest.length === 0) return IMAGE_SHEET.test(top) ? null : UNKNOWN;
   if (top === ENTREGA) return deliveryGroupOf(kind, rest);
-  if (isOrPutAside(top, ENTREGA)) return kind === 'imagem' ? null : reviewGroupOf(kind);
-  if (isOrPutAside(top, REVISAO)) return reviewGroupOf(kind);
+  if (ENTREGA_PUT_ASIDE.test(top)) return kind === 'imagem' ? null : reviewGroupOf(kind);
+  if (top === REVISAO) return reviewGroupOf(kind);
   if (WORK_FOLDERS.has(top)) return 'trabalho';
   if (top === QUADROS) return 'provas';
   if (top === GERADOS && rest.length === 1 && THUMBNAIL_ART.test(rest[0])) return null;
-  if (IMAGE_FOLDERS.has(top)) return 'imagens';
-  if (isOrPutAside(top, NARRACAO) && kind === 'audio') return 'narracao';
+  if (IMAGE_FOLDERS.has(top) && kind !== 'audio') return 'imagens';
+  if (top === NARRACAO && kind === 'audio') return 'narracao';
   return UNKNOWN;
 }
 
@@ -76,8 +76,9 @@ function* filesUnder(dir, below = []) {
 }
 
 function* mediaOf(dir) {
+  const published = publishedFileOf(dir);
   for (const file of filesUnder(dir)) {
-    const grupo = groupOf(file.arquivo);
+    const grupo = file.arquivo === published ? 'final' : groupOf(file.arquivo);
     if (grupo) yield { ...file, grupo };
   }
 }
@@ -87,59 +88,45 @@ const withSize = (file) => {
   return { ...file, bytes: size, modificadoEm: Math.trunc(mtimeMs) };
 };
 
-const jsonFilesIn = (folder) => (fs.existsSync(folder)
-  ? fs.readdirSync(folder, { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name.endsWith('.json')).map((entry) => path.join(folder, entry.name))
-  : []);
+const isMainVideo = (name) => name.toLowerCase().endsWith('.mp4');
 
-const decoded = (text) => {
-  try {
-    return decodeURIComponent(text);
-  } catch {
-    return text;
-  }
-};
-
-const cut = (text, end) => end.exec(text)[0];
-
-// Every path below `videos/<video>/` a text names, as it is written on disk and as a web address.
-function pathsNamedIn(text, video) {
-  const written = nfc(text).replaceAll('\\\\', '/');
-  return [...new Set([video, encodeURI(video), encodeURIComponent(video)])]
-    .flatMap((name) => written.split(`videos/${name}/`).slice(1))
-    .flatMap((rest) => [cut(rest, /^[^"\\]*/), nfc(decoded(cut(rest, /^[^"\\?#]*/)))]);
+// The full Vídeos of the Entrega: an overlay (MOV) is a layer without her voice, never the Vídeo.
+function deliveredIn(dir) {
+  const folder = path.join(dir, ENTREGA);
+  if (!fs.existsSync(folder)) return [];
+  return fs.readdirSync(folder, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && isMainVideo(entry.name) && fs.statSync(path.join(folder, entry.name)).size > 0)
+    .map((entry) => nfc(entry.name));
 }
 
-// The files of `video` that a Vídeo still in production names, in its own documents or in the
-// Registro de licenças: [{caminho, video}]. A named folder holds everything under it.
-export function filesUsedByOthers(projetoDir, video, inProduction) {
-  const named = inProduction.flatMap((other) => [other.dir, path.join(other.dir, CONSTRUCAO), path.join(other.dir, GERADOS)]
-    .flatMap(jsonFilesIn)
-    .flatMap((file) => pathsNamedIn(fs.readFileSync(file, 'utf8'), video))
-    .map((caminho) => ({ caminho, video: other.video })));
-  const entradas = readJson(path.join(projetoDir, REGISTRO_DE_LICENCAS))?.entradas;
-  const placed = (Array.isArray(entradas) ? entradas : [])
-    .filter((entry) => isObject(entry) && typeof entry.arquivo === 'string' && Array.isArray(entry.colocacoes))
-    .flatMap(({ arquivo, colocacoes }) => inProduction
-      .filter((other) => colocacoes.some((place) => typeof place?.video === 'string' && nfc(place.video) === other.video))
-      .flatMap((other) => pathsNamedIn(arquivo, video).map((caminho) => ({ caminho, video: other.video }))));
-  return [...named, ...placed].filter(({ caminho }) => caminho !== '');
+export const hasFinalVideo = (dir) => deliveredIn(dir).length > 0;
+
+// The delivered file that went out: the only one, or the one in the Kit's own Formato. With several
+// and none of that name nobody can tell, and none is called published.
+function publishedFileOf(dir) {
+  const names = deliveredIn(dir);
+  if (names.length === 1) return `${ENTREGA}/${names[0]}`;
+  const formato = kitOfVideo(dir)?.formato;
+  const wanted = typeof formato === 'string' ? renderFileOf(ENTREGA, nfc(path.basename(dir)), formato) : null;
+  return names.some((name) => `${ENTREGA}/${name}` === wanted) ? wanted : null;
 }
-
-const userOf = (arquivo, used) => used.find(({ caminho }) => arquivo === caminho || arquivo.startsWith(caminho.endsWith('/') ? caminho : `${caminho}/`))?.video ?? null;
-
-export const hasFinalVideo = (dir) => fs.existsSync(path.join(dir, ENTREGA))
-  && fs.readdirSync(path.join(dir, ENTREGA), { withFileTypes: true })
-    .some((entry) => entry.isFile() && kindOf(entry.name) === 'video' && fs.statSync(path.join(dir, ENTREGA, entry.name)).size > 0);
 
 // Why a file of a released stage stays all the same, or null: {motivo, ...}.
-function holdOf(file, { used, kept, withoutFinal }) {
+function holdOf(file, { usedBy, kept, thumbnail, withoutFinal }) {
   if (kept.has(file.arquivo)) return { motivo: 'not-on-the-sheet' };
+  if (thumbnail !== null && file.arquivo.toLowerCase() === thumbnail) return { motivo: 'recorded-thumbnail' };
   if (withoutFinal && file.grupo === 'versoes') return { motivo: 'no-final-video' };
-  const usadoPor = userOf(file.arquivo, used);
+  const usadoPor = usedBy(file.arquivo);
   return usadoPor ? { motivo: 'used-by-another-video', usadoPor } : null;
 }
 
-const holdsOf = ({ dir, used = [], kept = new Set(), finalIsGone = false }) => ({ used, kept, withoutFinal: !finalIsGone && !hasFinalVideo(dir) });
+const asWritten = (file) => (typeof file === 'string' ? nfc(file.trim()).replaceAll('\\', '/').replace(/^\.\//, '').toLowerCase() : null);
+
+const holdsOf = ({
+  dir, usedBy, kept, miniatura, finalIsGone,
+}) => ({
+  usedBy, kept, thumbnail: asWritten(miniatura), withoutFinal: !finalIsGone && !hasFinalVideo(dir),
+});
 
 export function hasSomethingToClean({ dir, stages, ...protections }) {
   const holds = holdsOf({ dir, ...protections });

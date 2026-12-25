@@ -81,3 +81,37 @@ test('a new Short of a cleaned long Vídeo is refused with the reason, and nothi
   assert.equal(out.reason, 'media-cleaned');
   assert.equal(run('estado', dir).out.projetos[0].videos.length, 1);
 });
+
+test('a charge whose image was cleaned is not voided: the file was made, so it was paid', async () => {
+  const { dir, video } = publishedNarrado();
+  write(video, 'gerados/cidade.png');
+  write(video, 'custo.json', json({
+    schemaVersion: 1,
+    aprovacoes: [],
+    gastos: [{ arquivo: 'gerados/cidade.png', categoria: 'imagem', usd: 0.067, autorizadoEm: '2026-11-20T12:00:00.000Z' }],
+  }));
+  const void1 = () => run('anular-custo', dir, PROJETO, VIDEO, json({ arquivo: 'gerados/cidade.png', motivo: 'a chamada falhou' })).out;
+  const before = void1();
+  assert.equal(before.reason, 'file-exists', json(before));
+  assert.equal((await confirmed(await cleaner(dir), VIDEO, late)).cleaned, true);
+  assert.equal(exists(video, 'gerados/cidade.png'), false);
+  assert.deepEqual(void1(), before);
+});
+
+test('the locked narration reads as intact and freed, not as touched', async () => {
+  const { dir, video } = publishedNarrado();
+  const voz = { provedor: 'gemini', voz: 'Puck', estilo: null };
+  const lockFile = path.join(video, 'narracao', 'narracao.json');
+  fs.writeFileSync(lockFile, json({ ...JSON.parse(fs.readFileSync(lockFile, 'utf8')), voz }));
+  write(video, 'roteiro.md', 'O vulcão acordou.\n');
+  write(video, 'narracao/trecho-001.wav');
+  const lock = () => run('narracao', dir, PROJETO, VIDEO).out.travada;
+  const before = lock();
+  assert.equal(before?.intacta, true, json(run('narracao', dir, PROJETO, VIDEO).out));
+  assert.equal(before.limpa, undefined);
+  assert.equal((await confirmed(await cleaner(dir), VIDEO, late)).cleaned, true);
+  assert.deepEqual(lock(), { ...before, limpa: true });
+  assert.equal(run('narracao', dir, PROJETO, VIDEO).out.pendentes, 0);
+  write(video, NARRATION, 'outra narração');
+  assert.equal(lock().intacta, false);
+});

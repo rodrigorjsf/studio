@@ -28,7 +28,7 @@ test('step 9 of the edicao skill says what to do with every refusal of the clean
 
 test('step 9 names every reason a file of a released stage stays', () => {
   const holds = matchesOf(between(code, 'function holdOf', 'const holdsOf'), /motivo: '([a-z-]+)'/g);
-  assert.equal(holds.size, 3);
+  assert.equal(holds.size, 4);
   assert.deepEqual([...holds].filter((motivo) => !cleanup.includes(`\`${motivo}\``)), []);
 });
 

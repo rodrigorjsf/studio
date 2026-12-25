@@ -317,7 +317,7 @@ The sheet delivered with a long Narrado Vídeo's Entrega that the Criadora appli
 _Avoid_: packaging sheet (in the Criadora's words), ficha, metadata
 
 **Limpeza**:
-The freeing of the disk after a Vídeo is published, in three stages: the working files once it is on air, the images and the narration once the long Vídeo and its Shorts are published, and the published file after the 28-day numbers. She is shown the list first, and the script, the Plano, the licences, the costs, the decisions, the texts, the thumbnails and the numbers always stay, with a small sheet of the images. Her Perfil says whether the studio does the first two stages by itself; the published file is asked for every time.
+The freeing of the disk after a Vídeo is published, in three stages: the working files once it is on air, the images and the narration once the long Vídeo and its Shorts are published (28 days later in a Gravado Projeto), and the delivered files after the 28-day numbers. A Short archived without ever being delivered is freed once its long Vídeo is published. She is shown the list first, and the script, the Plano, the licences, the costs, the decisions, the texts, the thumbnails and the numbers always stay, with a small sheet of the images. Her Perfil says whether the studio does the first two stages by itself; the delivered files and a discarded Short are asked for every time.
 _Avoid_: arquivar (that is closing the Vídeo), backup, faxina, cleanup (in the Criadora's words)
 
 **Rascunho de issue**:

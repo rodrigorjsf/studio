@@ -17,17 +17,18 @@ import { estado } from './estado.mjs';
 import { COLUMNS, drawImageSheet } from './folha-de-imagens.mjs';
 import { ENTREGA, LIMPEZA, folhaDeImagensOf } from './layout.mjs';
 import {
-  ETAPAS, FINAL, GRUPOS, RASCUNHOS, filesUsedByOthers, hasSomethingToClean, kindOf, mediaToClean,
+  ETAPAS, FINAL, GRUPOS, RASCUNHOS, hasSomethingToClean, kindOf, mediaToClean,
 } from './limpeza-arquivos.mjs';
-import {
-  inProductionOf, recordedVideosOf, releasedOf, stagesOf,
-} from './limpeza-etapas.mjs';
+import { recordedVideosOf, releasedOf, stagesOf } from './limpeza-etapas.mjs';
 import { cleanedNamesIn, readCleanings } from './limpeza-registro.mjs';
+import { usesIn } from './limpeza-usos.mjs';
 import { insideWslDisk } from './navegador.mjs';
 import { FORA_DO_AR, NO_AR, onAirOf } from './no-ar.mjs';
 import { LIMPEZA_AUTOMATICA } from './perfil.mjs';
 import { works } from './programa.mjs';
-import { isText, nowOf, parseJsonObject } from './valores.mjs';
+import {
+  isObject, isText, nowOf, parseJsonObject,
+} from './valores.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 
 const SCHEMA_VERSION = 1;
@@ -95,20 +96,20 @@ const holdsShown = (files) => byKey(files, ({ motivo, usadoPor }) => JSON.string
   motivo: inside[0].motivo, ...(inside[0].usadoPor && { usadoPor: inside[0].usadoPor }), ...sizeOf(inside), pastas: foldersOf(inside),
 }));
 
-const keptBySheet = (limpezas) => new Set(limpezas.flatMap(({ mantidos }) => (Array.isArray(mantidos) ? mantidos : [])).map(({ arquivo }) => arquivo));
+const keptBySheet = (limpezas) => new Set(limpezas.flatMap(({ mantidos }) => (Array.isArray(mantidos) ? mantidos.filter(isObject) : [])).map(({ arquivo }) => arquivo));
 
 const finalIsGone = (dir) => cleanedNamesIn(dir, ENTREGA).some((name) => kindOf(name) === 'video');
 
 // What keeps a file of this Vídeo on disk whatever the stage: the same rules for the list and for `estado`.
-const protectionsOf = ({ dir, video, projetoDir, descartado, limpezas }, videos, now) => ({
-  used: filesUsedByOthers(projetoDir, video, inProductionOf(videos, now)),
+const protectionsOf = ({ dir, record, descartado, limpezas }, usedBy) => ({
+  usedBy,
   kept: keptBySheet(limpezas),
+  miniatura: record.miniatura,
   finalIsGone: descartado || finalIsGone(dir),
 });
 
-function plannedOf(found, input, now) {
-  const projetoDir = path.resolve(found.dir, '..', '..');
-  const videos = recordedVideosOf(projetoDir);
+function plannedOf(folder, found, input, now) {
+  const videos = recordedVideosOf(path.resolve(found.dir, '..', '..'));
   const { reason, extra, stages, descartado, link } = stagesOf(found, videos, now);
   if (reason) return { reason, extra };
   const { limpezas, problem } = readCleanings(found.dir);
@@ -121,7 +122,7 @@ function plannedOf(found, input, now) {
   }
   const chosen = input.etapas ?? released;
   const lists = mediaToClean({
-    dir: found.dir, stages: chosen, ...protectionsOf({ ...found, projetoDir, descartado, limpezas }, videos, now),
+    dir: found.dir, stages: chosen, ...protectionsOf({ ...found, descartado, limpezas }, usesIn(folder, now)(found)),
   });
   const confirmacao = jsonDigestOf([found.projeto, found.video, lists.sai.map(({ arquivo, bytes, modificadoEm }) => [arquivo, bytes, modificadoEm])]).slice(0, 16);
   return {
@@ -145,9 +146,11 @@ const reportOf = (folder, { stages, chosen, lists, confirmacao, descartado }, no
   discoDoWsl: insideWslDisk(folder),
 });
 
-function authorityRefusal(folder, input, { lists }) {
+function authorityRefusal(folder, input, { lists, descartado }) {
   if (input.autorizadoPor === HER) return null;
   if (estado(folder).perfil?.limpeza !== LIMPEZA_AUTOMATICA) return 'not-authorized';
+  // Nothing of a discarded Short went out, so its versions exist nowhere else.
+  if (descartado) return 'discarded-needs-her-word';
   return lists.sai.some(({ etapa }) => etapa === FINAL) ? 'final-needs-her-word' : null;
 }
 
@@ -170,9 +173,16 @@ function deleteListed({ arquivo, caminho, bytes, modificadoEm }) {
   }
 }
 
-async function sheetFor(dir, ffmpeg, images, limpezas) {
+// An earlier sheet is the only picture of images already deleted, so a new one never takes its name.
+function nextSheetOf(dir) {
+  let number = 1;
+  while (fs.existsSync(path.join(dir, folhaDeImagensOf(number)))) number += 1;
+  return folhaDeImagensOf(number);
+}
+
+async function sheetFor(dir, ffmpeg, images) {
   if (images.length === 0) return { mantidos: [] };
-  const arquivo = folhaDeImagensOf(1 + limpezas.filter(({ folhaDeImagens }) => folhaDeImagens).length);
+  const arquivo = nextSheetOf(dir);
   const { ordem, semQuadro, problem } = await drawImageSheet(ffmpeg, images, path.join(dir, arquivo));
   if (problem) return { problem };
   return {
@@ -181,11 +191,17 @@ async function sheetFor(dir, ffmpeg, images, limpezas) {
   };
 }
 
-async function clean({ dir }, ffmpeg, input, plan, noAr) {
+async function clean({ dir }, ffmpeg, input, plan, noAr, planNow) {
   const images = plan.lists.sai.filter(({ grupo }) => grupo === 'imagens');
   if (images.length > 0 && !works(ffmpeg, '-version')) return { reason: 'no-ffmpeg' };
-  const sheet = await sheetFor(dir, ffmpeg, images, plan.limpezas);
+  const sheet = await sheetFor(dir, ffmpeg, images);
   if (sheet.problem) return { reason: 'sheet-failed', extra: { message: sheet.problem } };
+  // Drawing takes minutes: a file another Vídeo came to use meanwhile is no longer free to go.
+  const current = planNow();
+  if (current.confirmacao !== plan.confirmacao) {
+    if (sheet.folhaDeImagens) fs.rmSync(path.join(dir, sheet.folhaDeImagens.arquivo), { force: true });
+    return { changed: current };
+  }
   const kept = new Set(sheet.mantidos.map(({ arquivo }) => arquivo));
   const leaving = plan.lists.sai.filter(({ arquivo }) => !kept.has(arquivo));
 
@@ -229,7 +245,8 @@ export async function limparPublicado(folder, projetoNome, videoNome, ffmpeg, in
   const { record, refusal } = readVideoRecord(located);
   if (refusal) return { cleaned: false, ...refusal };
   const found = { ...located, record };
-  const plan = plannedOf(found, input, nowOf());
+  const planNow = () => plannedOf(folder, found, input, nowOf());
+  const plan = planNow();
   if (plan.reason) return refuse(plan.reason, plan.extra);
   const noAr = await onAirOf(plan.link);
   if (noAr.situacao === FORA_DO_AR) return refuse('not-on-air', { url: plan.link, noAr });
@@ -241,7 +258,8 @@ export async function limparPublicado(folder, projetoNome, videoNome, ffmpeg, in
   if (noAr.situacao !== NO_AR && !input.noArConfirmado) return refuse('on-air-unverified', { url: plan.link, noAr });
   const notAllowed = authorityRefusal(folder, input, plan);
   if (notAllowed) return refuse(notAllowed);
-  const { reason, extra, ...done } = await clean(found, ffmpeg, input, plan, noAr);
+  const { reason, extra, changed, ...done } = await clean(found, ffmpeg, input, plan, noAr, planNow);
+  if (changed) return changed.reason ? refuse(changed.reason, changed.extra) : refuse('list-changed', reportOf(folder, changed, noAr));
   if (reason) return refuse(reason, extra);
   return {
     cleaned: true, projeto, video, etapas: plan.chosen, ...done, espera: report.espera, discoDoWsl: report.discoDoWsl,
@@ -249,16 +267,24 @@ export async function limparPublicado(folder, projetoNome, videoNome, ffmpeg, in
 }
 
 // For `estado`: the published Vídeos of a Projeto that still hold files a released stage lets go,
-// [{video, etapas}]. It lists folders and hashes nothing, and stops at the first such file.
-export function releasedCleanupsOf(projetoDir, tipo, now) {
+// [{video, etapas}]. It hashes nothing and stops at the first such file. A notice never breaks the
+// state: a Vídeo whose folder cannot be read now is left out, and the command itself says why.
+export function releasedCleanupsOf(folder, { projeto, dir: projetoDir, tipo }, now, usersOf = usesIn(folder, now)) {
   const videos = recordedVideosOf(projetoDir);
   return videos.flatMap(({ video, dir, record }) => {
-    const found = { video, dir, record, tipo };
-    const { reason, stages, descartado } = stagesOf(found, videos, now);
-    if (reason) return [];
-    const { limpezas } = readCleanings(dir);
-    const protections = protectionsOf({ dir, video, projetoDir, descartado, limpezas }, videos, now);
-    const etapas = releasedOf(stages).filter((etapa) => hasSomethingToClean({ dir, stages: [etapa], ...protections }));
-    return etapas.length > 0 ? [{ video, etapas }] : [];
+    try {
+      const { reason, stages, descartado } = stagesOf({
+        video, dir, record, tipo,
+      }, videos, now);
+      if (reason) return [];
+      const { limpezas } = readCleanings(dir);
+      const protections = protectionsOf({
+        dir, record, descartado, limpezas,
+      }, usersOf({ projeto, video, dir }));
+      const etapas = releasedOf(stages).filter((etapa) => hasSomethingToClean({ dir, stages: [etapa], ...protections }));
+      return etapas.length > 0 ? [{ video, etapas }] : [];
+    } catch {
+      return [];
+    }
   });
 }

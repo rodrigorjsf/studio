@@ -335,7 +335,7 @@ When it refuses with `over-video-ceiling` or `over-monthly-ceiling` (the Kit's c
 | `reason: "not-ready"` | The alignment has problems (`problemas`): narrate the stretch they name again. |
 | `reason: "narracao-locked"` | It is locked already (`aprovadoEm`). |
 
-After the lock nothing changes the Narração unless she reopens stretches (below): `montar-narracao`, `alinhar-narracao` and `aprovar-narracao` refuse with `narracao-locked`, `narrate` refuses its folder with `locked` (nothing is spent), and `narracao` reports `travada.intacta: false` if the file itself was touched, which you tell her at once. A later voice change in the Kit never reaches a Vídeo already narrated.
+After the lock nothing changes the Narração unless she reopens stretches (below): `montar-narracao`, `alinhar-narracao` and `aprovar-narracao` refuse with `narracao-locked`, `narrate` refuses its folder with `locked` (nothing is spent), and `narracao` reports `travada.intacta: false` if the file itself was touched, which you tell her at once (`travada.limpa: true` is no such thing: the file was freed from the disk after the publication). A later voice change in the Kit never reaches a Vídeo already narrated.
 
 #### Reopening a few stretches after the lock
 

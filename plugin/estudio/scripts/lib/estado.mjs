@@ -382,10 +382,12 @@ function addShortsStillToMake(videos) {
 // Loaded only here, because the cleanup reads what this module exports.
 async function releasedCleanups(folder, projetos) {
   const { releasedCleanupsOf } = await import('./limpeza.mjs');
+  const { usesIn } = await import('./limpeza-usos.mjs');
   const now = nowOf();
+  const usersOf = usesIn(folder, now);
   return subfolders(path.join(folder, PROJETOS)).flatMap((name) => {
-    const projeto = projetos.find(({ id }) => id === nfc(name));
-    return releasedCleanupsOf(path.join(folder, PROJETOS, name), projeto.tipo, now).map((cleanup) => ({ projeto: projeto.id, ...cleanup }));
+    const { id, tipo } = projetos.find((projeto) => projeto.id === nfc(name));
+    return releasedCleanupsOf(folder, { projeto: id, dir: path.join(folder, PROJETOS, name), tipo }, now, usersOf).map((cleanup) => ({ projeto: id, ...cleanup }));
   });
 }
 
@@ -403,7 +405,17 @@ export async function estadoDaSessao(folder) {
       const dir = videoFolderOf(folder, projeto.id, video.id);
       return dir ? untoldVersionChanges(dir).map((mudanca) => ({ projeto: projeto.id, video: video.id, ...mudanca })) : [];
     }));
-  return { ...state, avisosDeVersao, limpezasLiberadas: await releasedCleanups(folder, state.projetos) };
+  const { cleanedStagesOf } = await import('./limpeza-registro.mjs');
+  // `limpo`, only on a Vídeo whose files a cleanup deleted: the stages that left the disk.
+  const projetos = state.projetos.map((projeto) => ({
+    ...projeto,
+    videos: projeto.videos.map((video) => {
+      const dir = videoFolderOf(folder, projeto.id, video.id);
+      const limpo = dir ? cleanedStagesOf(dir) : [];
+      return limpo.length > 0 ? { ...video, limpo } : video;
+    }),
+  }));
+  return { ...state, projetos, avisosDeVersao, limpezasLiberadas: await releasedCleanups(folder, projetos) };
 }
 
 // One next step, in the order the Esteira needs them: a broken document first, then the
