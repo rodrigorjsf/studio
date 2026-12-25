@@ -14,6 +14,7 @@ Everything goes through one helper, `.claude/skills/verify-estudio/bin/verify-es
 ```sh
 .claude/skills/verify-estudio/bin/verify-estudio launch            # prints run id, evidence dir, sandbox dir
 .claude/skills/verify-estudio/bin/verify-estudio launch --fresh    # the same, with an empty plugin data folder
+.claude/skills/verify-estudio/bin/verify-estudio launch --without-node    # fresh too, on a computer with no Node of its own
 ```
 
 It creates, per run:
@@ -23,6 +24,7 @@ It creates, per run:
 - In the sandbox config, `claude plugin marketplace add <repo>` and `claude plugin install estudio@studio`, both under `with-claude-token env CLAUDE_CONFIG_DIR=$CONFIG`.
 - `$SANDBOX/bin/` with stand-ins for `explorer.exe`, `wslview` and `xdg-open`, first on every turn's `PATH`: each logs its arguments to `$EVIDENCE/opened.log` and exits 0, so a Diretor that opens a folder or a file never opens a window on the host (a keyed run once opened `explorer.exe` on the maintainer's Windows desktop). Launch lists them in `stand-ins.md`.
 - The plugin data folder `$CONFIG/plugins/data/estudio-studio`, seeded from the shared test folder that `node scripts/test-env.mjs prepare` prepared (see the developer guide's Test environment), so the drive starts on a prepared computer and no turn spends an hour downloading the speech libraries. Launch copies it, re-points the absolute paths of its Python runtime at the copy, and records the seeding in `stand-ins.md`. `launch --fresh` skips the seeding for the first-session feature, which drives the Preparação itself; with no prepared folder, launch is fresh too. `plugin-data.txt` in the evidence says which path the run took.
+- With `launch --without-node`, a fresh run in which no command of the Diretor finds the `node`, `npm` or `npx` of the maintainer's computer, as on a creator's machine before the Preparação. The sessions start on a `PATH` whose folders with a Node give way to folders of links to everything else in them (`$SANDBOX/without-node/`), and `CLAUDE_ENV_FILE` takes Node off again before each Bash command, because the shell profile that Claude Code reads puts it back. `claude` is a program of its own and goes on working. `run.env` keeps the choice, so every `turn`, `stream` and `doctor` of the run follows it. The portable Node the Preparação installs is found by its own path, as on her machine.
 
 There is no server to keep alive: each turn is a short-lived `claude -p` process that resumes the run's session. Ready means: doctor OK. `$CONFIG/plugins/data/estudio-studio` is the session's `${CLAUDE_PLUGIN_DATA}`; in a fresh run the first turn creates it and the Diretor's Preparação fills it.
 
@@ -34,7 +36,7 @@ Always launch a fresh run per journey: a sandbox carries the Estúdio, plugin da
 .claude/skills/verify-estudio/bin/verify-estudio doctor <run>
 ```
 
-Read-only. It refuses unless `CONFIG` is not `~/.claude` and holds this run's marker; then checks: plugin installed and enabled in the sandbox, the installed copy matches `plugin/estudio/`, every `userConfig` option of the plugin unset (keyless run), no provider key variable exported in the harness, the opener stand-ins, which plugin data path the run took, the Estúdio folder outside any git repo, the plugin data folder, the computer check (`verificar.sh --json`: on a run seeded from the prepared test folder a non-empty `missing` is a `BAD` line and ends `doctor: NOT OK` with a non-zero exit; on a `--fresh` run it is an informational line, because the first session's Preparação fills it), and that no turn of the run is still alive. Run it before the first turn, after any failed or timed-out turn, and before cleanup.
+Read-only. It refuses unless `CONFIG` is not `~/.claude` and holds this run's marker; then checks: plugin installed and enabled in the sandbox, the installed copy matches `plugin/estudio/`, every `userConfig` option of the plugin unset (keyless run), no provider key variable exported in the harness, the opener stand-ins, which plugin data path the run took, the Estúdio folder outside any git repo, the plugin data folder, the computer check (`verificar.sh --json`: on a run seeded from the prepared test folder a non-empty `missing` is a `BAD` line and ends `doctor: NOT OK` with a non-zero exit; on a run launched with `--fresh` or `--without-node` it is an informational line, because the first session's Preparação fills it), on a `--without-node` run that the sessions find no Node, and that no turn of the run is still alive. Run it before the first turn, after any failed or timed-out turn, and before cleanup.
 
 Never run a bare `claude plugin …` or `claude` without `CLAUDE_CONFIG_DIR=$CONFIG`: it edits the maintainer's real `~/.claude`.
 
@@ -57,6 +59,7 @@ cd "$WORK" && setsid with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" PATH="$SA
   --output-format stream-json --verbose -- "<prompt>"
 ```
 
+- In a run launched with `--without-node` the `env` also sets `CLAUDE_ENV_FILE` and `CLAUDE_CODE_SHELL`, and `PATH` is written out in full in `turns/NN.cmd`.
 - `--new` starts a session; every other turn resumes the session id saved in `$EVIDENCE/session` (from the turn's `result` event). Resuming works from the same cwd; the cwd is always `$WORK`.
 - A slash command as the prompt is expanded like a typed one: the transcript holds `command-name>/estudio:estudio` and the skill body. That is the proof the skill, not a paraphrase, ran.
 - The turn fails (exit 3) when the result has `permission_denials`; a denied tool silently changes what the Diretor does. Exit 124 is a timeout. Either way: doctor, then decide.
@@ -99,7 +102,7 @@ Everything lands in `<git common dir>/verify-estudio/runs/<run>/`: the main chec
 | `estado/<label>.json` | second views |
 | `estudio/tree/`, `estudio/files.txt` | the Estúdio folder without `node_modules`: Kit, Dossiê, script, Narração, Plano, renders, Pacotes de provas |
 | `ffprobe.txt`, `pacotes.txt` | each MP4's duration and streams; each `pacote.json` |
-| `stand-ins.md` | every setup step this run did that a creator's machine does differently (the opener stand-ins, a seeded plugin data folder) |
+| `stand-ins.md` | every setup step this run did that a creator's machine does differently (the opener stand-ins, a seeded plugin data folder, a hidden Node) |
 | `plugin-data.txt` | `seeded: from <folder>` or `fresh: <why>` |
 | `opened.log` | every `explorer.exe`, `wslview` or `xdg-open` call of the run, with its arguments |
 | `secret-scan.txt` | how many evidence files contain `sk-ant-` (must be 0) |
@@ -137,7 +140,7 @@ Run `20261201-134834` (2026-12-01, HEAD `0e065bc`, 19 `claude -p` invocations, 1
 
 | Command | Does |
 |---|---|
-| `verify-estudio launch [--fresh] [<run>]` | sandbox + plugin install + opener stand-ins; seeds the plugin data folder unless `--fresh`; prints run id |
+| `verify-estudio launch [--fresh \| --without-node] [<run>]` | sandbox + plugin install + opener stand-ins; seeds the plugin data folder unless `--fresh` or `--without-node`, which also hides this computer's Node from the sessions; prints run id |
 | `verify-estudio doctor <run>` | read-only health and safety check |
 | `verify-estudio turn <run> [--new] [--timeout s] [--prompt-file f \| -- "<msg>"]` | one creator message |
 | `verify-estudio stream <run> <inbox> [--new] [--timeout s]` | one long session that sends each message file of `<inbox>` when the Diretor ends its turn, so a message can reach her while a background command runs |

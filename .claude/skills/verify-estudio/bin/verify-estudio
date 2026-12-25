@@ -17,9 +17,12 @@ verify-estudio: drive the estudio plugin through a real, headless Claude Code se
 throwaway Claude configuration, and keep the evidence inside the repo's .git folder.
 
 Usage (run from anywhere; <run> is the id `launch` prints):
-  verify-estudio launch [--fresh] [<run>]       sandbox config + Estúdio folder, plugin installed;
+  verify-estudio launch [--fresh | --without-node] [<run>]
+                                                sandbox config + Estúdio folder, plugin installed;
                                                 the plugin data folder is seeded from the prepared
-                                                test folder (scripts/test-env.mjs) unless --fresh
+                                                test folder (scripts/test-env.mjs) unless --fresh;
+                                                --without-node is fresh too, and every session of the
+                                                run is on a computer with no Node of its own
   verify-estudio doctor <run>                   read-only: is this sandbox safe and worth driving?
   verify-estudio turn <run> [--new] [--timeout <s>] [--prompt-file <f> | -- "<prompt>"]
                                                 one `claude -p` turn as the creator; resumes the
@@ -66,6 +69,7 @@ allowed_tools() {
 need_run() {
   [ -n "${1:-}" ] || die "missing <run>"
   [ -f "$RUNS/$1/run.env" ] || die "no run '$1' under $RUNS"
+  WITHOUT_NODE=
   # shellcheck source=/dev/null
   . "$RUNS/$1/run.env"
 }
@@ -106,6 +110,19 @@ install_openers() {
   done
 }
 
+# The environment of a session of this run, as `env` takes it. In a run launched with --without-node
+# `claude` starts on a PATH with no Node, and $CLAUDE_ENV_FILE takes Node off again before each Bash
+# command, because the maintainer's profile, which Claude Code reads for its shell, puts it back.
+session_env() {
+  SESSION_ENV=("CLAUDE_CONFIG_DIR=$CONFIG" "PATH=$SANDBOX/bin:$PATH")
+  [ -n "$WITHOUT_NODE" ] || return 0
+  local hide="$SANDBOX/without-node.sh" path
+  mkdir -p "$SANDBOX/without-node"
+  printf 'WITHOUT_NODE_FOLDER=%q\n. %q\n' "$SANDBOX/without-node" "$SELF_DIR/without-node.sh" > "$hide"
+  path=$(PATH="$SANDBOX/bin:$PATH"; . "$hide" && printf '%s\n' "$PATH") && [ -n "$path" ] || die "could not take Node off the sessions' PATH"
+  SESSION_ENV=("CLAUDE_CONFIG_DIR=$CONFIG" "CLAUDE_CODE_SHELL=$(command -v bash)" "CLAUDE_ENV_FILE=$hide" "PATH=$path")
+}
+
 seed_plugin_data() {
   local source=$1 data="$CONFIG/plugins/data/estudio-studio" link target file
   mkdir -p "$data"
@@ -122,8 +139,13 @@ seed_plugin_data() {
 }
 
 cmd_launch() {
-  local fresh=0
-  [ "${1:-}" = --fresh ] && { fresh=1; shift; }
+  local fresh=
+  WITHOUT_NODE=
+  case "${1:-}" in
+    --fresh) fresh=--fresh; shift ;;
+    --without-node) fresh=--without-node; WITHOUT_NODE=1; shift ;;
+    -*) die "unknown option $1" ;;
+  esac
   RUN=${1:-$(date +%Y%m%d-%H%M%S)}
   EVIDENCE="$RUNS/$RUN"
   [ -e "$EVIDENCE/run.env" ] && die "run $RUN exists"
@@ -133,7 +155,7 @@ cmd_launch() {
   WORK="$SANDBOX/Meu Estúdio"
   mkdir -p "$CONFIG" "$WORK" "$EVIDENCE/turns" "$EVIDENCE/transcripts" "$EVIDENCE/estado"
   echo "$RUN" > "$CONFIG/$MARKER"
-  { printf 'RUN=%q\nEVIDENCE=%q\nSANDBOX=%q\nCONFIG=%q\nWORK=%q\n' "$RUN" "$EVIDENCE" "$SANDBOX" "$CONFIG" "$WORK"; } > "$EVIDENCE/run.env"
+  { printf 'RUN=%q\nEVIDENCE=%q\nSANDBOX=%q\nCONFIG=%q\nWORK=%q\nWITHOUT_NODE=%q\n' "$RUN" "$EVIDENCE" "$SANDBOX" "$CONFIG" "$WORK" "$WITHOUT_NODE"; } > "$EVIDENCE/run.env"
   : > "$EVIDENCE/pids"
   git -C "$REPO" rev-parse HEAD > "$EVIDENCE/repo-head.txt"
   git -C "$REPO" status --porcelain >> "$EVIDENCE/repo-head.txt"
@@ -142,9 +164,10 @@ cmd_launch() {
   [ -n "$(plugin_root)" ] || die "plugin did not install (see $EVIDENCE/launch.log)"
   install_openers
   printf -- '- %s: `explorer.exe`, `wslview` and `xdg-open` are stand-ins first on every turn'"'"'s PATH (`%s`); each logs its arguments to `opened.log` and exits 0, so no window opens on the host.\n' "$(date -Is)" "$SANDBOX/bin" >> "$EVIDENCE/stand-ins.md"
+  [ -z "$WITHOUT_NODE" ] || printf -- '- %s: the Node of this computer is hidden from every session (`without-node.sh`, before each Bash command); `claude` is a program of its own and needs none.\n' "$(date -Is)" >> "$EVIDENCE/stand-ins.md"
   local prepared
-  if [ $fresh = 1 ]; then
-    echo "fresh: --fresh; the first session's Preparação fills an empty plugin data folder" | tee "$EVIDENCE/plugin-data.txt"
+  if [ -n "$fresh" ]; then
+    echo "fresh: $fresh; the first session's Preparação fills an empty plugin data folder" | tee "$EVIDENCE/plugin-data.txt"
   elif prepared=$(cd "$REPO" && node scripts/test-env.mjs folder); then
     seed_plugin_data "$prepared"
     echo "seeded: from $prepared (node scripts/test-env.mjs prepare)" | tee "$EVIDENCE/plugin-data.txt"
@@ -199,11 +222,17 @@ cmd_doctor() {
   [ -f "$EVIDENCE/plugin-data.txt" ] && echo "--  plugin data: $(cat "$EVIDENCE/plugin-data.txt")"
   [ -d "$WORK" ] && echo "ok  Estúdio folder $WORK" || { echo "BAD Estúdio folder missing"; ok=0; }
   git -C "$WORK" rev-parse --show-toplevel >/dev/null 2>&1 && { echo "BAD Estúdio folder is inside a git repo"; ok=0; } || echo "ok  Estúdio folder is outside any git repo"
+  session_env
+  local session_path=${SESSION_ENV[-1]#PATH=}
+  if [ -n "$WITHOUT_NODE" ]; then
+    local found; found=$(PATH=$session_path; command -v node)
+    [ -z "$found" ] && echo "ok  no Node on the sessions' PATH (launched with --without-node)" || { echo "BAD launched with --without-node, but the sessions find $found"; ok=0; }
+  fi
   data=$(plugin_data)
   [ -n "$data" ] && echo "ok  plugin data folder $data" || echo "--  plugin data folder not created yet (first session creates it)"
   if [ -n "$root" ]; then
     local check missing unprepared
-    check=$(sh "$root/scripts/verificar.sh" --json "${data:-$SANDBOX/none}" "$WORK")
+    check=$(env "${SESSION_ENV[@]}" sh "$root/scripts/verificar.sh" --json "${data:-$SANDBOX/none}" "$WORK")
     echo "--  computer check: $check"
     if ! missing=$(printf '%s' "$check" | jq -er '.missing | join(", ")' 2>/dev/null); then
       echo "BAD computer check did not answer JSON with a missing list"; ok=0
@@ -248,12 +277,15 @@ cmd_turn() {
   if [ $new = 0 ] && [ -f "$EVIDENCE/session" ]; then resume=(--resume "$(cat "$EVIDENCE/session")"); fi
   local dis=(); [ -n "$DISALLOWED" ] && dis=(--disallowedTools "$DISALLOWED")
   printf '%s\n' "$prompt" > "$base.prompt"
-  printf 'cd %q && with-claude-token env CLAUDE_CONFIG_DIR=%q PATH=%q:"$PATH" timeout %s claude -p --model %q %s --permission-mode acceptEdits --allowedTools %q %s --output-format stream-json --verbose -- "$(cat %q)"\n' \
-    "$WORK" "$CONFIG" "$SANDBOX/bin" "$timeout" "$MODEL" "${resume[*]}" "$TOOLS" "${dis[*]:+--disallowedTools $DISALLOWED}" "$base.prompt" > "$base.cmd"
+  session_env
+  local env_words; env_words=$(printf '%q ' "${SESSION_ENV[@]}")
+  [ -n "$WITHOUT_NODE" ] || env_words=$(printf 'CLAUDE_CONFIG_DIR=%q PATH=%q:"$PATH"' "$CONFIG" "$SANDBOX/bin")
+  printf 'cd %q && with-claude-token env %s timeout %s claude -p --model %q %s --permission-mode acceptEdits --allowedTools %q %s --output-format stream-json --verbose -- "$(cat %q)"\n' \
+    "$WORK" "$env_words" "$timeout" "$MODEL" "${resume[*]}" "$TOOLS" "${dis[*]:+--disallowedTools $DISALLOWED}" "$base.prompt" > "$base.cmd"
   echo "turn $n: $(date -Is) started" | tee -a "$EVIDENCE/turns.log"
   (
     cd "$WORK" || exit 1
-    exec setsid with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" PATH="$SANDBOX/bin:$PATH" timeout "$timeout" \
+    exec setsid with-claude-token env "${SESSION_ENV[@]}" timeout "$timeout" \
       claude -p --model "$MODEL" "${resume[@]}" --permission-mode acceptEdits --allowedTools "$TOOLS" "${dis[@]}" \
       --output-format stream-json --verbose -- "$prompt"
   ) > "$base.jsonl" 2> "$base.stderr" &
@@ -292,11 +324,13 @@ cmd_stream() {
   local resume=()
   if [ $new = 0 ] && [ -f "$EVIDENCE/session" ]; then resume=(--resume "$(cat "$EVIDENCE/session")"); fi
   local dis=(); [ -n "$DISALLOWED" ] && dis=(--disallowedTools "$DISALLOWED")
+  local own_node; own_node=$(node -p process.execPath) || die "the stream driver needs a Node"
+  session_env
   echo "stream from turn $first: $(date -Is) started, inbox $inbox"
   (
     cd "$WORK" || exit 1
-    exec setsid with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" PATH="$SANDBOX/bin:$PATH" timeout "$timeout" \
-      node "$SELF_DIR/stream-turns.mjs" "$EVIDENCE" "$inbox" "$((10#$first))" -- \
+    exec setsid with-claude-token env "${SESSION_ENV[@]}" timeout "$timeout" \
+      "$own_node" "$SELF_DIR/stream-turns.mjs" "$EVIDENCE" "$inbox" "$((10#$first))" -- \
       claude -p --model "$MODEL" "${resume[@]}" --permission-mode acceptEdits --allowedTools "$TOOLS" "${dis[@]}" \
       --input-format stream-json --output-format stream-json --verbose
   ) > "$EVIDENCE/turns/stream-$first.out" 2> "$EVIDENCE/turns/stream-$first.stderr" &
