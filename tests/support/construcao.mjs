@@ -137,6 +137,12 @@ export const RENDER_CENAS = [
 ];
 export const RENDER_ASSETS = { 'verde.png': '#20A060', 'azul.png': '#2050A0' };
 
+// An image no test looks at: a file with the asset's name, so a test that renders nothing needs no ffmpeg.
+function writeUnseen(file) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, path.basename(file));
+}
+
 export function videoComRender({
   duracao = 6, cenas = RENDER_CENAS, assets = RENDER_ASSETS, kit = {}, palavras = wordsOf(Math.floor(duracao / WORD_SECONDS)), stamped = true,
   samples = null, sampleRate = 8000, recorded = true,
@@ -148,7 +154,8 @@ export function videoComRender({
   });
   for (const [name, color] of Object.entries(assets)) {
     const file = path.join(prepared.video, 'ativos', name);
-    if (color === 'textured') texturedImage(file);
+    if (color === 'unseen') writeUnseen(file);
+    else if (color === 'textured') texturedImage(file);
     else solidImage(file, color);
   }
   if (recorded) {

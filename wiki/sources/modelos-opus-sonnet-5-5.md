@@ -1,7 +1,7 @@
 ---
 title: Research notes — Opus 5.5 vs Sonnet 5.5 per persona
 type: source
-updated: 2026-09-29
+updated: 2026-12-25
 sources: [../../raw/research/modelos-opus-sonnet-5-5/notes.md]
 ---
 
@@ -16,4 +16,4 @@ Raw: [notes.md](../../raw/research/modelos-opus-sonnet-5-5/notes.md).
 - Plugin agents honor `model` and `effort`; omitted `effort` inherits the session's; full model IDs avoid provider alias drift; plugin agents ignore `mcpServers`, so MCP tools come from the session. [sourced from docs, untested at runtime]
 - Sonnet at `low` may skip verification; at `xhigh` may spawn its own reviewers — prompts must say "stop and report". [sourced]
 
-Adopted mapping: see [studio-personas](../entities/studio-personas.md).
+The mapping adopted from these notes was superseded on 2026-12-25 by [the 5.6 notes](modelos-opus-sonnet-5-6.md); the one in force is in [studio-personas](../entities/studio-personas.md).

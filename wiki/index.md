@@ -2,14 +2,15 @@
 
 Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEMA.md).
 
-- [Overview](overview.md) — current synthesis of the studio plugin project (updated 2026-12-20)
+- [Overview](overview.md) — current synthesis of the studio plugin project (updated 2026-12-25)
 
 ## Sources
 
 - [Research report — professional video studio and plugin packaging](sources/estudio-profissional-de-video-report.md) — roles, gates, grilling, brand kit, QC, 9:16 rules, plugin architecture (updated 2026-09-29)
 
 - [Grilling record — estudio plugin (2026-09-29)](sources/grilling-estudio-plugin-2026-09-29.md) — 32 settled design decisions (updated 2026-09-29)
-- [Research notes — Opus 5.5 vs Sonnet 5.5 per persona](sources/modelos-opus-sonnet-5-5.md) — benchmarks by effort and per-persona model choice (updated 2026-09-29)
+- [Research notes — Opus 5.5 vs Sonnet 5.5 per persona](sources/modelos-opus-sonnet-5-5.md) — benchmarks by effort and per-persona model choice, superseded by the 5.6 notes (updated 2026-12-25)
+- [Research notes — Opus 5.6 and Sonnet 5.6 per persona](sources/modelos-opus-sonnet-5-6.md) — benchmarks by effort, rework measured per persona, the mapping of plugin 0.9.2 and the instruction changes made with it (updated 2026-12-25)
 - [Spec — Estúdio plugin v1](sources/spec-estudio-plugin-v1.md) — 86 user stories, test seams, out of scope; issue #1 (rev 1.1), tickets #2–#20, follow-up #21 closed as not wanted (updated 2026-12-24)
 - [Grilling record — Notion context (2026-09-29)](sources/grilling-notion-context-2026-09-29.md) — nine decisions for read-only Notion context (updated 2026-09-29)
 
@@ -32,7 +33,7 @@ Catalog of every wiki page. Read this first. Format and rules: [SCHEMA.md](SCHEM
 
 ## Entities
 
-- [Studio personas](entities/studio-personas.md) — ~15 studio roles in four families and the compressed solo-creator chain, each with a character and an area in the Painel's cast table; the README section "Quem trabalha em cada etapa" holds the actors and Gates tables, the Crítico de roteiro the fifth Crítico, also judging a Short's own script, the Crítico do espectador the sixth, judging a long Vídeo's Plano and the first-minute preview and each Short's script or stretch as a viewer through Antigravity and advising on the finished render, and the Estrategista de embalagem, an Autor that writes each topic's Aposta, the one that replaces a promise the research kills and, while a long Vídeo is built, its titles, description summary, keywords and thumbnail phrases and scenes, read again at the Entrega, and the Analista do canal, an Autor that explains a published Vídeo's numbers from the studio's own calculation only and proposes one test (updated 2026-12-19)
+- [Studio personas](entities/studio-personas.md) — ~15 studio roles in four families and the compressed solo-creator chain, each with a character and an area in the Painel's cast table; the README section "Quem trabalha em cada etapa" holds the actors and Gates tables, the Crítico de roteiro the fifth Crítico, also judging a Short's own script, the Crítico do espectador the sixth, judging a long Vídeo's Plano and the first-minute preview and each Short's script or stretch as a viewer through Antigravity and advising on the finished render, and the Estrategista de embalagem, an Autor that writes each topic's Aposta, the one that replaces a promise the research kills and, while a long Vídeo is built, its titles, description summary, keywords and thumbnail phrases and scenes, read again at the Entrega, and the Analista do canal, an Autor that explains a published Vídeo's numbers from the studio's own calculation only and proposes one test (updated 2026-12-25)
 
 ## Concepts
 

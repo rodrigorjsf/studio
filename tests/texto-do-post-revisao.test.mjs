@@ -216,7 +216,7 @@ test('the Revisor says marketing guidance never rejects a Texto do post', () => 
 test('the Revisor keeps a read-only allowlist (Bash and Read, no editing tool) and its identity', () => {
   assert.equal(revisorFields.name, 'revisor-de-plataforma');
   assert.deepEqual(revisorFields.tools.split(/\s*,\s*/), ['Bash', 'Read']);
-  assert.equal(revisorFields.model, 'claude-sonnet-5-5');
+  assert.equal(revisorFields.model, 'claude-sonnet-5-6');
   assert.match(revisorFields.description, /Texto do post/);
 });
 
