@@ -85,8 +85,8 @@ export function standingSpends(estudio) {
   };
 }
 
-// What the Vídeo may still spend before `gastar-custo` stops it: the approved estimate and its
-// margin, less what was spent. Null while no cost is approved.
+// What is left of the approved estimate and its margin. The Kit's ceilings, which can stop the Vídeo
+// earlier, are not looked at. Null while no cost is approved.
 export const leftToSpend = (record) => (costApproved(record)
   ? roundUsd(Math.max(0, stopLimit(record.custoEstimado, roundUsd) - amountOr0(record.custoGasto)))
   : null);

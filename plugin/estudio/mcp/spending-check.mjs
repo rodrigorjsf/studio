@@ -1,6 +1,6 @@
 // What stops a Vídeo halfway through its paid work, asked before it starts: whether Gemini still
-// takes paid requests, how many narrations are left today, and how much the Vídeo may still spend,
-// which is the room the project's monthly cap needs.
+// takes paid requests, how many narrations are left today, and what is left of the Vídeo's
+// approved cost, which is the room the project's monthly cap needs.
 //
 // Gemini has no call that reads the Prepay balance or the spend cap (the billing pages, read
 // 2026-12-25), and the free call of a key test answers with an empty balance too. So the check is

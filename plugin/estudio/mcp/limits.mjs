@@ -13,7 +13,7 @@
 //   which reads as a bad key, and people report HTTP 429 with "Your project has exceeded its monthly
 //   spending cap", "Your billing account has exceeded its monthly spending cap" and "Your prepayment
 //   credits are depleted" (Google's developer forum, read 2026-12-25). So the caps, and an empty
-//   balance on an HTTP 429, are read from the message, and nothing else is.
+//   balance on an HTTP 429, are read from the message, on any refusal status, and nothing else is.
 //
 // What the studio does with each: a minute limit waits as long as the provider says, within
 // MAX_WAIT_SECONDS, and tries again; a day limit is the caller's to route (images change model,
@@ -31,9 +31,9 @@ const WAIT_SCALE_VARIABLE = 'ESTUDIO_LIMIT_WAIT_SCALE';
 const MINUTE_CODES = new Set(['rate_limit_exceeded', 'too_many_requests']);
 const DAY_CODES = new Set(['quota_exceeded']);
 const BALANCE_CODES = new Set(['payment_required']);
-const SAID_STATUSES = new Set([403, 429]);
+const SAID_STATUSES = new Set([400, 402, 403, 429]);
 const SAID_CLASSES = [
-  ['account-cap', /\bbilling account\b.*\bspend(?:ing)?[ -]cap\b/i],
+  ['account-cap', /\bbilling account\b.*\bspend(?:ing)?[ -]cap\b|\bspend(?:ing)?[ -]cap\b.*\bfor (?:the |your )?billing account\b/is],
   ['cap', /\bspend(?:ing)?[ -]cap\b/i],
   ['balance', /\bprepay(?:ment)? credits? (?:is|are) depleted\b/i],
 ];

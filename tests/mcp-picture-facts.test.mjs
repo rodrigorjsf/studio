@@ -113,6 +113,19 @@ for (const [absent, prompt] of [
   });
 }
 
+for (const [era, sentence] of [
+  ['In 1988', 'The scene is set in 1988: '],
+  ['late 1980s', 'The scene is set in the late 1980s: '],
+  ['1950s', 'The scene is set in the 1950s: '],
+  ['now', 'The scene is set today, with no sign of flat screens'],
+  ["today's Goiânia", "The scene is set in today's Goiânia, with no sign of flat screens"],
+]) {
+  test(`an era written "${era}" reads as English in the request`, async () => {
+    const { sent: [text] } = await image({ era });
+    assert.ok(text.includes(sentence), text);
+  });
+}
+
 test('the present said in other words needs no list, and a recent year takes an empty one', async () => {
   const present = await image({ era: 'Present day', absent: undefined });
   const place = await image({ era: 'today, in Rio de Janeiro', absent: undefined });
@@ -124,28 +137,39 @@ test('the present said in other words needs no list, and a recent year takes an 
 });
 
 for (const [prompt, people, words] of [
-  ['Three fishermen on a pier', 5, 'three fishermen'],
+  ['Three fishermen on a pier', 2, 'three fishermen'],
   ['Three fishermen on a pier', 0, 'three fishermen'],
   ['Two sailors hauling a rope', 0, 'two sailors'],
-  ['Fishermen pulling a net', 0, 'fishermen'],
   ['A man standing by a window', 0, 'a man'],
   ['A crowd on the deck', 2, 'a crowd'],
   ['A dozen soldiers in a line', 3, 'twelve soldiers'],
   ['4 bearded men in a boat', 3, '4 bearded men'],
 ]) {
   test(`"${prompt}" with people ${people} is refused before anything is paid`, async () => {
-    await refusedUnpaid({ prompt, people }, new RegExp(`The prompt says "${words}" and people says ${people}`));
+    await refusedUnpaid({ prompt, people }, new RegExp(`The prompt counts "${words}" and people says ${people}`));
   });
 }
 
+// Correct prompts a first version refused: people before a verb, people it did not know, and people
+// a phrase names without showing them.
 for (const [prompt, people] of [
   ['Three fishermen on a pier', 3],
   ['Fishermen pulling a net', 4],
   ['Five people on a pier: three fishermen and their two sons', 5],
   ['Three men in a boat, one man pointing at the sea', 3],
-  ['A man and his dog on a pier', 1],
+  ['A nurse walks down the corridor, a doctor behind her', 2],
+  ['A sailor throws a rope to a man in the water', 2],
+  ['An engineer points at the crack in the dam, two workers beside him', 3],
+  ['Four workers inspect the dam. Behind them, a fifth worker climbs a ladder', 5],
+  ['A man and his wife in front of a house', 2],
+  ['A 40 year old man in a hat', 1],
+  ['An overturned boat built for 60 passengers, two sailors on its hull', 2],
   ['Two boats with sailors aboard', 6],
   ['An empty street with no people', 0],
+  ['Shoes left behind by the passengers on an empty pier', 0],
+  ['The pier where 153 people boarded that night, now empty', 0],
+  ['A stone monument to the 503 victims', 0],
+  ['A stethoscope on the desk of a doctor', 0],
   ['A guard tower and a fisherman\'s hut by a Roman aqueduct', 0],
   ['A bronze statue of two soldiers', 0],
 ]) {
@@ -188,6 +212,9 @@ test('a before and after of two eras says each half with its own era and its own
   assert.equal(drawn.sent[0].includes('The scene is set'), false);
   assert.match(refusalOf(untold.result).message, /List in rightHalf\.absent/);
   assert.equal(untold.provider.heardRequests.length, 0);
+
+  const neither = await drawing({ variants: [{ ...halves, rightHalf: { era: '1950', absent: ['modern cars'] } }] }, 'generate_thumbnails');
+  assert.match(refusalOf(neither.result).message, /names "modern cars", which absent says did not exist in 1912 nor in 1950/);
 });
 
 test('the Artista generativo and the Google Flow sheet are told the three facts of a request', () => {

@@ -214,7 +214,7 @@ A Gemini call refused with `no-balance` charged nothing, and its `limite` says w
 | `limite` | What happened | What she does |
 |---|---|---|
 | `saldo` | Her prepaid balance is empty. | Adds credits in the Billing page of Google AI Studio. |
-| `teto` | The monthly spend cap she set on the Google project was reached; the key is fine. | Raises it in the Spend page of Google AI Studio ("Monthly spend cap"), above what that page shows as spent this month by at least what the Vídeo still needs: `faltaNesteVideo` when the answer you hold has it, else the Kit's ceiling per Vídeo (`canal.custo.porVideo`). Tell her that amount, since a cap raised by less stops the work again. It counts again from zero on the 1st of the month. |
+| `teto` | The monthly spend cap she set on the Google project was reached; the key is fine. | Raises it in the Spend page of Google AI Studio ("Monthly spend cap"), above what that page shows as spent this month by at least what the Vídeo still needs: `faltaNesteVideo` when the answer you hold has it, else the Kit's ceiling per Vídeo (`canal.custo.porVideo`). Tell her that amount, since a cap raised by less stops the work again; with neither (no cost approved yet and no ceiling in the Kit), tell her that the studio has no number for this Vídeo yet and that the cap must leave room for its voice and its images. It counts again from zero on the 1st of the month. |
 | `teto-da-conta` | The monthly cap Google itself sets on her billing account, by the account's tier, was reached; the key is fine and raising the project's cap does not help. | Waits for the 1st of the month, or asks Google for a higher limit from the Billing page of Google AI Studio. |
 
 ### The channel's voice (Narrado only)

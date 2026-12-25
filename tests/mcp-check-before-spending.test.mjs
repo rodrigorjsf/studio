@@ -33,6 +33,8 @@ const SPEND_CAP = { status: 403, body: errorBody('permission_denied', 'Spend cap
 const said = (message) => ({ status: 429, body: { error: { code: 429, status: 'RESOURCE_EXHAUSTED', message } } });
 const PROJECT_CAP_429 = said('Your project has exceeded its monthly spending cap.');
 const ACCOUNT_CAP = said('Your billing account has exceeded its monthly spending cap.');
+const ACCOUNT_CAP_403 = { status: 403, body: errorBody('permission_denied', 'Spend cap breached\nfor billing account 000000.') };
+const PROJECT_CAP_402 = { status: 402, body: errorBody('payment_required', 'Your project has exceeded its monthly spending cap.') };
 const EMPTY_BALANCE_429 = said('Your prepayment credits are depleted.');
 const MINUTE = { status: 429, body: errorBody('rate_limit_exceeded', 'Too many requests per minute.') };
 const NO_KEY = { status: 401, body: errorBody('authentication', 'The API key is invalid.') };
@@ -112,6 +114,8 @@ for (const [label, answered, reason, limite] of [
   ['a reached spend cap', SPEND_CAP, 'no-balance', 'teto'],
   ['a reached spend cap on an HTTP 429', PROJECT_CAP_429, 'no-balance', 'teto'],
   ['the cap of the billing account', ACCOUNT_CAP, 'no-balance', 'teto-da-conta'],
+  ['the cap of the billing account in the other order', ACCOUNT_CAP_403, 'no-balance', 'teto-da-conta'],
+  ['a reached spend cap on an HTTP 402', PROJECT_CAP_402, 'no-balance', 'teto'],
   ['an empty balance on an HTTP 429', EMPTY_BALANCE_429, 'no-balance', 'saldo'],
   ['a blocked key', BAD_KEY, 'rejected', undefined],
   ['a key that does not exist', NO_KEY, 'rejected', undefined],

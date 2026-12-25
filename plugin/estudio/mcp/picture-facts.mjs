@@ -22,16 +22,17 @@ const CROWD = 'crowd';
 const FIGURE = 'invented-figure';
 const COUNTS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 
-const PRESENT = /^(?:today|nowadays|(?:the )?present(?:[ -]day)?)(?=\W|$)/i;
-const ONLY_PRESENT = /^(?:nowadays|(?:the )?present(?: day)?)$/i;
-const YEAR = /(?<!\d)(?:1\d{3}|20\d{2})(?!\d)/g;
+const PRESENT = /^(?:today(?:['’]s)?|(?:the )?present-day)(?=[\s,;.]|$)/i;
+const ONLY_PRESENT = /^(?:now|nowadays|currently|(?:the )?(?:present|current)(?: day)?)$/i;
+const YEAR = /(?<!\d)(1\d{3}|20\d{2})(?!\d)(s?)/g;
+const LAST_YEAR_OF_DECADE = 9;
 // An era this near may hold everything a picture made today would show: only then can the list of
 // what did not exist yet be empty.
 const RECENT_YEARS = 15;
 
 const listed = (items) => (items.length === 1 ? items[0] : `${items.slice(0, -1).join(', ')} or ${items.at(-1)}`);
 
-const isRecent = (era) => (era.match(YEAR) ?? []).some((year) => Number(year) >= new Date().getFullYear() - RECENT_YEARS);
+const isRecent = (era) => [...era.matchAll(YEAR)].some(([, year, decade]) => Number(year) + (decade ? LAST_YEAR_OF_DECADE : 0) >= new Date().getFullYear() - RECENT_YEARS);
 
 // The forms a word may have in the singular: "buses" and "bus", "knives" and "knife", "batteries"
 // and "battery", "policewomen" and "policewoman" meet in one of them.
@@ -58,7 +59,9 @@ function eraOf(era, field) {
   if (!isLine(era) || era.trim().length > MAX_ERA_LENGTH) {
     throw refuseInput(`Say when the picture is set in ${field}, in one line of at most ${MAX_ERA_LENGTH} characters, such as "1988", "the 1950s" or "Rio de Janeiro in 1988"; "${TODAY}" for the present.`);
   }
-  return ONLY_PRESENT.test(era.trim()) ? TODAY : era.trim();
+  const said = era.trim().replace(/^(?:in|during)\s+(?=\S)/i, '');
+  if (ONLY_PRESENT.test(said)) return TODAY;
+  return /^(?:(?:early|mid|late)\b|\d{4}s\b)/i.test(said) ? `the ${said}` : said;
 }
 
 function absentOf(absent, era, field) {
@@ -71,17 +74,31 @@ function absentOf(absent, era, field) {
 }
 
 function setIn(place, era, items) {
-  if (PRESENT.test(era)) return `${place} is set ${/^(?:today|nowadays)/i.test(era) ? '' : 'in '}${era[0].toLowerCase()}${era.slice(1)}${items.length === 0 ? '' : `, with no sign of ${listed(items)}`}.`;
+  if (PRESENT.test(era)) return `${place} is set ${/^today(?!['’])/i.test(era) ? '' : 'in '}${era[0].toLowerCase()}${era.slice(1)}${items.length === 0 ? '' : `, with no sign of ${listed(items)}`}.`;
   return `${place} is set in ${era}: every building, vehicle, object, device and garment in it already existed then, with no sign of anything newer${items.length === 0 ? '' : `, such as ${listed(items)}`}.`;
 }
 
+// Stops on what the prompt asks for and the list says did not exist.
+function requireUnnamed(prompt, items, era) {
+  const words = normalizedWords(prompt);
+  const asked = items.find((item) => names(words, item));
+  if (asked) {
+    throw refuseInput(`The prompt itself names "${asked}", which absent says did not exist in ${era}. Take it out of the prompt (the studio writes the list into the request by itself), or out of absent when it did exist; when the prompt means another thing by the same word, name the absent one in full, such as "motor cars".`);
+  }
+}
+
 // A before and after of two eras in one picture: `era` and `absent` are the left half's.
-function halvesSentence({ era, absent, rightHalf }) {
+function halvesSentence({
+  prompt, era, absent, rightHalf,
+}) {
   if (!isObject(rightHalf)) throw refuseInput('rightHalf must be an object with the era and the absent of the right half.');
   const left = eraOf(era, 'era');
   const right = eraOf(rightHalf.era, 'rightHalf.era');
-  // What one half excludes the other may show, so the prompt can name it.
-  return `${setIn('The left half of the picture', left, absentOf(absent, left, 'absent'))} ${setIn('The right half of the picture', right, absentOf(rightHalf.absent, right, 'rightHalf.absent'))}`;
+  const leftItems = absentOf(absent, left, 'absent');
+  const rightItems = absentOf(rightHalf.absent, right, 'rightHalf.absent');
+  // What one half excludes the other may show, so only what neither shows is looked for in the prompt.
+  requireUnnamed(prompt, leftItems.filter((item) => rightItems.some((other) => names(normalizedWords(other), item))), `${left} nor in ${right}`);
+  return `${setIn('The left half of the picture', left, leftItems)} ${setIn('The right half of the picture', right, rightItems)}`;
 }
 
 function eraSentence(request) {
@@ -93,11 +110,7 @@ function eraSentence(request) {
   if (rightHalf !== undefined) return halvesSentence(request);
   const era = eraOf(request.era, 'era');
   const items = absentOf(request.absent, era, 'absent');
-  const words = normalizedWords(prompt);
-  const asked = items.find((item) => names(words, item));
-  if (asked) {
-    throw refuseInput(`The prompt itself names "${asked}", which absent says did not exist in ${era}. Take it out of the prompt (the studio writes the list into the request by itself), or out of absent when it did exist; when the prompt means another thing by the same word, name the absent one in full, such as "motor cars".`);
-  }
+  requireUnnamed(prompt, items, era);
   return setIn('The scene', era, items);
 }
 
@@ -113,7 +126,7 @@ function peopleSentence({ prompt, shows, people }) {
   if (people === 0 && shows === FIGURE) throw refuseInput('An invented figure is a person: people is at least 1.');
   const otherwise = peopleSaidOtherwise(prompt, people);
   if (otherwise) {
-    throw refuseInput(`The prompt says "${otherwise}" and people says ${people}: give both the same number. When the prompt counts only some of them, it says the total too, such as "five people: three fishermen and their two sons"${people === 0 ? '; a place with nobody names no one' : ''}.`);
+    throw refuseInput(`The prompt counts "${otherwise}" and people says ${people}. Correct the one that is wrong: people is everybody in the frame, so when the prompt is right people is at least that many; when those people are not in the frame, leave their number out of the prompt.`);
   }
   if (people === 0) return 'The place is empty of people, near and far.';
   return people === 1
