@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { clipsAlreadyShown } from '../scripts/lib/licencas.mjs';
 import { isLista } from '../scripts/lib/lista.mjs';
 import { isObject, isText, readJson } from '../scripts/lib/valores.mjs';
 import { INPUTS_FILE } from './antigravity.mjs';
@@ -131,7 +132,7 @@ export async function concludeArchiveSearch(args, environment) {
   const concluded = runId === undefined ? folderOutcome(workFolder) : runOutcome(runId);
   const { range, shots } = inputsOf(concluded.workFolder);
   const problems = await listaProblems({
-    shots, lista: concluded.lista, folder: concluded.workFolder, programs: programsOf(environment), environment,
+    shots, lista: concluded.lista, folder: concluded.workFolder, programs: programsOf(environment), environment, clipsShown: clipsAlreadyShown(folder),
   });
   if (problems.length > 0) {
     if (concluded.runId) rememberRefusal(concluded.runId, problems);

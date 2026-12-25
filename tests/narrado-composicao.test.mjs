@@ -130,6 +130,29 @@ test('a shot whose file is not there yet stops the render and says which shot', 
   await assert.rejects(rendering, (error) => /A cena 1 \(arquivo, 0 s\) ainda não tem o ativo/.test(`${error.stdout}${error.stderr}`));
 });
 
+test('footage shown whole keeps its size through the shot, small on the Kit background, under its note', needsRender, async () => {
+  const shot = {
+    tipo: 'arquivo', midia: 'video', registro: 'acontecimento', gravadoEm: '2015', inicio: 0, fim: 6, visual: 'registro pequeno', fonte: 'wikimedia-commons', busca: 'x', ativo: 'ativos/registro.mp4', gatilho: { indice: 0, palavra: 'palavra0' },
+  };
+  const { dir, video } = videoComRender({ cenas: [shot], assets: {}, recorded: false, kit: DARK_KIT });
+  fs.mkdirSync(path.join(video, 'ativos'), { recursive: true });
+  fs.mkdirSync(path.join(video, 'construcao'), { recursive: true });
+  ffmpeg('-f', 'lavfi', '-i', `color=c=0x${GREEN.slice(1)}:s=640x360:r=30:d=6`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', path.join(video, 'ativos', 'registro.mp4'));
+  fs.writeFileSync(path.join(video, 'construcao', 'enquadramento.json'), JSON.stringify({
+    cenas: { 1: { modo: 'inteiro', escala: 0.5, zoom: 0.4, clima: 'tensao', aviso: 'Imagem ilustrativa' } },
+  }));
+
+  const late = await stillIn(dir, 'registro-no-fim', 5 * FRAME_RATE);
+
+  const inside = { x: 490, y: 280, width: 940, height: 520 };
+  assert.ok(pixelsNear(late, GREEN, { region: inside, tolerance: 60 }) > 940 * 520 * 0.6, 'the footage is not in the middle at half the frame');
+  for (const region of [{ x: 0, y: 200, width: 470, height: 680 }, { x: 1450, y: 200, width: 470, height: 680 }]) {
+    assert.equal(pixelsNear(late, GREEN, { region }), 0, 'the footage grew past half the frame');
+  }
+  const note = { x: 1300, y: 80, width: 520, height: 70 };
+  assert.ok(pixelsNear(late, '#FFFFFF', { region: note, tolerance: 40 }) > 200, 'no note in the top right corner');
+});
+
 test('a clip shorter than its shot holds its last frame until the shot ends', needsRender, async () => {
   const shot = {
     tipo: 'ia', inicio: 0, fim: 6, visual: 'clipe curto', semRegistro: 'nenhum registro', ativo: 'gerados/clipe.mp4', gatilho: { indice: 0, palavra: 'palavra0' },

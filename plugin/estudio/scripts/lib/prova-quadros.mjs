@@ -73,7 +73,8 @@ const isColor = (value) => typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test
 
 function framingGraph({ width, height }, framing, background) {
   if (framing.modo === 'inteiro') {
-    return `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=area,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=0x${background.slice(1)}`;
+    const share = framing.escala > 0 && framing.escala < 1 ? framing.escala : 1;
+    return `scale=${Math.round(width * share)}:${Math.round(height * share)}:force_original_aspect_ratio=decrease:flags=area,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=0x${background.slice(1)}`;
   }
   const [x, y] = isPercentPair(framing.foco) ? framing.foco : [50, 50];
   const [toX, toY] = isPercentPair(framing.ate) ? framing.ate : [x, y];

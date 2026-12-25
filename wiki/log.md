@@ -804,6 +804,18 @@ Updated entities/studio-personas.md, concepts/plugin-architecture.md and overvie
 
 Updated concepts/plugin-architecture.md, entities/studio-personas.md and overview.md; evidence: plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/skills/plano/SKILL.md, plugin/estudio/skills/estudio/references/autonomia.md, plugin/estudio/agents/motion-designer.md, plugin/estudio/agents/artista-generativo.md, plugin/estudio/agents/pesquisador-de-arquivo.md, plugin/estudio/agents/qc-tecnico.md, plugin/estudio/mcp/video-review.mjs, plugin/estudio/scripts/lib/lista-de-arquivo.mjs, plugin/estudio/scripts/lib/revisao.mjs, tests/plano-na-montagem.test.mjs, tests/receber-lista.test.mjs, docs/adr/0014-archive-search-runs-on-agy-without-a-time-limit.md.
 
+## [2026-12-25] update | every name of a Narração is listed with its reading before it is paid (plugin 0.9.4): a foreigner keeps the original pronunciation, a Brazilian with an English-origin name is read the Brazilian way; `narrate` refuses a stretch with an unlisted name, tells the voice only the names of each chunk, and the alignment answers which names to hear and when
+
+Updated concepts/narration-tts.md, concepts/plugin-architecture.md, index.md and overview.md; evidence: plugin/estudio/scripts/lib/pronuncia.mjs, plugin/estudio/mcp/narration.mjs, plugin/estudio/skills/estudio/references/pronuncia.md, plugin/estudio/skills/novo-video/SKILL.md, tests/pronuncia.test.mjs, docs/adr/0025-a-name-is-read-by-who-the-person-is-before-it-is-paid.md, docs/developer-guide.md.
+
+## [2026-12-25] ingest | Blind test: how a name is asked for (28 clips of the Gemini voice)
+
+Added raw/research/pronuncia-de-nomes/ and sources/pronuncia-de-nomes.md; updated concepts/narration-tts.md and index.md. The verdict keeps the instruction of plugin 0.9.4 and its guide now asks for the sound of a foreign name in a language Brazil does not hear every day.
+
+## [2026-12-25] update | a shot of the Plano can ask for real footage: the research lists what was filmed of the event, a clip says who filmed it and is refused when they do not free it, small footage of the event is framed small, an illustration carries a note where it could pass for the event, and a clip that would freeze or blur stops the render (plugin 0.9.5, ADR 0027)
+
+Updated concepts/plugin-architecture.md, concepts/licence-ledger.md, entities/studio-personas.md and overview.md; evidence: plugin/estudio/scripts/lib/filmagens.mjs, plugin/estudio/mcp/archive-lista-check.mjs, plugin/estudio/scripts/lib/render-narrado.mjs, plugin/estudio/template/src/_shared/narrado.tsx, plugin/estudio/agents/pesquisador-de-arquivo.md, docs/adr/0027-a-clip-proves-who-filmed-it-before-it-is-used.md, tests/filmagens.test.mjs.
+
 ## [2026-12-25] update | a published Vídeo frees the disk in three stages (plugin 0.9.6): `limpar-publicado` shows the list, deletes that list and no other once confirmed, and keeps the history, a sheet of the images and the hashes of what left; `registrar-limpeza` keeps her standing answer
 
 Updated concepts/plugin-architecture.md and overview.md; evidence: plugin/estudio/scripts/lib/limpeza.mjs, limpeza-arquivos.mjs, limpeza-etapas.mjs, limpeza-registro.mjs, folha-de-imagens.mjs and no-ar.mjs, plugin/estudio/skills/edicao/SKILL.md, tests/limpeza.test.mjs, tests/limpeza-leitores.test.mjs, tests/limpeza-instrucoes.test.mjs, docs/adr/0026-a-published-video-frees-the-disk-in-three-stages.md, docs/developer-guide.md.

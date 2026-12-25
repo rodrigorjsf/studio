@@ -210,6 +210,23 @@ test('the Short brings the assets the long Vídeo shows over its stretch, and th
   assert.deepEqual([credits.generated, credits.entradas], [true, 2]);
 });
 
+test('a clip the Short shows again comes with what it is, when it was filmed and how long it lasts', () => {
+  const { dir, video } = longVideo();
+  fs.mkdirSync(path.join(video, 'ativos'), { recursive: true });
+  for (const name of ['voo.mp4', 'mar.mp4']) fs.writeFileSync(path.join(video, 'ativos', name), name);
+  const filmed = (inicio, fim, ativo, footage) => ({
+    tipo: 'arquivo', midia: 'video', inicio, fim, visual: 'cena', ativo, ...footage,
+  });
+  writePlano(video, { cenas: [filmed(0, 30, 'ativos/voo.mp4', { registro: 'acontecimento', gravadoEm: 'janeiro de 2016' }), filmed(30, 70.5, 'ativos/mar.mp4', { registro: 'ilustracao' })] });
+  const palavras = readJsonFile(path.join(video, 'transcricao', 'palavras.json'));
+
+  const { ativos } = novoCurto(dir, SHORT, stretchOf(palavras, FROM, TO));
+
+  assert.deepEqual(ativos.map(({ midia, registro, gravadoEm, segundos }) => [midia, registro, gravadoEm, segundos]), [
+    ['video', 'acontecimento', 'janeiro de 2016', 30], ['video', 'ilustracao', undefined, 40.5],
+  ]);
+});
+
 test('a stretch that does not stand alone gets one narrated hook line before it, timed word by word', { skip: !hasShell && 'needs /bin/sh' }, () => {
   const speech = speechStandIn();
   try {

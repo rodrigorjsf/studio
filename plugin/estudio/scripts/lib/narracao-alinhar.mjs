@@ -11,6 +11,7 @@ import {
 } from './layout.mjs';
 import { narracaoStage, scriptWordsOf, videoPath } from './narracao-estagio.mjs';
 import { roundMs } from './medidas.mjs';
+import { namesToHear } from './pronuncia.mjs';
 import {
   WORDS_FILE, heardWordsIn, speechLanguageOf, transcribe, transcribeEach,
 } from './referencia.mjs';
@@ -245,6 +246,7 @@ export function alinharNarracao(folder, projetoNome, videoNome, python, modelos)
     palavrasEstimadas: alignment.palavrasEstimadas,
     diferencas: alignment.diferencas.slice(0, MOST_DIFFERENCES_SHOWN),
     totalDeDiferencas: alignment.diferencas.length,
+    nomesParaOuvir: namesToHear(dir, trechos, alignment),
     arquivo: NARRACAO_ALINHAMENTO,
     ...(heard.device ? { dispositivo: heard.device } : {}),
   };

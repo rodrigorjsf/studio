@@ -5,7 +5,7 @@ import {DEFAULT_KIT, DIMENSIONS, Formato, Kit, KitProps, calculateKitMetadata, s
 import {KitCaptions, Word, captionBand, fontStyle, useKitFonts} from './marca';
 import {captionWordsOf, cardTextOf} from './texto-narrado';
 import {
-  Camara, CartaoAnimado, Chegada, RotuloDeLugar, TituloAnimado, DesenhoVetorial, Movimento, Pelicula, PlanoDe, Pulso, Saida, Textura, cameraOf, entradaFrames, entradaOf, overlapOf, useShotFrames,
+  Camara, CartaoAnimado, Chegada, LABEL_TOP_SHARE, RotuloDeLugar, TituloAnimado, DesenhoVetorial, Movimento, Pelicula, PlanoDe, Pulso, Saida, Textura, cameraOf, entradaFrames, entradaOf, overlapOf, useShotFrames,
 } from './movimento';
 
 export const NARRADO_FPS = 30;
@@ -28,6 +28,8 @@ const BLUR_BRIGHTNESS = 0.45;
 const BLUR_SCALE = 1.15;
 const SCRIM_ALPHA = 'B3';
 const VIGNETTE_ALPHA = '99';
+const NOTE_SIZE = 30;
+const NOTE_BACKGROUND = '#000000A6';
 
 export const ENQUADRAMENTO_FILE = 'construcao/enquadramento.json';
 
@@ -41,6 +43,8 @@ export type Enquadramento = Movimento & {
   clarear?: boolean;
   escurecer?: number;
   tom?: boolean;
+  escala?: number;
+  aviso?: string;
 };
 
 export type Tom = {brilho: number; saturacao: number; azul: number};
@@ -207,7 +211,15 @@ const Grade: React.FC<{kit: Kit; tom?: Tom; escurecer?: number}> = ({kit, tom, e
   );
 };
 
-const Whole: React.FC<{kit: Kit; src: string; quadro: Enquadramento; filter?: string}> = ({kit, src, quadro, filter}) => {
+// The file a shot shows: a photo, or a clip, which plays muted.
+const Media: React.FC<{src: string; clip: boolean; fit: 'cover' | 'contain'; style?: React.CSSProperties}> = ({src, clip, fit, style}) => {
+  const filled: React.CSSProperties = {width: '100%', height: '100%', objectFit: fit, ...style};
+  return clip ? <Video src={src} muted objectFit={fit} style={filled} /> : <Img src={src} style={filled} />;
+};
+
+// `escala` is the share of the room the picture takes, centred: footage too small to fill the
+// frame is shown small and sharp. A clip moves by itself, so nothing grows it.
+const Whole: React.FC<{kit: Kit; src: string; clip: boolean; quadro: Enquadramento; filter?: string}> = ({kit, src, clip, quadro, filter}) => {
   const progress = useProgress();
   const {width, height} = useVideoConfig();
   const band = captionBand(kit, width, height);
@@ -216,17 +228,31 @@ const Whole: React.FC<{kit: Kit; src: string; quadro: Enquadramento; filter?: st
   const top = livre ? (band && band.from < height / 2 ? band.to + margin : margin) : 0;
   const bottom = livre ? (band && band.from > height / 2 ? height - band.from + margin : margin) : 0;
   const side = livre ? width * FREE_MARGIN : 0;
-  const scale = 1 + (quadro.zoom ?? KEN_BURNS_ZOOM) * progress;
+  const scale = (quadro.escala ?? 1) * (clip ? 1 : 1 + (quadro.zoom ?? KEN_BURNS_ZOOM) * progress);
   const blurred = quadro.fundo === 'desfocado';
   return (
     <AbsoluteFill style={{background: kit.cores.fundo}}>
       {blurred
-        ? <Img src={src} style={{width: '100%', height: '100%', objectFit: 'cover', filter: `blur(${BLUR_PX}px) brightness(${BLUR_BRIGHTNESS})`, transform: `scale(${BLUR_SCALE})`}} />
+        ? <Media src={src} clip={clip} fit="cover" style={{filter: `blur(${BLUR_PX}px) brightness(${BLUR_BRIGHTNESS})`, transform: `scale(${BLUR_SCALE})`}} />
         : null}
       <div style={{position: 'absolute', top, bottom, left: side, right: side, transform: `scale(${scale})`, mixBlendMode: quadro.clarear && !blurred ? 'lighten' : 'normal'}}>
-        <Img src={src} style={{width: '100%', height: '100%', objectFit: 'contain', filter}} />
+        <Media src={src} clip={clip} fit="contain" style={{filter}} />
       </div>
     </AbsoluteFill>
+  );
+};
+
+// A plain note in the top right corner for the whole shot, such as "Imagem ilustrativa".
+const Aviso: React.FC<{kit: Kit; texto: string}> = ({kit, texto}) => {
+  const {width, height} = useVideoConfig();
+  const px = (size: number) => scaleToFrame(size, width, height);
+  const top = height * (height > width ? LABEL_TOP_SHARE.vertical : LABEL_TOP_SHARE.horizontal);
+  return (
+    <div style={{position: 'absolute', right: width * FREE_MARGIN, top, padding: `${px(8)}px ${px(16)}px`, background: NOTE_BACKGROUND, borderRadius: px(6),
+      ...fontStyle(kit.tipografia.texto), fontSize: px(NOTE_SIZE), color: '#FFFFFF', letterSpacing: '0.04em'}}
+    >
+      {texto}
+    </div>
   );
 };
 
@@ -246,17 +272,16 @@ const Footage: React.FC<FootageProps> = ({projeto, video, ativo, index, kit, qua
     ? <Camara camera={camera} index={index} zoom={quadro.zoom}><Img src={src} style={fill} /></Camara>
     : <KenBurns index={index} zoom={quadro.zoom} drift={!quadro.ate}><Img src={src} style={fill} /></KenBurns>;
   if (SVG_FILE.test(ativo) && quadro.desenhar) return <DesenhoVetorial src={src} fundo={kit.cores.fundo} />;
-  const picture = CLIP_FILE.test(ativo)
-    ? <Video src={src} muted objectFit="cover" style={fill} />
-    : quadro.modo === 'inteiro'
-      ? <Whole kit={kit} src={src} quadro={quadro} filter={filter} />
-      : photo;
+  const clip = CLIP_FILE.test(ativo);
+  const filling = clip ? <Media src={src} clip fit="cover" style={fill} /> : photo;
+  const picture = quadro.modo === 'inteiro' ? <Whole kit={kit} src={src} clip={clip} quadro={quadro} filter={filter} /> : filling;
   return (
     <AbsoluteFill style={{background: kit.cores.fundo}}>
       {picture}
       <Grade kit={kit} tom={graded} escurecer={quadro.escurecer} />
       <Pulso clima={quadro.clima} fundo={kit.cores.fundo} />
       {quadro.rotulo?.titulo ? <RotuloDeLugar kit={kit} rotulo={quadro.rotulo} /> : null}
+      {quadro.aviso ? <Aviso kit={kit} texto={quadro.aviso} /> : null}
     </AbsoluteFill>
   );
 };

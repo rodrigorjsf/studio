@@ -1,6 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { recordabilityRefusal, searchOrder } from '../scripts/lib/licencas.mjs';
+import {
+  clipFormatRefusal, clipShownRefusal, clipSizeRefusal, clipTwinRefusal, footageRefusals,
+} from '../scripts/lib/filmagens.mjs';
+import { footageOrder, recordabilityRefusal, searchOrder } from '../scripts/lib/licencas.mjs';
 import { NOTHING_FOUND, SHOT_MEDIA } from '../scripts/lib/lista.mjs';
 import { sha256Of } from './file-hash.mjs';
 import { outputWithoutKeys } from './keyless-program.mjs';
@@ -13,6 +16,8 @@ const problem = (cena, code, message, details = {}) => ({
   cena, problem: code, message, ...details,
 });
 
+const problemOf = (cena, { reason, message, ...details }) => problem(cena, reason, message, details);
+
 const decodes = async (ffmpeg, file, environment) => (await outputWithoutKeys(
   ffmpeg,
   ['-v', 'error', '-xerror', '-nostdin', '-i', file, '-map', '0:v:0', '-f', 'null', '-'],
@@ -22,14 +27,16 @@ const decodes = async (ffmpeg, file, environment) => (await outputWithoutKeys(
 async function pictureOf(ffprobe, file, environment) {
   const probe = await outputWithoutKeys(
     ffprobe,
-    ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets,duration:format=duration', '-of', 'json', file],
+    ['-v', 'error', '-count_packets', '-select_streams', 'v:0', '-show_entries', 'stream=nb_read_packets,duration,width,height:format=duration', '-of', 'json', file],
     { environment, timeoutMs: PROBE_TIMEOUT_MS },
   );
   try {
     const { streams = [], format = {} } = JSON.parse(probe.stdout.toString('utf8'));
     const seconds = Number(streams[0]?.duration ?? format.duration);
     const packets = Number(streams[0]?.nb_read_packets);
-    return packets > 0 && seconds > 0 ? { isClip: packets > 1, seconds } : null;
+    return packets > 0 && seconds > 0 ? {
+      isClip: packets > 1, seconds, largura: Number(streams[0].width), altura: Number(streams[0].height),
+    } : null;
   } catch {
     return null;
   }
@@ -39,13 +46,12 @@ const inMilliseconds = (seconds) => Math.round(seconds * MILLISECONDS);
 
 const isFileNameInFolder = (name) => name === path.basename(name) && !name.includes('\\') && !name.startsWith('.');
 
-const licenceProblem = (entry) => {
+// What the clip is and who filmed it (`filmagem`) has checks of its own.
+const licenceProblem = ({ filmagem, ...entry }) => {
   const refusal = SHOT_MEDIA.includes(entry.tipo)
     ? recordabilityRefusal(entry)
     : { reason: 'invalid-request', message: `tipo must be one of: ${SHOT_MEDIA.join(', ')}` };
-  if (!refusal) return [];
-  const { reason, message, ...details } = refusal;
-  return [problem(entry.cena, reason, message, details)];
+  return refusal ? [problemOf(entry.cena, refusal)] : [];
 };
 
 async function fileProblems(entry, shot, { folder, programs, environment }) {
@@ -63,12 +69,17 @@ async function fileProblems(entry, shot, { folder, programs, environment }) {
   if (picture.isClip !== (entry.tipo === 'video')) {
     return { file, problems: [problem(cena, 'tipo-mismatch', `tipo is ${entry.tipo}, but ${arquivo} is ${picture.isClip ? 'a clip' : 'a single picture'}`)] };
   }
+  return { file, problems: picture.isClip ? clipProblems(entry, picture, shot) : [] };
+}
+
+function clipProblems({ cena, arquivo, filmagem }, picture, shot) {
+  const problems = [];
   const shotSeconds = shot.fim - shot.inicio;
-  if (!picture.isClip || inMilliseconds(picture.seconds) >= inMilliseconds(shotSeconds)) return { file, problems: [] };
-  return {
-    file,
-    problems: [problem(cena, 'clip-too-short', `the clip ${arquivo} lasts ${picture.seconds.toFixed(2)} s and the shot lasts ${shotSeconds.toFixed(2)} s`, { duracao: picture.seconds, duracaoDoPlano: shotSeconds })],
-  };
+  if (inMilliseconds(picture.seconds) < inMilliseconds(shotSeconds)) {
+    problems.push(problem(cena, 'clip-too-short', `the clip ${arquivo} lasts ${picture.seconds.toFixed(2)} s and the shot lasts ${shotSeconds.toFixed(2)} s`, { duracao: picture.seconds, duracaoDoPlano: shotSeconds }));
+  }
+  const refusals = [clipFormatRefusal(arquivo), clipSizeRefusal(picture, filmagem?.registro)].filter(Boolean);
+  return [...problems, ...refusals.map((refusal) => problemOf(cena, refusal))];
 }
 
 function structureProblems(shots, lista) {
@@ -94,29 +105,56 @@ function sharedFileProblems(hashed) {
   });
 }
 
-function unsearchedProblem({ cena, tentativas }, shot) {
-  const order = searchOrder(shot.fonte);
-  const tried = [...new Set((Array.isArray(tentativas) ? tentativas : []).map((attempt) => attempt?.fonte))].filter((source) => order.includes(source));
+function searchProblem(cena, order, attempts, { code, what }) {
+  const tried = [...new Set(attempts.map((attempt) => attempt?.fonte))].filter((source) => order.includes(source));
   const left = order.filter((source) => !tried.includes(source));
-  if (left.length > 0) return [problem(cena, 'sources-not-searched', `nenhum is only for a shot every source of the catalogue was tried for: search ${left.join(', ')}, in this order, then answer the file found or add each one to tentativas`, { fontes: left })];
+  if (left.length > 0) return [problem(cena, code, `${what} was tried for: search ${left.join(', ')}, in this order, then answer the file found or add each one to tentativas`, { fontes: left })];
   if (tried.every((source, index) => source === order[index])) return [];
-  return [problem(cena, 'sources-out-of-order', `nenhum is only for a shot searched in the order of its ordem: search again ${order.join(', ')}, in this order, stop at the first file that fits, and list tentativas in the order you searched`, { fontes: order })];
+  return [problem(cena, 'sources-out-of-order', `every source is searched in the order of the shot: search again ${order.join(', ')}, in this order, stop at the first file that fits, and list tentativas in the order you searched`, { fontes: order })];
 }
 
+const attemptsOf = ({ tentativas }) => (Array.isArray(tentativas) ? tentativas : []);
+
+// A shot that asks for a clip and is answered with anything else lists the footage sources tried
+// for it, so a photograph never takes its place before a clip was looked for.
+function clipSearchProblem(entry, shot) {
+  if (shot.midia !== 'video' || entry.tipo === 'video') return [];
+  return searchProblem(entry.cena, footageOrder(shot.fonte), attemptsOf(entry).filter((attempt) => attempt?.midia === 'video'), {
+    code: 'clip-not-searched', what: 'the shot asks for a clip, so a photograph or nenhum is only for one every source of footage (tentativas with midia video)',
+  });
+}
+
+function photographSearchProblem(entry, shot) {
+  const attempts = attemptsOf(entry).filter((attempt) => shot.midia !== 'video' || attempt?.midia !== 'video');
+  return searchProblem(entry.cena, searchOrder(shot.fonte), attempts, {
+    code: 'sources-not-searched', what: 'nenhum is only for a shot every source of the catalogue',
+  });
+}
+
+const repeatedClipProblems = (found, clipsShown) => found.flatMap((entry) => {
+  const refusal = clipShownRefusal(entry, clipsShown) ?? clipTwinRefusal(entry, found);
+  return refusal ? [problemOf(entry.cena, refusal)] : [];
+});
+
+const footageProblems = (entry, shot) => (entry.tipo === 'video' ? footageRefusals(entry, shot).map((refusal) => problemOf(entry.cena, refusal)) : []);
+
 export async function listaProblems({
-  shots, lista, folder, programs, environment,
+  shots, lista, folder, programs, environment, clipsShown = [],
 }) {
   const problems = structureProblems(shots, lista);
   const shotOf = new Map(shots.map((shot) => [shot.cena, shot]));
   const hashed = [];
   for (const entry of lista.filter((candidate) => candidate.status === NOTHING_FOUND && shotOf.has(candidate.cena))) {
-    problems.push(...unsearchedProblem(entry, shotOf.get(entry.cena)));
+    const shot = shotOf.get(entry.cena);
+    problems.push(...clipSearchProblem(entry, shot), ...photographSearchProblem(entry, shot));
   }
-  for (const entry of lista.filter((candidate) => candidate.status === 'encontrado' && shotOf.has(candidate.cena))) {
-    const checked = await fileProblems(entry, shotOf.get(entry.cena), { folder, programs, environment });
-    problems.push(...licenceProblem(entry), ...checked.problems);
+  const found = lista.filter((candidate) => candidate.status === 'encontrado' && shotOf.has(candidate.cena));
+  for (const entry of found) {
+    const shot = shotOf.get(entry.cena);
+    const checked = await fileProblems(entry, shot, { folder, programs, environment });
+    problems.push(...licenceProblem(entry), ...footageProblems(entry, shot), ...clipSearchProblem(entry, shot), ...checked.problems);
     if (checked.file) hashed.push({ cena: entry.cena, hash: sha256Of(checked.file) });
   }
-  problems.push(...sharedFileProblems(hashed));
+  problems.push(...sharedFileProblems(hashed), ...repeatedClipProblems(found, clipsShown));
   return problems.sort((first, second) => first.cena - second.cena);
 }

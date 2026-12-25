@@ -8,7 +8,7 @@ import {
 import { kitOfVideo } from './kit.mjs';
 import { hashEvenCleaned, wasCleaned } from './limpeza-registro.mjs';
 import {
-  NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_PENDENTES, NARRACAO_REGISTRO, PALAVRAS,
+  NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_PENDENTES, NARRACAO_PRONUNCIA, NARRACAO_REGISTRO, PALAVRAS,
 } from './layout.mjs';
 import {
   alignmentOf, assemblyProblem, narracaoStage, openedOnFirstWord, videoPath,
@@ -16,6 +16,7 @@ import {
 import { roundMs } from './medidas.mjs';
 import { pendingPlanText } from './narracao-pendentes.mjs';
 import { closeReopening, fittedNarration, reopenedStretches } from './narracao-reabertura.mjs';
+import { checkPronunciation } from './pronuncia.mjs';
 import { nowOf, readJson } from './valores.mjs';
 import { registrarVideo } from './video.mjs';
 
@@ -109,6 +110,7 @@ export function narracao(folder, projetoNome, videoNome) {
   });
   const pending = pendingStretches(dir, { locked, reaberta, trechos }, isNarrated);
   if (pending) writePendingPlan(dir, pending);
+  const { pronta, problemas, faltam } = checkPronunciation(dir, pending ?? []);
   const assembled = assemblyProblem(dir, trechos) === null;
   return {
     checked: true,
@@ -119,6 +121,9 @@ export function narracao(folder, projetoNome, videoNome) {
     pasta: NARRACAO,
     trechos: listed,
     pendentes: listed.filter((trecho) => !trecho.narrado).length,
+    pronuncia: {
+      arquivo: NARRACAO_PRONUNCIA, pronta, faltam, problemas,
+    },
     montada: assembled,
     alinhada: assembled && alignmentOf(dir, trechos).alignment !== undefined,
     travada: locked ? lockShown(dir, locked) : null,

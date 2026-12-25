@@ -22,6 +22,7 @@ export const SHOTS = [
     fonte: 'internet-archive',
     busca: 'volcanic ash cloud footage',
     midia: 'video',
+    registro: 'ilustracao',
   },
 ];
 export const PHOTO_ENTRY = {
@@ -41,11 +42,16 @@ export const PHOTO_ENTRY = {
   modificado: false,
   porQueServe: 'An engraving of the eruption seen from the bay.',
 };
+export const NO_CLIP_ATTEMPTS = ['internet-archive', 'wikimedia-commons', 'pexels', 'pixabay', 'nasa'].map((fonte) => ({ midia: 'video', fonte, resultado: 'sem-resultado' }));
+export const FILMED = {
+  registro: 'ilustracao', gravadoEm: '1980', filmadoPor: 'US Geological Survey', cessao: null, comprova: null, revisaoPendente: false,
+};
 export const NO_SOURCE_ENTRY = {
   cena: 5,
   status: 'nenhum',
   motivo: 'No footage of an ash cloud under a free licence.',
   tentativas: [
+    ...NO_CLIP_ATTEMPTS,
     { fonte: 'internet-archive', resultado: 'sem-resultado' },
     { fonte: 'wikimedia-commons', resultado: 'licenca-inadequada' },
     { fonte: 'smithsonian', resultado: 'sem-resultado' },
@@ -73,4 +79,4 @@ export async function untilSettled(search, runId) {
   throw new Error('the search never settled');
 }
 
-export const withoutOrder = (shots) => shots.map(({ ordem, ...shot }) => shot);
+export const withoutOrder = (shots) => shots.map(({ ordem, ordemDaFotografia, ...shot }) => shot);

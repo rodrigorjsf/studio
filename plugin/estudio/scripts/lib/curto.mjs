@@ -11,10 +11,10 @@ import { nfc } from './estado.mjs';
 import { SAME_TIME, isNumber, plain } from './gatilho.mjs';
 import { kitOfVideo } from './kit.mjs';
 import {
-  CURTO_REFERENCIA, DOSSIE, GANCHO_AUDIO, GANCHO_FALA, NARRACAO, NARRACAO_AUDIO, NARRACAO_REGISTRO, PALAVRAS, PLANO, ROTEIRO,
+  CURTO_REFERENCIA, DOSSIE, GANCHO_AUDIO, GANCHO_FALA, NARRACAO, NARRACAO_AUDIO, NARRACAO_PRONUNCIA, NARRACAO_REGISTRO, PALAVRAS, PLANO, ROTEIRO,
   ROTEIRO_CURTO_AUDIO, ROTEIRO_CURTO_FALA, VIDEO_KIT,
 } from './layout.mjs';
-import { addPlacement, openProjeto } from './licencas.mjs';
+import { REUSED_FROM, addPlacement, openProjeto } from './licencas.mjs';
 import {
   OWN_SCRIPT_MIN_SECONDS, SHORT_MAX_SECONDS, SHORT_MIN_SECONDS, SHORTS_PER_TOPIC,
 } from './limites.mjs';
@@ -26,6 +26,7 @@ import { isInsideVideo, narradoShotReference } from './plano-narrado.mjs';
 import { nameProblem } from './projeto.mjs';
 import { roundMs } from './medidas.mjs';
 import { wordsWithSpokenForms } from './numeros-por-extenso.mjs';
+import { namesToHear } from './pronuncia.mjs';
 import { speechLanguageOf, transcribe } from './referencia.mjs';
 import { narratedLines, scriptSentences } from './roteiro.mjs';
 import {
@@ -218,6 +219,11 @@ function stretchOf(long, reference, cut = null) {
   };
 }
 
+const longFootage = (long) => {
+  const gravacoes = readJson(path.join(long.dir, DOSSIE))?.gravacoes;
+  return Array.isArray(gravacoes) ? { gravacoes } : {};
+};
+
 const longClaims = (long) => {
   const claims = readJson(path.join(long.dir, DOSSIE))?.afirmacoes;
   return Array.isArray(claims) ? claims.filter((claim) => isObject(claim) && typeof claim.frase === 'string') : [];
@@ -265,6 +271,13 @@ const fileOfScene = (long, cena) => {
 
 const needsNoFile = (cena) => cena?.tipo === 'cartao';
 
+// What the Short's shot must say of a clip it shows again, and how long the clip surely lasts.
+const clipFactsOf = ({
+  midia, registro, gravadoEm, inicio, fim,
+}) => (midia === 'video' ? {
+  midia, registro, ...(gravadoEm && { gravadoEm }), segundos: roundMs(fim - inicio),
+} : {});
+
 function reusedAssets(folder, projetoNome, long, short, picks) {
   const cenas = longScenes(long);
   const registro = openProjeto(folder, projetoNome);
@@ -273,7 +286,7 @@ function reusedAssets(folder, projetoNome, long, short, picks) {
     const source = fileOfScene(long, cena);
     if (!picks(cena, index) || !source || copied.has(cena.ativo)) return;
     copied.set(cena.ativo, {
-      arquivo: cena.ativo, tipo: cena.tipo, daCena: index + 1, source,
+      arquivo: cena.ativo, tipo: cena.tipo, daCena: index + 1, ...clipFactsOf(cena), source,
     });
   });
   return [...copied.values()].map(({ source, ...asset }) => {
@@ -281,7 +294,7 @@ function reusedAssets(folder, projetoNome, long, short, picks) {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.copyFileSync(source, target);
     const entry = registro.entradas?.find((candidate) => candidate.hash === sha256Of(target));
-    if (entry) addPlacement(registro, entry.id, short.video, `reaproveitado de ${long.video}, cena ${asset.daCena}`);
+    if (entry) addPlacement(registro, entry.id, short.video, `${REUSED_FROM} ${long.video}, cena ${asset.daCena}`);
     return { ...asset, registrado: entry !== undefined };
   });
 }
@@ -370,7 +383,7 @@ const referenceOf = (long, request, cut, kit) => ({
 function ownScriptShort(long, request, { dir, reference, restated, base }) {
   const said = claimsInScript(scriptSentences(request.roteiro), longClaims(long).filter((claim) => !restated.some(({ id }) => id === claim.id)));
   fs.writeFileSync(path.join(dir, ROTEIRO), `${request.roteiro}\n`);
-  fs.writeFileSync(path.join(dir, DOSSIE), `${JSON.stringify({ schemaVersion: 1, afirmacoes: [...said, ...restated] }, null, 2)}\n`);
+  fs.writeFileSync(path.join(dir, DOSSIE), `${JSON.stringify({ schemaVersion: 1, afirmacoes: [...said, ...restated], ...longFootage(long) }, null, 2)}\n`);
   return {
     ...base,
     narracao: 'aguardando-roteiro',
@@ -401,6 +414,7 @@ export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText
   fs.writeFileSync(path.join(dir, VIDEO_KIT), `${JSON.stringify(kit, null, 2)}\n`);
   const reference = referenceOf(long, request, cut, kit);
   fs.mkdirSync(videoPath(dir, NARRACAO), { recursive: true });
+  if (fs.existsSync(videoPath(long.dir, NARRACAO_PRONUNCIA))) fs.copyFileSync(videoPath(long.dir, NARRACAO_PRONUNCIA), videoPath(dir, NARRACAO_PRONUNCIA));
   fs.writeFileSync(videoPath(dir, CURTO_REFERENCIA), `${JSON.stringify(reference, null, 2)}\n`);
   const base = {
     created: true,
@@ -487,7 +501,7 @@ function heardScript(dir, text, seconds, { python, modelos }, { audio, fala }) {
   const alignment = alignScript(wordsWithSpokenForms(text).map((word) => ({ ...word, trecho: 1 })), heard.words, seconds);
   if (!alignment) return { reason: 'too-long', details: {} };
   if (!alignment.pronto) return { reason: 'not-ready', details: { problemas: alignment.problemas } };
-  return { words: alignment.palavras };
+  return { words: alignment.palavras, nomesParaOuvir: namesToHear(dir, [{ id: 1, texto: text }], alignment) };
 }
 
 // A Short with a script of its own: its narration is the take of that script alone, checked
@@ -525,6 +539,7 @@ function montarRoteiroProprio(stage, tools, refuse) {
     arquivo: NARRACAO_AUDIO,
     palavrasArquivo: PALAVRAS,
     pontoEmAberto,
+    nomesParaOuvir: heard.nomesParaOuvir,
   };
 }
 
@@ -569,5 +584,6 @@ export function montarCurto(folder, projetoNome, curtoNome, python, modelos) {
     palavras: heard.words.length + shifted.length,
     arquivo: NARRACAO_AUDIO,
     palavrasArquivo: PALAVRAS,
+    nomesParaOuvir: heard.nomesParaOuvir,
   };
 }

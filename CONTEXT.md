@@ -155,7 +155,7 @@ The dated summary of what the studio took from the linked Páginas Notion, store
 _Avoid_: snapshot, export, cache
 
 **Dossiê de fontes**:
-The record of every factual claim a Vídeo's script makes, each with the sources that support it: one primary source, or two independent reliable secondary sources. An encyclopedia or a blog points to sources but never counts as one; where sources disagree, the script says so.
+The record of every factual claim a Vídeo's script makes, each with the sources that support it: one primary source, or two independent reliable secondary sources. An encyclopedia or a blog points to sources but never counts as one; where sources disagree, the script says so. It also lists the footage of the event the research found free to use, which proves no claim.
 _Avoid_: research packet, bibliografia, referências
 
 **Classe de nicho**:
@@ -226,9 +226,17 @@ _Avoid_: experimento, A/B, teste do YouTube (that is the Resultado do teste do Y
 The approved text-to-speech voice track of a Narrado Vídeo, locked once approved: never cut, reordered or regenerated afterwards. Its word timings play the role of the Criadora's speech, so every Palavra-gatilho is a word of the Narração.
 _Avoid_: voiceover, locução, TTS (for the track)
 
+**Lista de nomes**:
+The names a Narrado Vídeo's Narração says, each with who it belongs to and how it is read, written before anything is narrated. A person's name follows the person: a foreigner's keeps its original pronunciation, and a Brazilian's is read the Brazilian way even when the name came from English. The voice hears the reading of the names in each stretch, and the script's own spelling never changes.
+_Avoid_: glossário, dicionário de pronúncia, léxico
+
 **Registro de licenças**:
 The Projeto's record of every third-party image, video, music, sound or map a Vídeo uses: where it came from, its licence and the credit line it requires.
 _Avoid_: licence ledger (in chat), créditos (alone), atribuições
+
+**Filmagem**:
+Real footage from a free source shown in an `arquivo` shot, with who filmed it. It is of the event itself (`acontecimento`) or of the same kind of thing (`ilustracao`), and the second is never passed off as the first.
+_Avoid_: b-roll (in chat), clipe de IA, stock
 
 **Lista de arquivo**:
 The Pesquisador de arquivo's answer for a range of shots: one entry per shot, either the file found with its source, author, licence and why it fits, or "nenhum" with every source tried. A shot answered "nenhum" becomes a card.

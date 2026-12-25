@@ -32,6 +32,16 @@ test('the Construção step hands the arquivo shots to the Pesquisador de arquiv
   }
 });
 
+test('the search receives the footage each shot of the Plano asks for, and a clip that would freeze or blur has an answer in the build', () => {
+  const start = stepOf('Start each range');
+  for (const field of ['`visual`', '`midia`', '`registro`', '`pagina`']) assert.ok(start.includes(field), `the start step never passes ${field}`);
+  const refusals = narradoBuild.match(/`clips-not-ready`/g) ?? [];
+  assert.equal(refusals.length, 2, 'the full render and the preview both refuse clips-not-ready');
+  for (const problem of ['clip-too-enlarged', 'clip-too-short', 'clip-unreadable']) {
+    assert.ok(narradoBuild.includes(`\`${problem}\``), `the build never says what to do with ${problem}`);
+  }
+});
+
 test('the Diretor splits the shots into contiguous ranges and runs at most three at once', () => {
   const split = stepOf('Split');
   assert.ok(split.includes('contiguous'), 'the ranges are not contiguous');
