@@ -302,15 +302,15 @@ function dossieOfShort(words, template) {
 
 test('the script of a Short is held to what a Short may last at the channel\'s pace, never to the long Vídeo\'s length', () => {
   const template = { duracaoMin: 12.5, palavrasPorMinuto: 140.8 };
-  const range = { alvo: null, minimo: 42, maximo: 155 };
-  for (const words of [42, 105, 155]) assert.deepEqual(dossieOfShort(words, template), { tamanho: { palavras: words, ...range }, size: [] });
-  for (const words of [41, 156]) {
-    assert.deepEqual(dossieOfShort(words, template).size, [`the script has ${words} words; a Short of 20 to 60 s at the template's pace asks for 42 to 155`]);
+  const range = { alvo: null, minimo: 47, maximo: 140 };
+  for (const words of [47, 105, 140]) assert.deepEqual(dossieOfShort(words, template), { tamanho: { palavras: words, ...range }, size: [] });
+  for (const words of [46, 141]) {
+    assert.deepEqual(dossieOfShort(words, template).size, [`the script has ${words} words; a Short of 20 to 60 s at the template's pace asks for 47 to 140`]);
   }
 });
 
 test('a Short\'s script needs only the channel\'s pace to be measured, and with no pace it has no length to meet', () => {
-  assert.deepEqual(dossieOfShort(105, { duracaoMin: null, palavrasPorMinuto: 140.8 }).tamanho, { palavras: 105, alvo: null, minimo: 42, maximo: 155 });
+  assert.deepEqual(dossieOfShort(105, { duracaoMin: null, palavrasPorMinuto: 140.8 }).tamanho, { palavras: 105, alvo: null, minimo: 47, maximo: 140 });
   assert.deepEqual(dossieOfShort(12, { duracaoMin: 12.5, palavrasPorMinuto: null }), { tamanho: { palavras: 12, alvo: null, minimo: null, maximo: null }, size: [] });
 });
 

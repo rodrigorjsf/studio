@@ -138,11 +138,8 @@ export function claimlessSentences(sentences, claims) {
     .filter(({ frase, indicio }) => indicio && !claimTexts.some((text) => text.includes(paddedWords(frase))));
 }
 
-const wordRange = (shortest, longest) => ({
-  minimo: Math.round(shortest * (1 - SIZE_TOLERANCE)), maximo: Math.round(longest * (1 + SIZE_TOLERANCE)),
-});
-
 // A Short has no target length, only the shortest and the longest it may last: `duracaoMin` is the long Vídeo's.
+// Those two are limits, so they take no tolerance: a script past them is refused once its voice is paid for.
 function sizeReport(sentences, videoDir, record) {
   const palavras = sentences.reduce((sum, sentence) => sum + normalizedWords(sentence).length, 0);
   const { duracaoMin, palavrasPorMinuto } = kitOfVideo(videoDir)?.canal?.template ?? {};
@@ -150,11 +147,11 @@ function sizeReport(sentences, videoDir, record) {
   if (!Number.isFinite(palavrasPorMinuto)) return unmeasured;
   if (isShort(record)) {
     const wordsIn = (seconds) => (seconds / 60) * palavrasPorMinuto;
-    return { palavras, alvo: null, ...wordRange(wordsIn(OWN_SCRIPT_MIN_SECONDS), wordsIn(SHORT_MAX_SECONDS)) };
+    return { palavras, alvo: null, minimo: Math.ceil(wordsIn(OWN_SCRIPT_MIN_SECONDS)), maximo: Math.floor(wordsIn(SHORT_MAX_SECONDS)) };
   }
   if (!Number.isFinite(duracaoMin)) return unmeasured;
   const alvo = Math.round(duracaoMin * palavrasPorMinuto);
-  return { palavras, alvo, ...wordRange(alvo, alvo) };
+  return { palavras, alvo, minimo: Math.round(alvo * (1 - SIZE_TOLERANCE)), maximo: Math.round(alvo * (1 + SIZE_TOLERANCE)) };
 }
 
 function sizeProblem({ palavras, minimo, maximo }, record) {

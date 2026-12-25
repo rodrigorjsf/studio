@@ -13,7 +13,8 @@ const renderWaits = between(edicao, '   **A Short\'s render waits for the long V
 const inHerReview = between(edicao, '   A note that changes a fact the Dossiê holds', '4. **Record her decision**');
 const whenMade = between(novoVideo, '**When each Short is made.**', '**What comes before a Short is narrated.**');
 const beforeNarration = between(novoVideo, '**What comes before a Short is narrated.**', '**When her review changes what a Short uses.**');
-const afterReview = between(novoVideo, '**When her review changes what a Short uses.**', '### Free-licence media');
+const afterReview = between(novoVideo, '**When her review changes what a Short uses.**', '**When a picture a Short shows is replaced.**');
+const pictureReplaced = between(novoVideo, '**When a picture a Short shows is replaced.**', '### Free-licence media');
 
 const sayings = (text, sentences) => sentences.forEach((sentence) => assert.ok(text.includes(sentence), `the skill never says "${sentence}"`));
 
@@ -80,6 +81,20 @@ test('the skills say what to redo when her review changes a fact or a scene a Sh
     'nothing is judged or paid again for it',
   ]);
   for (const command of ['registrar-video', 'reabrir-trechos', 'novo-curto', 'montar-curto']) assert.ok(commandsOfTheCli.includes(`${command} "<folder>"`), `${command} is no command of the CLI`);
+});
+
+test('the novo-video skill gives a Short the long Vídeo\'s new picture without making the Short again', () => {
+  sayings(pictureReplaced, [
+    'its script, its verdicts and its narration stand',
+    'never drawing or searching it again',
+    '`receber-imagens-geradas` on the Short\'s own name',
+    '`record-differs`',
+    '`registrar-licenca`',
+    '`not-nivel-2`',
+    '`{"nivel": 2}`',
+    '`aprovar-custo`',
+  ]);
+  for (const command of ['receber-imagens-geradas', 'registrar-licenca', 'aprovar-custo']) assert.ok(commandsOfTheCli.includes(`${command} "<folder>"`), `${command} is no command of the CLI`);
 });
 
 test('the skills say the viewer\'s verdict on a Short cut from the long Narração is asked for as soon as its stretch is chosen', () => {

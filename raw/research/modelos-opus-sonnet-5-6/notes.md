@@ -20,7 +20,7 @@ Artificial Analysis, intelligence index / output tokens per task / minutes per t
 | xhigh | 62 / 68.2k / 9.1 | 57 / 100k / 10.3 |
 | max | 65 / 200k / 26.6 | 59 / 223k / 22.0 |
 
-- At `medium`, Opus went from 45 to 59 and Sonnet from 28 to 49 between 5.5 and 5.6, at the same token prices ($4 / $20 and $2 / $10 per million) [vendor] (https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6).
+- At `medium`, Opus went from 45 to 59 and Sonnet from 28 to 49 between 5.5 and 5.6, at the same token prices ($4 / $20 and $2 / $10 per million) [vendor] (https://www.anthropic.com/claude-opus-5-6-and-sonnet-5-6). The 5.5 research of this repo has other figures for the 5.5 models at `medium` in the same index (51 and 41); the two were not reconciled, so the size of the gain is uncertain.
 - Sonnet 5.6 found 94% of the errors planted in 540 pages, Sonnet 5.5 65%. Opus 5.6 has no figure in that test [vendor, same page].
 - Opus: hallucination rate from 50% to 31% [3p] (https://the-decoder.com/anthropic-launches-claude-opus-5-6-and-sonnet-5-6-with-improved-computer-use-and-spatial-reasoning/).
 - FrontierCode, Opus 5.6 by effort: low 56.2, medium 56.0, high 55.7, xhigh 57.6, max 56.0 [3p] (https://aihubmix.com/blog/claude-opus-5-6-effort-levels-medium-high-xhigh-or-max). More effort bought no code quality there.
@@ -53,11 +53,11 @@ Rounds of four long Vídeos of a Narrado channel, December 2026 [measured]:
 ## Instructions changed with it
 
 - **Verdicts carry every problem at once.** The word caps on rejections (150 to 250 words) are gone, because they contradicted "one reason per problem". An approval stays short.
-- **A Short is measured as a Short:** 20 to 60 seconds at the channel's pace.
+- **A Short is measured as a Short:** 20 to 60 seconds at the channel's pace, with no tolerance, because a longer one is refused once its voice is paid for.
 - **Pictures are held against the words** for era, place, object and quantity, by the Artista when it draws, by the Guardião in the Plano and in each version. The Guardião also rejects lettering, a logo, a generated document or a real person's face in an `ia` picture, and says how many shots it checked.
 - **The Roteirista reads its own shot list as the viewer** with the four codes that rejected it, before it reports, and writes era, place, object and quantity into each `visual`.
 - **An approval of the Crítico de roteiro quotes** the sentences for the hook, the promise and its payment.
-- **Reports of the Autores** lost their word caps and say what failed, what was assumed and what was not looked at. The 5.6 models write short by default, and a cap makes them leave items out.
+- **Reports of the Autores** lost their word caps, and those of the Artista, the Diretor de arte, the Finalizador, the Montador Higgsedit and the Motion designer also say what failed, what was assumed and what was not looked at. The 5.6 models write short by default, and a cap makes them leave items out.
 - **Left alone:** the Pesquisador de arquivo, and every rule with no sign of trouble in the records.
 
 ## Gaps
