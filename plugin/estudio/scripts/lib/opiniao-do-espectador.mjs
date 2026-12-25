@@ -8,6 +8,7 @@ import { nfc, versions } from './estado.mjs';
 import {
   OPINIAO_DO_ESPECTADOR, REVISAO, VERSION_NAME, matches,
 } from './layout.mjs';
+import { hashEvenCleaned } from './limpeza-registro.mjs';
 import { lockOf } from './narracao-estagio.mjs';
 import { locateRender, rendersIn } from './pacote.mjs';
 import { addCostToInternalCounters, refusedWith } from './turnos.mjs';
@@ -101,7 +102,7 @@ function readRecord(dir, versao) {
 function opinionOf(dir, renderRelative) {
   const recorded = versions(dir).flatMap((versao) => readRecord(dir, versao).opinioes.map((opinion) => ({ ...opinion, versao })));
   if (recorded.length === 0) return null;
-  const sha256 = sha256Of(path.join(dir, ...renderRelative.split('/')));
+  const sha256 = hashEvenCleaned(dir, renderRelative);
   const ofThisBytes = recorded.filter((opinion) => opinion.sha256 === sha256);
   const own = ofThisBytes.find(({ render }) => render === renderRelative);
   const [latest] = [...ofThisBytes].sort((first, second) => second.registradoEm.localeCompare(first.registradoEm) || first.render.localeCompare(second.render));

@@ -378,12 +378,25 @@ function addShortsStillToMake(videos) {
     });
 }
 
+// The published Vídeos whose files a stage of the cleanup already lets go: a notice, like the others.
+// Loaded only here, because the cleanup reads what this module exports.
+async function releasedCleanups(folder, projetos) {
+  const { releasedCleanupsOf } = await import('./limpeza.mjs');
+  const { usesIn } = await import('./limpeza-usos.mjs');
+  const now = nowOf();
+  const usersOf = usesIn(folder, now);
+  return subfolders(path.join(folder, PROJETOS)).flatMap((name) => {
+    const { id, tipo } = projetos.find((projeto) => projeto.id === nfc(name));
+    return releasedCleanupsOf(folder, { projeto: id, dir: path.join(folder, PROJETOS, name), tipo }, now, usersOf).map((cleanup) => ({ projeto: id, ...cleanup }));
+  });
+}
+
 // The `estado` subcommand: the state, plus each change of the plugin's version on a Vídeo in
 // progress, reported once (versao-do-plugin.mjs). The Diretor tells her in one line and goes on:
 // a notice is never an error, a Gate or a Vídeo waiting for her, so it changes no next step.
 // Kept apart from estado(), which the other commands call to find a Projeto or a Vídeo and
 // which must not mark a change as told.
-export function estadoDaSessao(folder) {
+export async function estadoDaSessao(folder) {
   const state = estado(folder);
   if (!state.isEstudio) return state;
   const avisosDeVersao = state.projetos.flatMap((projeto) => projeto.videos
@@ -392,7 +405,17 @@ export function estadoDaSessao(folder) {
       const dir = videoFolderOf(folder, projeto.id, video.id);
       return dir ? untoldVersionChanges(dir).map((mudanca) => ({ projeto: projeto.id, video: video.id, ...mudanca })) : [];
     }));
-  return { ...state, avisosDeVersao };
+  const { cleanedStagesOf } = await import('./limpeza-etapas.mjs');
+  // `limpo`, only on a Vídeo whose files a cleanup deleted: the stages that left the disk.
+  const projetos = state.projetos.map((projeto) => ({
+    ...projeto,
+    videos: projeto.videos.map((video) => {
+      const dir = videoFolderOf(folder, projeto.id, video.id);
+      const limpo = dir ? cleanedStagesOf(dir) : [];
+      return limpo.length > 0 ? { ...video, limpo } : video;
+    }),
+  }));
+  return { ...state, projetos, avisosDeVersao, limpezasLiberadas: await releasedCleanups(folder, projetos) };
 }
 
 // One next step, in the order the Esteira needs them: a broken document first, then the

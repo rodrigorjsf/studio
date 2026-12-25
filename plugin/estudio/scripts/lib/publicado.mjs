@@ -37,6 +37,11 @@ function publicationProblem(input) {
   return null;
 }
 
+// Correcting only the link of a Vídeo already out keeps the date: the 7- and 28-day numbers and the
+// cleanup count from it. An `Entregue` one goes out now, whatever an earlier publication recorded; a
+// date still to come was a plan, and she is saying now that the Vídeo is up.
+const keptDateOf = ({ publicadoEm }, status) => (status !== 'Entregue' && isIsoDate(publicadoEm) && Date.parse(publicadoEm) <= Date.now() ? publicadoEm : null);
+
 export function publicar(folder, projetoNome, videoNome, inputText) {
   const { value: input, problem: notJson } = parseJson(inputText);
   if (notJson) return { published: false, reason: 'invalid-input', message: notJson };
@@ -49,7 +54,7 @@ export function publicar(folder, projetoNome, videoNome, inputText) {
   const status = statusOf(record);
   if (!PUBLISHABLE.has(status)) return { published: false, reason: 'not-delivered', projeto, video, status };
 
-  const publicadoEm = input.publicadoEm ?? new Date().toISOString();
+  const publicadoEm = input.publicadoEm ?? keptDateOf(record, status) ?? new Date().toISOString();
   const { data, message } = updateVideoRecord(dir, (current) => {
     if (status !== 'Arquivado') {
       current.status = 'Publicado';

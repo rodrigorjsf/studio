@@ -116,7 +116,7 @@ test('the perfil skill changes the Painel answer when she asks, keeps it when sh
     'When she asks to change her answer on the Painel',
     'run `registrar-painel`',
     'ainda não perguntado',
-    'Keep the `painel` key as it is',
+    'Keep the `painel` and `limpeza` keys as they are',
   ]);
   sayings(perfil, ['`painel` (`sim` or `não`)']);
 });

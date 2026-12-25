@@ -29,3 +29,4 @@ export const ALCANCE_NOVA_LEITURA_APOS_HORAS = 12;
 export const CLARIDADE_MINIMA_DO_VIDEO = 65;
 export const CLARIDADE_MINIMA_DA_CENA = 40;
 export const CLARIDADE_ALVO = [90, 130];
+export const LIMPEZA_DIAS_DO_VIDEO_FINAL = 28;
