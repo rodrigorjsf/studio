@@ -6,6 +6,8 @@ Units are metres, z is up, and every time is in seconds from the start of the sh
 """
 import math
 import random
+import runpy
+from functools import cached_property
 
 import bmesh
 import bpy
@@ -55,6 +57,11 @@ class Palco(Natureza):
     @property
     def scene(self):
         return bpy.context.scene
+
+    @cached_property
+    def modelo(self):
+        """What modelo.py defines, by name: a shot reads the measures and the shapes of the model there."""
+        return runpy.run_path(self.request['modelo'])
 
     # -- time ---------------------------------------------------------------------------------
 

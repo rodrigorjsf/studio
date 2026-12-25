@@ -91,6 +91,20 @@ class Natureza:
                     blocks[str(name)].value = value
                     blocks[str(name)].keyframe_insert('value', frame=self.frame(at))
 
+    def alive(self, made, points_at):
+        """A sheet whose points are worked out again for every frame by points_at(second): growth, a flood,
+        a slide. Nothing pops and nothing flutters, because there are no stages to blend between."""
+        made.cycles.use_deform_motion = False
+        data = made.data
+
+        def draw(scene, *_):
+            points = points_at((scene.frame_current - 1) / self.fps)
+            data.vertices.foreach_set('co', np.asarray(points, np.float32).ravel())
+            data.update()
+
+        bpy.app.handlers.frame_change_pre.append(draw)
+        draw(self.scene)
+
     def scatter(self, name, spots, sizes, things, seed=1):
         """One copy of one of the things at each spot, (n, 3), scaled by its size and turned its own way.
         Fifty thousand trees cost the memory of one. The things themselves are hidden."""
@@ -146,6 +160,54 @@ class Natureza:
             crown.data.vertices.foreach_set('co', points.ravel())
             crown.data.update()
             made.append(crown)
+        return made
+
+    def trees(self, material=None, kinds=6, seed=21, leaves=2600, tall=1.0):
+        """Trees whose crown is one metre in radius, made of thousands of leaf cards around a dark heart, so
+        light breaks up in them as in real foliage. For anything nearer than a kilometre; `crowns` beyond."""
+        material = material or self.leaves('folhas')
+        heart = self.material('miolo da copa', '#0B120A', rough=1)
+        bark = self.material('tronco', '#4A4038', rough=0.95)
+        rng = np.random.default_rng(seed)
+        made = []
+        for kind in range(kinds):
+            lobes = int(rng.integers(7, 13))
+            up = tall * rng.uniform(0.75, 1.25)
+            spots = rng.normal(size=(lobes, 3)) * (0.40, 0.40, 0.34 * up) + (0, 0, 1.35 * up)
+            reach = rng.uniform(0.34, 0.60, lobes)
+            pick = rng.integers(0, lobes, leaves)
+            way = rng.normal(size=(leaves, 3))
+            way /= np.linalg.norm(way, axis=1)[:, None]
+            way[:, 2] = np.where(way[:, 2] < -0.25, -way[:, 2], way[:, 2])
+            at = spots[pick] + way * (reach[pick] * rng.uniform(0.80, 1.08, leaves))[:, None] * (1, 1, 0.82)
+            lean = way + rng.normal(size=(leaves, 3)) * 0.55
+            lean /= np.linalg.norm(lean, axis=1)[:, None]
+            side = np.cross(lean, rng.normal(size=(leaves, 3)))
+            side /= np.linalg.norm(side, axis=1)[:, None]
+            other = np.cross(lean, side)
+            size = rng.uniform(0.045, 0.095, leaves)[:, None]
+            cards = np.stack([at + size * (a * side + b * other) for a, b in ((-1, -0.6), (1, -0.6), (0.7, 0.8), (-0.7, 0.8))], 1)
+            points, faces, paints = [cards.reshape(-1, 3)], [np.arange(leaves * 4).reshape(-1, 4)], [np.zeros(leaves, int)]
+            ring = np.arange(6) * math.pi / 3
+            count = leaves * 4
+            for spot, wide in zip(spots, reach * 0.74):   # the dark heart of each lobe, a rough octahedron
+                eight = spot + wide * np.array([(1, 0, 0), (0, 1, 0), (-1, 0, 0), (0, -1, 0), (0, 0, 0.8), (0, 0, -0.8)])
+                points.append(eight)
+                faces.append(count + np.array([(a, (a + 1) % 4, top, top) for top in (4, 5) for a in range(4)]))
+                paints.append(np.ones(8, int))
+                count += 6
+            low = np.stack([0.07 * np.cos(ring), 0.07 * np.sin(ring), 0 * ring - 0.3], -1)
+            points += [low, low * (0.5, 0.5, 0) + (0, 0, 1.3 * up)]
+            faces.append(count + np.array([(a, (a + 1) % 6, 6 + (a + 1) % 6, 6 + a) for a in range(6)]))
+            paints.append(np.full(6, 2))
+            data = bpy.data.meshes.new(f'arvore {kind}')
+            quads = [tuple(dict.fromkeys(face)) for face in np.concatenate(faces).tolist()]
+            data.from_pydata(np.concatenate(points).tolist(), [], quads)
+            for paint in (material, heart, bark):
+                data.materials.append(paint)
+            data.polygons.foreach_set('material_index', np.concatenate(paints).astype(np.int32))
+            data.update()
+            made.append(self.link(f'arvore {kind}', data))
         return made
 
     def stones(self, material=None, kinds=4, seed=12):
