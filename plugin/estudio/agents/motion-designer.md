@@ -84,7 +84,7 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 ```
 
 - `modo` `cobrir` (default): the file fills the frame; `foco` `[x%, y%]` is the part kept and `ate` slides it there by the shot's end (a pan over a panorama or a portrait photo). `inteiro`: the whole file is shown, on the Kit's `fundo` or on a blurred copy of itself (`fundo` `desfocado`); `clarear` lets a picture on black melt into a dark background; `area` `livre` keeps it above or below the caption band.
-- `zoom`: how much the slow move grows the picture (0 holds it still); `escurecer` (0 to 1): how dark the shot ends; `tom` grades every photo (`brilho`, `saturacao`, and `azul`, the share of the Kit's accent laid over it); a shot with `"tom": false` keeps its own colours.
+- `zoom`: how much the slow move grows the picture (0 holds it still); an `ia` shot is drawn in 1K, 1376 px wide, unless its scene in the Plano has `"tamanho": "2K"`, so keep its `zoom` at 0.15 or less and tell the Diretor when a shot needs a deeper move than its image holds; `escurecer` (0 to 1): how dark the shot ends; `tom` grades every photo (`brilho`, `saturacao`, and `azul`, the share of the Kit's accent laid over it); a shot with `"tom": false` keeps its own colours.
 - The Kit's `movimento.transicao` sets the arrival of a shot that sets none: a text that names a dissolve anywhere (`fusão`, `corte seco e fusão lenta`) dissolves over `movimento.entradaMs`; anything else cuts.
 - A change to this file makes rendered parts stale: plan the chunks again.
 

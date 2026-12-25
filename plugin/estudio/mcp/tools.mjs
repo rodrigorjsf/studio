@@ -1,6 +1,7 @@
 import {
   ASPECT_RATIOS, FALLBACK_IMAGE_MODEL, IMAGE_MODEL, IMAGE_SIZES, SHOWS, generateImage,
 } from './imagery.mjs';
+import { DEFAULT_IMAGE_SIZE } from './image-models.mjs';
 import { narrate } from './narration.mjs';
 import { MAX_VARIANTS, THUMBNAIL_ASPECT_RATIO, THUMBNAIL_SIZE, generateThumbnails } from './thumbnails.mjs';
 import { PRICE_DATE, imageCost, reviewListPrices } from './prices.mjs';
@@ -91,7 +92,7 @@ export const tools = [
         style: { type: 'string', description: 'The Kit\'s visual style, added after the prompt so every image of the channel looks alike.' },
         references: { type: 'array', items: { type: 'string' }, maxItems: 14, description: 'Absolute paths of the Kit\'s reference images, used as style anchors. Never a photograph of a real person.' },
         aspectRatio: { type: 'string', enum: ASPECT_RATIOS, description: 'The frame. Defaults to 16:9.' },
-        imageSize: { type: 'string', enum: IMAGE_SIZES, description: `The size, which sets the price (list price of ${PRICE_DATE}: ${imagePrices}). Defaults to 2K.` },
+        imageSize: { type: 'string', enum: IMAGE_SIZES, description: `The size, which sets the price (list price of ${PRICE_DATE}: ${imagePrices}). Defaults to ${DEFAULT_IMAGE_SIZE}.` },
       },
       required: ['prompt', 'shows', 'folder', 'fileName'],
       additionalProperties: false,
