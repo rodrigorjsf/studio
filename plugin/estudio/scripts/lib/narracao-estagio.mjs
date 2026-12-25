@@ -6,6 +6,7 @@ import { nfc } from './estado.mjs';
 import {
   NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_REABERTURA, NARRACAO_REGISTRO, ROTEIRO,
 } from './layout.mjs';
+import { cleanedHashOf } from './limpeza-registro.mjs';
 import { roundMs } from './medidas.mjs';
 import { wordsWithSpokenForms } from './numeros-por-extenso.mjs';
 import { narratedLines, sentencesOf } from './roteiro.mjs';
@@ -82,11 +83,15 @@ export const reopeningOf = (dir) => {
   return isObject(record) && Array.isArray(record.trechos) && lock && record.travaAnterior?.aprovadoEm === lock.aprovadoEm ? record : null;
 };
 
-export function intactLock(dir) {
+// `evenCleaned` accepts an audio the cleanup deleted after the publication, when it was the locked one:
+// enough to know what is said when, never to cut, mix or narrate again.
+export function intactLock(dir, { evenCleaned = false } = {}) {
   const lock = lockOf(dir);
   if (!lock) return { reason: 'narracao-not-locked' };
-  const audio = videoPath(dir, NARRACAO_AUDIO);
-  return fs.existsSync(audio) && sha256Of(audio) === lock.sha256 ? { lock } : { reason: 'narracao-changed' };
+  if (fs.existsSync(videoPath(dir, NARRACAO_AUDIO))) return sha256Of(videoPath(dir, NARRACAO_AUDIO)) === lock.sha256 ? { lock } : { reason: 'narracao-changed' };
+  const cleaned = cleanedHashOf(dir, NARRACAO_AUDIO);
+  if (cleaned !== lock.sha256) return { reason: 'narracao-changed' };
+  return evenCleaned ? { lock } : { reason: 'media-cleaned' };
 }
 
 export function narracaoStage(folder, projetoNome, videoNome, { changes = false, assembled = false } = {}) {
