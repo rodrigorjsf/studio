@@ -97,7 +97,8 @@ test('the parts of a plan with a copy are rendered from a props file that draws 
   const props = partPropsOf(answer);
   const plano = JSON.parse(fs.readFileSync(inVideo(video, 'plano.json'), 'utf8'));
   assert.deepEqual([props.projeto, props.video, props.formato], [PROJETO, VIDEO, null]);
-  assert.deepEqual(props.cenas, [{ ...plano.cenas[0], ativo: copy.arquivo }, plano.cenas[1]]);
+  // `original` names the photo the copy was made from, whose depth a living photo is drawn with.
+  assert.deepEqual(props.cenas, [{ ...plano.cenas[0], ativo: copy.arquivo, original: plano.cenas[0].ativo }, plano.cenas[1]]);
 });
 
 test('a still is drawn from the copy once the plan made one, and from the original before and when it asks for props of its own', needsFfmpeg, () => {

@@ -10,8 +10,10 @@ import { PREVIA_SEGUNDOS } from './limites.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { filesUnder } from './pastas.mjs';
 import { NARRADO_FPS } from './plano-narrado.mjs';
+import { depthMapOf, readDepthMaps } from './profundidade.mjs';
 import { bundleKeyOf } from './render-bundle.mjs';
 import { isObject, readJson } from './valores.mjs';
+import { isLivingPhoto } from './visuais.mjs';
 
 const SCHEMA_VERSION = 1;
 const WAV_HEAD_BYTES = 4096;
@@ -75,12 +77,13 @@ export function firstMinuteOf(folder, dir) {
   const projetoDir = path.join(dir, '..', '..');
   const framing = readJson(videoPath(dir, ENQUADRAMENTO));
   const words = readJson(videoPath(dir, PALAVRAS));
+  const mapas = readDepthMaps(dir);
   const partes = {
     quadros: jsonDigestOf(frames),
     modelo: bundleKeyOf(folder),
     kit: jsonDigestOf(sha256IfPresent(kitFileOfVideo(dir))),
     ativosDoKit: jsonDigestOf(filesUnder(projetoDir, KIT_ASSETS).map((file) => [file, sha256IfPresent(path.join(projetoDir, ...file.split('/')))])),
-    cenas: jsonDigestOf(shots.map((cena) => [cena, typeof cena.ativo === 'string' ? sha256IfPresent(videoPath(dir, cena.ativo)) : null])),
+    cenas: jsonDigestOf(shots.map((cena) => [cena, typeof cena.ativo === 'string' ? sha256IfPresent(videoPath(dir, cena.ativo)) : null, ...(isLivingPhoto(cena) ? [depthMapOf(dir, mapas, cena.ativo)] : [])])),
     enquadramento: jsonDigestOf(framingOfShots(framing, shots.length)),
     legendas: jsonDigestOf((Array.isArray(words) ? words : []).filter((word) => word.s < seconds)),
     som: fs.existsSync(videoPath(dir, AUDIO_MIXADO)) ? soundDigest(videoPath(dir, AUDIO_MIXADO), seconds) : null,

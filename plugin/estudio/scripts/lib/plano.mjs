@@ -258,7 +258,7 @@ export function checkedPlano({
     pronto: { plano: planoProblemList.length === 0, quadros: quadrosProblemList.length === 0 },
     problemas: { plano: planoProblemList, quadros: quadrosProblemList },
     rostoNaoVerificado,
-    ...(shots ? { ritmo: shots.ritmo, mix: shots.mix, imagensDeIa: shots.imagensDeIa, filmagens: shots.filmagens } : {}),
+    ...(shots ? { ritmo: shots.ritmo, mix: shots.mix, imagensDeIa: shots.imagensDeIa, filmagens: shots.filmagens, visuais: shots.visuais } : {}),
   };
 }
 

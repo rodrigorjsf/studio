@@ -47,6 +47,9 @@ VOSK_PARTIAL_DIR="$DATA_DIR/partial/local-listener"
 FACE_DETECTOR_DIR="$DATA_DIR/modelos/rosto"
 FACE_DETECTOR_PARTIAL_DIR="$DATA_DIR/partial/face-detector"
 
+DEPTH_DIR="$DATA_DIR/modelos/profundidade"
+DEPTH_PARTIAL_DIR="$DATA_DIR/partial/photo-depth"
+
 # works <program> <args…>: the program exists and runs successfully.
 works() {
   [ -n "$1" ] && [ -x "$1" ] && "$@" >/dev/null 2>&1
@@ -185,6 +188,7 @@ kokoro_files() { source_files "$1" kokoro-voice; }
 piper_voice_files() { source_files "$1" local-voice; }
 vosk_files() { source_files "$1" local-listener; }
 face_detector_files() { source_files "$1" face-detector; }
+depth_files() { source_files "$1" photo-depth; }
 
 # model_state: ok | missing. Missing when the manifest lists no file or any listed file is
 # absent from the model folder. Presence only: hashing 1.6 GB at every session start is too slow;
