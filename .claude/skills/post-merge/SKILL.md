@@ -13,7 +13,7 @@ Bring the repository and its tracker to a clean **landed** state after a pull re
 
 Invoking this skill authorizes deleting **merged** work only. Anything unmerged, dirty or ambiguous is reported and left alone.
 
-In a cloud session (`CLAUDE_CODE_REMOTE` is `true`), or when `gh` answers `GitHub GraphQL is not available`, read [In a cloud session](#in-a-cloud-session) before step 1: it replaces the commands that are refused there, and no rule.
+In a cloud session (`CLAUDE_CODE_REMOTE` is `true`), or when `gh` answers `GitHub GraphQL is not available`, read [In a cloud session](#in-a-cloud-session) before step 1: it replaces the commands that are refused there and says when steps 5 and 6 are done. Every other rule stays.
 
 Use `gh … --json` for every read: RTK-condensed and Projects-classic GraphQL outputs break parsing (`gh pr edit` and `gh issue view --comments` fail; use `gh api -X PATCH` and `--json` instead).
 
@@ -67,20 +67,27 @@ Use `gh … --json` for every read: RTK-condensed and Projects-classic GraphQL o
 
 ## In a cloud session
 
-GitHub's GraphQL is refused there, and with it `gh pr`, `gh issue` and `gh repo view`. The built-in GitHub tools and REST through `gh api` work. Write the repository out as `O/R`, so no call depends on how the remote is set. Every rule and "Done when" above still holds, except where a bullet below says otherwise.
+GitHub's GraphQL is refused there, and with it `gh pr`, `gh issue` and `gh repo view`. The built-in GitHub tools and REST through `gh api` work. Write the repository out as `O/R`, so no call depends on how the remote is set. Every rule above still holds; only the "Done when" of steps 5 and 6 changes, as the bullets below say.
 
 | Step | Instead of | Use |
 |---|---|---|
 | 1 | `gh pr view` with no number | `gh api "repos/O/R/pulls?state=all&head=O:<branch>"` |
 | 1 | `gh pr view N --json …` | `gh api repos/O/R/pulls/N --jq '{merged, merge_commit_sha, head: .head.ref, sha: .head.sha, body}'` and `gh api --paginate repos/O/R/pulls/N/commits --jq '.[].commit.message'`. The PR is merged when `merged` is `true` |
-| 1 | `closingIssuesReferences` | the closing keywords (`Closes #N`, `Fixes #N`, `Resolves #N`) in the body and the commits, then `gh api repos/O/R/issues/<issue> --jq '{state, state_reason}'` for each. REST does not show an issue linked only in the PR's sidebar: say so in the report |
+| 1 | `closingIssuesReferences` | the closing keywords (`Closes #N`, `Fixes #N`, `Resolves #N`) in the body and the commits, plus the issues linked by hand (the first command under the table). Then, for each, `gh api repos/O/R/issues/<issue> --jq '{state, state_reason, milestone: .milestone.title, open: .milestone.open_issues}'`, which also answers step 2's milestone |
 | 2 | `gh issue close` | `gh api repos/O/R/issues/N/comments -f body="Delivered by #PR."`, then `gh api -X PATCH repos/O/R/issues/N -f state=closed -f state_reason=completed` |
+| 2 | the parent spec's sub-issues | `gh api --paginate repos/O/R/issues/N/sub_issues --jq 'map(select(.state == "open").number)'`: the spec can close when every page prints `[]` |
 | 3 | `gh repo view --json defaultBranchRef` | `gh api repos/O/R --jq .default_branch` |
 | 5 | `gh pr list --state merged --head <branch>` | `gh api "repos/O/R/pulls?state=closed&head=O:<branch>" --jq 'map(select(.merged_at != null).head.sha)'`: the branch tip is in the list |
 | 5 | an open PR of the branch | `gh api "repos/O/R/pulls?state=open&head=O:<branch>" --jq length` |
 
-- **Remote branches (step 5).** The session's proxy refuses branch deletions. Try `git push origin --delete <branch>` once for each merged branch. When it is refused, look for no other route: list the branch in the report as **pending**, never as removed, with the link `https://github.com/O/R/branches`. A session on the user's computer, or the user, deletes it. The step is done when each merged head is gone or listed as pending.
-- **Derived state (step 6).** `codegraph`, the `dreamer` and the `memory-consolidation` skill live on the user's computer. When they are absent, skip them and save to the project's memory what a later session would otherwise ask again. The step is done when the report says what was skipped and what was saved.
+Issues linked to PR N by hand, in its sidebar; one counts when its last event is `connected`:
+
+```sh
+gh api --paginate repos/O/R/issues/N/timeline --jq '.[] | select(.event == "connected" or .event == "disconnected") | {event, issue: .subject.number}'
+```
+
+- **Remote branches (step 5).** The session's proxy refuses branch deletions. Try `git push origin --delete <branch>` once for each merged branch. When it is refused, look for no other route: list the branch in the report as **pending**, never as removed, with the head SHA of its merged PR and the link `https://github.com/O/R/branches`. Say that it may be deleted only while its tip is still that SHA, because new commits can land on it after this run; `/post-merge` on the user's computer checks that before it deletes. The step is done when each merged head is gone or listed as pending.
+- **Derived state (step 6).** `codegraph`, the `dreamer` and the `memory-consolidation` skill live on the user's computer. When they are absent, skip them, and save what a later session would otherwise ask again to the project's memory, when the session has one. The step is done when the report says what was skipped and what was saved.
 - **Reach.** The checkout belongs to this session alone. Report that clones and worktrees on the user's computer were not touched.
 
 ## Report
