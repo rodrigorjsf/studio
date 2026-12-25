@@ -787,3 +787,7 @@ Updated concepts/plugin-architecture.md, concepts/notion-context.md, sources/tim
 ## [2026-12-25] update | an AI image is drawn in 1K by default and in 2K only for the shot whose Plano asks for it (`tamanho`), and `plano` answers what the AI images cost (`imagensDeIa`): images were 92% of what the first four long Vídeos cost, and the first one was published with 1K images
 
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/image-models.mjs, plugin/estudio/mcp/imagery.mjs, plugin/estudio/scripts/lib/plano-narrado.mjs, plugin/estudio/scripts/lib/plano.mjs, plugin/estudio/agents/roteirista-estrategista.md, plugin/estudio/agents/artista-generativo.md, plugin/estudio/agents/motion-designer.md, tests/plano-narrado.test.mjs, tests/mcp-generate-image.test.mjs, docs/developer-guide.md.
+
+## [2026-12-25] update | the maintainer's `post-merge` skill is tracked in the repository, so cloud sessions have it: a merge ends with its issues closed, `main` in sync and the merged branches gone, with REST calls where a cloud session refuses GraphQL and the remote branches it cannot delete reported as pending
+
+Updated concepts/plugin-architecture.md; evidence: .claude/skills/post-merge/SKILL.md, .gitignore.
