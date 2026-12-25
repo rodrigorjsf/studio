@@ -8,6 +8,7 @@ import { MEDIA_SOURCES } from './licencas.mjs';
 import { CENA_SEM_MUDANCA_MAX_SEGUNDOS } from './limites.mjs';
 import { intactLock, videoPath } from './narracao-estagio.mjs';
 import { isObject, isText, readJson } from './valores.mjs';
+import { looksOf, shotLookProblem, statesPurposes } from './visuais.mjs';
 
 export const NARRADO_SCENES = ['arquivo', 'ia', 'cartao'];
 export const NARRADO_FPS = 30;
@@ -63,8 +64,7 @@ function startProblem(cena, palavras) {
 
 const mudancaProblem = ({ mudanca }) => (mudanca === undefined || isText(mudanca) ? null : 'mudanca must say what changes on screen during the shot');
 
-function sceneProblems(cenas, n, { palavras, duracao }) {
-  const cena = cenas[n - 1];
+function sceneProblems(cena, n, { palavras, duracao, purposesAreStated }) {
   const say = (message) => (message ? [`cena ${n}: ${message}`] : []);
   if (!isNumber(cena?.inicio) || !isNumber(cena?.fim) || cena.inicio < 0 || cena.inicio >= cena.fim) {
     return say('needs inicio and fim in seconds, inicio before fim');
@@ -73,7 +73,7 @@ function sceneProblems(cenas, n, { palavras, duracao }) {
     ? sourceProblem(cena)
     : `tipo ${JSON.stringify(cena.tipo ?? null)} is not a shot of a Narrado Vídeo (${NARRADO_SCENES.join(', ')})`;
   return [
-    ...say(kindProblem),
+    ...say(kindProblem ?? shotLookProblem(cena, purposesAreStated)),
     ...say(mudancaProblem(cena)),
     ...say(startProblem(cena, palavras)),
     ...say(cena.fim > duracao + SAME_TIME ? `ends at ${cena.fim} s, after the Narração (${duracao} s)` : null),
@@ -161,9 +161,10 @@ export function narradoProblems(cenas, {
   // After the approval the files arrive one by one, and a declared reuse that no longer holds (the
   // search found another picture, the earlier shot became a card) must not stop the others.
   const reuses = reuseProblems(cenas);
+  const purposesAreStated = statesPurposes(cenas);
   return {
     problems: [
-      ...cenas.flatMap((_, index) => sceneProblems(cenas, index + 1, { palavras, duracao })),
+      ...cenas.flatMap((cena, index) => sceneProblems(cena, index + 1, { palavras, duracao, purposesAreStated })),
       ...coverageProblems(cenas, duracao),
       ...rhythmProblem(ritmo),
       ...(aprovado ? [] : [...reuses, ...longShotProblems(cenas, ritmo)]),
@@ -173,5 +174,6 @@ export function narradoProblems(cenas, {
     mix: mixOf(cenas),
     imagensDeIa: imagesCostOf(cenas),
     filmagens: footageOf(cenas),
+    visuais: looksOf(cenas, { curto }),
   };
 }

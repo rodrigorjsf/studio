@@ -473,3 +473,23 @@ test('a card keeps nothing of the picture it replaced, and the shot that showed 
   const card = planoOf(other.video).cenas[1];
   assert.deepEqual([card.tipo, card.reaproveitamento, card.mudanca], ['cartao', undefined, undefined]);
 });
+
+const withLook = (cenas) => {
+  const prepared = videoComPlano();
+  writePlano(prepared.video, { ...prepared.plano, cenas: prepared.plano.cenas.map((cena, index) => ({ ...cena, funcao: 'situar', ...cenas[index + 1] })) });
+  return prepared;
+};
+
+test('a shot there to show, drawn as a living photo, still becomes a card when nothing was found: a card states, so its purpose is to explain', () => {
+  const prepared = withLook({ 3: { funcao: 'mostrar', tratamento: 'viva' } });
+  const { out } = receber(prepared, [noSourceEntry(3)], { 3: CARD_TEXT });
+  assert.equal(out.received, true, JSON.stringify(out));
+  const { tipo, funcao, ...card } = planoOf(prepared.video).cenas[2];
+  assert.deepEqual([tipo, funcao, 'tratamento' in card], ['cartao', 'explicar', false]);
+});
+
+test('a card keeps the purpose of its shot when a card can do it', () => {
+  const prepared = withLook({ 3: { tratamento: 'limpo' } });
+  assert.equal(receber(prepared, [noSourceEntry(3)], { 3: CARD_TEXT }).out.received, true);
+  assert.equal(planoOf(prepared.video).cenas[2].funcao, 'situar');
+});

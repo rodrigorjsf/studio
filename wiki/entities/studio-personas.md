@@ -28,9 +28,9 @@ Related: [approval-gate](../concepts/approval-gate.md), [qc-technical-vs-editori
 |---|---|---|
 | Diretor | main-thread skill | Opus 5.6 · medium (`novo-video`: high) |
 | Entrevistador | main-thread skill | Opus 5.6 · medium |
-| Roteirista-estrategista | subagent (in a Narrado Vídeo it reads its shot list as the Crítico do espectador will before it reports, and writes the era, place, object and quantity of the words into each `visual`) | Opus 5.6 · high |
+| Roteirista-estrategista | subagent (in a Narrado Vídeo it reads its shot list as the Crítico do espectador will before it reports, writes the era, place, object and quantity of the words into each `visual`, and states what each shot is there to do, which decides its look) | Opus 5.6 · high |
 | Diretor de arte | subagent | Opus 5.6 · medium |
-| Motion designer | subagent | Opus 5.6 · medium |
+| Motion designer | subagent (in a Narrado Vídeo it also draws the marks on the words and sets how deep a living photo goes) | Opus 5.6 · medium |
 | Assistente de edição | subagent | Sonnet 5.6 · medium |
 | Editor de pré-corte | subagent | Sonnet 5.6 · high |
 | Artista generativo | subagent (thumbnail art leaves the Kit style's dark area free and is composed for the layout of the thumbnail, never a `documento`; the studio draws the phrase, tickets #231 and #232; since ticket #186 it draws only the scene the Estrategista de embalagem wrote and never invents, changes or adds one; in a Narrado Vídeo it draws each shot from the words spoken over it, and looks at the result beside them) | Opus 5.6 · medium |

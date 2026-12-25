@@ -115,7 +115,7 @@ export function makeRenderCopies({
 
 export function shotsDrawingCopies(cenas, copies) {
   const copyOfFile = new Map(copies.map(({ ativo, arquivo }) => [ativo, arquivo]));
-  return cenas.map((cena) => (copyOfFile.has(cena.ativo) ? { ...cena, ativo: copyOfFile.get(cena.ativo) } : cena));
+  return cenas.map((cena) => (copyOfFile.has(cena.ativo) ? { ...cena, ativo: copyOfFile.get(cena.ativo), original: cena.ativo } : cena));
 }
 
 export const copiesAreCurrent = (dir, copies) => copies.every(({ ativo, arquivo, sha256 }) => fs.existsSync(videoPath(dir, arquivo))

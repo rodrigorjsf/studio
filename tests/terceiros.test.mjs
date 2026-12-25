@@ -413,6 +413,22 @@ test('the face-detector source keeps the shape the POSIX installer parses, betwe
   for (const object of objects) assert.match(object, /"name": "[\w.-]+",\s*"sha256": "[0-9a-f]{64}",\s*"url": "[^"\s]+"/);
 });
 
+test('the depth model of the living photo is fetched from its authors, pinned by commit and sha256, and its licence is in the notice', () => {
+  const depth = manifest.sources.find((s) => s.id === 'photo-depth');
+  assert.deepEqual([depth.owner, depth.repo, depth.license, depth.mode], ['isl-org', 'MiDaS', 'MIT', 'fetched']);
+  assert.match(depth.sha, /^[0-9a-f]{40}$/);
+  assert.equal(depth.mirror, undefined);
+  for (const file of depth.files) {
+    assert.match(file.sha256, /^[0-9a-f]{64}$/);
+    assert.equal(file.url, `https://github.com/isl-org/MiDaS/${depth.servedAs}/${file.name}`);
+  }
+  const notice = fs.readFileSync(path.join(pluginRoot, 'THIRD_PARTY.md'), 'utf8').replaceAll('\r\n', '\n');
+  const section = notice.slice(notice.indexOf('## 11. Depth of a photo'));
+  assert.ok(section.includes(depth.sha));
+  assert.match(section, /Copyright \(c\) 2019 Intel ISL/);
+  assert.match(section, /Permission is hereby granted, free of charge/);
+});
+
 test('the third-party notice carries the face detector as MIT, mirrored and not bundled, with the licence text the Release carries byte for byte', () => {
   const notice = fs.readFileSync(path.join(pluginRoot, 'THIRD_PARTY.md'), 'utf8').replaceAll('\r\n', '\n');
   const section = notice.slice(notice.indexOf('## 9. Face detector'));

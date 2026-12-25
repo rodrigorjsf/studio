@@ -33,8 +33,8 @@ case "$(uname -s)" in
 esac
 
 case "$STEP" in
-  node | ffmpeg | python | ytdlp | modelo | vosk | rosto | voz | remotion | tudo) ;;
-  *) echo "uso: instalar.sh <node|ffmpeg|python|ytdlp|modelo|vosk|rosto|voz|remotion|tudo> \"<pasta de dados>\" [\"<pasta do Estúdio>\"]" >&2; exit 2 ;;
+  node | ffmpeg | python | ytdlp | modelo | vosk | rosto | voz | profundidade | remotion | tudo) ;;
+  *) echo "uso: instalar.sh <node|ffmpeg|python|ytdlp|modelo|vosk|rosto|voz|profundidade|remotion|tudo> \"<pasta de dados>\" [\"<pasta do Estúdio>\"]" >&2; exit 2 ;;
 esac
 if [ -z "$DATA_DIR" ]; then echo "uso: falta a pasta de dados do plugin" >&2; exit 2; fi
 # Absolute, so the paths still resolve after the Remotion step changes folder.
@@ -57,6 +57,7 @@ ESPEAKNG_LOADER_VERSION=0.2.4
 KOKORO_RUNTIME_MB=60
 KOKORO_FILES_MB=326
 FACE_RUNTIME_MB=40
+DEPTH_MODEL_MB=64
 PIPER_VERSION=1.8.0
 PIPER_ENGINE_MB=50
 PIPER_VOICE_MB=65
@@ -343,6 +344,12 @@ install_face_runtime() {
   fi
 }
 
+install_depth() {
+  install_face_runtime
+  install_files "$(depth_files "$MODEL_MANIFEST")" "$DEPTH_DIR" "$DEPTH_PARTIAL_DIR" "Profundidade das fotos" \
+    "Profundidade das fotos (faz a câmera passear dentro da imagem, baixada uma só vez): baixando cerca de $DEPTH_MODEL_MB MB…" "da profundidade das fotos"
+}
+
 install_face_model() {
   install_files "$(face_detector_files "$MODEL_MANIFEST")" "$FACE_DETECTOR_DIR" "$FACE_DETECTOR_PARTIAL_DIR" "Modelo do detector de rosto" \
     "Modelo do detector de rosto (baixado uma só vez): baixando menos de 1 MB…" "do modelo do detector de rosto"
@@ -502,5 +509,6 @@ case "$STEP" in
   vosk) install_vosk ;;
   rosto) install_face_detector ;;
   voz) install_voice ;;
+  profundidade) install_depth ;;
   remotion) install_remotion ;;
 esac

@@ -4,6 +4,9 @@ import {Video} from '@remotion/media';
 import {DEFAULT_KIT, DIMENSIONS, Formato, Kit, KitProps, calculateKitMetadata, scaleToFrame, titleColorOn} from './kit';
 import {KitCaptions, Word, captionBand, fontStyle, useKitFonts} from './marca';
 import {captionWordsOf, cardTextOf} from './texto-narrado';
+import {Fala, FalasDoPlano} from './deixas';
+import {FotoViva, Vivo} from './foto-viva';
+import {Marca, Marcas, NoQuadro} from './marcas';
 import {Tom, TomEscolhido, sombraDe, tomDaCena} from './tom';
 import {
   Camara, CartaoAnimado, Chegada, LABEL_TOP_SHARE, RotuloDeLugar, TituloAnimado, DesenhoVetorial, Movimento, Pelicula, PlanoDe, Pulso, Saida, Textura, cameraOf, entradaFrames, entradaOf, overlapOf, useShotFrames,
@@ -35,6 +38,7 @@ const NOTE_BACKGROUND = '#000000A6';
 export type {Tom} from './tom';
 
 export const ENQUADRAMENTO_FILE = 'construcao/enquadramento.json';
+export const MAPAS_FILE = 'construcao/profundidade/mapas.json';
 
 export type Enquadramento = Movimento & {
   modo?: 'cobrir' | 'inteiro';
@@ -48,6 +52,9 @@ export type Enquadramento = Movimento & {
   tom?: TomEscolhido | boolean;
   escala?: number;
   aviso?: string;
+  marcas?: Marca[];
+  vivo?: Vivo[];
+  profundidade?: number;
 };
 
 // `cartoes` sets the look of every card of the Vídeo: `fundo` 'brilho' (a slow accent glow, the
@@ -62,8 +69,14 @@ export type NarradoScene = {
   fim: number;
   visual?: string;
   ativo?: string;
+  // The photo the shot shows, when `ativo` is the smaller copy it is drawn from.
+  original?: string;
   texto?: string;
+  tratamento?: 'limpo' | 'viva';
 };
+
+// The depth map of each photo a living-photo shot shows, by the photo's path in the Vídeo.
+export type Mapas = Record<string, {arquivo: string}>;
 
 export type NarradoProps = KitProps & {
   video: string;
@@ -71,6 +84,8 @@ export type NarradoProps = KitProps & {
   cenas?: NarradoScene[];
   legenda?: Word[];
   enquadramento?: Enquadramentos;
+  palavras?: Fala[];
+  mapas?: Mapas;
 };
 
 type TranscribedWord = {w: string; s: number; e: number};
@@ -96,12 +111,16 @@ const narradoMetadataIn = (formato: Formato) => async <P extends NarradoProps>(p
     (await optionalVideoJson<{trechos?: Array<{texto: string}>}>(props.projeto, props.video, 'narracao/trechos.json', abortSignal))?.trechos ?? null,
   );
   const enquadramento = props.enquadramento ?? (await optionalVideoJson<Enquadramentos>(props.projeto, props.video, ENQUADRAMENTO_FILE, abortSignal)) ?? {};
+  const hasCues = Object.values(enquadramento.cenas ?? {}).some((quadro) => quadro.marcas);
+  const palavras = props.palavras ?? (hasCues ? await optionalVideoJson<Fala[]>(props.projeto, props.video, 'transcricao/palavras.json', abortSignal) : null) ?? [];
+  const isLiving = cenas.some((cena) => cena.tratamento === 'viva');
+  const mapas = props.mapas ?? (isLiving ? await optionalVideoJson<{mapas: Mapas}>(props.projeto, props.video, MAPAS_FILE, abortSignal) : null)?.mapas ?? {};
   return {
     ...base,
     ...DIMENSIONS[formato],
     fps: NARRADO_FPS,
     durationInFrames: Math.max(1, Math.round(duracao * NARRADO_FPS)),
-    props: {...base.props, duracao, cenas, legenda, enquadramento},
+    props: {...base.props, duracao, cenas, legenda, enquadramento, palavras, mapas},
   };
 };
 
@@ -260,10 +279,11 @@ const Aviso: React.FC<{kit: Kit; texto: string}> = ({kit, texto}) => {
   );
 };
 
-type FootageProps = {projeto: string; video: string; ativo: string; index: number; kit: Kit; quadro: Enquadramento; tom?: TomEscolhido};
+type FootageProps = {projeto: string; video: string; ativo: string; index: number; kit: Kit; quadro: Enquadramento; tom?: TomEscolhido; viva?: boolean; mapa?: string};
 
-const Footage: React.FC<FootageProps> = ({projeto, video, ativo, index, kit, quadro, tom}) => {
+const Footage: React.FC<FootageProps> = ({projeto, video, ativo, index, kit, quadro, tom, viva, mapa}) => {
   const progress = useProgress();
+  const {width, height} = useVideoConfig();
   const src = staticFile(`${projeto}/videos/${video}/${ativo}`);
   const graded = tomDaCena(quadro.tom, tom);
   const filter = graded && (graded.brilho !== 1 || graded.saturacao !== 1) ? `brightness(${graded.brilho}) saturate(${graded.saturacao})` : undefined;
@@ -272,9 +292,21 @@ const Footage: React.FC<FootageProps> = ({projeto, video, ativo, index, kit, qua
   const objectPosition = `${x + (toX - x) * progress}% ${y + (toY - y) * progress}%`;
   const fill: React.CSSProperties = {width: '100%', height: '100%', objectFit: 'cover', objectPosition, filter};
   const camera = cameraOf(quadro);
+  const marksAt = (noQuadro: NoQuadro) => (quadro.marcas ? <Marcas marcas={quadro.marcas} kit={kit} index={index} noQuadro={noQuadro} /> : null);
+  const pixelsAt = ([left, top]: [number, number]): [number, number] => [(left / 100) * width, (top / 100) * height];
+  const still = viva ? (
+    <FotoViva src={src} mapaSrc={mapa ? staticFile(`${projeto}/videos/${video}/${mapa}`) : null} foco={[x + (toX - x) * progress, y + (toY - y) * progress]}
+      camera={camera ?? 'deriva'} index={index} progress={progress} profundidade={quadro.profundidade} vivo={quadro.vivo} filter={filter}
+      sobre={(naFoto, desvio) => marksAt((ponto, preso) => {
+        const [left, top] = naFoto(...pixelsAt(ponto));
+        const [dx, dy] = desvio(...naFoto(...pixelsAt(preso ?? ponto)));
+        return [left + dx, top + dy];
+      })}
+    />
+  ) : <><Img src={src} style={fill} />{marksAt(pixelsAt)}</>;
   const photo = camera && camera !== 'deriva'
-    ? <Camara camera={camera} index={index} zoom={quadro.zoom}><Img src={src} style={fill} /></Camara>
-    : <KenBurns index={index} zoom={quadro.zoom} drift={!quadro.ate}><Img src={src} style={fill} /></KenBurns>;
+    ? <Camara camera={camera} index={index} zoom={quadro.zoom}>{still}</Camara>
+    : <KenBurns index={index} zoom={quadro.zoom} drift={!quadro.ate}>{still}</KenBurns>;
   if (SVG_FILE.test(ativo) && quadro.desenhar) return <DesenhoVetorial src={src} fundo={kit.cores.fundo} />;
   const clip = CLIP_FILE.test(ativo);
   const filling = clip ? <Media src={src} clip fit="cover" style={fill} /> : photo;
@@ -290,20 +322,20 @@ const Footage: React.FC<FootageProps> = ({projeto, video, ativo, index, kit, qua
   );
 };
 
-type ShotProps = {cena: NarradoScene; index: number; projeto: string; video: string; kit: Kit; enquadramento: Enquadramentos};
+type ShotProps = {cena: NarradoScene; index: number; projeto: string; video: string; kit: Kit; enquadramento: Enquadramentos; mapas: Mapas};
 
-const Shot: React.FC<ShotProps> = ({cena, index, projeto, video, kit, enquadramento}) => {
+const Shot: React.FC<ShotProps> = ({cena, index, projeto, video, kit, enquadramento, mapas}) => {
   const quadro = enquadramento.cenas?.[String(index + 1)] ?? {};
   if (cena.tipo === 'cartao') return <Card kit={kit} texto={cena.texto ?? ''} quadro={quadro} estilo={enquadramento.cartoes} />;
   if (!cena.ativo) throw new Error(`A cena ${index + 1} (${cena.tipo}, ${cena.inicio} s) ainda não tem o ativo que ela mostra`);
-  return <Footage projeto={projeto} video={video} ativo={cena.ativo} index={index} kit={kit} quadro={quadro} tom={enquadramento.tom} />;
+  return <Footage projeto={projeto} video={video} ativo={cena.ativo} index={index} kit={kit} quadro={quadro} tom={enquadramento.tom} viva={cena.tratamento === 'viva'} mapa={mapas[cena.original ?? cena.ativo]?.arquivo} />;
 };
 
 // A Kit that names a dissolve anywhere in its transition ("fusão lenta", "corte seco e fusão lenta")
 // dissolves the shots that set no arrival of their own.
 export const isFusao = (transicao: string) => /\bfus/.test(transicao.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
 
-export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], legenda = [], kit = DEFAULT_KIT, enquadramento = {}}) => {
+export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], legenda = [], kit = DEFAULT_KIT, enquadramento = {}, palavras = [], mapas = {}}) => {
   useKitFonts(kit, projeto);
   const {fps, durationInFrames} = useVideoConfig();
   const fusaoDoKit = isFusao(kit.movimento.transicao);
@@ -322,7 +354,9 @@ export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], leg
             <PlanoDe frames={Math.max(1, end - from)}>
             <Chegada entrada={entrada} frames={entradaFrames(entrada, fade)} index={index} kit={kit}>
               <Saida proxima={last ? 'fim' : proxima} frames={proxima ? entradaFrames(proxima, fade) : 0}>
-                <Shot cena={cena} index={index} projeto={projeto} video={video} kit={kit} enquadramento={enquadramento} />
+                <FalasDoPlano palavras={palavras} inicio={from}>
+                  <Shot cena={cena} index={index} projeto={projeto} video={video} kit={kit} enquadramento={enquadramento} mapas={mapas} />
+                </FalasDoPlano>
               </Saida>
             </Chegada>
             </PlanoDe>

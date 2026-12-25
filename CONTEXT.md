@@ -250,6 +250,22 @@ _Avoid_: congelado (a frozen frame, which the QC técnico reports), trecho-parad
 Real footage from a free source shown in an `arquivo` shot, with who filmed it. It is of the event itself (`acontecimento`) or of the same kind of thing (`ilustracao`), and the second is never passed off as the first.
 _Avoid_: b-roll (in chat), clipe de IA, stock
 
+**Função da cena**:
+What a shot of a Narrado Vídeo is there to do for whoever watches: place them (`situar`), show what happened (`mostrar`), explain (`explicar`), prove (`provar`) or let them feel (`sentir`). The Plano states it for every shot, and the look of the shot follows from it, never the other way round.
+_Avoid_: intenção, objetivo, tipo (that is where the picture comes from)
+
+**Visual**:
+How a shot looks to the viewer: a clean picture, a foto viva, real footage or a card. The `visual` field of a shot in `plano.json` is another thing, the words that say what it shows.
+_Avoid_: estilo (that is the Kit's), efeito, tratamento (in chat)
+
+**Foto viva**:
+A still picture seen by a camera that moves into it: near things slide over far ones, by a depth map measured on her computer. In a generated picture the fire, the smoke or the water can keep moving; an archive photograph never changes what its record shows.
+_Avoid_: animação, parallax (in chat), vídeo de IA
+
+**Marca de cena**:
+A circle, an arrow, a line, a strike or a written word drawn by hand over a picture, in the Kit's accent, when the Narração says its Palavra-gatilho. Never on a shot that is there to be felt.
+_Avoid_: anotação, overlay, legenda
+
 **Lista de arquivo**:
 The Pesquisador de arquivo's answer for a range of shots: one entry per shot, either the file found with its source, author, licence and why it fits, or "nenhum" with every source tried. A shot answered "nenhum" becomes a card.
 _Avoid_: shot list, resultados da busca

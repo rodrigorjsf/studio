@@ -3,9 +3,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { remotionAcceleration } from './codificador.mjs';
 import { approvalOutcome } from './fingerprint.mjs';
+import { framingRefusal } from './enquadramento.mjs';
 import { FORMATOS, kitOfVideo } from './kit.mjs';
 import {
-  compositionIdProblem, ENTREGA, matches, renderFileOf, REVISAO, versionNameProblem,
+  compositionIdProblem, ENTREGA, matches, PLANO, renderFileOf, REVISAO, versionNameProblem,
 } from './layout.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
@@ -15,7 +16,7 @@ import {
   compositionOf, currentPartsPlan, fullRenderJudgement, narradoProps, renderPropsFileOf,
 } from './render-narrado.mjs';
 import { findVideo, isShort, readVideoRecord } from './video.mjs';
-import { isObject, parseJsonObject } from './valores.mjs';
+import { isObject, parseJsonObject, readJson } from './valores.mjs';
 
 const REMOTION_CLI_FILE = 'node_modules/@remotion/cli/remotion-cli.js';
 const RENDER_DRIVER = fileURLToPath(new URL('../render-driver.mjs', import.meta.url));
@@ -238,6 +239,11 @@ function answerOf(context, request, environment) {
   return { answer };
 }
 
+function framingRefusalOf(dir, curto) {
+  const document = readJson(videoPath(dir, PLANO));
+  return Array.isArray(document?.cenas) ? framingRefusal({ dir, document, curto }) : null;
+}
+
 export function comandosDeRender(folder, projetoNome, videoNome, requestText, { environment = process.env } = {}) {
   const { value: request, problem } = parseJsonObject(requestText, `what to ask for (${ASKS.join(', ')})`);
   const invalid = problem ?? requestProblem(request);
@@ -263,6 +269,10 @@ export function comandosDeRender(folder, projetoNome, videoNome, requestText, { 
   const context = {
     folder, dir, projeto, video, narrado, composition, record,
   };
+  // The preview's own plan already checked the shots of the first minute.
+  const onlyPreview = Object.keys(request).length === 1 && Boolean(request.previa);
+  const framing = narrado && !onlyPreview ? framingRefusalOf(dir, isShort(record)) : null;
+  if (framing) return { answered: false, projeto, video, ...framing };
   const { answer, refusal: reason } = answerOf(context, request, environment);
   if (!reason) return answer;
   return typeof reason === 'string' ? refuse(reason) : { answered: false, ...reason };

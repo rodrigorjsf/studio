@@ -192,6 +192,8 @@ export const PREVIA_MUDA = 'construcao/previa/video-mudo.mp4';
 export const PREVIA_PROPS = 'construcao/previa/props.json';
 export const previaFileOf = (video) => `${PREVIA}/${video} previa.mp4`;
 export const ENQUADRAMENTO = 'construcao/enquadramento.json';
+export const PROFUNDIDADE = 'construcao/profundidade';
+export const MAPAS_DE_PROFUNDIDADE = 'construcao/profundidade/mapas.json';
 export const COMPOSITION_ID = /^[\p{L}\p{N}-]+$/u;
 export const VERSION_NAME = /^v\d{2,}$/;
 export const matches = (pattern, value) => typeof value === 'string' && pattern.test(value);

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { narradoBuildStage } from './construcao-narrado.mjs';
+import { framingRefusal } from './enquadramento.mjs';
 import { copiesAreCurrent, makeRenderCopies, shotsDrawingCopies } from './fotos-de-render.mjs';
 import {
   AUDIO_MIXADO, ENQUADRAMENTO, PREVIA_MUDA, PREVIA_PROPS, previaFileOf,
@@ -14,6 +15,7 @@ import { NARRADO_FPS } from './plano-narrado.mjs';
 import {
   currentPreview, firstMinuteOf, partsChanged, previewIsJoined, readPreview, writePreview,
 } from './previa.mjs';
+import { forgetOldMaps, shotsWithoutDepth } from './profundidade.mjs';
 import { runTool, works } from './programa.mjs';
 import {
   AUDIO_BITRATE, AUDIO_SAMPLE_RATE, FRAME_SIZES, assetProblems, buildContext, clipProblems, driftOf, narradoProps, partsProblem,
@@ -57,9 +59,14 @@ export function previaDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe) 
   const clips = clipProblems({ ...context, document: { cenas: minute.shots } }, ffprobe);
   if (clips.length > 0) return refuse('clips-not-ready', { cenas: clips });
 
+  const framing = framingRefusal({ dir, document: { cenas: minute.shots } });
+  if (framing) return refuse(framing.reason, framing);
+
+  forgetOldMaps(dir);
+  const semProfundidade = shotsWithoutDepth(dir, minute.shots);
   const kept = readPreview(dir);
   const answer = {
-    planned: true, projeto, video, composicao: composition, fps: NARRADO_FPS, quadros: minute.frames, duracaoSeg: minute.frames / NARRADO_FPS, impressao: minute.resumo, arquivo: previaFileOf(video),
+    planned: true, projeto, video, composicao: composition, fps: NARRADO_FPS, quadros: minute.frames, duracaoSeg: minute.frames / NARRADO_FPS, impressao: minute.resumo, arquivo: previaFileOf(video), ...(semProfundidade.length > 0 && { semProfundidade }),
   };
   if (kept?.impressao.resumo === minute.resumo && previewIsJoined(dir, kept)) return { ...answer, needed: false, motivo: 'first-minute-unchanged' };
 

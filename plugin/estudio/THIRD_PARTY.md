@@ -1,7 +1,7 @@
 # Third-party material in the estudio plugin
 
 The plugin depends on no other plugin, marketplace or skill. It carries four pieces derived from
-third-party work, the finished images of the Painel's characters and rooms (composed from pixel-agents' art, section 10), and it fetches the free offline voice with its runtime, on a Mac the Piper voice with its engine, a second listener, a face detector and, only where an NVIDIA card is present, graphics-card libraries, none of which it carries, listed here with their upstream, the exact commit used, and the license terms.
+third-party work, the finished images of the Painel's characters and rooms (composed from pixel-agents' art, section 10), and it fetches the free offline voice with its runtime, on a Mac the Piper voice with its engine, a second listener, a face detector, a photo depth model (only when she says yes to it, section 11) and, only where an NVIDIA card is present, graphics-card libraries, none of which it carries, listed here with their upstream, the exact commit used, and the license terms.
 The machine-readable list, with the sha256 of every verbatim file, is [vendor.json](vendor.json);
 the repository's tests fail if a verbatim file changes without a matching update there.
 
@@ -1325,4 +1325,41 @@ express Statement of Purpose.
  d. Affirmer understands and acknowledges that Creative Commons is not a
     party to this document and has no duty or obligation with respect to
     this CC0 or use of the Work.
+```
+
+## 11. Depth of a photo: MiDaS v2.1 small, fetched from its authors (MIT)
+
+| | |
+|---|---|
+| Model | MiDaS v2.1 small, `model-small.onnx` (ONNX, 66,764,249 bytes, input 256 by 256), from the release `v2_1` of https://github.com/isl-org/MiDaS (Ranftl, Lasinger, Hafner, Schindler and Koltun, "Towards Robust Monocular Depth Estimation: Mixing Datasets for Zero-shot Cross-dataset Transfer", IEEE TPAMI 44(3), 2022) |
+| Pinned commit | `94afff70fe0873c3af70355e5388e4d482bfc807` (tag `v2_1`) |
+| License | **MIT**, Copyright (c) 2019 Intel ISL (Intel Intelligent Systems Lab): the `LICENSE` of that commit, which covers the repository the release belongs to |
+| Mirror | none: the file is downloaded from its authors' own release |
+| Runtime | `onnxruntime` and `numpy`, the packages of section 7, fetched from PyPI into the plugin data folder's private Python by the same step |
+| In this plugin | nothing is bundled. The Preparação step `profundidade`, which runs only when the Criadora says yes to it, installs the runtime and downloads the model into `modelos/profundidade/`, checking the sha256 recorded in `vendor.json` (source `photo-depth`, mode `fetched`). |
+
+**The model is not redistributed.** The studio runs it on the Criadora's computer to draw how far each part of a photo is, for the living photo of a Narrado Vídeo. No photo leaves her computer for it. The MIT License of the model:
+
+```text
+MIT License
+
+Copyright (c) 2019 Intel ISL (Intel Intelligent Systems Lab)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```

@@ -1,4 +1,5 @@
-import { isNumber, triggerProblem } from './gatilho.mjs';
+import { cueProblem } from './enquadramento.mjs';
+import { isNumber } from './gatilho.mjs';
 import { ENQUADRAMENTO, PALAVRAS, PLANO } from './layout.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { videoPath } from './narracao-estagio.mjs';
@@ -12,8 +13,6 @@ const STRIKING = 'marcantes';
 const SUBTLE = 'sutis';
 export const MOST_SOUNDS_OF_A_SHOT = 4;
 const LONGEST_DELAY_SECONDS = 3;
-// A shot may start a moment after the word that calls it.
-const EARLY_WORD_SECONDS = 0.5;
 const SOUND_FIELDS = ['som', 'gatilho', 'atraso'];
 
 // The peak of each sound over the loudness of the voice, in dB, on a striking Kit: measured on the
@@ -65,21 +64,12 @@ function delayProblem(atraso) {
     : `atraso must be seconds from 0 to ${LONGEST_DELAY_SECONDS}`;
 }
 
-function wordProblem(gatilho, { cena, palavras }) {
-  if (gatilho === undefined) return null;
-  if (!isObject(gatilho)) return 'gatilho must be {indice, palavra}, the word the sound falls on';
-  const problem = triggerProblem(gatilho, palavras, Number.POSITIVE_INFINITY);
-  if (problem) return problem;
-  const { s, w } = palavras[gatilho.indice];
-  return s >= cena.inicio - EARLY_WORD_SECONDS && s < cena.fim ? null : `"${w}" is said at ${s} s, outside this shot (${cena.inicio} to ${cena.fim} s)`;
-}
-
 function soundProblem(sound, context) {
   if (!isObject(sound)) return `must be {${SOUND_FIELDS.join(', ')}}`;
   const unknown = Object.keys(sound).find((field) => !SOUND_FIELDS.includes(field));
   if (unknown) return `${unknown} is not a field of a sound (${SOUND_FIELDS.join(', ')})`;
   if (!SOUND_NAMES.includes(sound.som)) return `som must be one of: ${SOUND_NAMES.join(', ')}`;
-  return delayProblem(sound.atraso) ?? wordProblem(sound.gatilho, context);
+  return delayProblem(sound.atraso) ?? (sound.gatilho === undefined ? null : cueProblem(sound.gatilho, context));
 }
 
 function soundsOfShot(sons, context) {

@@ -12,12 +12,13 @@ import {
   isObject, isText, parseJsonObject, readJson,
 } from './valores.mjs';
 import { findVideo } from './video.mjs';
+import { purposeAsCard } from './visuais.mjs';
 
 const MAX_CARD_WORDS = 8;
 const RECORDED_FIELDS = ['tipo', 'fonte', 'urls', 'licenca', 'urlDaLicenca', 'textoDaLicenca', 'credito', 'usoComercial', 'somenteHotlink', 'modificado'];
 const FOOTAGE_SHOT_FIELDS = ['midia', 'registro', 'pagina', 'gravadoEm'];
 // What only a shot with a picture says: a card that took its place keeps none of it.
-const FIELDS_OF_A_PICTURE = ['ativo', 'mudanca', 'reaproveitamento', ...FOOTAGE_SHOT_FIELDS];
+const FIELDS_OF_A_PICTURE = ['ativo', 'tratamento', 'mudanca', 'reaproveitamento', ...FOOTAGE_SHOT_FIELDS];
 const WRITTEN_FIELDS = ['ativo', 'fonte', 'busca', ...FOOTAGE_SHOT_FIELDS];
 
 const videoFolderOf = (video) => `videos/${video}`;
@@ -94,7 +95,7 @@ function receiveFound(entry, shot, context, video) {
   };
   const changed = WRITTEN_FIELDS.some((field) => shot[field] !== written[field]);
   return {
-    shot: changed ? { ...withoutFields(shot, FOOTAGE_SHOT_FIELDS), ...written } : shot,
+    shot: changed ? { ...withoutFields(shot, [...FOOTAGE_SHOT_FIELDS, ...(written.midia ? ['tratamento'] : [])]), ...written } : shot,
     escrita: changed ? { cena: entry.cena, ...written } : null,
     registrada: recorded.registrada,
     entradas: recorded.entradas,
@@ -109,7 +110,7 @@ function receiveNothing(entry, shot, textos) {
   if (palavras > MAX_CARD_WORDS) {
     return { refusal: { reason: 'card-text-too-long', cena, palavras, limite: MAX_CARD_WORDS, message: `the card text of cena ${cena} has ${palavras} words; a card holds at most ${MAX_CARD_WORDS}` } };
   }
-  const card = { ...withoutFields(shot ?? {}, FIELDS_OF_A_PICTURE), tipo: 'cartao', texto };
+  const card = { ...withoutFields(shot ?? {}, FIELDS_OF_A_PICTURE), ...purposeAsCard(shot ?? {}), tipo: 'cartao', texto };
   const sameCard = shot?.tipo === 'cartao' && shot.texto === texto;
   if (sameCard && shot.ativo === undefined) return { shot, cartao: null };
   if (!sameCard && shot?.tipo !== 'arquivo') return { refusal: notArquivoShot(cena, shot) };
