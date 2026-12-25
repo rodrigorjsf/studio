@@ -6,6 +6,7 @@ import { PALAVRAS } from './layout.mjs';
 import { MEDIA_SOURCES } from './licencas.mjs';
 import { intactLock, videoPath } from './narracao-estagio.mjs';
 import { isText, readJson } from './valores.mjs';
+import { looksOf, shotLookProblem, statesPurposes } from './visuais.mjs';
 
 export const NARRADO_SCENES = ['arquivo', 'ia', 'cartao'];
 export const NARRADO_FPS = 30;
@@ -59,7 +60,7 @@ function startProblem(cena, palavras) {
   return null;
 }
 
-function sceneProblems(cena, n, { palavras, duracao }) {
+function sceneProblems(cena, n, { palavras, duracao, purposesAreStated }) {
   const say = (message) => (message ? [`cena ${n}: ${message}`] : []);
   if (!isNumber(cena?.inicio) || !isNumber(cena?.fim) || cena.inicio < 0 || cena.inicio >= cena.fim) {
     return say('needs inicio and fim in seconds, inicio before fim');
@@ -68,7 +69,7 @@ function sceneProblems(cena, n, { palavras, duracao }) {
     ? sourceProblem(cena)
     : `tipo ${JSON.stringify(cena.tipo ?? null)} is not a shot of a Narrado Vídeo (${NARRADO_SCENES.join(', ')})`;
   return [
-    ...say(kindProblem),
+    ...say(kindProblem ?? shotLookProblem(cena, purposesAreStated)),
     ...say(startProblem(cena, palavras)),
     ...say(cena.fim > duracao + SAME_TIME ? `ends at ${cena.fim} s, after the Narração (${duracao} s)` : null),
   ];
@@ -127,9 +128,10 @@ export function narradoProblems(cenas, {
   palavras, duracao, template, curto = false,
 }) {
   const ritmo = rhythmOf(cenas, duracao, template, curto);
+  const purposesAreStated = statesPurposes(cenas);
   return {
     problems: [
-      ...cenas.flatMap((cena, index) => sceneProblems(cena, index + 1, { palavras, duracao })),
+      ...cenas.flatMap((cena, index) => sceneProblems(cena, index + 1, { palavras, duracao, purposesAreStated })),
       ...coverageProblems(cenas, duracao),
       ...rhythmProblem(ritmo),
     ],
@@ -137,5 +139,6 @@ export function narradoProblems(cenas, {
     mix: mixOf(cenas),
     imagensDeIa: imagesCostOf(cenas),
     filmagens: footageOf(cenas),
+    visuais: looksOf(cenas, { curto }),
   };
 }

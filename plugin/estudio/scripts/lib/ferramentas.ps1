@@ -43,6 +43,9 @@ $VoskPartialDir = Join-Path $DataDir 'partial\local-listener'
 $FaceDetectorDir = Join-Path $DataDir 'modelos\rosto'
 $FaceDetectorPartialDir = Join-Path $DataDir 'partial\face-detector'
 
+$DepthDir = Join-Path $DataDir 'modelos\profundidade'
+$DepthPartialDir = Join-Path $DataDir 'partial\photo-depth'
+
 # The program exists and runs successfully.
 function Works([string]$Program, [string[]]$Arguments) {
   if (-not $Program -or -not (Test-Path -LiteralPath $Program -PathType Leaf)) { return $false }
@@ -163,6 +166,7 @@ function ModelFiles { SourceFiles 'speech-model' }
 function KokoroFiles { SourceFiles 'kokoro-voice' }
 function VoskFiles { SourceFiles 'local-listener' }
 function FaceDetectorFiles { SourceFiles 'face-detector' }
+function DepthFiles { SourceFiles 'photo-depth' }
 
 # ok | missing. Missing when the manifest lists no file or any listed file is absent from the
 # model folder. Presence only: hashing 1.6 GB at every session start is too slow; instalar.ps1

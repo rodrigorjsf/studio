@@ -33,8 +33,8 @@ $ProgressPreference = 'SilentlyContinue' # the progress bar slows downloads tenf
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 $Lanes = @('model', 'python', 'tools')
-if ($Step -notin @('node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'vosk', 'rosto', 'voz', 'remotion', 'tudo') -or -not $DataDir -or ($Lane -and ($Step -ne 'tudo' -or $Lane -notin $Lanes))) {
-  [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|ytdlp|modelo|vosk|rosto|voz|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
+if ($Step -notin @('node', 'ffmpeg', 'python', 'ytdlp', 'modelo', 'vosk', 'rosto', 'voz', 'profundidade', 'remotion', 'tudo') -or -not $DataDir -or ($Lane -and ($Step -ne 'tudo' -or $Lane -notin $Lanes))) {
+  [Console]::Error.WriteLine('uso: instalar.ps1 -Step <node|ffmpeg|python|ytdlp|modelo|vosk|rosto|voz|profundidade|remotion|tudo> -DataDir "<pasta de dados>" [-Estudio "<pasta do Estúdio>"]')
   exit 2
 }
 . (Join-Path $PSScriptRoot 'lib\ferramentas.ps1')
@@ -54,6 +54,7 @@ $KokoroRuntimeMegabytes = 60
 $KokoroFilesMegabytes = 326
 $KokoroRequirements = @("onnxruntime==$OnnxruntimeVersion", 'numpy', "phonemizer==$PhonemizerVersion", "espeakng-loader==$EspeakngLoaderVersion")
 $FaceRuntimeMegabytes = 40
+$DepthModelMegabytes = 64
 $FaceRuntimeRequirements = @("onnxruntime==$OnnxruntimeVersion", 'numpy')
 $VoskVersion = '0.3.44'
 $CublasVersion = '12.9.2.10'
@@ -361,6 +362,11 @@ function InstallFaceRuntime {
   }
 }
 
+function InstallDepth {
+  InstallFaceRuntime
+  InstallFiles (DepthFiles) $DepthDir $DepthPartialDir 'Profundidade das fotos' "Profundidade das fotos (faz a câmera passear dentro da imagem, baixada uma só vez): baixando cerca de $DepthModelMegabytes MB…" 'da profundidade das fotos'
+}
+
 function InstallFaceModel {
   InstallFiles (FaceDetectorFiles) $FaceDetectorDir $FaceDetectorPartialDir 'Modelo do detector de rosto' 'Modelo do detector de rosto (baixado uma só vez): baixando menos de 1 MB…' 'do modelo do detector de rosto'
 }
@@ -520,6 +526,7 @@ try {
     'vosk' { InstallVosk }
     'rosto' { InstallFaceDetector }
     'voz' { InstallVoice }
+    'profundidade' { InstallDepth }
     'remotion' { InstallRemotion }
     'tudo' {
       if ($Lane) { RunLane $Lane }

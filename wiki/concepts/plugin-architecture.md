@@ -126,6 +126,15 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - **The judgement.** The Guardião da marca rejects an illustration passed off as the event under the code it already had, `imagem-fora-da-narracao`.
 - Proof: `tests/filmagens.test.mjs`, `tests/mcp-archive-search.test.mjs`, `tests/mcp-archive-conclusion.test.mjs`, `tests/receber-lista.test.mjs`, `tests/render-narrado.test.mjs`, `tests/narrado-composicao.test.mjs`. No Vídeo has been made with it yet.
 
+## Built: the look of a shot follows from what it is there to do (plugin 0.9.8, ADR 0028)
+
+- **Why.** Over thirteen minutes every picture got the same slow move. The maintainer saw the same 31 seconds in five other looks, liked them all, the present one included, and asked for each to be used where it makes sense for what the scene represents or explains.
+- **The rule.** Each shot of the Plano states its `funcao` (`situar`, `mostrar`, `explicar`, `provar`, `sentir`); `plugin/estudio/scripts/lib/visuais.mjs` holds the looks each one takes and `plano` refuses the rest. `visuais` in the answer counts the looks and advises where they stop changing; an advice never refuses. A Plano with no `funcao` stays valid.
+- **The living photo.** `tratamento: "viva"` on an `arquivo` photograph or an `ia` image: the camera moves into it by a depth map (`profundidade`, MiDaS v2.1 small, MIT, on her computer, optional, about 65 MB). Drawn in `foto-viva.tsx` on a canvas, with no graphics card and no new package, so `atualizar-modelo` brings it to an Estúdio already created. Fire, smoke or water moves only in a generated picture (`vivo` in `enquadramento.json`), never in a record. Without the model the photo is drawn flat.
+- **The marks.** `marcas` in `enquadramento.json`: a circle, an arrow, a line, a strike or a written word, drawn on its Palavra-gatilho and tied to a point of the picture. The renders refuse `invalid-enquadramento` with what is wrong in each shot.
+- **Not built yet.** The explanatory drawing, a quick maquette drawn by the template, the paper collage and the Blender maquette for a main moment are the next looks of the rule.
+- Proof: `tests/visuais.test.mjs`, `tests/enquadramento.test.mjs`, `tests/profundidade.test.mjs`, `tests/narrado-foto-viva.test.mjs`, `tests/preparar.test.mjs`. No Vídeo has been made with it yet, and the Windows installer step was not run on Windows.
+
 ## Built: Gemini limits told apart (issue #223)
 
 - **Why.** Every HTTP 429 used to be one refusal, `limited`, and nothing waited; HTTP 402 read "try again in a few minutes"; the image model was fixed. In two sessions of a real channel all 30 answers 429 came from narration's requests-per-minute limit.

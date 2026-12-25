@@ -5,6 +5,7 @@ import { mixedAudioProblem } from './audio-narrado.mjs';
 import { narradoBuildStage } from './construcao-narrado.mjs';
 import { previaJudgement } from './espectador.mjs';
 import { nfc } from './estado.mjs';
+import { framingRefusal } from './enquadramento.mjs';
 import { CLIP_FILE, clipDrawingRefusal } from './filmagens.mjs';
 import { NARRADO_FPS, ONE_FRAME } from './plano-narrado.mjs';
 import { copiesAreCurrent, makeRenderCopies, shotsDrawingCopies } from './fotos-de-render.mjs';
@@ -18,6 +19,7 @@ import {
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { outdatedSharedFiles } from './modelo.mjs';
 import { plano } from './plano.mjs';
+import { depthMapsHash, shotsWithoutDepth } from './profundidade.mjs';
 import { runTool, works } from './programa.mjs';
 import { refusedWith } from './turnos.mjs';
 import {
@@ -155,11 +157,14 @@ export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, 
   if (assets.unrecorded.length > 0) return { planned: false, reason: 'unrecorded-assets', projeto, video, cenas: assets.unrecorded };
   const clips = clipProblems(context, ffprobe);
   if (clips.length > 0) return { planned: false, reason: 'clips-not-ready', projeto, video, cenas: clips };
+  const framing = framingRefusal({ dir, document, curto: composition === SHORT_COMPOSITION });
+  if (framing) return { planned: false, projeto, video, ...framing };
   const made = makeRenderCopies({
     dir, document, frame: FRAME_SIZES[composition], framing: readJson(videoPath(dir, ENQUADRAMENTO)), ffmpeg, ffprobe,
   });
   if (made.refusal) return { planned: false, projeto, video, ...made.refusal };
 
+  const semProfundidade = shotsWithoutDepth(dir, document.cenas);
   const totalFrames = framesOf(lock.duracaoSeg);
   const partes = partsPlan(totalFrames, framesPerPart);
   const folderOfParts = videoPath(dir, PARTES_DO_RENDER);
@@ -175,6 +180,7 @@ export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, 
     planoSha256: sha256Of(videoPath(dir, PLANO)),
     audioSha256: sha256Of(videoPath(dir, AUDIO_MIXADO)),
     enquadramentoSha256: framingHashOf(dir),
+    profundidadeSha256: depthMapsHash(dir),
     fotos: made.copies,
     partes,
   }, null, 2)}\n`);
@@ -188,6 +194,7 @@ export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, 
     pasta: PARTES_DO_RENDER,
     fotos: made.copies.map(({ sha256, ...copy }) => copy),
     partes: partes.map(({ n, de, ate, quadros, arquivo }) => ({ n, quadros: `${de}-${ate}`, total: quadros, arquivo })),
+    ...(semProfundidade.length > 0 && { semProfundidade }),
     ...(judgement.pontoEmAberto?.length > 0 && { pontoEmAberto: judgement.pontoEmAberto }),
   };
 }
@@ -269,6 +276,7 @@ export function currentPartsPlan(dir) {
   if (!isObject(plan) || !Array.isArray(plan.partes)) return { reason: 'no-partes-plan' };
   const current = plan.planoSha256 === hashIfPresent(dir, PLANO) && plan.audioSha256 === hashIfPresent(dir, AUDIO_MIXADO)
     && (plan.enquadramentoSha256 ?? null) === framingHashOf(dir)
+    && (plan.profundidadeSha256 ?? null) === depthMapsHash(dir)
     && copiesAreCurrent(dir, plan.fotos ?? []);
   return current ? { plan } : { reason: 'stale-partes' };
 }
