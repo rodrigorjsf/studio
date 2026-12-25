@@ -42,7 +42,7 @@ The option changes nothing under `baixa` and `média`, where the Gate is hers an
 
 ## Freeing the disk
 
-Deleting the files of a published Vídeo ([edicao](../../edicao/SKILL.md) step 9) does not follow her Autonomia: it cannot be undone, so it has an answer of its own, `perfil.limpeza`, recorded by `registrar-limpeza`. With `automática` you show her the list and clean the drafts, the images and the narration once each stage is released, without a question; with `perguntar`, or with no answer, she says yes to each list. The delivered files, and everything of a Short she discarded, are hers every time: `limpar-publicado` refuses them from you with `final-needs-her-word` and `discarded-needs-her-word`.
+Deleting the files of a published Vídeo ([edicao](../../edicao/SKILL.md) step 9) does not follow her Autonomia: it cannot be undone, so it has an answer of its own, `perfil.limpeza`, recorded by `registrar-limpeza`. With `automática` you show her the list and clean the drafts, the images and the narration once each stage is released, without a question; with `perguntar`, or with no answer, she says yes to each list. Her `automática` covers what she publishes from the day she gave it. The delivered files, everything of a Short she discarded and a Vídeo older than that answer are hers: `limpar-publicado` refuses them from you with `final-needs-her-word`, `discarded-needs-her-word` and `older-needs-her-word`.
 
 ## What stays hers at any Autonomia
 

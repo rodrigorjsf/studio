@@ -6,9 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { nfc, subfolders } from './estado.mjs';
 import { inProductionOf, recordedVideosOf } from './limpeza-etapas.mjs';
-import {
-  CONSTRUCAO, ENTREGA, GERADOS, HIGGSEDIT, KIT, MASTER, NARRACAO, ORIGINAL, PREVIA, PRINTS, PROJETOS, QUADROS, REGISTRO_DE_LICENCAS, REVISAO,
-} from './layout.mjs';
+import { KIT, PROJETOS, REGISTRO_DE_LICENCAS } from './layout.mjs';
 import { isObject } from './valores.mjs';
 
 const DOCUMENTS = new Set(['.json', '.md', '.txt', '.html']);
@@ -16,10 +14,8 @@ const SOURCES = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.css', '.json'])
 const SOURCE_FOLDER = 'src';
 const FOLDERS_OF_ONE_VIDEO = ['videos', 'quadro'];
 const NAMES_EVERY_VIDEO = /^src\/(Root|index)\.tsx?$/;
-const MEDIA_FOLDERS = ['ativos', 'frames', CONSTRUCAO, ENTREGA, GERADOS, HIGGSEDIT, MASTER, NARRACAO, ORIGINAL, PREVIA, PRINTS, QUADROS, REVISAO];
 const LONGEST_PATH = 1024;
 const FOLDER_ENDS = /^\/?(?:$|[\s"'`,;:)\]}<>|$*{]|\.(?:\s|$))/;
-const QUOTED_PATH = /["'`]([^"'`\n]*\/[^"'`\n]*)["'`]/g;
 
 const decodedRun = (run) => {
   try {
@@ -54,14 +50,19 @@ const childrenOf = (value) => (value !== null && typeof value === 'object' ? Obj
 const stringsIn = (value) => (typeof value === 'string' ? [value] : childrenOf(value).flatMap(stringsIn));
 const objectsIn = (value) => [...(isObject(value) ? [value] : []), ...childrenOf(value).flatMap(objectsIn)];
 
-// A document as the search reads it: {spellings, objects}. JSON is read through its strings, so an
-// escaped letter is the letter it stands for.
+// `videoLongo` names no use: a Short says its long Vídeo beside its own files.
+const ownValues = ({ videoLongo, ...fields }) => Object.values(fields).filter((value) => typeof value === 'string').flatMap(spellingsOf);
+
+// A document as the search reads it: its text in every spelling and, of a JSON, each object with the
+// strings it holds directly. JSON is read through its strings, so an escaped letter is the letter.
 function documentOf(file) {
   const text = fs.readFileSync(file, 'utf8');
   const value = parsed(file, text);
-  return value === undefined
-    ? { spellings: spellingsOf(text), objects: [] }
-    : { spellings: spellingsOf(stringsIn(value).join('\n')), objects: objectsIn(value) };
+  if (value === undefined) return { spellings: spellingsOf(text), objects: [] };
+  return {
+    spellings: spellingsOf(stringsIn(value).join('\n')),
+    objects: objectsIn(value).map((object) => ({ object, values: ownValues(object) })),
+  };
 }
 
 function pathsAfter(text, prefix) {
@@ -74,28 +75,45 @@ function pathsAfter(text, prefix) {
 
 const pathsUnder = ({ spellings }, name) => spellings.flatMap((text) => pathsAfter(text, `${name}/`));
 
-// {"video": "Pompeia", "arquivo": "gerados/cidade.png"}: the Vídeo and the file named side by side.
-// `videoLongo` is not such a pair: a Short names its long Vídeo beside its own files.
-function pathsBeside({ objects }, name) {
-  return objects.flatMap(({ videoLongo, ...fields }) => {
-    const values = Object.values(fields).flat().filter((value) => typeof value === 'string').flatMap(spellingsOf);
-    return values.includes(name) ? values.filter((value) => value !== name) : [];
-  });
-}
+// {"video": "Pompeia", "arquivo": "gerados/cidade.png"}, or {"base": "videos/Pompeia", "cenas": […]}:
+// an object that names the Vídeo by itself, and every string it holds.
+const pathsBeside = ({ objects }, name) => objects
+  .filter(({ values }) => values.some((value) => value === name || value.endsWith(`/${name}`)))
+  .flatMap(({ object }) => stringsIn(object).flatMap(spellingsOf));
+
+const usesOf = (document, name) => (document.spellings.some((text) => text.includes(name)) ? [...pathsUnder(document, name), ...pathsBeside(document, name)] : []);
 
 const slugOf = (...names) => names.join(' ').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 const slugsOf = ({ projeto, video }) => [slugOf(projeto, video), slugOf(video)];
 
-// What an edit says of a Vídeo: the paths beside its name or, when it names the Vídeo and none of its
-// folders, `everything`, because which files it draws cannot be told.
-function sourceUse(relative, document, name) {
-  const under = pathsUnder(document, name);
-  const isNamed = document.spellings.some((text) => ['"', "'", '`'].some((quote) => text.includes(`${quote}${name}${quote}`)));
-  if (!isNamed) return { paths: under };
-  const beside = document.spellings.flatMap((text) => [...text.matchAll(QUOTED_PATH)].map(([, written]) => written));
-  const paths = [...under, ...beside];
-  const namesAFolder = paths.some((written) => MEDIA_FOLDERS.some((folder) => written.startsWith(`${folder}/`)));
-  return { paths, everything: !namesAFolder && !NAMES_EVERY_VIDEO.test(relative) };
+// The Vídeo each composition belongs to, as `src/Root.tsx` registers it: {<id>: <folded name>}.
+function registeredIn(root) {
+  if (!fs.existsSync(root)) return new Map();
+  return new Map(fs.readFileSync(root, 'utf8').split('<Composition').slice(1).flatMap((block) => {
+    const id = /\bid=\{?["'`]([^"'`]+)["'`]/.exec(block)?.[1];
+    const video = /\bvideo:\s*["'`]([^"'`]+)["'`]/.exec(block)?.[1];
+    return id && video ? [[id, folded(video)]] : [];
+  }));
+}
+
+const importsFrom = ({ spellings }, slug) => spellings.some((text) => pathsAfter(text, `/${folded(slug)}`).some((rest) => /^["'`/.]/.test(rest)));
+
+const isLetter = (character) => character !== undefined && /[\p{L}\p{N}]/u.test(character);
+const WHOLE_FILE_PATH = /^\/[^\s"'`${}<>*]*[^\s"'`${}<>*/]\.[a-z0-9]+(?=["'`)\s]|$)/;
+
+// What an edit says of a Vídeo. A path written whole keeps that file; any other mention of the name
+// keeps `everything`, because which files it draws cannot be told from the text.
+function sourceUse(relative, { spellings }, name) {
+  const paths = spellings.flatMap((text) => pathsAfter(text, `${name}/`));
+  if (NAMES_EVERY_VIDEO.test(relative)) return { paths };
+  const everything = spellings.some((text) => {
+    for (let at = text.indexOf(name); at !== -1; at = text.indexOf(name, at + 1)) {
+      const rest = text.slice(at + name.length, at + name.length + LONGEST_PATH);
+      if (!isLetter(text[at - 1]) && !isLetter(rest[0]) && !WHOLE_FILE_PATH.test(rest)) return true;
+    }
+    return false;
+  });
+  return { paths, everything };
 }
 
 const foldersOf = (arquivo) => arquivo.split('/').slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join('/'));
@@ -126,15 +144,31 @@ export function usesIn(folder, now) {
     return { projeto: nfc(name), kit, licences };
   }));
   const sources = once(() => {
-    const working = new Set(everyone().filter(({ emProducao }) => emProducao).flatMap(slugsOf));
-    const finished = new Set(everyone().filter(({ emProducao }) => !emProducao).flatMap(slugsOf).filter((slug) => !working.has(slug)));
-    return [...filesOf(path.join(folder, SOURCE_FOLDER), SOURCES)]
-      .map((file) => ({ file, relative: path.relative(folder, file).split(path.sep).join('/') }))
-      .filter(({ relative }) => {
-        const [, group, owner] = relative.split('/');
-        return !(FOLDERS_OF_ONE_VIDEO.includes(group) && finished.has(owner));
-      })
-      .map(({ file, relative }) => ({ relative, document: documentOf(file) }));
+    const isWorking = new Map();
+    const learn = (key, emProducao) => isWorking.set(key, emProducao || isWorking.get(key) === true);
+    everyone().forEach((video) => [...slugsOf(video), folded(video.video)].forEach((key) => learn(key, video.emProducao)));
+    const registered = registeredIn(path.join(folder, SOURCE_FOLDER, 'Root.tsx'));
+    const ownerOf = (relative) => {
+      const [, group, owner, ...inside] = relative.split('/');
+      if (!FOLDERS_OF_ONE_VIDEO.includes(group) || owner === undefined) return null;
+      return inside.length > 0 ? owner : owner.replace(/\.[^.]+$/, '');
+    };
+    const isFinished = (slug) => slug !== null && isWorking.get(registered.get(slug) ?? slug) === false;
+    const all = [...filesOf(path.join(folder, SOURCE_FOLDER), SOURCES)].map((file) => {
+      const relative = path.relative(folder, file).split(path.sep).join('/');
+      return { file, relative, slug: ownerOf(relative) };
+    });
+    const read = all.filter(({ slug }) => !isFinished(slug)).map((source) => ({ ...source, document: documentOf(source.file) }));
+    // The edit of a finished Vídeo needs nothing, unless one that is still read takes a part of it.
+    let waiting = all.filter(({ slug }) => isFinished(slug));
+    for (let found = read; found.length > 0;) {
+      const importers = found.filter(({ relative }) => !NAMES_EVERY_VIDEO.test(relative));
+      const imported = new Set(waiting.map(({ slug }) => slug).filter((slug) => importers.some(({ document }) => importsFrom(document, slug))));
+      found = waiting.filter(({ slug }) => imported.has(slug)).map((source) => ({ ...source, document: documentOf(source.file) }));
+      waiting = waiting.filter(({ slug }) => !imported.has(slug));
+      read.push(...found);
+    }
+    return read;
   });
 
   return function usersOf({ projeto, video, dir }) {
@@ -143,10 +177,10 @@ export function usesIn(folder, now) {
     const uses = once(() => [
       ...videoDocuments().filter((other) => path.resolve(other.dir) !== path.resolve(dir)).map((other) => ({
         usadoPor: nameFrom(other),
-        paths: other.documents.flatMap((document) => [...pathsUnder(document, name), ...pathsBeside(document, name)]),
+        paths: other.documents.flatMap((document) => usesOf(document, name)),
       })),
       ...projetoDocuments().filter(({ kit }) => kit).map((other) => ({
-        usadoPor: `${other.projeto}/${KIT}`, paths: [...pathsUnder(other.kit, name), ...pathsBeside(other.kit, name)],
+        usadoPor: `${other.projeto}/${KIT}`, paths: usesOf(other.kit, name),
       })),
       ...projetoDocuments().filter(({ licences }) => licences).flatMap((other) => licencedUses(other, name, everyone(), nameFrom)),
       ...sources().map(({ relative, document }) => ({ usadoPor: relative, ...sourceUse(relative, document, name) })),
@@ -165,7 +199,7 @@ export function usesIn(folder, now) {
 // The Registro de licenças names every Vídeo an asset was placed in: it is in use while one of them
 // is in production.
 function licencedUses({ projeto, licences }, name, videos, nameFrom) {
-  return licences.objects.filter(({ arquivo, colocacoes }) => typeof arquivo === 'string' && Array.isArray(colocacoes)).flatMap(({ arquivo, colocacoes }) => {
+  return licences.objects.map(({ object }) => object).filter(({ arquivo, colocacoes }) => typeof arquivo === 'string' && Array.isArray(colocacoes)).flatMap(({ arquivo, colocacoes }) => {
     const paths = spellingsOf(arquivo).flatMap((text) => pathsAfter(text, `${name}/`));
     if (paths.length === 0) return [];
     const placed = new Set(colocacoes.map((place) => (typeof place?.video === 'string' ? nfc(place.video) : null)));

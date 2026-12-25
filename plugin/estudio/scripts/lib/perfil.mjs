@@ -9,12 +9,14 @@
 //   nivel-tecnico        iniciante | intermediário | avançado
 //   tom                  explicar mais | decidir mais
 //   autonomia            baixa | média | alta
+//   limpeza-desde        when she answered `limpeza: automática` (registrar-limpeza): the studio cleans
+//                        by itself the Vídeos published from then on
 //   decide-voce          list of the keys above she left to the Diretor ("decide você"):
 //                        their values are the Diretor's recommendation, an assumed default
 //
 // Choice values are matched ignoring accents and case ("media" is "média") and reported in
 // their canonical pt-BR spelling.
-import { foldedText } from './valores.mjs';
+import { foldedText, isIsoDate } from './valores.mjs';
 
 export const APOSTA_DELA = 'minha';
 export const APOSTA_DO_ESTUDIO = 'do estúdio';
@@ -68,7 +70,7 @@ export function readPerfil(data) {
   return {
     messages,
     fields: {
-      autonomia: values.autonomia, tom: values.tom, nivelTecnico: values['nivel-tecnico'], aposta, painel: values.painel, limpeza: values.limpeza, decideVoce,
+      autonomia: values.autonomia, tom: values.tom, nivelTecnico: values['nivel-tecnico'], aposta, painel: values.painel, limpeza: values.limpeza, limpezaDesde: isIsoDate(data['limpeza-desde']) ? data['limpeza-desde'] : null, decideVoce,
     },
   };
 }

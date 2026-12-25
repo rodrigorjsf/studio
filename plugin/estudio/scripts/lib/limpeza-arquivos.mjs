@@ -7,7 +7,7 @@ import { nfc, subfolders } from './estado.mjs';
 import {
   CONSTRUCAO, ENTREGA, GERADOS, HIGGSEDIT, KIT_ASSETS, MASTER, NARRACAO, ORIGINAL, PREVIA, PRINTS, PROVA, QUADROS, REVISAO, renderFileOf,
 } from './layout.mjs';
-import { kitOfVideo } from './kit.mjs';
+import { FORMATOS, kitOfVideo } from './kit.mjs';
 
 export const RASCUNHOS = 'rascunhos';
 export const MIDIAS = 'midias';
@@ -35,6 +35,7 @@ const IMAGE_FOLDERS = new Set([GERADOS, 'ativos', HIGGSEDIT]);
 const MEASURES = 'medidas';
 // An Entrega put aside whole when a newer version replaced it: entrega-v03-guardada-2026-12-15.
 const ENTREGA_PUT_ASIDE = /^entrega-v\d{2,}-guardada(-\d{4}-\d{2}-\d{2})?$/;
+const VERSION_FOLDER = /^v\d{2,}$/;
 const THUMBNAIL_ART = /^miniatura/i;
 const IMAGE_SHEET = /^folha-de-imagens(-\d+)?\.jpg$/;
 const UNKNOWN = 'desconhecido';
@@ -44,19 +45,20 @@ export const kindOf = (relative) => Object.keys(KINDS).find((kind) => KINDS[kind
 const reviewGroupOf = (kind) => ({ video: 'versoes', audio: 'trabalho', imagem: 'provas' })[kind];
 
 function deliveryGroupOf(kind, [name, ...deeper]) {
-  if (deeper.length > 0) return name === MEASURES || name === PROVA ? reviewGroupOf(kind) : null;
-  return kind === 'video' ? 'formatos' : null;
+  if (deeper.length > 0 && (name === MEASURES || name === PROVA)) return reviewGroupOf(kind);
+  if (kind === 'imagem') return null;
+  return kind === 'video' && deeper.length === 0 ? 'formatos' : UNKNOWN;
 }
 
 // The group a file belongs to, null for a file that stays, UNKNOWN for media nobody recognises.
-function groupOf(relative) {
+function groupOf(relative, versionFolders) {
   const kind = kindOf(relative);
   const [top, ...rest] = relative.split('/');
   if (!kind || NEVER_TOUCHED.has(top)) return null;
   if (rest.length === 0) return IMAGE_SHEET.test(top) ? null : UNKNOWN;
   if (top === ENTREGA) return deliveryGroupOf(kind, rest);
   if (ENTREGA_PUT_ASIDE.test(top)) return kind === 'imagem' ? null : reviewGroupOf(kind);
-  if (top === REVISAO) return reviewGroupOf(kind);
+  if (top === REVISAO) return versionFolders.has(rest[0]) ? reviewGroupOf(kind) : UNKNOWN;
   if (WORK_FOLDERS.has(top)) return 'trabalho';
   if (top === QUADROS) return 'provas';
   if (top === GERADOS && rest.length === 1 && THUMBNAIL_ART.test(rest[0])) return null;
@@ -75,10 +77,19 @@ function* filesUnder(dir, below = []) {
   }
 }
 
+// The folders of `revisao/` that hold a version: vNN, or one put aside under another name, which still
+// has the render the studio names after the Vídeo. Any other is hers.
+function versionFoldersOf(dir) {
+  const review = path.join(dir, REVISAO);
+  const renders = new Set(FORMATOS.map((formato) => path.posix.basename(renderFileOf(REVISAO, nfc(path.basename(dir)), formato))));
+  return new Set(subfolders(review).filter((name) => VERSION_FOLDER.test(name) || fs.readdirSync(path.join(review, name)).some((file) => renders.has(nfc(file)))).map(nfc));
+}
+
 function* mediaOf(dir) {
   const published = publishedFileOf(dir);
+  const versionFolders = versionFoldersOf(dir);
   for (const file of filesUnder(dir)) {
-    const grupo = file.arquivo === published ? 'final' : groupOf(file.arquivo);
+    const grupo = file.arquivo === published ? 'final' : groupOf(file.arquivo, versionFolders);
     if (grupo) yield { ...file, grupo };
   }
 }
@@ -88,7 +99,7 @@ const withSize = (file) => {
   return { ...file, bytes: size, modificadoEm: Math.trunc(mtimeMs) };
 };
 
-const isMainVideo = (name) => name.toLowerCase().endsWith('.mp4');
+export const isMainVideo = (name) => name.toLowerCase().endsWith('.mp4');
 
 // The full Vídeos of the Entrega: an overlay (MOV) is a layer without her voice, never the Vídeo.
 function deliveredIn(dir) {
@@ -120,7 +131,7 @@ function holdOf(file, { usedBy, kept, thumbnail, withoutFinal }) {
   return usadoPor ? { motivo: 'used-by-another-video', usadoPor } : null;
 }
 
-const asWritten = (file) => (typeof file === 'string' ? nfc(file.trim()).replaceAll('\\', '/').replace(/^\.\//, '').toLowerCase() : null);
+const asWritten = (file) => (typeof file === 'string' ? path.posix.normalize(nfc(file.trim()).replaceAll('\\', '/')).toLowerCase() : null);
 
 const holdsOf = ({
   dir, usedBy, kept, miniatura, finalIsGone,

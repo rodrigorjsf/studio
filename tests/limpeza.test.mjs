@@ -241,10 +241,28 @@ test('the studio cleans by itself only after she answers automática in her Perf
   assert.equal((await clean(LONGO, alone)).reason, 'not-authorized');
   stay(folder, [...DRAFTS, ...MEDIA]);
 
-  assert.deepEqual(run('registrar-limpeza', dir, 'Automatica').out, { recorded: true, limpeza: 'automática' });
+  assert.deepEqual(runWithEnv({ ESTUDIO_NOW: '2026-11-15T12:00:00.000Z' }, 'registrar-limpeza', dir, 'Automatica').out, { recorded: true, limpeza: 'automática' });
+  assert.equal(run('registrar-limpeza', dir, 'automática').out.recorded, true);
+  assert.equal(run('estado', dir).out.perfil.limpezaDesde, '2026-11-15T12:00:00.000Z');
   assert.equal(run('registrar-limpeza', dir, 'talvez').out.reason, 'invalid-answer');
   assert.equal((await clean(LONGO, alone)).cleaned, true);
   assert.equal(readRecord(folder).limpezas[0].autorizadoPor, 'estudio');
+});
+
+test('her standing yes does not reach a Vídeo published before it, until she says yes to one cleanup of it', async () => {
+  const { dir, folder } = publishedFamily({ shorts: SHORTS.slice(0, 2) });
+  const clean = await cleaner(dir);
+  runWithEnv({ ESTUDIO_NOW: TEN_DAYS_LATER }, 'registrar-limpeza', dir, 'automática');
+  const shown = await clean(LONGO);
+  assert.equal((await clean(LONGO, { confirmar: shown.confirmacao, autorizadoPor: 'estudio' })).reason, 'older-needs-her-word');
+  stay(folder, DRAFTS);
+
+  assert.equal((await clean(LONGO, { confirmar: shown.confirmacao, autorizadoPor: 'ela' })).cleaned, true);
+  assert.equal((await confirmed(clean, LONGO, { autorizadoPor: 'estudio', now: THIRTY_DAYS_LATER })).cleaned, true);
+  left(folder, MEDIA);
+
+  assert.equal(run('registrar-limpeza', dir, 'perguntar').out.recorded, true);
+  assert.equal(run('estado', dir).out.perfil.limpezaDesde, null);
 });
 
 test('with no final file in entrega the versions stay: one of them may be the only copy', async () => {
@@ -295,6 +313,7 @@ test('a file is in use however another Vídeo writes its path, and in whatever P
     'gerados/frase.png': ['Herculano', 'notas.md', `Usar videos/${LONGO}/gerados/frase.png, a mesma da cena 3.`],
     'gerados/CAIXA.png': ['Herculano', 'plano.json', json({ ativo: `videos/${LONGO.toUpperCase()}/gerados/caixa.PNG` })],
     'gerados/par.png': ['Herculano', 'gerados/usos.json', json({ usos: [{ video: LONGO, arquivo: 'gerados/par.png' }] })],
+    'gerados/base.png': ['Herculano', 'plano.json', json({ base: `videos/${LONGO}`, cenas: [{ ativo: 'gerados/base.png' }] })],
     'gerados/quebrado.png': ['Herculano', 'plano.json', `{"ativo": "videos/${LONGO}/gerados/quebrado.png"`],
     'ativos/pasta/a.jpg': ['Herculano', 'plano.json', json({ pasta: `videos/${LONGO}/ativos/pasta/` })],
   };
@@ -338,14 +357,28 @@ test('the edit of another Vídeo keeps the files it draws, and all of them when 
     return shown.retidos.map(({ usadoPor, arquivos }) => [usadoPor, arquivos]);
   };
   const other = 'src/videos/minutos-finais-herculano/Cena.tsx';
+  const data = 'src/videos/minutos-finais-herculano/cenas.json';
+  const own = 'src/videos/minutos-finais-pompeia/Farol.tsx';
   const all = DRAFTS.length + MEDIA.length + 1;
-  assert.deepEqual(await heldBy(other, `<Gerado projeto={projeto} video="${LONGO}" arquivo="gerados/farol.png" />`), [[other, 1]]);
   assert.deepEqual(await heldBy(other, `const src = staticFile('${PROJETO}/videos/${LONGO}/gerados/farol.png');`), [[other, 1]]);
-  assert.deepEqual(await heldBy(other, `const src = (nome) => staticFile(\`${PROJETO}/videos/${LONGO}/gerados/\${nome}\`);`), [[other, 2]]);
-  assert.deepEqual(await heldBy(other, `<Gerado projeto={projeto} video="${LONGO}" arquivo={props.arquivo} />`), [[other, all]]);
-  // The Vídeo's own edit, and the list of every composition, use nothing of it any more.
-  assert.deepEqual(await heldBy('src/videos/minutos-finais-pompeia/Cena.tsx', `<Gerado video="${LONGO}" arquivo="gerados/farol.png" />`), []);
-  assert.deepEqual(await heldBy('src/Root.tsx', `<Composition id="pompeia" defaultProps={{video: '${LONGO}'}} />`), []);
+  for (const text of [
+    `const src = (nome) => staticFile(\`${PROJETO}/videos/${LONGO}/gerados/\${nome}\`);`,
+    `const base = \`\${projeto}/videos/${LONGO}\`; const src = staticFile(\`\${base}/gerados/farol.png\`);`,
+    `<Gerado projeto={projeto} video="${LONGO}" arquivo={props.arquivo} /><Gerado video={video} arquivo="gerados/abertura.png" />`,
+  ]) assert.deepEqual(await heldBy(other, text), [[other, all]], text);
+  assert.deepEqual(await heldBy(data, json({ video: LONGO, arquivo: 'gerados/farol.png' })), [[data, all]]);
+
+  // The Vídeo's own edit uses nothing any more, whatever its folder is called, until another one takes a part of it.
+  const literal = `<Gerado video="${LONGO}" arquivo="gerados/farol.png" />`;
+  assert.deepEqual(await heldBy(own, literal), []);
+  const root = `<Composition id="o-vulcao" defaultProps={{projeto: '${PROJETO}', video: '${LONGO}', arte: 'gerados/farol.png'}} />`;
+  assert.deepEqual(await heldBy('src/Root.tsx', root), []);
+  write(dir, 'src/Root.tsx', root);
+  assert.deepEqual(await heldBy('src/videos/o-vulcao/Cena.tsx', literal), []);
+  assert.deepEqual(await heldBy('src/videos/o-vulcao.tsx', literal), []);
+  write(dir, own, literal);
+  addVideo(dir, 'Herculano', { status: 'Construção' });
+  assert.equal((await heldBy(other, "import {Farol} from '../minutos-finais-pompeia/Farol';")).reduce((sum, [, arquivos]) => sum + arquivos, 0), all);
 });
 
 test('a file another Vídeo came to use while the sheet was drawn is not deleted, and the new list is shown', async () => {
@@ -372,8 +405,14 @@ test('a Vídeo whose document cannot be read holds the images and the narration:
   }
 });
 
+test('an archived Short of a long Vídeo that no longer exists holds nobody', async () => {
+  const { dir } = publishedFamily();
+  addVideo(dir, 'Órfão', { longo: 'Vídeo que saiu', status: 'Arquivado' });
+  assert.deepEqual((await (await cleaner(dir))(LONGO)).etapas, ['rascunhos', 'midias']);
+});
+
 test('the thumbnail on her record stays, wherever it is in the folder', async () => {
-  for (const [file, written] of [['revisao/v02/capa.png', 'revisao/v02/capa.png'], ['quadros/A.png', './quadros/A.png'], ['gerados/capa.png', 'gerados/capa.png']]) {
+  for (const [file, written] of [['revisao/v02/capa.png', 'revisao/v02/capa.png'], ['quadros/A.png', './quadros/A.png'], ['revisao/v02/capa2.png', 'revisao//./v02/capa2.png'], ['gerados/capa.png', 'gerados/capa.png']]) {
     const { dir, folder } = publishedFamily();
     write(folder, file);
     assert.equal(run('registrar-video', dir, PROJETO, LONGO, json({ miniatura: written })).out.recorded, true);
@@ -395,20 +434,24 @@ test('with several delivered files only the one in the Kit Formato is called pub
 
   [FINAL, 'entrega/Pompeia 9x16.mp4'].forEach((file) => fs.rmSync(path.join(folder, ...file.split('/'))));
   assert.deepEqual((await clean(LONGO)).retidos.map(({ motivo, arquivos }) => [motivo, arquivos]), [['no-final-video', 3]]);
+  // The overlay that leaves is not the Vídeo: the versions may still be its only copy.
+  assert.equal((await confirmed(clean, LONGO, { etapas: ['final'], now: THIRTY_DAYS_LATER })).cleaned, true);
+  assert.deepEqual((await clean(LONGO)).retidos.map(({ motivo, arquivos }) => [motivo, arquivos]), [['no-final-video', 3]]);
 });
 
 test('only an Entrega put aside by its version is the studio\'s: any other folder of hers is reported and stays', async () => {
   const { dir, folder } = publishedFamily();
   const hers = [
     'entrega-instagram/corte dela.mp4', 'revisao-cliente/versao final.mp4', 'narracao-minha-voz/gravação dela.wav', 'entrega-16x9/Pompeia 16x9.mp4',
-    'ativos/trilha.mp3', 'gerados/efeito.wav',
+    'ativos/trilha.mp3', 'gerados/efeito.wav', 'revisao/feedback da cliente.mov', 'revisao/cliente/corte dela.mp4', 'entrega/instagram/corte.mp4', 'entrega/trilha.mp3',
   ];
   hers.forEach((file) => write(folder, file));
-  write(folder, 'entrega-v03-guardada-2026-12-15/Pompeia 16x9.mp4');
+  const studios = ['entrega-v03-guardada-2026-12-15/Pompeia 16x9.mp4', 'revisao/primeira-montagem/Pompeia 16x9.mp4', 'revisao/primeira-montagem/01-abertura.png'];
+  studios.forEach((file) => write(folder, file));
   const out = await confirmed(await cleaner(dir), LONGO);
   assert.equal(out.cleaned, true, json(out));
   stay(folder, hers);
-  left(folder, ['entrega-v03-guardada-2026-12-15/Pompeia 16x9.mp4']);
+  left(folder, studios);
   assert.equal((await (await cleaner(dir))(LONGO)).naoReconhecidos.reduce((sum, { arquivos }) => sum + arquivos, 0), hers.length);
 });
 

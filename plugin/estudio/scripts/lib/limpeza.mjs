@@ -17,7 +17,7 @@ import { estado } from './estado.mjs';
 import { COLUMNS, drawImageSheet } from './folha-de-imagens.mjs';
 import { ENTREGA, LIMPEZA, folhaDeImagensOf } from './layout.mjs';
 import {
-  ETAPAS, FINAL, GRUPOS, RASCUNHOS, hasSomethingToClean, kindOf, mediaToClean,
+  ETAPAS, FINAL, GRUPOS, RASCUNHOS, hasSomethingToClean, isMainVideo, mediaToClean,
 } from './limpeza-arquivos.mjs';
 import { recordedVideosOf, releasedOf, stagesOf } from './limpeza-etapas.mjs';
 import { cleanedNamesIn, readCleanings } from './limpeza-registro.mjs';
@@ -98,7 +98,7 @@ const holdsShown = (files) => byKey(files, ({ motivo, usadoPor }) => JSON.string
 
 const keptBySheet = (limpezas) => new Set(limpezas.flatMap(({ mantidos }) => (Array.isArray(mantidos) ? mantidos.filter(isObject) : [])).map(({ arquivo }) => arquivo));
 
-const finalIsGone = (dir) => cleanedNamesIn(dir, ENTREGA).some((name) => kindOf(name) === 'video');
+const finalIsGone = (dir) => cleanedNamesIn(dir, ENTREGA).some(isMainVideo);
 
 // What keeps a file of this Vídeo on disk whatever the stage: the same rules for the list and for `estado`.
 const protectionsOf = ({ dir, record, descartado, limpezas }, usedBy) => ({
@@ -146,11 +146,18 @@ const reportOf = (folder, { stages, chosen, lists, confirmacao, descartado }, no
   discoDoWsl: insideWslDisk(folder),
 });
 
-function authorityRefusal(folder, input, { lists, descartado }) {
+// Her standing yes is for the Vídeos she publishes from then on. An older one is covered only after
+// she said yes to a cleanup of its own.
+const isOlderThanHerYes = ({ publicadoEm }, limpezas, desde) => !limpezas.some(({ autorizadoPor }) => autorizadoPor === HER)
+  && (desde === null || Date.parse(publicadoEm) < Date.parse(desde));
+
+function authorityRefusal(folder, input, { record }, { lists, limpezas, descartado }) {
   if (input.autorizadoPor === HER) return null;
-  if (estado(folder).perfil?.limpeza !== LIMPEZA_AUTOMATICA) return 'not-authorized';
+  const { perfil } = estado(folder);
+  if (perfil?.limpeza !== LIMPEZA_AUTOMATICA) return 'not-authorized';
   // Nothing of a discarded Short went out, so its versions exist nowhere else.
   if (descartado) return 'discarded-needs-her-word';
+  if (isOlderThanHerYes(record, limpezas, perfil.limpezaDesde)) return 'older-needs-her-word';
   return lists.sai.some(({ etapa }) => etapa === FINAL) ? 'final-needs-her-word' : null;
 }
 
@@ -256,7 +263,7 @@ export async function limparPublicado(folder, projetoNome, videoNome, ffmpeg, in
   if (plan.lists.sai.length === 0) return refuse('nothing-to-clean', report);
   if (input.confirmar !== plan.confirmacao) return refuse('list-changed', report);
   if (noAr.situacao !== NO_AR && !input.noArConfirmado) return refuse('on-air-unverified', { url: plan.link, noAr });
-  const notAllowed = authorityRefusal(folder, input, plan);
+  const notAllowed = authorityRefusal(folder, input, found, plan);
   if (notAllowed) return refuse(notAllowed);
   const { reason, extra, changed, ...done } = await clean(found, ffmpeg, input, plan, noAr, planNow);
   if (changed) return changed.reason ? refuse(changed.reason, changed.extra) : refuse('list-changed', reportOf(folder, changed, noAr));

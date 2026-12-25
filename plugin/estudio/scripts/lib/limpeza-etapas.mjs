@@ -46,9 +46,9 @@ export const inProductionOf = (videos, now) => videos.filter((other) => !isPubli
 const daysAfter = (publicadoEm, days) => new Date(Date.parse(publicadoEm) + days * DAY_MS);
 
 // A Vídeo that may be a Short of any family: its document cannot be read, or it is still being made
-// and names a long Vídeo the Projeto does not have.
+// and names a long Vídeo the Projeto does not have. An archived one needs nothing more.
 const isOfUnknownFamily = ({ record, ilegivel }, videos, now) => ilegivel === true
-  || (isShort(record) && !isPublished(record, now) && !videos.some((other) => other.video === nfc(record.videoLongo)));
+  || (isShort(record) && !isPublished(record, now) && statusOf(record) !== 'Arquivado' && !videos.some((other) => other.video === nfc(record.videoLongo)));
 
 // The images of a Gravado Vídeo serve another Formato or an overlay she may still ask for, so they
 // wait too, though it has no Shorts to wait for.
