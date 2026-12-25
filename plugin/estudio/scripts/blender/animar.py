@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import bpy  # noqa: E402
 from palco import Palco  # noqa: E402
+from placa import usar_placa  # noqa: E402
 
 
 def say(**event):
@@ -48,22 +49,32 @@ def keep_colours(scene):
         scene.view_settings.view_transform = 'Standard'
 
 
-def set_renderer(request, shot):
+def set_renderer(request):
     scene = bpy.context.scene
     keep_colours(scene)
     render = scene.render
     engines = [item.identifier for item in render.bl_rna.properties['engine'].enum_items]
-    wanted = request.get('motor') or ('BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in engines else 'BLENDER_EEVEE')
-    render.engine = wanted
-    if wanted == 'CYCLES':
-        scene.cycles.samples = request.get('amostras', 32)
+    if request['motor'] == 'cycles':
+        render.engine = 'CYCLES'
+        card = usar_placa(scene)
+        scene.cycles.samples = request['amostras']
+        scene.cycles.use_adaptive_sampling = True
         scene.cycles.use_denoising = True
+        if card and 'OPTIX' in card:
+            scene.cycles.denoiser = 'OPTIX'
+        render.use_persistent_data = True
     else:
-        scene.eevee.taa_render_samples = request.get('amostras', 32)
+        # EEVEE has no processor to fall back to: it always draws on the card.
+        render.engine = 'BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in engines else 'BLENDER_EEVEE'
+        card = usar_placa(scene)
+        scene.eevee.taa_render_samples = request['amostras']
         if hasattr(scene.eevee, 'use_raytracing'):
-            scene.eevee.use_raytracing = True
+            scene.eevee.use_raytracing = not request['meia']
+    say(evento='placa', motor=request['motor'], placa=card)
+    render.use_motion_blur = not request['meia']
+    render.motion_blur_shutter = 0.35
     render.resolution_x, render.resolution_y = request['largura'], request['altura']
-    render.resolution_percentage = 50 if shot.get('prova') else 100
+    render.resolution_percentage = 50 if request['meia'] else 100
     render.fps = request['fps']
     render.use_overwrite = False
     render.use_placeholder = False
@@ -84,6 +95,7 @@ def draw_proof(shot):
             os.remove(file)
         scene.render.filepath = file
         bpy.ops.render.render(write_still=True)
+    return len(shot['prova'])
 
 
 def draw_frames(shot):
@@ -95,6 +107,7 @@ def draw_frames(shot):
         os.remove(os.path.join(folder, kept[-1]))  # a stopped render may have cut the last one short
     scene.render.filepath = os.path.join(folder, '####')
     bpy.ops.render.render(animation=True)
+    return shot['quadros'] - max(0, len(kept) - 1)
 
 
 def draw_shot(request, shot):
@@ -106,9 +119,11 @@ def draw_shot(request, shot):
     entry_point(shot['roteiro'], 'animar')(Palco(request, shot))
     if scene.camera is None:
         raise SystemExit(f'cena {shot["cena"]} has no camera: call palco.camera(...)')
-    set_renderer(request, shot)
-    (draw_proof if shot.get('prova') else draw_frames)(shot)
-    say(evento='cena', cena=shot['cena'], segundos=round(time.time() - started, 1))
+    set_renderer(request)
+    ready = time.time()
+    drawn = (draw_proof if shot.get('prova') else draw_frames)(shot)
+    now = time.time()
+    say(evento='cena', cena=shot['cena'], segundos=round(now - started, 1), segundosPorQuadro=round((now - ready) / max(1, drawn), 2))
 
 
 def main():

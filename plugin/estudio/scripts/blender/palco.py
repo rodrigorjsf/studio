@@ -10,11 +10,27 @@ import bmesh
 import bpy
 from mathutils import Vector
 
+# `air` is how much of the physical sky is seen instead of the flat colour.
 LOOKS = {
-    'dia': {'sky': '#A9C4DC', 'strength': 1.0, 'sun': '#FFF3DF', 'energy': 3.6, 'height': 48, 'exposure': 0.0},
-    'entardecer': {'sky': '#C98B6B', 'strength': 0.6, 'sun': '#FFB070', 'energy': 3.0, 'height': 14, 'exposure': 0.0},
-    'noite': {'sky': '#1D2A3D', 'strength': 0.5, 'sun': '#9FBFFF', 'energy': 0.5, 'height': 38, 'exposure': 0.7},
-    'estudio': {'sky': None, 'strength': 1.0, 'sun': '#FFFFFF', 'energy': 3.2, 'height': 55, 'exposure': 0.0},
+    'dia': {'sky': '#A9C4DC', 'air': True, 'strength': 0.14, 'sun': '#FFF3DF', 'energy': 3.4, 'height': 42, 'exposure': 0.0},
+    'nublado': {'sky': '#B9C0C6', 'air': False, 'strength': 0.9, 'sun': '#F4F6F8', 'energy': 1.1, 'height': 60, 'exposure': 0.0, 'soft': 0.6},
+    'entardecer': {'sky': '#C98B6B', 'air': True, 'strength': 0.16, 'sun': '#FFB070', 'energy': 3.0, 'height': 9, 'exposure': 0.2},
+    'noite': {'sky': '#1D2A3D', 'air': False, 'strength': 0.35, 'sun': '#9FBFFF', 'energy': 0.45, 'height': 38, 'exposure': 0.7},
+    'estudio': {'sky': None, 'air': False, 'strength': 1.0, 'sun': '#FFFFFF', 'energy': 3.2, 'height': 55, 'exposure': 0.0},
+}
+
+# What a real surface has and a flat colour has not: patches of another tone, relief, and a shine
+# that changes over it. `patch` and `relief` are the sizes of the two patterns in metres.
+SURFACES = {
+    'terra': {'patch': 6, 'tones': 0.45, 'relief': 0.35, 'depth': 0.6, 'shine': 0.10},
+    'areia': {'patch': 9, 'tones': 0.18, 'relief': 0.12, 'depth': 0.35, 'shine': 0.05},
+    'lama': {'patch': 5, 'tones': 0.35, 'relief': 0.8, 'depth': 0.45, 'shine': 0.45},
+    'grama': {'patch': 12, 'tones': 0.55, 'relief': 0.25, 'depth': 0.9, 'shine': 0.05},
+    'pedra': {'patch': 3, 'tones': 0.40, 'relief': 0.5, 'depth': 1.0, 'shine': 0.15},
+    'concreto': {'patch': 2.5, 'tones': 0.20, 'relief': 0.05, 'depth': 0.25, 'shine': 0.15},
+    'metal': {'patch': 1.5, 'tones': 0.12, 'relief': 0.02, 'depth': 0.08, 'shine': 0.30},
+    'pintura': {'patch': 2, 'tones': 0.10, 'relief': 0.01, 'depth': 0.05, 'shine': 0.20},
+    'madeira': {'patch': 0.5, 'tones': 0.35, 'relief': 0.02, 'depth': 0.25, 'shine': 0.15},
 }
 
 
@@ -59,23 +75,60 @@ class Palco:
             raise SystemExit(f'{value!r} is not a colour of the Kit nor #RRGGBB')
         return tuple(linear(int(value[at:at + 2], 16) / 255) for at in (1, 3, 5))
 
-    def material(self, name, color, rough=0.6, metal=0.0, glow=0.0, alpha=1.0):
+    def material(self, name, color, rough=0.6, metal=0.0, glow=0.0, alpha=1.0, surface=None, detail=1.0):
+        """A finish. `surface` (one of SURFACES) gives it the patches, the relief and the uneven shine of
+        the real thing; `detail` makes the pattern finer (below 1) or coarser (above 1)."""
         found = bpy.data.materials.get(name)
         if found:
             return found
         made = bpy.data.materials.new(name)
         if made.node_tree is None:
             made.use_nodes = True
-        surface = next(node for node in made.node_tree.nodes if node.type == 'BSDF_PRINCIPLED')
+        shader = next(node for node in made.node_tree.nodes if node.type == 'BSDF_PRINCIPLED')
         rgb = (*self.color(color), 1)
-        surface.inputs['Base Color'].default_value = rgb
-        surface.inputs['Roughness'].default_value = rough
-        surface.inputs['Metallic'].default_value = metal
-        surface.inputs['Alpha'].default_value = alpha
+        shader.inputs['Base Color'].default_value = rgb
+        shader.inputs['Roughness'].default_value = rough
+        shader.inputs['Metallic'].default_value = metal
+        shader.inputs['Alpha'].default_value = alpha
         if glow:
-            surface.inputs['Emission Color'].default_value = rgb
-            surface.inputs['Emission Strength'].default_value = glow
+            shader.inputs['Emission Color'].default_value = rgb
+            shader.inputs['Emission Strength'].default_value = glow
+        if surface:
+            self.weather(made.node_tree, shader, rgb, rough, surface, detail)
         return made
+
+    def weather(self, tree, shader, rgb, rough, surface, detail):
+        if surface not in SURFACES:
+            raise SystemExit(f'{surface!r} is not a surface; use one of: {", ".join(SURFACES)}')
+        kind = SURFACES[surface]
+        where = tree.nodes.new('ShaderNodeTexCoord').outputs['Object']
+
+        def noise(size, octaves):
+            made = tree.nodes.new('ShaderNodeTexNoise')
+            made.inputs['Scale'].default_value = 1 / (size * detail)
+            made.inputs['Detail'].default_value = octaves
+            made.inputs['Roughness'].default_value = 0.62
+            tree.links.new(where, made.inputs['Vector'])
+            return made.outputs[0]
+
+        def ramp(source, low, high):
+            made = tree.nodes.new('ShaderNodeMapRange')
+            made.inputs['From Min'].default_value, made.inputs['From Max'].default_value = 0.3, 0.7
+            made.inputs['To Min'].default_value, made.inputs['To Max'].default_value = low, high
+            tree.links.new(source, made.inputs['Value'])
+            return made.outputs[0]
+
+        patches = noise(kind['patch'], 8)
+        tone = tree.nodes.new('ShaderNodeHueSaturation')
+        tone.inputs['Color'].default_value = rgb
+        tree.links.new(ramp(patches, 1 - kind['tones'], 1 + kind['tones'] * 0.6), tone.inputs['Value'])
+        tree.links.new(tone.outputs[0], shader.inputs['Base Color'])
+        tree.links.new(ramp(patches, max(0.05, rough - kind['shine']), min(1, rough + kind['shine'])), shader.inputs['Roughness'])
+        bump = tree.nodes.new('ShaderNodeBump')
+        bump.inputs['Strength'].default_value = min(1, kind['depth'])
+        bump.inputs['Distance'].default_value = kind['relief'] * detail
+        tree.links.new(noise(kind['relief'] * 2, 6), bump.inputs['Height'])
+        tree.links.new(bump.outputs[0], shader.inputs['Normal'])
 
     # -- shapes -------------------------------------------------------------------------------
 
@@ -238,7 +291,7 @@ class Palco:
     # -- light and camera ---------------------------------------------------------------------
 
     def look(self, name, turn=35):
-        """The light and the sky: dia, entardecer, noite, or estudio (the Kit's background)."""
+        """The light and the sky: dia, nublado, entardecer, noite, or estudio (the Kit's background)."""
         chosen = LOOKS[name]
         world = bpy.data.worlds.get('ceu') or bpy.data.worlds.new('ceu')
         self.scene.world = world
@@ -247,15 +300,44 @@ class Palco:
         sky = next(node for node in world.node_tree.nodes if node.type == 'BACKGROUND')
         sky.inputs[0].default_value = (*self.color(chosen['sky'] or 'fundo'), 1)
         sky.inputs[1].default_value = chosen['strength']
+        if chosen['air']:
+            self.physical_sky(world.node_tree, sky, chosen, turn)
         old = bpy.data.objects.get('sol')
         if old:
             bpy.data.objects.remove(old)
         data = bpy.data.lights.new('sol', 'SUN')
-        data.color, data.energy, data.angle = self.color(chosen['sun']), chosen['energy'], 0.05
+        data.color, data.energy, data.angle = self.color(chosen['sun']), chosen['energy'], chosen.get('soft', 0.02)
         sun = self.link('sol', data)
         sun.rotation_euler = (math.radians(90 - chosen['height']), 0, math.radians(turn))
         self.scene.view_settings.exposure = chosen['exposure']
         return sun
+
+    def physical_sky(self, tree, background, chosen, turn):
+        air = tree.nodes.new('ShaderNodeTexSky')
+        kinds = [item.identifier for item in air.bl_rna.properties['sky_type'].enum_items]
+        air.sky_type = next(kind for kind in ('MULTIPLE_SCATTERING', 'NISHITA', kinds[0]) if kind in kinds)
+        for name, value in (('sun_disc', False), ('sun_elevation', math.radians(chosen['height'])), ('sun_rotation', math.radians(180 - turn))):
+            if hasattr(air, name):
+                setattr(air, name, value)
+        tree.links.new(air.outputs[0], background.inputs[0])
+
+    def mist(self, density=0.0005, height=250, size=5000, color='#C9D3DA'):
+        """Air that thickens with distance: what tells the eye that a thing is far and large."""
+        made = self.box('neblina', (size, size, height), (0, 0, height / 2 - 40), bevel=0)
+        air = bpy.data.materials.new('neblina')
+        if air.node_tree is None:
+            air.use_nodes = True
+        tree = air.node_tree
+        for node in [node for node in tree.nodes if node.type == 'BSDF_PRINCIPLED']:
+            tree.nodes.remove(node)
+        fog = tree.nodes.new('ShaderNodeVolumeScatter')
+        fog.inputs['Color'].default_value = (*self.color(color), 1)
+        fog.inputs['Density'].default_value = density
+        fog.inputs['Anisotropy'].default_value = 0.3
+        tree.links.new(fog.outputs[0], next(node for node in tree.nodes if node.type == 'OUTPUT_MATERIAL').inputs['Volume'])
+        made.data.materials.append(air)
+        made.display_type = 'WIRE'
+        return made
 
     def lamp(self, name, at, color='#FFC890', energy=200, parent=None, size=0.4):
         data = bpy.data.lights.new(name, 'POINT')
@@ -264,8 +346,9 @@ class Palco:
         made.location = at
         return made
 
-    def camera(self, at, to, lens=40, end=None, end_to=None):
-        """The shot's camera at `at`, looking at `to`; with `end` it travels there over the shot."""
+    def camera(self, at, to, lens=40, end=None, end_to=None, blur=None):
+        """The shot's camera at `at`, looking at `to`; with `end` it travels there over the shot. `blur`
+        is the lens opening (2.8 blurs what is off the subject, 11 hardly does): for close views only."""
         data = bpy.data.cameras.new('camera')
         data.lens, data.clip_end = lens, 5000
         if self.request['altura'] > self.request['largura']:
@@ -275,6 +358,8 @@ class Palco:
         follow = made.constraints.new('TRACK_TO')
         follow.target, follow.track_axis, follow.up_axis = aim, 'TRACK_NEGATIVE_Z', 'UP_Y'
         made.location = at
+        if blur:
+            data.dof.use_dof, data.dof.focus_object, data.dof.aperture_fstop = True, aim, blur
         self.scene.camera = made
         if end is not None:
             self.move(made, [(0, at), (self.segundos, end)])
