@@ -17,6 +17,7 @@ after(cleanup);
 const APPROVED_AT = '2026-11-30T12:00:00.000Z';
 const NEW_PHOTO = 'ativos/nova.jpg';
 const NEW_IMAGE = 'gerados/nova.jpg';
+const UNSEEN_ASSETS = { 'verde.png': 'unseen', 'azul.png': 'unseen' };
 
 const planoOf = (video) => readJsonFile(path.join(video, 'plano.json'));
 const shotsOf = (video, tipo) => planoOf(video).cenas.flatMap((cena, index) => (cena.tipo === tipo ? [index + 1] : []));
@@ -67,7 +68,7 @@ test('in the internal review the Plano can no longer be approved, and a wrong pi
 });
 
 test('a Short takes a copy of the long Vídeo\'s new picture: the image by its command, the photo by its licence and its shot', () => {
-  const { dir, video } = curtoEmConstrucao();
+  const { dir, video } = curtoEmConstrucao({ assets: UNSEEN_ASSETS });
   const long = folderOf(dir, VIDEO);
   const [archive] = shotsOf(video, 'arquivo');
   const [drawn] = shotsOf(video, 'ia');
@@ -92,7 +93,7 @@ test('a Short takes a copy of the long Vídeo\'s new picture: the image by its c
 });
 
 test('a Short that paid for no image has its redo refused until it is Nível 2 and its cost is approved with the Gate closed', () => {
-  const { dir, video } = curtoEmConstrucao();
+  const { dir, video } = curtoEmConstrucao({ assets: UNSEEN_ASSETS });
   const register = (record) => assert.equal(run('registrar-video', dir, PROJETO, SHORT, JSON.stringify(record)).out.recorded, true);
   const refusal = () => gastarImagem(dir, NEW_IMAGE).reason;
   assert.equal(refusal(), 'not-nivel-2');
@@ -115,7 +116,7 @@ test('a Short that paid for no image has its redo refused until it is Nível 2 a
 });
 
 test('a Short in her review or past it takes no new render, one she sent back does, and one made again shows the new picture', () => {
-  const { dir } = curtoEmConstrucao();
+  const { dir } = curtoEmConstrucao({ assets: UNSEEN_ASSETS });
   const long = folderOf(dir, VIDEO);
   const register = (record) => assert.equal(run('registrar-video', dir, PROJETO, SHORT, JSON.stringify(record)).out.recorded, true);
   for (const status of ['Revisão', 'Aprovado', 'Entregue']) {
