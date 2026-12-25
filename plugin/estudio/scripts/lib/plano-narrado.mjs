@@ -2,12 +2,12 @@ import { DEFAULT_IMAGE_SIZE } from '../../mcp/image-models.mjs';
 import { dollars, imageCost } from '../../mcp/prices.mjs';
 import { footageOf, shotFootageProblem } from './filmagens.mjs';
 import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
-import { imageRepeats, reuseProblem } from './imagem-repetida.mjs';
+import { imageRepeats, isReuse, reuseProblem } from './imagem-repetida.mjs';
 import { CLIP_FILE, PALAVRAS } from './layout.mjs';
 import { MEDIA_SOURCES } from './licencas.mjs';
 import { CENA_SEM_MUDANCA_MAX_SEGUNDOS } from './limites.mjs';
 import { intactLock, videoPath } from './narracao-estagio.mjs';
-import { isText, readJson } from './valores.mjs';
+import { isObject, isText, readJson } from './valores.mjs';
 
 export const NARRADO_SCENES = ['arquivo', 'ia', 'cartao'];
 export const NARRADO_FPS = 30;
@@ -75,11 +75,15 @@ function sceneProblems(cenas, n, { palavras, duracao }) {
   return [
     ...say(kindProblem),
     ...say(mudancaProblem(cena)),
-    ...say(reuseProblem(cenas, n)),
     ...say(startProblem(cena, palavras)),
     ...say(cena.fim > duracao + SAME_TIME ? `ends at ${cena.fim} s, after the Narração (${duracao} s)` : null),
   ];
 }
+
+const reuseProblems = (cenas) => cenas.flatMap((cena, index) => {
+  const problem = isObject(cena) ? reuseProblem(cenas, index + 1) : null;
+  return problem ? [`cena ${index + 1}: ${problem}`] : [];
+});
 
 function coverageProblems(cenas, duracao) {
   const problems = [];
@@ -116,11 +120,11 @@ function rhythmProblem({ planosPorMinuto, alvo, faixa }) {
   return [`the shot list runs at ${planosPorMinuto} shots a minute; the channel's template asks for ${alvo}, within ${SHOTS_PER_MINUTE_TOLERANCE * 100}%`];
 }
 
-// How long one shot may stay: 8 s, or one and a half times the template's average shot when the
-// channel's own pace could not be kept with shots that short.
+// How long one shot may stay: 8 s, or one and a half times the template's average shot when that
+// average is longer than 8 s, since the channel's own pace asks for such shots.
 function longestShotOf(alvo) {
-  const fastest = alvo === null ? null : alvo * (1 + SHOTS_PER_MINUTE_TOLERANCE);
-  return fastest !== null && 60 / fastest > CENA_SEM_MUDANCA_MAX_SEGUNDOS ? round((60 / alvo) * 1.5) : CENA_SEM_MUDANCA_MAX_SEGUNDOS;
+  const average = alvo === null ? 0 : 60 / alvo;
+  return average > CENA_SEM_MUDANCA_MAX_SEGUNDOS ? round(average * 1.5) : CENA_SEM_MUDANCA_MAX_SEGUNDOS;
 }
 
 const changesByItself = (cena) => isText(cena.mudanca) || cena.midia === 'video' || (typeof cena.ativo === 'string' && CLIP_FILE.test(cena.ativo));
@@ -141,10 +145,10 @@ export function mixOf(cenas) {
   return Object.fromEntries(Object.entries(counts).map(([tipo, count]) => [tipo, cenas.length === 0 ? 0 : round(count / cenas.length)]));
 }
 
-// What the AI images of the shot list cost at the list price, one image per `ia` shot: the redo
-// margin and the thumbnails are the Roteirista's to add.
+// What the AI images of the shot list cost at the list price, one image per `ia` shot that does not
+// show an earlier one's again: the redo margin and the thumbnails are the Roteirista's to add.
 export function imagesCostOf(cenas) {
-  const sizes = cenas.filter((cena) => cena?.tipo === 'ia').map((cena) => cena.tamanho ?? DEFAULT_IMAGE_SIZE);
+  const sizes = cenas.filter((cena, index) => cena?.tipo === 'ia' && !isReuse(cenas, index + 1)).map((cena) => cena.tamanho ?? DEFAULT_IMAGE_SIZE);
   const porTamanho = Object.fromEntries(SHOT_IMAGE_SIZES.map((size) => [size, sizes.filter((each) => each === size).length]));
   const usd = Object.entries(porTamanho).reduce((sum, [imageSize, count]) => sum + count * imageCost({ imageSize }).usd, 0);
   return { porTamanho, usd: dollars(usd) };
@@ -154,14 +158,17 @@ export function narradoProblems(cenas, {
   palavras, duracao, template, curto = false, aprovado = false,
 }) {
   const ritmo = rhythmOf(cenas, duracao, template, curto);
+  // After the approval the files arrive one by one, and a declared reuse that no longer holds (the
+  // search found another picture, the earlier shot became a card) must not stop the others.
+  const reuses = reuseProblems(cenas);
   return {
     problems: [
       ...cenas.flatMap((_, index) => sceneProblems(cenas, index + 1, { palavras, duracao })),
       ...coverageProblems(cenas, duracao),
       ...rhythmProblem(ritmo),
-      ...(aprovado ? [] : longShotProblems(cenas, ritmo)),
+      ...(aprovado ? [] : [...reuses, ...longShotProblems(cenas, ritmo)]),
     ],
-    avisos: imageRepeats(cenas),
+    avisos: [...(aprovado ? reuses : []), ...imageRepeats(cenas)],
     ritmo,
     mix: mixOf(cenas),
     imagensDeIa: imagesCostOf(cenas),

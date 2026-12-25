@@ -7,7 +7,7 @@ import { filesUnder } from './support/files-under.mjs';
 import { cleanup, run } from './support/narrado.mjs';
 import { batchOf } from './support/render-batch.mjs';
 import {
-  LONG_SECONDS, PREVIA_FILE, PREVIA_FRAMES, PREVIA_SECONDS, changePlano, fakeMutedPreview, inVideo, joinPreview, longVideo, planPreview, previewMade, replaceMixedAudio,
+  LONG_SECONDS, PREVIA_FILE, PREVIA_FRAMES, PREVIA_SECONDS, changePlano, fakeMutedPreview, inVideo, joinPreview, longVideo, mixWithSounds, planPreview, previewMade, replaceMixedAudio,
 } from './support/previa.mjs';
 import { needsFfmpeg, streamsOf, tools } from './support/tools.mjs';
 
@@ -166,7 +166,7 @@ test('a Short, a Vídeo not being built and a Plano not approved have no preview
 });
 
 test('a change after the first minute leaves the preview as it is, and answers that none is needed', needsFfmpeg, () => {
-  const prepared = previewMade();
+  const prepared = previewMade({ oldMix: true });
   const before = fs.readFileSync(inVideo(prepared.video, PREVIA_FILE));
   changePlano(prepared, (plano) => {
     plano.cenas[3].visual = 'foto azul, mais perto';
@@ -196,13 +196,25 @@ test('a change inside the first minute, in a shot, its framing or the sound, nee
     som: (prepared) => replaceMixedAudio(prepared, (wav) => { wav[wav.length >> 3] ^= 0x7f; }),
   };
   for (const [part, edit] of Object.entries(edits)) {
-    const prepared = previewMade();
+    const prepared = previewMade({ oldMix: part === 'som' });
     edit(prepared);
     const answer = planPreview(prepared.dir);
     assert.equal(answer.planned, true, `${part}: ${JSON.stringify(answer)}`);
     assert.equal(answer.needed, true, part);
     assert.deepEqual(answer.mudou, [part.trim()], part);
   }
+});
+
+test('a sound effect after the first minute keeps the preview, though the whole mix is made again, and one inside it needs a new one', needsFfmpeg, () => {
+  const prepared = previewMade();
+  const audio = () => fs.readFileSync(inVideo(prepared.video, 'construcao/audio.wav'));
+  const before = audio();
+  mixWithSounds(prepared, { 4: { sons: [{ som: 'impacto', atraso: 3 }] } });
+  assert.equal(audio().equals(before), false);
+  assert.deepEqual([planPreview(prepared.dir).needed, planPreview(prepared.dir).motivo], [false, 'first-minute-unchanged']);
+
+  mixWithSounds(prepared, { 2: { sons: [{ som: 'impacto' }] } });
+  assert.deepEqual(planPreview(prepared.dir).mudou, ['enquadramento', 'som']);
 });
 
 test('planning a new preview deletes the file of the old one and clears its chunk', needsFfmpeg, () => {

@@ -9,10 +9,13 @@ export function reuseProblem(cenas, n) {
   if (earlier >= n) return `reaproveitamento names shot ${earlier}, which does not come before this one`;
   const [cena, shown] = [cenas[n - 1], cenas[earlier - 1]];
   if (cena.tipo === 'cartao' || shown?.tipo === 'cartao') return `reaproveitamento shows a picture again, and ${cena.tipo === 'cartao' ? 'this shot' : `shot ${earlier}`} is a card`;
-  if (shown?.reaproveitamento !== undefined) return `reaproveitamento names shot ${earlier}, which is itself a reuse: name the shot that showed the picture first`;
-  if (isText(cena.ativo) && isText(shown?.ativo) && cena.ativo !== shown.ativo) return `reaproveitamento names shot ${earlier}, but the two hold different files`;
+  if (shown?.tipo !== cena.tipo) return `reaproveitamento shows the picture of shot ${earlier} again, which is ${shown?.tipo}: give this shot the same tipo`;
+  if (shown.reaproveitamento !== undefined) return `reaproveitamento names shot ${earlier}, which is itself a reuse: name the shot that showed the picture first`;
+  if (isText(cena.ativo) && isText(shown.ativo) && cena.ativo !== shown.ativo) return `reaproveitamento names shot ${earlier}, but the two hold different files`;
   return null;
 }
+
+export const isReuse = (cenas, n) => cenas[n - 1]?.reaproveitamento !== undefined && reuseProblem(cenas, n) === null;
 
 const isPictureShot = (cena) => isObject(cena) && ['arquivo', 'ia'].includes(cena.tipo);
 

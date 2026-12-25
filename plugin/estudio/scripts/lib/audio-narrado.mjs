@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { sha256Of } from '../../mcp/file-hash.mjs';
+import { jsonDigestOf, sha256Of } from '../../mcp/file-hash.mjs';
 import { encodeWav } from '../../mcp/wav.mjs';
 import { narradoBuildStage } from './construcao-narrado.mjs';
 import { nfc } from './estado.mjs';
@@ -10,11 +10,12 @@ import {
   AUDIO_MIXADO, AUDIO_MIXADO_REGISTRO, CONSTRUCAO, NARRACAO_AUDIO,
 } from './layout.mjs';
 import { addPlacement, openProjeto } from './licencas.mjs';
+import { PREVIA_SEGUNDOS } from './limites.mjs';
 import { measuresOf, roundMs } from './medidas.mjs';
 import { intactLock, videoPath } from './narracao-estagio.mjs';
 import { ONE_FRAME } from './plano-narrado.mjs';
 import { runTool, works } from './programa.mjs';
-import { SOUND_SAMPLE_RATE, soundTrack } from './sons-sintese.mjs';
+import { SOUND_SAMPLE_RATE, soundOf, soundTrack } from './sons-sintese.mjs';
 import { soundsOfVideo, withPeaks } from './sons.mjs';
 import { nowOf, parseJsonObject, readJson } from './valores.mjs';
 
@@ -26,6 +27,7 @@ const MUSIC_BED_DB = -14;
 const MUSIC_FADE_SECONDS = 3;
 const MUSIC_PLACEMENT = 'cama de música';
 const RAW_MIX = 'construcao/audio-bruto.wav';
+const NEW_MIX = 'construcao/audio-novo.wav';
 const SOUNDS_TRACK = 'construcao/sons.wav';
 const BUFFER_BYTES = 64 * 1024 * 1024;
 
@@ -144,18 +146,21 @@ function writeSounds({
   return { file };
 }
 
+// The mix takes its place only when it is right: one that fails leaves the last good one there.
 function produceMix({
   ffmpeg, ffprobe, dir, lock, music, sounds, target,
 }) {
   fs.mkdirSync(videoPath(dir, CONSTRUCAO), { recursive: true });
   const raw = videoPath(dir, RAW_MIX);
-  const output = videoPath(dir, AUDIO_MIXADO);
+  let written = null;
+  const output = videoPath(dir, NEW_MIX);
   const failed = (reason, extra = {}) => {
     fs.rmSync(raw, { force: true });
     fs.rmSync(output, { force: true });
+    if (written?.file) fs.rmSync(written.file, { force: true });
     return { failure: { reason, extra } };
   };
-  const written = writeSounds({
+  written = writeSounds({
     ffmpeg, dir, lock, sounds, target,
   });
   if (written.failure) return failed(written.failure);
@@ -178,9 +183,19 @@ function produceMix({
   if (integrated === null || Math.abs(integrated - target) > LOUDNESS_TOLERANCE_LU) {
     return failed('loudness-off-target', { alvo: target, medido: integrated });
   }
+  fs.renameSync(output, videoPath(dir, AUDIO_MIXADO));
   return {
     duracaoSeg, level: { integrado: integrated, truePeak: outputMeasures.audio.truePeak }, sha256: outputMeasures.sha256,
   };
+}
+
+// What the first minute is mixed from. A sound after it brings the whole mix to the same loudness by
+// a hair more or less, which is not a change of the first minute, though every sample moves.
+function firstMinuteSoundOf({
+  lock, music, sounds, target,
+}) {
+  const heard = sounds.sons.filter(({ som, segundo }) => segundo - soundOf(som).momento < PREVIA_SEGUNDOS);
+  return jsonDigestOf([lock.sha256, music?.entry.hash ?? null, target, heard.length === 0 ? null : [sounds.nivel, heard]]);
 }
 
 function recordMix({
@@ -195,6 +210,9 @@ function recordMix({
     alvoLufs: target,
     musica: music ? { id: music.entry.id, sha256: music.entry.hash } : null,
     sons: soundsRecordOf(sounds),
+    primeiroMinuto: firstMinuteSoundOf({
+      lock, music, sounds, target,
+    }),
   }, null, 2)}\n`);
 }
 

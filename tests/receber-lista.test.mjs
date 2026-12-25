@@ -440,3 +440,36 @@ test('receber-lista-de-arquivo refuses a Vídeo with no Plano', () => {
   assert.equal(out.received, false);
   assert.equal(out.reason, 'no-plano');
 });
+
+const REUSED = [1, 2];
+const reusing = (prepared, changes = {}) => {
+  const plano = { ...prepared.plano, cenas: prepared.plano.cenas.map((cena, index) => (index === REUSED[1] - 1 ? { ...cena, reaproveitamento: REUSED[0], ...changes } : cena)) };
+  writePlano(prepared.video, plano);
+  return plano;
+};
+
+test('on an approved Plano another picture found for a declared reuse is received, and the check says it is no longer the same one', () => {
+  const prepared = videoComPlano();
+  reusing(prepared);
+  REUSED.forEach((cena) => ativo(prepared.video, `cena-${cena}.jpg`));
+
+  assert.equal(receber(prepared, REUSED.map((cena) => foundEntry(cena))).out.received, true);
+  const { out } = run('plano', prepared.dir, PROJETO, VIDEO);
+  assert.deepEqual(out.problemas.plano, []);
+  assert.deepEqual(out.avisos.filter((aviso) => aviso.startsWith('cena 2:')), ['cena 2: reaproveitamento names shot 1, but the two hold different files']);
+});
+
+test('a card keeps nothing of the picture it replaced, and the shot that showed that picture again still gets its own', () => {
+  const prepared = videoComPlano();
+  reusing(prepared, { mudanca: 'a câmera entra na cratera' });
+  ativo(prepared.video, 'cena-2.jpg');
+
+  assert.equal(receber(prepared, [noSourceEntry(1), foundEntry(2)], { 1: CARD_TEXT }).out.received, true);
+  assert.equal(planoOf(prepared.video).cenas[1].ativo, 'ativos/cena-2.jpg');
+
+  const other = videoComPlano();
+  reusing(other, { mudanca: 'a câmera entra na cratera' });
+  assert.equal(receber(other, [noSourceEntry(2)], { 2: CARD_TEXT }).out.received, true);
+  const card = planoOf(other.video).cenas[1];
+  assert.deepEqual([card.tipo, card.reaproveitamento, card.mudanca], ['cartao', undefined, undefined]);
+});

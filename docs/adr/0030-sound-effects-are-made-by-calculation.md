@@ -22,3 +22,4 @@ The Kit has asked for a level of sound effects since the first Projeto (`som.efe
 - The recipes are plain. A sound with a texture of its own (a crowd, rain, an engine) is not among them, and would come as a recorded file through the Registro de licenças, as music does.
 - They were levelled by measure against an approved prototype and not by ear.
 - A Vídeo mixed before this has no `sons`, and its mix stays current.
+- Levelling the mix moves every sample when one sound changes, so the preview of the first minute is held to what that minute was mixed from and not to its samples. A sound after the minute leaves an approved preview as it is.

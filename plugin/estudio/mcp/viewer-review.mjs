@@ -4,6 +4,7 @@ import { apostaOf } from '../scripts/lib/aposta.mjs';
 import {
   CODIGOS_DO_ESPECTADOR, ETAPAS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, givesMarks, outsideProblem, placeOfStage, planoToJudge, reasonsProblem, shortReferenceOf, unfitRecordForVerdict,
 } from '../scripts/lib/espectador.mjs';
+import { isReuse } from '../scripts/lib/imagem-repetida.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
 import {
   NARRACAO_REGISTRO, PALAVRAS, ROTEIRO,
@@ -90,7 +91,9 @@ const verdictSchemaOf = (etapa) => {
 
 const wordsDuring = (palavras, { inicio, fim }) => palavras.filter(({ s }) => s >= inicio && s < fim).map(({ w }) => w).join(' ');
 
-function shotOf(cena, index, palavras) {
+// A declared reuse that no longer shows the earlier picture is not told as one.
+function shotOf(cenas, index, palavras) {
+  const cena = cenas[index];
   return {
     cena: index + 1,
     inicio: cena.inicio,
@@ -99,7 +102,7 @@ function shotOf(cena, index, palavras) {
     visual: cena.visual,
     texto: cena.texto ?? null,
     ...(cena.mudanca !== undefined && { mudanca: cena.mudanca }),
-    ...(cena.reaproveitamento !== undefined && { reaproveitamento: cena.reaproveitamento }),
+    ...(isReuse(cenas, index + 1) && { reaproveitamento: cena.reaproveitamento }),
     narracao: wordsDuring(palavras, cena),
   };
 }
@@ -232,7 +235,7 @@ function inputsOf(folder, etapa, render) {
       aposta: aposta && { promessa: aposta.promessa, titulos: aposta.titulos, frase: aposta.frase },
       duracaoSeg: lasts,
       template: kitOfVideo(folder)?.canal?.template ?? null,
-      cenas: shots.map((cena, index) => shotOf(cena, index, palavras)),
+      cenas: shots.map((_, index) => shotOf(shots, index, palavras)),
       ...measured,
       ...(videoFile && { video: AGY_VIDEO_NAME }),
     },

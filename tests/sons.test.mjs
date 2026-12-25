@@ -76,14 +76,32 @@ test('a sound the studio cannot place is refused with its shot and its number', 
 
 test('the Kit says in words whether sounds are played and how loud', () => {
   const levelOf = (efeitos) => soundLevelOf({ som: { efeitos } });
-  for (const none of ['nenhum', 'Nenhum efeito sonoro', 'sem efeitos', 'não', 'Não usar efeitos']) assert.equal(levelOf(none), 'nenhum', none);
-  for (const striking of ['marcantes', 'Fortes e secos', 'efeitos impactantes nas viradas']) assert.equal(levelOf(striking), 'marcantes', striking);
-  for (const subtle of ['sutis', '', 'sutis, sem exageros', 'sem exageros', 'nada muito forte', 'discretos']) assert.equal(levelOf(subtle), 'sutis', subtle);
+  const said = {
+    nenhum: [
+      'nenhum', 'Nenhum efeito sonoro', 'sem efeitos', 'não', 'nada', 'Não usar', 'Não usar efeitos', 'nada de efeitos sonoros', 'evitar efeitos',
+      'nunca', 'desligados', 'efeitos: não', 'só música, sem efeitos sonoros', 'música forte, sem efeitos', 'sem efeitos no canal', 'no sound effects',
+    ],
+    marcantes: [
+      'marcantes', 'Fortes e secos', 'efeitos impactantes nas viradas', 'sem música, mas com efeitos marcantes', 'marcantes, nunca sons de desenho animado',
+      'efeitos fortes sem música',
+    ],
+    sutis: [
+      'sutis', '', 'sutis, sem exageros', 'sem exageros', 'nada muito forte', 'discretos', 'sutis, nunca marcantes', 'menos fortes', 'sem efeitos exagerados, sutis',
+      'nem fortes nem marcantes', 'nenhum efeito forte', 'sem efeitos de desenho animado', 'sem música', 'poucos, no começo',
+    ],
+  };
+  for (const [level, texts] of Object.entries(said)) for (const text of texts) assert.equal(levelOf(text), level, text);
   assert.equal(soundLevelOf(null), 'sutis');
 });
 
 test('a Kit with no sound effects plays none, whatever the framing asks', () => {
-  assert.deepEqual(asked({ 1: { sons: [{ som: 'impacto' }] } }, 'nenhum'), { sons: [], problemas: [] });
+  assert.deepEqual(asked({ 1: { sons: [{ som: 'impacto' }, { som: 'explosao' }] } }, 'nenhum'), { sons: [], problemas: [] });
+});
+
+test('a sound left under a shot the Plano no longer has is named, never lost in silence', () => {
+  const { sons, problemas } = asked({ 1: { sons: [{ som: 'impacto' }] }, 9: { sons: [{ som: 'tecla' }] }, 8: { zoom: 'para-dentro' } });
+  assert.deepEqual(sons, [{ cena: 1, som: 'impacto', segundo: 0 }]);
+  assert.deepEqual(problemas, [{ cena: 9, problema: 'the Plano has no shot 9: move its sons to the shot they belong to' }]);
 });
 
 test('a sound is as loud as its Kit asks over the voice, never over full scale', () => {

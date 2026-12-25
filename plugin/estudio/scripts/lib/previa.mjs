@@ -4,7 +4,7 @@ import path from 'node:path';
 import { jsonDigestOf, sha256IfPresent, sha256Of } from '../../mcp/file-hash.mjs';
 import { kitFileOfVideo } from './kit.mjs';
 import {
-  AUDIO_MIXADO, ENQUADRAMENTO, KIT_ASSETS, PALAVRAS, PLANO, PREVIA_REGISTRO,
+  AUDIO_MIXADO, AUDIO_MIXADO_REGISTRO, ENQUADRAMENTO, KIT_ASSETS, PALAVRAS, PLANO, PREVIA_REGISTRO,
 } from './layout.mjs';
 import { PREVIA_SEGUNDOS } from './limites.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
@@ -58,6 +58,13 @@ function soundDigest(file, seconds) {
   }
 }
 
+// A mix made before the studio recorded what its first minute is made of is known by its samples.
+function soundOfFirstMinute(dir, seconds) {
+  const mixed = videoPath(dir, AUDIO_MIXADO);
+  if (!fs.existsSync(mixed)) return null;
+  return readJson(videoPath(dir, AUDIO_MIXADO_REGISTRO))?.primeiroMinuto ?? soundDigest(mixed, seconds);
+}
+
 // The framing of the first shots, and what the Vídeo sets for every shot (`tom`, `textura`, `cartoes`).
 function framingOfShots(framing, count) {
   const ofShots = Array.from({ length: count }, (_, index) => framing?.cenas?.[String(index + 1)] ?? null);
@@ -83,7 +90,7 @@ export function firstMinuteOf(folder, dir) {
     cenas: jsonDigestOf(shots.map((cena) => [cena, typeof cena.ativo === 'string' ? sha256IfPresent(videoPath(dir, cena.ativo)) : null])),
     enquadramento: jsonDigestOf(framingOfShots(framing, shots.length)),
     legendas: jsonDigestOf((Array.isArray(words) ? words : []).filter((word) => word.s < seconds)),
-    som: fs.existsSync(videoPath(dir, AUDIO_MIXADO)) ? soundDigest(videoPath(dir, AUDIO_MIXADO), seconds) : null,
+    som: soundOfFirstMinute(dir, seconds),
   };
   return {
     frames, seconds, shots, document, lock, partes, resumo: jsonDigestOf(partes),

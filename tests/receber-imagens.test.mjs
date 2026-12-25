@@ -151,3 +151,21 @@ test('receber-imagens-geradas refuses a Vídeo that does not exist, and one with
   writeInto(prepared.video, AI_SHOT_FILE);
   assert.equal(run('receber-imagens-geradas', prepared.dir, PROJETO, VIDEO, JSON.stringify({ [AI_SHOT]: AI_SHOT_FILE })).out.reason, 'no-plano');
 });
+
+test('a generated image shown again is paid once and given to both shots, and a later redo of one does not stop the build', () => {
+  const prepared = videoComPlano();
+  const [first, again] = [AI_SHOT, AI_SHOT + 1];
+  const check = () => run('plano', prepared.dir, PROJETO, VIDEO).out;
+  const noticesOfTheReuse = () => check().avisos.filter((aviso) => aviso.startsWith(`cena ${again}:`));
+  const paid = check().imagensDeIa;
+  const drawn = prepared.plano.cenas[first - 1];
+  const cenas = withShot(prepared.plano.cenas, again, { tipo: 'ia', semRegistro: drawn.semRegistro, visual: drawn.visual, reaproveitamento: first });
+  writePlano(prepared.video, { ...prepared.plano, cenas });
+  assert.deepEqual(check().imagensDeIa, paid);
+
+  assert.equal(receberImagens(prepared, { [first]: AI_SHOT_FILE, [again]: AI_SHOT_FILE }).out.received, true);
+  assert.deepEqual(noticesOfTheReuse(), []);
+
+  assert.equal(receberImagens(prepared, { [first]: 'gerados/05_porto_2.jpg' }).out.received, true);
+  assert.deepEqual(noticesOfTheReuse(), [`cena ${again}: reaproveitamento names shot ${first}, but the two hold different files`]);
+});

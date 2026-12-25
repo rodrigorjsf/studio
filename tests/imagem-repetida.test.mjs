@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { imageRepeats, reuseProblem } from '../plugin/estudio/scripts/lib/imagem-repetida.mjs';
+import { imageRepeats, isReuse, reuseProblem } from '../plugin/estudio/scripts/lib/imagem-repetida.mjs';
 
 const arquivo = (busca, extra = {}) => ({ tipo: 'arquivo', busca, visual: 'fotografia', ...extra });
 const CARTAO = { tipo: 'cartao', texto: 'Dia 1' };
@@ -36,4 +36,12 @@ test('a reuse names an earlier shot that shows the picture itself', () => {
   assert.match(problemOf(3), /shot 3, which is itself a reuse/);
   assert.equal(reuseProblem(cenas(), 4), null);
   assert.match(reuseProblem([arquivo('a', { ativo: 'ativos/a.jpg' }), arquivo('a', { ativo: 'ativos/b.jpg', reaproveitamento: 1 })], 2), /hold different files/);
+  assert.match(reuseProblem([arquivo('a'), { tipo: 'ia', visual: 'a', reaproveitamento: 1 }], 2), /shot 1 again, which is arquivo: give this shot the same tipo/);
+});
+
+test('a shot is a reuse only while its declaration holds', () => {
+  const [first, again] = [arquivo('a', { ativo: 'ativos/a.jpg' }), arquivo('a', { reaproveitamento: 1 })];
+  assert.equal(isReuse([first, again], 2), true);
+  assert.equal(isReuse([first, { ...again, ativo: 'ativos/b.jpg' }], 2), false);
+  assert.equal(isReuse([first, again], 1), false);
 });

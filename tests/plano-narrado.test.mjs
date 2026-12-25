@@ -109,6 +109,8 @@ test('the eight seconds never stop a Plano approved before, nor a channel whose 
   assert.deepEqual(longShotsOf(planejando(), () => {}, { aprovadoEm: '2026-11-30T12:00:00.000Z' }), []);
   const slow = planejando({ kit: { canal: { template: { planosPorMinuto: 5, loudnessLufs: -16 } } } });
   assert.deepEqual(checked(slow, (plano) => withLongShots()(plano, slow)).problemas.plano, []);
+  const almostNine = planejando({ kit: { canal: { template: { planosPorMinuto: 7, loudnessLufs: -16 } } } });
+  assert.deepEqual(checked(almostNine, (plano, fixture) => { plano.cenas = planoNarrado({ ...fixture, shots: 7 }).cenas; }).problemas.plano, []);
 });
 
 test('a picture asked for twice is an aviso of the Plano and refuses nothing, and a wrong reuse is refused', () => {

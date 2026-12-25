@@ -243,7 +243,7 @@ The five marks from 0 to 10 the Crítico de roteiro gives a script, and the Crí
 _Avoid_: score, nota do vídeo, retenção (alone: that is what YouTube measures after publication)
 
 **Parada**:
-A stretch of the Prévia where the picture stays nearly the same for more than three seconds, captions left out. It is a measure handed to the Motion designer and to the Crítico do espectador, never a rejection by itself.
+A stretch of the Prévia where nothing new appears in the picture for more than three seconds, captions left out: a slow zoom over one photo is one. It is a measure handed to the Motion designer and to the Crítico do espectador, never a rejection by itself.
 _Avoid_: congelado (a frozen frame, which the QC técnico reports), trecho-parado (the Crítico's code)
 
 **Filmagem**:

@@ -24,15 +24,39 @@ const PEAK_OVER_VOICE_DB = {
 };
 const LOUDER_BY_DB = { [STRIKING]: 0, [SUBTLE]: -5 };
 
-const NO_SOUNDS = /^\s*((nenhum\w*|nada|none|nao|sem)\W*$|(nenhum\w*|sem|none|no|nao (usar|quero|ter))\s+(\w+\s+)?(efeito|som\b|sons\b|sound|effect))/;
-const STRIKING_SOUNDS = /(?<!\b(sem|nao|nada|pouco|not)\s(\w+\s){0,2})\b(marcante|forte|intenso|impactante|striking|strong)/;
+// "No" alone or before the word is English; "no começo" is Portuguese.
+const NO = /\b(nenhum\w*|nada|nao|sem|nunca|nem|jamais|evit\w+|desligad\w+|none|no(?=$| sound| effect)|not|never|without|off)\b/;
+const LESS = /\b(menos|pouco|less)\b/;
+const EFFECT = /\b(efeitos?|som|sons|sounds?|effects?)\b/;
+const SUBTLE_WORD = /\b(suti[ls]|subtle|discret\w+|leves?|suaves?)\b/;
+const STRIKING_WORD = /\b(marcante|forte|intens|impactante|exager|striking|strong)/;
+const MUSIC = /\b(musica|trilha|music)\b/;
+// "Sem efeitos de desenho animado" leaves out some effects, not all of them.
+const ONLY_SOME = /\b(efeitos?|sons?|sounds?|effects?)\b( sonoros?| de som)? (de|em|nas|durante|quando|tipo|como|during|when|like)\b/;
 
-// The Kit says it in the Criadora's words: a text that asks for neither none nor striking ones
-// means subtle ones.
+const clausesOf = (text) => text.split(/[^\p{L}\p{N}\s-]+|\b(?:mas|porem|com|but|with)\b/u).map((clause) => clause.trim()).filter((clause) => clause !== '');
+
+// A word asked for, and not one the words before it in the same clause rule out.
+function asksFor(clause, word) {
+  const at = clause.search(word);
+  if (at === -1 || (MUSIC.test(clause) && !EFFECT.test(clause))) return false;
+  const before = clause.slice(0, at);
+  return !NO.test(before) && !LESS.test(before);
+}
+
+const isAboutEffects = (clause) => EFFECT.test(clause) || !MUSIC.test(clause);
+
+const asksForNone = (clause) => NO.test(clause) && isAboutEffects(clause) && !STRIKING_WORD.test(clause) && !SUBTLE_WORD.test(clause) && !ONLY_SOME.test(clause);
+
+// New Kits hold one of the three words. An older one says it in the Criadora's own words, read by
+// clause: a text that asks for neither none nor striking ones means subtle ones.
 export function soundLevelOf(kit) {
   const asked = foldedText(typeof kit?.som?.efeitos === 'string' ? kit.som.efeitos : '');
-  if (NO_SOUNDS.test(asked)) return SEM_SONS;
-  return STRIKING_SOUNDS.test(asked) ? STRIKING : SUBTLE;
+  if ([SEM_SONS, SUBTLE, STRIKING].includes(asked)) return asked;
+  const clauses = clausesOf(asked);
+  if (clauses.some((clause) => asksFor(clause, SUBTLE_WORD))) return SUBTLE;
+  if (clauses.some((clause) => asksFor(clause, STRIKING_WORD))) return STRIKING;
+  return clauses.some(asksForNone) ? SEM_SONS : SUBTLE;
 }
 
 function delayProblem(atraso) {
@@ -75,15 +99,24 @@ function soundsOfShot(sons, context) {
   };
 }
 
+// The shot list may have changed since the framing was written: a sound under a number it no longer
+// has would be lost without a word.
+const soundsOfNoShot = (framing, cenas) => Object.entries(isObject(framing?.cenas) ? framing.cenas : {})
+  .filter(([n, shot]) => shot?.sons !== undefined && !(Number.isInteger(Number(n)) && cenas[Number(n) - 1]))
+  .map(([n]) => ({ cena: Number(n) || n, problema: `the Plano has no shot ${n}: move its sons to the shot they belong to` }));
+
 export function soundsAsked({
   framing, cenas, palavras, nivel,
 }) {
+  if (nivel === SEM_SONS) return { sons: [], problemas: [] };
   const asked = cenas.flatMap((cena, index) => {
     const sons = framing?.cenas?.[String(index + 1)]?.sons;
     return sons === undefined || cena === null ? [] : [{ n: index + 1, ...soundsOfShot(sons, { cena, palavras }) }];
   });
-  const problemas = asked.flatMap(({ n, problemas: ofShot }) => ofShot.map((problema) => ({ cena: n, problema })));
-  if (nivel === SEM_SONS) return { sons: [], problemas };
+  const problemas = [
+    ...asked.flatMap(({ n, problemas: ofShot }) => ofShot.map((problema) => ({ cena: n, problema }))),
+    ...soundsOfNoShot(framing, cenas),
+  ];
   const sons = asked.flatMap(({ n, tocados }) => tocados.map((tocado) => ({ cena: n, ...tocado }))).sort((one, other) => one.segundo - other.segundo);
   return { sons, problemas };
 }
