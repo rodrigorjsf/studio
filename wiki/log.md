@@ -787,3 +787,15 @@ Updated concepts/plugin-architecture.md, concepts/notion-context.md, sources/tim
 ## [2026-12-25] update | an AI image is drawn in 1K by default and in 2K only for the shot whose Plano asks for it (`tamanho`), and `plano` answers what the AI images cost (`imagensDeIa`): images were 92% of what the first four long Vídeos cost, and the first one was published with 1K images
 
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/mcp/image-models.mjs, plugin/estudio/mcp/imagery.mjs, plugin/estudio/scripts/lib/plano-narrado.mjs, plugin/estudio/scripts/lib/plano.mjs, plugin/estudio/agents/roteirista-estrategista.md, plugin/estudio/agents/artista-generativo.md, plugin/estudio/agents/motion-designer.md, tests/plano-narrado.test.mjs, tests/mcp-generate-image.test.mjs, docs/developer-guide.md.
+
+## [2026-12-25] update | the maintainer's `post-merge` skill is tracked in the repository, so cloud sessions have it: a merge ends with its issues closed, `main` in sync and the merged branches gone, with REST calls where a cloud session refuses GraphQL and the remote branches it cannot delete reported as pending
+
+Updated concepts/plugin-architecture.md; evidence: .claude/skills/post-merge/SKILL.md, .gitignore.
+
+## [2026-12-25] ingest | Research notes: Opus 5.6 and Sonnet 5.6 per persona
+
+Added raw/research/modelos-opus-sonnet-5-6/ and sources/modelos-opus-sonnet-5-6.md; updated sources/modelos-opus-sonnet-5-5.md (its mapping is superseded), index.md and overview.md.
+
+## [2026-12-25] update | the 18 personas and 8 skills run on Opus 5.6 and Sonnet 5.6, each at its own effort (plugin 0.9.2); every Crítico lists all the problems of one reading and a rejection has no word limit; a Short's script is measured by a Short's length; each picture of a Narrado Vídeo is held against the words narrated over it (`imagem-fora-da-narracao`); an approval of the Crítico de roteiro quotes what it rests on; the Roteirista-estrategista reads its shot list as the Crítico do espectador will before it reports; a picture that is wrong in itself is replaced with no Gate, in the long Vídeo and in the Shorts that show it
+
+Updated entities/studio-personas.md, concepts/plugin-architecture.md and overview.md; evidence: plugin/estudio/agents/*.md, plugin/estudio/skills/*/SKILL.md, plugin/estudio/scripts/lib/dossie.mjs, plugin/estudio/scripts/lib/painel-personas.mjs, scripts/check-plugin.mjs, tests/curto.test.mjs, tests/imagem-trocada.test.mjs, tests/criticos-instrucoes.test.mjs, tests/plugin-structure.test.mjs, docs/developer-guide.md, docs/adr/0001-director-owns-every-gate.md.

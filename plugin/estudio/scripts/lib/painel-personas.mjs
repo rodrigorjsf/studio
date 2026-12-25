@@ -72,6 +72,7 @@ const BRAND_GUARD_CODES = {
   legenda: 'legenda',
   movimento: 'movimento',
   'fazer-evitar': 'regras de fazer e evitar',
+  'imagem-fora-da-narracao': 'imagem fora da narração',
 };
 
 const PLATFORM_REVIEWER_CODES = {

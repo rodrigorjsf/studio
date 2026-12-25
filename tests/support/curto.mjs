@@ -96,9 +96,11 @@ export const shortShots = (words, duracao) => shotList({ duracao, palavras: word
   return shot;
 });
 
-export function curtoEmConstrucao({ from = 20, to = 130, kit = { legendas: { ativas: false } } } = {}) {
+export function curtoEmConstrucao({
+  from = 20, to = 130, kit = { legendas: { ativas: false } }, assets = LONG_ASSETS,
+} = {}) {
   const long = videoComRender({
-    duracao: LONG_SECONDS, cenas: LONG_SHOTS, assets: LONG_ASSETS, kit,
+    duracao: LONG_SECONDS, cenas: LONG_SHOTS, assets, kit,
   });
   const created = novoCurto(long.dir, SHORT, stretchOf(long.palavras, from, to));
   const video = folderOf(long.dir, SHORT);

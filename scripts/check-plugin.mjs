@@ -602,7 +602,7 @@ function checkPinnedModel(fields, where, errors) {
 }
 
 // Skills run the Diretor and the Entrevistador on the main thread, pinned like the personas
-// (the spec: Opus 5.5 `medium`); only the spec's slash commands show up in her menu.
+// (Opus 5.6 `medium`, `high` in `novo-video`); only the spec's slash commands show up in her menu.
 function checkSkills(dir, pluginName, errors) {
   const skillsDir = path.join(dir, 'skills');
   if (!fs.existsSync(skillsDir)) return;
@@ -624,12 +624,12 @@ function checkSkills(dir, pluginName, errors) {
 
 const REQUIRED_PERSONAS = ['social-media.md', 'verificador-de-fatos.md', 'critico-de-roteiro.md', 'critico-do-espectador.md', 'pesquisador-de-arquivo.md', 'estrategista-de-embalagem.md', 'analista-do-canal.md'];
 const PINNED_PERSONAS = {
-  'critico-de-roteiro.md': { model: 'claude-sonnet-5-5' },
-  'critico-do-espectador.md': { model: 'claude-sonnet-5-5' },
-  'estrategista-de-embalagem.md': { model: 'claude-opus-5-5' },
-  'analista-do-canal.md': { model: 'claude-opus-5-5', tools: 'Bash, Read' },
+  'critico-de-roteiro.md': { model: 'claude-opus-5-6' },
+  'critico-do-espectador.md': { model: 'claude-sonnet-5-6' },
+  'estrategista-de-embalagem.md': { model: 'claude-opus-5-6' },
+  'analista-do-canal.md': { model: 'claude-opus-5-6', tools: 'Bash, Read' },
   'pesquisador-de-arquivo.md': {
-    model: 'claude-sonnet-5-5', effort: 'medium', tools: 'Bash, Read, Write, WebFetch, WebSearch', color: 'green',
+    model: 'claude-sonnet-5-6', effort: 'medium', tools: 'Bash, Read, Write, WebFetch, WebSearch', color: 'green',
   },
 };
 

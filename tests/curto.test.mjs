@@ -1,9 +1,10 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  addVideo, cleanup, gravadoAprovado, run,
+  addVideo, answerChannel, cleanup, gravadoAprovado, readKit, run,
 } from './support/narrado.mjs';
 import {
   PROJETO, VIDEO, planoNarrado, recordAsset, writePlano,
@@ -289,6 +290,31 @@ test('montar-curto leaves a long Vídeo and a Short with no hook line alone', ()
   assert.deepEqual([locked.assembled, locked.reason], [false, 'narracao-locked']);
 });
 
+const shortScriptOf = (words) => `${OWN_SCRIPT} ${Array(words - 11).fill('fim').join(' ')}.`;
+
+function dossieOfShort(words, template) {
+  const { dir } = longWithDossie();
+  answerChannel(dir, PROJETO, { template: { ...readKit(dir, PROJETO).canal.template, ...template } });
+  const created = novoCurto(dir, SHORT, ownScript({ roteiro: shortScriptOf(words) }));
+  assert.equal(created.created, true, JSON.stringify(created));
+  const { tamanho, problemas } = run('dossie', dir, PROJETO, SHORT).out;
+  return { tamanho, size: problemas.filter(({ codigo }) => codigo === 'script-size').map(({ mensagem }) => mensagem) };
+}
+
+test('the script of a Short is held to what a Short may last at the channel\'s pace, never to the long Vídeo\'s length', () => {
+  const template = { duracaoMin: 12.5, palavrasPorMinuto: 140.8 };
+  const range = { alvo: null, minimo: 47, maximo: 140 };
+  for (const words of [47, 105, 140]) assert.deepEqual(dossieOfShort(words, template), { tamanho: { palavras: words, ...range }, size: [] });
+  for (const words of [46, 141]) {
+    assert.deepEqual(dossieOfShort(words, template).size, [`the script has ${words} words; a Short of 20 to 60 s at the template's pace asks for 47 to 140`]);
+  }
+});
+
+test('a Short\'s script needs only the channel\'s pace to be measured, and with no pace it has no length to meet', () => {
+  assert.deepEqual(dossieOfShort(105, { duracaoMin: null, palavrasPorMinuto: 140.8 }).tamanho, { palavras: 105, alvo: null, minimo: 47, maximo: 140 });
+  assert.deepEqual(dossieOfShort(12, { duracaoMin: 12.5, palavrasPorMinuto: null }), { tamanho: { palavras: 12, alvo: null, minimo: null, maximo: null }, size: [] });
+});
+
 test('a Short with a script of its own is narrated whole, shows the long Plano\'s scenes it names and has its own Dossiê', { skip: !hasShell && 'needs /bin/sh' }, () => {
   const speech = speechStandIn();
   try {
@@ -326,6 +352,48 @@ test('a Short with a script of its own is narrated whole, shows the long Plano\'
     writePlano(short, planoNarrado({ duracao: 32, palavras: words }));
     const plano = run('plano', dir, PROJETO, SHORT).out;
     assert.equal(plano.checked, true, JSON.stringify(plano));
+  } finally {
+    speech.remove();
+  }
+});
+
+test('a Short\'s take is held against the script the Críticos judged, not the one the Short was created with, and a title line is not spoken', { skip: !hasShell && 'needs /bin/sh' }, () => {
+  const speech = speechStandIn();
+  try {
+    const { dir } = longWithDossie();
+    novoCurto(dir, SHORT, ownScript({ roteiro: `${OWN_SCRIPT} E esta frase saiu na revisão.` }));
+    const roteiro = path.join(folderOf(dir, SHORT), 'roteiro.md');
+    fs.writeFileSync(roteiro, `# Gancho\n\n${OWN_SCRIPT}\n`);
+    curtoJulgado(dir);
+    assert.equal(montarDoRoteiro(dir, speech).texto, OWN_SCRIPT);
+    narrateOwnScript(dir, 32);
+    const out = montarDoRoteiro(dir, speech);
+    assert.deepEqual([out.assembled, out.palavras], [true, 11], JSON.stringify(out));
+  } finally {
+    speech.remove();
+  }
+});
+
+test('a new take of the long Narração leaves a Short with a script of its own as it is, and refuses one cut from the old take', { skip: !hasShell && 'needs /bin/sh' }, () => {
+  const speech = speechStandIn();
+  const retake = (dir) => {
+    const audio = path.join(folderOf(dir, VIDEO), 'narracao', 'narracao.wav');
+    const lockFile = path.join(folderOf(dir, VIDEO), 'narracao', 'narracao.json');
+    fs.appendFileSync(audio, Buffer.from([0, 0]));
+    fs.writeFileSync(lockFile, JSON.stringify({ ...readJsonFile(lockFile), sha256: createHash('sha256').update(fs.readFileSync(audio)).digest('hex') }));
+  };
+  try {
+    const own = longWithDossie();
+    novoCurto(own.dir, SHORT, ownScript());
+    curtoJulgado(own.dir);
+    retake(own.dir);
+    narrateOwnScript(own.dir, 32);
+    assert.equal(montarDoRoteiro(own.dir, speech).assembled, true);
+
+    const cut = longVideo();
+    novoCurto(cut.dir, SHORT, withHook(cut.palavras));
+    retake(cut.dir);
+    assert.equal(montar(cut.dir, speech).reason, 'narracao-changed');
   } finally {
     speech.remove();
   }

@@ -6,7 +6,7 @@ REPO=$(cd "$SELF_DIR/../../../.." && pwd)
 GIT_COMMON=$(git -C "$REPO" rev-parse --git-common-dir 2>/dev/null) || { echo "not inside the studio repo" >&2; exit 2; }
 case "$GIT_COMMON" in /*) ;; *) GIT_COMMON="$REPO/$GIT_COMMON" ;; esac
 RUNS="$GIT_COMMON/verify-estudio/runs"
-MODEL=${VERIFY_ESTUDIO_MODEL:-claude-opus-5-5}
+MODEL=${VERIFY_ESTUDIO_MODEL:-claude-opus-5-6}
 BASE_TOOLS="Bash Read Write Edit Glob Grep WebSearch WebFetch Agent Task Skill TodoWrite"
 DISALLOWED=${VERIFY_ESTUDIO_DISALLOWED:-}
 MARKER=.verify-estudio-sandbox
@@ -48,7 +48,7 @@ Usage (run from anywhere; <run> is the id `launch` prints):
                                                 from its evidence, so its session can be resumed
                                                 (a stand-in: record it in stand-ins.md)
 
-Environment knobs: VERIFY_ESTUDIO_MODEL (default claude-opus-5-5, the model the skills pin),
+Environment knobs: VERIFY_ESTUDIO_MODEL (default claude-opus-5-6, the model the skills pin),
 VERIFY_ESTUDIO_TOOLS (the --allowedTools list; default: the base tools plus every tool
 of plugin/estudio/mcp/tools.mjs), VERIFY_ESTUDIO_DISALLOWED (default
 empty: headless sessions do not offer AskUserQuestion anyway), VERIFY_ESTUDIO_STREAM_POLL_MS (default 1000: how often

@@ -1,7 +1,7 @@
 ---
 name: editor-de-pre-corte
 description: The Estúdio's Editor de pré-corte. Reads one Vídeo's word-timed transcript and proposes which silences, repeated takes and fumbles to cut from the Original, as a list the Criadora approves before anything is cut. Spawned by the Diretor from the novo-video skill, only after she accepts the Pré-corte; never cuts, never talks to the Criadora.
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: high
 tools: Bash, Read, Write
 color: cyan
@@ -82,4 +82,4 @@ Write `<vídeo>/precorte/proposta.json` (create the folder):
 - `manter`: exactly the rest of the Original, in order, without overlaps: the kept segments the studio cuts with. The last one ends at the Original's duration unless the end itself is cut.
 - Times in seconds of the Original, with at most three decimals.
 
-Then return one short report in English to the Diretor (under 200 words): how many cuts of each kind, how many seconds they remove, the new duration, and any doubtful spot you kept, with its time. Stop and report rather than starting reviewers or other agents of your own.
+Then return one short report in English to the Diretor: how many cuts of each kind, how many seconds they remove, the new duration, and every doubtful spot you kept, each with its time. Stop and report rather than starting reviewers or other agents of your own.

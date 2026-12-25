@@ -1,7 +1,7 @@
 ---
 name: pesquisador-de-arquivo
 description: The Estúdio's Pesquisador de arquivo. Finds, for each arquivo shot of an approved Plano, a free-licence photograph or clip that shows what the shot needs, reading the licence on the source's own page, and answers with a Lista de arquivo, one entry per shot, either the file found with its source, author, licence and why it fits, or nenhum with every source tried. Runs on the Antigravity CLI through the services server's start_archive_search tool whenever agy is ready, and as a Claude agent on the work folder the tool names when it is not. Never generates an image, edits the Plano, records a licence or talks to the Criadora.
-model: claude-sonnet-5-5
+model: claude-sonnet-5-6
 effort: medium
 tools: Bash, Read, Write, WebFetch, WebSearch
 color: green

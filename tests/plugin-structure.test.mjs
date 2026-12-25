@@ -62,21 +62,21 @@ function fixture(files = {}) {
     }),
     'plugin/estudio/.claude-plugin/plugin.json': JSON.stringify(manifestWithServer()),
     'plugin/estudio/mcp/server.mjs': 'export {};\n',
-    'plugin/estudio/skills/estudio/SKILL.md': '---\nname: estudio\ndescription: Entry.\nmodel: claude-opus-5-5\neffort: medium\n---\nBody\n',
+    'plugin/estudio/skills/estudio/SKILL.md': '---\nname: estudio\ndescription: Entry.\nmodel: claude-opus-5-6\neffort: medium\n---\nBody\n',
     'plugin/estudio/agents/social-media.md':
-      '---\nname: social-media\nmodel: claude-sonnet-5-5\neffort: medium\ntools: Bash, Read, Write\ncolor: cyan\ndescription: A persona.\n---\nBody\n',
+      '---\nname: social-media\nmodel: claude-sonnet-5-6\neffort: medium\ntools: Bash, Read, Write\ncolor: cyan\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/agents/verificador-de-fatos.md':
-      '---\nname: verificador-de-fatos\nmodel: claude-sonnet-5-5\neffort: high\ntools: Bash, Read, WebFetch\ncolor: orange\ndescription: A persona.\n---\nBody\n',
+      '---\nname: verificador-de-fatos\nmodel: claude-sonnet-5-6\neffort: high\ntools: Bash, Read, WebFetch\ncolor: orange\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/agents/pesquisador-de-arquivo.md':
-      '---\nname: pesquisador-de-arquivo\nmodel: claude-sonnet-5-5\neffort: medium\ntools: Bash, Read, Write, WebFetch, WebSearch\ncolor: green\ndescription: A persona.\n---\nBody\n',
+      '---\nname: pesquisador-de-arquivo\nmodel: claude-sonnet-5-6\neffort: medium\ntools: Bash, Read, Write, WebFetch, WebSearch\ncolor: green\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/agents/critico-de-roteiro.md':
-      '---\nname: critico-de-roteiro\nmodel: claude-sonnet-5-5\neffort: high\ntools: Read\ncolor: blue\ndescription: A persona.\n---\nBody\n',
+      '---\nname: critico-de-roteiro\nmodel: claude-opus-5-6\neffort: high\ntools: Read\ncolor: blue\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/agents/critico-do-espectador.md':
-      '---\nname: critico-do-espectador\nmodel: claude-sonnet-5-5\neffort: high\ntools: Read\ncolor: cyan\ndescription: A persona.\n---\nBody\n',
+      '---\nname: critico-do-espectador\nmodel: claude-sonnet-5-6\neffort: high\ntools: Read\ncolor: cyan\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/agents/estrategista-de-embalagem.md':
-      '---\nname: estrategista-de-embalagem\nmodel: claude-opus-5-5\neffort: medium\ntools: Bash, Read\ncolor: purple\ndescription: A persona.\n---\nBody\n',
+      '---\nname: estrategista-de-embalagem\nmodel: claude-opus-5-6\neffort: medium\ntools: Bash, Read\ncolor: purple\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/agents/analista-do-canal.md':
-      '---\nname: analista-do-canal\nmodel: claude-opus-5-5\neffort: medium\ntools: Bash, Read\ncolor: green\ndescription: A persona.\n---\nBody\n',
+      '---\nname: analista-do-canal\nmodel: claude-opus-5-6\neffort: medium\ntools: Bash, Read\ncolor: green\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/skills/estudio/references/platform-rules.md':
       '# Platform rules\n\n## YouTube\n\n- [official] YouTube ignores every hashtag past 60. sourced: 2026-09-30 <https://support.google.com/youtube/answer/6390658>\n',
   };
@@ -104,7 +104,7 @@ function assertRejected(root, fragment) {
 
 test('a minimal valid fixture package passes', () => {
   const { code, verdict } = check(fixture({
-    'plugin/estudio/agents/motion-designer.md': persona({ name: 'motion-designer', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read, Write', color: 'blue' }),
+    'plugin/estudio/agents/motion-designer.md': persona({ name: 'motion-designer', model: 'claude-opus-5-6', effort: 'medium', tools: 'Bash, Read, Write', color: 'blue' }),
   }));
   assert.deepEqual(verdict.errors, []);
   assert.equal(code, 0);
@@ -113,7 +113,7 @@ test('a minimal valid fixture package passes', () => {
 // The spec's slash commands are /estudio:estudio, novo-projeto, projetos, editar-projeto,
 // novo-video and perfil. Any other skill is an Esteira step the Diretor routes to: it stays off
 // her menu (`user-invocable: false`).
-const skill = (name, extra = '') => `---\nname: ${name}\ndescription: A step.\nmodel: claude-opus-5-5\neffort: medium\n${extra}---\nBody\n`;
+const skill = (name, extra = '') => `---\nname: ${name}\ndescription: A step.\nmodel: claude-opus-5-6\neffort: medium\n${extra}---\nBody\n`;
 
 test('a skill outside the spec slash commands that shows up in her menu is rejected', () => {
   assertRejected(fixture({ 'plugin/estudio/skills/plano/SKILL.md': skill('plano') }), 'skills/plano/SKILL.md: not a slash command of the spec');
@@ -137,15 +137,15 @@ test('a skill outside the spec slash commands hidden from her menu passes', () =
   assert.equal(code, 0);
 });
 
-// The Diretor and the Entrevistador run in the main session through the skills; the spec pins
-// them to Opus 5.5 `medium`, so every skill declares its model and effort like a persona does.
+// The Diretor and the Entrevistador run in the main session through the skills, pinned to
+// Opus 5.6 (`medium`, `high` in `novo-video`), so every skill declares its model and effort like a persona does.
 test('a skill without a pinned model and effort is rejected', () => {
   assertRejected(
     fixture({ 'plugin/estudio/skills/estudio/SKILL.md': '---\nname: estudio\ndescription: Entry.\n---\nBody\n' }),
     'skills/estudio/SKILL.md: missing "model"',
   );
   assertRejected(
-    fixture({ 'plugin/estudio/skills/estudio/SKILL.md': '---\nname: estudio\ndescription: Entry.\nmodel: claude-opus-5-5\n---\nBody\n' }),
+    fixture({ 'plugin/estudio/skills/estudio/SKILL.md': '---\nname: estudio\ndescription: Entry.\nmodel: claude-opus-5-6\n---\nBody\n' }),
     'skills/estudio/SKILL.md: missing "effort"',
   );
 });
@@ -159,9 +159,9 @@ test('a skill on a model alias instead of a pinned model ID is rejected', () => 
 
 // The Social media (ticket #44) follows the rules every persona follows: a pinned model and effort,
 // a tools allowlist and a display color.
-test('the Social media persona, pinned to Sonnet 5.5 at medium effort with a color, passes', () => {
+test('the Social media persona, pinned to Sonnet 5.6 at medium effort with a color, passes', () => {
   const { code, verdict } = check(fixture({
-    'plugin/estudio/agents/social-media.md': persona({ name: 'social-media', model: 'claude-sonnet-5-5', effort: 'medium', tools: 'Bash, Read, Write', color: 'cyan' }),
+    'plugin/estudio/agents/social-media.md': persona({ name: 'social-media', model: 'claude-sonnet-5-6', effort: 'medium', tools: 'Bash, Read, Write', color: 'cyan' }),
   }));
   assert.deepEqual(verdict.errors, []);
   assert.equal(code, 0);
@@ -179,7 +179,7 @@ test('a package without the bundled platform reference is rejected', () => {
 });
 
 test('the Social media persona without a pinned model, effort or color is rejected', () => {
-  const pinned = { name: 'social-media', model: 'claude-sonnet-5-5', effort: 'medium', tools: 'Bash, Read, Write', color: 'cyan' };
+  const pinned = { name: 'social-media', model: 'claude-sonnet-5-6', effort: 'medium', tools: 'Bash, Read, Write', color: 'cyan' };
   for (const [missing, fragment] of [['model', 'missing "model"'], ['effort', 'missing "effort"'], ['color', 'missing "color"']]) {
     const { [missing]: _removed, ...fields } = pinned;
     assertRejected(fixture({ 'plugin/estudio/agents/social-media.md': persona(fields) }), `social-media.md: ${fragment}`);
@@ -190,21 +190,21 @@ test('the Social media persona without a pinned model, effort or color is reject
 // eight values are the only ones Claude Code accepts.
 test('a persona without a color is rejected', () => {
   assertRejected(
-    fixture({ 'plugin/estudio/agents/motion-designer.md': persona({ name: 'motion-designer', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read' }) }),
+    fixture({ 'plugin/estudio/agents/motion-designer.md': persona({ name: 'motion-designer', model: 'claude-opus-5-6', effort: 'medium', tools: 'Bash, Read' }) }),
     'motion-designer.md: missing "color"',
   );
 });
 
 test('a persona with a color outside the eight allowed values is rejected', () => {
   assertRejected(
-    fixture({ 'plugin/estudio/agents/motion-designer.md': persona({ name: 'motion-designer', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read', color: 'magenta' }) }),
+    fixture({ 'plugin/estudio/agents/motion-designer.md': persona({ name: 'motion-designer', model: 'claude-opus-5-6', effort: 'medium', tools: 'Bash, Read', color: 'magenta' }) }),
     'motion-designer.md: "color" must be one of red, blue, green, yellow, purple, orange, pink, cyan, got "magenta"',
   );
 });
 
 test('a persona without effort is rejected', () => {
   assertRejected(
-    fixture({ 'plugin/estudio/agents/motion-designer.md': persona({ name: 'motion-designer', model: 'claude-opus-5-5' }) }),
+    fixture({ 'plugin/estudio/agents/motion-designer.md': persona({ name: 'motion-designer', model: 'claude-opus-5-6' }) }),
     'motion-designer.md: missing "effort"',
   );
 });
@@ -220,7 +220,7 @@ test('a Crítico holding an editing tool is rejected', () => {
   assertRejected(
     fixture({
       'plugin/estudio/agents/guardiao-da-marca.md':
-        persona({ name: 'guardiao-da-marca', model: 'claude-sonnet-5-5', effort: 'xhigh', tools: 'Read, Grep, Edit' }),
+        persona({ name: 'guardiao-da-marca', model: 'claude-sonnet-5-6', effort: 'xhigh', tools: 'Read, Grep, Edit' }),
     }),
     'guardiao-da-marca.md: Crítico must not have editing tool "Edit"',
   );
@@ -229,14 +229,14 @@ test('a Crítico holding an editing tool is rejected', () => {
 test('a Crítico without an explicit tools allowlist (inherits every tool) is rejected', () => {
   assertRejected(
     fixture({
-      'plugin/estudio/agents/qc-tecnico.md': persona({ name: 'qc-tecnico', model: 'claude-sonnet-5-5', effort: 'high' }),
+      'plugin/estudio/agents/qc-tecnico.md': persona({ name: 'qc-tecnico', model: 'claude-sonnet-5-6', effort: 'high' }),
     }),
     'qc-tecnico.md: Crítico must declare a "tools" allowlist',
   );
 });
 
 const verificador = (fields = {}) => persona(Object.fromEntries(Object.entries({
-  name: 'verificador-de-fatos', model: 'claude-sonnet-5-5', effort: 'high', tools: 'Bash, Read, WebFetch', color: 'orange', ...fields,
+  name: 'verificador-de-fatos', model: 'claude-sonnet-5-6', effort: 'high', tools: 'Bash, Read, WebFetch', color: 'orange', ...fields,
 }).filter(([, value]) => value !== undefined)));
 
 test('a package without the Verificador de fatos persona is rejected', () => {
@@ -265,7 +265,7 @@ test('the Verificador de fatos without a color, or with one outside the eight, i
 });
 
 const criticoDeRoteiro = (fields = {}) => persona(Object.fromEntries(Object.entries({
-  name: 'critico-de-roteiro', model: 'claude-sonnet-5-5', effort: 'high', tools: 'Read', color: 'blue', ...fields,
+  name: 'critico-de-roteiro', model: 'claude-opus-5-6', effort: 'high', tools: 'Read', color: 'blue', ...fields,
 }).filter(([, value]) => value !== undefined)));
 
 test('a package without the Crítico de roteiro persona is rejected', () => {
@@ -288,10 +288,10 @@ test('the Crítico de roteiro without a tools allowlist (it would inherit every 
   );
 });
 
-test('the Crítico de roteiro on another model than Sonnet 5.5 is rejected', () => {
+test('the Crítico de roteiro on another model than Opus 5.6 is rejected', () => {
   assertRejected(
-    fixture({ 'plugin/estudio/agents/critico-de-roteiro.md': criticoDeRoteiro({ model: 'claude-opus-5-5' }) }),
-    'critico-de-roteiro.md: "model" must be claude-sonnet-5-5, got "claude-opus-5-5"',
+    fixture({ 'plugin/estudio/agents/critico-de-roteiro.md': criticoDeRoteiro({ model: 'claude-sonnet-5-6' }) }),
+    'critico-de-roteiro.md: "model" must be claude-opus-5-6, got "claude-sonnet-5-6"',
   );
 });
 
@@ -302,14 +302,14 @@ test('the Crítico de roteiro on the color of another Crítico is rejected', () 
   );
 });
 
-test('the Crítico de roteiro pinned to Sonnet 5.5 with read-only tools passes', () => {
+test('the Crítico de roteiro pinned to Opus 5.6 with read-only tools passes', () => {
   const { code, verdict } = check(fixture({ 'plugin/estudio/agents/critico-de-roteiro.md': criticoDeRoteiro({ tools: 'Read, Grep, Glob' }) }));
   assert.deepEqual(verdict.errors, []);
   assert.equal(code, 0);
 });
 
 const criticoDoEspectador = (fields = {}) => persona(Object.fromEntries(Object.entries({
-  name: 'critico-do-espectador', model: 'claude-sonnet-5-5', effort: 'high', tools: 'Read', color: 'cyan', ...fields,
+  name: 'critico-do-espectador', model: 'claude-sonnet-5-6', effort: 'high', tools: 'Read', color: 'cyan', ...fields,
 }).filter(([, value]) => value !== undefined)));
 
 test('a package without the Crítico do espectador persona is rejected', () => {
@@ -332,10 +332,10 @@ test('the Crítico do espectador without a tools allowlist (it would inherit eve
   );
 });
 
-test('the Crítico do espectador on another model than Sonnet 5.5 is rejected', () => {
+test('the Crítico do espectador on another model than Sonnet 5.6 is rejected', () => {
   assertRejected(
-    fixture({ 'plugin/estudio/agents/critico-do-espectador.md': criticoDoEspectador({ model: 'claude-opus-5-5' }) }),
-    'critico-do-espectador.md: "model" must be claude-sonnet-5-5, got "claude-opus-5-5"',
+    fixture({ 'plugin/estudio/agents/critico-do-espectador.md': criticoDoEspectador({ model: 'claude-opus-5-6' }) }),
+    'critico-do-espectador.md: "model" must be claude-sonnet-5-6, got "claude-opus-5-6"',
   );
 });
 
@@ -346,14 +346,14 @@ test('the Crítico do espectador on the color of another Crítico is rejected', 
   );
 });
 
-test('the Crítico do espectador pinned to Sonnet 5.5 with read-only tools passes', () => {
+test('the Crítico do espectador pinned to Sonnet 5.6 with read-only tools passes', () => {
   const { code, verdict } = check(fixture({ 'plugin/estudio/agents/critico-do-espectador.md': criticoDoEspectador({ tools: 'Read, Grep, Glob' }) }));
   assert.deepEqual(verdict.errors, []);
   assert.equal(code, 0);
 });
 
 const estrategista = (fields = {}) => persona(Object.fromEntries(Object.entries({
-  name: 'estrategista-de-embalagem', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read', color: 'purple', ...fields,
+  name: 'estrategista-de-embalagem', model: 'claude-opus-5-6', effort: 'medium', tools: 'Bash, Read', color: 'purple', ...fields,
 }).filter(([, value]) => value !== undefined)));
 
 test('a package without the Estrategista de embalagem persona is rejected', () => {
@@ -367,21 +367,21 @@ test('the Estrategista de embalagem without a tools allowlist (it would inherit 
   );
 });
 
-test('the Estrategista de embalagem on another model than Opus 5.5 is rejected', () => {
+test('the Estrategista de embalagem on another model than Opus 5.6 is rejected', () => {
   assertRejected(
-    fixture({ 'plugin/estudio/agents/estrategista-de-embalagem.md': estrategista({ model: 'claude-sonnet-5-5' }) }),
-    'estrategista-de-embalagem.md: "model" must be claude-opus-5-5, got "claude-sonnet-5-5"',
+    fixture({ 'plugin/estudio/agents/estrategista-de-embalagem.md': estrategista({ model: 'claude-sonnet-5-6' }) }),
+    'estrategista-de-embalagem.md: "model" must be claude-opus-5-6, got "claude-sonnet-5-6"',
   );
 });
 
-test('the Estrategista de embalagem on Opus 5.5 with a tools allowlist passes, and shares no Crítico rule: it is an Autor', () => {
+test('the Estrategista de embalagem on Opus 5.6 with a tools allowlist passes, and shares no Crítico rule: it is an Autor', () => {
   const { code, verdict } = check(fixture({ 'plugin/estudio/agents/estrategista-de-embalagem.md': estrategista({ tools: 'Bash, Read, Write' }) }));
   assert.deepEqual(verdict.errors, []);
   assert.equal(code, 0);
 });
 
 const analista = (fields = {}) => persona(Object.fromEntries(Object.entries({
-  name: 'analista-do-canal', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read', color: 'green', ...fields,
+  name: 'analista-do-canal', model: 'claude-opus-5-6', effort: 'medium', tools: 'Bash, Read', color: 'green', ...fields,
 }).filter(([, value]) => value !== undefined)));
 
 test('a package without the Analista do canal persona is rejected', () => {
@@ -395,10 +395,10 @@ test('the Analista do canal without a tools allowlist (it would inherit every to
   );
 });
 
-test('the Analista do canal on another model than Opus 5.5 is rejected', () => {
+test('the Analista do canal on another model than Opus 5.6 is rejected', () => {
   assertRejected(
-    fixture({ 'plugin/estudio/agents/analista-do-canal.md': analista({ model: 'claude-sonnet-5-5' }) }),
-    'analista-do-canal.md: "model" must be claude-opus-5-5, got "claude-sonnet-5-5"',
+    fixture({ 'plugin/estudio/agents/analista-do-canal.md': analista({ model: 'claude-sonnet-5-6' }) }),
+    'analista-do-canal.md: "model" must be claude-opus-5-6, got "claude-sonnet-5-6"',
   );
 });
 
@@ -411,21 +411,21 @@ test('the Analista do canal that holds a web tool or an editing tool is rejected
   }
 });
 
-test('the Analista do canal on Opus 5.5 with Bash and Read passes, and, being an Autor, may share the color of a Crítico', () => {
+test('the Analista do canal on Opus 5.6 with Bash and Read passes, and, being an Autor, may share the color of a Crítico', () => {
   const { code, verdict } = check(fixture({ 'plugin/estudio/agents/analista-do-canal.md': analista({ color: 'cyan' }) }));
   assert.deepEqual(verdict.errors, []);
   assert.equal(code, 0);
 });
 
 const pesquisador = (fields = {}) => persona(Object.fromEntries(Object.entries({
-  name: 'pesquisador-de-arquivo', model: 'claude-sonnet-5-5', effort: 'medium', tools: 'Bash, Read, Write, WebFetch, WebSearch', color: 'green', ...fields,
+  name: 'pesquisador-de-arquivo', model: 'claude-sonnet-5-6', effort: 'medium', tools: 'Bash, Read, Write, WebFetch, WebSearch', color: 'green', ...fields,
 }).filter(([, value]) => value !== undefined)));
 
 test('a package without the Pesquisador de arquivo persona is rejected', () => {
   assertRejected(fixture({ 'plugin/estudio/agents/pesquisador-de-arquivo.md': null }), 'agents/pesquisador-de-arquivo.md is missing');
 });
 
-test('the Pesquisador de arquivo pinned to Sonnet 5.5 at medium effort, green, with Bash, Read, Write, WebFetch and WebSearch in any order, passes', () => {
+test('the Pesquisador de arquivo pinned to Sonnet 5.6 at medium effort, green, with Bash, Read, Write, WebFetch and WebSearch in any order, passes', () => {
   const { verdict } = check(fixture({
     'plugin/estudio/agents/pesquisador-de-arquivo.md': pesquisador({ tools: 'WebSearch, WebFetch, Write, Read, Bash' }),
   }));
@@ -433,7 +433,7 @@ test('the Pesquisador de arquivo pinned to Sonnet 5.5 at medium effort, green, w
 });
 
 for (const [label, fields, fragment] of [
-  ['another model', { model: 'claude-opus-5-5' }, 'pesquisador-de-arquivo.md: "model" must be claude-sonnet-5-5, got "claude-opus-5-5"'],
+  ['another model', { model: 'claude-opus-5-6' }, 'pesquisador-de-arquivo.md: "model" must be claude-sonnet-5-6, got "claude-opus-5-6"'],
   ['another effort', { effort: 'high' }, 'pesquisador-de-arquivo.md: "effort" must be medium, got "high"'],
   ['another color', { color: 'cyan' }, 'pesquisador-de-arquivo.md: "color" must be green, got "cyan"'],
   ['a tool short', { tools: 'Bash, Read, Write, WebFetch' }, 'pesquisador-de-arquivo.md: "tools" must be Bash, Read, Write, WebFetch, WebSearch, got "Bash, Read, Write, WebFetch"'],
@@ -447,7 +447,7 @@ for (const [label, fields, fragment] of [
 test('two Críticos on the same color are rejected, because the Críticos run side by side', () => {
   assertRejected(
     fixture({
-      'plugin/estudio/agents/qc-tecnico.md': persona({ name: 'qc-tecnico', model: 'claude-sonnet-5-5', effort: 'high', tools: 'Bash, Read', color: 'red' }),
+      'plugin/estudio/agents/qc-tecnico.md': persona({ name: 'qc-tecnico', model: 'claude-sonnet-5-6', effort: 'high', tools: 'Bash, Read', color: 'red' }),
       'plugin/estudio/agents/verificador-de-fatos.md': verificador({ color: 'red' }),
     }),
     'verificador-de-fatos.md: Crítico color "red" is also the color of qc-tecnico',
@@ -456,7 +456,7 @@ test('two Críticos on the same color are rejected, because the Críticos run si
 
 test('a Crítico may share its color with a persona that is not a Crítico', () => {
   const { verdict } = check(fixture({
-    'plugin/estudio/agents/artista-generativo.md': persona({ name: 'artista-generativo', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read', color: 'orange' }),
+    'plugin/estudio/agents/artista-generativo.md': persona({ name: 'artista-generativo', model: 'claude-opus-5-6', effort: 'medium', tools: 'Bash, Read', color: 'orange' }),
   }));
   assert.deepEqual(verdict.errors, []);
 });
@@ -464,7 +464,7 @@ test('a Crítico may share its color with a persona that is not a Crítico', () 
 test('a Crítico with read-only tools plus Bash passes', () => {
   const { verdict } = check(fixture({
     'plugin/estudio/agents/qc-tecnico.md':
-      persona({ name: 'qc-tecnico', model: 'claude-sonnet-5-5', effort: 'high', tools: 'Read, Grep, Glob, Bash', color: 'red' }),
+      persona({ name: 'qc-tecnico', model: 'claude-sonnet-5-6', effort: 'high', tools: 'Read, Grep, Glob, Bash', color: 'red' }),
   }));
   assert.deepEqual(verdict.errors, []);
 });
@@ -694,7 +694,7 @@ for (const [label, tool] of [
 
 test('a package that reads a linked page with notion-fetch passes', () => {
   const { code, verdict } = check(fixture({
-    'plugin/estudio/skills/estudio/SKILL.md': '---\nname: estudio\ndescription: Entry.\nmodel: claude-opus-5-5\neffort: medium\n---\nRead the linked page with `notion-fetch`; run `vincular-notion`.\n',
+    'plugin/estudio/skills/estudio/SKILL.md': '---\nname: estudio\ndescription: Entry.\nmodel: claude-opus-5-6\neffort: medium\n---\nRead the linked page with `notion-fetch`; run `vincular-notion`.\n',
   }));
   assert.deepEqual(verdict.errors, []);
   assert.equal(code, 0);
@@ -704,7 +704,7 @@ test('a persona holding a Notion tool is rejected: subagents read only the Resum
   assertRejected(
     fixture({
       'plugin/estudio/agents/roteirista-estrategista.md': persona({
-        name: 'roteirista-estrategista', model: 'claude-opus-5-5', effort: 'medium', tools: 'Read, mcp__claude_ai_Notion__notion-fetch',
+        name: 'roteirista-estrategista', model: 'claude-opus-5-6', effort: 'medium', tools: 'Read, mcp__claude_ai_Notion__notion-fetch',
       }),
     }),
     'roteirista-estrategista.md: persona must not hold Notion tool',
@@ -713,7 +713,7 @@ test('a persona holding a Notion tool is rejected: subagents read only the Resum
 
 test('a persona without a tools allowlist is rejected: it would inherit her Notion connector', () => {
   assertRejected(
-    fixture({ 'plugin/estudio/agents/motion-designer.md': persona({ name: 'motion-designer', model: 'claude-opus-5-5', effort: 'medium' }) }),
+    fixture({ 'plugin/estudio/agents/motion-designer.md': persona({ name: 'motion-designer', model: 'claude-opus-5-6', effort: 'medium' }) }),
     'motion-designer.md: persona must declare a "tools" allowlist',
   );
 });
@@ -964,7 +964,7 @@ for (const [label, args] of [
 
 for (const [label, file, text] of [
   ['a skill', 'plugin/estudio/skills/estudio/references/keys.md', 'Paste the key into demo_api_key.\n'],
-  ['an agent', 'plugin/estudio/agents/helper.md', '---\nname: helper\nmodel: claude-sonnet-5-5\neffort: medium\ntools: Read\ncolor: cyan\n---\nRead $DEMO_API_KEY.\n'],
+  ['an agent', 'plugin/estudio/agents/helper.md', '---\nname: helper\nmodel: claude-sonnet-5-6\neffort: medium\ntools: Read\ncolor: cyan\n---\nRead $DEMO_API_KEY.\n'],
   ['a script', 'plugin/estudio/scripts/estudio.mjs', 'const key = process.env.DEMO_API_KEY;\n'],
   ['a shell script, in another letter case', 'plugin/estudio/scripts/probe.sh', 'echo "$demo_api_key"\n'],
 ]) {
@@ -989,7 +989,7 @@ test('a service key name inside the local server\'s folder, or a longer word tha
 
 for (const [label, rel, text] of [
   ['a reference', 'plugin/estudio/skills/estudio/references/delivery.md', `# Delivery\n\n\`\`\`bash\n"<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "out.mp4" --codec=h264 --crf=17\n\`\`\`\n`],
-  ['a table row of a persona', 'plugin/estudio/agents/finalizador.md', `${persona({ name: 'finalizador', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read, Write', color: 'green' })}| The MP4 | \`"out.mp4" --codec=h264 --crf=17\` |\n`],
+  ['a table row of a persona', 'plugin/estudio/agents/finalizador.md', `${persona({ name: 'finalizador', model: 'claude-opus-5-6', effort: 'medium', tools: 'Bash, Read, Write', color: 'green' })}| The MP4 | \`"out.mp4" --codec=h264 --crf=17\` |\n`],
   ['a script', 'plugin/estudio/scripts/entregar.sh', '#!/bin/sh\nremotion render src/index.ts Main out.mp4 --codec=h264 --crf 17\n'],
 ]) {
   test(`a delivery render instruction in ${label} that passes --crf is rejected`, () => {
@@ -1003,7 +1003,7 @@ for (const flag of RENDER_FLAGS) {
   for (const [label, rel, text] of [
     ['a reference', 'plugin/estudio/skills/estudio/references/delivery.md', `# Delivery\n\n\`\`\`bash\n"<node>" "node_modules/@remotion/cli/remotion-cli.js" render src/index.ts <slug> "out.mp4" --codec=h264 ${flag}\n\`\`\`\n`],
     ['a skill', 'plugin/estudio/skills/plano/SKILL.md', skill('plano', 'user-invocable: false\n').replace('Body', `Render with ${flag} on a small computer.`)],
-    ['a table row of a persona', 'plugin/estudio/agents/finalizador.md', `${persona({ name: 'finalizador', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read', color: 'green' })}| The MP4 | \`"out.mp4" --codec=h264 ${flag}\` |\n`],
+    ['a table row of a persona', 'plugin/estudio/agents/finalizador.md', `${persona({ name: 'finalizador', model: 'claude-opus-5-6', effort: 'medium', tools: 'Bash, Read', color: 'green' })}| The MP4 | \`"out.mp4" --codec=h264 ${flag}\` |\n`],
   ]) {
     test(`${label} that spells ${flag} is rejected: the flags come from the answered render commands`, () => {
       assertRejected(fixture({ [rel]: text }), `spells "${flag.split('=')[0]}"`);
@@ -1013,7 +1013,7 @@ for (const flag of RENDER_FLAGS) {
 
 test('a persona that names a render option in words, or a bare flag without the dashes, passes', () => {
   const { code, verdict } = check(fixture({
-    'plugin/estudio/agents/finalizador.md': `${persona({ name: 'finalizador', model: 'claude-opus-5-5', effort: 'medium', tools: 'Bash, Read', color: 'green' })}Run each command that comandos-de-render answers; the video bitrate and the concurrency are its own.\n`,
+    'plugin/estudio/agents/finalizador.md': `${persona({ name: 'finalizador', model: 'claude-opus-5-6', effort: 'medium', tools: 'Bash, Read', color: 'green' })}Run each command that comandos-de-render answers; the video bitrate and the concurrency are its own.\n`,
   }));
   assert.deepEqual(verdict.errors, []);
   assert.equal(code, 0);
