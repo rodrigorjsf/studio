@@ -114,7 +114,9 @@ const COMMANDS = {
   'anular-custo': { load: () => import('./lib/custo.mjs'), exportName: 'anularCusto', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   custo: { load: () => import('./lib/custo.mjs'), exportName: 'custo', args: ['"<projeto>"'] },
   painel: { load: () => import('./lib/painel.mjs'), exportName: 'painel', args: ['"<dados>"'] },
-  'registrar-painel': { load: () => import('./lib/painel-resposta.mjs'), exportName: 'registrarPainel', args: ['"<resposta>"'] },
+  'registrar-painel': { load: () => import('./lib/perfil-resposta.mjs'), exportName: 'registrarPainel', args: ['"<resposta>"'] },
+  'registrar-limpeza': { load: () => import('./lib/perfil-resposta.mjs'), exportName: 'registrarLimpeza', args: ['"<resposta>"'] },
+  'limpar-publicado': { load: () => import('./lib/limpeza.mjs'), exportName: 'limparPublicado', args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"'], optional: ["'<json>'"] },
   'aprovar-higgsedit': { load: () => import('./lib/creditos.mjs'), exportName: 'aprovarHiggsedit', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'gastar-higgsedit': { load: () => import('./lib/creditos.mjs'), exportName: 'gastarHiggsedit', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
 };

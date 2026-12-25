@@ -350,7 +350,7 @@ When it refuses with `over-video-ceiling` or `over-monthly-ceiling` (the Kit's c
 | `reason: "not-ready"` | The alignment has problems (`problemas`): narrate the stretch they name again. |
 | `reason: "narracao-locked"` | It is locked already (`aprovadoEm`). |
 
-After the lock nothing changes the Narração unless she reopens stretches (below): `montar-narracao`, `alinhar-narracao` and `aprovar-narracao` refuse with `narracao-locked`, `narrate` refuses its folder with `locked` (nothing is spent), and `narracao` reports `travada.intacta: false` if the file itself was touched, which you tell her at once. A later voice change in the Kit never reaches a Vídeo already narrated.
+After the lock nothing changes the Narração unless she reopens stretches (below): `montar-narracao`, `alinhar-narracao` and `aprovar-narracao` refuse with `narracao-locked`, `narrate` refuses its folder with `locked` (nothing is spent), and `narracao` reports `travada.intacta: false` if the file itself was touched, which you tell her at once (`travada.limpa: true` is no such thing: the file was freed from the disk after the publication). A later voice change in the Kit never reaches a Vídeo already narrated.
 
 #### Reopening a few stretches after the lock
 
@@ -421,6 +421,7 @@ Until the hook line is joined, `plano` on the Short answers `no-plano` or `narra
 | `reason: "roteiro-claimless"` | A sentence looks factual and restates no claim (`frases`): reword it to a claim, or add it to `afirmacoes`. |
 | `reason: "afirmacao-unknown"`, `"afirmacao-not-in-roteiro"` | An `afirmacoes` entry names a claim the long Dossiê does not have, or its `frase` is not said in the script (`afirmacoes`). |
 | `reason: "cenas-outside-plano"` | A scene number is past the long Plano's scenes (`cenas`, `cenasDoLongo`). |
+| `reason: "media-cleaned"` | The long Vídeo was published and its images and narration were freed from the disk ([edicao skill](../edicao/SKILL.md) step 9). Tell her in one line that a new Short of this topic needs new images and a new narration, so it is a new Vídeo with its own cost. |
 | `reason: "cenas-without-file"` | A scene the script names has no file yet (`cenas`): the archive search or the images have not brought it. Name other scenes, or write the Short once `receber-lista-de-arquivo` or `receber-imagens-geradas` has brought it. A `cartao` shot needs no file. |
 
 A Short cut from the long Narração, with or without a hook line, needs no verdict on its facts or its script: its words are the long Vídeo's, already judged. It needs only the Crítico do espectador's verdict below. Only the Short with a script of its own is held at `montar-curto`, by the verdicts of the two Críticos of its script.

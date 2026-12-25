@@ -9,17 +9,21 @@
 //   nivel-tecnico        iniciante | intermediário | avançado
 //   tom                  explicar mais | decidir mais
 //   autonomia            baixa | média | alta
+//   limpeza-desde        when she answered `limpeza: automática` (registrar-limpeza): the studio cleans
+//                        by itself the Vídeos published from then on
 //   decide-voce          list of the keys above she left to the Diretor ("decide você"):
 //                        their values are the Diretor's recommendation, an assumed default
 //
 // Choice values are matched ignoring accents and case ("media" is "média") and reported in
 // their canonical pt-BR spelling.
-import { foldedText } from './valores.mjs';
+import { foldedText, isIsoDate } from './valores.mjs';
 
 export const APOSTA_DELA = 'minha';
 export const APOSTA_DO_ESTUDIO = 'do estúdio';
 export const PAINEL_SIM = 'sim';
 export const PAINEL_NAO = 'não';
+export const LIMPEZA_PERGUNTAR = 'perguntar';
+export const LIMPEZA_AUTOMATICA = 'automática';
 
 const FREE_TEXT = ['quem-sou', 'trabalho', 'rotina', 'tempo-para-aprovar'];
 const CHOICES = {
@@ -29,7 +33,10 @@ const CHOICES = {
 };
 const OPTIONAL_CHOICES = { aposta: [APOSTA_DELA, APOSTA_DO_ESTUDIO] };
 export const PAINEL_ANSWERS = [PAINEL_SIM, PAINEL_NAO];
-const ALL_CHOICES = { ...CHOICES, ...OPTIONAL_CHOICES, painel: PAINEL_ANSWERS };
+export const LIMPEZA_ANSWERS = [LIMPEZA_PERGUNTAR, LIMPEZA_AUTOMATICA];
+const ALL_CHOICES = {
+  ...CHOICES, ...OPTIONAL_CHOICES, painel: PAINEL_ANSWERS, limpeza: LIMPEZA_ANSWERS,
+};
 export const PERFIL_QUESTIONS = [...FREE_TEXT, ...Object.keys(CHOICES)];
 const DECIDE_VOCE_KEYS = [...PERFIL_QUESTIONS, ...Object.keys(OPTIONAL_CHOICES)];
 
@@ -63,7 +70,7 @@ export function readPerfil(data) {
   return {
     messages,
     fields: {
-      autonomia: values.autonomia, tom: values.tom, nivelTecnico: values['nivel-tecnico'], aposta, painel: values.painel, decideVoce,
+      autonomia: values.autonomia, tom: values.tom, nivelTecnico: values['nivel-tecnico'], aposta, painel: values.painel, limpeza: values.limpeza, limpezaDesde: isIsoDate(data['limpeza-desde']) ? data['limpeza-desde'] : null, decideVoce,
     },
   };
 }

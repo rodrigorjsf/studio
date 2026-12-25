@@ -8,6 +8,7 @@ import { ENTREGA } from './layout.mjs';
 import {
   CRITICO_DO_ESPECTADOR_PROXIMIDADE_SEGUNDOS, VIDEOS_MEDIDOS_PARA_PESAR,
 } from './limites.mjs';
+import { cleanedNamesIn } from './limpeza-registro.mjs';
 import { currentOpinion, versionOf } from './opiniao-do-espectador.mjs';
 
 const NO_NOTES = 'sem-notas';
@@ -18,7 +19,8 @@ const isNear = (second, { segundo, ateSegundo }) => second >= segundo - CRITICO_
   && second <= ateSegundo + CRITICO_DO_ESPECTADOR_PROXIMIDADE_SEGUNDOS;
 
 function publishedOpinionOf(dir) {
-  const [opinion] = filesWithExtension(path.join(dir, ENTREGA), MP4).flatMap((name) => currentOpinion(dir, `${ENTREGA}/${name}`) ?? []);
+  const cleaned = cleanedNamesIn(dir, ENTREGA).filter((name) => MP4.has(path.extname(name).toLowerCase()));
+  const [opinion] = [...filesWithExtension(path.join(dir, ENTREGA), MP4), ...cleaned].flatMap((name) => currentOpinion(dir, `${ENTREGA}/${name}`) ?? []);
   return opinion ?? null;
 }
 

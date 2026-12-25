@@ -8,6 +8,7 @@ import { isFinished, nfc, subfolders } from './estado.mjs';
 import {
   CUSTO_REGISTRO, GENERATED_FILE, GERADOS, KIT, PLANO, PROJETOS, VIDEOS,
 } from './layout.mjs';
+import { wasCleaned } from './limpeza-registro.mjs';
 import { priceTableState } from './precos.mjs';
 import { refusedWith } from './turnos.mjs';
 import {
@@ -306,7 +307,8 @@ export function gastarCusto(folder, projetoNome, videoNome, inputText) {
 // was refused and nothing was charged, so a failed attempt never counts as spending. The entry
 // stays in the ledger with `anuladoEm` and `motivoDaAnulacao`, `custoGasto` goes back by its
 // amount, and the same file can be cleared again. A file of an image, a clip or a narration that
-// exists was made, so it was charged: that is refused with file-exists. A stop the clearance
+// exists, or that the cleanup after the publication deleted, was made, so it was charged: that is refused
+// with file-exists. A stop the clearance
 // caused (`custoParadoEm`) stays: only her approval closes it.
 export function anularCusto(folder, projetoNome, videoNome, inputText) {
   const { input, problem } = readInput(inputText, VOID_FIELDS, VOID_FIELDS);
@@ -321,7 +323,7 @@ export function anularCusto(folder, projetoNome, videoNome, inputText) {
   const arquivo = nfc(input.arquivo.trim());
   const entry = standing(ledger).findLast((candidate) => candidate.arquivo === arquivo);
   if (!entry) return refuse('not-cleared', { arquivo });
-  if (OUTPUT_CATEGORIES.has(entry.categoria) && fs.existsSync(path.join(dir, ...arquivo.split('/')))) return refuse('file-exists', { arquivo });
+  if (OUTPUT_CATEGORIES.has(entry.categoria) && (fs.existsSync(path.join(dir, ...arquivo.split('/'))) || wasCleaned(dir, arquivo))) return refuse('file-exists', { arquivo });
 
   const custoGasto = roundUsd(Math.max(0, amountOr0(record.custoGasto) - amountOr0(entry.usd)));
   const { data, message } = updateVideoRecord(dir, (current) => {

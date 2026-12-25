@@ -21,8 +21,8 @@ export const round = (value, places = 2) => Math.round(value * 10 ** places) / 1
 export const isInsideVideo = (value) => typeof value === 'string' && value.trim() !== ''
   && !value.startsWith('/') && !value.includes('\\') && !value.split('/').includes('..');
 
-export function narradoShotReference(dir) {
-  const { lock, reason } = intactLock(dir);
+export function narradoShotReference(dir, { evenCleaned = false } = {}) {
+  const { lock, reason } = intactLock(dir, { evenCleaned });
   if (reason) return { reason };
   if (!isNumber(lock.duracaoSeg) || lock.duracaoSeg <= 0) return { reason: 'narracao-not-locked' };
   const palavras = readJson(videoPath(dir, PALAVRAS));
