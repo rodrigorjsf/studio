@@ -257,6 +257,15 @@ test('a Vídeo waiting for her is matched before the build goes on, and each kin
   }
 });
 
+test('a total refused only for its room for a redo is approved without it, before she is asked for a higher ceiling', () => {
+  const { dir } = videoInBuild({ nivel: 2 });
+  withCeiling(dir, { porVideo: IMAGE_USD, porMes: null });
+  assert.equal(run('aprovar-custo', dir, PROJETO, VIDEO, costOf(2 * IMAGE_USD)).out.reason, 'over-budget');
+  assert.equal(run('aprovar-custo', dir, PROJETO, VIDEO, costOf(IMAGE_USD)).out.approved, true);
+  assert.equal(pay(dir).authorized, true);
+  assert.match(changeSection(), /answers `over-budget`\*\*, run it again without the room for a redo/);
+});
+
 test('the new total holds everything still to be paid, the second opinion included', () => {
   assert.match(changeSection(), /what the Vídeo already spent and all that is still to be paid: every image to be made, with room for one redo of each, the thumbnails, and in `revisao` the second opinion/);
 });
@@ -266,6 +275,9 @@ test('a picture she asked for that departs from the words is made by whoever bri
   assert.match(pluginText('agents', 'artista-generativo.md'), /A departure the `visual` states openly \([^)]*a picture she asked for\) is drawn as it says/);
   assert.match(pluginText('agents', 'pesquisador-de-arquivo.md'), /what its `busca` says, when it states openly that the picture departs from the words/);
   assert.match(pluginText('agents', 'guardiao-da-marca.md'), /what the Plano's `visual` states openly/);
+  assert.match(pluginText('agents', 'qc-tecnico.md'), /what its `visual` states openly, such as the place as it is today, is no mismatch/);
+  assert.match(pluginText('mcp', 'video-review.mjs'), /unless the description by its makers says that it departs from the narration on purpose/);
+  assert.match(edicao, /each shot whose `visual` states openly that its picture departs from the words, with its time/);
 });
 
 test('small fixes of an approved Narrado Vídeo are refused with the review still open, and her notes go on as changes', () => {

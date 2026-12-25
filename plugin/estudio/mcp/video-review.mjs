@@ -72,7 +72,7 @@ const AGY_WATCHED_INSTRUCTION = 'Set watched to true only if you opened the file
 
 const REVIEW_INSTRUCTIONS = [
   'You are a reviewer who did not make this video. Watch the whole video and listen to its audio from the first second to the last.',
-  'Judge only what you see and hear: the pacing, the music against the voice (is every spoken word clear?), the transitions, a picture that does not match what the narration says, text that cannot be read, audio problems, anything broken or odd. Do not judge the topic or the taste.',
+  'Judge only what you see and hear: the pacing, the music against the voice (is every spoken word clear?), the transitions, a picture that does not match what the narration says (unless the description by its makers says that it departs from the narration on purpose), text that cannot be read, audio problems, anything broken or odd. Do not judge the topic or the taste.',
   'List every problem a viewer would notice: the time it happens (mm:ss), its aspect and one plain sentence. Reject the video when you list any problem, and approve it when you find none.',
   'Answer in the requested JSON format.',
 ].join(' ');

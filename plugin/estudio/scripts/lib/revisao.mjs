@@ -127,7 +127,7 @@ function readDecision(text) {
   const { decisao } = input;
   const all = notas.length + mudancasDeEscopo.length;
   if (decisao === 'aprovar' && all > 0) {
-    return { refusal: { reason: 'notes-on-plain-approval', message: 'approving with notes is aprovar-com-ajustes' } };
+    return { refusal: { reason: 'notes-on-plain-approval', message: 'approving with notes is aprovar-com-ajustes, or pedir-mudancas for a Narrado Vídeo' } };
   }
   // The notes each decision needs: small fixes for an approval with changes; anything for changes.
   const needed = { aprovar: 0, 'aprovar-com-ajustes': notas.length, 'pedir-mudancas': all };
