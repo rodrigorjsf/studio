@@ -1,0 +1,14 @@
+{
+  "claro": {
+    "brilho": 1,
+    "saturacao": 1,
+    "azul": 0,
+    "sombra": 0.35
+  },
+  "sombrio": {
+    "brilho": 0.62,
+    "saturacao": 0.25,
+    "azul": 0.15,
+    "sombra": 1
+  }
+}

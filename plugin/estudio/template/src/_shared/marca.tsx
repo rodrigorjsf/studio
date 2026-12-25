@@ -20,9 +20,11 @@ export const fontStyle = (fonte: Font): React.CSSProperties => ({
 });
 
 // Loads the font files the Kit carries (`tipografia.*.arquivo`) before any frame is drawn.
-// A font without a file is used by its family name, as installed on the computer.
+// A font without a file is used by its family name, as installed on the computer. The composition
+// is drawn again once they are in, so what measures its text (KitCaptions) measures the real font.
 export const useKitFonts = (kit: Kit, projeto: string) => {
   const [espera] = useState(() => delayRender('Carregando as fontes do Kit de marca'));
+  const [carregadas, setCarregadas] = useState(false);
   useEffect(() => {
     const comArquivo = [kit.tipografia.titulo, kit.tipografia.texto].filter((fonte) => projeto && fonte.arquivo);
     Promise.all(
@@ -32,9 +34,12 @@ export const useKitFonts = (kit: Kit, projeto: string) => {
         document.fonts.add(await face.load());
       }),
     )
-      .then(() => continueRender(espera))
+      .then(() => setCarregadas(true))
       .catch((erro) => cancelRender(erro));
-  }, [espera, kit, projeto]);
+  }, [kit, projeto]);
+  useEffect(() => {
+    if (carregadas) continueRender(espera);
+  }, [carregadas, espera]);
 };
 
 // Entrance progress 0 → 1 starting at `inicio` seconds and lasting the Kit's `movimento.entradaMs`.
@@ -60,6 +65,21 @@ const CAPTION_POSITION = {
 } as const;
 const CAPTION_LINE_HEIGHT = 1.2;
 const CAPTION_RESERVED_LINES = 2;
+const CAPTION_SIDE = 0.08;
+// The outline's full width in em; half of it is outside the letter.
+const CAPTION_OUTLINE = 0.135;
+
+const measuringCanvas = () => document.createElement('canvas').getContext('2d');
+
+// The caption's size, made smaller only when one word alone is wider than the room it has: a word
+// is never broken and never leaves the frame.
+const sizeThatFits = (words: string[], fonte: Font, size: number, room: number) => {
+  const canvas = measuringCanvas();
+  if (!canvas) return size;
+  canvas.font = `${fonte.peso} ${size}px ${fontStyle(fonte).fontFamily}`;
+  const widest = Math.max(...words.map((word) => canvas.measureText(word).width)) + size * CAPTION_OUTLINE;
+  return widest > room ? (size * room) / widest : size;
+};
 
 export const captionBand = (kit: Kit, width: number, height: number): {from: number; to: number} | null => {
   const {legendas} = kit;
@@ -76,7 +96,8 @@ export const captionBand = (kit: Kit, width: number, height: number): {from: num
 // The Projeto's caption style: groups of `palavrasPorVez` words. With the style
 // "palavra-destacada" (the default) the word being spoken takes the highlight color; any
 // other style shows the group in one color. No word appears before it is said.
-// `sombra` lays a soft dark shadow under the words, for captions over photographs.
+// `sombra` lays a soft dark shadow under the words, for captions over photographs, and the Kit's
+// `contorno` draws a line around each letter, which keeps them readable over any picture.
 export const KitCaptions: React.FC<{kit: Kit; palavras: Word[]; sombra?: boolean}> = ({kit, palavras, sombra = false}) => {
   const frame = useCurrentFrame();
   const {fps, width, height} = useVideoConfig();
@@ -93,18 +114,23 @@ export const KitCaptions: React.FC<{kit: Kit; palavras: Word[]; sombra?: boolean
   }
   const grupo = faladas.slice(inicioDoGrupo);
   const destacar = legendas.estilo === 'palavra-destacada' && legendas.destaque !== null;
+  const fonte = tipografia[legendas.fonte];
+  const escritas = grupo.map(({texto}) => (legendas.caixaAlta ? texto.toLocaleUpperCase('pt-BR') : texto));
+  const fontSize = sizeThatFits(escritas, fonte, scaleToFrame(legendas.tamanho, width, height), width * (1 - 2 * CAPTION_SIDE));
   return (
     <AbsoluteFill>
       <div
         style={{
-          position: 'absolute', left: '8%', right: '8%', ...CAPTION_POSITION[legendas.posicao],
-          display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0.25em',
-          ...fontStyle(tipografia[legendas.fonte]),
-          fontSize: scaleToFrame(legendas.tamanho, width, height),
+          position: 'absolute', left: `${CAPTION_SIDE * 100}%`, right: `${CAPTION_SIDE * 100}%`, ...CAPTION_POSITION[legendas.posicao],
+          display: 'flex', flexWrap: 'wrap', justifyContent: 'center', columnGap: '0.25em',
+          // Outlined captions keep their lines close, inside the room captionBand reserves.
+          rowGap: legendas.contorno ? 0 : '0.25em',
+          ...fontStyle(fonte),
+          fontSize,
           color: legendas.cor,
-          textTransform: legendas.caixaAlta ? 'uppercase' : 'none',
           lineHeight: CAPTION_LINE_HEIGHT,
           ...(sombra ? {textShadow: '0 0.06em 0.12em rgba(0,0,0,0.9), 0 0 0.35em rgba(0,0,0,0.6)'} : {}),
+          ...(legendas.contorno ? {WebkitTextStroke: `${CAPTION_OUTLINE}em ${legendas.contorno}`, paintOrder: 'stroke fill'} : {}),
         }}
       >
         {grupo.map((palavra, i) => (
@@ -112,7 +138,7 @@ export const KitCaptions: React.FC<{kit: Kit; palavras: Word[]; sombra?: boolean
             key={`${palavra.inicio}-${i}`}
             style={{color: destacar && inicioDoGrupo + i === atual ? legendas.destaque ?? legendas.cor : legendas.cor}}
           >
-            {palavra.texto}
+            {escritas[i]}
           </span>
         ))}
       </div>

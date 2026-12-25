@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { kitOfVideo } from './kit.mjs';
+import { unreadableCaptions } from './legenda-legivel.mjs';
 import {
   ENQUADRAMENTO, FOLHA_DE_CONTATO, IMAGE_FILE, PLANO, QUADROS_DA_PROVA,
 } from './layout.mjs';
@@ -9,11 +10,14 @@ import { isInsideVideo } from './plano-narrado.mjs';
 import { roundMs } from './medidas.mjs';
 import { outputOf, runToolAsync } from './programa.mjs';
 import { DISK, FFMPEG_STEP } from './scheduler.mjs';
+import { sombraDe, tomDaCena } from './tom.mjs';
 import { readJson } from './valores.mjs';
 
 const VIEWING_LONG_SIDE = 960;
 const SAMPLE_SIDE = 32;
 const BLANK_DEVIATION = 3;
+const SAME_GRAY = 6;
+const SMALLEST_PICTURE_SHARE = 0.1;
 const SHEET_COLUMNS = 6;
 const SHEET_TILE_HEIGHT = 360;
 const SHEET_GAP = 6;
@@ -45,13 +49,21 @@ function deviationOf(samples) {
   return Math.sqrt(samples.reduce((sum, value) => sum + (value - mean) ** 2, 0) / samples.length);
 }
 
+// The mean gray of a frame's picture. A whole picture (`modo` "inteiro") leaves bars of the Kit's
+// background beside it, and those say nothing about the picture, so they are left out.
+export function brightnessOf(samples, background) {
+  const picture = background === null ? samples : samples.filter((value) => Math.abs(value - background) > SAME_GRAY);
+  const measured = picture.length >= samples.length * SMALLEST_PICTURE_SHARE ? picture : samples;
+  return roundMs(measured.reduce((sum, value) => sum + value, 0) / measured.length);
+}
+
 function viewingSize(media) {
   const factor = Math.min(1, VIEWING_LONG_SIDE / Math.max(media.largura, media.altura));
   return { width: evenSide(media.largura * factor), height: evenSide(media.altura * factor) };
 }
 
 async function extractFrame({
-  scheduler, ffmpeg, renderFile, media, tempo, file,
+  scheduler, ffmpeg, renderFile, media, tempo, file, barsGray,
 }) {
   const { width, height } = viewingSize(media);
   const graph = `[0:v:0]scale=${width}:${height},split[viewing][probe];[probe]scale=${SAMPLE_SIDE}:${SAMPLE_SIDE},format=gray[sample]`;
@@ -62,10 +74,11 @@ async function extractFrame({
   ]));
   const sample = extracted.code === 0 ? extracted.stdout : null;
   if (!sample || sample.length !== SAMPLE_SIDE * SAMPLE_SIDE || !fs.existsSync(file)) return { problem: 'could not be extracted' };
-  return deviationOf([...sample]) < BLANK_DEVIATION ? { problem: 'is a blank frame' } : {};
+  const grays = [...sample];
+  return deviationOf(grays) < BLANK_DEVIATION ? { problem: 'is a blank frame' } : { brilho: brightnessOf(grays, barsGray) };
 }
 
-const lookSizeOf = (media) => ({ width: LOOK_WIDTH, height: Math.max(2, Math.round((LOOK_WIDTH * media.altura) / media.largura)) });
+export const lookSizeOf = (media) => ({ width: LOOK_WIDTH, height: Math.max(2, Math.round((LOOK_WIDTH * media.altura) / media.largura)) });
 
 const MIDDLE_OF_SHOT = 0.5;
 const isPercentPair = (value) => Array.isArray(value) && value.length === 2 && value.every((part) => typeof part === 'number' && part >= 0 && part <= 100);
@@ -83,16 +96,18 @@ function framingGraph({ width, height }, framing, background) {
 
 // The Narrado template grades every picture it shows (template/src/_shared/narrado.tsx):
 // CSS brightness and saturate on the picture, the Kit's accent multiplied over it at the
-// tom's `azul` opacity, a vignette and a bottom scrim in the Kit's background colour, and
-// `escurecer` fading the shot to that colour. A dark grade makes many pictures look alike,
-// so the reference is graded the same way before it is held against the frame.
+// tom's `azul` opacity, a vignette and a bottom scrim in the Kit's background colour, as strong
+// as the tom's `sombra`, `escurecer` fading the shot to that colour, and the dark edges a shot
+// with the clima `tensao` breathes (Pulso, in movimento.tsx). A dark grade makes many pictures
+// look alike, so the reference is graded the same way before it is held against the frame.
 const VIGNETTE_ALPHA = 0x99 / 255;
 const SCRIM_ALPHA = 0xb3 / 255;
 const VIGNETTE_CENTER = [0.5, 0.45];
 const VIGNETTE_CLEAR_UNTIL = 0.55;
 const SCRIM_CLEAR_UNTIL = 0.45;
-const isTom = (value) => value && typeof value === 'object'
-  && ['brilho', 'saturacao', 'azul'].every((key) => typeof value[key] === 'number' && Number.isFinite(value[key]) && value[key] >= 0);
+const PULSO_ALPHA = (0xf0 / 255) * 0.55;
+const PULSO_CENTER = [0.5, 0.5];
+const PULSO_CLEAR_UNTIL = 0.45;
 const rgbOf = (color) => [1, 3, 5].map((start) => Number.parseInt(color.slice(start, start + 2), 16));
 
 // The CSS filter `brightness(b) saturate(s)` as one colour matrix, rows R, G, B.
@@ -109,32 +124,37 @@ const mixerOf = (matrix) => `colorchannelmixer=${['r', 'g', 'b'].flatMap((out, r
 
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
 
-function vignetteAlpha(x, y, { width, height }) {
-  const [centerX, centerY] = VIGNETTE_CENTER;
+// The alpha of a CSS `radial-gradient(ellipse at centre, clear until, alpha 100%)` at one point.
+function ellipseAlpha(x, y, { width, height }, { center: [centerX, centerY], clearUntil, alpha }) {
   const radiusX = Math.min(centerX, 1 - centerX) * width;
   const radiusY = Math.min(centerY, 1 - centerY) * height;
   const farthest = Math.hypot(Math.max(centerX, 1 - centerX) * width / radiusX, Math.max(centerY, 1 - centerY) * height / radiusY);
   const reach = Math.hypot((x - centerX * width) / radiusX, (y - centerY * height) / radiusY) / farthest;
-  return VIGNETTE_ALPHA * clamp01((reach - VIGNETTE_CLEAR_UNTIL) / (1 - VIGNETTE_CLEAR_UNTIL));
+  return alpha * clamp01((reach - clearUntil) / (1 - clearUntil));
 }
 
-function graded(look, size, { tom, escurecer, background, accent }) {
-  if (!tom && !(escurecer > 0)) return look;
+function graded(look, size, {
+  tom, escurecer, tensao, background, accent,
+}) {
+  if (!tom && !(escurecer > 0) && !tensao) return look;
   const out = Buffer.from(look);
   const { width, height } = size;
   const fundo = rgbOf(background);
   const destaque = rgbOf(accent);
   const fade = escurecer > 0 ? escurecer * MIDDLE_OF_SHOT : 0;
+  const sombra = tom ? sombraDe(tom) : 0;
+  const vignette = { center: VIGNETTE_CENTER, clearUntil: VIGNETTE_CLEAR_UNTIL, alpha: VIGNETTE_ALPHA * sombra };
+  const pulso = { center: PULSO_CENTER, clearUntil: PULSO_CLEAR_UNTIL, alpha: tensao ? PULSO_ALPHA : 0 };
   for (let row = 0; row < height; row += 1) {
     const y = row + 0.5;
-    const scrim = tom ? SCRIM_ALPHA * clamp01((y / height - SCRIM_CLEAR_UNTIL) / (1 - SCRIM_CLEAR_UNTIL)) : 0;
+    const scrim = SCRIM_ALPHA * sombra * clamp01((y / height - SCRIM_CLEAR_UNTIL) / (1 - SCRIM_CLEAR_UNTIL));
     for (let column = 0; column < width; column += 1) {
-      const vignette = tom ? vignetteAlpha(column + 0.5, y, size) : 0;
+      const over = [ellipseAlpha(column + 0.5, y, size, vignette), scrim, fade, ellipseAlpha(column + 0.5, y, size, pulso)];
       const at = (row * width + column) * 3;
       for (let channel = 0; channel < 3; channel += 1) {
         let value = out[at + channel];
         if (tom) value *= 1 - tom.azul + (tom.azul * destaque[channel]) / 255;
-        for (const alpha of [vignette, scrim, fade]) value += (fundo[channel] - value) * alpha;
+        for (const alpha of over) value += (fundo[channel] - value) * alpha;
         out[at + channel] = Math.round(Math.min(255, Math.max(0, value)));
       }
     }
@@ -142,39 +162,50 @@ function graded(look, size, { tom, escurecer, background, accent }) {
   return out;
 }
 
-function framingOf(dir) {
+const LUMA = [0.299, 0.587, 0.114];
+const grayOfRgb = (red, green, blue) => LUMA[0] * red + LUMA[1] * green + LUMA[2] * blue;
+const grayOf = (color) => grayOfRgb(...rgbOf(color));
+
+const barsGrayOf = ({ framing, background }) => (framing.modo === 'inteiro' && framing.fundo !== 'desfocado' ? grayOf(background) : null);
+
+export function framingOf(dir) {
   const kit = kitOfVideo(dir);
   const background = isColor(kit?.cores?.fundo) ? kit.cores.fundo : '#000000';
   const accent = isColor(kit?.cores?.destaque) ? kit.cores.destaque : background;
   const enquadramento = readJson(path.join(dir, ENQUADRAMENTO));
   const cenas = enquadramento?.cenas;
   const shots = cenas && typeof cenas === 'object' && !Array.isArray(cenas) ? cenas : {};
-  const tom = isTom(enquadramento?.tom) ? enquadramento.tom : null;
   return (scene) => {
     const shot = shots[String(scene.cena)];
     const framing = shot && typeof shot === 'object' ? shot : {};
     const escurecer = typeof framing.escurecer === 'number' && Number.isFinite(framing.escurecer) ? clamp01(framing.escurecer) : 0;
     return {
-      framing, background, accent, tom: framing.tom === false ? null : tom, escurecer,
+      framing, background, accent, tom: tomDaCena(framing.tom, enquadramento?.tom), escurecer, tensao: framing.clima === 'tensao',
     };
   };
 }
 
-async function lookOf(scheduler, ffmpeg, file, size, {
-  framing = {}, background = '#000000', accent = '#000000', tom = null, escurecer = 0,
-} = {}) {
+export async function lookOf(scheduler, ffmpeg, file, size, {
+  framing = {}, background = '#000000', accent = '#000000', tom = null, escurecer = 0, tensao = false,
+} = {}, second = 0) {
   const picture = tom ? `${mixerOf(pictureMatrix(tom))},` : '';
   const graph = `format=rgb24,${picture}${framingGraph(size, framing, background)},format=rgb24`;
   const { width, height } = size;
   const run = await scheduler.run(FFMPEG_STEP, () => runToolAsync(
     ffmpeg,
-    ['-v', 'error', '-i', file, '-vf', graph, '-frames:v', '1', '-f', 'rawvideo', '-'],
+    ['-v', 'error', ...(second > 0 ? ['-ss', String(second)] : []), '-i', file, '-vf', graph, '-frames:v', '1', '-f', 'rawvideo', '-'],
     { maxBuffer: BUFFER_BYTES },
   ));
   if (run.status !== 0 || run.stdout.length !== width * height * 3) return null;
   return graded(run.stdout, size, {
-    tom, escurecer, background, accent,
+    tom, escurecer, tensao, background, accent,
   });
+}
+
+// The brightness a picture will have in the finished frame, from its file and its framing alone.
+export function brightnessOfLook(look, { framing, background }) {
+  const grays = Array.from({ length: look.length / 3 }, (_, pixel) => grayOfRgb(look[pixel * 3], look[pixel * 3 + 1], look[pixel * 3 + 2]));
+  return brightnessOf(grays, framing.modo === 'inteiro' ? grayOf(background) : null);
 }
 
 function distance(left, right) {
@@ -219,6 +250,17 @@ async function shownPictureProblems({
   });
 }
 
+// Which caption colours cannot be read in each finished frame, for a Kit whose captions have no outline.
+export async function unreadableByShot({
+  scheduler, ffmpeg, dir, quadros, kit, media,
+}) {
+  const size = viewingSize(media);
+  return Promise.all(quadros.filter(({ arquivo }) => arquivo).map(async ({ cena, arquivo }) => {
+    const shown = await lookOf(scheduler, ffmpeg, path.join(dir, ...arquivo.split('/')), size);
+    return { cena, ilegiveis: shown ? unreadableCaptions(kit, shown, size) : [] };
+  }));
+}
+
 async function contactSheet({
   scheduler, ffmpeg, folder, files,
 }) {
@@ -249,17 +291,20 @@ function shotsOf({ scenes, folder, media }) {
 }
 
 async function extractedShots({
-  scheduler, shots, ffmpeg, renderFile, media,
+  scheduler, shots, ffmpeg, renderFile, media, dir,
 }) {
   const reached = shots.filter((shot) => shot.reached);
-  const extractions = await Promise.all(reached.map(({ quadro, file }) => extractFrame({
-    scheduler, ffmpeg, renderFile, media, tempo: quadro.tempo, file,
+  const framed = framingOf(dir);
+  const extractions = await Promise.all(reached.map(({ scene, quadro, file }) => extractFrame({
+    scheduler, ffmpeg, renderFile, media, tempo: quadro.tempo, file, barsGray: barsGrayOf(framed(scene)),
   })));
   const extractionOf = new Map(reached.map((shot, index) => [shot, extractions[index]]));
   return shots.map((shot) => ({ ...shot, extraction: extractionOf.get(shot) }));
 }
 
-function judgedShots({ shots, media, pacoteFolder }) {
+function judgedShots({
+  shots, media, pacoteFolder, narrado,
+}) {
   const problems = [];
   const goodFrames = [];
   for (const {
@@ -270,8 +315,12 @@ function judgedShots({ shots, media, pacoteFolder }) {
       continue;
     }
     if (fs.existsSync(file)) quadro.arquivo = insideVideo(pacoteFolder, QUADROS_DA_PROVA, frameName(scene.cena));
-    if (extraction.problem) problems.push(`${describe(quadro)} ${extraction.problem}`);
-    else goodFrames.push({ scene, quadro });
+    if (extraction.problem) {
+      problems.push(`${describe(quadro)} ${extraction.problem}`);
+      continue;
+    }
+    if (narrado) quadro.brilho = extraction.brilho;
+    goodFrames.push({ scene, quadro });
   }
   return { problems, goodFrames };
 }
@@ -279,16 +328,19 @@ function judgedShots({ shots, media, pacoteFolder }) {
 export async function frameEntry({
   scheduler, ffmpeg, renderFile, media, dir, pacoteFolder, tipo,
 }) {
-  const scenes = planoScenes(dir, tipo === 'narrado');
+  const narrado = tipo === 'narrado';
+  const scenes = planoScenes(dir, narrado);
   if (scenes.length === 0) return inconclusive('frames', 'the Vídeo has no Plano with scenes (plano.json) to hold the frames against');
   const folder = path.join(dir, ...pacoteFolder.split('/'), QUADROS_DA_PROVA);
   fs.rmSync(folder, { recursive: true, force: true });
   fs.mkdirSync(folder, { recursive: true });
   const shots = await extractedShots({
-    scheduler, shots: shotsOf({ scenes, folder, media }), ffmpeg, renderFile, media,
+    scheduler, shots: shotsOf({ scenes, folder, media }), ffmpeg, renderFile, media, dir,
   });
-  const { problems, goodFrames } = judgedShots({ shots, media, pacoteFolder });
-  if (tipo === 'narrado') {
+  const { problems, goodFrames } = judgedShots({
+    shots, media, pacoteFolder, narrado,
+  });
+  if (narrado) {
     problems.push(...await shownPictureProblems({
       scheduler, ffmpeg, dir, media, folder, entries: goodFrames,
     }));

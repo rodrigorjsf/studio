@@ -30,6 +30,11 @@ const INSIDE = { tolerance: 40 };
 const UNDER_THE_AREA = { x: 0, y: 1500, width: FRAME.width, height: 60 };
 const CAPTION_SHADOW_PIXELS_ON_THE_AREA_EDGE = 9;
 
+const SHORT_LEGENDAS = {
+  cor: '#FFFFFF', destaque: '#FFD700', contorno: '#000000', tamanho: 104, fonte: 'titulo', caixaAlta: true,
+};
+const CAPTION_AREA = { x: 0, y: 1200, width: FRAME.width, height: 340 };
+
 const stills = {};
 
 async function still(estudio, label, frame, props = {}) {
@@ -44,6 +49,8 @@ before(async () => {
   if (needsRender.skip) return;
   const base = { duracao: 9, cenas: SHOTS, assets: { 'verde.png': GREEN } };
   const { dir: estudio } = videoComRender({ ...base, kit: KIT_LOOK });
+  const { dir: outlined } = videoComRender({ ...base, kit: { ...KIT_LOOK, legendas: SHORT_LEGENDAS } });
+  const said = (...words) => ({ legenda: words.map((texto, index) => ({ texto, inicio: index * 0.2 })) });
   const { dir: top } = videoComRender({ ...base, kit: { ...KIT_LOOK, legendas: { cor: '#FFFFFF', posicao: 'superior' } } });
   await Promise.all([
     still(estudio, 'cartao-curto', 1.5 * FRAME_RATE),
@@ -52,6 +59,8 @@ before(async () => {
     still(estudio, 'cartao-longo-sem-legenda', 4 * FRAME_RATE, { legenda: [] }),
     still(estudio, 'arquivo', 7 * FRAME_RATE),
     still(top, 'legenda-no-topo', 7 * FRAME_RATE),
+    still(outlined, 'legenda-com-contorno', 7 * FRAME_RATE, said('o', 'fogo', 'subiu')),
+    still(outlined, 'legenda-de-palavra-longa', 7 * FRAME_RATE, said('inconstitucionalissimamente')),
   ]);
 });
 
@@ -101,4 +110,18 @@ test('the Kit captions of a Short stay inside the Área livre, whether the Kit p
   assert.ok(inBand('legenda-no-topo', FREE_AREA, white) > 200, 'no caption in the Área livre');
   assert.equal(inBand('legenda-no-topo', TOP_BAND, white), 0);
   assert.equal(inBand('legenda-no-topo', BOTTOM_BAND, white), 0);
+});
+
+test('the captions of a Short are drawn with a black line around each letter and the spoken word in yellow', needsRender, () => {
+  assert.ok(inBand('legenda-com-contorno', CAPTION_AREA, '#FFFFFF') > 3000, 'no white words');
+  assert.ok(inBand('legenda-com-contorno', CAPTION_AREA, SHORT_LEGENDAS.destaque) > 3000, 'the spoken word is not in the highlight colour');
+  assert.ok(pixelsNear(stills['legenda-com-contorno'], '#000000', { region: CAPTION_AREA, tolerance: 6 }) > 6000, 'no black line around the letters');
+  assert.equal(pixelsNear(stills.arquivo, '#000000', { region: { x: 0, y: 250, width: FRAME.width, height: 900 }, tolerance: 6 }), 0);
+});
+
+test('a word too long for the frame is drawn smaller, whole and inside the side margins', needsRender, () => {
+  const margins = [{ x: 0, y: 1200, width: 80, height: 300 }, { x: 1000, y: 1200, width: 80, height: 300 }];
+  for (const region of margins) assert.equal(inBand('legenda-de-palavra-longa', region, SHORT_LEGENDAS.destaque), 0, `the word reaches x=${region.x}`);
+  const edges = [{ x: 86, y: 1200, width: 80, height: 300 }, { x: 914, y: 1200, width: 80, height: 300 }];
+  for (const region of edges) assert.ok(inBand('legenda-de-palavra-longa', region, SHORT_LEGENDAS.destaque) > 200, `the word does not fill the room up to x=${region.x}`);
 });

@@ -112,7 +112,7 @@ test('a render that follows the script, the shot list and the Narração passes 
   assert.equal(out.veredito, 'aprovado', JSON.stringify(out.problemas));
   assert.equal(out.passed, true);
   assert.deepEqual(out.checks.map((entry) => [entry.check, entry.status]), [
-    ['loudness', 'passed'], ['clipping', 'passed'], ['silence', 'passed'], ['frames', 'passed'], ['speech', 'passed'], ['sync', 'passed'],
+    ['loudness', 'passed'], ['clipping', 'passed'], ['silence', 'passed'], ['frames', 'passed'], ['brightness', 'passed'], ['captions', 'passed'], ['speech', 'passed'], ['sync', 'passed'],
   ]);
   assert.deepEqual([out.problemas, out.inconclusivos], [[], []]);
   const { speech, sync } = byCheck(out);
@@ -349,8 +349,10 @@ test('a shot the framing file shows whole on a dark Kit background is held again
   ffmpeg(...inputs, '-i', path.join(dark.video, 'narracao', 'narracao.wav'), '-filter_complex', `${scaled};${timeline.map((_, index) => `[v${index}]`).join('')}concat=n=4:v=1:a=0[v]`,
     '-map', '[v]', '-map', '4:a', '-c:v', 'libx264', '-r', '30', '-c:a', 'aac', '-t', String(SECONDS), path.join(dark.video, relative));
   standIn('inteira', { whisper: SCRIPT, vosk: shifted(SCRIPT, 0.04) });
-  const { frames } = byCheck(prova(relative, { folder: dark.dir }));
+  const { frames, brightness } = byCheck(prova(relative, { folder: dark.dir }));
   assert.equal(frames.status, 'passed', frames.message);
+  assert.ok(frames.quadros[1].brilho > 120, `the bars beside the whole picture were measured with it: ${frames.quadros[1].brilho}`);
+  assert.deepEqual([brightness.status, brightness.escuras], ['failed', [1]], brightness.message);
 });
 
 test('a render graded with the framing file\'s dark tom is held against references graded the same way, so no shot is mistaken for another', needsFfmpeg, () => {
@@ -401,9 +403,24 @@ test('a render graded with the framing file\'s dark tom is held against referenc
     '-map', '[v]', '-map', '4:a', '-c:v', 'libx264', '-r', '30', '-c:a', 'aac', '-t', String(SECONDS), path.join(graded.video, relative));
   standIn('sombria', { whisper: SCRIPT, vosk: shifted(SCRIPT, 0.04) });
 
-  const { frames } = byCheck(prova(relative, { folder: graded.dir }));
+  const { frames, brightness, captions } = byCheck(prova(relative, { folder: graded.dir }));
 
   assert.equal(frames.status, 'passed', frames.message);
+  assert.equal(captions.status, 'passed', 'an outline is readable over any picture');
+  assert.equal(brightness.status, 'failed');
+  assert.ok(brightness.media < 65, `${brightness.media}`);
+  assert.match(brightness.message, /^the pictures average a brightness of \d+ of 255, under the 65 a viewer needs \(aim for 90 to 130\); too dark to read, under 40 of 255 and not marked "sombrio": scene /);
+  assert.ok(frames.quadros.every(({ brilho }) => brilho > 0 && brilho < 90), JSON.stringify(frames.quadros.map(({ brilho }) => brilho)));
+
+  const kit = readKit(graded.dir, PROJETO);
+  kit.canal.visual.tom = 'sombrio';
+  writeKit(graded.dir, PROJETO, kit);
+  kit.legendas = { ...kit.legendas, contorno: null, destaque: '#B3261E' };
+  writeKit(graded.dir, PROJETO, kit);
+  const asked = byCheck(prova(relative, { folder: graded.dir }));
+  assert.equal(asked.brightness.status, 'passed', 'a channel that asks for the dark look keeps it');
+  assert.equal(asked.captions.status, 'failed');
+  assert.match(asked.captions.message, /^the captions have less than 3:1 contrast with the picture behind them, and the Kit draws no outline \(legendas\.contorno\): scene 1 \(destaque #B3261E [12](\.\d)?:1\), scene 2 /);
 });
 
 test('a render whose insert appears late against its word fails on sync, naming the insert, the word and how late', needsFfmpeg, () => {

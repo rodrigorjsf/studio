@@ -102,6 +102,7 @@ const COMMANDS = {
   'comandos-de-render': { load: () => import('./lib/render-comandos.mjs'), exportName: 'comandosDeRender', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'registrar-render': { load: () => import('./lib/fingerprint.mjs'), exportName: 'registrarRender', args: ['"<projeto>"', '"<vídeo>"', '"<versão>"', '"<composição>"'] },
   'partes-do-render': { load: () => import('./lib/render-narrado.mjs'), exportName: 'partesDoRender', args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'], optional: ["'<json>'"] },
+  claridade: { load: () => import('./lib/claridade.mjs'), exportName: 'claridade', args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"'] },
   'juntar-render': { load: () => import('./lib/render-narrado.mjs'), exportName: 'juntarRender', args: ['"<projeto>"', '"<vídeo>"', '"<destino>"', '"<ffmpeg>"', '"<ffprobe>"'] },
   'previa-do-render': { load: () => import('./lib/render-previa.mjs'), exportName: 'previaDoRender', args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'] },
   'juntar-previa': { load: () => import('./lib/render-previa.mjs'), exportName: 'juntarPrevia', args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"'] },
