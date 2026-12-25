@@ -133,6 +133,31 @@ test('the size of an AI image is one the Plano may ask for, and only an ia shot 
   ]);
 });
 
+test('the Plano counts the shots that ask for real footage, of the event and as an illustration', () => {
+  const fixture = planejando();
+  const out = checked(fixture, (plano) => {
+    Object.assign(plano.cenas[0], { midia: 'video', registro: 'acontecimento', pagina: 'https://commons.wikimedia.org/wiki/File:Vesuvius_1944.webm', gravadoEm: 'março de 1944' });
+    Object.assign(plano.cenas[1], { midia: 'video', registro: 'ilustracao' });
+    Object.assign(plano.cenas[2], { midia: 'imagem' });
+  });
+  assert.deepEqual(out.problemas.plano, []);
+  assert.deepEqual(out.filmagens, { acontecimento: 1, ilustracao: 1 });
+});
+
+test('a shot that asks for a clip says whether it is the event or an illustration, and only an archive shot asks for one', () => {
+  const fixture = planejando();
+  const out = checked(fixture, (plano) => {
+    plano.cenas[0].midia = 'video';
+    plano.cenas[4].midia = 'video';
+    plano.cenas[5].registro = 'ilustracao';
+  });
+  assert.deepEqual(out.problemas.plano, [
+    'cena 1: a video shot needs its registro: acontecimento (footage of the event the words tell) or ilustracao (footage of the same kind of thing)',
+    'cena 5: midia is about archive footage: only an arquivo shot has it',
+    'cena 6: registro is about a clip: only a shot with midia video has it',
+  ]);
+});
+
 test('the Plano is not checked before the Narração is locked, or once its file changed', () => {
   const unlocked = planejando();
   fs.rmSync(path.join(unlocked.video, 'narracao', 'narracao.json'));

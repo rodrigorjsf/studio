@@ -811,3 +811,7 @@ Updated concepts/narration-tts.md, concepts/plugin-architecture.md, index.md and
 ## [2026-12-25] ingest | Blind test: how a name is asked for (28 clips of the Gemini voice)
 
 Added raw/research/pronuncia-de-nomes/ and sources/pronuncia-de-nomes.md; updated concepts/narration-tts.md and index.md. The verdict keeps the instruction of plugin 0.9.4 and its guide now asks for the sound of a foreign name in a language Brazil does not hear every day.
+
+## [2026-12-25] update | a shot of the Plano can ask for real footage: the research lists what was filmed of the event, a clip says who filmed it and is refused when they do not free it, small footage of the event is framed small, an illustration carries a note where it could pass for the event, and a clip that would freeze or blur stops the render (plugin 0.9.5, ADR 0027)
+
+Updated concepts/plugin-architecture.md, concepts/licence-ledger.md, entities/studio-personas.md and overview.md; evidence: plugin/estudio/scripts/lib/filmagens.mjs, plugin/estudio/mcp/archive-lista-check.mjs, plugin/estudio/scripts/lib/render-narrado.mjs, plugin/estudio/template/src/_shared/narrado.tsx, plugin/estudio/agents/pesquisador-de-arquivo.md, docs/adr/0027-a-clip-proves-who-filmed-it-before-it-is-used.md, tests/filmagens.test.mjs.

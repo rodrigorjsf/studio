@@ -5,6 +5,7 @@ import { mixedAudioProblem } from './audio-narrado.mjs';
 import { narradoBuildStage } from './construcao-narrado.mjs';
 import { previaJudgement } from './espectador.mjs';
 import { nfc } from './estado.mjs';
+import { CLIP_FILE, clipDrawingRefusal } from './filmagens.mjs';
 import { NARRADO_FPS, ONE_FRAME } from './plano-narrado.mjs';
 import { copiesAreCurrent, makeRenderCopies, shotsDrawingCopies } from './fotos-de-render.mjs';
 import {
@@ -12,7 +13,7 @@ import {
 } from './layout.mjs';
 import { openProjeto } from './licencas.mjs';
 import {
-  packetTimesOf, roundMs, streamsOf,
+  mediaOf, packetTimesOf, roundMs, streamsOf,
 } from './medidas.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { outdatedSharedFiles } from './modelo.mjs';
@@ -79,6 +80,22 @@ export function assetProblems({ dir, document, video, folder, projetoNome }) {
   return { missing, unrecorded };
 }
 
+// The archive clips the edit cannot draw as it frames them, each with its shot.
+export function clipProblems({ dir, document, composition }, ffprobe) {
+  const framing = readJson(videoPath(dir, ENQUADRAMENTO));
+  return document.cenas.flatMap((cena, index) => {
+    if (cena.tipo !== 'arquivo' || !CLIP_FILE.test(cena.ativo ?? '')) return [];
+    const refusal = clipDrawingRefusal(mediaOf(ffprobe, videoPath(dir, cena.ativo)), {
+      segundos: cena.fim - cena.inicio, quadro: framing?.cenas?.[String(index + 1)], frame: FRAME_SIZES[composition],
+    });
+    if (!refusal) return [];
+    const { reason, ...details } = refusal;
+    return [{
+      cena: index + 1, ativo: cena.ativo, problema: reason, ...details,
+    }];
+  });
+}
+
 const hashIfPresent = (dir, relative) => sha256IfPresent(videoPath(dir, relative));
 const framingHashOf = (dir) => hashIfPresent(dir, ENQUADRAMENTO);
 
@@ -136,6 +153,8 @@ export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, 
   const assets = assetProblems(context);
   if (assets.missing.length > 0) return { planned: false, reason: 'missing-assets', projeto, video, cenas: assets.missing };
   if (assets.unrecorded.length > 0) return { planned: false, reason: 'unrecorded-assets', projeto, video, cenas: assets.unrecorded };
+  const clips = clipProblems(context, ffprobe);
+  if (clips.length > 0) return { planned: false, reason: 'clips-not-ready', projeto, video, cenas: clips };
   const made = makeRenderCopies({
     dir, document, frame: FRAME_SIZES[composition], framing: readJson(videoPath(dir, ENQUADRAMENTO)), ffmpeg, ffprobe,
   });

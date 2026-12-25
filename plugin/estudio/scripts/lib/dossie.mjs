@@ -6,7 +6,9 @@ import { kitOfVideo } from './kit.mjs';
 import { DOSSIE, ROTEIRO } from './layout.mjs';
 import { OWN_SCRIPT_MIN_SECONDS, SHORT_MAX_SECONDS } from './limites.mjs';
 import { scriptSentences } from './roteiro.mjs';
-import { isObject, normalizedWords, parseJson } from './valores.mjs';
+import {
+  isHttpUrl, isLine, isObject, normalizedWords, parseJson,
+} from './valores.mjs';
 import { scriptJudgement } from './veredito.mjs';
 import {
   findVideo, isShort, readVideoRecord, registrarVideo,
@@ -36,6 +38,22 @@ function isReferenceWork(url, host) {
   return ENCYCLOPEDIA_HOST.test(host) || BLOG_HOST.test(host) || firstFolder === 'blog';
 }
 
+const FOOTAGE_LINES = ['mostra', 'gravadoEm', 'autor', 'filmadoPor', 'licenca'];
+
+// `gravacoes`: the footage of the event the research found free to use, [] when it found none.
+function footageListProblem(gravacoes) {
+  if (gravacoes === undefined) return null;
+  if (!Array.isArray(gravacoes)) return 'gravacoes must be a list, empty when the event has no free footage';
+  for (const [index, footage] of gravacoes.entries()) {
+    const where = `gravacoes[${index}]`;
+    if (!isObject(footage)) return `${where} must be an object`;
+    if (!isHttpUrl(footage.pagina)) return `${where}.pagina must be the web address of its page`;
+    const missing = FOOTAGE_LINES.find((field) => !isLine(footage[field]));
+    if (missing) return `${where}.${missing} must be text, in one line`;
+  }
+  return null;
+}
+
 function dossieShapeProblem(data) {
   if (!isObject(data)) return 'must be a JSON object with schemaVersion and afirmacoes';
   if (data.schemaVersion !== 1) return 'schemaVersion must be 1';
@@ -51,7 +69,7 @@ function dossieShapeProblem(data) {
     if (!Array.isArray(claim.fontes)) return `${where}.fontes must be a list`;
     if (claim.divergencia != null && typeof claim.divergencia !== 'string') return `${where}.divergencia must be text or null`;
   }
-  return null;
+  return footageListProblem(data.gravacoes);
 }
 
 function sourceProblems(source, claim, index) {
@@ -205,7 +223,7 @@ function inspect(folder, projetoNome, videoNome) {
     dir,
     dossieFile,
     report: {
-      checked: true, projeto, video, status, afirmacoes: data.afirmacoes.length, pronto: problemas.length === 0, problemas, frasesSemAfirmacao, tamanho,
+      checked: true, projeto, video, status, afirmacoes: data.afirmacoes.length, gravacoes: data.gravacoes?.length ?? null, pronto: problemas.length === 0, problemas, frasesSemAfirmacao, tamanho,
     },
   };
 }
