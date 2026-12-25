@@ -9,6 +9,7 @@ import {
 import { LIMITS, limitedRefusal, withLimitWaits } from './limits.mjs';
 import { refuseInput, requireVideoFolder, writeAtomically } from './outputs.mjs';
 import { imageCost } from './prices.mjs';
+import { pictureFacts } from './picture-facts.mjs';
 import { post } from './provider-call.mjs';
 import { Refusal } from './refusal.mjs';
 import { SERVICES, credentialsOf, requestTimeoutMs } from './services.mjs';
@@ -74,7 +75,9 @@ function referencesOf(paths) {
   });
 }
 
-export function drawablePrompt({ prompt, shows, style }) {
+export function drawablePrompt({
+  prompt, shows, style, era, absent, people, rightHalf,
+}) {
   if (typeof prompt !== 'string' || prompt.trim() === '') throw refuseInput('There is no prompt to draw.');
   if (!SHOWS.includes(shows) && !Object.hasOwn(FORBIDDEN, shows ?? '')) throw refuseInput(`Say what the image shows: one of ${SHOWS.join(', ')}.`);
   if (Object.hasOwn(FORBIDDEN, shows)) throw forbid(shows);
@@ -82,8 +85,11 @@ export function drawablePrompt({ prompt, shows, style }) {
   if (documentWords) {
     throw new Refusal('forbidden', `The prompt reads as a document ("${documentWords}"). ${FORBIDDEN.document}`, { matched: documentWords });
   }
+  const facts = pictureFacts({
+    prompt, shows, era, absent, people, rightHalf,
+  });
   const styleText = typeof style === 'string' ? style.trim() : '';
-  return [prompt.trim(), styleText, NO_TEXT_CLAUSE].filter(Boolean).join(' ');
+  return [prompt.trim(), facts, styleText, NO_TEXT_CLAUSE].filter(Boolean).join(' ');
 }
 
 export function imageRequestOf(args) {

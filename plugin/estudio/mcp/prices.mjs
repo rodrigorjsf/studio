@@ -78,3 +78,17 @@ export const imageCost = ({ imageSize, model = IMAGE_MODEL }) => ({
   currency: 'USD',
   priceDate: PRICE_DATE,
 });
+
+// The tiny text request that proves Gemini still takes paid requests (spending-check.mjs).
+export const CHECK_OUTPUT_TOKENS = 16;
+const CHECK_INPUT_TOKENS = 10;
+
+export function checkCost({ today }) {
+  const rates = REVIEW_USD_PER_MILLION[today < GEMINI_RATE_CHANGE_DATE ? 'before' : 'after'];
+  return {
+    usd: dollars((CHECK_INPUT_TOKENS * rates.input + CHECK_OUTPUT_TOKENS * rates.output) / MILLION),
+    basis: `At most ${CHECK_INPUT_TOKENS} tokens at ${rates.input} USD per million and ${CHECK_OUTPUT_TOKENS} at ${rates.output} USD per million: Gemini 3.8 Flash list price`,
+    currency: 'USD',
+    priceDate: PRICE_DATE,
+  };
+}
