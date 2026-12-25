@@ -1,7 +1,8 @@
 // How bright the pictures of a Narrado Vídeo are, from 0 (black) to 255 (white): measured in the
 // finished render by the Prova, and estimated by `claridade` from the pictures and their framing
 // before a render is paid for in hours. Cards and drawn diagrams are not pictures, so they do not count.
-// Both also hold the burned-in captions against the picture behind them (legenda-legivel.mjs).
+// Both also hold the burned-in captions against the picture behind them (legenda-legivel.mjs), which
+// is advice: the measure does not see the captions' own shadow.
 import path from 'node:path';
 import fs from 'node:fs';
 import { kitOfVideo } from './kit.mjs';
@@ -12,7 +13,7 @@ import { inconclusive } from './pacote.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
 import { works } from './programa.mjs';
 import {
-  brightnessOfLook, framingOf, lookOf, lookSizeOf, unreadableByShot,
+  brightnessOfLook, framingOf, lookOf, lookSizeOf, pictureMask, unreadableByShot,
 } from './prova-quadros.mjs';
 import { FRAME_SIZES, compositionOf } from './render-narrado.mjs';
 import { schedulerOfThisComputer } from './scheduler.mjs';
@@ -48,16 +49,22 @@ function pictureShots(dir) {
 
 const round = (value) => Math.round(value);
 
-// The channel's Kit may ask for the dark look on the whole Vídeo (`canal.visual.tom` "sombrio"):
-// then nothing here is a problem. Otherwise a shot is dark only where it says so.
-function judged(shots, brightnessOf, kit) {
+// Who asked for the dark look on the whole Vídeo: the channel's Kit (`canal.visual.tom` "sombrio") or
+// this Vídeo's framing file (`tom` "sombrio" at its top). Then nothing here is a problem. Otherwise a
+// shot is dark only where it says so, and those shots still count in the Vídeo's average.
+function darkChoiceOf(dir) {
+  if (kitOfVideo(dir)?.canal?.visual?.tom === TOM_SOMBRIO) return 'kit';
+  return readJson(path.join(dir, ENQUADRAMENTO))?.tom === TOM_SOMBRIO ? 'video' : null;
+}
+
+function judged(shots, brightnessOf, darkChoice) {
   const measured = shots.flatMap((shot) => {
     const brilho = brightnessOf(shot);
     return typeof brilho === 'number' ? [{ ...shot, brilho }] : [];
   });
   const seconds = measured.reduce((sum, shot) => sum + shot.segundos, 0);
   const media = seconds > 0 ? measured.reduce((sum, shot) => sum + shot.brilho * shot.segundos, 0) / seconds : null;
-  if (kit?.canal?.visual?.tom === TOM_SOMBRIO) return { measured, media, escuras: [], problems: [] };
+  if (darkChoice) return { measured, media, escuras: [], problems: [] };
   const escuras = measured.filter(({ brilho, darkOnPurpose }) => !darkOnPurpose && brilho < CLARIDADE_MINIMA_DA_CENA);
   const problems = [];
   if (media !== null && media < CLARIDADE_MINIMA_DO_VIDEO) {
@@ -72,17 +79,20 @@ function judged(shots, brightnessOf, kit) {
 export function brightnessEntry({ dir, frames }) {
   if (!frames.quadros) return inconclusive('brightness', frames.message);
   const brightnessByShot = new Map(frames.quadros.map(({ cena, brilho }) => [cena, brilho]));
-  const { media, escuras, problems } = judged(pictureShots(dir), ({ cena }) => brightnessByShot.get(cena), kitOfVideo(dir));
+  const sombrioPor = darkChoiceOf(dir);
+  const { media, escuras, problems } = judged(pictureShots(dir), ({ cena }) => brightnessByShot.get(cena), sombrioPor);
   return {
     check: 'brightness',
     status: problems.length > 0 ? 'failed' : 'passed',
     ...(problems.length > 0 ? { message: problems.join('; ') } : {}),
     media: media === null ? null : round(media),
     escuras: escuras.map(({ cena }) => cena),
+    sombrioPor,
   };
 }
 
-// The captions of the finished frames. A Kit with no captions has nothing to check.
+// The captions of the finished frames. A Kit with no captions has nothing to check, and low contrast
+// leaves the check inconclusive: it is for a person to look at, and never holds a render back.
 export async function captionsEntry({
   scheduler, ffmpeg, dir, media, frames,
 }) {
@@ -93,7 +103,7 @@ export async function captionsEntry({
   const message = captionProblem(await unreadableByShot({
     scheduler, ffmpeg, dir, quadros: frames.quadros, kit, media,
   }));
-  return { check: 'captions', status: message ? 'failed' : 'passed', ...(message && { message }), contorno: null };
+  return message ? inconclusive('captions', message) : { check: 'captions', status: 'passed', contorno: null };
 }
 
 async function estimatedShot({
@@ -107,7 +117,11 @@ async function estimatedShot({
   const framing = framed({ cena: shot.cena });
   const look = await lookOf(scheduler, ffmpeg, file, size, framing, at)
     ?? (at > 0 ? await lookOf(scheduler, ffmpeg, file, size, framing) : null);
-  return look ? { brilho: brightnessOfLook(look, framing), ilegiveis: captionsNeedAPicture(kit) ? unreadableCaptions(kit, look, size) : [] } : none;
+  if (!look) return none;
+  const mask = await pictureMask({
+    scheduler, ffmpeg, file, frame: size, size, framing: framing.framing,
+  });
+  return { brilho: brightnessOfLook(look, mask), ilegiveis: captionsNeedAPicture(kit) ? unreadableCaptions(kit, look, size) : [] };
 }
 
 export async function claridade(folder, projetoNome, videoNome, ffmpeg) {
@@ -124,9 +138,9 @@ export async function claridade(folder, projetoNome, videoNome, ffmpeg) {
     scheduler: schedulerOfThisComputer(), ffmpeg, dir, size: lookSizeOf(FRAME_SIZES[compositionOf(record)]), framed: framingOf(dir), kit,
   };
   const estimates = await Promise.all(shots.map(async (shot) => ({ ...shot, ...await estimatedShot(context, shot) })));
-  const { measured, media, problems } = judged(estimates, ({ brilho }) => brilho, kit);
-  const captions = captionProblem(estimates);
-  if (captions) problems.push(captions);
+  const sombrioPor = darkChoiceOf(dir);
+  const { measured, media, problems } = judged(estimates, ({ brilho }) => brilho, sombrioPor);
+  if (fs.existsSync(path.join(dir, ENQUADRAMENTO)) && !isObject(readJson(path.join(dir, ENQUADRAMENTO)))) problems.push(`${ENQUADRAMENTO} is not a JSON object, so no framing or \`tom\` was read and the render would stop on it`);
   const unknown = shots.filter(({ tom }) => tom !== null && !isTomChosen(tom)).map(({ cena }) => cena);
   if (unknown.length > 0) problems.push(`\`tom\` must be ${NOMES_DE_TOM.map((name) => `"${name}"`).join(', ')}, false, or an object with brilho, saturacao and azul: scenes ${unknown.join(', ')}`);
   return {
@@ -139,6 +153,8 @@ export async function claridade(folder, projetoNome, videoNome, ffmpeg) {
     alvo: CLARIDADE_ALVO,
     cenas: measured.map(({ cena, brilho }) => ({ cena, brilho: round(brilho) })),
     semMedida: estimates.filter(({ brilho }) => brilho === null).map(({ cena, ativo }) => ({ cena, ativo })),
+    sombrioPor,
     problemas: problems,
+    avisos: [captionProblem(estimates)].filter(Boolean),
   };
 }

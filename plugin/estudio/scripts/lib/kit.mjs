@@ -62,12 +62,14 @@ const NARRADO_DEFAULTS = {
   },
 };
 
+const HIGHLIGHTED_WORD = 'palavra-destacada';
+
 // The captions the studio gives a Short, watched on a phone over photographs: large capitals in the
 // title font, a black outline and the spoken word in yellow. The Kit's `legendas.curtos` changes any
 // of them, and `null` there keeps the captions of the long Vídeo.
 const SHORT_CAPTIONS = {
   ativas: true,
-  estilo: 'palavra-destacada',
+  estilo: HIGHLIGHTED_WORD,
   fonte: 'titulo',
   tamanho: 104,
   cor: '#FFFFFF',
@@ -299,7 +301,9 @@ const CAPTION_FIELDS = {
 const anyOf = (fields) => shape(Object.fromEntries(Object.entries(fields).map(([key, check]) => [key, optional(check)])));
 const CAPTION_SHAPE = shape({ ...CAPTION_FIELDS, curtos: optional(orNull(anyOf(CAPTION_FIELDS))) });
 
-export const captionColorsOf = (legendas) => ['cor', 'destaque'].map((campo) => ({ campo, cor: legendas?.[campo] })).filter(({ cor }) => isColor(cor));
+// The colours the captions are drawn in: `destaque` only in the style that highlights the spoken word.
+export const captionColorsOf = (legendas) => (legendas?.estilo === HIGHLIGHTED_WORD ? ['cor', 'destaque'] : ['cor'])
+  .map((campo) => ({ campo, cor: legendas?.[campo] })).filter(({ cor }) => isColor(cor));
 
 const checkOutline = (legendas, ctx, where) => {
   if (!isColor(legendas?.contorno)) return;

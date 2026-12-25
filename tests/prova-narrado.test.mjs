@@ -353,6 +353,13 @@ test('a shot the framing file shows whole on a dark Kit background is held again
   assert.equal(frames.status, 'passed', frames.message);
   assert.ok(frames.quadros[1].brilho > 120, `the bars beside the whole picture were measured with it: ${frames.quadros[1].brilho}`);
   assert.deepEqual([brightness.status, brightness.escuras], ['failed', [1]], brightness.message);
+
+  fs.writeFileSync(path.join(dark.video, 'construcao', 'enquadramento.json'), JSON.stringify({ cenas: { 2: { modo: 'inteiro', fundo: 'desfocado' } } }));
+  const blurred = 'revisao/v01/desfocada.mp4';
+  ffmpeg('-i', path.join(dark.video, relative), '-vf', "drawbox=x=0:w=460:h=ih:c=0x404040:t=fill,drawbox=x=820:w=460:h=ih:c=0x404040:t=fill", '-c:v', 'libx264', '-c:a', 'copy', path.join(dark.video, blurred));
+  standIn('desfocada', { whisper: SCRIPT, vosk: shifted(SCRIPT, 0.04) });
+  const beside = byCheck(prova(blurred, { folder: dark.dir })).frames.quadros[1].brilho;
+  assert.ok(Math.abs(beside - frames.quadros[1].brilho) <= 3, `the blurred copy beside the whole picture was measured with it: ${beside} against ${frames.quadros[1].brilho}`);
 });
 
 test('a render graded with the framing file\'s dark tom is held against references graded the same way, so no shot is mistaken for another', needsFfmpeg, () => {
@@ -419,7 +426,7 @@ test('a render graded with the framing file\'s dark tom is held against referenc
   writeKit(graded.dir, PROJETO, kit);
   const asked = byCheck(prova(relative, { folder: graded.dir }));
   assert.equal(asked.brightness.status, 'passed', 'a channel that asks for the dark look keeps it');
-  assert.equal(asked.captions.status, 'failed');
+  assert.equal(asked.captions.status, 'inconclusive', 'low contrast is for a person to look at and never refuses the render');
   assert.match(asked.captions.message, /^the captions have less than 3:1 contrast with the picture behind them, and the Kit draws no outline \(legendas\.contorno\): scene 1 \(destaque #B3261E [12](\.\d)?:1\), scene 2 /);
 });
 
@@ -568,7 +575,7 @@ test('a Narrado Vídeo whose Plano has no insert on a word leaves the sync check
   standIn('sem-plano', { whisper: SCRIPT, vosk: shifted(SCRIPT, 0.04) });
   const out = prova(relative, { folder: bare.dir });
   assert.deepEqual(statusesOf(out), {
-    loudness: 'passed', clipping: 'passed', silence: 'passed', frames: 'inconclusive', speech: 'passed', sync: 'inconclusive',
+    loudness: 'passed', clipping: 'passed', silence: 'passed', frames: 'inconclusive', brightness: 'inconclusive', captions: 'passed', speech: 'passed', sync: 'inconclusive',
   });
   assert.match(byCheck(out).sync.message, /no insert/);
 });

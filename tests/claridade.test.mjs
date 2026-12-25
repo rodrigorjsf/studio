@@ -54,11 +54,13 @@ test('the brightness of each picture is estimated from its file before any rende
   assert.deepEqual([out.problemas, out.semMedida, out.minimo, out.alvo], [[], [], { video: 65, cena: 40 }, [90, 130]]);
 });
 
-test('the bright look barely dims a picture, and the dark one takes a well lit Vídeo under the limit', needsFfmpeg, () => {
+const DARK_NUMBERS = { brilho: 0.62, saturacao: 0.25, azul: 0.15 };
+
+test('the bright look barely dims a picture, and a dark grade written in numbers takes a well lit Vídeo under the limit', needsFfmpeg, () => {
   const bright = claridade(videoWith([120, 120], { enquadramento: { tom: 'claro' } }));
   assert.equal(bright.passed, true, JSON.stringify(bright.problemas));
   assert.ok(brilhos(bright)[1] > 108, JSON.stringify(bright.cenas));
-  const dark = claridade(videoWith([120, 120], { enquadramento: { tom: 'sombrio' } }));
+  const dark = claridade(videoWith([120, 120], { enquadramento: { tom: DARK_NUMBERS } }));
   assert.equal(dark.passed, false);
   assert.match(dark.problemas.join('; '), /^the pictures average a brightness of \d+ of 255, under the 65 a viewer needs \(aim for 90 to 130\)$/);
 });
@@ -75,10 +77,36 @@ test('a shot too dark to read is named, unless it says it is dark on purpose', n
   near(brilhos(brightened)[2], 54);
 });
 
-test('a channel whose Kit asks for the dark look keeps it on the whole Vídeo', needsFfmpeg, () => {
-  const out = claridade(videoWith([100, 40], { enquadramento: { tom: 'sombrio' }, visual: { tom: 'sombrio' } }));
-  assert.equal(out.passed, true, JSON.stringify(out.problemas));
-  assert.ok(out.media < 65);
+test('the dark look asked for by name on the whole Vídeo, by the channel\'s Kit or by this Vídeo alone, is not a problem, and the answer says who asked', needsFfmpeg, () => {
+  for (const [sombrioPor, options] of [
+    ['kit', { enquadramento: { tom: 'sombrio' }, visual: { tom: 'sombrio' } }],
+    ['video', { enquadramento: { tom: 'sombrio' } }],
+  ]) {
+    const out = claridade(videoWith([100, 40], options));
+    assert.equal(out.passed, true, JSON.stringify(out.problemas));
+    assert.ok(out.media < 65);
+    assert.equal(out.sombrioPor, sombrioPor);
+  }
+  const shotByShot = claridade(videoWith([110, 110, 110], { enquadramento: { tom: 'claro', cenas: { 1: { tom: 'sombrio' }, 2: { tom: 'sombrio' }, 3: { tom: 'sombrio' } } } }));
+  assert.equal(shotByShot.passed, false, 'every shot marked dark is a dark Vídeo nobody asked for');
+  assert.equal(shotByShot.sombrioPor, null);
+});
+
+test('a picture that came dark is measured as the template lifts it, however much, with what passes white clipped', needsFfmpeg, () => {
+  const lifted = (brilho, saturacao = 1) => ({ tom: { brilho, saturacao, azul: 0, sombra: 0 } });
+  const out = claridade(videoWith([25, 25, 200], { enquadramento: { cenas: { 1: lifted(1.8), 2: lifted(4), 3: lifted(3, 0.5) } } }));
+  assert.deepEqual(out.semMedida, []);
+  near(brilhos(out)[1], 45);
+  near(brilhos(out)[2], 100, 5);
+  near(brilhos(out)[3], 255);
+});
+
+test('a framing file that is not JSON is a problem before the render stops on it', needsFfmpeg, () => {
+  const prepared = videoWith([110], { enquadramento: { tom: 'claro' } });
+  fs.writeFileSync(path.join(prepared.video, 'construcao', 'enquadramento.json'), '{"tom": "cla');
+  const out = claridade(prepared);
+  assert.equal(out.passed, false);
+  assert.match(out.problemas.join('; '), /^construcao\/enquadramento\.json is not a JSON object/);
 });
 
 test('a picture shown whole is judged by itself, not by the bars of Kit background beside it', needsFfmpeg, () => {
@@ -121,9 +149,11 @@ test('captions with no outline that the pictures would hide are told before the 
   const kitFile = path.join(prepared.video, '..', '..', 'kit.json');
   const kit = JSON.parse(fs.readFileSync(kitFile, 'utf8'));
   fs.writeFileSync(kitFile, JSON.stringify({ ...kit, legendas: { ...kit.legendas, contorno: null, destaque: null } }));
-  assert.match(claridade(prepared).problemas.join('; '), /legendas\.contorno\): scene 2 \(cor #FFFFFF 1\.\d:1\)$/);
+  const hidden = claridade(prepared);
+  assert.match(hidden.avisos.join('; '), /legendas\.contorno\): scene 2 \(cor #FFFFFF 1\.\d:1\)$/);
+  assert.deepEqual([hidden.passed, hidden.problemas], [true, []], 'the captions are for a person to look at, never a refusal');
   fs.writeFileSync(kitFile, JSON.stringify({ ...kit, legendas: { ...kit.legendas, ativas: false, contorno: null } }));
-  assert.equal(claridade(prepared).passed, true, 'a Vídeo with no captions has none to hide');
+  assert.deepEqual(claridade(prepared).avisos, [], 'a Vídeo with no captions has none to hide');
 });
 
 test('a look name nobody defined is a problem before the render stops on it', needsFfmpeg, () => {

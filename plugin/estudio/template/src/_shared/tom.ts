@@ -17,10 +17,9 @@ const tomChamado = (escolhido: TomEscolhido): Tom => {
 };
 
 // A shot's own `tom` wins over the Vídeo's; `false` shows the picture with no grade at all.
-export const tomDaCena = (daCena: TomEscolhido | boolean | undefined, doVideo: TomEscolhido | undefined): Tom | undefined => {
-  if (daCena === false) return undefined;
-  const escolhido = daCena === undefined || daCena === true ? doVideo : daCena;
-  return escolhido === undefined ? undefined : tomChamado(escolhido);
+export const tomDaCena = (daCena: TomEscolhido | boolean | null | undefined, doVideo: TomEscolhido | false | null | undefined): Tom | undefined => {
+  const escolhido = daCena === undefined || daCena === null || daCena === true ? doVideo : daCena;
+  return escolhido === undefined || escolhido === null || escolhido === false ? undefined : tomChamado(escolhido);
 };
 
 export const sombraDe = (tom: Tom) => Math.min(1, Math.max(0, tom.sombra ?? 1));

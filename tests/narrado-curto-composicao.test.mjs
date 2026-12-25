@@ -61,6 +61,9 @@ before(async () => {
     still(top, 'legenda-no-topo', 7 * FRAME_RATE),
     still(outlined, 'legenda-com-contorno', 7 * FRAME_RATE, said('o', 'fogo', 'subiu')),
     still(outlined, 'legenda-de-palavra-longa', 7 * FRAME_RATE, said('inconstitucionalissimamente')),
+    still(outlined, 'legenda-de-tres-palavras', 7 * FRAME_RATE, said('hospital', 'atendeu', 'pessoas')),
+    still(outlined, 'legenda-na-primeira-palavra', 7 * FRAME_RATE, { legenda: [{ texto: 'hospital', inicio: 0 }, { texto: 'atendeu', inicio: 8 }, { texto: 'pessoas', inicio: 8.5 }] }),
+    still(outlined, 'legenda-de-uma-palavra', 7 * FRAME_RATE, said('hospital')),
   ]);
 });
 
@@ -124,4 +127,15 @@ test('a word too long for the frame is drawn smaller, whole and inside the side 
   for (const region of margins) assert.equal(inBand('legenda-de-palavra-longa', region, SHORT_LEGENDAS.destaque), 0, `the word reaches x=${region.x}`);
   const edges = [{ x: 86, y: 1200, width: 80, height: 300 }, { x: 914, y: 1200, width: 80, height: 300 }];
   for (const region of edges) assert.ok(inBand('legenda-de-palavra-longa', region, SHORT_LEGENDAS.destaque) > 200, `the word does not fill the room up to x=${region.x}`);
+});
+
+test('three ordinary words of an outlined caption take two lines, inside the band a card keeps free for them, at one size from the first word on', needsRender, () => {
+  const aboveTheBand = { x: 0, y: 1100, width: FRAME.width, height: 140 };
+  for (const color of [SHORT_LEGENDAS.cor, SHORT_LEGENDAS.destaque, SHORT_LEGENDAS.contorno]) {
+    assert.equal(inBand('legenda-de-tres-palavras', aboveTheBand, color), 0, `${color} is drawn above the two lines`);
+  }
+  assert.ok(inBand('legenda-de-tres-palavras', CAPTION_AREA, SHORT_LEGENDAS.destaque) > 3000, 'the third word is not drawn');
+  const alone = inBand('legenda-de-uma-palavra', CAPTION_AREA, SHORT_LEGENDAS.destaque);
+  const first = inBand('legenda-na-primeira-palavra', CAPTION_AREA, SHORT_LEGENDAS.destaque);
+  assert.ok(first < alone, `the first word is drawn at full size (${first} of ${alone} pixels) and shrinks when the others are said`);
 });

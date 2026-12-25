@@ -16,8 +16,7 @@ import { readJson } from './valores.mjs';
 const VIEWING_LONG_SIDE = 960;
 const SAMPLE_SIDE = 32;
 const BLANK_DEVIATION = 3;
-const SAME_GRAY = 6;
-const SMALLEST_PICTURE_SHARE = 0.1;
+const INSIDE_PICTURE = 255;
 const SHEET_COLUMNS = 6;
 const SHEET_TILE_HEIGHT = 360;
 const SHEET_GAP = 6;
@@ -49,11 +48,12 @@ function deviationOf(samples) {
   return Math.sqrt(samples.reduce((sum, value) => sum + (value - mean) ** 2, 0) / samples.length);
 }
 
-// The mean gray of a frame's picture. A whole picture (`modo` "inteiro") leaves bars of the Kit's
-// background beside it, and those say nothing about the picture, so they are left out.
-export function brightnessOf(samples, background) {
-  const picture = background === null ? samples : samples.filter((value) => Math.abs(value - background) > SAME_GRAY);
-  const measured = picture.length >= samples.length * SMALLEST_PICTURE_SHARE ? picture : samples;
+// The mean gray of a frame's picture. A whole picture (`modo` "inteiro") leaves the Kit's background
+// or a dark blurred copy beside it, and those say nothing about the picture, so its `mask` (from
+// pictureMask) leaves them out.
+export function brightnessOf(samples, mask) {
+  const picture = mask ? samples.filter((_, index) => mask[index] === INSIDE_PICTURE) : samples;
+  const measured = picture.length > 0 ? picture : samples;
   return roundMs(measured.reduce((sum, value) => sum + value, 0) / measured.length);
 }
 
@@ -63,7 +63,7 @@ function viewingSize(media) {
 }
 
 async function extractFrame({
-  scheduler, ffmpeg, renderFile, media, tempo, file, barsGray,
+  scheduler, ffmpeg, renderFile, media, tempo, file, mask,
 }) {
   const { width, height } = viewingSize(media);
   const graph = `[0:v:0]scale=${width}:${height},split[viewing][probe];[probe]scale=${SAMPLE_SIDE}:${SAMPLE_SIDE},format=gray[sample]`;
@@ -75,7 +75,7 @@ async function extractFrame({
   const sample = extracted.code === 0 ? extracted.stdout : null;
   if (!sample || sample.length !== SAMPLE_SIDE * SAMPLE_SIDE || !fs.existsSync(file)) return { problem: 'could not be extracted' };
   const grays = [...sample];
-  return deviationOf(grays) < BLANK_DEVIATION ? { problem: 'is a blank frame' } : { brilho: brightnessOf(grays, barsGray) };
+  return deviationOf(grays) < BLANK_DEVIATION ? { problem: 'is a blank frame' } : { brilho: brightnessOf(grays, mask) };
 }
 
 export const lookSizeOf = (media) => ({ width: LOOK_WIDTH, height: Math.max(2, Math.round((LOOK_WIDTH * media.altura) / media.largura)) });
@@ -84,10 +84,26 @@ const MIDDLE_OF_SHOT = 0.5;
 const isPercentPair = (value) => Array.isArray(value) && value.length === 2 && value.every((part) => typeof part === 'number' && part >= 0 && part <= 100);
 const isColor = (value) => typeof value === 'string' && /^#[0-9A-Fa-f]{6}$/.test(value);
 
-function framingGraph({ width, height }, framing, background) {
-  if (framing.modo === 'inteiro') {
-    return `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=area,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=0x${background.slice(1)}`;
-  }
+const wholePicture = ({ width, height }, background) => `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=area,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=0x${background.slice(1)}`;
+
+// Where a picture shown whole sits in its frame: one byte per pixel of `size`, INSIDE_PICTURE where
+// the picture covers it. Null for a picture that covers the frame, or one ffmpeg cannot read.
+export async function pictureMask({
+  scheduler, ffmpeg, file, frame, size, framing,
+}) {
+  if (framing.modo !== 'inteiro') return null;
+  const graph = `format=rgb24,lutrgb=r=255:g=255:b=255,${wholePicture(frame, '#000000')},scale=${size.width}:${size.height}:flags=area,format=gray`;
+  const run = await scheduler.run(FFMPEG_STEP, () => runToolAsync(
+    ffmpeg,
+    ['-v', 'error', '-i', file, '-vf', graph, '-frames:v', '1', '-f', 'rawvideo', '-'],
+    { maxBuffer: BUFFER_BYTES },
+  ));
+  return run.status === 0 && run.stdout.length === size.width * size.height ? run.stdout : null;
+}
+
+function framingGraph(size, framing, background) {
+  const { width, height } = size;
+  if (framing.modo === 'inteiro') return wholePicture(size, background);
   const [x, y] = isPercentPair(framing.foco) ? framing.foco : [50, 50];
   const [toX, toY] = isPercentPair(framing.ate) ? framing.ate : [x, y];
   const kept = (from, to) => (from + (to - from) * MIDDLE_OF_SHOT) / 100;
@@ -121,6 +137,13 @@ function pictureMatrix({ brilho, saturacao }) {
 }
 
 const mixerOf = (matrix) => `colorchannelmixer=${['r', 'g', 'b'].flatMap((out, row) => ['r', 'g', 'b'].map((from, column) => `${out}${from}=${matrix[row][column].toFixed(5)}`)).join(':')}`;
+
+// ffmpeg's colour mixer takes no factor above 2, and CSS clips what `brightness` lifts past white
+// before `saturate` reads it, so a lift is a step of its own.
+const liftOf = (brilho) => `lutrgb=${['r', 'g', 'b'].map((channel) => `${channel}='min(255,val*${brilho})'`).join(':')}`;
+const pictureFilter = ({ brilho, saturacao }) => (brilho > 1
+  ? `${liftOf(brilho)},${mixerOf(pictureMatrix({ brilho: 1, saturacao }))}`
+  : mixerOf(pictureMatrix({ brilho, saturacao })));
 
 const clamp01 = (value) => Math.min(1, Math.max(0, value));
 
@@ -164,9 +187,6 @@ function graded(look, size, {
 
 const LUMA = [0.299, 0.587, 0.114];
 const grayOfRgb = (red, green, blue) => LUMA[0] * red + LUMA[1] * green + LUMA[2] * blue;
-const grayOf = (color) => grayOfRgb(...rgbOf(color));
-
-const barsGrayOf = ({ framing, background }) => (framing.modo === 'inteiro' && framing.fundo !== 'desfocado' ? grayOf(background) : null);
 
 export function framingOf(dir) {
   const kit = kitOfVideo(dir);
@@ -188,7 +208,7 @@ export function framingOf(dir) {
 export async function lookOf(scheduler, ffmpeg, file, size, {
   framing = {}, background = '#000000', accent = '#000000', tom = null, escurecer = 0, tensao = false,
 } = {}, second = 0) {
-  const picture = tom ? `${mixerOf(pictureMatrix(tom))},` : '';
+  const picture = tom ? `${pictureFilter(tom)},` : '';
   const graph = `format=rgb24,${picture}${framingGraph(size, framing, background)},format=rgb24`;
   const { width, height } = size;
   const run = await scheduler.run(FFMPEG_STEP, () => runToolAsync(
@@ -203,9 +223,9 @@ export async function lookOf(scheduler, ffmpeg, file, size, {
 }
 
 // The brightness a picture will have in the finished frame, from its file and its framing alone.
-export function brightnessOfLook(look, { framing, background }) {
+export function brightnessOfLook(look, mask) {
   const grays = Array.from({ length: look.length / 3 }, (_, pixel) => grayOfRgb(look[pixel * 3], look[pixel * 3 + 1], look[pixel * 3 + 2]));
-  return brightnessOf(grays, framing.modo === 'inteiro' ? grayOf(background) : null);
+  return brightnessOf(grays, mask);
 }
 
 function distance(left, right) {
@@ -295,8 +315,11 @@ async function extractedShots({
 }) {
   const reached = shots.filter((shot) => shot.reached);
   const framed = framingOf(dir);
-  const extractions = await Promise.all(reached.map(({ scene, quadro, file }) => extractFrame({
-    scheduler, ffmpeg, renderFile, media, tempo: quadro.tempo, file, barsGray: barsGrayOf(framed(scene)),
+  const maskOf = ({ detalhes: { ativo }, ...scene }) => (isInsideVideo(ativo) ? pictureMask({
+    scheduler, ffmpeg, file: path.join(dir, ...ativo.split('/')), frame: viewingSize(media), size: { width: SAMPLE_SIDE, height: SAMPLE_SIDE }, framing: framed(scene).framing,
+  }) : null);
+  const extractions = await Promise.all(reached.map(async ({ scene, quadro, file }) => extractFrame({
+    scheduler, ffmpeg, renderFile, media, tempo: quadro.tempo, file, mask: await maskOf(scene),
   })));
   const extractionOf = new Map(reached.map((shot, index) => [shot, extractions[index]]));
   return shots.map((shot) => ({ ...shot, extraction: extractionOf.get(shot) }));

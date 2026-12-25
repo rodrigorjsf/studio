@@ -59,6 +59,7 @@ test('the Kit refuses an outline its captions cannot be read against, in the lon
   ]);
   assert.deepEqual(editKit(dir, { curtos: { tamanho: 20, brilho: 1 } }).errors, ['legendas.curtos.tamanho must be at least 40 (px on the frame\'s short side at 1080 px, in every Formato)']);
   assert.deepEqual(editKit(dir, { contorno: 'preto' }).errors, ['legendas.contorno must be a color like "#1A2B3C"']);
+  assert.equal(editKit(dir, { estilo: 'simples', destaque: '#701812', contorno: '#000000' }).edited, true, 'a highlight the style never draws does not refuse the outline');
   assert.equal(editKit(dir, { contorno: null, curtos: null }).edited, true);
 });
 
@@ -66,11 +67,12 @@ const solid = (size, gray) => Buffer.alloc(size.width * size.height * 3, gray);
 
 test('captions with no outline are held against the picture behind them, in the band where they are written', () => {
   const size = { width: 54, height: 96 };
-  const kit = { legendas: { ativas: true, tamanho: 56, cor: '#FFFFFF', destaque: '#B3261E', posicao: 'inferior' } };
+  const kit = { legendas: { ativas: true, estilo: 'palavra-destacada', tamanho: 56, cor: '#FFFFFF', destaque: '#B3261E', posicao: 'inferior' } };
   const band = captionBandOf(kit, size);
   assert.ok(band.top > size.height * 0.68 && band.bottom <= size.height * 0.79, JSON.stringify(band));
   const over = (gray) => unreadableCaptions(kit, solid(size, gray), size).map(({ campo }) => campo);
   assert.deepEqual([over(0x10), over(0x60), over(0xF0)], [['destaque'], ['destaque'], ['cor']]);
+  assert.deepEqual(unreadableCaptions({ legendas: { ...kit.legendas, estilo: 'simples' } }, solid(size, 0x60), size), [], 'a highlight the style never draws is not judged');
   const brightAbove = solid(size, 0x20);
   brightAbove.fill(0xF0, 0, size.width * band.top * 3);
   assert.deepEqual(unreadableCaptions({ legendas: { ...kit.legendas, destaque: '#FFD700' } }, brightAbove, size), [], 'only the band behind the words counts');

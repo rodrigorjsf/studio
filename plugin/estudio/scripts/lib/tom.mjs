@@ -17,8 +17,8 @@ export const isTomChosen = (chosen) => (typeof chosen === 'string'
 
 // What the template's `tomDaCena` picks: a shot's own `tom` before the Vídeo's, and none for `false`.
 export const chosenTom = (ofShot, ofVideo) => {
-  if (ofShot === false) return null;
-  return (ofShot === undefined || ofShot === null || ofShot === true ? ofVideo : ofShot) ?? null;
+  const chosen = ofShot === undefined || ofShot === null || ofShot === true ? ofVideo : ofShot;
+  return chosen === false ? null : chosen ?? null;
 };
 
 export function tomDaCena(ofShot, ofVideo) {

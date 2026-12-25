@@ -14,6 +14,9 @@ test('a Vídeo or a shot names its look, a shot wins over the Vídeo, and the te
     [false, 'claro'],
     ['sombrio', 'claro'],
     ['claro', undefined],
+    [null, 'claro'],
+    [undefined, false],
+    ['claro', false],
     [OWN_NUMBERS, 'claro'],
     [undefined, OWN_NUMBERS],
   ];
@@ -22,6 +25,7 @@ test('a Vídeo or a shot names its look, a shot wins over the Vídeo, and the te
     assert.deepEqual(studio.tomDaCena(ofShot, ofVideo) ?? undefined, template.tomDaCena(ofShot, ofVideo), label);
   }
   assert.equal(template.tomDaCena(false, 'claro'), undefined);
+  assert.deepEqual(template.tomDaCena(null, 'claro'), template.tomDaCena('claro', undefined), 'an empty `tom` follows the Vídeo');
   assert.deepEqual(template.tomDaCena('sombrio', 'claro'), template.tomDaCena(undefined, 'sombrio'));
 });
 
