@@ -393,7 +393,7 @@ test('the Prova of a Narrado Vídeo with no approved script words and no Plano m
   gravar(path.join(video, 'revisao', 'v01', 'narrado.mp4'));
   const out = run('prova', dir, 'Minutos Finais', 'Pompeia', 'revisao/v01/narrado.mp4', tools.ffmpeg, tools.ffprobe, python, modelos()).out;
   assert.deepEqual(out.checks.map((entry) => [entry.check, entry.status]), [
-    ['loudness', 'passed'], ['clipping', 'passed'], ['silence', 'passed'], ['frames', 'inconclusive'], ['speech', 'inconclusive'], ['sync', 'inconclusive'],
+    ['loudness', 'passed'], ['clipping', 'passed'], ['silence', 'passed'], ['frames', 'inconclusive'], ['brightness', 'inconclusive'], ['captions', 'passed'], ['speech', 'inconclusive'], ['sync', 'inconclusive'],
   ]);
   assert.match(byCheck(out).speech.message, /approved script/);
   assert.match(byCheck(out).sync.message, /no insert/);

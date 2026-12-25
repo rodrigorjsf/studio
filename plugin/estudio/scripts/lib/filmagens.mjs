@@ -1,5 +1,6 @@
 // Real footage in a Narrado Vídeo: what a `video` shot of the Plano says about its clip, what the
 // clip found for it must prove before it is moved into the Vídeo, and how a clip may be drawn.
+import { CLIP_FILE } from './layout.mjs';
 import { SHOT_MEDIA } from './lista.mjs';
 import {
   isHttpUrl, isLine, isObject, isText, sameText,
@@ -11,7 +12,6 @@ export const FOOTAGE_RECORDS = ['acontecimento', 'ilustracao'];
 const [REAL_RECORD, ILLUSTRATION] = FOOTAGE_RECORDS;
 const WEB_ADDRESS = /https?:\/\/\S+/i;
 
-export const CLIP_FILE = /\.(mp4|mov|webm)$/i;
 // The shorter side of the picture, in pixels. Footage of the event itself is worth showing small.
 export const SHARP_CLIP_PIXELS = 720;
 export const MIN_CLIP_PIXELS = { [REAL_RECORD]: 360, [ILLUSTRATION]: SHARP_CLIP_PIXELS };

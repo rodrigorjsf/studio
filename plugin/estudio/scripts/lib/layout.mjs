@@ -198,5 +198,6 @@ export const matches = (pattern, value) => typeof value === 'string' && pattern.
 export const compositionIdProblem = (value, name = 'composicao') => (matches(COMPOSITION_ID, value) ? null : `${name} must be a composition id: letters, digits and dashes`);
 export const versionNameProblem = (value) => (matches(VERSION_NAME, value) ? null : 'versao must be a version name such as v01');
 export const IMAGE_FILE = /\.(jpe?g|png|webp)$/i;
+export const CLIP_FILE = /\.(mp4|mov|webm)$/i;
 export const formatName = (formato) => formato.replace(':', 'x');
 export const renderFileOf = (folderName, video, formato) => `${folderName}/${video} ${formatName(formato)}.mp4`;

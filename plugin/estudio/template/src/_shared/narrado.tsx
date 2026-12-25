@@ -4,6 +4,7 @@ import {Video} from '@remotion/media';
 import {DEFAULT_KIT, DIMENSIONS, Formato, Kit, KitProps, calculateKitMetadata, scaleToFrame, titleColorOn} from './kit';
 import {KitCaptions, Word, captionBand, fontStyle, useKitFonts} from './marca';
 import {captionWordsOf, cardTextOf} from './texto-narrado';
+import {Tom, TomEscolhido, sombraDe, tomDaCena} from './tom';
 import {
   Camara, CartaoAnimado, Chegada, LABEL_TOP_SHARE, RotuloDeLugar, TituloAnimado, DesenhoVetorial, Movimento, Pelicula, PlanoDe, Pulso, Saida, Textura, cameraOf, entradaFrames, entradaOf, overlapOf, useShotFrames,
 } from './movimento';
@@ -26,10 +27,12 @@ const FREE_MARGIN = 0.06;
 const BLUR_PX = 40;
 const BLUR_BRIGHTNESS = 0.45;
 const BLUR_SCALE = 1.15;
-const SCRIM_ALPHA = 'B3';
-const VIGNETTE_ALPHA = '99';
+const SCRIM_ALPHA = 0xb3 / 255;
+const VIGNETTE_ALPHA = 0x99 / 255;
 const NOTE_SIZE = 30;
 const NOTE_BACKGROUND = '#000000A6';
+
+export type {Tom} from './tom';
 
 export const ENQUADRAMENTO_FILE = 'construcao/enquadramento.json';
 
@@ -42,18 +45,16 @@ export type Enquadramento = Movimento & {
   fundo?: 'kit' | 'desfocado';
   clarear?: boolean;
   escurecer?: number;
-  tom?: boolean;
+  tom?: TomEscolhido | boolean;
   escala?: number;
   aviso?: string;
 };
-
-export type Tom = {brilho: number; saturacao: number; azul: number};
 
 // `cartoes` sets the look of every card of the Vídeo: `fundo` 'brilho' (a slow accent glow, the
 // default) or 'liso' (the Kit background alone); `fonte` 'sob-titulo' (a small line under the title,
 // the default) or 'rodape' (a line at the card's foot, in the text font at the Kit's body size).
 export type EstiloDosCartoes = {fundo?: 'brilho' | 'liso'; fonte?: 'sob-titulo' | 'rodape'};
-export type Enquadramentos = {tom?: Tom; textura?: Textura; cartoes?: EstiloDosCartoes; cenas?: Record<string, Enquadramento>};
+export type Enquadramentos = {tom?: TomEscolhido; textura?: Textura; cartoes?: EstiloDosCartoes; cenas?: Record<string, Enquadramento>};
 
 export type NarradoScene = {
   tipo: 'arquivo' | 'ia' | 'cartao';
@@ -198,14 +199,17 @@ const Card: React.FC<{kit: Kit; texto: string; quadro?: Enquadramento; estilo?: 
   );
 };
 
+const hexAlpha = (alpha: number) => Math.round(alpha * 255).toString(16).padStart(2, '0');
+
 const Grade: React.FC<{kit: Kit; tom?: Tom; escurecer?: number}> = ({kit, tom, escurecer = 0}) => {
   const progress = useProgress();
   const {fundo, destaque} = kit.cores;
+  const sombra = tom ? sombraDe(tom) : 0;
   return (
     <>
       {tom ? <AbsoluteFill style={{background: destaque, mixBlendMode: 'multiply', opacity: tom.azul}} /> : null}
-      {tom ? <AbsoluteFill style={{background: `radial-gradient(ellipse at 50% 45%, ${fundo}00 55%, ${fundo}${VIGNETTE_ALPHA} 100%)`}} /> : null}
-      {tom ? <AbsoluteFill style={{background: `linear-gradient(to bottom, ${fundo}00 45%, ${fundo}${SCRIM_ALPHA} 100%)`}} /> : null}
+      {sombra > 0 ? <AbsoluteFill style={{background: `radial-gradient(ellipse at 50% 45%, ${fundo}00 55%, ${fundo}${hexAlpha(VIGNETTE_ALPHA * sombra)} 100%)`}} /> : null}
+      {sombra > 0 ? <AbsoluteFill style={{background: `linear-gradient(to bottom, ${fundo}00 45%, ${fundo}${hexAlpha(SCRIM_ALPHA * sombra)} 100%)`}} /> : null}
       {escurecer > 0 ? <AbsoluteFill style={{background: fundo, opacity: escurecer * progress}} /> : null}
     </>
   );
@@ -256,13 +260,13 @@ const Aviso: React.FC<{kit: Kit; texto: string}> = ({kit, texto}) => {
   );
 };
 
-type FootageProps = {projeto: string; video: string; ativo: string; index: number; kit: Kit; quadro: Enquadramento; tom?: Tom};
+type FootageProps = {projeto: string; video: string; ativo: string; index: number; kit: Kit; quadro: Enquadramento; tom?: TomEscolhido};
 
 const Footage: React.FC<FootageProps> = ({projeto, video, ativo, index, kit, quadro, tom}) => {
   const progress = useProgress();
   const src = staticFile(`${projeto}/videos/${video}/${ativo}`);
-  const graded = quadro.tom === false ? undefined : tom;
-  const filter = graded ? `brightness(${graded.brilho}) saturate(${graded.saturacao})` : undefined;
+  const graded = tomDaCena(quadro.tom, tom);
+  const filter = graded && (graded.brilho !== 1 || graded.saturacao !== 1) ? `brightness(${graded.brilho}) saturate(${graded.saturacao})` : undefined;
   const [x, y] = quadro.foco ?? [50, 50];
   const [toX, toY] = quadro.ate ?? [x, y];
   const objectPosition = `${x + (toX - x) * progress}% ${y + (toY - y) * progress}%`;

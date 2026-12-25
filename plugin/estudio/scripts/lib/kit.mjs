@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KIT, KIT_ASSETS, MUSICA, VIDEO_KIT } from './layout.mjs';
 import { DEFAULT_TIPO } from './tipo.mjs';
+import { NOMES_DE_TOM } from './tom.mjs';
 import { isIsoDate, isLine, isObject, readJson } from './valores.mjs';
 
 const KIT_SCHEMA_VERSION = 1;
@@ -52,16 +53,49 @@ const NARRADO_DEFAULTS = {
       formulaDoTitulo: '',
     },
     voz: { provedor: null, voz: null, estilo: '' },
-    visual: { receita: 'C', estilo: '', ancoras: [] },
+    visual: {
+      receita: 'C', estilo: '', ancoras: [], tom: 'claro',
+    },
     pastaDeMusica: MUSICA,
     custo: { porVideo: null, porMes: null },
     segundaOpiniaoGemini: false,
   },
 };
 
+const HIGHLIGHTED_WORD = 'palavra-destacada';
+
+// The captions the studio gives a Short, watched on a phone over photographs: large capitals in the
+// title font, a black outline and the spoken word in yellow. The Kit's `legendas.curtos` changes any
+// of them, and `null` there keeps the captions of the long Vídeo.
+const SHORT_CAPTIONS = {
+  ativas: true,
+  estilo: HIGHLIGHTED_WORD,
+  fonte: 'titulo',
+  tamanho: 104,
+  cor: '#FFFFFF',
+  destaque: '#FFD700',
+  caixaAlta: true,
+  palavrasPorVez: 3,
+  contorno: '#000000',
+};
+
+export function shortCaptionsOf(kit) {
+  const { curtos, ...legendas } = kit.legendas;
+  return curtos === null ? legendas : { ...legendas, ...SHORT_CAPTIONS, ...curtos };
+}
+
+// The Kit a Short follows, made from the Kit of its Projeto or of its long Vídeo, and where its
+// captions came from: the studio's own, the Kit's `legendas.curtos` or the long Vídeo's.
+export function kitOfShort(kit) {
+  const { curtos } = kit.legendas;
+  const source = curtos === undefined ? 'estudio' : 'kit';
+  return { kit: { ...kit, legendas: shortCaptionsOf(kit) }, legendas: curtos === null ? 'video-longo' : source };
+}
+
 export function defaultKit(tipo = DEFAULT_TIPO) {
   const kit = JSON.parse(fs.readFileSync(DEFAULT_KIT, 'utf8'));
-  return tipo === 'narrado' ? { ...kit, ...structuredClone(NARRADO_DEFAULTS) } : kit;
+  if (tipo !== 'narrado') return kit;
+  return { ...kit, legendas: { ...kit.legendas, contorno: '#000000' }, ...structuredClone(NARRADO_DEFAULTS) };
 }
 
 // ---- checkers: each returns null when the value is fine, or a plain problem ----
@@ -79,7 +113,8 @@ const loudness = (v) => (v === null || (typeof v === 'number' && v >= -40 && v <
 const amountOrNull = (message) => (v) => (v === null || (typeof v === 'number' && Number.isFinite(v) && v >= 0) ? null : message);
 const dollars = amountOrNull('must be an amount in dollars (0 or more), or null');
 const budget = amountOrNull('must be a number of credits (0 or more) or null');
-const color = (v) => (typeof v === 'string' && /^#[0-9A-Fa-f]{6}$/.test(v) ? null : 'must be a color like "#1A2B3C"');
+const isColor = (v) => typeof v === 'string' && /^#[0-9A-Fa-f]{6}$/.test(v);
+const color = (v) => (isColor(v) ? null : 'must be a color like "#1A2B3C"');
 const isoDateOrNull = (v) => (v === null || isIsoDate(v) ? null : 'must be a date (ISO) or null');
 const orNull = (check) => (v, ...rest) => (v === null ? null : check(v, ...rest));
 const listOf = (check) => (v, ctx, where) => {
@@ -227,7 +262,9 @@ const CANAL_SHAPE = shape({
     formulasDeTitulo: optionNames,
   }),
   voz: voice,
-  visual: shape({ receita: oneOf(VISUAL_RECIPES), estilo: text, ancoras: listOf(asset) }),
+  visual: shape({
+    receita: oneOf(VISUAL_RECIPES), estilo: text, ancoras: listOf(asset), tom: optional(oneOf(NOMES_DE_TOM)),
+  }),
   pastaDeMusica: musicFolder,
   custo: shape({ porVideo: dollars, porMes: dollars }),
   segundaOpiniaoGemini: flag,
@@ -256,17 +293,39 @@ const legibleCaption = (v) => {
   return v >= LEGIBLE_CAPTION_PX ? null : `must be at least ${LEGIBLE_CAPTION_PX} (px on the frame's short side at 1080 px, in every Formato)`;
 };
 
+const CAPTION_FIELDS = {
+  ativas: flag, estilo: text, fonte: oneOf(['titulo', 'texto']), tamanho: legibleCaption,
+  cor: color, destaque: orNull(color), posicao: oneOf(['superior', 'centro', 'inferior']),
+  caixaAlta: flag, palavrasPorVez: positiveInt, contorno: optional(orNull(color)),
+};
+const anyOf = (fields) => shape(Object.fromEntries(Object.entries(fields).map(([key, check]) => [key, optional(check)])));
+const CAPTION_SHAPE = shape({ ...CAPTION_FIELDS, curtos: optional(orNull(anyOf(CAPTION_FIELDS))) });
+
+// The colours the captions are drawn in: `destaque` only in the style that highlights the spoken word.
+export const captionColorsOf = (legendas) => (legendas?.estilo === HIGHLIGHTED_WORD ? ['cor', 'destaque'] : ['cor'])
+  .map((campo) => ({ campo, cor: legendas?.[campo] })).filter(({ cor }) => isColor(cor));
+
+const checkOutline = (legendas, ctx, where) => {
+  if (!isColor(legendas?.contorno)) return;
+  captionColorsOf(legendas).filter(({ cor }) => contrastRatio(cor, legendas.contorno) < TITLE_CONTRAST_MIN)
+    .forEach(({ campo, cor }) => ctx.problem(`${where}.contorno`, `(${legendas.contorno}) and ${campo} (${cor}) have less than ${TITLE_CONTRAST_MIN}:1 contrast: the outline would not make the captions readable`));
+};
+
+const checkCaptions = (v, ctx, where) => {
+  const message = CAPTION_SHAPE(v, ctx, where);
+  if (message) return message;
+  checkOutline(v, ctx, where);
+  if (isObject(v.curtos)) checkOutline(shortCaptionsOf({ legendas: v }), ctx, `${where}.curtos`);
+  return null;
+};
+
 const KIT_SHAPE = shape({
   schemaVersion: (v) => (v === KIT_SCHEMA_VERSION ? null : `must be ${KIT_SCHEMA_VERSION}`),
   aprovadoEm: isoDateOrNull,
   formato: oneOf(FORMATOS),
   cores: mapOf(color, ['primaria', 'destaque', 'fundo', 'texto']),
   tipografia: shape({ titulo: font, texto: font, escala: mapOf(positive, ['titulo', 'corpo']) }),
-  legendas: shape({
-    ativas: flag, estilo: text, fonte: oneOf(['titulo', 'texto']), tamanho: legibleCaption,
-    cor: color, destaque: orNull(color), posicao: oneOf(['superior', 'centro', 'inferior']),
-    caixaAlta: flag, palavrasPorVez: positiveInt,
-  }),
+  legendas: checkCaptions,
   movimento: shape({
     intensidade: oneOf(['sutil', 'equilibrada', 'dominante']),
     ritmo: oneOf(['calmo', 'equilibrado', 'acelerado']),
@@ -294,15 +353,14 @@ const channelLuminance = (hex) => {
   return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
 };
 
-const luminanceOf = (color) => {
+export const luminanceOf = (color) => {
   const [red, green, blue] = [1, 3, 5].map((at) => channelLuminance(color.slice(at, at + 2)));
   return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
 };
 
-export const contrastRatio = (one, other) => {
-  const [lighter, darker] = [luminanceOf(one), luminanceOf(other)].sort((a, b) => b - a);
-  return (lighter + 0.05) / (darker + 0.05);
-};
+export const contrastOfLuminances = (one, other) => (Math.max(one, other) + 0.05) / (Math.min(one, other) + 0.05);
+
+export const contrastRatio = (one, other) => contrastOfLuminances(luminanceOf(one), luminanceOf(other));
 
 function titleContrastProblem(cores) {
   const { primaria, texto, fundo } = cores ?? {};

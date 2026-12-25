@@ -7,6 +7,7 @@ import {
 import { works } from './programa.mjs';
 import { scheduledMeasuresOf } from './medidas.mjs';
 import { audioEntries } from './prova-audio.mjs';
+import { brightnessEntry, captionsEntry } from './claridade.mjs';
 import { listenToRender, speechEntry } from './prova-fala.mjs';
 import { frameEntry } from './prova-quadros.mjs';
 import { secondListener, syncEntry } from './prova-sincronia.mjs';
@@ -75,7 +76,10 @@ async function runChecks({
     speechEntry({ listening, tipo, hearSecond }),
     ...(tipo === 'narrado' ? [hearSecond ? syncEntry({ dir, measuring, hearSecond }) : inconclusive('sync', MEASURING_TOOLS_MISSING)] : []),
   ]);
-  return { checks: [...entries, frames, speech, ...sync], audio, folhaDeContato: frames.folhaDeContato ?? null };
+  const pictures = tipo === 'narrado' ? [brightnessEntry({ dir, frames }), await captionsEntry({
+    scheduler, ffmpeg: tools.ffmpeg, dir, media, frames,
+  })].filter(Boolean) : [];
+  return { checks: [...entries, frames, ...pictures, speech, ...sync], audio, folhaDeContato: frames.folhaDeContato ?? null };
 }
 
 export async function prova(folder, projetoNome, videoNome, renderPath, ffmpeg, ffprobe, python, modelos) {
