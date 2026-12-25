@@ -10,6 +10,9 @@ after(cleanup);
 
 const PROJETO = 'Minutos Finais';
 const VIDEO = 'Pompeia';
+// The facts every shot carries, as in generate_image.
+const ROMA = { era: 'the year 79', absent: ['electric lights', 'modern boats'], people: 0 };
+const ROMA_NO_PEDIDO = 'The scene is set in the year 79: every building, vehicle, object, device and garment in it already existed then, with no sign of anything newer, such as electric lights or modern boats.';
 const NO_TEXT = 'Absolutely no text, no letters, no numbers, no logos, no watermark.';
 
 function canalComEstilo() {
@@ -36,8 +39,8 @@ test('the Google Flow prompt sheet gives each shot its prompt with the Kit style
   const dir = canalComEstilo();
 
   const { code, out } = folha(dir, [
-    { nome: '03_porto.png', mostra: 'place', prompt: 'A Roman harbour at dawn, ash in the sky' },
-    { nome: '04_fuga.mp4', mostra: 'crowd', prompt: 'People running through a narrow street' },
+    { nome: '03_porto.png', mostra: 'place', ...ROMA, prompt: 'A Roman harbour at dawn, ash in the sky' },
+    { nome: '04_fuga.mp4', mostra: 'crowd', era: ROMA.era, absent: ROMA.absent, prompt: 'People running through a narrow street' },
   ]);
 
   assert.equal(code, 0);
@@ -46,8 +49,8 @@ test('the Google Flow prompt sheet gives each shot its prompt with the Kit style
     projeto: PROJETO,
     video: VIDEO,
     folha: [
-      { nome: '03_porto.png', prompt: `A Roman harbour at dawn, ash in the sky sepia engraving ${NO_TEXT}` },
-      { nome: '04_fuga.mp4', prompt: `People running through a narrow street sepia engraving ${NO_TEXT}` },
+      { nome: '03_porto.png', prompt: `A Roman harbour at dawn, ash in the sky ${ROMA_NO_PEDIDO} The place is empty of people, near and far. sepia engraving ${NO_TEXT}` },
+      { nome: '04_fuga.mp4', prompt: `People running through a narrow street ${ROMA_NO_PEDIDO} sepia engraving ${NO_TEXT}` },
     ],
     pasta: 'gerados',
   });
@@ -57,8 +60,8 @@ test('the prompt sheet refuses a document or a real face under the same truth ru
   const dir = canalComEstilo();
 
   const document = folha(dir, [
-    { nome: '01_ok.png', mostra: 'place', prompt: 'A quiet harbour' },
-    { nome: '02_jornal.png', mostra: 'object', prompt: 'The front page of a newspaper announcing the eruption' },
+    { nome: '01_ok.png', mostra: 'place', ...ROMA, prompt: 'A quiet harbour' },
+    { nome: '02_jornal.png', mostra: 'object', ...ROMA, prompt: 'The front page of a newspaper announcing the eruption' },
   ]).out;
   const face = folha(dir, [{ nome: '05_plinio.png', mostra: 'real-person', prompt: 'Pliny the Elder' }]).out;
 
@@ -74,8 +77,8 @@ test('the prompt sheet refuses a document or a real face under the same truth ru
 test('a download from Google Flow is ingested into gerados under the name the sheet gave it, and the sheet says what is still missing', () => {
   const dir = canalComEstilo();
   folha(dir, [
-    { nome: '03_porto.png', mostra: 'place', prompt: 'A Roman harbour at dawn' },
-    { nome: '04_fuga.mp4', mostra: 'crowd', prompt: 'People running' },
+    { nome: '03_porto.png', mostra: 'place', ...ROMA, prompt: 'A Roman harbour at dawn' },
+    { nome: '04_fuga.mp4', mostra: 'crowd', era: ROMA.era, absent: ROMA.absent, prompt: 'People running' },
   ]);
   const baixado = download(dir, 'Flow_2026-11-30 harbour.png');
 
@@ -94,7 +97,7 @@ test('an ingest is refused without a sheet, for a name not on it, for a clip giv
   const baixado = download(dir, 'harbour.png');
 
   assert.equal(ingerir(dir, { nome: '03_porto.png', baixado }).out.reason, 'no-folha');
-  folha(dir, [{ nome: '03_porto.png', mostra: 'place', prompt: 'A Roman harbour at dawn' }]);
+  folha(dir, [{ nome: '03_porto.png', mostra: 'place', ...ROMA, prompt: 'A Roman harbour at dawn' }]);
   assert.equal(ingerir(dir, { nome: '09_outro.png', baixado }).out.reason, 'not-in-folha');
   assert.equal(ingerir(dir, { nome: '03_porto.png', baixado: download(dir, 'harbour.mp4') }).out.reason, 'wrong-kind');
   assert.equal(ingerir(dir, { nome: '03_porto.png', baixado: path.join(path.dirname(dir), 'absent.png') }).out.reason, 'file-not-found');
@@ -108,12 +111,12 @@ test('an ingest is refused without a sheet, for a name not on it, for a clip giv
 test('a sheet written for a redo keeps the shots of the earlier sheet still to ingest', () => {
   const dir = canalComEstilo();
   folha(dir, [
-    { nome: '03_porto.png', mostra: 'place', prompt: 'A Roman harbour at dawn' },
-    { nome: '04_fuga.mp4', mostra: 'crowd', prompt: 'People running' },
+    { nome: '03_porto.png', mostra: 'place', ...ROMA, prompt: 'A Roman harbour at dawn' },
+    { nome: '04_fuga.mp4', mostra: 'crowd', era: ROMA.era, absent: ROMA.absent, prompt: 'People running' },
   ]);
   assert.equal(ingerir(dir, { nome: '03_porto.png', baixado: download(dir, 'harbour.png') }).out.ingested, true);
 
-  const redo = folha(dir, [{ nome: '03_porto_b.png', mostra: 'place', prompt: 'A Roman harbour at dusk' }]).out;
+  const redo = folha(dir, [{ nome: '03_porto_b.png', mostra: 'place', ...ROMA, prompt: 'A Roman harbour at dusk' }]).out;
   const later = ingerir(dir, { nome: '04_fuga.mp4', baixado: download(dir, 'fuga.mp4', 'clip bytes') }).out;
 
   assert.deepEqual(redo.folha.map(({ nome }) => nome), ['03_porto_b.png']);

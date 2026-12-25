@@ -57,4 +57,5 @@ Personas, skills and `services` tools of the plugin that no feature file drives 
 - `youtube_read_reach`: needs her own Google project and her sign-in, which no run holds; the maintainer proves it with her channel in issue #248.
 - `youtube_disconnect`: needs her own Google project and her sign-in, which no run holds; the maintainer proves it with her channel in issue #248.
 - `generate_image`: the `ia` shots, keyed.
+- `check_before_spending`: asks Gemini whether it still takes paid requests before a narration and before the images, keyed; keyless runs use the free voice and draw nothing.
 - `review_video`: the Gemini second opinion, keyed; keyless runs get the Claude Crítico.

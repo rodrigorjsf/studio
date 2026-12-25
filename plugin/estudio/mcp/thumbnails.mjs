@@ -17,7 +17,7 @@ const promptKey = (text) => text.trim().toLowerCase().replace(/\s+/g, ' ');
 function variantRequest(args, variant, index) {
   const label = `Variant ${index + 1}`;
   const failWith = (message) => refuseInput(`${label}: ${message}`);
-  if (typeof variant !== 'object' || variant === null || Array.isArray(variant)) throw failWith('must be an object with prompt, shows and fileName.');
+  if (typeof variant !== 'object' || variant === null || Array.isArray(variant)) throw failWith('must be an object with prompt, shows, era, absent, people and fileName.');
   if (typeof variant.fileName !== 'string' || !THUMBNAIL_FILE_NAME.test(variant.fileName)) throw failWith('the file name must be a plain name ending in .jpg, without folders.');
   try {
     return imageRequestOf({
@@ -26,6 +26,10 @@ function variantRequest(args, variant, index) {
       references: args.references,
       prompt: variant.prompt,
       shows: variant.shows,
+      era: variant.era,
+      absent: variant.absent,
+      people: variant.people,
+      rightHalf: variant.rightHalf,
       fileName: variant.fileName,
       aspectRatio: THUMBNAIL_ASPECT_RATIO,
       imageSize: THUMBNAIL_SIZE,

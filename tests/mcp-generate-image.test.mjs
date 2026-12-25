@@ -15,6 +15,8 @@ const GOOD_KEY = 'good-key-123';
 const SECRET = 'sk-never-leak-THIS-0123456789';
 const GEMINI = SERVICE_ACCESS.gemini;
 const PROMPT = 'A lighthouse on a cliff at dusk, waves breaking below';
+// What every image request carries beside its scene.
+const FACTS = { era: 'today', people: 0 };
 const NO_TEXT_CLAUSE = 'Absolutely no text, no letters, no numbers, no logos, no watermark.';
 
 
@@ -23,7 +25,7 @@ async function generateWith(args = {}, { key = GOOD_KEY, providerKey = GOOD_KEY,
   const { server } = await openSession({ ...environmentOf(GEMINI, key, provider.url), ...extraEnvironment });
   const folder = newVideoFolder();
   const result = await callTool(server, 'generate_image', {
-    prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.jpg', ...args,
+    prompt: PROMPT, shows: 'place', ...FACTS, folder, fileName: '01_farol.jpg', ...args,
   });
   return { result, provider, server, folder };
 }
@@ -118,7 +120,9 @@ test('the tool list prices each size with its date, so an estimate needs no call
 test('a second image with the same file name is refused before the provider is called', async () => {
   const { server, provider, folder } = await generateWith();
 
-  const again = await callTool(server, 'generate_image', { prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.jpg' });
+  const again = await callTool(server, 'generate_image', {
+    prompt: PROMPT, shows: 'place', ...FACTS, folder, fileName: '01_farol.jpg',
+  });
 
   assert.equal(again.isError, true);
   assert.equal(refusalOf(again).reason, 'exists');
@@ -202,7 +206,7 @@ test('a prompt refused as a document names the words that read as one, so the pr
 });
 
 test('a scene with no document in it is not mistaken for one', async () => {
-  const { result } = await generateWith({ prompt: 'A fisherman mending a net on the dock at dawn', shows: 'scene' });
+  const { result } = await generateWith({ prompt: 'A fisherman mending a net on the dock at dawn', shows: 'scene', people: 1 });
 
   assert.equal(resultOf(result).ok, true);
 });
@@ -260,7 +264,9 @@ async function generateAgainst(respond, extraEnvironment = {}) {
   const provider = await startProvider(respond);
   const { server } = await openSession({ ...environmentOf(GEMINI, SECRET, provider.url), ...extraEnvironment });
   const folder = newVideoFolder();
-  const result = await callTool(server, 'generate_image', { prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.jpg' });
+  const result = await callTool(server, 'generate_image', {
+    prompt: PROMPT, shows: 'place', ...FACTS, folder, fileName: '01_farol.jpg',
+  });
   return { result, server, folder };
 }
 
@@ -310,7 +316,9 @@ test('a provider nobody listens at is a refusal that names the host', async () =
   const { server } = await openSession(environmentOf(GEMINI, SECRET, closedUrl));
   const folder = newVideoFolder();
 
-  const result = await callTool(server, 'generate_image', { prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.jpg' });
+  const result = await callTool(server, 'generate_image', {
+    prompt: PROMPT, shows: 'place', ...FACTS, folder, fileName: '01_farol.jpg',
+  });
 
   assertPlainRefusal({ result, server, folder }, 'unreachable');
   assert.ok(refusalOf(result).message.includes(new URL(closedUrl).host));
@@ -344,7 +352,9 @@ test('with no Gemini key set the image says so and calls nobody', async () => {
   const { server } = await openSession(withoutKey);
   const folder = newVideoFolder();
 
-  const result = await callTool(server, 'generate_image', { prompt: PROMPT, shows: 'place', folder, fileName: '01_farol.jpg' });
+  const result = await callTool(server, 'generate_image', {
+    prompt: PROMPT, shows: 'place', ...FACTS, folder, fileName: '01_farol.jpg',
+  });
 
   assert.equal(result.isError, true);
   assert.equal(refusalOf(result).reason, 'missing');

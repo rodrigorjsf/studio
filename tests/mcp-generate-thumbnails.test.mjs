@@ -17,9 +17,9 @@ const NO_TEXT_CLAUSE = 'Absolutely no text, no letters, no numbers, no logos, no
 const STYLE = 'Dark cinematic, film grain, teal and amber palette.';
 
 const VARIANTS = [
-  { prompt: 'A lone lighthouse keeper on a cliff at dusk, back to the camera, a storm rising', shows: 'invented-figure', fileName: 'miniatura-1.jpg' },
-  { prompt: 'A coastal town below a huge dark cloud, red sky over the water', shows: 'place', fileName: 'miniatura-2.jpg' },
-  { prompt: 'A crowd of villagers running along a pier at night', shows: 'crowd', fileName: 'miniatura-3.jpg' },
+  { prompt: 'A lone lighthouse keeper on a cliff at dusk, back to the camera, a storm rising', shows: 'invented-figure', era: 'today', people: 1, fileName: 'miniatura-1.jpg' },
+  { prompt: 'A coastal town below a huge dark cloud, red sky over the water', shows: 'place', era: 'today', people: 0, fileName: 'miniatura-2.jpg' },
+  { prompt: 'A crowd of villagers running along a pier at night', shows: 'crowd', era: 'today', fileName: 'miniatura-3.jpg' },
 ];
 
 

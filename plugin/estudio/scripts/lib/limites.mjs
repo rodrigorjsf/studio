@@ -30,3 +30,6 @@ export const CLARIDADE_MINIMA_DO_VIDEO = 65;
 export const CLARIDADE_MINIMA_DA_CENA = 40;
 export const CLARIDADE_ALVO = [90, 130];
 export const LIMPEZA_DIAS_DO_VIDEO_FINAL = 28;
+export const NARRACOES_GEMINI_POR_DIA = 100;
+export const PESSOAS_CONTADAS_MAX = 20;
+export const AUSENTES_MAX = 12;
