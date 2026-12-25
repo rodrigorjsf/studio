@@ -96,7 +96,7 @@ async function sessionWith(script, environment = FAST_WAITS) {
 }
 
 const drawIn = (server, folder, fileName = '01_farol.jpg') => callTool(server, 'generate_image', {
-  prompt: 'A lighthouse on a cliff at dusk', shows: 'place', folder, fileName,
+  prompt: 'A lighthouse on a cliff at dusk', shows: 'place', era: 'today', people: 0, folder, fileName,
 });
 
 function assertNoKey(result, server) {
@@ -178,7 +178,7 @@ test('2.1 gets the whole request 3 got: text, references, JPEG, frame and size',
   fs.writeFileSync(reference, PNG_BYTES);
 
   await callTool(server, 'generate_image', {
-    prompt: 'A lighthouse on a cliff at dusk', shows: 'place', folder, fileName: '01_farol.jpg', references: [reference], aspectRatio: '9:16', imageSize: '1K',
+    prompt: 'A lighthouse on a cliff at dusk', shows: 'place', era: 'today', people: 0, folder, fileName: '01_farol.jpg', references: [reference], aspectRatio: '9:16', imageSize: '1K',
   });
 
   const [first, second] = provider.heard.map(({ body }) => body);
@@ -271,9 +271,9 @@ test('an unclassified 429 that 2.1 meets too stops, naming both limits', async (
 });
 
 const VARIANTS = [
-  { prompt: 'A lone lighthouse keeper on a cliff at dusk', shows: 'invented-figure', fileName: 'miniatura-1.jpg' },
-  { prompt: 'A coastal town below a huge dark cloud', shows: 'place', fileName: 'miniatura-2.jpg' },
-  { prompt: 'A crowd of villagers running along a pier at night', shows: 'crowd', fileName: 'miniatura-3.jpg' },
+  { prompt: 'A lone lighthouse keeper on a cliff at dusk', shows: 'invented-figure', era: 'today', people: 1, fileName: 'miniatura-1.jpg' },
+  { prompt: 'A coastal town below a huge dark cloud', shows: 'place', era: 'today', people: 0, fileName: 'miniatura-2.jpg' },
+  { prompt: 'A crowd of villagers running along a pier at night', shows: 'crowd', era: 'today', fileName: 'miniatura-3.jpg' },
 ];
 
 test('a thumbnail variant that meets the day limit is drawn by 2.1, the later ones too, and each image names its model', async () => {

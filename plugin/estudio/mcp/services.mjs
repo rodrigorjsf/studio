@@ -1,5 +1,8 @@
+import { classifyLimit, isLimit, limitRefusal } from './limits.mjs';
+
 const DEFAULT_REQUEST_TIMEOUT_MS = 15000;
 const REGION_NAME = /^[a-z0-9-]+$/i;
+const NO_BALANCE = 'no-balance';
 const REJECTING_STATUSES = new Set([400, 401, 403]);
 
 const trimmed = (value) => (value ?? '').trim();
@@ -76,9 +79,20 @@ export async function testKey(serviceId, environment) {
   } catch {
     return outcome(serviceId, false, 'unreachable', `The studio could not reach ${new URL(url).host}. On a cloud workspace the address may be blocked: the plugin's host list names every address the studio needs.`);
   }
-  await response.body?.cancel();
-
   const { status } = response;
+  // A reached spend cap answers even this free call, with a 403 that is not a bad key.
+  if (serviceId === 'gemini' && !response.ok) {
+    const payload = Buffer.from(await response.arrayBuffer().catch(() => new ArrayBuffer(0)));
+    if (isLimit(status, payload)) {
+      const { reason, message, details } = limitRefusal({
+        label: service.label, status, ...classifyLimit(status, payload, response.headers), providerSaid: '',
+      });
+      if (reason === NO_BALANCE) return outcome(serviceId, false, reason, message, { status, ...details });
+    }
+  } else {
+    await response.body?.cancel();
+  }
+
   if (response.ok) return outcome(serviceId, true, 'works', `The ${service.label} key works.`, { status });
   if (REJECTING_STATUSES.has(status)) {
     return outcome(serviceId, false, 'rejected', `${service.label} did not accept the key (HTTP ${status}). Check that the key was copied whole, without spaces, and that it is the key for ${service.label}.`, { status });

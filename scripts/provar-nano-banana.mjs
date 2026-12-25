@@ -66,6 +66,8 @@ try {
   const answer = await generateImage({
     prompt: 'A lighthouse on a rocky cliff at dusk, waves breaking below, seen from the sea',
     shows: 'place',
+    era: 'today',
+    people: 0,
     style: 'Dark cinematic, film grain, teal and amber palette.',
     folder,
     fileName: 'probe.jpg',

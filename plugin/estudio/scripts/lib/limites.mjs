@@ -32,3 +32,6 @@ export const CLARIDADE_ALVO = [90, 130];
 export const PARADA_SEGUNDOS = 3;
 export const CENA_SEM_MUDANCA_MAX_SEGUNDOS = 8;
 export const LIMPEZA_DIAS_DO_VIDEO_FINAL = 28;
+export const NARRACOES_GEMINI_POR_DIA = 100;
+export const PESSOAS_CONTADAS_MAX = 20;
+export const AUSENTES_MAX = 12;
