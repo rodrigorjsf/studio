@@ -53,7 +53,7 @@ test('each part writes files of its own and only the Diretor writes the Plano, o
 
 test('the skill says what to do when one of the three fails or stops, and keeps the other two', () => {
   const failure = starting.slice(starting.indexOf('**When one of the three'));
-  for (const token of ['keep going', 'only the one that failed is done again', '`over-limit`', '`receber-imagens-geradas`', 'missing shots only', 'only the mix again', 'ranges already concluded', 'Plano change']) {
+  for (const token of ['keep going', 'only the one that failed is done again', '`over-limit`', '`receber-imagens-geradas`', 'missing shots only', 'only the mix again', 'ranges already concluded', 'A change to the Plano during the build']) {
     assert.ok(failure.includes(token), `the failure rule never says ${token}`);
   }
 });

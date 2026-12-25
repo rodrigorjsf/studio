@@ -25,7 +25,7 @@ Each stop runs through one command, which records it, counts it and lists it in 
 | The Plano and Quadros | `plano-e-quadros`, or `plano` then `quadros` | The recommended direction and Quadro. |
 | The cost in dollars | `custo` | Within the Kit's ceilings only; add `"custoEstimado"` to replace the Plano's. |
 | The internal review's escalation | `escalada` | Follow the Críticos' recommended direction, once per version. |
-| Any other question a skill would ask her (a Short's script and voice cost, a pace, reopening a locked stretch, a taste call) | `decisao` | Choose the recommended option. A Short's decision carries its own `pontoEmAberto` when its Crítico de roteiro yielded. |
+| Any other question a skill would ask her (a Short's script and voice cost, a pace, reopening a locked stretch, another picture for a shot during the build, a taste call) | `decisao` | Choose the recommended option. A Short's decision carries its own `pontoEmAberto` when its Crítico de roteiro yielded. |
 
 Never ask her these with a typed approval sentence. A refusal hands the stop back to her, as the skill describes: `over-budget` and `no-ceiling` (the cost passes the Kit's ceiling, or the Kit has none), `already-decided` (the version escalated a second time: open her review and name the open point), `not-eligible` (her Autonomia is not `alta`), `aposta-is-hers` (her Perfil keeps the Aposta hers, the topic and a promise the research killed, see below), `outside-niche` (the topic is `fora`, see below). The script's `roteiro` stop refuses `no-verdict`, `verdict-outdated`, `verdict-rejected` and `verdict-doubts` at any Autonomia: those go back to the Crítico they name in `critico`, not to her ([novo-video](../../novo-video/SKILL.md#pesquisa-and-roteiro-the-dossiê-and-the-script)).
 
@@ -52,4 +52,4 @@ A topic outside the channel's niche (`nicho` `fora`) is hers too, but it has a r
 
 ## Showing what you decided
 
-When her review opens, put **Decisões que tomei** above the stills: each entry of `aprovacoesAutomaticas` in `estado` with its `decisao`, in order, one line each. An entry with a `pontoEmAberto` (the script's or a Short's, when the Crítico de roteiro yielded) says on its line what that Crítico still found, word for word. Her notes on any of them reopen only that decision: redo the work from that stop, keeping the rest.
+When her review opens, put **Decisões que tomei** above the stills: each entry of `aprovacoesAutomaticas` in `estado` with its `decisao`, in order, one line each. An entry with a `pontoEmAberto` (the script's or a Short's, when the Crítico de roteiro yielded) says on its line what that Crítico still found, word for word. Her notes on any of them reopen only that decision: redo the work from that stop, keeping the rest. A shot of the Plano of a Narrado Vídeo is changed as "A change to the Plano during the build" of the [edicao skill](../../edicao/SKILL.md) says, never by approving the Plano again.
