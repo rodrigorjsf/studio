@@ -52,7 +52,7 @@ export function buildContext(folder, projetoNome, videoNome, stage = narradoBuil
   if (!checked.pronto.plano) return refuse('not-ready', { problemas: checked.problemas.plano });
   const lock = lockOf(dir);
   const mixProblem = mixedAudioProblem(dir, lock);
-  if (mixProblem) return refuse(mixProblem);
+  if (mixProblem) return refuse(mixProblem.reason, mixProblem);
   return {
     projeto, video, dir, document, lock, folder, projetoNome, composition: compositionOf(record),
   };

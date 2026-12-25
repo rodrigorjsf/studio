@@ -94,6 +94,8 @@ test('the muted chunk and the first 60 seconds of the mixed audio are joined int
   assert.ok(Math.abs(Number(sound[0].duration) - PREVIA_SECONDS) <= 1 / FRAME_RATE, `the sound lasts ${sound[0].duration} s, not ${LONG_SECONDS}`);
   assert.equal(fs.existsSync(inVideo(prepared.video, planned.mudo)), false);
   assert.ok(Math.abs(joined.deriva.fimDoAudioSeg) <= 1 / FRAME_RATE);
+  assert.ok(Array.isArray(joined.paradas), 'the still stretches of the preview are measured');
+  assert.deepEqual(JSON.parse(fs.readFileSync(inVideo(prepared.video, 'construcao/previa.json'), 'utf8')).paradas, joined.paradas);
 });
 
 test('the preview is never a version or the Entrega: it sits in its own folder, and the Vídeo still has no version and nothing to deliver', needsFfmpeg, () => {

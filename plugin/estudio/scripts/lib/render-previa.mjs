@@ -7,7 +7,9 @@ import {
   AUDIO_MIXADO, ENQUADRAMENTO, PREVIA_MUDA, PREVIA_PROPS, previaFileOf,
 } from './layout.mjs';
 import { outdatedSharedFiles } from './modelo.mjs';
+import { kitOfVideo } from './kit.mjs';
 import { videoPath } from './narracao-estagio.mjs';
+import { paradasOf } from './paradas.mjs';
 import { NARRADO_FPS } from './plano-narrado.mjs';
 import {
   currentPreview, firstMinuteOf, partsChanged, previewIsJoined, readPreview, writePreview,
@@ -91,7 +93,9 @@ export function previaDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe) 
 export function juntarPrevia(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
   const context = buildContext(folder, projetoNome, videoNome);
   if (context.refusal) return { joined: false, ...context.refusal };
-  const { projeto, video, dir } = context;
+  const {
+    projeto, video, dir, document,
+  } = context;
   const refuse = (reason, extra = {}) => ({ joined: false, reason, projeto, video, ...extra });
   if (!works(ffmpeg, '-version') || !works(ffprobe, '-version')) return refuse('no-ffmpeg');
   const { preview, joined, reason } = currentPreviewPlan(folder, dir);
@@ -117,7 +121,12 @@ export function juntarPrevia(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
     return refuse('drift', { problemas: measured.problems, deriva: measured.deriva ?? null });
   }
   fs.rmSync(videoPath(dir, preview.mudo), { force: true });
-  writePreview(dir, { ...preview, juntadaEm: nowOf().toISOString(), sha256: sha256Of(target) });
+  const paradas = paradasOf({
+    ffmpeg, file: target, cenas: document.cenas, kit: kitOfVideo(dir),
+  });
+  writePreview(dir, {
+    ...preview, juntadaEm: nowOf().toISOString(), sha256: sha256Of(target), paradas,
+  });
   return {
     joined: true,
     projeto,
@@ -128,6 +137,7 @@ export function juntarPrevia(folder, projetoNome, videoNome, ffmpeg, ffprobe) {
     duracaoImagemSeg: measured.duracaoImagemSeg,
     duracaoAudioSeg: measured.duracaoAudioSeg,
     deriva: measured.deriva,
+    paradas,
     mudoApagado: true,
   };
 }

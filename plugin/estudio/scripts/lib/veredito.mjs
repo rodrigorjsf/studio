@@ -4,6 +4,7 @@ import { apostaOf } from './aposta.mjs';
 import { ESPECTADOR, ETAPA_DA_OPINIAO, registrarDoEspectador } from './espectador.mjs';
 import { DOSSIE, ROTEIRO, ROTEIRO_VEREDITOS } from './layout.mjs';
 import { CRITICO_DE_ROTEIRO_MAX_REJEICOES, VERIFICADOR_MAX_REJEICOES } from './limites.mjs';
+import { marksAnswer, marksProblem, weighedMarks } from './notas-de-retencao.mjs';
 import { registrarOpiniaoDoEspectador } from './opiniao-do-espectador.mjs';
 import {
   addTurnToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
@@ -21,9 +22,10 @@ const CRITICOS = {
     limite: CRITICO_DE_ROTEIRO_MAX_REJEICOES,
     cede: true,
     codigos: ['sem-gancho', 'sem-promessa', 'promessa-nao-paga'],
+    daNotas: true,
   },
 };
-const INPUTS = ['critico', 'veredito', 'motivos', 'custo'];
+const INPUTS = ['critico', 'veredito', 'motivos', 'notas', 'custo'];
 
 function digestOfFile(dir, name) {
   const file = path.join(dir, name);
@@ -45,6 +47,11 @@ function rejectionCodeProblem(critico, kept) {
   return `every reason of a rejection of ${critico} starts with the code of its failure and a colon (${codigos.join(', ')}), then the quoted sentence: "${withoutCode}" does not; anything else is a comment, and a comment never rejects`;
 }
 
+function notasProblem(critico, notas) {
+  if (notas === undefined) return null;
+  return CRITICOS[critico].daNotas ? marksProblem(notas) : `${critico} gives no notas`;
+}
+
 function readTurn(text) {
   const { value: input, problem: notJson } = parseJson(text);
   if (notJson) return { problem: notJson };
@@ -63,10 +70,12 @@ function readTurn(text) {
   const codeProblem = veredito === 'reprovado' ? rejectionCodeProblem(critico, kept) : null;
   if (codeProblem) return { problem: codeProblem };
   if (veredito === 'duvidas' && kept.length === 0) return { problem: 'doubts need their reasons (motivos): what she is asked' };
-  const costIssue = costProblem(input.custo);
-  if (costIssue) return { problem: costIssue };
+  const issue = notasProblem(critico, input.notas) ?? costProblem(input.custo);
+  if (issue) return { problem: issue };
   const { tokens, segundos } = input.custo;
-  return { critico, veredito, motivos: kept, custo: { tokens, segundos } };
+  return {
+    critico, veredito, motivos: kept, ...(input.notas && { notas: weighedMarks(input.notas) }), custo: { tokens, segundos },
+  };
 }
 
 const isTurn = (turn) => isObject(turn)
@@ -136,6 +145,7 @@ export function registrarVeredito(folder, projetoNome, videoNome, turnText) {
     critico: input.critico,
     veredito: input.veredito,
     motivos: input.motivos,
+    ...(input.notas && { notas: input.notas }),
     custo: input.custo,
     impressao,
     rejeicoesSeguidas,
@@ -154,6 +164,7 @@ export function registrarVeredito(folder, projetoNome, videoNome, turnText) {
     critico: input.critico,
     veredito: input.veredito,
     motivos: input.motivos,
+    ...marksAnswer(record, turnos.filter((turn) => turn.critico === input.critico)),
     rejeicoesSeguidas,
     escalado,
     cedeu,

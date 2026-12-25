@@ -230,7 +230,7 @@ export function checkedPlano({
   const cenas = Array.isArray(data.cenas) ? data.cenas : [];
   const whole = planoProblems(data, nivel);
   const shots = narrado ? narradoProblems(cenas, {
-    palavras, duracao, template: kit.canal?.template, curto: isShort(record),
+    palavras, duracao, template: kit.canal?.template, curto: isShort(record), aprovado: Boolean(data.aprovadoEm),
   }) : null;
   const planoProblemList = [
     ...whole.problems,
@@ -257,7 +257,7 @@ export function checkedPlano({
     pronto: { plano: planoProblemList.length === 0, quadros: quadrosProblemList.length === 0 },
     problemas: { plano: planoProblemList, quadros: quadrosProblemList },
     rostoNaoVerificado,
-    ...(shots ? { ritmo: shots.ritmo, mix: shots.mix, imagensDeIa: shots.imagensDeIa } : {}),
+    ...(shots ? { avisos: shots.avisos, ritmo: shots.ritmo, mix: shots.mix, imagensDeIa: shots.imagensDeIa } : {}),
   };
 }
 

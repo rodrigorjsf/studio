@@ -1,8 +1,10 @@
 import { DEFAULT_IMAGE_SIZE } from '../../mcp/image-models.mjs';
 import { dollars, imageCost } from '../../mcp/prices.mjs';
 import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
-import { PALAVRAS } from './layout.mjs';
+import { imageRepeats, reuseProblem } from './imagem-repetida.mjs';
+import { CLIP_FILE, PALAVRAS } from './layout.mjs';
 import { MEDIA_SOURCES } from './licencas.mjs';
+import { CENA_SEM_MUDANCA_MAX_SEGUNDOS } from './limites.mjs';
 import { intactLock, videoPath } from './narracao-estagio.mjs';
 import { isText, readJson } from './valores.mjs';
 
@@ -58,7 +60,10 @@ function startProblem(cena, palavras) {
   return null;
 }
 
-function sceneProblems(cena, n, { palavras, duracao }) {
+const mudancaProblem = ({ mudanca }) => (mudanca === undefined || isText(mudanca) ? null : 'mudanca must say what changes on screen during the shot');
+
+function sceneProblems(cenas, n, { palavras, duracao }) {
+  const cena = cenas[n - 1];
   const say = (message) => (message ? [`cena ${n}: ${message}`] : []);
   if (!isNumber(cena?.inicio) || !isNumber(cena?.fim) || cena.inicio < 0 || cena.inicio >= cena.fim) {
     return say('needs inicio and fim in seconds, inicio before fim');
@@ -68,6 +73,8 @@ function sceneProblems(cena, n, { palavras, duracao }) {
     : `tipo ${JSON.stringify(cena.tipo ?? null)} is not a shot of a Narrado Vídeo (${NARRADO_SCENES.join(', ')})`;
   return [
     ...say(kindProblem),
+    ...say(mudancaProblem(cena)),
+    ...say(reuseProblem(cenas, n)),
     ...say(startProblem(cena, palavras)),
     ...say(cena.fim > duracao + SAME_TIME ? `ends at ${cena.fim} s, after the Narração (${duracao} s)` : null),
   ];
@@ -108,6 +115,26 @@ function rhythmProblem({ planosPorMinuto, alvo, faixa }) {
   return [`the shot list runs at ${planosPorMinuto} shots a minute; the channel's template asks for ${alvo}, within ${SHOTS_PER_MINUTE_TOLERANCE * 100}%`];
 }
 
+// How long one shot may stay: 8 s, or one and a half times the template's average shot when the
+// channel's own pace could not be kept with shots that short.
+function longestShotOf(alvo) {
+  const fastest = alvo === null ? null : alvo * (1 + SHOTS_PER_MINUTE_TOLERANCE);
+  return fastest !== null && 60 / fastest > CENA_SEM_MUDANCA_MAX_SEGUNDOS ? round((60 / alvo) * 1.5) : CENA_SEM_MUDANCA_MAX_SEGUNDOS;
+}
+
+const changesByItself = (cena) => isText(cena.mudanca) || (typeof cena.ativo === 'string' && CLIP_FILE.test(cena.ativo));
+
+// Only a Plano still being written is held to it: an approved one is checked again at every file
+// it receives, and the work in progress goes on.
+function longShotProblems(cenas, { alvo }) {
+  const limit = longestShotOf(alvo);
+  return cenas.flatMap((cena, index) => {
+    const seconds = cena?.fim - cena?.inicio;
+    if (!(seconds > limit + ONE_FRAME) || changesByItself(cena)) return [];
+    return [`cena ${index + 1}: lasts ${round(seconds, 1)} s with nothing new on screen, over the ${limit} s a viewer waits: split it on a word, or say in mudanca what changes in it and when`];
+  });
+}
+
 export function mixOf(cenas) {
   const counts = Object.fromEntries(NARRADO_SCENES.map((tipo) => [tipo, cenas.filter((cena) => cena?.tipo === tipo).length]));
   return Object.fromEntries(Object.entries(counts).map(([tipo, count]) => [tipo, cenas.length === 0 ? 0 : round(count / cenas.length)]));
@@ -123,15 +150,17 @@ export function imagesCostOf(cenas) {
 }
 
 export function narradoProblems(cenas, {
-  palavras, duracao, template, curto = false,
+  palavras, duracao, template, curto = false, aprovado = false,
 }) {
   const ritmo = rhythmOf(cenas, duracao, template, curto);
   return {
     problems: [
-      ...cenas.flatMap((cena, index) => sceneProblems(cena, index + 1, { palavras, duracao })),
+      ...cenas.flatMap((_, index) => sceneProblems(cenas, index + 1, { palavras, duracao })),
       ...coverageProblems(cenas, duracao),
       ...rhythmProblem(ritmo),
+      ...(aprovado ? [] : longShotProblems(cenas, ritmo)),
     ],
+    avisos: imageRepeats(cenas),
     ritmo,
     mix: mixOf(cenas),
     imagensDeIa: imagesCostOf(cenas),
