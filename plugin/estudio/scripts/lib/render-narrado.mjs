@@ -19,7 +19,7 @@ import {
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { outdatedSharedFiles } from './modelo.mjs';
 import { plano } from './plano.mjs';
-import { depthMapsHash, shotsWithoutDepth } from './profundidade.mjs';
+import { depthMapsHash, forgetOldMaps, shotsWithoutDepth } from './profundidade.mjs';
 import { runTool, works } from './programa.mjs';
 import { refusedWith } from './turnos.mjs';
 import {
@@ -164,6 +164,7 @@ export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, 
   });
   if (made.refusal) return { planned: false, projeto, video, ...made.refusal };
 
+  forgetOldMaps(dir);
   const semProfundidade = shotsWithoutDepth(dir, document.cenas);
   const totalFrames = framesOf(lock.duracaoSeg);
   const partes = partsPlan(totalFrames, framesPerPart);

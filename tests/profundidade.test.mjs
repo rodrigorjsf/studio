@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { forgetOldMaps } from '../plugin/estudio/scripts/lib/profundidade.mjs';
 import { changePlano, PROJETO, RENDER_CENAS, VIDEO, videoComRender } from './support/construcao.mjs';
 import { cleanup, pluginRoot, run } from './support/narrado.mjs';
 import { stub, tempRoot } from './support/stand-in-programs.mjs';
@@ -82,10 +83,29 @@ test('before any picture is there the answer already says whether the model is o
 
 test('without the model on the computer the answer says so, so the Diretor can ask once', onPosix, () => {
   const { measure, video } = living2Of3('echo "a profundidade das fotos ainda não está preparada" >&2; exit 3');
-  const { mapped, reason, message } = measure();
-  assert.deepEqual([mapped, reason], [false, 'depth-model-missing']);
+  const { mapped, reason, modelo, message } = measure();
+  assert.deepEqual([mapped, reason, modelo], [false, 'depth-model-missing', false]);
   assert.match(message, /ainda não está preparada/);
   assert.deepEqual(fs.readdirSync(path.join(video, ...MAPS)), [], 'nothing half made is left');
+});
+
+test('a picture that cannot be read is named and keeps no map, and the others are still measured', onPosix, () => {
+  const skipsBlue = DRAWS_MAPS.replace('of asked)', 'of asked.filter(({ foto }) => !foto.endsWith("azul.png")))');
+  const { measure, maps } = living2Of3(skipsBlue);
+  const first = measure();
+  assert.deepEqual([first.mapped, first.feitos, first.semMapa], [true, 1, [3]]);
+  assert.deepEqual(Object.keys(maps()), ['ativos/verde.png']);
+  assert.deepEqual(measure().semMapa, [3], 'it is tried again');
+});
+
+test('the map of a picture that was replaced leaves the list the render reads', onPosix, () => {
+  const { measure, maps, video } = living2Of3();
+  measure();
+  forgetOldMaps(video);
+  assert.equal(Object.keys(maps()).length, 2);
+  fs.writeFileSync(path.join(video, 'ativos', 'azul.png'), 'another picture');
+  forgetOldMaps(video);
+  assert.deepEqual(Object.keys(maps()), ['ativos/verde.png']);
 });
 
 test('a program that breaks is a failure with its last words, not a missing model', onPosix, () => {

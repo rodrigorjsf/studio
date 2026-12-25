@@ -61,6 +61,11 @@ test('fire, smoke and water move only in an AI image drawn as a living photo, ne
   assert.match(problemsOf({ 3: { vivo } }, { cenas: RENDER_CENAS })[0], /needs "tratamento": "viva"/);
   assert.match(problemsOf({ 3: { vivo: [{ ...vivo[0], tipo: 'vento' }] } })[0], /tipo must be one of: fogo, fumaca, agua/);
   assert.match(problemsOf({ 3: { profundidade: 4 } })[0], /profundidade must be a number from 0/);
+  assert.match(problemsOf({ 3: { vivo, modo: 'inteiro' } })[0], /leave out modo "inteiro"/);
+});
+
+test('an empty list asks for nothing, so it is never refused', () => {
+  assert.deepEqual(problemsOf({ 1: { vivo: [] }, 3: { marcas: [], modo: 'inteiro' } }), []);
 });
 
 test('no still is drawn from a framing file with a problem: the answer names the shot', () => {

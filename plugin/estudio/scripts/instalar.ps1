@@ -284,7 +284,7 @@ function PendingFiles($Files, [string]$Dir) {
 function InstallFiles($Files, [string]$Dir, [string]$PartialDir, [string]$Label, [string]$Intro, [string]$OfWhat) {
   $Files = @($Files | Where-Object { $_ })
   if ($Files.Count -eq 0) { Fail "ler a lista de arquivos $OfWhat" }
-  $pending = PendingFiles $Files $Dir
+  $pending = @(PendingFiles $Files $Dir)
   if ($pending.Count -eq 0) { "${Label}: já estava pronto."; return }
   $Intro
   foreach ($attempt in 1..2) {

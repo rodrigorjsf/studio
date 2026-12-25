@@ -22,21 +22,21 @@ const cue = { indice: WORD, palavra: `palavra${WORD}` };
 const QUIET = { camera: 'panoramica' };
 
 // A grey photo with a red block (near) on the left half and a blue one (far) on the right, the
-// same size and height, and its map: the left half near, the right half far.
-function writeScene(video) {
+// same size and height, and its map: one half near, the left one unless told otherwise, the other far.
+function writeScene(video, nearHalf) {
   fs.mkdirSync(path.join(video, 'construcao', 'profundidade'), { recursive: true });
   const photo = path.join(video, 'ativos', 'verde.png');
   const block = (color, x) => `drawbox=x=${x}:y=440:w=200:h=200:color=0x${color.slice(1)}:t=fill`;
   ffmpeg('-f', 'lavfi', '-i', `color=c=0x808080:s=${FRAME.width}x${FRAME.height}`, '-vf', `${block(NEAR, 380)},${block(FAR, 1340)}`, '-frames:v', '1', photo);
-  ffmpeg('-f', 'lavfi', '-i', 'color=c=black:s=960x540', '-vf', 'drawbox=x=0:y=0:w=480:h=540:color=white:t=fill,format=gray', '-frames:v', '1', path.join(video, 'construcao', 'profundidade', 'cena.png'));
+  ffmpeg('-f', 'lavfi', '-i', 'color=c=black:s=960x540', '-vf', `drawbox=x=${nearHalf === 'right' ? 480 : 0}:y=0:w=480:h=540:color=white:t=fill,format=gray`, '-frames:v', '1', path.join(video, 'construcao', 'profundidade', 'cena.png'));
   return photo;
 }
 
-function estudioWith({ tratamento, mapa, quadro }) {
+function estudioWith({ tratamento, mapa, quadro, nearHalf }) {
   const { dir, video } = videoComRender({
     cenas: [{ ...RENDER_CENAS[0], ...(tratamento ? { tratamento } : {}), fim: 6 }], recorded: false, kit: { cores: { destaque: ACCENT } },
   });
-  const photo = writeScene(video);
+  const photo = writeScene(video, nearHalf);
   const written = (name, value) => fs.writeFileSync(path.join(video, 'construcao', name), JSON.stringify(value));
   written('enquadramento.json', { cenas: { 1: quadro } });
   if (mapa) written('profundidade/mapas.json', { schemaVersion: 1, mapas: { 'ativos/verde.png': { arquivo: 'construcao/profundidade/cena.png', sha256: sha256Of(photo) } } });
@@ -62,16 +62,18 @@ let clean;
 let living;
 let unmapped;
 let marked;
+let cornered;
 before(async () => {
   if (needsRender.skip) return;
   const marcas = [
     { tipo: 'circulo', em: [25, 50], raio: 8, gatilho: cue }, { tipo: 'texto', em: [50, 20], texto: 'Aqui', gatilho: { indice: 4, palavra: 'palavra4' } },
   ];
-  [clean, living, unmapped, marked] = await Promise.all([
+  [clean, living, unmapped, marked, cornered] = await Promise.all([
     stillsOf(estudioWith({ quadro: QUIET }), [START, END]),
     stillsOf(estudioWith({ tratamento: 'viva', mapa: true, quadro: QUIET }), [START, END]),
     stillsOf(estudioWith({ tratamento: 'viva', mapa: false, quadro: QUIET }), [START, END]),
     stillsOf(estudioWith({ tratamento: 'viva', mapa: true, quadro: { ...QUIET, marcas } }), [START, WORD * 15 - 1, WORD * 15 + 16, 90]),
+    stillsOf(estudioWith({ tratamento: 'viva', mapa: true, nearHalf: 'right', quadro: { camera: 'deriva', foco: [100, 50] } }), [START, END]),
   ]);
 });
 
@@ -85,8 +87,8 @@ test('a living photo without its map is still drawn, flat, and the render does n
   assert.ok(Math.abs(travel(unmapped, NEAR) - travel(unmapped, FAR)) < 4);
 });
 
-test('a living photo fills the frame at both ends of its path, with no background at an edge', needsRender, () => {
-  for (const file of Object.values(living)) {
+test('a living photo fills the frame at both ends of its path, also when its focus is at a side, with no background at an edge', needsRender, () => {
+  for (const file of [living, cornered].flatMap(Object.values)) {
     for (const x of [0, FRAME.width - 12]) assert.equal(pixelsNear(file, '#808080', { region: { x, y: 0, width: 12, height: FRAME.height }, tolerance: 30 }), 12 * FRAME.height, `background at x=${x} of ${file}`);
   }
 });

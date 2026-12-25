@@ -3,6 +3,7 @@
 
 usage: profundidade.py <pedido.json> --modelos <pasta> --ffmpeg <programa>
 pedido.json: [{"foto": "<file>", "mapa": "<png to write>"}, ...]. Prints {"feitos": n}.
+A photo that cannot be read is named on stderr and gets no map; the others are still drawn.
 Exit 3, with nothing written, when the model or its runtime is not on this computer.
 """
 from __future__ import annotations
@@ -56,6 +57,10 @@ def open_session(model: Path):
     return onnxruntime.InferenceSession(str(model), options, providers=["CPUExecutionProvider"])
 
 
+class UnreadablePicture(Exception):
+    pass
+
+
 def run_ffmpeg(command: list[str], given: bytes | None = None) -> bytes:
     done = subprocess.run(command, input=given, capture_output=True)
     if done.returncode != 0:
@@ -63,19 +68,29 @@ def run_ffmpeg(command: list[str], given: bytes | None = None) -> bytes:
     return done.stdout
 
 
+def read_photo(command: list[str]) -> bytes:
+    try:
+        read = run_ffmpeg(command)
+    except SystemExit as problem:
+        raise UnreadablePicture(str(problem)) from None
+    if not read:
+        raise UnreadablePicture("ffmpeg found no picture in it")
+    return read
+
+
 def pixels(ffmpeg: str, photo: str, scale: str, pixel_format: str) -> bytes:
-    return run_ffmpeg([ffmpeg, "-v", "error", "-i", photo, "-vf", f"{scale},format={pixel_format}",
+    return read_photo([ffmpeg, "-v", "error", "-i", photo, "-vf", f"{scale},format={pixel_format}",
                        "-frames:v", "1", "-f", "rawvideo", "-"])
 
 
 def gray_photo(ffmpeg: str, photo: str):
     # PGM states its own size, so the photo is measured as ffmpeg shows it, turned by its EXIF.
     fitted = f"scale={MAP_LONG_SIDE}:{MAP_LONG_SIDE}:force_original_aspect_ratio=decrease:flags=area"
-    raw = run_ffmpeg([ffmpeg, "-v", "error", "-i", photo, "-vf", f"{fitted},format=gray", "-frames:v", "1",
+    raw = read_photo([ffmpeg, "-v", "error", "-i", photo, "-vf", f"{fitted},format=gray", "-frames:v", "1",
                       "-c:v", "pgm", "-f", "image2pipe", "-"])
     kind, size, _, body = raw.split(b"\n", 3)
     if kind != b"P5":
-        raise SystemExit(f"{photo} could not be read as a picture")
+        raise UnreadablePicture("it could not be read as a picture")
     width, height = (int(side) for side in size.split())
     return numpy.frombuffer(body, numpy.uint8, width * height).reshape(height, width) / 255.0
 
@@ -141,9 +156,16 @@ def main() -> None:
     options = parser.parse_args()
     session = open_session(Path(options.modelos) / MODEL_FOLDER / MODEL_FILE)
     asked = json.loads(Path(options.pedido).read_text(encoding="utf-8"))
+    drawn = 0
     for item in asked:
-        write_map(options.ffmpeg, depth_of(session, options.ffmpeg, item["foto"]), Path(item["mapa"]))
-    print(json.dumps({"feitos": len(asked)}))
+        try:
+            depth = depth_of(session, options.ffmpeg, item["foto"])
+        except UnreadablePicture as problem:
+            print(f"{item['foto']}: {problem}", file=sys.stderr)
+            continue
+        write_map(options.ffmpeg, depth, Path(item["mapa"]))
+        drawn += 1
+    print(json.dumps({"feitos": drawn}))
 
 
 if __name__ == "__main__":

@@ -18,7 +18,8 @@ const PERCURSO: Record<Camera, Percurso> = {
 };
 const LIFT = 0.35;
 const MIDDLE_DEPTH = 0.5;
-// The room around the frame the near points borrow while they slide, so no edge is ever empty.
+// The room around the frame the near points borrow while they slide. `foco` can leave it all on one
+// side: past its own edge the photo repeats its last pixels.
 export const FOLGA = 1.05;
 
 const CELL = 4;
@@ -255,7 +256,9 @@ const vistoEm = (quadro: Quadro, x: number, y: number, passo: Passo, width: numb
 // Where each point of the frame reads the kept pixels at one moment, and how bright it is there.
 type Origem = {x: number; y: number; luz: number};
 const origemDe = (quadro: Quadro, passo: Passo, vivo: Vivo[], t: number, width: number, height: number) => {
-  const {pixels, largura, altura, margemX, margemY, foco, firmeza} = quadro;
+  const {pixels, largura, altura, margemX, margemY, foco, firmeza, lugar} = quadro;
+  const [left, top] = [Math.max(0, Math.ceil(lugar.x + margemX)), Math.max(0, Math.ceil(lugar.y + margemY))];
+  const [right, bottom] = [Math.min(largura, Math.floor(lugar.x + lugar.largura + margemX)) - 1.001, Math.min(altura, Math.floor(lugar.y + lugar.altura + margemY)) - 1.001];
   // A region is stated on the photo as it fills the frame at rest, so it is read back from there.
   const [sobraX, sobraY] = [(FOLGA - 1) * (foco[0] / 100), (FOLGA - 1) * (foco[1] / 100)];
   const warmthAt = (x: number, y: number) => {
@@ -274,7 +277,7 @@ const origemDe = (quadro: Quadro, passo: Passo, vivo: Vivo[], t: number, width: 
         luz *= vida.luz;
       }
     }
-    return {x: clamp(x + margemX, 0, largura - 1.001), y: clamp(y + margemY, 0, altura - 1.001), luz};
+    return {x: clamp(x + margemX, left, right), y: clamp(y + margemY, top, bottom), luz};
   };
 };
 

@@ -19,6 +19,13 @@ export const LARGEST_LOOK_SHARE = 0.5;
 export const LARGEST_CARD_SHARE = 0.1;
 export const OPENING_SECONDS = 60;
 
+// What a shot becomes when the picture it asked for does not exist: a card, which states and does not show.
+const PURPOSE_OF_A_CARD = 'explicar';
+export function purposeAsCard({ funcao }) {
+  if (funcao === undefined) return {};
+  return { funcao: LOOKS_OF_PURPOSE[funcao]?.includes('cartao') ? funcao : PURPOSE_OF_A_CARD };
+}
+
 const holdsPicture = (cena) => cena?.tipo === 'arquivo' || cena?.tipo === 'ia';
 const isClip = (cena) => cena.midia === 'video' || CLIP_FILE.test(cena.ativo ?? '');
 
@@ -43,7 +50,7 @@ function purposeProblem(cena, purposesAreStated) {
   if (!PURPOSES.includes(funcao)) return `funcao must be one of: ${PURPOSES.join(', ')}`;
   const look = lookOf(cena);
   const looks = LOOKS_OF_PURPOSE[funcao];
-  return look === null || looks.includes(look) ? null : `a shot that is there to ${funcao} cannot be drawn as ${look}: use ${looks.join(', ')}`;
+  return look === null || looks.includes(look) ? null : `a shot that is there to ${funcao} cannot be drawn as ${look}: use ${looks.join(', ')}${look === 'cartao' ? `, or the funcao ${PURPOSE_OF_A_CARD} when its picture was given up` : ''}`;
 }
 
 export const statesPurposes = (cenas) => cenas.some((cena) => cena?.funcao !== undefined);

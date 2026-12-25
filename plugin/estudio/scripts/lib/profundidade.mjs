@@ -29,12 +29,21 @@ export function depthMapOf(dir, mapas, ativo) {
   return mapa.sha256 === sha256IfPresent(videoPath(dir, ativo)) ? mapa : null;
 }
 
+const saveDepthMaps = (dir, mapas) => fs.writeFileSync(videoPath(dir, MAPAS_DE_PROFUNDIDADE), `${JSON.stringify({ schemaVersion: 1, mapas }, null, 2)}\n`);
+
 const livingShotsOf = (cenas) => cenas.map((cena, index) => ({ ...cena, cena: index + 1 })).filter(isLivingPhoto);
 
 // The living photos that would be drawn flat: no map, or the map of another picture.
 export function shotsWithoutDepth(dir, cenas) {
   const mapas = readDepthMaps(dir);
   return livingShotsOf(cenas).filter(({ ativo }) => !ativo || !depthMapOf(dir, mapas, ativo)).map(({ cena }) => cena);
+}
+
+// The render draws every map the file names, so a map of another picture leaves the file before a plan.
+export function forgetOldMaps(dir) {
+  const mapas = readDepthMaps(dir);
+  const current = Object.entries(mapas).filter(([ativo]) => depthMapOf(dir, mapas, ativo));
+  if (current.length < Object.keys(mapas).length) saveDepthMaps(dir, Object.fromEntries(current));
 }
 
 export const depthMapsHash = (dir) => sha256IfPresent(videoPath(dir, MAPAS_DE_PROFUNDIDADE));
@@ -52,11 +61,12 @@ function drawMaps({ dir, wanted, python, modelos, ffmpeg }) {
   fs.rmSync(pedido, { force: true });
   if (run.status === EXIT_NOT_PREPARED) return { reason: 'depth-model-missing', message: tail(run.stderr) };
   if (run.error || run.status !== 0) return { reason: 'depth-failed', message: tail(run.error?.message ?? run.stderr) };
-  return null;
+  return { feitos: wanted.filter(({ arquivo }) => fs.existsSync(videoPath(dir, arquivo))), message: tail(run.stderr) };
 }
 
 // `profundidade`: draws the depth map of every photo a living-photo shot of the Plano shows, once
 // per photo, and writes which map belongs to which. A photo already mapped is left as it is.
+// A picture that cannot be read keeps no map and is named in `semMapa`; the others are still measured.
 // `modelo` says whether the depth model is on this computer, so she can be asked before it is needed.
 export function profundidade(folder, projetoNome, videoNome, ffmpeg, python, modelos) {
   const stage = narradoBuildStage(folder, projetoNome, videoNome);
@@ -77,14 +87,16 @@ export function profundidade(folder, projetoNome, videoNome, ffmpeg, python, mod
     mapas[ativo] = current ?? { arquivo: `${PROFUNDIDADE}/${sha256.slice(0, NAME_HASH_LENGTH)}.png`, sha256 };
     if (!current) wanted.push({ ativo, arquivo: mapas[ativo].arquivo });
   });
+  const modelo = fs.existsSync(path.join(modelos, MODEL_FILE));
   fs.mkdirSync(videoPath(dir, PROFUNDIDADE), { recursive: true });
-  const failed = wanted.length > 0 ? drawMaps({ dir, wanted, python, modelos, ffmpeg }) : null;
-  if (failed) return { mapped: false, projeto, video, ...failed };
-  if (wanted.length > 0 || Object.keys(known).length !== photos.length) {
-    fs.writeFileSync(videoPath(dir, MAPAS_DE_PROFUNDIDADE), `${JSON.stringify({ schemaVersion: 1, mapas }, null, 2)}\n`);
-  }
+  const drawn = wanted.length > 0 ? drawMaps({ dir, wanted, python, modelos, ffmpeg }) : { feitos: [] };
+  if (drawn.reason) return { mapped: false, projeto, video, modelo, ...drawn };
+  const unread = new Set(wanted.filter((one) => !drawn.feitos.includes(one)).map(({ ativo }) => ativo));
+  unread.forEach((ativo) => { delete mapas[ativo]; });
+  if (wanted.length > 0 || Object.keys(known).length !== photos.length) saveDepthMaps(dir, mapas);
   discardUnusedMaps(dir, mapas);
+  const semMapa = living.filter(({ ativo }) => unread.has(ativo)).map(({ cena }) => cena);
   return {
-    mapped: true, projeto, video, modelo: fs.existsSync(path.join(modelos, MODEL_FILE)), feitos: wanted.length, prontos: photos.length - wanted.length, semArquivo,
+    mapped: true, projeto, video, modelo, feitos: drawn.feitos.length, prontos: photos.length - wanted.length, semArquivo, ...(semMapa.length > 0 && { semMapa, message: drawn.message }),
   };
 }

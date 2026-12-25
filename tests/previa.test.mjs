@@ -180,6 +180,16 @@ test('a change after the first minute leaves the preview as it is, and answers t
   assert.equal(fs.readFileSync(inVideo(prepared.video, PREVIA_FILE)).equals(before), true);
 });
 
+test('a mark that cannot be drawn after the first minute stops the full render, not the preview', needsFfmpeg, () => {
+  const prepared = longVideo();
+  fs.mkdirSync(inVideo(prepared.video, 'construcao'), { recursive: true });
+  fs.writeFileSync(inVideo(prepared.video, 'construcao/enquadramento.json'), '{"cenas": {"4": {"marcas": [{"tipo": "raio"}]}}}\n');
+  assert.equal(planPreview(prepared.dir).planned, true);
+  const ask = (request) => run('comandos-de-render', prepared.dir, PROJETO, VIDEO, JSON.stringify(request)).out;
+  assert.equal(ask({ previa: true }).reason, undefined);
+  assert.equal(ask({ quadros: [{ quadro: 10, arquivo: 'a.png' }] }).reason, 'invalid-enquadramento');
+});
+
 test('a change inside the first minute, in a shot, its framing or the sound, needs a new preview and names the part that changed', needsFfmpeg, () => {
   const edits = {
     cenas: (prepared) => changePlano(prepared, (plano) => { plano.cenas[1].texto = 'Dia dois'; }),

@@ -269,7 +269,9 @@ export function comandosDeRender(folder, projetoNome, videoNome, requestText, { 
   const context = {
     folder, dir, projeto, video, narrado, composition, record,
   };
-  const framing = narrado ? framingRefusalOf(dir, isShort(record)) : null;
+  // The preview's own plan already checked the shots of the first minute.
+  const onlyPreview = Object.keys(request).length === 1 && Boolean(request.previa);
+  const framing = narrado && !onlyPreview ? framingRefusalOf(dir, isShort(record)) : null;
   if (framing) return { answered: false, projeto, video, ...framing };
   const { answer, refusal: reason } = answerOf(context, request, environment);
   if (!reason) return answer;

@@ -65,6 +65,7 @@ function marksProblems(context) {
   const { quadro } = context;
   if (quadro.marcas === undefined) return [];
   if (!Array.isArray(quadro.marcas)) return ['marcas must be a list'];
+  if (quadro.marcas.length === 0) return [];
   const place = marksPlaceProblem(context);
   if (place) return [place];
   return quadro.marcas.flatMap((mark, index) => {
@@ -73,15 +74,17 @@ function marksProblems(context) {
   });
 }
 
-function livingPlaceProblem({ cena }) {
+function livingPlaceProblem({ cena, quadro }) {
   if (cena.tipo !== 'ia') return 'vivo moves what an AI image shows: an archive photo keeps what its record shows';
-  return isLivingPhoto(cena) ? null : 'vivo needs "tratamento": "viva" on the shot in the Plano';
+  if (!isLivingPhoto(cena)) return 'vivo needs "tratamento": "viva" on the shot in the Plano';
+  return quadro.modo === 'inteiro' ? 'vivo moves a picture that fills the frame: leave out modo "inteiro"' : null;
 }
 
 function livingProblems(context) {
   const { quadro } = context;
   if (quadro.vivo === undefined) return [];
   if (!Array.isArray(quadro.vivo)) return ['vivo must be a list'];
+  if (quadro.vivo.length === 0) return [];
   const place = livingPlaceProblem(context);
   if (place) return [place];
   return quadro.vivo.flatMap((region, index) => {
