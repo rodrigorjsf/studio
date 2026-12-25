@@ -126,6 +126,14 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - **The judgement.** The Guardião da marca rejects an illustration passed off as the event under the code it already had, `imagem-fora-da-narracao`.
 - Proof: `tests/filmagens.test.mjs`, `tests/mcp-archive-search.test.mjs`, `tests/mcp-archive-conclusion.test.mjs`, `tests/receber-lista.test.mjs`, `tests/render-narrado.test.mjs`, `tests/narrado-composicao.test.mjs`. No Vídeo has been made with it yet.
 
+## Built: what would stop or waste a paid call, checked before it (plugin 0.9.9, ADR 0030)
+
+- **Why.** Four long Vídeos stopped halfway on an empty Gemini balance (HTTP 402) and on the monthly spend cap of the Google project (HTTP 403, "Spend cap breached", told as a bad key), and wrong eras and counts of people were found only after the image was paid for.
+- **The check.** `check_before_spending` (`plugin/estudio/mcp/spending-check.mjs`) makes the smallest paid request there is, because Google has no call that reads the balance or the cap [verified: Gemini API docs "Billing" and "API errors", 2026-12-25]. It counts today's Gemini narrations in the ledgers of the whole Estúdio, by the Pacific day, against 100 (observed, not published) and says how much the Vídeo may still spend, the room her monthly cap needs. A pass proves the money is not over, never that it is enough.
+- **The spend caps** are classes of their own in `limits.mjs`: `no-balance` with `limite` `teto` (the project's, which she raises) or `teto-da-conta` (the one Google sets on the billing account by its tier) [verified: Gemini API docs "Billing", 2026-12-25], beside `saldo`. They are read from the message; the wording on HTTP 429 comes from Google's developer forum, not from a Vídeo of ours.
+- **The facts of a picture.** Every image request, thumbnail and Google Flow shot says `era`, `absent` (what did not exist yet) and `people` (the exact number); `plugin/estudio/mcp/picture-facts.mjs` refuses it `invalid` before it is paid when one is missing, the prompt names what the list excludes or the prompt counts another number of people. The list is written as part of the scene, as Gemini's guide asks [verified: Gemini API docs "Image generation", best practices, 2026-12-25].
+- Proof: `tests/mcp-check-before-spending.test.mjs`, `tests/mcp-picture-facts.test.mjs`. Neither ran on the real API yet, and no Vídeo was made with them.
+
 ## Built: Gemini limits told apart (issue #223)
 
 - **Why.** Every HTTP 429 used to be one refusal, `limited`, and nothing waited; HTTP 402 read "try again in a few minutes"; the image model was fixed. In two sessions of a real channel all 30 answers 429 came from narration's requests-per-minute limit.

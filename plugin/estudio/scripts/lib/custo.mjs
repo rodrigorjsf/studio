@@ -4,9 +4,9 @@ import {
   approvedInMonth, readInput, stopLimit, videoRecordsIn, videoWithKit,
 } from './creditos.mjs';
 import { curtoJudgement } from './espectador.mjs';
-import { isFinished, nfc } from './estado.mjs';
+import { isFinished, nfc, subfolders } from './estado.mjs';
 import {
-  CUSTO_REGISTRO, GENERATED_FILE, GERADOS, KIT, PLANO,
+  CUSTO_REGISTRO, GENERATED_FILE, GERADOS, KIT, PLANO, PROJETOS, VIDEOS,
 } from './layout.mjs';
 import { priceTableState } from './precos.mjs';
 import { refusedWith } from './turnos.mjs';
@@ -61,7 +61,7 @@ function readLedger(dir) {
 const writeLedger = (dir, ledger) => fs.writeFileSync(path.join(dir, CUSTO_REGISTRO), `${JSON.stringify(ledger, null, 2)}\n`);
 
 // A voided entry stays in the ledger, with when and why, and counts for nothing.
-const standing = (ledger) => ledger.gastos.filter((entry) => !entry.anuladoEm);
+const standing = (ledger) => ledger.gastos.filter((entry) => isObject(entry) && !entry.anuladoEm);
 
 const spentIn = (ledger, month, category) => sum(standing(ledger)
   .filter((entry) => typeof entry.registradoEm === 'string' && entry.registradoEm.startsWith(month) && (category === undefined || entry.categoria === category))
@@ -71,6 +71,25 @@ const spentOn = (ledger, category) => sum(standing(ledger).filter((entry) => ent
 
 const videoCostRecords = (videosDir) => videoRecordsIn(videosDir)
   .map(({ name, record }) => ({ name, record, ledger: readLedger(path.join(videosDir, name)).ledger ?? { gastos: [] } }));
+
+// Every payment that stands in the whole Estúdio, whatever its Projeto (a provider's limits are the
+// account's), and the Vídeos whose ledger cannot be read, so a count can say what it lacks.
+export function standingSpends(estudio) {
+  const ledgers = subfolders(path.join(estudio, PROJETOS)).flatMap((projeto) => {
+    const videosDir = path.join(estudio, PROJETOS, projeto, VIDEOS);
+    return subfolders(videosDir).map((video) => ({ name: `${nfc(projeto)}/${nfc(video)}`, ...readLedger(path.join(videosDir, video)) }));
+  });
+  return {
+    spends: ledgers.flatMap(({ ledger }) => (ledger ? standing(ledger) : [])),
+    unread: ledgers.filter(({ ledger }) => !ledger).map(({ name }) => name),
+  };
+}
+
+// What the Vídeo may still spend before `gastar-custo` stops it: the approved estimate and its
+// margin, less what was spent. Null while no cost is approved.
+export const leftToSpend = (record) => (costApproved(record)
+  ? roundUsd(Math.max(0, stopLimit(record.custoEstimado, roundUsd) - amountOr0(record.custoGasto)))
+  : null);
 
 const otherVideos = (dir) => videoCostRecords(path.dirname(dir)).filter(({ name }) => name !== path.basename(dir));
 

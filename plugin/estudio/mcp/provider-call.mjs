@@ -1,4 +1,6 @@
-import { classifyLimit, limitRefusal } from './limits.mjs';
+import {
+  classifyLimit, isLimit, isRefusedWith, limitRefusal,
+} from './limits.mjs';
 import { Refusal } from './refusal.mjs';
 import { SERVICES } from './services.mjs';
 
@@ -62,14 +64,17 @@ export async function send({
   }
   const { status } = response;
   if (response.ok) return { payload, headers: response.headers };
-  if (REJECTED_STATUSES.has(status)) {
-    throw new Refusal('rejected', `${label} did not accept the request (HTTP ${status}). Check that the key is the one for ${label} and was copied whole, and ${alsoCheck}.${providerSaid(payload, headers)}`);
-  }
-  // Gemini's limits are told apart (limits.mjs); the other providers' 429 stays one refusal.
-  if (serviceId === 'gemini' && (status === 429 || status === 402)) {
+  // Gemini's limits are told apart (limits.mjs), before a 403 is read as a bad key: a reached spend
+  // cap comes as one. The other providers' 429 stays one refusal.
+  if (serviceId === 'gemini' && isLimit(status, payload)) {
     throw limitRefusal({
       label, status, ...classifyLimit(status, payload, response.headers), providerSaid: providerSaid(payload, headers),
     });
+  }
+  if (REJECTED_STATUSES.has(status)) {
+    const refusal = new Refusal('rejected', `${label} did not accept the request (HTTP ${status}). Check that the key is the one for ${label} and was copied whole, and ${alsoCheck}.${providerSaid(payload, headers)}`);
+    refusal.refusedWith = serviceId === 'gemini' && isRefusedWith(status, payload);
+    throw refusal;
   }
   if (status === 429) {
     throw new Refusal('limited', `${label} is limiting requests or the quota is used up (HTTP ${status}). Wait a few minutes, or check the plan's quota.${providerSaid(payload, headers)}`);

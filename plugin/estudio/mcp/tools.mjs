@@ -3,11 +3,14 @@ import {
 } from './imagery.mjs';
 import { DEFAULT_IMAGE_SIZE } from './image-models.mjs';
 import { narrate } from './narration.mjs';
+import { TODAY } from './picture-facts.mjs';
 import { MAX_VARIANTS, THUMBNAIL_ASPECT_RATIO, THUMBNAIL_SIZE, generateThumbnails } from './thumbnails.mjs';
 import { PRICE_DATE, imageCost, reviewListPrices } from './prices.mjs';
 import { SERVICES, testKey } from './services.mjs';
+import { checkBeforeSpending } from './spending-check.mjs';
 import { VOICES } from './voices.mjs';
 import { MAC_KEEPS_PIPER } from '../scripts/lib/kit.mjs';
+import { AUSENTES_MAX, NARRACOES_GEMINI_POR_DIA, PESSOAS_CONTADAS_MAX } from '../scripts/lib/limites.mjs';
 import { MEDIA_SOURCES } from '../scripts/lib/licencas.mjs';
 import { ETAPAS_DO_ESPECTADOR } from '../scripts/lib/espectador.mjs';
 import { FOOTAGE_RECORDS } from '../scripts/lib/filmagens.mjs';
@@ -38,6 +41,22 @@ const thumbnailPrice = imageCost({ imageSize: THUMBNAIL_SIZE }).usd;
 const reviewPrices = reviewListPrices();
 // What the Gemini limits do to an image (limits.mjs), told to the Diretor in each image tool.
 const IMAGE_LIMITS_TEXT = `When Gemini limits a request: a per-minute limit waits as long as Gemini asks (at most a minute) and tries again; a daily limit of ${IMAGE_MODEL} draws with ${FALLBACK_IMAGE_MODEL} (same price, same request), and every later image of that Vídeo goes to ${FALLBACK_IMAGE_MODEL} too, which the answer says in modelChange (from, to, reason daily-limit or unclassified-limit); no balance is the refusal no-balance at once; when ${FALLBACK_IMAGE_MODEL} is limited too the refusal names both limits.`;
+// The facts every image request carries (picture-facts.mjs), the same for an image and a thumbnail.
+const PICTURE_FACTS = {
+  era: { type: 'string', description: `When the picture is set, in English, taken from the words said over it: "1988", "the 1950s", "Rio de Janeiro in 1988", or "${TODAY}". Required, except for shows abstract.` },
+  absent: {
+    type: 'array', items: { type: 'string' }, maxItems: AUSENTES_MAX, description: `What did not exist yet in that era and this scene could show by mistake, in English, such as "flat screens" or "mobile phones" in 1988. At least one, unless the era is "${TODAY}" or shows is abstract; an empty list, for an era of the last few years, says that you looked and found nothing. The studio writes the list into the request: the prompt never names an item of it.`,
+  },
+  people: { type: 'integer', minimum: 0, maximum: PESSOAS_CONTADAS_MAX, description: 'Exactly how many people are in the picture, those far away or seen from behind included; 0 for a place or an object with nobody. Required, except for shows abstract, and never given for shows crowd, whose size goes in the prompt.' },
+};
+const RIGHT_HALF = {
+  type: 'object',
+  description: 'Only for a before and after whose halves are of two eras: the era and the absent of the right half. era and absent are then the left half\'s, and people counts both halves together.',
+  properties: { era: PICTURE_FACTS.era, absent: PICTURE_FACTS.absent },
+  required: ['era'],
+  additionalProperties: false,
+};
+const FACTS_TEXT = 'Every request says the era, what did not exist yet then and exactly how many people are in the picture, and is refused (invalid, nothing charged) when one is missing, the prompt names what absent excludes or the prompt counts another number of people.';
 const reviewPriceText = `list price of ${PRICE_DATE}: ${reviewPrices.now.perMinute} USD per minute of video plus ${reviewPrices.now.perReview} USD per review, and ${reviewPrices.later.perMinute} USD plus ${reviewPrices.later.perReview} USD from ${reviewPrices.laterFrom}`;
 
 export const tools = [
@@ -57,6 +76,22 @@ export const tools = [
         return failure(`Unknown service. Choose one of: ${Object.keys(SERVICES).join(', ')}.`);
       }
       return structured(await testKey(args.service, environment));
+    },
+  },
+  {
+    name: 'check_before_spending',
+    description: `Checks, before a Vídeo starts its paid work with Gemini, what would stop it halfway. It makes the smallest paid request there is (under 0.001 USD, not recorded in the Vídeo's cost) and answers ok true when Gemini took it, or ok false with the reason: missing (no key), rejected (a bad key, or a project with its billing or its access off), no-balance with limite saldo (the balance is empty), teto (the monthly spend cap of the Google project was reached) or teto-da-conta (the cap Google sets on the billing account was reached), and limited, daily-limit, unreachable or unexpected, which say nothing about the money. A true ok proves the money is not over, never that it covers the work: Google has no call that reads the balance. narracoes counts the Gemini narrations the Vídeos of this Estúdio recorded today (Google's day, Pacific time) against the ${NARRACOES_GEMINI_POR_DIA} a day the channel was seen to get: hoje, limitePorDia, restantes, voltaEm (when the count starts again, on this computer's clock), with narrations given pedidas and cabem, and naoLidos when the record of some Vídeo could not be read, so the count lacks it. faltaNesteVideo, once the Vídeo's cost is approved, is how much it may still spend in USD: the room her monthly cap needs above what the Google project already spent this month. The answer never contains a key.`,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        folder: { type: 'string', description: 'Absolute path of the Vídeo folder.' },
+        narrations: { type: 'integer', minimum: 0, description: 'How many stretches are about to be narrated with Gemini (pendentes of the narracao command). Leave it out before images.' },
+      },
+      required: ['folder'],
+      additionalProperties: false,
+    },
+    async run(args, environment) {
+      return structured(await checkBeforeSpending(args, environment));
     },
   },
   {
@@ -82,12 +117,13 @@ export const tools = [
   },
   {
     name: 'generate_image',
-    description: `Generates one image with the Gemini API and writes it into the gerados folder of the Vídeo folder. The studio adds a clause that forbids text in the image. It never generates a document, nor the face of a real person who exists in photographs: those are refused, and the real archive item is used instead. Returns the file path, its size, the model that drew it and the cost. ${IMAGE_LIMITS_TEXT} The answer never contains a key.`,
+    description: `Generates one image with the Gemini API and writes it into the gerados folder of the Vídeo folder. The studio adds a clause that forbids text in the image. It never generates a document, nor the face of a real person who exists in photographs: those are refused, and the real archive item is used instead. ${FACTS_TEXT} Returns the file path, its size, the model that drew it and the cost. ${IMAGE_LIMITS_TEXT} The answer never contains a key.`,
     inputSchema: {
       type: 'object',
       properties: {
         prompt: { type: 'string', description: 'What the image shows, in English.' },
         shows: { type: 'string', enum: SHOWS, description: 'What the image is of. A document or the face of a real person is never generated.' },
+        ...PICTURE_FACTS,
         folder: { type: 'string', description: 'Absolute path of the Vídeo folder.' },
         fileName: { type: 'string', description: 'Name of the image file, ending in .jpg (Gemini draws only JPEG). It goes into the gerados folder and never replaces a file.' },
         style: { type: 'string', description: 'The Kit\'s visual style, added after the prompt so every image of the channel looks alike.' },
@@ -104,7 +140,7 @@ export const tools = [
   },
   {
     name: 'generate_thumbnails',
-    description: `Generates the thumbnail variants of a Vídeo with the Gemini API, from one to ${MAX_VARIANTS} (YouTube's thumbnail test takes at most ${MAX_VARIANTS}), each a ${THUMBNAIL_ASPECT_RATIO} image of size ${THUMBNAIL_SIZE} written into the gerados folder of the Vídeo folder. The studio adds a clause that forbids text in every image. The rules of generate_image hold: no document, and never the face of a real person who exists in photographs, which is refused with the advice to treat the archive photograph with the miniatura command instead. Every variant is checked before the first one is drawn, so a refused variant costs nothing. Priced per image at the list price of ${PRICE_DATE}: ${THUMBNAIL_SIZE} ${thumbnailPrice} USD. Returns each file's path, size and cost, and the total cost. Each image names the model that drew it. ${IMAGE_LIMITS_TEXT} The answer never contains a key.`,
+    description: `Generates the thumbnail variants of a Vídeo with the Gemini API, from one to ${MAX_VARIANTS} (YouTube's thumbnail test takes at most ${MAX_VARIANTS}), each a ${THUMBNAIL_ASPECT_RATIO} image of size ${THUMBNAIL_SIZE} written into the gerados folder of the Vídeo folder. The studio adds a clause that forbids text in every image. The rules of generate_image hold: no document, and never the face of a real person who exists in photographs, which is refused with the advice to treat the archive photograph with the miniatura command instead. ${FACTS_TEXT} Every variant is checked before the first one is drawn, so a refused variant costs nothing. Priced per image at the list price of ${PRICE_DATE}: ${THUMBNAIL_SIZE} ${thumbnailPrice} USD. Returns each file's path, size and cost, and the total cost. Each image names the model that drew it. ${IMAGE_LIMITS_TEXT} The answer never contains a key.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -118,6 +154,8 @@ export const tools = [
             properties: {
               prompt: { type: 'string', description: 'What the thumbnail shows, in English.' },
               shows: { type: 'string', enum: SHOWS, description: 'What the image is of. A document or the face of a real person is never generated.' },
+              ...PICTURE_FACTS,
+              rightHalf: RIGHT_HALF,
               fileName: { type: 'string', description: 'Name of the image file, ending in .jpg, such as miniatura-1.jpg. It goes into the gerados folder and never replaces a file.' },
             },
             required: ['prompt', 'shows', 'fileName'],

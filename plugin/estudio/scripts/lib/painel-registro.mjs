@@ -49,7 +49,7 @@ const WORK_OF_TOOL = [
   [/__(?:start|poll|conclude)_archive_search$/, 'searching'],
   [/__narrate$/, 'narrating'],
   [/__(?:generate_image|generate_thumbnails)$/, 'imaging'],
-  [/__(?:review_video|judge_as_viewer)$/, 'checking'],
+  [/__(?:review_video|judge_as_viewer|check_before_spending)$/, 'checking'],
 ];
 
 const studioCommand = (names) => new RegExp(`estudio\\.mjs["']?\\s+(?:${names})\\b`);
