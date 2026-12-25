@@ -4,15 +4,16 @@ import { isNumber } from './gatilho.mjs';
 // What a shot is there to do for whoever watches (`funcao`), and the looks that can do it
 // (ADR 0029). The look follows from the sentence, never the other way round.
 export const LOOKS_OF_PURPOSE = {
-  situar: ['limpo', 'viva', 'filmagem', 'cartao'],
+  situar: ['limpo', 'viva', 'filmagem', 'maquete', 'desenho', 'colagem', 'cartao'],
   mostrar: ['viva', 'limpo', 'filmagem'],
-  explicar: ['viva', 'limpo', 'filmagem', 'cartao'],
-  provar: ['limpo', 'cartao', 'filmagem'],
+  explicar: ['desenho', 'maquete', 'colagem', 'viva', 'limpo', 'filmagem', 'cartao'],
+  provar: ['colagem', 'limpo', 'cartao', 'filmagem'],
   sentir: ['limpo', 'cartao', 'filmagem'],
 };
 export const PURPOSES = Object.keys(LOOKS_OF_PURPOSE);
-// How a still picture is drawn: clean, or as a living photo (depth under a moving camera).
-export const PICTURE_LOOKS = ['limpo', 'viva'];
+// How a still picture is drawn: clean, as a living photo (depth under a moving camera), or laid on
+// the paper table of a collage beside the pictures of the shots around it.
+export const PICTURE_LOOKS = ['limpo', 'viva', 'colagem'];
 
 export const LONGEST_LOOK_SECONDS = { longo: 30, curto: 15 };
 export const LARGEST_LOOK_SHARE = 0.5;
@@ -26,6 +27,7 @@ export function purposeAsCard({ funcao }) {
   return { funcao: LOOKS_OF_PURPOSE[funcao]?.includes('cartao') ? funcao : PURPOSE_OF_A_CARD };
 }
 
+const rounded = (value) => Math.round(value * 100) / 100;
 const holdsPicture = (cena) => cena?.tipo === 'arquivo' || cena?.tipo === 'ia';
 const isClip = (cena) => cena.midia === 'video' || CLIP_FILE.test(cena.ativo ?? '');
 
@@ -36,6 +38,7 @@ export function lookOf(cena) {
 }
 
 export const isLivingPhoto = (cena) => lookOf(cena) === 'viva';
+export const isCollage = (cena) => lookOf(cena) === 'colagem';
 
 function pictureLookProblem(cena) {
   if (cena.tratamento === undefined) return null;
@@ -49,16 +52,29 @@ function purposeProblem(cena, purposesAreStated) {
   if (funcao === undefined) return purposesAreStated ? `needs its funcao, as the other shots have: ${PURPOSES.join(', ')}` : null;
   if (!PURPOSES.includes(funcao)) return `funcao must be one of: ${PURPOSES.join(', ')}`;
   const look = lookOf(cena);
+  if (funcao === 'provar' && look === 'colagem' && cena.tipo === 'ia') return 'an AI image proves nothing: on a collage that is there to provar, only a record (arquivo) is laid as evidence';
   const looks = LOOKS_OF_PURPOSE[funcao];
   return look === null || looks.includes(look) ? null : `a shot that is there to ${funcao} cannot be drawn as ${look}: use ${looks.join(', ')}${look === 'cartao' ? `, or the funcao ${PURPOSE_OF_A_CARD} when its picture was given up` : ''}`;
 }
 
+const SHORTEST_COLLAGE_SECONDS = 1.5;
+// The pictures of one collage lie side by side, tied by one thread, so what is there as evidence
+// never shares the table with what an AI drew; and each one needs the time to land and be seen.
+function collageProblem(cenas, index) {
+  if (!isCollage(cenas[index])) return null;
+  let [first, last] = [index, index];
+  while (isCollage(cenas[first - 1])) first -= 1;
+  while (isCollage(cenas[last + 1])) last += 1;
+  const { tipo, inicio, fim } = cenas[index];
+  if (tipo === 'ia' && cenas.slice(first, last + 1).some(({ funcao }) => funcao === 'provar')) return 'an AI image shares this collage with a record that is there to provar, and would pass for evidence: give one of them another look, or part them with a shot of another look';
+  return last > first && fim - inicio < SHORTEST_COLLAGE_SECONDS ? `a picture of a collage lands and is seen in ${SHORTEST_COLLAGE_SECONDS} s or more: this shot lasts ${rounded(fim - inicio)} s` : null;
+}
+
 export const statesPurposes = (cenas) => cenas.some((cena) => cena?.funcao !== undefined);
 
-export const shotLookProblem = (cena, purposesAreStated) => pictureLookProblem(cena) ?? purposeProblem(cena, purposesAreStated);
+export const shotLookProblem = (cenas, index, purposesAreStated) => pictureLookProblem(cenas[index]) ?? purposeProblem(cenas[index], purposesAreStated) ?? collageProblem(cenas, index);
 
 const secondsOf = ({ inicio, fim }) => fim - inicio;
-const rounded = (value) => Math.round(value * 100) / 100;
 
 // Consecutive shots of one look, as the viewer sees them: one stretch.
 export function lookStretches(cenas) {

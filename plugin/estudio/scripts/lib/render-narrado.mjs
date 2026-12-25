@@ -18,6 +18,7 @@ import {
 } from './medidas.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { outdatedSharedFiles } from './modelo.mjs';
+import { STAGE_KINDS, stagesHash } from './palco.mjs';
 import { plano } from './plano.mjs';
 import { depthMapsHash, forgetOldMaps, shotsWithoutDepth } from './profundidade.mjs';
 import { runTool, works } from './programa.mjs';
@@ -34,7 +35,7 @@ const FRAME_TOLERANCE = 0.001;
 export const AUDIO_BITRATE = '384k';
 export const AUDIO_SAMPLE_RATE = 48000;
 const PARTS_LIST = `${CONSTRUCAO}/partes.txt`;
-const SHOT_KINDS_WITH_FILE = ['arquivo', 'ia'];
+const SHOT_KINDS_WITH_FILE = ['arquivo', 'ia', ...STAGE_KINDS];
 export const FRAME_SIZES = {
   [COMPOSITION]: { largura: 1920, altura: 1080 },
   [SHORT_COMPOSITION]: { largura: 1080, altura: 1920 },
@@ -182,6 +183,7 @@ export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, 
     audioSha256: sha256Of(videoPath(dir, AUDIO_MIXADO)),
     enquadramentoSha256: framingHashOf(dir),
     profundidadeSha256: depthMapsHash(dir),
+    palcosSha256: stagesHash(dir),
     fotos: made.copies,
     partes,
   }, null, 2)}\n`);
@@ -278,6 +280,7 @@ export function currentPartsPlan(dir) {
   const current = plan.planoSha256 === hashIfPresent(dir, PLANO) && plan.audioSha256 === hashIfPresent(dir, AUDIO_MIXADO)
     && (plan.enquadramentoSha256 ?? null) === framingHashOf(dir)
     && (plan.profundidadeSha256 ?? null) === depthMapsHash(dir)
+    && (plan.palcosSha256 ?? null) === stagesHash(dir)
     && copiesAreCurrent(dir, plan.fotos ?? []);
   return current ? { plan } : { reason: 'stale-partes' };
 }

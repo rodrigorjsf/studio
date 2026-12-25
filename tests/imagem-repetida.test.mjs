@@ -32,7 +32,8 @@ test('a reuse names an earlier shot that shows the picture itself', () => {
   assert.match(problemOf(9), /must be the number of an earlier shot, not 9/);
   assert.match(problemOf('1'), /must be the number of an earlier shot, not "1"/);
   assert.match(problemOf(4), /does not come before this one/);
-  assert.match(problemOf(2), /shot 2 is a card/);
+  assert.match(problemOf(2), /shot 2 is neither arquivo nor ia/);
+  assert.match(reuseProblem([arquivo('a'), { tipo: 'desenho', reaproveitamento: 1 }], 2), /this shot is neither arquivo nor ia/);
   assert.match(problemOf(3), /shot 3, which is itself a reuse/);
   assert.equal(reuseProblem(cenas(), 4), null);
   assert.match(reuseProblem([arquivo('a', { ativo: 'ativos/a.jpg' }), arquivo('a', { ativo: 'ativos/b.jpg', reaproveitamento: 1 })], 2), /hold different files/);

@@ -9,7 +9,9 @@ import {
   compositionIdProblem, ENTREGA, matches, PLANO, renderFileOf, REVISAO, versionNameProblem,
 } from './layout.mjs';
 import { videoPath } from './narracao-estagio.mjs';
-import { isInsideVideo } from './plano-narrado.mjs';
+import { outdatedSharedFiles } from './modelo.mjs';
+import { isStage, shotsDrawnAt } from './palco.mjs';
+import { isInsideVideo, NARRADO_FPS } from './plano-narrado.mjs';
 import { concurrencyOfThisComputer } from './render-concurrency.mjs';
 import { currentPreviewPlan, previewPropsFileOf } from './render-previa.mjs';
 import {
@@ -17,6 +19,7 @@ import {
 } from './render-narrado.mjs';
 import { findVideo, isShort, readVideoRecord } from './video.mjs';
 import { isObject, parseJsonObject, readJson } from './valores.mjs';
+import { isCollage } from './visuais.mjs';
 
 const REMOTION_CLI_FILE = 'node_modules/@remotion/cli/remotion-cli.js';
 const RENDER_DRIVER = fileURLToPath(new URL('../render-driver.mjs', import.meta.url));
@@ -28,6 +31,7 @@ const REFUSAL_MESSAGES = {
   'gravado-has-no-parts': 'a Gravado Vídeo renders in one pass: ask for versao, not partes',
   'narrado-renders-in-parts': 'a Narrado Vídeo renders in parts that juntar-render joins: ask for partes, not versao',
   'narrado-delivery-is-a-copy': 'a Narrado Vídeo\'s Entrega is the approved version\'s render copied byte for byte: copy it and render nothing',
+  'modelo-desatualizado': 'this Estúdio\'s shared template is older than the plugin and cannot draw these shots: run atualizar-modelo, then ask again',
   'no-kit': 'the Vídeo has no Kit (kit.json in the Vídeo or its Projeto): finish the Projeto\'s Kit, then ask again',
   'gravado-has-no-previa': 'only a long Narrado Vídeo has a preview: a Gravado Vídeo renders its version, which she sees',
   'short-video': 'a Short has no preview: it is rendered whole after the long Vídeo',
@@ -239,9 +243,28 @@ function answerOf(context, request, environment) {
   return { answer };
 }
 
-function framingRefusalOf(dir, curto) {
+// The shots of the Plano a request draws: all of them for a render, and for stills alone the ones
+// they show, so a still of one shot never waits for the framing of another.
+function shotsAsked({ quadros, partes }, cenas, composition) {
+  if (partes || !quadros) return null;
+  const ofThePlano = quadros.filter(({ composicao = composition, props }) => composicao === composition && !props?.cenas);
+  const drawn = ofThePlano.map(({ quadro }) => shotsDrawnAt(cenas, quadro, NARRADO_FPS));
+  return drawn.includes(null) ? null : new Set(drawn.flat());
+}
+
+function drawingRefusalOf({
+  folder, dir, composition, record,
+}, request) {
   const document = readJson(videoPath(dir, PLANO));
-  return Array.isArray(document?.cenas) ? framingRefusal({ dir, document, curto }) : null;
+  if (!Array.isArray(document?.cenas)) return null;
+  const shots = shotsAsked(request, document.cenas, composition);
+  const framing = framingRefusal({
+    dir, document, curto: isShort(record), shots,
+  });
+  if (framing) return framing;
+  const drawnByTheTemplate = [...(shots ?? [])].some((index) => isStage(document.cenas[index]) || isCollage(document.cenas[index]));
+  const arquivos = drawnByTheTemplate ? outdatedSharedFiles(folder) : [];
+  return arquivos.length > 0 ? { reason: 'modelo-desatualizado', message: REFUSAL_MESSAGES['modelo-desatualizado'], arquivos } : null;
 }
 
 export function comandosDeRender(folder, projetoNome, videoNome, requestText, { environment = process.env } = {}) {
@@ -271,8 +294,8 @@ export function comandosDeRender(folder, projetoNome, videoNome, requestText, { 
   };
   // The preview's own plan already checked the shots of the first minute.
   const onlyPreview = Object.keys(request).length === 1 && Boolean(request.previa);
-  const framing = narrado && !onlyPreview ? framingRefusalOf(dir, isShort(record)) : null;
-  if (framing) return { answered: false, projeto, video, ...framing };
+  const undrawable = narrado && !onlyPreview ? drawingRefusalOf(context, request) : null;
+  if (undrawable) return { answered: false, projeto, video, ...undrawable };
   const { answer, refusal: reason } = answerOf(context, request, environment);
   if (!reason) return answer;
   return typeof reason === 'string' ? refuse(reason) : { answered: false, ...reason };

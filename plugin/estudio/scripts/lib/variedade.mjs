@@ -23,7 +23,7 @@ const CHEAPEST_FIRST = {
   plano: ['mix', 'layouts', 'formulaDoTitulo', 'abertura', 'arco'],
 };
 
-const similarMix = (current, older) => NARRADO_SCENES.every((kind) => round(Math.abs(current[kind] - older[kind])) <= VARIEDADE_MIX_TOLERANCIA);
+const similarMix = (current, older) => NARRADO_SCENES.every((kind) => round(Math.abs((current[kind] ?? 0) - (older[kind] ?? 0))) <= VARIEDADE_MIX_TOLERANCIA);
 
 function repetitionsOf(trait, current, readable) {
   if (trait === 'mix') {

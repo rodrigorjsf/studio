@@ -200,6 +200,19 @@ test('a render that shows the picture of another shot where a shot should be fai
   assert.match(byCheck(out).sync.message, /scene 2 .* no change of picture/);
 });
 
+test('the picture of a collage lies beside others on a table, so its frame is not held against its file', needsFfmpeg, () => {
+  const file = path.join(video, 'plano.json');
+  const original = fs.readFileSync(file, 'utf8');
+  const plano = JSON.parse(original);
+  plano.cenas[1] = { ...plano.cenas[1], tratamento: 'colagem' };
+  fs.writeFileSync(file, JSON.stringify(plano));
+  try {
+    assert.ok(!failed(prova(render('colagem', { timeline: [['a', 3], ['a', 3], ['c', 3], ['d', 3]] }))).includes('frames'));
+  } finally {
+    fs.writeFileSync(file, original);
+  }
+});
+
 test('a render that loses a shot to black fails on frames, and one that ends before the last shot fails on the shot it never reaches', needsFfmpeg, () => {
   const dark = prova(render('escura', { picture: "drawbox=c=black:t=fill:enable='between(t,6,9)'" }));
   assert.ok(failed(dark).includes('frames'));

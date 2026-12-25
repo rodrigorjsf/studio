@@ -11,6 +11,7 @@ import {
 } from './layout.mjs';
 import { GRAY_SIDE, roundMs } from './medidas.mjs';
 import { inconclusive } from './pacote.mjs';
+import { followsStage } from './palco.mjs';
 import { ONE_FRAME, START_WINDOW_AFTER_WORD } from './plano-narrado.mjs';
 import { speechLanguageOf, transcribeIndependentlyScheduled } from './referencia.mjs';
 import { medianOf, readJson } from './valores.mjs';
@@ -26,16 +27,17 @@ const DISSOLVE_SCORE = 0.05;
 
 // Each insert carries how its shot arrives (the Kit's transition and the framing file's entrada
 // or clima): `quadros`, the frames it takes to come in, and `antes`, the frames before its start in
-// which the previous shot already changes (a fade to black, a flash).
+// which the previous shot already changes (a fade to black, a flash). A shot that goes on with the
+// drawing or the maquette of the one before it has no cut to measure, so it is left out.
 function insertsOf(dir) {
   const plano = readJson(path.join(dir, PLANO));
   if (!Array.isArray(plano?.cenas)) return [];
   const arrivals = arrivalsOf(plano.cenas, kitOfVideo(dir), readJson(path.join(dir, ENQUADRAMENTO)));
   return plano.cenas
     .map((cena, index) => ({
-      cena: index + 1, inicio: cena?.inicio, indice: cena?.gatilho?.indice, ...arrivals[index],
+      cena: index + 1, inicio: cena?.inicio, indice: cena?.gatilho?.indice, segue: followsStage(plano.cenas, index), ...arrivals[index],
     }))
-    .filter(({ inicio, indice }) => isNumber(inicio) && inicio >= 0 && Number.isInteger(indice));
+    .filter(({ inicio, indice, segue }) => !segue && isNumber(inicio) && inicio >= 0 && Number.isInteger(indice));
 }
 
 function grayFramesIn(file) {

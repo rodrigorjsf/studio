@@ -255,7 +255,7 @@ What a shot of a Narrado Vídeo is there to do for whoever watches: place them (
 _Avoid_: intenção, objetivo, tipo (that is where the picture comes from)
 
 **Visual**:
-How a shot looks to the viewer: a clean picture, a foto viva, real footage or a card. The `visual` field of a shot in `plano.json` is another thing, the words that say what it shows.
+How a shot looks to the viewer: a clean picture, a foto viva, real footage, a card, a desenho explicativo, a maquete or a colagem. The `visual` field of a shot in `plano.json` is another thing, the words that say what it shows.
 _Avoid_: estilo (that is the Kit's), efeito, tratamento (in chat)
 
 **Foto viva**:
@@ -263,8 +263,24 @@ A still picture seen by a camera that moves into it: near things slide over far 
 _Avoid_: animação, parallax (in chat), vídeo de IA
 
 **Marca de cena**:
-A circle, an arrow, a line, a strike or a written word drawn by hand over a picture, in the Kit's accent, when the Narração says its Palavra-gatilho. Never on a shot that is there to be felt.
+A circle, an arrow, a line, a strike, a highlighter or a written word drawn by hand over a picture, in the Kit's accent, when the Narração says its Palavra-gatilho. Never on a shot that is there to be felt.
 _Avoid_: anotação, overlay, legenda
+
+**Desenho explicativo**:
+A shot (`desenho`) that explains by drawing: a cut, a route, a sequence, traced by hand on paper as the words are said. It is an explanation, never a record.
+_Avoid_: infográfico, animação, ilustração (that is a clip of the same kind of thing)
+
+**Maquete**:
+A shot (`maquete`) that shows a place as a small model in real measures: how high, how far, what stood in between. The studio draws the quick one by itself, several a Vídeo; the one made in Blender is for a main moment. A wrong measure rejects both.
+_Avoid_: 3D (in chat), simulação, reconstituição
+
+**Colagem**:
+The pictures of consecutive shots laid one by one on the same paper table, whole or cut out, tied by a thread, with a camera that travels from one to the next. It lays evidence side by side or lists things; it never mourns.
+_Avoid_: mural, quadro de investigação (in chat), montagem (that is the edit)
+
+**Palco**:
+The drawing, the maquete or the colagem that several shots share. It stays as the shot before left it, and two such shots in a row have no cut between them.
+_Avoid_: cena (that is the shot), cenário
 
 **Lista de arquivo**:
 The Pesquisador de arquivo's answer for a range of shots: one entry per shot, either the file found with its source, author, licence and why it fits, or "nenhum" with every source tried. A shot answered "nenhum" becomes a card.

@@ -34,7 +34,7 @@ test('a mark lands on a word said during its shot, and says which word it is on'
 });
 
 test('a mark the studio cannot draw where it is asked is refused with what is wrong', () => {
-  assert.match(problemsOf({ 3: { marcas: [{ ...circle, tipo: 'estrela' }] } })[0], /tipo must be one of: circulo, seta, linha, risco, texto/);
+  assert.match(problemsOf({ 3: { marcas: [{ ...circle, tipo: 'estrela' }] } })[0], /tipo must be one of: circulo, seta, linha, risco, grifo, texto/);
   assert.match(problemsOf({ 3: { marcas: [{ ...circle, em: [50, 140] }] } })[0], /em must be \[x%, y%\]/);
   assert.match(problemsOf({ 3: { marcas: [{ ...circle, raio: 0 }] } })[0], /raio must be/);
   assert.match(problemsOf({ 3: { marcas: Array.from({ length: 6 }, () => circle) } })[0], /at most 5 marcas/);
@@ -68,12 +68,40 @@ test('an empty list asks for nothing, so it is never refused', () => {
   assert.deepEqual(problemsOf({ 1: { vivo: [] }, 3: { marcas: [], modo: 'inteiro' } }), []);
 });
 
-test('no still is drawn from a framing file with a problem: the answer names the shot', () => {
+test('no still is drawn of a shot whose framing has a problem: the answer names it', () => {
   const { dir, video } = videoComRender({ assets: { 'verde.png': 'unseen', 'azul.png': 'unseen' } });
   fs.mkdirSync(path.join(video, 'construcao'), { recursive: true });
   fs.writeFileSync(path.join(video, 'construcao', 'enquadramento.json'), JSON.stringify({ cenas: { 3: { marcas: [{ ...circle, gatilho: cue(1) }] } } }));
-  const { out } = run('comandos-de-render', dir, PROJETO, VIDEO, JSON.stringify({ quadros: [{ quadro: 10, arquivo: 'a.png' }] }));
+  const stillOf = ({ inicio }) => run('comandos-de-render', dir, PROJETO, VIDEO, JSON.stringify({ quadros: [{ quadro: Math.round(inicio * 30) + 5, arquivo: 'a.png' }] })).out;
+  assert.equal(stillOf(RENDER_CENAS[0]).answered, true, 'the framing of another shot does not hold this still');
+  const out = stillOf(RENDER_CENAS[2]);
   assert.equal(out.answered, false);
   assert.equal(out.reason, 'invalid-enquadramento');
   assert.deepEqual(out.problemas.map(({ cena }) => cena), [3]);
+});
+
+const COLLAGE = [
+  { ...RENDER_CENAS[0], funcao: 'provar', tratamento: 'colagem' },
+  { ...RENDER_CENAS[2], inicio: RENDER_CENAS[0].fim, funcao: 'explicar', tratamento: 'colagem' },
+];
+const collageProblems = (quadros, cenas = COLLAGE) => problemsOf(quadros, { cenas });
+const OUTLINE = [[10, 10], [60, 5], [90, 80], [20, 95]];
+const highlight = { tipo: 'grifo', de: [10, 40], ate: [80, 40], gatilho: cue(1) };
+
+test('a collage takes the outline, the name, the marks and where the camera closes in, each as it can be drawn', () => {
+  assert.deepEqual(collageProblems({ 1: { nome: 'O laudo', marcas: [{ ...highlight, grossura: 4 }], foco: [50, 40], zoom: 2, entrada: 'corte' }, 2: { recorte: OUTLINE, aviso: 'Imagem ilustrativa', sons: [{ som: 'passagem' }] } }), []);
+  for (const [quadros, message] of [
+    [{ 1: { recorte: OUTLINE } }, /^1: recorte cuts the picture: a record that is there to provar is laid whole/],
+    [{ 2: { recorte: [[10, 10], [60, 5]] } }, /^2: recorte must be the outline of the subject, 4 to 80 points/],
+    [{ 2: { recorte: [[10, 10], [14, 10], [14, 90], [10, 90]] } }, /recorte is too thin/],
+    [{ 2: { zoom: 0.08 } }, /zoom must be a number from 1 to 4/],
+    [{ 2: { modo: 'inteiro', camera: 'aproximar' } }, /takes only recorte, nome, .*: leave out modo, camera/],
+    [{ 2: { entrada: 'fusao' } }, /entrada is for a shot that begins: this one goes on with the colagem/],
+    [{ 1: { marcas: [{ ...highlight, grossura: 60 }] } }, /grossura must be the height of the written line/],
+    [{ 1: { nome: 'x'.repeat(41) } }, /nome must be one line of at most 40 characters/],
+  ]) assert.match(collageProblems(quadros).join('\n'), message);
+});
+
+test('an outline or a name is for a collage only', () => {
+  assert.match(problemsOf({ 3: { recorte: OUTLINE, nome: 'A praça' } }).join('\n'), /3: recorte is for a picture laid on a collage: it needs "tratamento": "colagem"[^]*3: nome is for/);
 });

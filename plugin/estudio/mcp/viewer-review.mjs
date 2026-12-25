@@ -17,6 +17,7 @@ import {
   RENDER_OF_A_VERSION, currentOpinion, judgedRender, locateVersionRender, pointsOutsideProblem, pointsShapeProblem,
 } from '../scripts/lib/opiniao-do-espectador.mjs';
 import { estudioOfVideoFolder } from '../scripts/lib/pastas.mjs';
+import { isStage } from '../scripts/lib/palco.mjs';
 import { currentPreview } from '../scripts/lib/previa.mjs';
 import { runTool, scaledTimeLimitMs } from '../scripts/lib/programa.mjs';
 import { isObject, isText, readJson } from '../scripts/lib/valores.mjs';
@@ -102,6 +103,7 @@ function shotOf(cenas, index, palavras) {
     tipo: cena.tipo,
     visual: cena.visual,
     ...(cena.funcao ? { funcao: cena.funcao, aparencia: lookOf(cena) } : {}),
+    ...(isStage(cena) ? { entende: cena.entende } : {}),
     texto: cena.texto ?? null,
     ...(cena.mudanca !== undefined && { mudanca: cena.mudanca }),
     ...(isReuse(cenas, index + 1) && { reaproveitamento: cena.reaproveitamento }),
