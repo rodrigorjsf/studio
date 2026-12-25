@@ -74,13 +74,13 @@ test('the Diretor re-reads the licence page of five shots of each Lista', () => 
   assert.ok(sample.includes('licence page'), 'the sample never reads the licence page');
 });
 
-test('the card rule is written down and every card is listed, with its text and reason, in the closing message', () => {
+test('the card rule is written down and every card is listed, with its text and reason, when her review opens and in the closing message', () => {
   const rule = stepOf('Write the card texts');
   for (const token of ['name, place or date', 'at most 8 words', 'no new sentence']) {
     assert.ok(rule.includes(token), `the card rule never says ${token}`);
   }
   const listed = stepOf('List every card');
-  for (const token of ['closing message', 'text', 'reason', 'Claude window']) {
+  for (const token of ['when her review opens', 'closing message', 'text', 'reason', 'Claude window']) {
     assert.ok(listed.includes(token), `listing the cards never says ${token}`);
   }
 });
@@ -97,10 +97,11 @@ test('the step no longer sends the search to generic agents, to the Diretor hers
   }
 });
 
-test('an AI image for a shot with no free source is a Plano change she approves', () => {
-  const change = sourcing.slice(sourcing.indexOf('AI image'));
-  assert.ok(change.includes('Plano change'), 'the step never says an AI image takes a Plano change');
-  assert.ok(change.includes('[plano skill](../plano/SKILL.md)'), 'the step never points to the plano skill');
+test('an AI image for a shot with no free source is made only when she asks, by the route of a change during the build', () => {
+  const rule = stepOf('Write the card texts');
+  const image = rule.slice(rule.indexOf('AI image'));
+  assert.ok(image.includes('when she asks for it'), 'the step never says that she asks for the AI image');
+  assert.ok(image.includes('(#a-change-to-the-plano-during-the-build)'), 'the step never points to the change during the build');
 });
 
 test('the intake call the step documents, with its arguments in the documented order, receives a Lista into the Registro and the Plano', () => {
