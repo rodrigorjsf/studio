@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { narradoProjeto } from './canal.mjs';
 import { nfc } from './estado.mjs';
-import { FOOTAGE_FIELDS, footageShapeProblem } from './filmagens.mjs';
+import { FOOTAGE_FIELDS, footageShapeProblem, reviewRefusal } from './filmagens.mjs';
 import { KIT, REGISTRO_DE_LICENCAS } from './layout.mjs';
 import {
   isHttpUrl, isLine, isObject, isText, normalizedWords, parseJsonObject, readJson,
@@ -128,7 +128,7 @@ const newEntryRefusal = (request) => (request.tipo === 'musica' ? null : allowed
 
 function entryRefusal(request) {
   const message = shapeProblem(request);
-  return message ? { reason: 'invalid-request', message } : licenceRefusal(request);
+  return message ? { reason: 'invalid-request', message } : reviewRefusal(request.filmagem) ?? licenceRefusal(request);
 }
 
 export const recordabilityRefusal = (entry) => entryRefusal(entry) ?? newEntryRefusal(entry);
@@ -180,12 +180,15 @@ const longVideoNameOf = (videosDir, video) => nfc(readVideoRecord({ dir: path.jo
 // The clips the channel already shows, for a search that must not repeat them: the page each came
 // from, the Vídeo and where in it. A Short may show again what its long Vídeo shows, so the clips
 // of the Vídeo's own family (a long Vídeo and its Shorts) carry `mesmaFamilia`.
+// Where a Short shows a file its long Vídeo showed first.
+export const REUSED_FROM = 'reaproveitado de';
+
 export function clipsAlreadyShown(videoFolder) {
   const videosDir = path.dirname(videoFolder);
   const family = longVideoNameOf(videosDir, path.basename(videoFolder));
   const { entradas = [] } = readRegistro(path.dirname(videosDir));
   return entradas.filter((entry) => entry.tipo === 'video' && isHttpUrl(entry.urls?.pagina)).flatMap((entry) => entry.colocacoes
-    .filter((place) => isLine(place?.video))
+    .filter((place) => isLine(place?.video) && !String(place.onde).startsWith(REUSED_FROM))
     .map(({ video, onde }) => ({
       pagina: entry.urls.pagina, video, onde, mesmoVideo: nfc(video) === nfc(path.basename(videoFolder)), mesmaFamilia: longVideoNameOf(videosDir, video) === family,
     })));

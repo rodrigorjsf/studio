@@ -136,7 +136,12 @@ const shotOf = (shot) => ({
   ...searchesOf(shot),
 });
 
-const pagesAlreadyShown = (folder) => [...new Set(clipsAlreadyShown(folder).filter((clip) => clip.mesmoVideo || !clip.mesmaFamilia).map(({ pagina }) => pagina))];
+// The pages a shot of the range may not answer. A shot searched again may cut its own clip longer.
+function pagesAlreadyShown(folder, shots) {
+  const asked = new Set(shots.map(({ cena }) => `cena ${cena}`));
+  const taken = clipsAlreadyShown(folder).filter((clip) => (clip.mesmoVideo ? !asked.has(clip.onde) : !clip.mesmaFamilia));
+  return [...new Set(taken.map(({ pagina }) => pagina))];
+}
 
 function inputsOf(args) {
   const {
@@ -160,7 +165,7 @@ function inputsOf(args) {
     shots: shots.map(shotOf),
     kit,
     dossie,
-    clipesUsados: pagesAlreadyShown(folder),
+    clipesUsados: pagesAlreadyShown(folder, shots),
     catalogo: {
       fontes: MEDIA_CATALOGUE.fontes,
       busca: MEDIA_CATALOGUE.busca,

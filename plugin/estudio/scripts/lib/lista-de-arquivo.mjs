@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { clipShownRefusal, footageRefusals } from './filmagens.mjs';
 import {
-  openProjeto, parseEntryRequest, recordShotFile, saveRegistro,
+  clipsAlreadyShown, openProjeto, parseEntryRequest, recordShotFile, saveRegistro,
 } from './licencas.mjs';
 import {
   FOUND, NOTHING_FOUND, SHOT_MEDIA, isLista,
@@ -38,9 +39,19 @@ const notArquivoShot = (cena, shot) => ({
   message: `cena ${cena} is not an arquivo shot of the Plano, so the Lista cannot answer it`,
 });
 
+// The ranges of a Vídeo are concluded side by side and the Diretor may edit a concluded Lista, so
+// a clip is held here to the rules it was concluded with. A Lista concluded before clips said who
+// filmed them has no filmagem.
+function clipRefusal(entry, context) {
+  if (entry.tipo !== 'video' || !isObject(entry.filmagem)) return null;
+  return footageRefusals({ ...entry, filmagem: { revisaoPendente: false, ...entry.filmagem } })[0] ?? clipShownRefusal(entry, context.clipsShown);
+}
+
 function recordFound(entry, context, video) {
   const { cena } = entry;
   if (!SHOT_MEDIA.includes(entry.tipo)) return { refusal: { reason: 'invalid-request', cena, message: `tipo must be one of: ${SHOT_MEDIA.join(', ')}` } };
+  const refusal = clipRefusal(entry, context);
+  if (refusal) return { refusal: { cena, ...refusal } };
   const recorded = {
     ...Object.fromEntries(RECORDED_FIELDS.map((field) => [field, entry[field]])),
     ...(entry.tipo === 'video' && isObject(entry.filmagem) && { filmagem: entry.filmagem }),
@@ -142,7 +153,7 @@ export function receberListaDeArquivo(folder, projetoNome, videoNome, listaFile,
   if (reason) return refuse(reason);
 
   const received = receiveAll(lista.entries, {
-    cenas: Array.isArray(data.cenas) ? data.cenas : [], context, textos: textos.value, video,
+    cenas: Array.isArray(data.cenas) ? data.cenas : [], context: { ...context, clipsShown: clipsAlreadyShown(found.dir) }, textos: textos.value, video,
   });
   const checked = receivedPlano(found, data, received);
   if (checked.reason) return refuse(checked.reason, checked.details);

@@ -41,7 +41,7 @@ function isReferenceWork(url, host) {
 const FOOTAGE_LINES = ['mostra', 'gravadoEm', 'autor', 'filmadoPor', 'licenca'];
 
 // `gravacoes`: the footage of the event the research found free to use, [] when it found none.
-function footageShapeProblem(gravacoes) {
+function footageListProblem(gravacoes) {
   if (gravacoes === undefined) return null;
   if (!Array.isArray(gravacoes)) return 'gravacoes must be a list, empty when the event has no free footage';
   for (const [index, footage] of gravacoes.entries()) {
@@ -69,7 +69,7 @@ function dossieShapeProblem(data) {
     if (!Array.isArray(claim.fontes)) return `${where}.fontes must be a list`;
     if (claim.divergencia != null && typeof claim.divergencia !== 'string') return `${where}.divergencia must be text or null`;
   }
-  return footageShapeProblem(data.gravacoes);
+  return footageListProblem(data.gravacoes);
 }
 
 function sourceProblems(source, claim, index) {
