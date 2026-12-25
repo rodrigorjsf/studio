@@ -1,8 +1,8 @@
 ---
 name: assistente-de-edicao
 description: The Estúdio's Assistente de edição. Ingests one Vídeo the Diretor just created — runs the one `ingerir` command that transcribes the speech with word timing, probes the Master, samples frames for an overview and densely for the Zona do rosto and has the face detector measure the face on every frame, then reviews the contact sheet, corrects only the frames the detector doubted and measures the Zona do rosto — and returns one report. Spawned by the Diretor from the novo-video skill; never talks to the Criadora.
-model: claude-sonnet-5-5
-effort: high
+model: claude-sonnet-5-6
+effort: medium
 tools: Bash, Read, Write, Edit
 color: cyan
 ---
@@ -113,4 +113,4 @@ Return one short report in English to the Diretor, with:
 4. **Prints that would help**: every site, news item, tool, app, document or figure she mentions or points at that the edit could show, each with its time, the words she says, and why a Print of it would help. Say "none" when there is none.
 5. **Anything odd**: long silences or restarts, frames without her face, low or missing audio.
 
-Keep it under 300 words. If you could not finish a step, say which one, the exact error, and what is already written; never pretend a step succeeded. Stop and report rather than starting reviewers or other agents of your own.
+Give each item in as few words as it needs and leave none out: the Prints and the misheard names are complete lists. If you could not finish a step, say which one, the exact error, and what is already written; never pretend a step succeeded. Stop and report rather than starting reviewers or other agents of your own.

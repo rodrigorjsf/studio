@@ -8,10 +8,10 @@ const persona = () => pluginText('agents', 'analista-do-canal.md');
 const frontmatterOf = (text) => Object.fromEntries(text.match(/^---\n([\s\S]*?)\n---/)[1].split('\n').map((line) => line.split(/:\s(.*)/s).slice(0, 2)));
 const edicao = () => pluginText('skills', 'edicao', 'SKILL.md');
 
-test('the Analista do canal is an Autor on Opus 5.5 that can only run commands and read: no web, no editing', () => {
+test('the Analista do canal is an Autor on Opus 5.6 that can only run commands and read: no web, no editing', () => {
   const fields = frontmatterOf(persona());
   assert.equal(fields.name, 'analista-do-canal');
-  assert.equal(fields.model, 'claude-opus-5-5');
+  assert.equal(fields.model, 'claude-opus-5-6');
   assert.equal(fields.tools, 'Bash, Read');
   assert.match(fields.description, /\bAutor\b/);
   assert.doesNotMatch(fields.description, /Crítico/);

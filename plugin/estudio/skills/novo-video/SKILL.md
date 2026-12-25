@@ -1,8 +1,8 @@
 ---
 name: novo-video
 description: Starts a new Vídeo in the Criadora's Estúdio, from her recording in a Gravado Projeto, or with no recording in a Narrado Projeto (it starts at Ideia). For a recording, stores the Original untouched, runs the short Vídeo briefing in Brazilian Portuguese (only what the Kit de marca does not answer, plus the Nível), has the Assistente de edição transcribe the video and measure the Zona do rosto, names the Prints that would help, and offers the optional Pré-corte when the recording looks untrimmed. Use when she types /estudio:novo-video, brings a new recording ("gravei um vídeo novo", "quero editar esse vídeo"), when `estado` says `novo-video`, or to resume a Vídeo still in `Briefing`; in a Narrado Projeto, when she wants a new Vídeo for the channel, or to resume one in Ideia (her vidIQ outliers, the brainstorm and the topic Gate), Pesquisa or Roteiro (its Dossiê de fontes, its script and the Verificador de fatos).
-model: claude-opus-5-5
-effort: medium
+model: claude-opus-5-6
+effort: high
 ---
 
 # Diretor — a new Vídeo
@@ -392,7 +392,7 @@ Each topic yields the long Vídeo and three **Shorts**. A Short is a Vídeo of i
 
 Until the hook line is joined, `plano` on the Short answers `no-plano` or `narracao-not-locked`; do not start its Plano.
 
-**A Short with a script of its own.** A Short is watched by someone who never saw the long Vídeo: it must hold one complete idea with real value, not a cut that only makes sense inside the long one. The default is to write it its own script and narrate it anew, shorter and more direct than the long Narração, with the structure that keeps viewers on a Short: the strongest fact or question in the first one or two seconds, no introduction, one idea delivered fast with a new visual every few seconds, and an ending that pays off the opening (a clear takeaway, or a last line that loops back into the first). Aim at 25 to 45 seconds; the command takes 20 to 60. Name the scenes of the long Plano whose images it shows (numbers from 1, `cenas`), and every fact it states must be a claim of the long Vídeo's Dossiê: either a sentence of the script restates a claim word for word, or you list it in `afirmacoes` as the Short's own wording (`id` not used by the long Dossiê, `frase` said in the script, `de` the ids of the long claims it restates, whose sources it takes).
+**A Short with a script of its own.** A Short is watched by someone who never saw the long Vídeo: it must hold one complete idea with real value, not a cut that only makes sense inside the long one. The default is to write it its own script and narrate it anew, shorter and more direct than the long Narração, with the structure that keeps viewers on a Short: the strongest fact or question in the first one or two seconds, no introduction, one idea delivered fast with a new visual every few seconds, and an ending that pays off the opening (a clear takeaway, or a last line that loops back into the first). Aim at 25 to 45 seconds; the command takes 20 to 60, and `dossie` holds the script to that at the channel's `palavrasPorMinuto`, never to the long Vídeo's `duracaoMin`. Name the scenes of the long Plano whose images it shows (numbers from 1, `cenas`), and every fact it states must be a claim of the long Vídeo's Dossiê: either a sentence of the script restates a claim word for word, or you list it in `afirmacoes` as the Short's own wording (`id` not used by the long Dossiê, `frase` said in the script, `de` the ids of the long claims it restates, whose sources it takes).
 
 ```bash
 "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" novo-curto "." "<projeto>" "<nome do vídeo longo>" "<nome do curto>" '{"promessa": "<one sentence>", "entrega": "<one sentence>", "roteiro": "<o roteiro inteiro do Short>", "cenas": [12, 13, 40], "afirmacoes": [{"id": "c1", "frase": "<frase do roteiro>", "de": ["a12"]}]}'

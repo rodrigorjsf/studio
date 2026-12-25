@@ -16,9 +16,9 @@ const shipped = (...parts) => fs.readFileSync(path.join(repoRoot, ...parts), 'ut
 const persona = shipped('plugin', 'estudio', 'agents', 'social-media.md');
 const fields = Object.fromEntries([...persona.match(/^---\n([\s\S]*?)\n---/)[1].matchAll(/^([\w-]+):\s*(.*)$/gm)].map((m) => [m[1], m[2].trim()]));
 
-test('the Social media is pinned to Sonnet 5.5 at medium effort, with Bash, Read and Write and a display color', () => {
+test('the Social media is pinned to Sonnet 5.6 at medium effort, with Bash, Read and Write and a display color', () => {
   assert.equal(fields.name, 'social-media');
-  assert.equal(fields.model, 'claude-sonnet-5-5');
+  assert.equal(fields.model, 'claude-sonnet-5-6');
   assert.equal(fields.effort, 'medium');
   assert.deepEqual(fields.tools.split(/\s*,\s*/), ['Bash', 'Read', 'Write']);
   assert.match(fields.color, /^(red|blue|green|yellow|purple|orange|pink|cyan)$/);

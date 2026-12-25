@@ -54,7 +54,7 @@ What a turn runs (also written verbatim to `turns/NN.cmd`):
 
 ```sh
 cd "$WORK" && setsid with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" PATH="$SANDBOX/bin:$PATH" timeout <s> \
-  claude -p --model claude-opus-5-5 [--resume <session>] --permission-mode acceptEdits \
+  claude -p --model claude-opus-5-6 [--resume <session>] --permission-mode acceptEdits \
   --allowedTools "Bash Read Write Edit Glob Grep WebSearch WebFetch Agent Task Skill TodoWrite mcp__plugin_estudio_services__<every tool of plugin/estudio/mcp/tools.mjs>" \
   --output-format stream-json --verbose -- "<prompt>"
 ```
@@ -64,7 +64,7 @@ cd "$WORK" && setsid with-claude-token env CLAUDE_CONFIG_DIR="$CONFIG" PATH="$SA
 - A slash command as the prompt is expanded like a typed one: the transcript holds `command-name>/estudio:estudio` and the skill body. That is the proof the skill, not a paraphrase, ran.
 - The turn fails (exit 3) when the result has `permission_denials`; a denied tool silently changes what the Diretor does. Exit 124 is a timeout. Either way: doctor, then decide.
 - Long turns (Preparação, research, Narração, build, render) take 10 to 60 minutes. Start them with your shell tool's background mode and wait for the completion notice; never run two turns of a run at once.
-- `--model claude-opus-5-5` is the model every plugin skill pins. `VERIFY_ESTUDIO_MODEL`, `VERIFY_ESTUDIO_TOOLS` and `VERIFY_ESTUDIO_DISALLOWED` override the defaults; record any override in the report. The default `--allowedTools` reads the services tools from `plugin/estudio/mcp/tools.mjs` at each turn, so a tool the plugin adds is never denied.
+- `--model claude-opus-5-6` is the model every plugin skill pins. `VERIFY_ESTUDIO_MODEL`, `VERIFY_ESTUDIO_TOOLS` and `VERIFY_ESTUDIO_DISALLOWED` override the defaults; record any override in the report. The default `--allowedTools` reads the services tools from `plugin/estudio/mcp/tools.mjs` at each turn, so a tool the plugin adds is never denied.
 
 Play the creator, in pt-BR. Front-load: one paragraph answering everything a stage will ask (the skills harvest a paragraph and skip settled questions). Give Gates explicit answers (`aprovar`, a topic by name). Never type or paste a key. Never run an `estudio.mjs` command that does the Diretor's work; if the Diretor stalls, record where and stop.
 
