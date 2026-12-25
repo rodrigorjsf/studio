@@ -4,10 +4,13 @@ import { apostaOf } from './aposta.mjs';
 import { nfc } from './estado.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { DOSSIE, ROTEIRO } from './layout.mjs';
+import { OWN_SCRIPT_MIN_SECONDS, SHORT_MAX_SECONDS } from './limites.mjs';
 import { scriptSentences } from './roteiro.mjs';
 import { isObject, normalizedWords, parseJson } from './valores.mjs';
 import { scriptJudgement } from './veredito.mjs';
-import { findVideo, readVideoRecord, registrarVideo } from './video.mjs';
+import {
+  findVideo, isShort, readVideoRecord, registrarVideo,
+} from './video.mjs';
 
 const SOURCE_KINDS = ['primaria', 'secundaria'];
 const SOURCE_DATE = /^-?\d{1,4}(-\d{2}(-\d{2})?)?$/;
@@ -135,12 +138,31 @@ export function claimlessSentences(sentences, claims) {
     .filter(({ frase, indicio }) => indicio && !claimTexts.some((text) => text.includes(paddedWords(frase))));
 }
 
-function sizeReport(sentences, videoDir) {
+const wordRange = (shortest, longest) => ({
+  minimo: Math.round(shortest * (1 - SIZE_TOLERANCE)), maximo: Math.round(longest * (1 + SIZE_TOLERANCE)),
+});
+
+// A Short has no target length, only the shortest and the longest it may last: `duracaoMin` is the long Vídeo's.
+function sizeReport(sentences, videoDir, record) {
   const palavras = sentences.reduce((sum, sentence) => sum + normalizedWords(sentence).length, 0);
   const { duracaoMin, palavrasPorMinuto } = kitOfVideo(videoDir)?.canal?.template ?? {};
-  if (!Number.isFinite(duracaoMin) || !Number.isFinite(palavrasPorMinuto)) return { palavras, alvo: null, minimo: null, maximo: null };
+  const unmeasured = { palavras, alvo: null, minimo: null, maximo: null };
+  if (!Number.isFinite(palavrasPorMinuto)) return unmeasured;
+  if (isShort(record)) {
+    const wordsIn = (seconds) => (seconds / 60) * palavrasPorMinuto;
+    return { palavras, alvo: null, ...wordRange(wordsIn(OWN_SCRIPT_MIN_SECONDS), wordsIn(SHORT_MAX_SECONDS)) };
+  }
+  if (!Number.isFinite(duracaoMin)) return unmeasured;
   const alvo = Math.round(duracaoMin * palavrasPorMinuto);
-  return { palavras, alvo, minimo: Math.round(alvo * (1 - SIZE_TOLERANCE)), maximo: Math.round(alvo * (1 + SIZE_TOLERANCE)) };
+  return { palavras, alvo, ...wordRange(alvo, alvo) };
+}
+
+function sizeProblem({ palavras, minimo, maximo }, record) {
+  if (minimo === null || (palavras >= minimo && palavras <= maximo)) return [];
+  const asked = isShort(record)
+    ? `a Short of ${OWN_SCRIPT_MIN_SECONDS} to ${SHORT_MAX_SECONDS} s at the template's pace`
+    : "the template's length at its pace";
+  return [problem('script-size', `the script has ${palavras} words; ${asked} asks for ${minimo} to ${maximo}`)];
 }
 
 function inspect(folder, projetoNome, videoNome) {
@@ -176,10 +198,8 @@ function inspect(folder, projetoNome, videoNome) {
     for (const { frase, indicio } of frasesSemAfirmacao) {
       problemas.push(problem('claimless-factual-sentence', `looks factual (${indicio}) and has no claim: ${frase}`));
     }
-    tamanho = sizeReport(sentences, dir);
-    if (tamanho.alvo !== null && (tamanho.palavras < tamanho.minimo || tamanho.palavras > tamanho.maximo)) {
-      problemas.push(problem('script-size', `the script has ${tamanho.palavras} words; the template's length at its pace asks for ${tamanho.minimo} to ${tamanho.maximo}`));
-    }
+    tamanho = sizeReport(sentences, dir, record);
+    problemas.push(...sizeProblem(tamanho, record));
   }
   const status = typeof record.status === 'string' ? nfc(record.status) : null;
   return {

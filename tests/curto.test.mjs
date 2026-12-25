@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  addVideo, cleanup, gravadoAprovado, run,
+  addVideo, answerChannel, cleanup, gravadoAprovado, readKit, run,
 } from './support/narrado.mjs';
 import {
   PROJETO, VIDEO, planoNarrado, recordAsset, writePlano,
@@ -287,6 +287,31 @@ test('montar-curto leaves a long Vídeo and a Short with no hook line alone', ()
   assert.deepEqual([ofLong.assembled, ofLong.reason], [false, 'not-curto']);
   const locked = run('montar-curto', dir, PROJETO, SHORT, 'python', 'modelos').out;
   assert.deepEqual([locked.assembled, locked.reason], [false, 'narracao-locked']);
+});
+
+const shortScriptOf = (words) => `${OWN_SCRIPT} ${Array(words - 11).fill('fim').join(' ')}.`;
+
+function dossieOfShort(words, template) {
+  const { dir } = longWithDossie();
+  answerChannel(dir, PROJETO, { template: { ...readKit(dir, PROJETO).canal.template, ...template } });
+  const created = novoCurto(dir, SHORT, ownScript({ roteiro: shortScriptOf(words) }));
+  assert.equal(created.created, true, JSON.stringify(created));
+  const { tamanho, problemas } = run('dossie', dir, PROJETO, SHORT).out;
+  return { tamanho, size: problemas.filter(({ codigo }) => codigo === 'script-size').map(({ mensagem }) => mensagem) };
+}
+
+test('the script of a Short is held to what a Short may last at the channel\'s pace, never to the long Vídeo\'s length', () => {
+  const template = { duracaoMin: 12.5, palavrasPorMinuto: 140.8 };
+  const range = { alvo: null, minimo: 42, maximo: 155 };
+  for (const words of [42, 105, 155]) assert.deepEqual(dossieOfShort(words, template), { tamanho: { palavras: words, ...range }, size: [] });
+  for (const words of [41, 156]) {
+    assert.deepEqual(dossieOfShort(words, template).size, [`the script has ${words} words; a Short of 20 to 60 s at the template's pace asks for 42 to 155`]);
+  }
+});
+
+test('a Short\'s script needs only the channel\'s pace to be measured, and with no pace it has no length to meet', () => {
+  assert.deepEqual(dossieOfShort(105, { duracaoMin: null, palavrasPorMinuto: 140.8 }).tamanho, { palavras: 105, alvo: null, minimo: 42, maximo: 155 });
+  assert.deepEqual(dossieOfShort(12, { duracaoMin: 12.5, palavrasPorMinuto: null }), { tamanho: { palavras: 12, alvo: null, minimo: null, maximo: null }, size: [] });
 });
 
 test('a Short with a script of its own is narrated whole, shows the long Plano\'s scenes it names and has its own Dossiê', { skip: !hasShell && 'needs /bin/sh' }, () => {
