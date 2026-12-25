@@ -1,0 +1,388 @@
+// Seam 1: `limpar-publicado`, the command that frees the disk after a publication. It deletes files,
+// so every test works on a folder made for it and checks both what left and what stayed.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { insideWslDisk } from '../plugin/estudio/scripts/lib/navegador.mjs';
+import {
+  canalAprovado, cleanup, projetoDir, run, runWithEnv,
+} from './support/narrado.mjs';
+import { json, gravadoComVideo, URL_DO_VIDEO } from './support/publicado.mjs';
+import {
+  DRAFTS, FINAL, LONGO, MEDIA, OFFLINE, PROJETO, PUBLICADO_EM, RECORDS, SHORTS, TEN_DAYS_LATER, THIRTY_DAYS_LATER,
+  addVideo, cleaner, confirmed, exists, filesIn, fillFolder, folderOf, publish, publishedFamily, readRecord, write,
+} from './support/limpeza.mjs';
+import { needsFfmpeg, tools } from './support/tools.mjs';
+
+after(cleanup);
+
+const stay = (folder, files) => files.forEach((file) => assert.equal(exists(folder, file), true, `${file} should stay`));
+const left = (folder, files) => files.forEach((file) => assert.equal(exists(folder, file), false, `${file} should be gone`));
+const groupsOf = (list) => Object.fromEntries(list.grupos.map(({ grupo, arquivos }) => [grupo, arquivos]));
+const waitingOf = (out, etapa) => out.espera.find((stage) => stage.etapa === etapa);
+const spawnFfmpeg = (...args) => spawnSync(tools.ffmpeg, ['-v', 'error', '-y', ...args]).status;
+const sha = /^[0-9a-f]{64}$/;
+
+test('without confirmar the command deletes nothing and answers the list, the total and the code of the list', async () => {
+  const { dir, folder } = publishedFamily();
+  const clean = await cleaner(dir);
+  const before = filesIn(folder);
+  const out = await clean(LONGO);
+
+  assert.equal(out.cleaned, false);
+  assert.equal(out.simulacao, true);
+  assert.deepEqual(out.noAr, { situacao: 'no-ar', detalhe: null });
+  assert.deepEqual(out.etapas, ['rascunhos', 'midias']);
+  assert.deepEqual(groupsOf(out.sai), {
+    versoes: 3, trabalho: 4, provas: 2, imagens: 2, narracao: 2,
+  });
+  assert.equal(out.sai.arquivos, DRAFTS.length + MEDIA.length);
+  assert.equal(out.sai.bytes, [...DRAFTS, ...MEDIA].reduce((sum, file) => sum + fs.statSync(path.join(folder, ...file.split('/'))).size, 0));
+  assert.deepEqual(waitingOf(out, 'final'), {
+    etapa: 'final', motivo: 'before-28-days', aPartirDe: '2026-12-29T00:00:00.000Z', arquivos: 1, bytes: FINAL.length,
+  });
+  assert.match(out.confirmacao, /^[0-9a-f]{16}$/);
+  assert.deepEqual(filesIn(folder), before);
+});
+
+test('with the code of the list and her yes it deletes that list, keeps every record and the final Vídeo, and writes down what left', async () => {
+  const { dir, folder } = publishedFamily();
+  const out = await confirmed(await cleaner(dir), LONGO);
+
+  assert.equal(out.cleaned, true, json(out));
+  left(folder, [...DRAFTS, ...MEDIA]);
+  stay(folder, [FINAL, ...RECORDS, 'folha-de-imagens.jpg', 'video.md']);
+  assert.equal(out.apagados.arquivos, DRAFTS.length + MEDIA.length);
+  assert.deepEqual(out.falhas, []);
+
+  const [entry, ...others] = readRecord(folder).limpezas;
+  assert.equal(others.length, 0);
+  assert.equal(entry.autorizadoPor, 'ela');
+  assert.equal(entry.concluidaEm, TEN_DAYS_LATER);
+  assert.deepEqual(entry.arquivos.map(({ arquivo }) => arquivo), [...DRAFTS, ...MEDIA].sort());
+  assert.equal(entry.bytes, out.apagados.bytes);
+  assert.deepEqual(entry.folhaDeImagens, { arquivo: 'folha-de-imagens.jpg', colunas: 10, ordem: ['ativos/porto.jpg', 'gerados/cidade.png'] });
+  for (const { grupo, sha256 } of entry.arquivos) {
+    if (['imagens', 'narracao'].includes(grupo)) assert.match(sha256, sha);
+    else assert.equal(sha256, undefined);
+  }
+  assert.deepEqual(run('estado', dir).out.errors, []);
+});
+
+test('a list that changed since it was shown is refused with the new list, and nothing is deleted', async () => {
+  const { dir, folder } = publishedFamily();
+  const clean = await cleaner(dir);
+  const shown = await clean(LONGO);
+  write(folder, 'revisao/v03/Pompeia 16x9.mp4');
+  const before = filesIn(folder);
+  const out = await clean(LONGO, { confirmar: shown.confirmacao, autorizadoPor: 'ela' });
+
+  assert.equal(out.reason, 'list-changed');
+  assert.equal(out.sai.arquivos, shown.sai.arquivos + 1);
+  assert.notEqual(out.confirmacao, shown.confirmacao);
+  assert.deepEqual(filesIn(folder), before);
+});
+
+test('a Vídeo with no link recorded, or published only in the future, is never cleaned', async () => {
+  const dir = canalAprovado(PROJETO);
+  const delivered = addVideo(dir, 'Gran Circo', { status: 'Entregue' });
+  const scheduled = addVideo(dir, 'Agendado', { publicadoEm: '2026-12-31T22:00:00.000Z' });
+  [delivered, scheduled].forEach(fillFolder);
+  const clean = await cleaner(dir);
+
+  assert.equal((await clean('Gran Circo')).reason, 'not-published');
+  const waiting = await clean('Agendado');
+  assert.equal(waiting.reason, 'not-on-air-yet');
+  assert.equal(waiting.publicadoEm, '2026-12-31T22:00:00.000Z');
+  assert.equal((await clean('Agendado', { confirmar: 'x', autorizadoPor: 'ela', noArConfirmado: true })).reason, 'not-on-air-yet');
+  stay(delivered, DRAFTS);
+  stay(scheduled, DRAFTS);
+});
+
+test('a link YouTube says is not on air is refused, whatever she answers', async () => {
+  for (const status of [400, 403, 404]) {
+    const { dir, folder } = publishedFamily({ shorts: [] });
+    const clean = await cleaner(dir, { statusOf: () => status });
+    const out = await clean(LONGO);
+    assert.equal(out.reason, 'not-on-air');
+    assert.deepEqual(out.noAr, { situacao: 'fora-do-ar', detalhe: `YouTube answered ${status}` });
+    assert.equal((await clean(LONGO, { confirmar: 'x', autorizadoPor: 'ela', noArConfirmado: true })).reason, 'not-on-air');
+    stay(folder, DRAFTS);
+  }
+});
+
+test('when YouTube gives no clear answer only her word that the Vídeo is on air lets the cleanup go on', async () => {
+  for (const options of [{ oembed: OFFLINE }, { statusOf: () => 401 }]) {
+    const { dir, folder } = publishedFamily({ shorts: [] });
+    const clean = await cleaner(dir, options);
+    const shown = await clean(LONGO);
+    assert.equal(shown.noAr.situacao, 'nao-conferido');
+
+    assert.equal((await clean(LONGO, { confirmar: shown.confirmacao, autorizadoPor: 'ela' })).reason, 'on-air-unverified');
+    stay(folder, DRAFTS);
+    assert.equal((await clean(LONGO, { confirmar: shown.confirmacao, autorizadoPor: 'estudio', noArConfirmado: true })).reason, 'invalid-input');
+
+    const out = await clean(LONGO, { confirmar: shown.confirmacao, autorizadoPor: 'ela', noArConfirmado: true });
+    assert.equal(out.cleaned, true, json(out));
+    assert.equal(readRecord(folder).limpezas[0].noAr.confirmadoPor, 'ela');
+  }
+});
+
+test('the images and the narration wait for every Short of the family', async () => {
+  const { dir, folder } = publishedFamily({ shorts: SHORTS.slice(0, 2) });
+  const pending = addVideo(dir, SHORTS[2], { longo: LONGO });
+  const clean = await cleaner(dir);
+
+  const waiting = await clean(LONGO);
+  assert.deepEqual(waiting.etapas, ['rascunhos']);
+  assert.deepEqual(waitingOf(waiting, 'midias'), {
+    etapa: 'midias', motivo: 'family-not-published', faltam: [SHORTS[2]], arquivos: MEDIA.length, bytes: MEDIA.join('').length,
+  });
+  assert.equal((await clean(LONGO, { etapas: ['midias'] })).reason, 'stage-not-released');
+  assert.equal((await confirmed(clean, LONGO)).cleaned, true);
+  left(folder, DRAFTS);
+  stay(folder, MEDIA);
+
+  assert.equal((await clean(SHORTS[0])).espera[0].motivo, 'family-not-published');
+  assert.equal((await clean(SHORTS[2])).reason, 'not-published');
+  publish(dir, SHORTS[2]);
+  assert.equal(exists(pending, 'video.md'), true);
+  assert.equal((await confirmed(clean, LONGO)).cleaned, true);
+  left(folder, MEDIA);
+  assert.equal(readRecord(folder).limpezas.length, 2);
+});
+
+test('with fewer than three Shorts the images and the narration wait 28 days, while a Short may still be made', async () => {
+  const { dir } = publishedFamily({ shorts: SHORTS.slice(0, 1) });
+  const clean = await cleaner(dir);
+  const early = waitingOf(await clean(LONGO), 'midias');
+  assert.equal(early.motivo, 'shorts-may-still-come');
+  assert.equal(early.curtos, 1);
+  assert.equal(early.aPartirDe, '2026-12-29T00:00:00.000Z');
+  assert.deepEqual((await clean(LONGO, undefined, { now: THIRTY_DAYS_LATER })).etapas, ['rascunhos', 'midias']);
+});
+
+test('a delivered Short she archived with no link holds the family only for the first 28 days, and is not cleaned itself', async () => {
+  const { dir } = publishedFamily({ shorts: SHORTS.slice(0, 2) });
+  const archived = addVideo(dir, SHORTS[2], { longo: LONGO, status: 'Arquivado', entregueEm: '2026-11-30T12:00:00.000Z' });
+  fillFolder(archived);
+  const clean = await cleaner(dir);
+  assert.deepEqual(waitingOf(await clean(LONGO), 'midias').faltam, [SHORTS[2]]);
+  assert.deepEqual((await clean(LONGO, undefined, { now: THIRTY_DAYS_LATER })).etapas, ['rascunhos', 'midias']);
+  assert.equal((await clean(SHORTS[2])).reason, 'not-published');
+});
+
+test('a Short she archived without delivering is a discarded version: it frees everything once its long Vídeo is published', async () => {
+  const dir = canalAprovado(PROJETO);
+  addVideo(dir, LONGO);
+  const discarded = addVideo(dir, 'Descartado', { longo: LONGO, status: 'Arquivado' });
+  for (const file of [...DRAFTS.filter((name) => !name.startsWith('entrega')), ...MEDIA, 'roteiro.md']) write(discarded, file);
+  const clean = await cleaner(dir);
+  assert.equal((await clean('Descartado')).reason, 'long-video-not-published');
+
+  publish(dir, LONGO);
+  const out = await confirmed(clean, 'Descartado');
+  assert.equal(out.cleaned, true, json(out));
+  left(discarded, MEDIA);
+  left(discarded, ['revisao/v01/Pompeia 16x9.mp4']);
+  stay(discarded, ['roteiro.md', 'video.md']);
+});
+
+test('a Short archived with a final file in entrega is not taken for a discarded one', async () => {
+  const { dir } = publishedFamily({ shorts: [] });
+  const archived = addVideo(dir, 'Sem link', { longo: LONGO, status: 'Arquivado' });
+  fillFolder(archived);
+  assert.equal((await (await cleaner(dir))('Sem link')).reason, 'not-published');
+});
+
+test('the published file leaves only after 28 days, with its 28-day views recorded or dismissed, and only on her word', async () => {
+  const { dir, folder } = publishedFamily();
+  const clean = await cleaner(dir);
+  const late = { now: THIRTY_DAYS_LATER };
+  await confirmed(clean, LONGO);
+  assert.equal((await clean(LONGO, { etapas: ['final'] })).espera.motivo, 'before-28-days');
+  assert.equal((await clean(LONGO, { etapas: ['final'] }, late)).espera.motivo, 'no-28-day-numbers');
+
+  assert.equal(run('registrar-desempenho', dir, PROJETO, LONGO, json({ visualizacoes28dias: 0 })).out.recorded, true);
+  const shown = await clean(LONGO, undefined, late);
+  assert.deepEqual(groupsOf(shown.sai), { final: 1 });
+  run('registrar-limpeza', dir, 'automática');
+  assert.equal((await clean(LONGO, { confirmar: shown.confirmacao, autorizadoPor: 'estudio' }, late)).reason, 'final-needs-her-word');
+  stay(folder, [FINAL]);
+
+  const out = await clean(LONGO, { confirmar: shown.confirmacao, autorizadoPor: 'ela' }, late);
+  assert.equal(out.cleaned, true, json(out));
+  left(folder, [FINAL]);
+  stay(folder, RECORDS);
+  assert.match(readRecord(folder).limpezas.at(-1).arquivos[0].sha256, sha);
+});
+
+test('a dismissed 28-day mark releases the published file as its numbers do', async () => {
+  const { dir } = publishedFamily();
+  assert.equal(run('registrar-desempenho', dir, PROJETO, LONGO, json({ dispensar: ['28dias'] })).out.recorded, true);
+  assert.deepEqual((await (await cleaner(dir))(LONGO, undefined, { now: THIRTY_DAYS_LATER })).etapas, ['rascunhos', 'midias', 'final']);
+});
+
+test('the studio cleans by itself only after she answers automática in her Perfil', async () => {
+  const { dir, folder } = publishedFamily();
+  const clean = await cleaner(dir);
+  const shown = await clean(LONGO);
+  const alone = { confirmar: shown.confirmacao, autorizadoPor: 'estudio' };
+  assert.equal(run('estado', dir).out.perfil.limpeza, null);
+  assert.equal((await clean(LONGO, alone)).reason, 'not-authorized');
+  assert.deepEqual(run('registrar-limpeza', dir, 'perguntar').out, { recorded: true, limpeza: 'perguntar' });
+  assert.equal((await clean(LONGO, alone)).reason, 'not-authorized');
+  stay(folder, [...DRAFTS, ...MEDIA]);
+
+  assert.deepEqual(run('registrar-limpeza', dir, 'Automatica').out, { recorded: true, limpeza: 'automática' });
+  assert.equal(run('registrar-limpeza', dir, 'talvez').out.reason, 'invalid-answer');
+  assert.equal((await clean(LONGO, alone)).cleaned, true);
+  assert.equal(readRecord(folder).limpezas[0].autorizadoPor, 'estudio');
+});
+
+test('with no final file in entrega the versions stay: one of them may be the only copy', async () => {
+  const { dir, folder } = publishedFamily();
+  fs.rmSync(path.join(folder, ...FINAL.split('/')));
+  const clean = await cleaner(dir);
+  const shown = await clean(LONGO);
+  assert.equal(groupsOf(shown.sai).versoes, undefined);
+  assert.deepEqual(shown.retidos.map(({ motivo, arquivos }) => [motivo, arquivos]), [['no-final-video', 3]]);
+  assert.equal((await confirmed(clean, LONGO)).cleaned, true);
+  stay(folder, ['revisao/v01/Pompeia 16x9.mp4', 'revisao/v02/Pompeia 16x9.mp4', 'entrega-v01-guardada/Pompeia 16x9.mp4']);
+});
+
+test('a file another Vídeo in production uses stays until that Vídeo is published', async () => {
+  const { dir, folder } = publishedFamily();
+  write(folder, 'gerados/farol.png');
+  write(folder, 'gerados/navio à vela.png');
+  const other = addVideo(dir, 'Herculano', { status: 'Construção' });
+  const prefix = `projetos/${PROJETO}/videos/${LONGO}`;
+  write(other, 'plano.json', json({ cenas: [{ ativo: `${prefix}/gerados/cidade.png` }] }));
+  write(other, 'construcao/props.json', json({ src: `${encodeURI(`${prefix}/gerados/navio à vela.png`)}?v=1`, windows: `projetos\\${PROJETO}\\videos\\${LONGO}\\narracao\\narracao.wav` }));
+  write(projetoDir(dir, PROJETO), 'licencas.json', json({
+    schemaVersion: 1,
+    entradas: [{ id: 'imagem-1', arquivo: `videos/${LONGO}/ativos/porto.jpg`, colocacoes: [{ video: 'Herculano', onde: 'cena 3' }] }],
+  }));
+  const used = ['ativos/porto.jpg', 'gerados/cidade.png', 'gerados/navio à vela.png', 'narracao/narracao.wav'];
+  const clean = await cleaner(dir);
+
+  const shown = await clean(LONGO);
+  assert.deepEqual(shown.retidos.map(({ motivo, usadoPor, arquivos }) => [motivo, usadoPor, arquivos]), [['used-by-another-video', 'Herculano', used.length]]);
+  assert.equal((await confirmed(clean, LONGO)).cleaned, true);
+  stay(folder, used);
+  left(folder, ['gerados/farol.png', 'narracao/trecho-001.wav']);
+
+  assert.equal(run('registrar-video', dir, PROJETO, 'Herculano', json({ status: 'Entregue' })).out.recorded, true);
+  publish(dir, 'Herculano');
+  assert.equal((await confirmed(clean, LONGO)).cleaned, true);
+  left(folder, used);
+  stay(folder, ['folha-de-imagens.jpg', 'folha-de-imagens-2.jpg']);
+});
+
+test('a folder the studio does not know is reported and never deleted, and a link is never followed', async () => {
+  const { dir, folder } = publishedFamily();
+  write(folder, 'fotos-em-espera/torre.jpg');
+  write(folder, 'solto.mp4');
+  const outside = path.join(dir, 'fora');
+  write(outside, 'dela.png');
+  fs.symlinkSync(outside, path.join(folder, 'gerados', 'atalho'), 'junction');
+  const clean = await cleaner(dir);
+  const shown = await clean(LONGO);
+  assert.deepEqual(shown.naoReconhecidos.map(({ pasta, arquivos }) => [pasta, arquivos]).sort(), [['.', 1], ['fotos-em-espera', 1]]);
+  assert.equal((await confirmed(clean, LONGO)).cleaned, true);
+  stay(folder, ['fotos-em-espera/torre.jpg', 'solto.mp4', 'gerados/atalho/dela.png']);
+});
+
+test('an image that cannot be drawn on the sheet stays, and is not offered again', async () => {
+  const { dir, folder } = publishedFamily();
+  write(folder, 'gerados/quebrada.png', 'broken');
+  const clean = await cleaner(dir);
+  const out = await confirmed(clean, LONGO);
+  assert.equal(out.cleaned, true, json(out));
+  assert.deepEqual(out.mantidos, [{ arquivo: 'gerados/quebrada.png', motivo: 'not-on-the-sheet' }]);
+  stay(folder, ['gerados/quebrada.png']);
+  left(folder, ['gerados/cidade.png']);
+  const again = await clean(LONGO);
+  assert.equal(again.sai.arquivos, 0);
+  assert.equal(again.confirmacao, null);
+  assert.equal(again.retidos[0].motivo, 'not-on-the-sheet');
+  assert.equal((await clean(LONGO, { confirmar: 'x', autorizadoPor: 'ela' })).reason, 'nothing-to-clean');
+});
+
+test('without a working ffmpeg there is no sheet, so nothing is deleted; the drafts alone need none', async () => {
+  const { dir, folder } = publishedFamily();
+  const clean = await cleaner(dir, { ffmpeg: path.join(dir, 'sem-ffmpeg') });
+  const before = filesIn(folder);
+  assert.equal((await confirmed(clean, LONGO)).reason, 'no-ffmpeg');
+  assert.deepEqual(filesIn(folder), before);
+  assert.equal((await confirmed(clean, LONGO, { etapas: ['rascunhos'] })).cleaned, true);
+  left(folder, DRAFTS);
+  stay(folder, MEDIA);
+});
+
+test('a damaged record of earlier cleanups stops the command instead of being written over', async () => {
+  const { dir, folder } = publishedFamily();
+  write(folder, 'limpeza.json', '{"limpezas": "?"}');
+  assert.equal((await (await cleaner(dir))(LONGO)).reason, 'invalid-record');
+  stay(folder, DRAFTS);
+});
+
+test('a Gravado Vídeo frees its drafts and its generated images, never her recording', async () => {
+  const dir = gravadoComVideo('Dica rápida', 'Entregue');
+  assert.equal(run('publicar', dir, 'Minha Empresa', 'Dica rápida', json({ url: URL_DO_VIDEO, publicadoEm: PUBLICADO_EM })).out.published, true);
+  const folder = folderOf(dir, 'Dica rápida', 'Minha Empresa');
+  fillFolder(folder);
+  write(folder, 'frames/visao-geral/0001.jpg');
+  const recordings = fs.readdirSync(path.join(folder, 'original'));
+  const out = await confirmed(await cleaner(dir), 'Dica rápida', { projeto: 'Minha Empresa' });
+  assert.equal(out.cleaned, true, json(out));
+  left(folder, [...DRAFTS, ...MEDIA, 'frames/visao-geral/0001.jpg']);
+  stay(folder, [FINAL, ...RECORDS]);
+  assert.deepEqual(fs.readdirSync(path.join(folder, 'original')), recordings);
+});
+
+test('estado lists the published Vídeos with something a released stage lets go, and forgets them once cleaned', async () => {
+  const { dir } = publishedFamily({ shorts: SHORTS.slice(0, 2) });
+  addVideo(dir, 'Gran Circo');
+  fillFolder(folderOf(dir, 'Gran Circo'));
+  const listed = (now) => runWithEnv({ ESTUDIO_NOW: now }, 'estado', dir).out.limpezasLiberadas;
+  assert.deepEqual(listed(TEN_DAYS_LATER), [{ projeto: PROJETO, video: LONGO, etapas: ['rascunhos'] }]);
+  await confirmed(await cleaner(dir), LONGO);
+  assert.deepEqual(listed(TEN_DAYS_LATER), []);
+  assert.deepEqual(listed(THIRTY_DAYS_LATER), [{ projeto: PROJETO, video: LONGO, etapas: ['midias'] }]);
+});
+
+test('an unknown input, stage or authority is refused before anything is read', async () => {
+  const { dir } = publishedFamily({ shorts: [] });
+  const clean = await cleaner(dir);
+  for (const input of [
+    { apagar: true }, { etapas: [] }, { etapas: ['tudo'] }, { confirmar: '' }, { confirmar: 'x' }, { confirmar: 'x', autorizadoPor: 'alguém' },
+    { autorizadoPor: 'ela' }, { confirmar: 'x', autorizadoPor: 'ela', noArConfirmado: false },
+  ]) assert.equal((await clean(LONGO, input)).reason, 'invalid-input', json(input));
+  assert.equal((await clean('Outro')).reason, 'unknown-video');
+});
+
+test('the space freed inside WSL is told apart from a folder on a Windows drive', () => {
+  for (const folder of ['\\\\wsl.localhost\\Ubuntu\\home\\ela\\Estúdio', '\\\\wsl$\\Ubuntu\\home', '//wsl.localhost/Ubuntu/home']) assert.equal(insideWslDisk(folder, { wsl: false }), true, folder);
+  assert.equal(insideWslDisk('/home/ela/Estúdio', { wsl: true }), true);
+  assert.equal(insideWslDisk('/mnt/d/Estúdio', { wsl: true }), false);
+  assert.equal(insideWslDisk('/home/ela/Estúdio', { wsl: false }), false);
+  assert.equal(insideWslDisk('D:\\Estúdio', { wsl: false }), false);
+});
+
+test('the real ffmpeg draws one sheet with images of any size and shape, and a clip', needsFfmpeg, async () => {
+  const { dir, folder } = publishedFamily();
+  const draw = (source, name, ...extra) => assert.equal(spawnFfmpeg('-f', 'lavfi', '-i', source, ...extra, path.join(folder, ...name.split('/'))), 0, name);
+  draw('testsrc=s=2048x1152', 'gerados/cidade.png', '-frames:v', '1');
+  draw('testsrc=s=600x1100', 'gerados/torre.jpg', '-frames:v', '1');
+  draw('testsrc=s=320x240:d=2', 'gerados/mar.mp4', '-pix_fmt', 'yuv420p');
+  draw('testsrc=s=900x900', 'ativos/porto.jpg', '-frames:v', '1');
+  const out = await confirmed(await cleaner(dir, { ffmpeg: tools.ffmpeg }), LONGO);
+  assert.equal(out.cleaned, true, json(out));
+  assert.deepEqual(out.mantidos, []);
+  assert.deepEqual(readRecord(folder).limpezas[0].folhaDeImagens.ordem, ['ativos/porto.jpg', 'gerados/cidade.png', 'gerados/mar.mp4', 'gerados/torre.jpg']);
+  const sheet = fs.readFileSync(path.join(folder, 'folha-de-imagens.jpg'));
+  assert.deepEqual([...sheet.subarray(0, 2)], [0xff, 0xd8]);
+});

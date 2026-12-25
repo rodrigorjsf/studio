@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { sha256Of } from '../../mcp/file-hash.mjs';
 import { readInput } from './creditos.mjs';
 import {
   packagingOf, packagingTextOf, samePackagingText, tidyPackagingText,
@@ -12,6 +11,7 @@ import {
 } from './layout.mjs';
 import { kitOfVideo, thumbnailStyleOf } from './kit.mjs';
 import { blocoDosCreditos, creditosDoVideo, openProjeto } from './licencas.mjs';
+import { hashEvenCleaned } from './limpeza-registro.mjs';
 import { TITULO_MAX_CARACTERES } from './limites.mjs';
 import { layoutPlanOf } from './miniaturas-do-video.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
@@ -88,8 +88,8 @@ function creditGaps({ dir, video, entradas }, cenas) {
   const blank = used.filter((entry) => !isLine(entry.credito)).map((entry) => entry.id);
   const unrecorded = cenas.flatMap((cena, index) => {
     if (cena?.tipo !== 'arquivo') return [];
-    const file = typeof cena.ativo === 'string' ? videoPath(dir, cena.ativo) : null;
-    const recorded = file && isFile(file) && entradas.some((entry) => nfc(entry.arquivo) === nfc(`videos/${video}/${cena.ativo}`) && entry.hash === sha256Of(file));
+    const hash = typeof cena.ativo === 'string' ? hashEvenCleaned(dir, cena.ativo) : null;
+    const recorded = hash !== null && entradas.some((entry) => nfc(entry.arquivo) === nfc(`videos/${video}/${cena.ativo}`) && entry.hash === hash);
     return recorded ? [] : [{ cena: index + 1, ativo: cena.ativo ?? null }];
   });
   const music = readJson(videoPath(dir, AUDIO_MIXADO_REGISTRO))?.musica;

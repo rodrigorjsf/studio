@@ -2,6 +2,13 @@ import fs from 'node:fs';
 
 export const onWsl = () => /microsoft/i.test(fs.existsSync('/proc/version') ? fs.readFileSync('/proc/version', 'utf8') : '');
 
+const WSL_SHARE = /^[\\/]{2}(wsl\.localhost|wsl\$)[\\/]/i;
+const WINDOWS_DRIVE_IN_WSL = /^\/mnt\/[a-z](\/|$)/i;
+
+// Whether `folder` is inside WSL's own virtual disk: the space freed there stays inside that disk's
+// file, and the Windows drive shows it only after someone compacts it.
+export const insideWslDisk = (folder, { wsl = onWsl() } = {}) => WSL_SHARE.test(folder) || (wsl && !WINDOWS_DRIVE_IN_WSL.test(folder));
+
 const REMOTE_SHELL_VARIABLES = ['SSH_CONNECTION', 'SSH_CLIENT', 'SSH_TTY'];
 const SCREEN_VARIABLES = ['DISPLAY', 'WAYLAND_DISPLAY'];
 

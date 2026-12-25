@@ -36,7 +36,7 @@ test('a complete Perfil is valid and reports Autonomia, tone and the answers lef
   const out = estado(estudio());
   assert.deepEqual(out.errors, []);
   assert.deepEqual(out.perfil, {
-    present: true, autonomia: 'média', tom: 'explicar mais', nivelTecnico: 'iniciante', aposta: 'minha', painel: null, decideVoce: ['tom', 'autonomia'],
+    present: true, autonomia: 'média', tom: 'explicar mais', nivelTecnico: 'iniciante', aposta: 'minha', painel: null, limpeza: null, decideVoce: ['tom', 'autonomia'],
   });
 });
 
@@ -68,7 +68,7 @@ test('a Perfil with every question answered by her has nothing left to the Diret
   const out = estado(dir);
   assert.deepEqual(out.errors, []);
   assert.deepEqual(out.perfil, {
-    present: true, autonomia: 'alta', tom: 'decidir mais', nivelTecnico: 'intermediário', aposta: 'minha', painel: null, decideVoce: [],
+    present: true, autonomia: 'alta', tom: 'decidir mais', nivelTecnico: 'intermediário', aposta: 'minha', painel: null, limpeza: null, decideVoce: [],
   });
 });
 

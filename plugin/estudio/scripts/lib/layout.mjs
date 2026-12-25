@@ -63,6 +63,11 @@
 //                                    seen and when `estado` told her of the change (versao-do-plugin.mjs)
 //   projetos/<projeto>/videos/<vídeo>/aprendizados.json    after the Entrega: the Kit learnings the Diretor
 //                                    proposed, which she approved, and when they reached the Kit (`arquivar`)
+//   projetos/<projeto>/videos/<vídeo>/limpeza.json  what `limpar-publicado` deleted once the Vídeo was
+//                                    published: each file with its size and, for the ones another command
+//                                    still compares, its hash, who authorized it and when (limpeza.mjs)
+//   projetos/<projeto>/videos/<vídeo>/folha-de-imagens.jpg  a contact sheet of the images that cleanup
+//                                    deleted, drawn before they go; limpeza.json says which is which
 //   caderno.md                       the Estúdio's Caderno: what the studio learned about her and her
 //                                    computer, in Elogios, Queixas and Soluções (pt-BR, schema: caderno.mjs)
 //   projetos/<projeto>/caderno.md    the Projeto's Caderno, the same three sections about that domain
@@ -146,6 +151,8 @@ export const HIGGSEDIT_REGISTRO = 'higgsedit/higgsedit.json';
 export const APROVACOES_AUTOMATICAS = 'aprovacoes-automaticas.json';
 export const VERSOES_DO_PLUGIN = 'versoes-do-plugin.json';
 export const APRENDIZADOS = 'aprendizados.json';
+export const LIMPEZA = 'limpeza.json';
+export const folhaDeImagensOf = (numero) => (numero === 1 ? 'folha-de-imagens.jpg' : `folha-de-imagens-${numero}.jpg`);
 export const PROMESSAS_ANTERIORES = 'promessas-anteriores.json';
 export const ROTEIRO = 'roteiro.md';
 export const DOSSIE = 'dossie.json';

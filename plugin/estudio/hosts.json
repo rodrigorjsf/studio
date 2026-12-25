@@ -210,7 +210,7 @@
     },
     {
       "host": "www.youtube.com",
-      "usedFor": "The page and player data of a reference video the Criadora pastes, read by yt-dlp when the studio measures the video's structure for her channel's template.",
+      "usedFor": "The page and player data of a reference video the Criadora pastes, read by yt-dlp when the studio measures the video's structure for her channel's template. Also YouTube's public embed description of a published Vídeo of hers, asked before its files are freed from the disk, to see that it is on air.",
       "evidence": "verified",
       "observedIn": "run: yt-dlp downloading one public video through a logging proxy"
     },

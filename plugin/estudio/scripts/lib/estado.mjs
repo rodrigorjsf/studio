@@ -378,12 +378,23 @@ function addShortsStillToMake(videos) {
     });
 }
 
+// The published Vídeos whose files a stage of the cleanup already lets go: a notice, like the others.
+// Loaded only here, because the cleanup reads what this module exports.
+async function releasedCleanups(folder, projetos) {
+  const { releasedCleanupsOf } = await import('./limpeza.mjs');
+  const now = nowOf();
+  return subfolders(path.join(folder, PROJETOS)).flatMap((name) => {
+    const projeto = projetos.find(({ id }) => id === nfc(name));
+    return releasedCleanupsOf(path.join(folder, PROJETOS, name), projeto.tipo, now).map((cleanup) => ({ projeto: projeto.id, ...cleanup }));
+  });
+}
+
 // The `estado` subcommand: the state, plus each change of the plugin's version on a Vídeo in
 // progress, reported once (versao-do-plugin.mjs). The Diretor tells her in one line and goes on:
 // a notice is never an error, a Gate or a Vídeo waiting for her, so it changes no next step.
 // Kept apart from estado(), which the other commands call to find a Projeto or a Vídeo and
 // which must not mark a change as told.
-export function estadoDaSessao(folder) {
+export async function estadoDaSessao(folder) {
   const state = estado(folder);
   if (!state.isEstudio) return state;
   const avisosDeVersao = state.projetos.flatMap((projeto) => projeto.videos
@@ -392,7 +403,7 @@ export function estadoDaSessao(folder) {
       const dir = videoFolderOf(folder, projeto.id, video.id);
       return dir ? untoldVersionChanges(dir).map((mudanca) => ({ projeto: projeto.id, video: video.id, ...mudanca })) : [];
     }));
-  return { ...state, avisosDeVersao };
+  return { ...state, avisosDeVersao, limpezasLiberadas: await releasedCleanups(folder, state.projetos) };
 }
 
 // One next step, in the order the Esteira needs them: a broken document first, then the
