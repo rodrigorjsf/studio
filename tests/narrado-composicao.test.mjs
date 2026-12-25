@@ -108,6 +108,17 @@ test('the first frame of a photo shot covers the whole frame, with no strip of b
   }
 });
 
+test('a named look is drawn as it says: the bright one keeps the light and colour of the picture, the dark one of a single shot does not', needsRender, async () => {
+  const { dir, video } = videoComRender({ kit: KIT_LOOK });
+  fs.mkdirSync(path.join(video, 'construcao'), { recursive: true });
+  fs.writeFileSync(path.join(video, 'construcao', 'enquadramento.json'), JSON.stringify({ tom: 'claro', cenas: { 3: { tom: 'sombrio' } } }));
+  const [claro, sombrio] = await Promise.all([stillIn(dir, 'tom-claro', FRAME_RATE), stillIn(dir, 'tom-sombrio', 5 * FRAME_RATE)]);
+  const centre = { x: 860, y: 380, width: 200, height: 100 };
+  assert.equal(pixelsNear(claro, GREEN, { region: centre }), 200 * 100, 'the bright look changed the middle of the picture');
+  assert.equal(pixelsNear(claro, GREEN, { region: { x: 0, y: 1040, width: 40, height: 40 } }), 0, 'the bright look has no soft dark edge');
+  assert.equal(pixelsNear(sombrio, BLUE, { region: centre }), 0, 'the shot that asked for the dark look kept its colour');
+});
+
 test('a Kit whose transition is a fusão dissolves each shot into the next, and a cut does not', needsRender, async () => {
   const { fusao } = await fusaoKitStills();
   const corner = { x: 0, y: 0, width: 200, height: 100 };

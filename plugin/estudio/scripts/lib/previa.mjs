@@ -58,6 +58,13 @@ function soundDigest(file, seconds) {
   }
 }
 
+// The framing of the first shots, and what the Vídeo sets for every shot (`tom`, `textura`, `cartoes`).
+function framingOfShots(framing, count) {
+  const ofShots = Array.from({ length: count }, (_, index) => framing?.cenas?.[String(index + 1)] ?? null);
+  const { cenas, ...ofVideo } = isObject(framing) ? framing : {};
+  return Object.keys(ofVideo).length > 0 ? [ofVideo, ...ofShots] : ofShots;
+}
+
 export function firstMinuteOf(folder, dir) {
   const document = readJson(videoPath(dir, PLANO));
   const lock = lockOf(dir);
@@ -74,7 +81,7 @@ export function firstMinuteOf(folder, dir) {
     kit: jsonDigestOf(sha256IfPresent(kitFileOfVideo(dir))),
     ativosDoKit: jsonDigestOf(filesUnder(projetoDir, KIT_ASSETS).map((file) => [file, sha256IfPresent(path.join(projetoDir, ...file.split('/')))])),
     cenas: jsonDigestOf(shots.map((cena) => [cena, typeof cena.ativo === 'string' ? sha256IfPresent(videoPath(dir, cena.ativo)) : null])),
-    enquadramento: jsonDigestOf(shots.map((_, index) => framing?.cenas?.[String(index + 1)] ?? null)),
+    enquadramento: jsonDigestOf(framingOfShots(framing, shots.length)),
     legendas: jsonDigestOf((Array.isArray(words) ? words : []).filter((word) => word.s < seconds)),
     som: fs.existsSync(videoPath(dir, AUDIO_MIXADO)) ? soundDigest(videoPath(dir, AUDIO_MIXADO), seconds) : null,
   };

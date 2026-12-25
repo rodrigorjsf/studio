@@ -46,6 +46,8 @@ export type Kit = {
     posicao: 'superior' | 'centro' | 'inferior';
     caixaAlta: boolean;
     palavrasPorVez: number;
+    // The colour of the line drawn around each letter; absent or null draws none.
+    contorno?: string | null;
   };
   movimento: {
     intensidade: 'sutil' | 'equilibrada' | 'dominante';

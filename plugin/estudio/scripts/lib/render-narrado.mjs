@@ -5,11 +5,11 @@ import { mixedAudioProblem } from './audio-narrado.mjs';
 import { narradoBuildStage } from './construcao-narrado.mjs';
 import { previaJudgement } from './espectador.mjs';
 import { nfc } from './estado.mjs';
-import { CLIP_FILE, clipDrawingRefusal } from './filmagens.mjs';
+import { clipDrawingRefusal } from './filmagens.mjs';
 import { NARRADO_FPS, ONE_FRAME } from './plano-narrado.mjs';
 import { copiesAreCurrent, makeRenderCopies, shotsDrawingCopies } from './fotos-de-render.mjs';
 import {
-  AUDIO_MIXADO, CONSTRUCAO, ENQUADRAMENTO, PARTES_DO_RENDER, PARTES_PLANO, PLANO, PROPS_DO_RENDER,
+  AUDIO_MIXADO, CLIP_FILE, CONSTRUCAO, ENQUADRAMENTO, PARTES_DO_RENDER, PARTES_PLANO, PLANO, PROPS_DO_RENDER,
 } from './layout.mjs';
 import { openProjeto } from './licencas.mjs';
 import {

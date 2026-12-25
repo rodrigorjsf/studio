@@ -1,7 +1,7 @@
 ---
 title: Brand kit per front
 type: concept
-updated: 2026-12-24
+updated: 2026-12-25
 sources: [../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md, ../sources/grilling-open-issues-wsl-windows-2026-12-24.md]
 ---
 
@@ -20,7 +20,7 @@ Related: [grilling-catalogue](grilling-catalogue.md).
 ## Built: Kit de marca schema and approval Gate (ticket #6)
 
 - As built, the Kit lives at `projetos/<projeto>/kit.json` with its assets in `projetos/<projeto>/kit/`. This supersedes the `marca/tokens.json` layout above, which ticket #3's layout contract (`plugin/estudio/scripts/lib/layout.mjs`) had already changed.
-- The schema is enforced in code by `plugin/estudio/scripts/lib/kit.mjs`. `estado` reports each bad field, for example `cores.destaque must be a color like "#1A2B3C"`. Asset paths must exist inside `kit/`. The field-by-field description the Entrevistador follows is `plugin/estudio/skills/novo-projeto/references/kit-schema.md`. Since 2026-12-01 the Kit refuses a palette where neither `primaria` nor `texto` reaches 3:1 contrast against `fundo` (titles on the background use `primaria`, or `texto` when `primaria` would vanish), and a `legendas.tamanho` under 40; sizes are px on the frame's short side at 1080 in every Formato, the same unit the Revisor de plataforma judges captions in, so the brand and platform Críticos no longer deadlock on 16:9 captions (`plugin/estudio/scripts/lib/kit.mjs`, `tests/editar-projeto.test.mjs`).
+- The schema is enforced in code by `plugin/estudio/scripts/lib/kit.mjs`. `estado` reports each bad field, for example `cores.destaque must be a color like "#1A2B3C"`. Asset paths must exist inside `kit/`. The field-by-field description the Entrevistador follows is `plugin/estudio/skills/novo-projeto/references/kit-schema.md`. Since 2026-12-01 the Kit refuses a palette where neither `primaria` nor `texto` reaches 3:1 contrast against `fundo` (titles on the background use `primaria`, or `texto` when `primaria` would vanish), and a `legendas.tamanho` under 40; sizes are px on the frame's short side at 1080 in every Formato, the same unit the Revisor de plataforma judges captions in, so the brand and platform Críticos no longer deadlock on 16:9 captions (`plugin/estudio/scripts/lib/kit.mjs`, `tests/editar-projeto.test.mjs`). Since plugin 0.9.7 three optional fields say what a viewer can see: `legendas.contorno` (the outline, refused under 3:1 against a caption color), `legendas.curtos` (the captions of the Shorts) and `canal.visual.tom` (`claro` or `sombrio`) ([ADR 0028](../../docs/adr/0028-the-light-of-the-pictures-is-measured.md), `tests/legenda-dos-curtos.test.mjs`).
 - Defaults are written by `novo-projeto`: Formato `9:16` and `musica.politica: "no-app"` (she adds the music in the app).
 - Approval Gate: a valid Kit reads `aguardando-aprovacao` in `estado` until `aprovar-kit` stamps `aprovadoEm`, which refuses an invalid Kit. Only then is the Kit `ok` and the Projeto usable. Tests: `tests/projeto.test.mjs`.
 

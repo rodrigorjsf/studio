@@ -90,7 +90,10 @@ test('the Short keeps its link to the long Vídeo in estado and in the history, 
   assert.equal(rows[SHORT].videoLongo, VIDEO);
   assert.equal(rows[SHORT].status, 'Planejamento');
   assert.equal(rows[VIDEO].videoLongo, null);
-  assert.deepEqual(readJsonFile(path.join(folderOf(dir, SHORT), 'kit.json')), readJsonFile(path.join(folderOf(dir, VIDEO), '..', '..', 'kit.json')));
+  const { legendas: ofShort, ...shortKit } = readJsonFile(path.join(folderOf(dir, SHORT), 'kit.json'));
+  const { legendas: ofLong, ...longKit } = readJsonFile(path.join(folderOf(dir, VIDEO), '..', '..', 'kit.json'));
+  assert.deepEqual(shortKit, longKit);
+  assert.equal(ofShort.posicao, ofLong.posicao);
 });
 
 test('a stretch outside the Narração, backwards or on other words is refused and nothing is created', () => {
