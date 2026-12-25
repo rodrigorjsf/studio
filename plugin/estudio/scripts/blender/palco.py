@@ -1,5 +1,6 @@
 """The stage a model and its shots are built on: solid shapes, materials in the Kit's colours, light,
 water, people as plain figures, a camera, and moves timed in seconds or on a word of the Narracao.
+Land, woods, sky and air are in natureza.py. The stage only saves typing: a script may use bpy for anything.
 
 Units are metres, z is up, and every time is in seconds from the start of the shot.
 """
@@ -9,6 +10,8 @@ import random
 import bmesh
 import bpy
 from mathutils import Vector
+
+from natureza import Natureza
 
 # `air` is how much of the physical sky is seen instead of the flat colour.
 LOOKS = {
@@ -38,7 +41,7 @@ def linear(channel):
     return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
 
 
-class Palco:
+class Palco(Natureza):
     def __init__(self, request, shot=None):
         self.request = request
         self.shot = shot or {}
@@ -290,9 +293,11 @@ class Palco:
 
     # -- light and camera ---------------------------------------------------------------------
 
-    def look(self, name, turn=35):
-        """The light and the sky: dia, nublado, entardecer, noite, or estudio (the Kit's background)."""
-        chosen = LOOKS[name]
+    def look(self, name, turn=35, **changes):
+        """The light and the sky: dia, nublado, entardecer, noite, or estudio (the Kit's background). The
+        sun comes from behind the camera's right at turn 35, from its left at -35, for a camera at y < 0;
+        `changes` replaces values of LOOKS: height (degrees), energy, strength, sun, exposure."""
+        chosen = {**LOOKS[name], **changes}
         world = bpy.data.worlds.get('ceu') or bpy.data.worlds.new('ceu')
         self.scene.world = world
         if world.node_tree is None:
