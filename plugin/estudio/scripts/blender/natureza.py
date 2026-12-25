@@ -272,8 +272,9 @@ class Natureza:
         white.default_value = (*shade, 1)
         tree.links.new(next(socket for socket in blend.outputs if socket.type == 'RGBA'), back.inputs[0])
 
-    def air(self, far=7600, color='#CBD3DC', light=0.85):
-        """The air between the camera and each thing: at `far` metres two thirds of a thing is lost in it.
+    def air(self, far=7600, color='#CBD3DC', light=0.85, near=0):
+        """The air between the camera and each thing: at `far` metres two thirds of a thing is lost in it, and
+        nothing nearer than `near`, so that what stands close keeps its deep shadows.
         Call it last in modelo.py. It costs no time and no noise, which real mist (`mist`) does."""
         for material in bpy.data.materials:
             tree = material.node_tree
@@ -283,7 +284,8 @@ class Natureza:
             nodes = Nos(material.name)
             source = output.inputs['Surface'].links[0].from_socket
             distance = nodes.node('ShaderNodeCameraData').node.outputs['View Distance']
-            lost = nodes.math('SUBTRACT', 1, nodes.math('EXPONENT', nodes.math('DIVIDE', distance, -far)))
+            away = nodes.math('MAXIMUM', nodes.math('SUBTRACT', distance, near), 0)
+            lost = nodes.math('SUBTRACT', 1, nodes.math('EXPONENT', nodes.math('DIVIDE', away, -far)))
             seen = nodes.math('MULTIPLY', lost, nodes.node('ShaderNodeLightPath'))
             glow = nodes.node('ShaderNodeEmission', into={0: (*self.color(color), 1), 1: light})
             blend = nodes.node('ShaderNodeMixShader', into={0: seen, 1: source, 2: glow})
