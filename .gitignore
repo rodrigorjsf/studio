@@ -13,6 +13,7 @@ projetos/000. exemplo/**/*.mov
 !.claude/skills/blind-listening-test/
 !.claude/skills/create-verification-skill/
 !.claude/skills/maintain-verification-skill/
+!.claude/skills/post-merge/
 .claude/settings.local.json
 skills-lock.json
 __pycache__/
