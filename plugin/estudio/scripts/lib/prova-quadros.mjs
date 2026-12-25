@@ -12,6 +12,7 @@ import { outputOf, runToolAsync } from './programa.mjs';
 import { DISK, FFMPEG_STEP } from './scheduler.mjs';
 import { sombraDe, tomDaCena } from './tom.mjs';
 import { readJson } from './valores.mjs';
+import { isCollage } from './visuais.mjs';
 
 const VIEWING_LONG_SIDE = 960;
 const SAMPLE_SIDE = 32;
@@ -37,7 +38,7 @@ function planoScenes(dir, narrado) {
   if (!Array.isArray(plano?.cenas)) return [];
   return plano.cenas
     .map((cena, index) => ({
-      cena: index + 1, inicio: cena?.inicio, fim: cena?.fim, visual: typeof cena?.visual === 'string' ? cena.visual : null, detalhes: narrado ? shotDetails(cena) : {},
+      cena: index + 1, inicio: cena?.inicio, fim: cena?.fim, visual: typeof cena?.visual === 'string' ? cena.visual : null, detalhes: narrado ? shotDetails(cena) : {}, naMesa: isCollage(cena),
     }))
     .filter(({ inicio, fim }) => isSeconds(inicio) && isSeconds(fim) && inicio < fim);
 }
@@ -289,7 +290,8 @@ async function shownPictureProblems({
     }
     return looks.get(key);
   };
-  const ownLooks = await Promise.all(entries.map(({ scene }) => scene.detalhes.ativo && lookOfShot(scene)));
+  // The picture of a collage lies on a table beside others, so its frame is no copy of its file.
+  const ownLooks = await Promise.all(entries.map(({ scene }) => scene.detalhes.ativo && !scene.naMesa && lookOfShot(scene)));
   const stills = entries.map((entry, index) => ({ ...entry, own: ownLooks[index] })).filter(({ own }) => own);
   const shotOfAsset = new Map();
   stills.forEach(({ scene, own }) => { if (!shotOfAsset.has(scene.detalhes.ativo)) shotOfAsset.set(scene.detalhes.ativo, { scene, own }); });

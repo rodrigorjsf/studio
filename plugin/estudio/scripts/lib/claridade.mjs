@@ -1,6 +1,7 @@
 // How bright the pictures of a Narrado Vídeo are, from 0 (black) to 255 (white): measured in the
 // finished render by the Prova, and estimated by `claridade` from the pictures and their framing
-// before a render is paid for in hours. Cards and drawn diagrams are not pictures, so they do not count.
+// before a render is paid for in hours. Cards, drawings and maquettes are not pictures, and the photos of
+// a collage lie on its light paper with no grade over them, so none of these counts.
 // Both also hold the burned-in captions against the picture behind them (legenda-legivel.mjs), which
 // is advice: the measure does not see the captions' own shadow.
 import path from 'node:path';
@@ -22,10 +23,11 @@ import {
 } from './tom.mjs';
 import { isObject, readJson } from './valores.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
+import { isCollage } from './visuais.mjs';
 
 const SHOTS_WITH_PICTURE = ['arquivo', 'ia'];
 
-const isPicture = (cena) => isObject(cena) && SHOTS_WITH_PICTURE.includes(cena.tipo)
+const isPicture = (cena) => isObject(cena) && SHOTS_WITH_PICTURE.includes(cena.tipo) && !isCollage(cena)
   && typeof cena.ativo === 'string' && (IMAGE_FILE.test(cena.ativo) || CLIP_FILE.test(cena.ativo))
   && cena.inicio < cena.fim;
 

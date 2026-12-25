@@ -187,7 +187,11 @@ test('a mark that cannot be drawn after the first minute stops the full render, 
   assert.equal(planPreview(prepared.dir).planned, true);
   const ask = (request) => run('comandos-de-render', prepared.dir, PROJETO, VIDEO, JSON.stringify(request)).out;
   assert.equal(ask({ previa: true }).reason, undefined);
-  assert.equal(ask({ quadros: [{ quadro: 10, arquivo: 'a.png' }] }).reason, 'invalid-enquadramento');
+  const { cenas } = JSON.parse(fs.readFileSync(inVideo(prepared.video, 'plano.json'), 'utf8'));
+  const stillAt = (second) => ask({ quadros: [{ quadro: Math.round(second * 30), arquivo: 'a.png' }] });
+  assert.equal(stillAt(cenas[0].inicio + 0.5).answered, true, 'a still of a shot that can be drawn waits for no other');
+  assert.equal(stillAt(cenas[3].inicio + 0.5).reason, 'invalid-enquadramento');
+  assert.equal(ask({ partes: true, quadros: [{ quadro: 10, arquivo: 'a.png' }] }).reason, 'invalid-enquadramento');
 });
 
 test('a change inside the first minute, in a shot, its framing or the sound, needs a new preview and names the part that changed', needsFfmpeg, () => {

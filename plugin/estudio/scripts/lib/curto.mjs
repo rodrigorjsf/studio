@@ -22,6 +22,7 @@ import { alignScript } from './narracao-alinhar.mjs';
 import {
   lockOf, openedOnFirstWord, videoPath, wordsOfStretch,
 } from './narracao-estagio.mjs';
+import { isStage } from './palco.mjs';
 import { isInsideVideo, narradoShotReference } from './plano-narrado.mjs';
 import { nameProblem } from './projeto.mjs';
 import { roundMs } from './medidas.mjs';
@@ -269,7 +270,9 @@ const fileOfScene = (long, cena) => {
   return source && fs.statSync(source, { throwIfNoEntry: false })?.isFile() ? source : null;
 };
 
-const needsNoFile = (cena) => cena?.tipo === 'cartao';
+// A drawing or a maquette is made by the studio itself: a Short whose long Vídeo has not drawn it yet
+// takes the file when it is there.
+const needsNoFile = (cena) => cena?.tipo === 'cartao' || isStage(cena);
 
 // What the Short's shot must say of a clip it shows again, and how long the clip surely lasts.
 const clipFactsOf = ({

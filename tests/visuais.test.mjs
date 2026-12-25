@@ -2,6 +2,7 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { changePlano, planoNarrado, videoPlanejando, writePlano, PROJETO, VIDEO } from './support/construcao.mjs';
 import { cleanup, run } from './support/narrado.mjs';
+import { shotLookProblem } from '../plugin/estudio/scripts/lib/visuais.mjs';
 
 after(cleanup);
 
@@ -41,18 +42,35 @@ test('each purpose takes only the looks that can do it', () => {
     [card({ funcao: 'mostrar' }), /mostrar cannot be drawn as cartao/],
     [image({ funcao: 'sentir', tratamento: 'viva' }), /sentir cannot be drawn as viva/],
     [photo({ funcao: 'provar', tratamento: 'viva' }), /provar cannot be drawn as viva/],
+    [photo({ funcao: 'sentir', tratamento: 'colagem' }), /sentir cannot be drawn as colagem/],
+    [photo({ funcao: 'mostrar', tratamento: 'colagem' }), /mostrar cannot be drawn as colagem/],
+    [image({ funcao: 'provar', tratamento: 'colagem' }), /an AI image proves nothing/],
     [photo({ funcao: 'enfeitar' }), /funcao must be one of: situar, mostrar, explicar, provar, sentir/],
   ];
   for (const [shot, message] of refused) assert.match(problemsOf(shot).join('\n'), message);
   for (const shot of [
     image({ funcao: 'mostrar', tratamento: 'viva' }), photo({ funcao: 'sentir' }), card({ funcao: 'situar' }), clip({ funcao: 'mostrar' }), photo({ funcao: 'explicar', tratamento: 'viva' }),
+    photo({ funcao: 'provar', tratamento: 'colagem' }), image({ funcao: 'explicar', tratamento: 'colagem' }),
   ]) assert.deepEqual(problemsOf(shot), [], JSON.stringify(shot));
+});
+
+test('what an AI drew never shares a collage with evidence, and each picture of one has the time to land', () => {
+  const laid = (shot, funcao) => shot({ funcao, tratamento: 'colagem' });
+  const between = (middle) => [laid(photo, 'provar'), middle, laid(photo, 'provar'), ...Array.from({ length: 7 }, () => photo({ funcao: 'mostrar' }))];
+  const problems = (shots) => checkPlano(fixtureWith(shots)).problemas.plano;
+  assert.match(problems(between(laid(image, 'explicar'))).join(), /^cena 2: an AI image shares this collage/);
+  assert.deepEqual(problems(between(laid(photo, 'explicar'))), []);
+  assert.deepEqual(problems([laid(image, 'explicar'), laid(photo, 'explicar'), photo({ funcao: 'mostrar' }), laid(photo, 'provar'), ...between(photo({ funcao: 'mostrar' })).slice(4)]), []);
+
+  const hurried = [0, 1.2].map((inicio, n) => ({ ...laid(photo, 'explicar'), inicio, fim: [1.2, 4][n] }));
+  assert.match(shotLookProblem(hurried, 0, true), /lands and is seen in 1\.5 s or more: this shot lasts 1\.2 s/);
+  assert.equal(shotLookProblem(hurried, 1, true), null);
 });
 
 test('a treatment is for a still picture: not for a card, not for a clip, and only one the studio draws', () => {
   assert.match(problemsOf(card({ funcao: 'situar', tratamento: 'viva' })).join(), /only an arquivo or ia shot has it/);
   assert.match(problemsOf(clip({ funcao: 'mostrar', tratamento: 'viva' })).join(), /a clip moves by itself/);
-  assert.match(problemsOf(photo({ funcao: 'mostrar', tratamento: 'neon' })).join(), /tratamento must be one of: limpo, viva/);
+  assert.match(problemsOf(photo({ funcao: 'mostrar', tratamento: 'neon' })).join(), /tratamento must be one of: limpo, viva, colagem/);
 });
 
 test('the answer says how the looks share the Vídeo and where they stop changing, without refusing it', () => {

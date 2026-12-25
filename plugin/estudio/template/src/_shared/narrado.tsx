@@ -4,13 +4,17 @@ import {Video} from '@remotion/media';
 import {DEFAULT_KIT, DIMENSIONS, Formato, Kit, KitProps, calculateKitMetadata, scaleToFrame, titleColorOn} from './kit';
 import {KitCaptions, Word, captionBand, fontStyle, useKitFonts} from './marca';
 import {captionWordsOf, cardTextOf} from './texto-narrado';
-import {Fala, FalasDoPlano} from './deixas';
+import {Fala, FalasDoPlano, useFalas} from './deixas';
+import {Colagem, PecaDaColagem} from './colagem';
+import {Desenho} from './desenho';
 import {FotoViva, Vivo} from './foto-viva';
+import {Maquete} from './maquete';
 import {Marca, Marcas, NoQuadro} from './marcas';
 import {Tom, TomEscolhido, sombraDe, tomDaCena} from './tom';
 import {
   Camara, CartaoAnimado, Chegada, LABEL_TOP_SHARE, RotuloDeLugar, TituloAnimado, DesenhoVetorial, Movimento, Pelicula, PlanoDe, Pulso, Saida, Textura, cameraOf, entradaFrames, entradaOf, overlapOf, useShotFrames,
 } from './movimento';
+import {Passo, nascidosDe, passosDoPalco} from './palco';
 
 export const NARRADO_FPS = 30;
 
@@ -54,7 +58,10 @@ export type Enquadramento = Movimento & {
   aviso?: string;
   marcas?: Marca[];
   vivo?: Vivo[];
+  passos?: Passo[];
   profundidade?: number;
+  recorte?: [number, number][];
+  nome?: string;
 };
 
 // `cartoes` sets the look of every card of the Vídeo: `fundo` 'brilho' (a slow accent glow, the
@@ -64,7 +71,7 @@ export type EstiloDosCartoes = {fundo?: 'brilho' | 'liso'; fonte?: 'sob-titulo' 
 export type Enquadramentos = {tom?: TomEscolhido; textura?: Textura; cartoes?: EstiloDosCartoes; cenas?: Record<string, Enquadramento>};
 
 export type NarradoScene = {
-  tipo: 'arquivo' | 'ia' | 'cartao';
+  tipo: 'arquivo' | 'ia' | 'cartao' | 'desenho' | 'maquete';
   inicio: number;
   fim: number;
   visual?: string;
@@ -72,7 +79,7 @@ export type NarradoScene = {
   // The photo the shot shows, when `ativo` is the smaller copy it is drawn from.
   original?: string;
   texto?: string;
-  tratamento?: 'limpo' | 'viva';
+  tratamento?: 'limpo' | 'viva' | 'colagem';
 };
 
 // The depth map of each photo a living-photo shot shows, by the photo's path in the Vídeo.
@@ -111,7 +118,7 @@ const narradoMetadataIn = (formato: Formato) => async <P extends NarradoProps>(p
     (await optionalVideoJson<{trechos?: Array<{texto: string}>}>(props.projeto, props.video, 'narracao/trechos.json', abortSignal))?.trechos ?? null,
   );
   const enquadramento = props.enquadramento ?? (await optionalVideoJson<Enquadramentos>(props.projeto, props.video, ENQUADRAMENTO_FILE, abortSignal)) ?? {};
-  const hasCues = Object.values(enquadramento.cenas ?? {}).some((quadro) => quadro.marcas);
+  const hasCues = Object.values(enquadramento.cenas ?? {}).some((quadro) => quadro.marcas || quadro.passos);
   const palavras = props.palavras ?? (hasCues ? await optionalVideoJson<Fala[]>(props.projeto, props.video, 'transcricao/palavras.json', abortSignal) : null) ?? [];
   const isLiving = cenas.some((cena) => cena.tratamento === 'viva');
   const mapas = props.mapas ?? (isLiving ? await optionalVideoJson<{mapas: Mapas}>(props.projeto, props.video, MAPAS_FILE, abortSignal) : null)?.mapas ?? {};
@@ -322,12 +329,58 @@ const Footage: React.FC<FootageProps> = ({projeto, video, ativo, index, kit, qua
   );
 };
 
-type ShotProps = {cena: NarradoScene; index: number; projeto: string; video: string; kit: Kit; enquadramento: Enquadramentos; mapas: Mapas};
+const isPalco = (cena?: NarradoScene) => cena?.tipo === 'desenho' || cena?.tipo === 'maquete';
+const isColagem = (cena?: NarradoScene) => (cena?.tipo === 'arquivo' || cena?.tipo === 'ia') && cena.tratamento === 'colagem';
+// The next shot of one drawing, one maquette or one collage goes on from where the last one stopped: no cut is seen.
+export const seguePalco = (cenas: NarradoScene[], index: number) => index > 0 && (isColagem(cenas[index])
+  ? isColagem(cenas[index - 1])
+  : isPalco(cenas[index]) && cenas[index].ativo !== undefined && cenas[index - 1].ativo === cenas[index].ativo);
 
-const Shot: React.FC<ShotProps> = ({cena, index, projeto, video, kit, enquadramento, mapas}) => {
+const Palco: React.FC<{cenas: NarradoScene[]; index: number; projeto: string; video: string; kit: Kit; enquadramento: Enquadramentos}> = ({cenas, index, projeto, video, kit, enquadramento}) => {
+  const palavras = useFalas();
+  const cena = cenas[index];
+  const passosDe = (n: number) => enquadramento.cenas?.[String(n + 1)]?.passos ?? [];
+  const quadro = enquadramento.cenas?.[String(index + 1)] ?? {};
+  const src = staticFile(`${projeto}/videos/${video}/${cena.ativo}`);
+  const stage = {src, kit, passos: passosDoPalco(cenas, index, passosDe, palavras), todos: passosDoPalco(cenas, cenas.length - 1 - [...cenas].reverse().findIndex(({ativo}) => ativo === cena.ativo), passosDe, palavras), nascem: nascidosDe(cenas, cena.ativo, passosDe)};
+  return (
+    <AbsoluteFill>
+      {cena.tipo === 'maquete' ? <Maquete {...stage} /> : <Desenho {...stage} />}
+      {quadro.rotulo?.titulo ? <RotuloDeLugar kit={kit} rotulo={quadro.rotulo} /> : null}
+      {quadro.aviso ? <Aviso kit={kit} texto={quadro.aviso} /> : null}
+    </AbsoluteFill>
+  );
+};
+
+const MesaDeColagem: React.FC<{cenas: NarradoScene[]; index: number; projeto: string; video: string; kit: Kit; enquadramento: Enquadramentos}> = ({cenas, index, projeto, video, kit, enquadramento}) => {
+  let first = index;
+  while (seguePalco(cenas, first)) first -= 1;
+  let last = index;
+  while (last + 1 < cenas.length && seguePalco(cenas, last + 1)) last += 1;
+  const quadroDe = (n: number) => enquadramento.cenas?.[String(n + 1)] ?? {};
+  const pecas = cenas.slice(first, last + 1).map((cena, n): PecaDaColagem => {
+    const {recorte, nome, marcas, foco, zoom} = quadroDe(first + n);
+    return {src: staticFile(`${projeto}/videos/${video}/${cena.ativo}`), index: first + n, recorte, nome, marcas, foco, zoom};
+  });
+  const quadro = quadroDe(index);
+  return (
+    <AbsoluteFill>
+      <Colagem pecas={pecas} atual={index - first} kit={kit} />
+      {quadro.rotulo?.titulo ? <RotuloDeLugar kit={kit} rotulo={quadro.rotulo} /> : null}
+      {quadro.aviso ? <Aviso kit={kit} texto={quadro.aviso} /> : null}
+    </AbsoluteFill>
+  );
+};
+
+type ShotProps = {cenas: NarradoScene[]; index: number; projeto: string; video: string; kit: Kit; enquadramento: Enquadramentos; mapas: Mapas};
+
+const Shot: React.FC<ShotProps> = ({cenas, index, projeto, video, kit, enquadramento, mapas}) => {
+  const cena = cenas[index];
   const quadro = enquadramento.cenas?.[String(index + 1)] ?? {};
   if (cena.tipo === 'cartao') return <Card kit={kit} texto={cena.texto ?? ''} quadro={quadro} estilo={enquadramento.cartoes} />;
   if (!cena.ativo) throw new Error(`A cena ${index + 1} (${cena.tipo}, ${cena.inicio} s) ainda não tem o ativo que ela mostra`);
+  if (isPalco(cena)) return <Palco cenas={cenas} index={index} projeto={projeto} video={video} kit={kit} enquadramento={enquadramento} />;
+  if (isColagem(cena)) return <MesaDeColagem cenas={cenas} index={index} projeto={projeto} video={video} kit={kit} enquadramento={enquadramento} />;
   return <Footage projeto={projeto} video={video} ativo={cena.ativo} index={index} kit={kit} quadro={quadro} tom={enquadramento.tom} viva={cena.tratamento === 'viva'} mapa={mapas[cena.original ?? cena.ativo]?.arquivo} />;
 };
 
@@ -340,7 +393,7 @@ export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], leg
   const {fps, durationInFrames} = useVideoConfig();
   const fusaoDoKit = isFusao(kit.movimento.transicao);
   const fade = Math.round((kit.movimento.entradaMs / 1000) * fps);
-  const entradas = cenas.map((_, index) => entradaOf(enquadramento.cenas?.[String(index + 1)] ?? {}, fusaoDoKit));
+  const entradas = cenas.map((_, index) => (seguePalco(cenas, index) ? 'corte' : entradaOf(enquadramento.cenas?.[String(index + 1)] ?? {}, fusaoDoKit)));
   return (
     <AbsoluteFill style={{background: kit.cores.fundo}}>
       {cenas.map((cena, index) => {
@@ -355,7 +408,7 @@ export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], leg
             <Chegada entrada={entrada} frames={entradaFrames(entrada, fade)} index={index} kit={kit}>
               <Saida proxima={last ? 'fim' : proxima} frames={proxima ? entradaFrames(proxima, fade) : 0}>
                 <FalasDoPlano palavras={palavras} inicio={from}>
-                  <Shot cena={cena} index={index} projeto={projeto} video={video} kit={kit} enquadramento={enquadramento} mapas={mapas} />
+                  <Shot cenas={cenas} index={index} projeto={projeto} video={video} kit={kit} enquadramento={enquadramento} mapas={mapas} />
                 </FalasDoPlano>
               </Saida>
             </Chegada>
