@@ -1,8 +1,8 @@
 ---
 title: Brand kit per front
 type: concept
-updated: 2026-12-18
-sources: [../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md]
+updated: 2026-12-24
+sources: [../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md, ../sources/grilling-open-issues-wsl-windows-2026-12-24.md]
 ---
 
 # Brand kit per front
@@ -52,3 +52,7 @@ The Kit gained an optional `plataformas` field, a non-empty list without repeats
 A Projeto is Gravado or Narrado (ADR 0010). The kind is `tipo` in the frontmatter of `projeto.md`, written by `novo-projeto "<folder>" "<projeto>" ["<tipo>"]`; a briefing without it reads as `gravado`, so no Estúdio is migrated, and `estado` reports `tipo` on each Projeto (`plugin/estudio/scripts/lib/tipo.mjs`, `estado.mjs`). A different kind on an existing Projeto is refused (`tipo-differs`), and `editar-kit` refuses to edit `tipo`.
 
 A Narrado Kit carries a validated `canal` block (`plugin/estudio/scripts/lib/kit.mjs`): niche, sub-niche, language (`pt-BR` default), cadence, the template measured from reference videos (filled by the Grilling's template step, ticket #59) and the voice (provider, voice name and style, filled by the Grilling's voice step through `escolher-voz`, ticket #57; the provider is one of `google-tts`, `azure-speech`, `elevenlabs`, `gemini`, and a voice is set together with its provider), visual recipe A/B/C with style and anchor images, the music folder (`musica/`, created by `novo-projeto`), cost ceilings in dollars per Vídeo and per month, and the Gemini second-opinion flag, and, optionally, a thumbnail style `canal.miniatura` (font, colors, box, frame, tilt, dark area and approved layouts, ticket #231 of spec #225; the layouts are `colagem`, `objeto-gigante`, `antes-e-depois`, `documento` and `mapa`, and every one but the collage enters only after she approves an example drawn with her font and colors, ticket #232, [plugin architecture](plugin-architecture.md)). A Gravado Kit must not have the block. `novo-projeto` also defaults a Narrado Kit to 16:9, deliverables `16:9` and `9:16`, `plataformas: ["shorts"]` and `musica.politica: "arquivo-dela"`. `aprovar-kit` and `editar-kit` refuse an empty niche or sub-niche; `editar-kit` merges `canal` field by field and Vídeos already started keep the Kit they began with. Field list: `plugin/estudio/skills/novo-projeto/references/kit-schema.md`. Proof: `tests/projeto-narrado.test.mjs`.
+
+## Planned: a look approved for one Vídeo (ADR 0024, not built)
+
+What she approves for one Vídeo only (colors, fonts, captions, motion) becomes data kept beside the Vídeo's own Kit and laid over it, instead of one line of prose in `video.md`. `atualizar-kit-video` copies the whole Kit today and would erase it; under the decision the newer Kit comes in and the approved change stays on top. The voice, the platforms and the channel's identity never change for one Vídeo. Evidence: [grilling record](../sources/grilling-open-issues-wsl-windows-2026-12-24.md), `docs/adr/0024-a-change-approved-for-one-video-lives-beside-its-kit.md`, `plugin/estudio/scripts/lib/editar.mjs`.

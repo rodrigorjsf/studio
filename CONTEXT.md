@@ -100,6 +100,10 @@ _Avoid_: canal dark (in definitions), faceless, automático
 The Projeto's persisted visual and sonic identity: colors, fonts, caption style, motion style, default Formato, music policy, credit budget and assets. Loaded before every Plano.
 _Avoid_: brand kit (in chat), style guide, template
 
+**O que muda do Kit**:
+What she approved to look different in one Vídeo only: its colors, fonts, captions or motion. Every render of that Vídeo follows it over the Kit de marca, it never changes the channel's Kit, and it stays when the Vídeo takes a newer Kit. The voice, the platforms and the channel's identity never change for one Vídeo.
+_Avoid_: Kit do Vídeo, override, exceção
+
 **Caderno**:
 What the studio has learned about working with the Criadora, kept in two layers: the Estúdio's (about her and her computer) and each Projeto's (about that domain). It has three sections — Elogios, Queixas, Soluções — and guides how the personas behave; it never changes the Kit de marca. When a new Elogio or Queixa contradicts one already written, the Criadora chooses which stays.
 _Avoid_: memória, aprendizados (those are Kit learnings), feedback log, lessons
@@ -272,6 +276,10 @@ _Avoid_: checkpoint, milestone, approval step
 The Vídeo's approved edit plan: which scene appears when, triggered by which Palavra-gatilho, with expected time and cost.
 _Avoid_: storyboard, script, edit decision list
 
+**Reaproveitamento**:
+A shot of the Plano that says it shows an earlier shot's picture again, archive photo or generated image, with another framing and with something new in the words spoken over it. Repeating a picture without saying so, or with the same framing, is not a Reaproveitamento and is refused.
+_Avoid_: repetição (that is the fault the Crítico do espectador names), foto duplicada, callback
+
 **Quadro de estilo**:
 One still frame showing the look proposed for a Vídeo, shown before building.
 _Avoid_: mockup, style frame (in chat), preview
@@ -301,7 +309,7 @@ The finished file handed to the Criadora, in the requested Formato, inside the V
 _Avoid_: export, output, render (for the delivered file)
 
 **Texto do post**:
-The suggested words the Criadora pastes into each app when she posts a Vídeo — the first line, the text, the hashtags and, for Shorts, the title — delivered beside the Entrega without an approval Gate, judged by the Revisor de plataforma before she sees it, and available on request for a Vídeo already Entregue or Arquivado.
+The suggested words the Criadora pastes into each app when she posts a Vídeo — the first line, the text, the hashtags and, for Shorts, the title — with the credits its images and music require, delivered beside the Entrega without an approval Gate, judged by the Revisor de plataforma before she sees it, and available on request for a Vídeo already Entregue or Arquivado.
 _Avoid_: legenda (that is the burned-in caption), caption, descrição (alone), copy
 
 **Folha de publicação**:

@@ -775,3 +775,11 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/painel/pagina/
 ## [2026-12-21] update | the Painel's offline notice leaves out the time of the drop and the last news when the connection fails before any state arrived (review of spec #176)
 
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/painel/pagina/painel.js, tests/painel-pagina.test.mjs.
+
+## [2026-12-24] ingest | Grilling record: open issues on WSL and Windows
+
+Added raw/grilling/2026-12-24-open-issues-on-wsl-and-windows.md and sources/grilling-open-issues-wsl-windows-2026-12-24.md; updated index.md, overview.md and concepts/brand-kit-per-front.md. CONTEXT.md gained O que muda do Kit and Reaproveitamento; ADR 0024.
+
+## [2026-12-24] update | issues #21, #78, #202, #203 and #206 to #209 closed: the pages that cited them as open say what was decided
+
+Updated concepts/plugin-architecture.md, concepts/notion-context.md, sources/timed-reference-journey.md, sources/spec-estudio-plugin-v1.md; also docs/developer-guide.md and ADRs 0019, 0020 and 0021.
