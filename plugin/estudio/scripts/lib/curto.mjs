@@ -450,7 +450,8 @@ function shortStage(folder, projetoNome, curtoNome) {
   if (!isObject(reference) || (typeof reference.gancho !== 'string' && typeof reference.roteiro !== 'string')) return refuse('no-gancho');
   const long = longVideoOf(folder, projetoNome, reference.videoLongo);
   if (long.refusal) return { refusal: long.refusal };
-  if (long.lock.sha256 !== reference.narracaoSha256) return refuse('narracao-changed', { videoLongo: long.video });
+  // A Short with a script of its own uses none of the long audio, so a new take of it changes nothing.
+  if (typeof reference.roteiro !== 'string' && long.lock.sha256 !== reference.narracaoSha256) return refuse('narracao-changed', { videoLongo: long.video });
   return {
     projeto, video, dir, reference, long,
   };

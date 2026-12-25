@@ -1,5 +1,6 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
@@ -368,6 +369,31 @@ test('a Short\'s take is held against the script the Críticos judged, not the o
     narrateOwnScript(dir, 32);
     const out = montarDoRoteiro(dir, speech);
     assert.deepEqual([out.assembled, out.palavras], [true, 11], JSON.stringify(out));
+  } finally {
+    speech.remove();
+  }
+});
+
+test('a new take of the long Narração leaves a Short with a script of its own as it is, and refuses one cut from the old take', { skip: !hasShell && 'needs /bin/sh' }, () => {
+  const speech = speechStandIn();
+  const retake = (dir) => {
+    const audio = path.join(folderOf(dir, VIDEO), 'narracao', 'narracao.wav');
+    const lockFile = path.join(folderOf(dir, VIDEO), 'narracao', 'narracao.json');
+    fs.appendFileSync(audio, Buffer.from([0, 0]));
+    fs.writeFileSync(lockFile, JSON.stringify({ ...readJsonFile(lockFile), sha256: createHash('sha256').update(fs.readFileSync(audio)).digest('hex') }));
+  };
+  try {
+    const own = longWithDossie();
+    novoCurto(own.dir, SHORT, ownScript());
+    curtoJulgado(own.dir);
+    retake(own.dir);
+    narrateOwnScript(own.dir, 32);
+    assert.equal(montarDoRoteiro(own.dir, speech).assembled, true);
+
+    const cut = longVideo();
+    novoCurto(cut.dir, SHORT, withHook(cut.palavras));
+    retake(cut.dir);
+    assert.equal(montar(cut.dir, speech).reason, 'narracao-changed');
   } finally {
     speech.remove();
   }
