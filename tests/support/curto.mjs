@@ -5,7 +5,7 @@ import {
   PROJETO, VIDEO, planoNarrado, shotList, videoComRender, videoPlanejando, writePlano,
 } from './construcao.mjs';
 import { wavBytes } from './fake-voices.mjs';
-import { heardWords, toneSamples } from './narracao.mjs';
+import { heardWords, listarNomes, toneSamples } from './narracao.mjs';
 import { run, runWithEnv } from './narrado.mjs';
 import { criticosAprovam } from './roteiro.mjs';
 
@@ -70,6 +70,7 @@ export function longWithDossie() {
     fs.mkdirSync(path.dirname(path.join(long.video, name)), { recursive: true });
     fs.writeFileSync(path.join(long.video, name), content);
   }
+  listarNomes(long.video, { comuns: ['Pompeia'] });
   const shot = (inicio, fim, ativo) => ({
     tipo: 'arquivo', inicio, fim, visual: 'cena', ativo,
   });

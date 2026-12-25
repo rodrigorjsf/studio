@@ -50,6 +50,9 @@ test('the Narração stage lists the stretches of the approved script with the K
       },
     ],
     pendentes: 3,
+    pronuncia: {
+      arquivo: 'narracao/pronuncia.json', pronta: true, faltam: [], problemas: [],
+    },
     montada: false,
     alinhada: false,
     travada: null,
@@ -284,6 +287,7 @@ test('a faithful narration is aligned word by word to the script, every word wit
     palavrasEstimadas: 0,
     diferencas: [],
     totalDeDiferencas: 0,
+    nomesParaOuvir: [],
     arquivo: 'narracao/alinhamento.json',
   });
   const { palavras } = JSON.parse(fs.readFileSync(narracaoFile(dir, 'alinhamento.json'), 'utf8'));

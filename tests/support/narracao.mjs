@@ -39,12 +39,20 @@ export const writeRoteiro = (dir, roteiro) => fs.writeFileSync(path.join(pastaDo
 export const trechoName = (id) => `trecho-${String(id).padStart(3, '0')}.wav`;
 export const bytesOf = (dir, name) => fs.readFileSync(narracaoFile(dir, name));
 
+export const NOMES_COMUNS = ['Plínio', 'Jovem', 'Vesúvio'];
+
+export function listarNomes(pasta, { nomes = [], comuns = NOMES_COMUNS } = {}) {
+  fs.mkdirSync(path.join(pasta, 'narracao'), { recursive: true });
+  fs.writeFileSync(path.join(pasta, 'narracao', 'pronuncia.json'), JSON.stringify({ schemaVersion: 1, nomes, comuns }));
+}
+
 export function videoNarrando({ roteiro = ROTEIRO, voz = VOZ, status = 'Narração', autonomia = null } = {}) {
   const dir = canalAprovado(PROJETO);
   if (voz) assert.equal(run('escolher-voz', dir, PROJETO, JSON.stringify(voz)).out.chosen, true);
   assert.equal(run('novo-video', dir, PROJETO, VIDEO).out.created, true);
   assert.equal(run('registrar-video', dir, PROJETO, VIDEO, JSON.stringify({ status })).out.recorded, true);
   if (roteiro !== null) writeRoteiro(dir, roteiro);
+  if (roteiro === ROTEIRO) listarNomes(pastaDoVideo(dir));
   if (autonomia) {
     const perfil = path.join(dir, 'perfil.md');
     fs.writeFileSync(perfil, fs.readFileSync(perfil, 'utf8').replace('autonomia: média', `autonomia: ${autonomia}`));

@@ -226,6 +226,10 @@ _Avoid_: experimento, A/B, teste do YouTube (that is the Resultado do teste do Y
 The approved text-to-speech voice track of a Narrado Vídeo, locked once approved: never cut, reordered or regenerated afterwards. Its word timings play the role of the Criadora's speech, so every Palavra-gatilho is a word of the Narração.
 _Avoid_: voiceover, locução, TTS (for the track)
 
+**Lista de nomes**:
+The names a Narrado Vídeo's Narração says, each with who it belongs to and how it is read, written before anything is narrated. A person's name follows the person: a foreigner's keeps its original pronunciation, and a Brazilian's is read the Brazilian way even when the name came from English. The voice hears the reading of the names in each stretch, and the script's own spelling never changes.
+_Avoid_: glossário, dicionário de pronúncia, léxico
+
 **Registro de licenças**:
 The Projeto's record of every third-party image, video, music, sound or map a Vídeo uses: where it came from, its licence and the credit line it requires.
 _Avoid_: licence ledger (in chat), créditos (alone), atribuições

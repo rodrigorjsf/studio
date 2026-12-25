@@ -28,7 +28,7 @@ const voiceOf = (spec) => ({ provedor: spec.id, voz: spec.voice, estilo: '' });
 const stageOf = (dir) => run('narracao', dir, PROJETO, VIDEO).out;
 const narracaoFolder = (dir) => path.join(pastaDoVideo(dir), 'narracao');
 const answerOf = (result) => JSON.parse(result.content[0].text);
-const filesIn = (dir) => fs.readdirSync(narracaoFolder(dir), { withFileTypes: true }).filter((entry) => entry.isFile()).map(({ name }) => name).sort();
+const filesIn = (dir) => fs.readdirSync(narracaoFolder(dir), { withFileTypes: true }).filter((entry) => entry.isFile() && entry.name !== 'pronuncia.json').map(({ name }) => name).sort();
 
 async function openBatch(spec, provider) {
   const { server } = await openSession(environmentOf(spec, KEY, provider.url));
