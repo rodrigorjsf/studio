@@ -803,3 +803,11 @@ Updated entities/studio-personas.md, concepts/plugin-architecture.md and overvie
 ## [2026-12-25] update | a shot of a Narrado Vídeo is changed during the build with no second approval of the Plano (plugin 0.9.3): the edicao skill sent four such changes to a Gate that `aprovar-plano` refuses once the build starts; `decidir-revisao` refuses small fixes on a Narrado Vídeo
 
 Updated concepts/plugin-architecture.md, entities/studio-personas.md and overview.md; evidence: plugin/estudio/skills/edicao/SKILL.md, plugin/estudio/skills/plano/SKILL.md, plugin/estudio/skills/estudio/references/autonomia.md, plugin/estudio/agents/motion-designer.md, plugin/estudio/agents/artista-generativo.md, plugin/estudio/agents/pesquisador-de-arquivo.md, plugin/estudio/agents/qc-tecnico.md, plugin/estudio/mcp/video-review.mjs, plugin/estudio/scripts/lib/lista-de-arquivo.mjs, plugin/estudio/scripts/lib/revisao.mjs, tests/plano-na-montagem.test.mjs, tests/receber-lista.test.mjs, docs/adr/0014-archive-search-runs-on-agy-without-a-time-limit.md.
+
+## [2026-12-25] update | every name of a Narração is listed with its reading before it is paid (plugin 0.9.4): a foreigner keeps the original pronunciation, a Brazilian with an English-origin name is read the Brazilian way; `narrate` refuses a stretch with an unlisted name, tells the voice only the names of each chunk, and the alignment answers which names to hear and when
+
+Updated concepts/narration-tts.md, concepts/plugin-architecture.md, index.md and overview.md; evidence: plugin/estudio/scripts/lib/pronuncia.mjs, plugin/estudio/mcp/narration.mjs, plugin/estudio/skills/estudio/references/pronuncia.md, plugin/estudio/skills/novo-video/SKILL.md, tests/pronuncia.test.mjs, docs/adr/0025-a-name-is-read-by-who-the-person-is-before-it-is-paid.md, docs/developer-guide.md.
+
+## [2026-12-25] ingest | Blind test: how a name is asked for (28 clips of the Gemini voice)
+
+Added raw/research/pronuncia-de-nomes/ and sources/pronuncia-de-nomes.md; updated concepts/narration-tts.md and index.md. The verdict keeps the instruction of plugin 0.9.4 and its guide now asks for the sound of a foreign name in a language Brazil does not hear every day.

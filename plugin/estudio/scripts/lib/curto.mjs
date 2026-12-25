@@ -11,7 +11,7 @@ import { nfc } from './estado.mjs';
 import { SAME_TIME, isNumber, plain } from './gatilho.mjs';
 import { kitOfVideo } from './kit.mjs';
 import {
-  CURTO_REFERENCIA, DOSSIE, GANCHO_AUDIO, GANCHO_FALA, NARRACAO, NARRACAO_AUDIO, NARRACAO_REGISTRO, PALAVRAS, PLANO, ROTEIRO,
+  CURTO_REFERENCIA, DOSSIE, GANCHO_AUDIO, GANCHO_FALA, NARRACAO, NARRACAO_AUDIO, NARRACAO_PRONUNCIA, NARRACAO_REGISTRO, PALAVRAS, PLANO, ROTEIRO,
   ROTEIRO_CURTO_AUDIO, ROTEIRO_CURTO_FALA, VIDEO_KIT,
 } from './layout.mjs';
 import { addPlacement, openProjeto } from './licencas.mjs';
@@ -26,6 +26,7 @@ import { isInsideVideo, narradoShotReference } from './plano-narrado.mjs';
 import { nameProblem } from './projeto.mjs';
 import { roundMs } from './medidas.mjs';
 import { wordsWithSpokenForms } from './numeros-por-extenso.mjs';
+import { namesToHear } from './pronuncia.mjs';
 import { speechLanguageOf, transcribe } from './referencia.mjs';
 import { narratedLines, scriptSentences } from './roteiro.mjs';
 import {
@@ -401,6 +402,7 @@ export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText
   fs.writeFileSync(path.join(dir, VIDEO_KIT), `${JSON.stringify(kit, null, 2)}\n`);
   const reference = referenceOf(long, request, cut, kit);
   fs.mkdirSync(videoPath(dir, NARRACAO), { recursive: true });
+  if (fs.existsSync(videoPath(long.dir, NARRACAO_PRONUNCIA))) fs.copyFileSync(videoPath(long.dir, NARRACAO_PRONUNCIA), videoPath(dir, NARRACAO_PRONUNCIA));
   fs.writeFileSync(videoPath(dir, CURTO_REFERENCIA), `${JSON.stringify(reference, null, 2)}\n`);
   const base = {
     created: true,
@@ -487,7 +489,7 @@ function heardScript(dir, text, seconds, { python, modelos }, { audio, fala }) {
   const alignment = alignScript(wordsWithSpokenForms(text).map((word) => ({ ...word, trecho: 1 })), heard.words, seconds);
   if (!alignment) return { reason: 'too-long', details: {} };
   if (!alignment.pronto) return { reason: 'not-ready', details: { problemas: alignment.problemas } };
-  return { words: alignment.palavras };
+  return { words: alignment.palavras, nomesParaOuvir: namesToHear(dir, [{ id: 1, texto: text }], alignment) };
 }
 
 // A Short with a script of its own: its narration is the take of that script alone, checked
@@ -525,6 +527,7 @@ function montarRoteiroProprio(stage, tools, refuse) {
     arquivo: NARRACAO_AUDIO,
     palavrasArquivo: PALAVRAS,
     pontoEmAberto,
+    nomesParaOuvir: heard.nomesParaOuvir,
   };
 }
 
@@ -569,5 +572,6 @@ export function montarCurto(folder, projetoNome, curtoNome, python, modelos) {
     palavras: heard.words.length + shifted.length,
     arquivo: NARRACAO_AUDIO,
     palavrasArquivo: PALAVRAS,
+    nomesParaOuvir: heard.nomesParaOuvir,
   };
 }
