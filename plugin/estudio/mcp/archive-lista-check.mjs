@@ -1,9 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { FOOTAGE_RECORDS, clipSizeRefusal, footageRefusals } from '../scripts/lib/filmagens.mjs';
+import {
+  clipFormatRefusal, clipShownRefusal, clipSizeRefusal, clipTwinRefusal, footageRefusals,
+} from '../scripts/lib/filmagens.mjs';
 import { footageOrder, recordabilityRefusal, searchOrder } from '../scripts/lib/licencas.mjs';
 import { NOTHING_FOUND, SHOT_MEDIA } from '../scripts/lib/lista.mjs';
-import { isHttpUrl } from '../scripts/lib/valores.mjs';
 import { sha256Of } from './file-hash.mjs';
 import { outputWithoutKeys } from './keyless-program.mjs';
 
@@ -77,9 +78,8 @@ function clipProblems({ cena, arquivo, filmagem }, picture, shot) {
   if (inMilliseconds(picture.seconds) < inMilliseconds(shotSeconds)) {
     problems.push(problem(cena, 'clip-too-short', `the clip ${arquivo} lasts ${picture.seconds.toFixed(2)} s and the shot lasts ${shotSeconds.toFixed(2)} s`, { duracao: picture.seconds, duracaoDoPlano: shotSeconds }));
   }
-  const small = clipSizeRefusal(picture, filmagem?.registro);
-  if (small) problems.push(problemOf(cena, small));
-  return problems;
+  const refusals = [clipFormatRefusal(arquivo), clipSizeRefusal(picture, filmagem?.registro)].filter(Boolean);
+  return [...problems, ...refusals.map((refusal) => problemOf(cena, refusal))];
 }
 
 function structureProblems(shots, lista) {
@@ -131,23 +131,10 @@ function photographSearchProblem(entry, shot) {
   });
 }
 
-const pageKey = (url) => {
-  const { hostname, pathname, search } = new URL(url);
-  return `${hostname}${pathname}${search}`.replace(/\/$/, '').toLowerCase();
-};
-
-const isIllustration = ({ tipo, filmagem, urls }) => tipo === 'video' && filmagem?.registro === FOOTAGE_RECORDS[1] && isHttpUrl(urls?.pagina);
-
-function repeatedClipProblems(found, clipsShown) {
-  const illustrations = found.filter(isIllustration);
-  return illustrations.flatMap(({ cena, urls: { pagina } }) => {
-    const samePage = (other) => pageKey(other) === pageKey(pagina);
-    const shown = clipsShown.find((clip) => samePage(clip.pagina) && (clip.mesmoVideo ? clip.onde !== `cena ${cena}` : !clip.mesmaFamilia));
-    const twin = illustrations.find((other) => other.cena !== cena && samePage(other.urls.pagina));
-    const where = shown ? `${shown.video}, ${shown.onde}` : twin && `cena ${twin.cena} of this Lista`;
-    return where ? [problem(cena, 'clip-already-shown', `the channel already shows this footage (${where}): find another clip, since an illustration is never repeated`, { pagina })] : [];
-  });
-}
+const repeatedClipProblems = (found, clipsShown) => found.flatMap((entry) => {
+  const refusal = clipShownRefusal(entry, clipsShown) ?? clipTwinRefusal(entry, found);
+  return refusal ? [problemOf(entry.cena, refusal)] : [];
+});
 
 const footageProblems = (entry, shot) => (entry.tipo === 'video' ? footageRefusals(entry, shot).map((refusal) => problemOf(entry.cena, refusal)) : []);
 

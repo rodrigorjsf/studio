@@ -335,10 +335,22 @@ test('an illustration another Vídeo of the channel shows is named to the search
 });
 
 test('the clip a Short shares with its long Vídeo, and the one already placed on the same shot, are not repetitions', needsFfmpeg, async () => {
-  for (const video of [channelShowing({ video: 'Pompeia', onde: 'cena 12' }, { videoLongo: 'Pompeia' }), channelShowing({ video: 'Vulcão', onde: 'cena 5' })]) {
-    const { result } = await concludedShots([SHOTS[1]], [CLIP_ENTRY], { 'cena-5.mp4': files.clip }, video);
+  const folders = [
+    channelShowing({ video: 'Pompeia', onde: 'cena 12' }, { videoLongo: 'Pompeia' }),
+    channelShowing({ video: 'Vulcão', onde: 'cena 5' }),
+    channelShowing({ video: 'Vulcão', onde: 'reaproveitado de Pompeia, cena 12' }, { videoLongo: 'Pompeia' }),
+  ];
+  for (const video of folders) {
+    const { inputs, result } = await concludedShots([SHOTS[1]], [CLIP_ENTRY], { 'cena-5.mp4': files.clip }, video);
+    assert.deepEqual(inputs.clipesUsados, []);
     assert.equal(result.isError, undefined, result.content[0].text);
   }
+});
+
+test('a clip in a file the edit cannot play as one is refused', needsFfmpeg, async () => {
+  const refused = await concludedShots([SHOTS[1]], [{ ...CLIP_ENTRY, arquivo: 'cena-5.mkv' }], { 'cena-5.mkv': makeClip('other-container.mkv', 4.8) });
+
+  assert.deepEqual(problemsOf(refused), [[5, 'clip-format']]);
 });
 
 test('a refused agy run is corrected by a new run in the same folder, which gets the Lista and its problems and keeps the good files', needsFfmpeg, async () => {
