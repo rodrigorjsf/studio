@@ -114,7 +114,7 @@ test('a Short that paid for no image has its redo refused until it is Nível 2 a
   assert.deepEqual(received.escritas, [{ cena: drawn, ativo: NEW_IMAGE }], JSON.stringify(received));
 });
 
-test('a Short whose version was approved takes no new render, and the one made again shows the new picture', () => {
+test('a Short in her review or past it takes no new render, one she sent back does, and one made again shows the new picture', () => {
   const { dir } = curtoEmConstrucao();
   const long = folderOf(dir, VIDEO);
   const register = (record) => assert.equal(run('registrar-video', dir, PROJETO, SHORT, JSON.stringify(record)).out.recorded, true);
@@ -122,6 +122,8 @@ test('a Short whose version was approved takes no new render, and the one made a
     register({ status });
     assert.equal(run('nova-versao', dir, PROJETO, SHORT).out.reason, 'not-building', status);
   }
+  register({ status: 'Ajustes' });
+  assert.equal(run('nova-versao', dir, PROJETO, SHORT).out.ready, true);
 
   const [drawn] = shotsOf(long, 'ia');
   writeInto(long, NEW_IMAGE);

@@ -27,7 +27,7 @@ import { nameProblem } from './projeto.mjs';
 import { roundMs } from './medidas.mjs';
 import { wordsWithSpokenForms } from './numeros-por-extenso.mjs';
 import { speechLanguageOf, transcribe } from './referencia.mjs';
-import { scriptSentences } from './roteiro.mjs';
+import { narratedLines, scriptSentences } from './roteiro.mjs';
 import {
   isLine, isObject, nowOf, parseJsonObject, readJson, sameText,
 } from './valores.mjs';
@@ -499,7 +499,7 @@ function montarRoteiroProprio(stage, tools, refuse) {
   const { refusal, pontoEmAberto } = scriptJudgement(dir);
   const { reason: unjudged, ...unjudgedDetails } = refusal ?? {};
   if (unjudged) return refuse(unjudged, unjudgedDetails);
-  const roteiro = fs.readFileSync(path.join(dir, ROTEIRO), 'utf8').trim();
+  const roteiro = narratedLines(fs.readFileSync(path.join(dir, ROTEIRO), 'utf8')).join('\n');
   const take = ownScriptClip(dir, reference, roteiro);
   if (take.reason) return refuse(take.reason, take.details);
   const { samples, sampleRate } = take.clip;

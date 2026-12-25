@@ -95,6 +95,7 @@ test('the novo-video skill gives a Short the long Vídeo\'s new picture without 
     '`creditosEstimados` `0`',
     '`{"gate": null}`',
     '`Revisão`, `Aprovado` or `Entregue`',
+    'One she sent back (`Ajustes`) is no exception',
     '`aprovar-custo`',
   ]);
   for (const command of ['receber-imagens-geradas', 'registrar-licenca', 'aprovar-custo']) assert.ok(commandsOfTheCli.includes(`${command} "<folder>"`), `${command} is no command of the CLI`);
