@@ -64,7 +64,11 @@ function unjudgedShort(folder, fileName) {
   return new Refusal(reason, SHORT_HOLDS[reason](details), details);
 }
 
-const videoOf = (folder) => [folder, path.dirname(folder)].find((candidate) => fs.existsSync(path.join(candidate, VIDEO_DOC)));
+function videoOf(folder) {
+  if (fs.existsSync(path.join(folder, VIDEO_DOC))) return folder;
+  const parent = path.dirname(folder);
+  return parent === folder ? null : videoOf(parent);
+}
 
 const listedNames = (names) => names.map(({ nome }) => nome).join(', ');
 

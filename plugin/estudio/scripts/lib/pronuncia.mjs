@@ -10,6 +10,7 @@
 //     "comuns": ["Minas Gerais", ...] }
 import fs from 'node:fs';
 import path from 'node:path';
+import { TITLE_ABBREVIATIONS } from '../../mcp/chunking.mjs';
 import { NARRACAO_PRONUNCIA, ROTEIRO } from './layout.mjs';
 import { narratedLines, scriptWordsAt } from './roteiro.mjs';
 import {
@@ -35,6 +36,9 @@ const SENTENCE_OPENERS = new Set([
   'a', 'o', 'as', 'os', 'um', 'uma', 'e', 'é', 'em', 'no', 'na', 'nos', 'nas', 'de', 'do', 'da', 'dos', 'das', 'ao', 'à', 'aos', 'às', 'por', 'pelo', 'pela',
   'para', 'com', 'sem', 'sob', 'sobre', 'entre', 'até', 'após', 'desde', 'segundo', 'conforme', 'contra', 'mas', 'se', 'como', 'quando', 'onde', 'que', 'quem',
   'já', 'só', 'nem', 'foi', 'era', 'são', 'eram', 'foram', 'depois', 'antes', 'então', 'também', 'nesse', 'nessa', 'neste', 'nesta', 'naquele', 'naquela',
+  'enquanto', 'hoje', 'ontem', 'agora', 'ainda', 'assim', 'porém', 'porque', 'pois', 'logo', 'cada', 'todo', 'toda', 'todos', 'todas', 'outro', 'outra',
+  'esse', 'essa', 'este', 'esta', 'aquele', 'aquela', 'ele', 'ela', 'eles', 'elas', 'seu', 'sua', 'seus', 'suas', 'mais', 'menos', 'muito', 'muitos', 'quase',
+  'apenas', 'durante', 'embora', 'nunca', 'sempre', 'talvez', 'ali', 'aqui', 'lá', 'há', 'havia', 'não', 'sim', 'isso', 'isto', 'dois', 'duas', 'três',
 ]);
 
 const isLowerCase = (word) => word === word.toLowerCase();
@@ -44,9 +48,26 @@ const hasForeignLetter = (word) => FOREIGN_LETTER.test(word) && !UNIT_SYMBOLS.ha
 const needsSound = (word) => hasForeignLetter(word) || (isCapitalized(word) && !isAcronym(word) && FOREIGN_SPELLING.test(word));
 const wordsOf = (text) => text.normalize('NFC').match(NAME_WORD) ?? [];
 
-const tokensOf = (text) => [...text.matchAll(NAME_WORD)].map(({ 0: word, index }) => ({
-  word, at: index, end: index + word.length, opens: OPENS_SENTENCE.test(text.slice(0, index)),
-}));
+const isInitial = (word) => /^\p{Lu}$/u.test(word);
+
+// A word after a title ("o Sr. Schettino") is inside its sentence. After an initial ("George H.
+// Bush", but also "o plano B. Hoje") it may be either.
+function placeOf(text, index, previous) {
+  if (!OPENS_SENTENCE.test(text.slice(0, index))) return 'inside';
+  const abbreviated = previous && /^\.\s+$/.test(text.slice(previous.end, index));
+  if (abbreviated && TITLE_ABBREVIATIONS.has(previous.word.toLowerCase())) return 'inside';
+  return abbreviated && isInitial(previous.word) ? 'after-initial' : 'opening';
+}
+
+function tokensOf(text) {
+  const tokens = [];
+  for (const { 0: word, index } of text.matchAll(NAME_WORD)) {
+    tokens.push({
+      word, at: index, end: index + word.length, place: placeOf(text, index, tokens.at(-1)),
+    });
+  }
+  return tokens.map((token) => ({ ...token, title: text[token.end] === '.' && TITLE_ABBREVIATIONS.has(token.word.toLowerCase()) }));
+}
 
 const readsBrazilian = (entry) => (entry.tipo === 'pessoa' ? foldedText(entry.nacionalidade).includes('brasil') : entry.leitura === BRASILEIRA);
 
@@ -82,7 +103,7 @@ export const NO_NAMES = { nomes: [], comuns: [], problemas: [] };
 
 function readList(file) {
   if (!fs.existsSync(file)) return NO_NAMES;
-  const { value, problem } = parseJsonObject(fs.readFileSync(file, 'utf8'), SHAPE);
+  const { value, problem } = parseJsonObject(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''), SHAPE);
   if (problem) return { ...NO_NAMES, problemas: [problem] };
   const { nomes = [], comuns = [] } = value;
   if (value.schemaVersion !== 1 || !Array.isArray(nomes) || !Array.isArray(comuns)) {
@@ -95,88 +116,142 @@ function readList(file) {
 
 const sameWord = (listed, said) => listed === said || (isLowerCase(listed) && listed === said.toLowerCase());
 
+// Nothing but a space between two words, or the dot of an initial ("George S. Patton", "J.J. Abrams").
+const isOneName = (text, before, after) => (isInitial(before.word) ? /^(?:\.\s*|\s+)$/ : /^\s+$/).test(text.slice(before.end, after.at));
+
 const saysWhole = (text, tokens, start) => ({ words }) => words.every((word, index) => {
   const token = tokens[start + index];
-  return token !== undefined && sameWord(word, token.word) && (index === 0 || /^\s+$/.test(text.slice(tokens[start + index - 1].end, token.at)));
+  return token !== undefined && sameWord(word, token.word) && (index === 0 || isOneName(text, tokens[start + index - 1], token));
 });
 
 const mayStandForName = (word) => hasForeignLetter(word) || (isCapitalized(word) && word.length > 1 && !SENTENCE_OPENERS.has(word.toLowerCase()));
 
 const longestOf = (entries) => entries.reduce((longest, entry) => (longest && longest.words.length >= entry.words.length ? longest : entry), null);
 
-// The names of a text, in order. A name is found whole, the longest first; a word of it said alone
-// (the surname of someone already named) is found too, with the sound of that word when the sound
-// has one word for each word of the name.
+const isListed = (entry) => entry.quem !== undefined;
+
+// The sound of one word of a name: the sound of the name has it when it has one word for each word.
+function soundOfPart(entry, word) {
+  const sounds = entry.som?.split(/\s+/) ?? [];
+  return sounds.length === entry.words.length ? sounds[entry.words.indexOf(word)] : null;
+}
+
+const readingOfPart = (entry, word) => {
+  if (!isListed(entry)) return 'comum';
+  return JSON.stringify([readsBrazilian(entry) ? BRASILEIRA : entry.idioma, soundOfPart(entry, word)]);
+};
+
+// A word of a listed name said alone. The names that hold it have to agree on how it is read, and
+// one read the Brazilian way has to give its sound; otherwise the word is not decided.
+function partOf(word, entries) {
+  const holders = entries.filter(({ words }) => words.includes(word));
+  if (holders.length === 0) return null;
+  const [entry] = holders;
+  const som = isListed(entry) ? soundOfPart(entry, word) : null;
+  const agreed = new Set(holders.map((holder) => readingOfPart(holder, word))).size === 1;
+  return { entry, som, decided: agreed && !(isListed(entry) && readsBrazilian(entry) && som === null) };
+}
+
+// The listed names of a text, in order. A name is found whole, the longest first; a word of it said
+// alone (the surname of someone already named) is found too, with the sound of that word.
 function mentionsIn(text, { nomes, comuns }) {
   const tokens = tokensOf(text);
+  const entries = [...nomes, ...comuns];
   const mentions = [];
   let index = 0;
   while (index < tokens.length) {
-    const whole = longestOf([...nomes, ...comuns].filter(saysWhole(text, tokens, index)));
+    const whole = longestOf(entries.filter(saysWhole(text, tokens, index)));
     const { word, at, end } = tokens[index];
-    const part = whole || !mayStandForName(word) ? null : [...nomes, ...comuns].find(({ words }) => words.includes(word));
+    const part = whole || !mayStandForName(word) ? null : partOf(word, entries);
+    const last = index + (whole ? whole.words.length : 1) - 1;
     if (whole) {
-      const last = tokens[index + whole.words.length - 1];
       mentions.push({
-        entry: whole, nome: text.slice(at, last.end), som: whole.som ?? null, at, end: last.end,
+        entry: whole, nome: text.slice(at, tokens[last].end), som: whole.som ?? null, at, end: tokens[last].end, first: index, last, whole: true, decided: true,
       });
-      index += whole.words.length;
-    } else {
-      if (part) {
-        const sounds = part.som?.split(/\s+/) ?? [];
-        const aligned = sounds.length === part.words.length;
-        mentions.push({
-          entry: part, nome: word, som: aligned ? sounds[part.words.indexOf(word)] : null, at, end,
-        });
-      }
-      index += 1;
+    } else if (part) {
+      mentions.push({
+        ...part, nome: word, at, end, first: index, last, whole: false,
+      });
     }
+    index = last + 1;
   }
   return { tokens, mentions };
 }
 
-const isListedName = ({ entry }) => entry.quem !== undefined;
+const isListedName = ({ entry }) => isListed(entry);
 
 // What the whole script tells about its words: the ones it capitalizes inside a sentence are names,
 // and a word it also writes in lower case is no name when it opens a sentence.
 function vocabularyOf(text) {
   const tokens = tokensOf(text);
   return {
-    names: new Set(tokens.filter(({ word, opens }) => !opens && isCapitalized(word)).map(({ word }) => word)),
+    names: new Set(tokens.filter(({ word, place }) => place === 'inside' && isCapitalized(word)).map(({ word }) => word)),
     common: new Set(tokens.map(({ word }) => word).filter(isLowerCase)),
   };
 }
 
-const isNameBy = ({ names, common }) => ({ word, opens, end }, index, tokens) => {
-  if (hasForeignLetter(word)) return true;
-  if (!isCapitalized(word) || word.length === 1) return false;
-  if (!opens || names.has(word)) return true;
+const isNameBy = ({ names, common }) => ({
+  word, place, title, end,
+}, index, tokens) => {
+  if (hasForeignLetter(word) && !isInitial(word)) return true;
+  if (!isCapitalized(word) || word.length === 1 || title) return false;
+  if (place === 'inside' || names.has(word)) return true;
   const lower = word.toLowerCase();
+  if (SENTENCE_OPENERS.has(lower) || common.has(lower)) return false;
   const next = tokens[index + 1];
-  return !SENTENCE_OPENERS.has(lower) && !common.has(lower) && next !== undefined && next.at - end === 1 && isCapitalized(next.word);
+  return place === 'after-initial' || (next !== undefined && next.at - end === 1 && isCapitalized(next.word));
 };
 
-// Neighbouring unlisted words are one name ("Bento Rodrigues", "Francisco da Silva").
-function groupedNames(text, tokens, unlisted) {
-  const groups = [];
-  tokens.forEach((token, index) => {
-    if (!unlisted.has(index)) return;
-    const last = groups.at(-1);
-    const between = last ? tokens.slice(last.index + 1, index) : [];
-    const touches = last && /^[\s\p{L}]*$/u.test(text.slice(last.end, token.at)) && between.length <= MOST_PARTICLES_IN_A_NAME
-      && between.every(({ word }) => PARTICLES.has(word));
-    if (touches) Object.assign(last, { index, end: token.end });
-    else groups.push({ index, at: token.at, end: token.end });
-  });
-  return groups.map(({ at, end }) => text.slice(at, end));
+// How two neighbours of a text hang together as one name: 'direct' ("Bento Rodrigues", "George S.
+// Patton"), 'particle' ("Francisco da Silva"), or not at all.
+function linkOf(text, tokens, before, after) {
+  const between = tokens.slice(before.last + 1, after.first);
+  if (between.length > MOST_PARTICLES_IN_A_NAME) return null;
+  const chain = tokens.slice(before.last, after.first + 1);
+  if (!chain.slice(1).every((token, index) => isOneName(text, chain[index], token))) return null;
+  if (between.every(({ word }) => isInitial(word))) return 'direct';
+  return between.every(({ word }) => PARTICLES.has(word) || isInitial(word)) ? 'particle' : null;
 }
 
-function unlistedIn(text, list, vocabulary) {
+const isSingleWhole = (unit) => unit.whole && unit.first === unit.last;
+
+// A name made of a listed word and another one is someone else ("Wesley Snipes" when the list has
+// "Wesley Izabel"), so the listed word does not decide it. A word she lists as common that only
+// opens the sentence ("Enquanto Wesley chorava") is no part of the name after it.
+function changesReading(part, other, link, { names }) {
+  if (link === null || (link === 'particle' && other.whole && !isSingleWhole(other))) return false;
+  if (!other.whole && other.entry === part.entry && !other.isNew) return false;
+  return !(other.whole && !isListed(other.entry) && other.place === 'opening' && !names.has(other.nome));
+}
+
+// The names of a text that its list does not decide, as the text writes them: words the list does
+// not have, and listed words that stand in another name or have no agreed reading alone.
+function undecidedIn(text, list, vocabulary) {
   const { tokens, mentions } = mentionsIn(text, list);
-  const covered = (token) => mentions.some(({ at, end }) => token.at >= at && token.at < end);
+  const covered = new Set(mentions.flatMap(({ first, last }) => tokens.slice(first, last + 1).map((_, index) => first + index)));
   const isName = isNameBy(vocabulary);
-  const unlisted = new Set(tokens.flatMap((token, index) => (!covered(token) && isName(token, index, tokens) ? [index] : [])));
-  return groupedNames(text, tokens, unlisted);
+  const added = tokens.flatMap((token, index) => (!covered.has(index) && isName(token, index, tokens)
+    ? [{
+      nome: token.word, at: token.at, end: token.end, first: index, last: index, whole: false, isNew: true,
+    }] : []));
+  const units = [...mentions, ...added].sort((a, b) => a.first - b.first).map((unit) => ({ ...unit, place: tokens[unit.first].place }));
+  const links = units.slice(1).map((unit, index) => linkOf(text, tokens, units[index], unit));
+  const joins = units.slice(1).map((after, index) => {
+    const before = units[index];
+    const link = links[index];
+    const makesAnother = (part, other) => !part.whole && !part.isNew && changesReading(part, other, link, vocabulary);
+    const reaches = (unit, other) => unit.isNew && link !== null && (other.isNew || (link === 'direct' && (!other.whole || isSingleWhole(other))));
+    return makesAnother(before, after) || makesAnother(after, before) || reaches(before, after) || reaches(after, before);
+  });
+  const names = [];
+  units.forEach((unit, index) => {
+    const joined = index > 0 && joins[index - 1];
+    const undecided = unit.isNew || unit.decided === false || joined || joins[index] === true;
+    if (!undecided) return;
+    if (joined) names.at(-1).end = unit.end;
+    else names.push({ at: unit.at, end: unit.end });
+  });
+  return names.map(({ at, end }) => text.slice(at, end));
 }
 
 const scriptOf = (dir) => {
@@ -194,7 +269,7 @@ export function checkPronunciation(dir, stretches) {
   const vocabulary = vocabularyOf([scriptOf(dir), ...texts.map(({ texto }) => texto)].join('\n'));
   const missing = new Map();
   for (const { id, texto } of texts) {
-    for (const nome of unlistedIn(texto, list, vocabulary)) missing.set(nome, new Set([...(missing.get(nome) ?? []), id]));
+    for (const nome of undecidedIn(texto, list, vocabulary)) missing.set(nome, new Set([...(missing.get(nome) ?? []), id]));
   }
   const faltam = [...missing]
     .filter(([nome]) => ![...missing.keys()].some((other) => other !== nome && saysAllOf(other, nome)))
@@ -204,14 +279,14 @@ export function checkPronunciation(dir, stretches) {
   };
 }
 
-const uniqueByName = (mentions) => [...new Map(mentions.map((mention) => [mention.nome, mention])).values()];
+const uniqueByName = (mentions) => mentions.filter(({ nome }, index) => mentions.findIndex((other) => other.nome === nome) === index);
 
 const namesSaidIn = (text, list) => mentionsIn(text, list).mentions.filter(isListedName);
 
 // How one name is asked for: a name read in its own language names that language, and gives its
 // approximate sound only as help.
 function requestedSound({ entry, nome, som }) {
-  if (readsBrazilian(entry)) return `"${nome}" soa "${som ?? entry.som}"`;
+  if (readsBrazilian(entry)) return `"${nome}" soa "${som}"`;
   return `"${nome}" é dito na pronúncia original em ${entry.idioma}, sem aportuguesar${som ? `, e soa aproximadamente "${som}"` : ''}`;
 }
 
@@ -264,7 +339,7 @@ export function namesToHear(dir, stretches, { palavras, diferencas }) {
   return stretches.flatMap(({ id, texto }) => {
     const text = texto.normalize('NFC');
     const words = scriptWordsAt(text);
-    const names = uniqueByName(namesSaidIn(text, list)).map(({ entry, nome, som, at, end }) => {
+    const names = namesSaidIn(text, list).map(({ entry, nome, som, at, end }) => {
       const spoken = words.flatMap((word, index) => (word.at >= at && word.at < end ? [palavras[first + index]] : []));
       const heard = spoken.map(({ w, s }) => (heardAs.has(keyOf(w, s)) ? heardAs.get(keyOf(w, s)) : w)).filter(Boolean).join(' ');
       return {
@@ -277,6 +352,6 @@ export function namesToHear(dir, stretches, { palavras, diferencas }) {
       };
     });
     first += words.length;
-    return names;
+    return uniqueByName([...names].sort((a, b) => Number('ouvida' in b) - Number('ouvida' in a))).sort((a, b) => names.indexOf(a) - names.indexOf(b));
   });
 }

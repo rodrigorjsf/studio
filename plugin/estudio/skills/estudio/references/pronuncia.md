@@ -50,7 +50,7 @@ Take the nationality from the Dossiê's sources. If they do not say it, look it 
 
 | Field | What it holds |
 |---|---|
-| `nome` | The name exactly as the script writes it. The whole name also covers a part of it said alone ("Izabel"). Two people who share a word that sounds different need an entry for that word alone. |
+| `nome` | The name exactly as the script writes it. The whole name also covers a part of it said alone ("Izabel"), never the same word in another name: "Wesley Snipes" is missing until it has an entry of its own. When a word said alone belongs to two names that sound different, `faltam` asks for that word: give it an entry with the person meant there. |
 | `tipo` | `pessoa` or `outro`. |
 | `quem` | Who or what it is, in one line. |
 | `nacionalidade` | Only a person, and required: it decides the reading. A person takes no `leitura`. |
@@ -59,6 +59,8 @@ Take the nationality from the Dossiê's sources. If they do not say it, look it 
 | `som` | Required when it is read the Brazilian way: what is heard, spelled as a Brazilian would write it, in lower case, with an accent on the stressed vowel and **one word for each word of the name**, so a part said alone finds its sound. Optional for a name read in its own language, as an approximation. |
 | `trocarNoTexto` | `true` writes `som` in place of the name in what the voice receives. Use it when you narrated the name with the instruction and it still came out wrong. |
 | `fonte` | Where the reading comes from: a URL, a Dossiê claim, or the rule below you applied. |
+
+`faltam` can carry a word that is no part of the name, because it opens the sentence ("Morreu Paula"): put that word alone in `comuns` ("Morreu") and list the name as it is ("Paula").
 
 `comuns` lists the names any Brazilian reads right from the spelling, with nothing to add. A foreign person never goes there, and neither does a name with W, K, Y or a spelling Portuguese does not have (`grafiaEstrangeira: true` in `faltam`): the list refuses it. The studio cannot see every foreign word: one with no capital letter and no W, K or Y ("design", "cockpit de voo"), or a French or Spanish name spelled with ordinary letters ("Bateau Mouche"), is yours to notice and put in `nomes`.
 
