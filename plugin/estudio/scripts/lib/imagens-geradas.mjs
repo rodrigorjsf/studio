@@ -1,11 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { GENERATED_FILE, GERADOS } from './layout.mjs';
+import {
+  ANIMACOES, GENERATED_FILE, GERADOS, generatedKindOf,
+} from './layout.mjs';
 import { readPlano, receivedPlano, savePlano } from './plano.mjs';
 import { isText, parseJsonObject } from './valores.mjs';
 import { findVideo } from './video.mjs';
 
 const SCENE_NUMBER = /^[1-9]\d*$/;
+// What the studio makes itself for a shot, by the shot's kind: the folder it lands in and its files.
+const MADE_BY_KIND = {
+  ia: { pasta: GERADOS, isMade: (name) => GENERATED_FILE.test(name), what: 'an image or clip', example: `${GERADOS}/03_porto.jpg` },
+  animacao: { pasta: ANIMACOES, isMade: (name) => GENERATED_FILE.test(name) && generatedKindOf(name) === 'clip', what: 'a clip', example: `${ANIMACOES}/12_barco.mp4` },
+};
 
 function imagesProblem(images) {
   const entries = Object.entries(images);
@@ -16,22 +23,22 @@ function imagesProblem(images) {
   return badFile ? `the file of cena ${badFile[0]} must be a path from the Vídeo folder, like "${GERADOS}/03_porto.jpg"` : null;
 }
 
-function fileRefusal(dir, cena, file) {
+function fileRefusal(dir, cena, file, { pasta, isMade, what, example }) {
   const [folder, name, ...rest] = file.split('/');
-  if (folder !== GERADOS || rest.length > 0 || !GENERATED_FILE.test(name ?? '')) {
-    return { reason: 'not-generated', cena, message: `the file of cena ${cena} must be an image or clip directly inside "${GERADOS}/", like "${GERADOS}/03_porto.jpg"` };
+  if (folder !== pasta || rest.length > 0 || !isMade(name ?? '')) {
+    return { reason: 'not-generated', cena, message: `the file of cena ${cena} must be ${what} directly inside "${pasta}/", like "${example}"` };
   }
-  if (!fs.statSync(path.join(dir, GERADOS, name), { throwIfNoEntry: false })?.isFile()) {
-    return { reason: 'asset-not-found', cena, message: `there is no file at ${file} in the Vídeo folder: record only what the Artista generativo saved` };
+  if (!fs.statSync(path.join(dir, pasta, name), { throwIfNoEntry: false })?.isFile()) {
+    return { reason: 'asset-not-found', cena, message: `there is no file at ${file} in the Vídeo folder: record only what was saved there` };
   }
   return null;
 }
 
 function receiveImage({ cena, file, shot, dir }) {
-  if (shot?.tipo !== 'ia') {
-    return { refusal: { reason: 'not-ia-shot', cena, tipo: shot?.tipo ?? null, message: `cena ${cena} is not an ia shot of the Plano, so no generated image belongs to it` } };
+  if (!Object.hasOwn(MADE_BY_KIND, shot?.tipo ?? '')) {
+    return { refusal: { reason: 'not-ia-shot', cena, tipo: shot?.tipo ?? null, message: `cena ${cena} is not an ia or animacao shot of the Plano, so nothing the studio made belongs to it` } };
   }
-  const refusal = fileRefusal(dir, cena, file);
+  const refusal = fileRefusal(dir, cena, file, MADE_BY_KIND[shot.tipo]);
   if (refusal) return { refusal };
   return shot.ativo === file ? { shot, escrita: null } : { shot: { ...shot, ativo: file }, escrita: { cena, ativo: file } };
 }

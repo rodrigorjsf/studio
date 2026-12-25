@@ -1,0 +1,309 @@
+"""The stage a model and its shots are built on: solid shapes, materials in the Kit's colours, light,
+water, people as plain figures, a camera, and moves timed in seconds or on a word of the Narracao.
+
+Units are metres, z is up, and every time is in seconds from the start of the shot.
+"""
+import math
+import random
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+LOOKS = {
+    'dia': {'sky': '#A9C4DC', 'strength': 1.0, 'sun': '#FFF3DF', 'energy': 3.6, 'height': 48, 'exposure': 0.0},
+    'entardecer': {'sky': '#C98B6B', 'strength': 0.6, 'sun': '#FFB070', 'energy': 3.0, 'height': 14, 'exposure': 0.0},
+    'noite': {'sky': '#1D2A3D', 'strength': 0.5, 'sun': '#9FBFFF', 'energy': 0.5, 'height': 38, 'exposure': 0.7},
+    'estudio': {'sky': None, 'strength': 1.0, 'sun': '#FFFFFF', 'energy': 3.2, 'height': 55, 'exposure': 0.0},
+}
+
+
+def linear(channel):
+    return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
+
+
+class Palco:
+    def __init__(self, request, shot=None):
+        self.request = request
+        self.shot = shot or {}
+        self.cena = self.shot.get('cena')
+        self.fps = request['fps']
+        self.quadros = self.shot.get('quadros', 1)
+        self.segundos = self.shot.get('segundos', 0)
+        self.palavras = self.shot.get('palavras', [])
+        self.random = random.Random(7)
+
+    @property
+    def scene(self):
+        return bpy.context.scene
+
+    # -- time ---------------------------------------------------------------------------------
+
+    def frame(self, seconds):
+        return 1 + seconds * self.fps
+
+    def word(self, indice):
+        """The second of this shot at which that word of palavras.json starts to be said."""
+        for word in self.palavras:
+            if word['indice'] == indice:
+                return word['s']
+        said = ', '.join(f"{word['indice']} {word['w']}" for word in self.palavras)
+        raise SystemExit(f'word {indice} is not said during cena {self.cena}; the words are: {said}')
+
+    # -- colour and material ------------------------------------------------------------------
+
+    def color(self, value):
+        """A Kit colour by its name (fundo, primaria, destaque, texto) or '#RRGGBB', as linear RGB."""
+        value = self.request['cores'].get(value, value)
+        if not isinstance(value, str) or not value.startswith('#'):
+            raise SystemExit(f'{value!r} is not a colour of the Kit nor #RRGGBB')
+        return tuple(linear(int(value[at:at + 2], 16) / 255) for at in (1, 3, 5))
+
+    def material(self, name, color, rough=0.6, metal=0.0, glow=0.0, alpha=1.0):
+        found = bpy.data.materials.get(name)
+        if found:
+            return found
+        made = bpy.data.materials.new(name)
+        if made.node_tree is None:
+            made.use_nodes = True
+        surface = next(node for node in made.node_tree.nodes if node.type == 'BSDF_PRINCIPLED')
+        rgb = (*self.color(color), 1)
+        surface.inputs['Base Color'].default_value = rgb
+        surface.inputs['Roughness'].default_value = rough
+        surface.inputs['Metallic'].default_value = metal
+        surface.inputs['Alpha'].default_value = alpha
+        if glow:
+            surface.inputs['Emission Color'].default_value = rgb
+            surface.inputs['Emission Strength'].default_value = glow
+        return made
+
+    # -- shapes -------------------------------------------------------------------------------
+
+    def object(self, name):
+        found = bpy.data.objects.get(name)
+        if found is None:
+            raise SystemExit(f'the model has no object named {name!r}; it has: {", ".join(sorted(o.name for o in bpy.data.objects))[:600]}')
+        return found
+
+    def place(self, made, name, material=None, parent=None):
+        made.name = name
+        if material is not None:
+            made.data.materials.append(material)
+        if parent is not None:
+            made.parent = parent
+        return made
+
+    def link(self, name, data, material=None, parent=None):
+        made = bpy.data.objects.new(name, data)
+        self.scene.collection.objects.link(made)
+        return self.place(made, name, material, parent)
+
+    def group(self, name, at=(0, 0, 0), parent=None):
+        made = self.link(name, None, parent=parent)
+        made.location = at
+        return made
+
+    def mesh(self, name, vertices, faces, material=None, parent=None, smooth=False):
+        data = bpy.data.meshes.new(name)
+        data.from_pydata([tuple(v) for v in vertices], [], [tuple(f) for f in faces])
+        shape = bmesh.new()
+        shape.from_mesh(data)
+        bmesh.ops.recalc_face_normals(shape, faces=shape.faces)
+        shape.to_mesh(data)
+        shape.free()
+        if smooth:
+            data.polygons.foreach_set('use_smooth', [True] * len(data.polygons))
+        data.update()
+        return self.link(name, data, material, parent)
+
+    def box(self, name, size, at, material=None, parent=None, bevel=0.04):
+        x, y, z = (side / 2 for side in size)
+        corners = [(sx * x, sy * y, sz * z) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]
+        made = self.mesh(name, corners, [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)], material, parent)
+        made.location = at
+        if bevel:
+            soft = made.modifiers.new('bevel', 'BEVEL')
+            soft.width, soft.segments = min(bevel, min(size) / 3), 2
+        return made
+
+    def solid(self, name, profile, width, at=(0, 0, 0), material=None, parent=None):
+        """A side view, [(x, z), ...] in order around it, given a width along y: a dam, a wall, a ramp."""
+        count = len(profile)
+        vertices = [(x, side * width / 2, z) for side in (-1, 1) for x, z in profile]
+        faces = [tuple(range(count)), tuple(range(2 * count - 1, count - 1, -1))]
+        faces += [(k, (k + 1) % count, count + (k + 1) % count, count + k) for k in range(count)]
+        made = self.mesh(name, vertices, faces, material, parent)
+        made.location = at
+        return made
+
+    def loft(self, name, sections, material=None, parent=None, smooth=True):
+        """A skin over cross sections of the same number of points, in order: a hull, a tunnel."""
+        count = len(sections[0])
+        vertices = [point for section in sections for point in section]
+        faces = [(a * count + k, a * count + (k + 1) % count, (a + 1) * count + (k + 1) % count, (a + 1) * count + k)
+                 for a in range(len(sections) - 1) for k in range(count)]
+        faces += [tuple(range(count)), tuple((len(sections) - 1) * count + k for k in range(count))]
+        return self.mesh(name, vertices, faces, material, parent, smooth)
+
+    def cylinder(self, name, radius, height, at, material=None, parent=None, top=None, sides=32, turn=(0, 0, 0)):
+        bpy.ops.mesh.primitive_cone_add(vertices=sides, radius1=radius, radius2=radius if top is None else top, depth=height, location=at, rotation=[math.radians(angle) for angle in turn])
+        made = self.place(bpy.context.object, name, material, parent)
+        for face in made.data.polygons:
+            face.use_smooth = len(face.vertices) == 4
+        return made
+
+    def ball(self, name, radius, at, material=None, parent=None, scale=(1, 1, 1)):
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=radius, location=at, segments=32, ring_count=16)
+        made = self.place(bpy.context.object, name, material, parent)
+        made.scale = scale
+        made.data.polygons.foreach_set('use_smooth', [True] * len(made.data.polygons))
+        return made
+
+    def ground(self, name, size, height, material=None, parent=None, steps=96):
+        """Land over size (x, y), its height in metres given by height(x, y): a valley, a hill, a shore."""
+        across, along = size
+        spots = [((i / steps - 0.5) * across, (j / steps - 0.5) * along) for j in range(steps + 1) for i in range(steps + 1)]
+        row = steps + 1
+        faces = [(j * row + i, j * row + i + 1, (j + 1) * row + i + 1, (j + 1) * row + i) for j in range(steps) for i in range(steps)]
+        return self.mesh(name, [(x, y, height(x, y)) for x, y in spots], faces, material, parent, smooth=True)
+
+    def path(self, name, points, radius, material=None, parent=None, flat=1.0):
+        """A tube along points, which `grow` draws from its start: a stream, a route, a cable."""
+        data = bpy.data.curves.new(name, 'CURVE')
+        data.dimensions = '3D'
+        data.bevel_depth, data.bevel_resolution, data.use_fill_caps = radius, 6, True
+        line = data.splines.new('NURBS')
+        line.points.add(len(points) - 1)
+        for spot, (x, y, z) in zip(line.points, points):
+            spot.co = (x, y, z / flat, 1)
+        line.use_endpoint_u, line.order_u, line.resolution_u = True, 3, 12
+        made = self.link(name, data, material, parent)
+        made.scale.z = flat
+        return made
+
+    def arrow(self, name, start, end, material=None, parent=None, radius=0.08):
+        start, end = Vector(start), Vector(end)
+        way = end - start
+        made = self.group(name, start, parent)
+        made.rotation_mode = 'QUATERNION'
+        made.rotation_quaternion = way.to_track_quat('Z', 'Y')
+        made.rotation_mode = 'XYZ'
+        head = min(way.length * 0.35, radius * 6)
+        shaft = self.cylinder(f'{name} haste', radius, way.length - head, (0, 0, (way.length - head) / 2), material, made)
+        tip = self.cylinder(f'{name} ponta', radius * 2.6, head, (0, 0, way.length - head / 2), material, made, top=0)
+        shaft.visible_shadow = tip.visible_shadow = False
+        return made
+
+    def person(self, name, at, material=None, parent=None, height=1.7):
+        """A plain figure with no face: it shows how many and where, never who."""
+        made = self.group(name, at, parent)
+        for side in (-1, 1):
+            self.cylinder(f'{name} perna {side}', 0.075, height * 0.47, (0, side * 0.09, height * 0.235), material, made, sides=10)
+            self.cylinder(f'{name} braco {side}', 0.05, height * 0.36, (0, side * 0.25, height * 0.62), material, made, sides=10, turn=(side * 8, 0, 0))
+        self.ball(f'{name} tronco', 1, (0, 0, height * 0.64), material, made, scale=(0.14, 0.22, height * 0.2))
+        self.ball(f'{name} cabeca', 0.11, (0, 0, height * 0.93), material, made)
+        made.rotation_euler.z = self.random.uniform(-math.pi, math.pi)
+        return made
+
+    def water(self, name, size, material=None, waves=0.4, level=0.0, seconds=60):
+        """Open water, `size` metres wide, whose waves move for as long as any shot lasts."""
+        bpy.ops.mesh.primitive_plane_add(size=1, location=(0, 0, level))
+        made = self.place(bpy.context.object, name, material or self.material('agua', '#0B1C26', rough=0.1))
+        tiles = max(1, round(size / 60))
+        sea = made.modifiers.new('ondas', 'OCEAN')
+        sea.geometry_mode, sea.resolution, sea.spatial_size = 'GENERATE', 12, 60
+        sea.repeat_x = sea.repeat_y = tiles
+        sea.wave_scale, sea.choppiness, sea.wind_velocity = waves, 1.0, 8
+        made.location = (-(tiles - 1) * 30, -(tiles - 1) * 30, level) if tiles > 1 else (0, 0, level)
+        for second in (0, seconds):
+            sea.time = 1 + second
+            sea.keyframe_insert('time', frame=self.frame(second))
+        return made
+
+    def label(self, name, text, at, size=0.6, color='texto', parent=None):
+        """A few words standing in the scene, always turned to the camera. Call it after camera()."""
+        data = bpy.data.curves.new(name, 'FONT')
+        data.body, data.size, data.align_x, data.align_y = text, size, 'CENTER', 'CENTER'
+        made = self.link(name, data, self.material(f'texto {color}', color, rough=1, glow=1.0), parent)
+        made.location = at
+        made.visible_shadow = False
+        turned = made.constraints.new('COPY_ROTATION')
+        turned.target = self.scene.camera
+        return made
+
+    # -- light and camera ---------------------------------------------------------------------
+
+    def look(self, name, turn=35):
+        """The light and the sky: dia, entardecer, noite, or estudio (the Kit's background)."""
+        chosen = LOOKS[name]
+        world = bpy.data.worlds.get('ceu') or bpy.data.worlds.new('ceu')
+        self.scene.world = world
+        if world.node_tree is None:
+            world.use_nodes = True
+        sky = next(node for node in world.node_tree.nodes if node.type == 'BACKGROUND')
+        sky.inputs[0].default_value = (*self.color(chosen['sky'] or 'fundo'), 1)
+        sky.inputs[1].default_value = chosen['strength']
+        old = bpy.data.objects.get('sol')
+        if old:
+            bpy.data.objects.remove(old)
+        data = bpy.data.lights.new('sol', 'SUN')
+        data.color, data.energy, data.angle = self.color(chosen['sun']), chosen['energy'], 0.05
+        sun = self.link('sol', data)
+        sun.rotation_euler = (math.radians(90 - chosen['height']), 0, math.radians(turn))
+        self.scene.view_settings.exposure = chosen['exposure']
+        return sun
+
+    def lamp(self, name, at, color='#FFC890', energy=200, parent=None, size=0.4):
+        data = bpy.data.lights.new(name, 'POINT')
+        data.color, data.energy, data.shadow_soft_size = self.color(color), energy, size
+        made = self.link(name, data, parent=parent)
+        made.location = at
+        return made
+
+    def camera(self, at, to, lens=40, end=None, end_to=None):
+        """The shot's camera at `at`, looking at `to`; with `end` it travels there over the shot."""
+        data = bpy.data.cameras.new('camera')
+        data.lens, data.clip_end = lens, 5000
+        if self.request['altura'] > self.request['largura']:
+            data.sensor_fit = 'HORIZONTAL'
+        made = self.link('camera', data)
+        aim = self.group('alvo da camera', to)
+        follow = made.constraints.new('TRACK_TO')
+        follow.target, follow.track_axis, follow.up_axis = aim, 'TRACK_NEGATIVE_Z', 'UP_Y'
+        made.location = at
+        self.scene.camera = made
+        if end is not None:
+            self.move(made, [(0, at), (self.segundos, end)])
+        if end_to is not None:
+            self.move(aim, [(0, to), (self.segundos, end_to)])
+        return made
+
+    # -- movement: every list is [(second, value), ...] -----------------------------------------
+
+    def keys(self, target, name, moments, convert=lambda value: value):
+        for second, value in moments:
+            setattr(target, name, convert(value))
+            target.keyframe_insert(name, frame=self.frame(second))
+
+    def move(self, made, moments):
+        self.keys(made, 'location', moments)
+
+    def turn(self, made, moments):
+        """Angles in degrees around x, y and z."""
+        self.keys(made, 'rotation_euler', moments, lambda angles: [math.radians(angle) for angle in angles])
+
+    def resize(self, made, moments):
+        self.keys(made, 'scale', moments, lambda value: value if isinstance(value, (tuple, list)) else (value,) * 3)
+
+    def grow(self, path, moments):
+        """How much of a path is drawn, 0 to 1."""
+        self.keys(path.data, 'bevel_factor_end', moments)
+
+    def show(self, made, second):
+        """Hides the object, and everything on it, until that second."""
+        for item in (made, *made.children_recursive):
+            self.keys(item, 'hide_render', [(0, True), (second, False)])
+
+    def hide(self, made):
+        for item in (made, *made.children_recursive):
+            item.hide_render = True

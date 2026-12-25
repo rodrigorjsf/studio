@@ -48,6 +48,10 @@
 //   projetos/<projeto>/videos/<vídeo>/gerados/             Nível 2: the images and clips generated on
 //                                    Higgsfield (no text in them), and gerados.json, every generation
 //                                    `gastar-creditos` authorized: file, model, quoted credits, prompt
+//   projetos/<projeto>/videos/<vídeo>/animacoes/           a Narrado Vídeo's local 3D animations, drawn with
+//                                    Blender on her computer: the clip of each `animacao` shot, one
+//                                    folder per model (modelo.py, one cena-NN.py per shot, provas/) and
+//                                    animacoes.json, what each clip was drawn from (`animar`)
 //   projetos/<projeto>/videos/<vídeo>/higgsedit/           Nível 2, only on her explicit request: what
 //                                    Higgsedit montaged (a part of the Vídeo or all of it), pedidos.json
 //                                    (each request `aprovar-higgsedit` approved: her words, the part, the
@@ -133,6 +137,8 @@ export const NOTION_PAGINAS = 'notion/paginas.json';
 export const NOTION_RESUMO = 'notion/resumo.md';
 export const GERADOS = 'gerados';
 export const GERADOS_REGISTRO = 'gerados/gerados.json';
+export const ANIMACOES = 'animacoes';
+export const ANIMACOES_REGISTRO = 'animacoes/animacoes.json';
 export const MODELO_DE_IMAGEM = 'modelo-de-imagem.json';
 export const GENERATED_EXTENSIONS = { image: ['.png', '.jpg', '.jpeg', '.webp'], clip: ['.mp4', '.mov'] };
 export const GENERATED_FILE = new RegExp(`^[^/\\\\.][^/\\\\]*(${Object.values(GENERATED_EXTENSIONS).flat().map((extension) => `\\${extension}`).join('|')})$`, 'i');

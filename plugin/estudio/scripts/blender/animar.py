@@ -1,0 +1,114 @@
+"""Draws the `animacao` shots of a Narrado Video. Run by `estudio.mjs animar`, never by hand:
+
+    blender -b --factory-startup --offline-mode --python-exit-code 1 -P animar.py -- <pedido.json>
+
+The model of a Video is built once, by `montar(palco)` of its `modelo.py`, and kept as a .blend
+file. Every shot opens that file, so the object is the same one in every scene, and moves it with
+`animar(palco)` of its own `cena-NN.py`. This file owns the frame, the clock and the renderer.
+"""
+import json
+import os
+import runpy
+import sys
+import time
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import bpy  # noqa: E402
+from palco import Palco  # noqa: E402
+
+
+def say(**event):
+    print('ESTUDIO ' + json.dumps(event, ensure_ascii=True), flush=True)
+
+
+def entry_point(script, name):
+    function = runpy.run_path(script).get(name)
+    if not callable(function):
+        raise SystemExit(f'{os.path.basename(script)} must define {name}(palco)')
+    return function
+
+
+def build_model(request):
+    if os.path.exists(request['blend']):
+        return
+    started = time.time()
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    entry_point(request['modelo'], 'montar')(Palco(request))
+    bpy.ops.wm.save_as_mainfile(filepath=request['blend'], compress=True)
+    say(evento='modelo', segundos=round(time.time() - started, 1))
+
+
+def set_renderer(request, shot):
+    scene = bpy.context.scene
+    render = scene.render
+    engines = [item.identifier for item in render.bl_rna.properties['engine'].enum_items]
+    wanted = request.get('motor') or ('BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in engines else 'BLENDER_EEVEE')
+    render.engine = wanted
+    if wanted == 'CYCLES':
+        scene.cycles.samples = request.get('amostras', 32)
+        scene.cycles.use_denoising = True
+    else:
+        scene.eevee.taa_render_samples = request.get('amostras', 32)
+        if hasattr(scene.eevee, 'use_raytracing'):
+            scene.eevee.use_raytracing = True
+    render.resolution_x, render.resolution_y = request['largura'], request['altura']
+    render.resolution_percentage = 50 if shot.get('prova') else 100
+    render.fps = request['fps']
+    render.use_overwrite = False
+    render.use_placeholder = False
+    render.film_transparent = False
+    settings = render.image_settings
+    if hasattr(settings, 'media_type'):
+        settings.media_type = 'IMAGE'
+    settings.file_format = 'PNG'
+    settings.color_mode = 'RGB'
+    settings.compression = 15
+
+
+def draw_proof(shot):
+    scene = bpy.context.scene
+    for frame, file in shot['prova']:
+        scene.frame_set(frame)
+        if os.path.exists(file):
+            os.remove(file)
+        scene.render.filepath = file
+        bpy.ops.render.render(write_still=True)
+
+
+def draw_frames(shot):
+    scene = bpy.context.scene
+    folder = shot['pasta']
+    os.makedirs(folder, exist_ok=True)
+    kept = sorted(name for name in os.listdir(folder) if name.endswith('.png'))
+    if kept:
+        os.remove(os.path.join(folder, kept[-1]))  # a stopped render may have cut the last one short
+    scene.render.filepath = os.path.join(folder, '####')
+    bpy.ops.render.render(animation=True)
+
+
+def draw_shot(request, shot):
+    started = time.time()
+    bpy.ops.wm.open_mainfile(filepath=request['blend'], load_ui=False)
+    scene = bpy.context.scene
+    scene.frame_start, scene.frame_end = 1, shot['quadros']
+    scene.render.fps = request['fps']
+    entry_point(shot['roteiro'], 'animar')(Palco(request, shot))
+    if scene.camera is None:
+        raise SystemExit(f'cena {shot["cena"]} has no camera: call palco.camera(...)')
+    set_renderer(request, shot)
+    (draw_proof if shot.get('prova') else draw_frames)(shot)
+    say(evento='cena', cena=shot['cena'], segundos=round(time.time() - started, 1))
+
+
+def main():
+    with open(sys.argv[sys.argv.index('--') + 1], encoding='utf-8') as file:
+        request = json.load(file)
+    build_model(request)
+    for shot in request['cenas']:
+        draw_shot(request, shot)
+    say(evento='fim')
+
+
+main()

@@ -6,7 +6,9 @@ import { MEDIA_SOURCES } from './licencas.mjs';
 import { intactLock, videoPath } from './narracao-estagio.mjs';
 import { isText, readJson } from './valores.mjs';
 
-export const NARRADO_SCENES = ['arquivo', 'ia', 'cartao'];
+export const NARRADO_SCENES = ['arquivo', 'ia', 'animacao', 'cartao'];
+export const SHOT_KINDS_WITH_FILE = NARRADO_SCENES.filter((tipo) => tipo !== 'cartao');
+const MODEL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const NARRADO_FPS = 30;
 // The sizes the Plano may ask an AI image in: a larger one is only for a shot the picture is
 // zoomed or cropped in, since it costs half as much again.
@@ -41,6 +43,10 @@ function sourceProblem(cena) {
     if (!isText(cena.busca)) return 'arquivo needs the busca it was found with';
   }
   if (cena.tipo === 'ia' && !isText(cena.semRegistro)) return 'ia needs semRegistro: why no archive record shows this scene, since archive comes first';
+  if (cena.tipo === 'animacao') {
+    if (!isText(cena.demonstra)) return 'animacao needs demonstra: in one line, what the Narração explains that the movement shows';
+    if (typeof cena.modelo !== 'string' || !MODEL_NAME.test(cena.modelo)) return 'animacao needs modelo: the short name of the 3D model it uses (small letters, digits and dashes), the same for every shot of one object';
+  }
   if (cena.tipo === 'cartao' && !isText(cena.texto)) return 'cartao needs its texto';
   if ('ativo' in cena && !isInsideVideo(cena.ativo)) return 'ativo must be a file path inside the Vídeo folder';
   return imageSizeProblem(cena);

@@ -52,7 +52,7 @@ export type EstiloDosCartoes = {fundo?: 'brilho' | 'liso'; fonte?: 'sob-titulo' 
 export type Enquadramentos = {tom?: Tom; textura?: Textura; cartoes?: EstiloDosCartoes; cenas?: Record<string, Enquadramento>};
 
 export type NarradoScene = {
-  tipo: 'arquivo' | 'ia' | 'cartao';
+  tipo: 'arquivo' | 'ia' | 'animacao' | 'cartao';
   inicio: number;
   fim: number;
   visual?: string;

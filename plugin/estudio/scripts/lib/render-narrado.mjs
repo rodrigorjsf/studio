@@ -5,7 +5,7 @@ import { mixedAudioProblem } from './audio-narrado.mjs';
 import { narradoBuildStage } from './construcao-narrado.mjs';
 import { previaJudgement } from './espectador.mjs';
 import { nfc } from './estado.mjs';
-import { NARRADO_FPS, ONE_FRAME } from './plano-narrado.mjs';
+import { NARRADO_FPS, ONE_FRAME, SHOT_KINDS_WITH_FILE } from './plano-narrado.mjs';
 import { copiesAreCurrent, makeRenderCopies, shotsDrawingCopies } from './fotos-de-render.mjs';
 import {
   AUDIO_MIXADO, CONSTRUCAO, ENQUADRAMENTO, PARTES_DO_RENDER, PARTES_PLANO, PLANO, PROPS_DO_RENDER,
@@ -31,7 +31,6 @@ const FRAME_TOLERANCE = 0.001;
 export const AUDIO_BITRATE = '384k';
 export const AUDIO_SAMPLE_RATE = 48000;
 const PARTS_LIST = `${CONSTRUCAO}/partes.txt`;
-const SHOT_KINDS_WITH_FILE = ['arquivo', 'ia'];
 export const FRAME_SIZES = {
   [COMPOSITION]: { largura: 1920, altura: 1080 },
   [SHORT_COMPOSITION]: { largura: 1080, altura: 1920 },
