@@ -63,6 +63,10 @@ const FACE_PARTIAL_FOLDER = ['partial', 'face-detector'];
 const FACE_FILES = filesOf('face-detector');
 const faceDetectorContent = (name) => `face detector bytes of ${name}\n`;
 
+const DEPTH_FOLDER = ['modelos', 'profundidade'];
+const DEPTH_FILES = filesOf('photo-depth');
+const depthContent = (name) => `depth model bytes of ${name}\n`;
+
 const fileUrl = (file) => pathToFileURL(file).href;
 
 function mirrorFixture(root, { folder, names, contentOf, wrongSha, urlOf }) {
@@ -83,11 +87,15 @@ function faceDetectorFixture(root, { wrongSha = [], urlOf = fileUrl } = {}) {
   return mirrorFixture(root, { folder: 'face detector fixtures', names: FACE_FILES, contentOf: faceDetectorContent, wrongSha, urlOf });
 }
 
+function depthFixture(root, { wrongSha = [], urlOf = fileUrl } = {}) {
+  return mirrorFixture(root, { folder: 'depth fixtures', names: DEPTH_FILES, contentOf: depthContent, wrongSha, urlOf });
+}
+
 function listenerFixture(root, { wrongSha = [], urlOf = fileUrl } = {}) {
   return mirrorFixture(root, { folder: 'listener fixtures', names: LISTENER_FILES, contentOf: listenerContent, wrongSha, urlOf });
 }
 
-function modelFixture(root, { wrongSha = [], wrongListenerSha = [], wrongFaceSha = [] } = {}) {
+function modelFixture(root, { wrongSha = [], wrongListenerSha = [], wrongFaceSha = [], wrongDepthSha = [] } = {}) {
   const upstream = path.join(root, 'mirror fixtures');
   fs.mkdirSync(upstream);
   const files = MODEL_FILES.map((name) => {
@@ -97,12 +105,14 @@ function modelFixture(root, { wrongSha = [], wrongListenerSha = [], wrongFaceSha
   });
   const listener = listenerFixture(root, { wrongSha: wrongListenerSha });
   const faceDetector = faceDetectorFixture(root, { wrongSha: wrongFaceSha });
+  const depth = depthFixture(root, { wrongSha: wrongDepthSha });
   const manifest = path.join(root, 'manifesto-teste.json');
   fs.writeFileSync(manifest, JSON.stringify({
     sources: [
       { id: 'speech-model', mode: 'mirrored', files },
       { id: 'local-listener', mode: 'mirrored', files: listener.files },
       { id: 'face-detector', mode: 'mirrored', files: faceDetector.files },
+      { id: 'photo-depth', mode: 'fetched', files: depth.files },
     ],
   }, null, 2));
   return { manifest, upstream, files, listener, faceDetector };
@@ -1456,6 +1466,46 @@ test('the rosto step says plainly when the runtime cannot be installed, and fetc
   assert.doesNotMatch(r.out, JARGON);
   assert.equal(fs.existsSync(path.join(m.data, ...FACE_FOLDER)), false);
   assert.equal(json(run(verificar, ['--json', m.data, m.estudio], m.env)).missing.includes('face-detector'), true);
+});
+
+test('the profundidade step prepares the runtime the face detector shares and the depth model, only when asked, and a re-run is a no-op', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data, { faceRuntime: false });
+  const uvCalls = uvThatInstallsPackages(m.data);
+  const env = { ...m.env, ESTUDIO_MODEL_MANIFEST: modelFixture(m.root).manifest };
+  const missingBefore = json(run(verificar, ['--json', m.data, m.estudio], m.env)).missing;
+
+  const first = run(instalar, ['profundidade', m.data, m.estudio], env);
+
+  assert.equal(first.code, 0, first.out + first.err);
+  assert.match(first.out, /Profundidade das fotos: pronto\./);
+  assert.doesNotMatch(first.out + first.err, JARGON);
+  assert.match(uvCalls().find((call) => call.startsWith('pip ')), /onnxruntime==\d+\.\d+\.\d+ numpy/);
+  assert.deepEqual(listFiles(path.join(m.data, ...DEPTH_FOLDER)), DEPTH_FILES);
+  for (const name of DEPTH_FILES) assert.equal(fs.readFileSync(path.join(m.data, ...DEPTH_FOLDER, name), 'utf8'), depthContent(name));
+  assert.equal(missingBefore.some((name) => /depth|profundidade/.test(name)), false, 'the check never asks for it by itself');
+
+  const callsBefore = uvCalls().length;
+  const again = run(instalar, ['profundidade', m.data, m.estudio], env);
+  assert.equal(again.code, 0, again.out + again.err);
+  assert.match(again.out, /Profundidade das fotos: já estava pronto\./);
+  assert.equal(uvCalls().length, callsBefore);
+});
+
+test('a depth model with the wrong sha256 is deleted and reported, and the profundidade step fails', () => {
+  const m = freshMachine();
+  withCurl(m.bin);
+  portableRuntimes(m.data);
+  pythonThatTracksPackages(m.data);
+  uvThatInstallsPackages(m.data);
+
+  const r = run(instalar, ['profundidade', m.data, m.estudio], { ...m.env, ESTUDIO_MODEL_MANIFEST: modelFixture(m.root, { wrongDepthSha: DEPTH_FILES }).manifest });
+
+  assert.equal(r.code, 1, r.out + r.err);
+  assert.match(r.out + r.err, /model-small\.onnx.*corrompido.*apagado/);
+  assert.equal(fs.existsSync(path.join(m.data, ...DEPTH_FOLDER, DEPTH_FILES[0])), false);
 });
 
 test('the check lists face-detector in missing when the runtime or any file of the model is absent, and not when both are there', () => {

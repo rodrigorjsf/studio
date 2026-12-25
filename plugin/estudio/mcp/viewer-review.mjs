@@ -19,6 +19,7 @@ import { currentPreview } from '../scripts/lib/previa.mjs';
 import { runTool, scaledTimeLimitMs } from '../scripts/lib/programa.mjs';
 import { isObject, isText, readJson } from '../scripts/lib/valores.mjs';
 import { isShort, readVideoRecord } from '../scripts/lib/video.mjs';
+import { lookOf } from '../scripts/lib/visuais.mjs';
 import {
   AGY_LABEL, AGY_MODEL, AGY_VIDEO_NAME, AGY_WATCH_TIME_LIMIT, NO_TOOLS, agyCost, agyReadiness, placeVideoForAgy, prepareWorkFolder, promptWithInputs, refusedToolsNote, runAgyTask,
 } from './antigravity.mjs';
@@ -95,6 +96,7 @@ function shotOf(cena, index, palavras) {
     fim: cena.fim,
     tipo: cena.tipo,
     visual: cena.visual,
+    ...(cena.funcao ? { funcao: cena.funcao, aparencia: lookOf(cena) } : {}),
     texto: cena.texto ?? null,
     narracao: wordsDuring(palavras, cena),
   };

@@ -12,6 +12,7 @@ import {
   isObject, isText, parseJsonObject, readJson,
 } from './valores.mjs';
 import { findVideo } from './video.mjs';
+import { purposeAsCard } from './visuais.mjs';
 
 const MAX_CARD_WORDS = 8;
 const RECORDED_FIELDS = ['tipo', 'fonte', 'urls', 'licenca', 'urlDaLicenca', 'textoDaLicenca', 'credito', 'usoComercial', 'somenteHotlink', 'modificado'];
@@ -92,7 +93,7 @@ function receiveFound(entry, shot, context, video) {
   };
   const changed = WRITTEN_FIELDS.some((field) => shot[field] !== written[field]);
   return {
-    shot: changed ? { ...withoutFields(shot, FOOTAGE_SHOT_FIELDS), ...written } : shot,
+    shot: changed ? { ...withoutFields(shot, [...FOOTAGE_SHOT_FIELDS, ...(written.midia ? ['tratamento'] : [])]), ...written } : shot,
     escrita: changed ? { cena: entry.cena, ...written } : null,
     registrada: recorded.registrada,
     entradas: recorded.entradas,
@@ -107,7 +108,7 @@ function receiveNothing(entry, shot, textos) {
   if (palavras > MAX_CARD_WORDS) {
     return { refusal: { reason: 'card-text-too-long', cena, palavras, limite: MAX_CARD_WORDS, message: `the card text of cena ${cena} has ${palavras} words; a card holds at most ${MAX_CARD_WORDS}` } };
   }
-  const card = { ...withoutFields(shot ?? {}, ['ativo', ...FOOTAGE_SHOT_FIELDS]), tipo: 'cartao', texto };
+  const card = { ...withoutFields(shot ?? {}, ['ativo', 'tratamento', ...FOOTAGE_SHOT_FIELDS]), ...purposeAsCard(shot ?? {}), tipo: 'cartao', texto };
   const sameCard = shot?.tipo === 'cartao' && shot.texto === texto;
   if (sameCard && shot.ativo === undefined) return { shot, cartao: null };
   if (!sameCard && shot?.tipo !== 'arquivo') return { refusal: notArquivoShot(cena, shot) };
