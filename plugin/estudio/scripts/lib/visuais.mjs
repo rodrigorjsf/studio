@@ -2,7 +2,7 @@ import { CLIP_FILE } from './filmagens.mjs';
 import { isNumber } from './gatilho.mjs';
 
 // What a shot is there to do for whoever watches (`funcao`), and the looks that can do it
-// (ADR 0028). The look follows from the sentence, never the other way round.
+// (ADR 0029). The look follows from the sentence, never the other way round.
 export const LOOKS_OF_PURPOSE = {
   situar: ['limpo', 'viva', 'filmagem', 'cartao'],
   mostrar: ['viva', 'limpo', 'filmagem'],

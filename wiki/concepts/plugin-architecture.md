@@ -126,7 +126,7 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - **The judgement.** The Guardião da marca rejects an illustration passed off as the event under the code it already had, `imagem-fora-da-narracao`.
 - Proof: `tests/filmagens.test.mjs`, `tests/mcp-archive-search.test.mjs`, `tests/mcp-archive-conclusion.test.mjs`, `tests/receber-lista.test.mjs`, `tests/render-narrado.test.mjs`, `tests/narrado-composicao.test.mjs`. No Vídeo has been made with it yet.
 
-## Built: the look of a shot follows from what it is there to do (plugin 0.9.8, ADR 0028)
+## Built: the look of a shot follows from what it is there to do (plugin 0.9.8, ADR 0029)
 
 - **Why.** Over thirteen minutes every picture got the same slow move. The maintainer saw the same 31 seconds in five other looks, liked them all, the present one included, and asked for each to be used where it makes sense for what the scene represents or explains.
 - **The rule.** Each shot of the Plano states its `funcao` (`situar`, `mostrar`, `explicar`, `provar`, `sentir`); `plugin/estudio/scripts/lib/visuais.mjs` holds the looks each one takes and `plano` refuses the rest. `visuais` in the answer counts the looks and advises where they stop changing; an advice never refuses. A Plano with no `funcao` stays valid.
