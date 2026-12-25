@@ -75,7 +75,7 @@ GitHub's GraphQL is refused there, and with it `gh pr`, `gh issue` and `gh repo 
 | 1 | `gh pr view N --json …` | `gh api repos/O/R/pulls/N --jq '{merged, merge_commit_sha, head: .head.ref, sha: .head.sha, body}'` and `gh api --paginate repos/O/R/pulls/N/commits --jq '.[].commit.message'`. The PR is merged when `merged` is `true` |
 | 1 | `closingIssuesReferences` | the closing keywords (`Closes #N`, `Fixes #N`, `Resolves #N`) in the body and the commits, plus the issues linked by hand (the first command under the table). Then, for each, `gh api repos/O/R/issues/<issue> --jq '{state, state_reason, milestone: .milestone.title, open: .milestone.open_issues}'`, which also answers step 2's milestone |
 | 2 | `gh issue close` | `gh api repos/O/R/issues/N/comments -f body="Delivered by #PR."`, then `gh api -X PATCH repos/O/R/issues/N -f state=closed -f state_reason=completed` |
-| 2 | the parent spec's sub-issues | `gh api --paginate repos/O/R/issues/N/sub_issues --jq 'map(select(.state == "open").number)'`: the spec can close when every page prints `[]` |
+| 2 | the parent spec's sub-issues | `gh api --paginate repos/O/R/issues/N/sub_issues --jq '{total: length, open: map(select(.state == "open").number)}'`: the spec can close only when it has at least one sub-issue and no page lists an open one. A total of 0 proves nothing: leave the issue open and report it |
 | 3 | `gh repo view --json defaultBranchRef` | `gh api repos/O/R --jq .default_branch` |
 | 5 | `gh pr list --state merged --head <branch>` | `gh api "repos/O/R/pulls?state=closed&head=O:<branch>" --jq 'map(select(.merged_at != null).head.sha)'`: the branch tip is in the list |
 | 5 | an open PR of the branch | `gh api "repos/O/R/pulls?state=open&head=O:<branch>" --jq length` |
