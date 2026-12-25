@@ -28,11 +28,12 @@ function installedOnWindows(reg) {
   return folders.map((folder) => path.win32.join(folder, 'blender.exe'));
 }
 
+// In WSL the Blender of Windows comes first: it draws on the graphics card with Windows' own driver.
 function* candidates({ platform, wsl }) {
+  if (wsl && fs.existsSync(WINDOWS_REG_ON_WSL)) yield* installedOnWindows(WINDOWS_REG_ON_WSL).map((file) => converted('-u', file)).filter(Boolean);
   yield 'blender';
   if (platform === 'win32') yield* installedOnWindows('reg');
   if (platform === 'darwin') yield MAC_BLENDER;
-  if (wsl && fs.existsSync(WINDOWS_REG_ON_WSL)) yield* installedOnWindows(WINDOWS_REG_ON_WSL).map((file) => converted('-u', file)).filter(Boolean);
 }
 
 const versionOf = (program) => {

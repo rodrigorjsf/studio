@@ -57,6 +57,9 @@ def set_renderer(request):
     if request['motor'] == 'cycles':
         render.engine = 'CYCLES'
         card = usar_placa(scene)
+        if card is None and not request.get('processador'):
+            say(evento='sem-placa')
+            raise SystemExit('Cycles found no graphics card, and the processor would take hours')
         scene.cycles.samples = request['amostras']
         scene.cycles.use_adaptive_sampling = True
         scene.cycles.use_denoising = True

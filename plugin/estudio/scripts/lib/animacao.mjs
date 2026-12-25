@@ -1,7 +1,9 @@
 // `animar`: draws the `animacao` shots of a Narrado Vídeo with the Blender of her computer, so a
-// mechanism the Narração explains is shown moving, at no price. The Motion designer writes one model
-// per subject (`animacoes/<modelo>/modelo.py`) and one short script per shot (`cena-NN.py`); the model
-// is built once and every shot opens the same one (scripts/blender/animar.py).
+// mechanism the Narração explains is shown moving, at no price. The Animador 3D writes one model per
+// subject (`animacoes/<modelo>/modelo.py`) and one short script per shot (`cena-NN.py`); the model is
+// built once and every shot opens the same one (scripts/blender/animar.py). A shot is drawn twice: a
+// draft at half size, which the Crítico de 3D judges (`registrar-critica-3d`), and the clip of the
+// edit, which is refused until that judgement is recorded and the scripts changed after it.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -19,8 +21,9 @@ import { runTool, tail, works } from './programa.mjs';
 import { anotherRenderMessage, takeRenderLock } from './render-lock.mjs';
 import { FRAME_SIZES, compositionOf } from './render-narrado.mjs';
 import {
-  isFile, isNonNegativeNumber, isObject, isPositiveCount, nowOf, parseJsonObject, readJson,
+  isFile, isNonNegativeNumber, isObject, isPositiveCount, isText, nowOf, parseJsonObject, readJson,
 } from './valores.mjs';
+import { addCostToInternalCounters, costProblem } from './turnos.mjs';
 import { findVideo } from './video.mjs';
 
 const RUNNER = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'blender', 'animar.py');
@@ -28,6 +31,13 @@ const STAGE = path.join(path.dirname(RUNNER), 'palco.py');
 const WORK_FOLDER = path.join(os.tmpdir(), 'estudio-animacoes');
 const MODEL_SCRIPT = 'modelo.py';
 const PROOFS = 'provas';
+const DRAFTS = 'rascunho';
+const ENGINES = { eevee: { rascunho: 16, final: 64 }, cycles: { rascunho: 24, final: 96 } };
+const DEFAULT_ENGINE = 'eevee';
+const TEST_SAMPLES = 4;
+const SHEET = { columns: 4, rows: 3, width: 480 };
+// A still at half size has a quarter of the points of a frame of the clip.
+const HALF_SIZE_FACTOR = 4;
 // The longest arrival of the template that draws the next shot over the end of this one (movimento.tsx).
 const LONGEST_ARRIVAL_FRAMES = 18;
 const PROOF_MOMENTS = [0.02, 0.5, 0.98];
@@ -40,17 +50,24 @@ const shotScript = (modelo, cena) => `${ANIMACOES}/${modelo}/cena-${twoDigits(ce
 const modelScript = (modelo) => `${ANIMACOES}/${modelo}/${MODEL_SCRIPT}`;
 
 function requestOf(text) {
-  const { value, problem } = parseJsonObject(text, 'cenas (the numbers of the shots) and, for stills to look at first, prova');
+  const { value, problem } = parseJsonObject(text, 'cenas (the numbers of the shots) and, when they apply, prova, rascunho and motor');
   if (problem) return { problem };
-  const unknown = Object.keys(value).find((key) => !['cenas', 'prova'].includes(key));
-  if (unknown) return { problem: `${unknown} is not a field of the request (cenas, prova)` };
-  const { cenas, prova = false } = value;
+  const unknown = Object.keys(value).find((key) => !['cenas', 'prova', 'rascunho', 'motor'].includes(key));
+  if (unknown) return { problem: `${unknown} is not a field of the request (cenas, prova, rascunho, motor)` };
+  const {
+    cenas, prova = false, rascunho = false, motor = DEFAULT_ENGINE,
+  } = value;
   if (!Array.isArray(cenas) || cenas.length === 0 || !cenas.every(isPositiveCount) || new Set(cenas).size !== cenas.length) {
     return { problem: 'cenas must list the numbers of the animacao shots to draw, each once, like [12, 31]' };
   }
   const moments = Array.isArray(prova) && prova.length > 0 && prova.every(isNonNegativeNumber);
   if (typeof prova !== 'boolean' && !moments) return { problem: 'prova must be true (the start, the middle and the end of each shot) or a list of seconds of the shot' };
-  return { cenas, prova };
+  if (typeof rascunho !== 'boolean') return { problem: 'rascunho must be true (the draft the Crítico de 3D judges) or false' };
+  if (prova && rascunho) return { problem: 'ask for the stills (prova) or for the draft (rascunho), one at a time' };
+  if (!Object.hasOwn(ENGINES, motor)) return { problem: `motor must be one of: ${Object.keys(ENGINES).join(', ')}` };
+  return {
+    cenas, prova, rascunho, motor,
+  };
 }
 
 function wordsOfShot(palavras, { inicio, fim }) {
@@ -85,9 +102,12 @@ function shotOf({ dir, document }, cena, { palavras, tail: after }) {
   };
 }
 
+const scriptsDigest = ({ dir }, { modelo, cena }) => jsonDigestOf([
+  sha256Of(videoPath(dir, modelScript(modelo))), sha256Of(videoPath(dir, shotScript(modelo, cena))),
+]);
+
 const sourceDigest = (context, shot) => jsonDigestOf([
-  sha256Of(RUNNER), sha256Of(STAGE), sha256Of(videoPath(context.dir, modelScript(shot.modelo))), sha256Of(videoPath(context.dir, shotScript(shot.modelo, shot.cena))),
-  context.cores, context.tamanho, shot.quadros, shot.palavras,
+  sha256Of(RUNNER), sha256Of(STAGE), scriptsDigest(context, shot), context.cores, context.tamanho, context.desenho, shot.quadros, shot.palavras,
 ]);
 
 const modelDigest = (context, modelo) => jsonDigestOf([sha256Of(STAGE), sha256Of(videoPath(context.dir, modelScript(modelo))), context.cores, context.tamanho]).slice(0, 16);
@@ -95,13 +115,35 @@ const modelDigest = (context, modelo) => jsonDigestOf([sha256Of(STAGE), sha256Of
 const workFolderOf = (digest) => path.join(WORK_FOLDER, digest.slice(0, 24));
 
 function readRegistro(dir) {
-  const animacoes = readJson(videoPath(dir, ANIMACOES_REGISTRO))?.animacoes;
-  return Array.isArray(animacoes) ? animacoes.filter(isObject) : [];
+  const read = readJson(videoPath(dir, ANIMACOES_REGISTRO));
+  const listOf = (key) => (Array.isArray(read?.[key]) ? read[key].filter(isObject) : []);
+  return { rascunhos: listOf('rascunhos'), criticas: listOf('criticas'), animacoes: listOf('animacoes') };
+}
+
+const writeRegistro = (dir, registro) => fs.writeFileSync(
+  videoPath(dir, ANIMACOES_REGISTRO),
+  `${JSON.stringify({ schemaVersion: REGISTRO_SCHEMA_VERSION, ...registro }, null, 2)}\n`,
+);
+
+function addToRegistro(dir, key, entry) {
+  const registro = readRegistro(dir);
+  writeRegistro(dir, { ...registro, [key]: [...registro[key], entry] });
 }
 
 function drawnBefore({ dir }, shot, digest) {
-  return readRegistro(dir).findLast((entry) => entry.cena === shot.cena && entry.origem === digest
+  return readRegistro(dir).animacoes.findLast((entry) => entry.cena === shot.cena && entry.origem === digest
     && isFile(videoPath(dir, entry.arquivo)) && sha256Of(videoPath(dir, entry.arquivo)) === entry.sha256);
+}
+
+const judgedScriptsOf = (critica, cena) => critica.cenas.find((judged) => judged.cena === cena)?.roteiros;
+
+// The clip of the edit evolves from the draft the Crítico de 3D judged: it needs the judgement and a
+// script changed after it.
+function draftRefusal(context, shot) {
+  const critica = readRegistro(context.dir).criticas.findLast((entry) => judgedScriptsOf(entry, shot.cena));
+  if (!critica) return { reason: 'draft-not-judged', cena: shot.cena, message: 'draw the draft of this shot (rascunho) and have the Crítico de 3D judge it before its clip' };
+  if (judgedScriptsOf(critica, shot.cena) !== scriptsDigest(context, shot)) return null;
+  return { reason: 'same-as-draft', cena: shot.cena, message: 'modelo.py and the script of this shot are the ones the Crítico de 3D judged: work its points into them before drawing the clip' };
 }
 
 function freeName(dir, { cena, modelo }) {
@@ -112,16 +154,19 @@ function freeName(dir, { cena, modelo }) {
 }
 
 const eventsOf = (stdout) => [...stdout.matchAll(EVENT)].map(([, json]) => JSON.parse(json));
+const eventOf = (events, name) => events.find(({ evento }) => evento === name);
 
 function runBlender(context, modelo, shots) {
-  const { blender, dir, cores, tamanho } = context;
+  const {
+    blender, dir, cores, tamanho, desenho,
+  } = context;
   const inBlender = (file) => pathForBlender(blender, file);
   fs.mkdirSync(WORK_FOLDER, { recursive: true });
   const request = {
     ...tamanho,
+    ...desenho,
     fps: NARRADO_FPS,
     cores,
-    ...(process.env.ESTUDIO_BLENDER_MOTOR && { motor: process.env.ESTUDIO_BLENDER_MOTOR, amostras: 4 }),
     blend: inBlender(path.join(WORK_FOLDER, `${modelo}-${modelDigest(context, modelo)}.blend`)),
     modelo: inBlender(videoPath(dir, modelScript(modelo))),
     cenas: shots.map((shot) => ({
@@ -140,8 +185,9 @@ function runBlender(context, modelo, shots) {
   ], { encoding: 'utf8', maxBuffer: LOG_BYTES, windowsHide: true });
   fs.rmSync(requestFile, { force: true });
   const events = eventsOf(run.stdout ?? '');
-  const failed = run.status !== 0 || !events.some(({ evento }) => evento === 'fim');
-  return { events, message: failed ? tail(`${run.stderr ?? ''}\n${run.error?.message ?? ''}`, 1500).trim() || tail(run.stdout, 1500) : null };
+  if (run.status === 0 && eventOf(events, 'fim')) return { events, placa: eventOf(events, 'placa')?.placa ?? null };
+  const message = tail(`${run.stderr ?? ''}\n${run.error?.message ?? ''}`, 1500).trim() || tail(run.stdout, 1500);
+  return { refusal: { reason: eventOf(events, 'sem-placa') ? 'no-graphics-card' : 'blender-failed', modelo, message } };
 }
 
 function proofFrames(shot, prova) {
@@ -155,15 +201,23 @@ const byModel = (shots) => [...Map.groupBy(shots, ({ modelo }) => modelo)];
 
 function prove(context, shots, prova) {
   const wanted = shots.map((shot) => ({ ...shot, prova: proofFrames(shot, prova) }));
+  const cenas = [];
   for (const [modelo, group] of byModel(wanted)) {
-    const { message } = runBlender(context, modelo, group);
-    if (message) return { refusal: { reason: 'blender-failed', modelo, message } };
+    const { refusal, events, placa } = runBlender(context, modelo, group);
+    if (refusal) return { refusal };
+    for (const shot of group) {
+      const { segundosPorQuadro = null } = events.find(({ evento, cena }) => evento === 'cena' && cena === shot.cena) ?? {};
+      cenas.push({
+        cena: shot.cena,
+        modelo,
+        segundos: shot.segundos,
+        placa,
+        provas: shot.prova.map(([frame, arquivo]) => ({ segundo: roundMs((frame - 1) / NARRADO_FPS), arquivo })),
+        minutosDoClipe: segundosPorQuadro === null ? null : Math.ceil((segundosPorQuadro * HALF_SIZE_FACTOR * shot.quadros) / 60),
+      });
+    }
   }
-  return {
-    cenas: wanted.map(({ cena, modelo, segundos, prova: drawn }) => ({
-      cena, modelo, segundos, provas: drawn.map(([frame, arquivo]) => ({ segundo: roundMs((frame - 1) / NARRADO_FPS), arquivo })),
-    })),
-  };
+  return { cenas };
 }
 
 function encode({ dir, ffmpeg, ffprobe }, shot, arquivo) {
@@ -177,32 +231,47 @@ function encode({ dir, ffmpeg, ffprobe }, shot, arquivo) {
   if (run.status !== 0) return `the frames could not be made into a clip: ${tail(run.stderr)}`;
   const frames = Number(streamsOf(ffprobe, partial)?.picture?.nb_frames);
   if (frames !== shot.quadros) return `the clip has ${frames} frames and the shot needs ${shot.quadros}`;
+  fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.copyFileSync(partial, target);
   return null;
 }
 
-function register({ dir, blender }, entry) {
-  const animacoes = [...readRegistro(dir), { ...entry, blender: blender.versao, feitaEm: nowOf().toISOString() }];
-  fs.writeFileSync(videoPath(dir, ANIMACOES_REGISTRO), `${JSON.stringify({ schemaVersion: REGISTRO_SCHEMA_VERSION, animacoes }, null, 2)}\n`);
+// Moments of the whole shot on one picture, in order, so its movement can be read without playing it.
+function contactSheet({ dir, ffmpeg }, shot, folha) {
+  const target = videoPath(dir, folha);
+  const step = Math.max(1, Math.ceil(shot.noQuadro / (SHEET.columns * SHEET.rows)));
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const run = runTool(ffmpeg, [
+    '-v', 'error', '-y', '-framerate', String(NARRADO_FPS), '-i', path.join(shot.pasta, '%04d.png'),
+    '-vf', `select=lt(n\\,${shot.noQuadro})*not(mod(n\\,${step})),scale=${SHEET.width}:-2,tile=${SHEET.columns}x${SHEET.rows}`, '-frames:v', '1', '-q:v', '3', target,
+  ], { encoding: 'utf8' });
+  if (run.status !== 0) return { problem: `the contact sheet could not be made: ${tail(run.stderr)}` };
+  const count = Math.ceil(shot.noQuadro / step);
+  return { folha, momentos: Array.from({ length: count }, (_, index) => roundMs((index * step) / NARRADO_FPS)) };
 }
 
+const sheetName = ({ modelo, cena }, folder) => `${ANIMACOES}/${modelo}/${folder}/cena-${twoDigits(cena)}.jpg`;
+
 function drawOne(context, shot) {
+  const { dir, rascunho, blender } = context;
   const origem = sourceDigest(context, shot);
-  const before = drawnBefore(context, shot, origem);
+  const before = rascunho ? null : drawnBefore(context, shot, origem);
   if (before) return { cena: shot.cena, arquivo: before.arquivo, segundos: shot.segundos, reaproveitada: true };
   const drawing = { ...shot, pasta: workFolderOf(origem) };
   fs.mkdirSync(drawing.pasta, { recursive: true });
-  const { events, message } = runBlender(context, shot.modelo, [drawing]);
-  if (message) return { refusal: { reason: 'blender-failed', cena: shot.cena, modelo: shot.modelo, message } };
-  const arquivo = freeName(context.dir, shot);
+  const { refusal, events, placa } = runBlender(context, shot.modelo, [drawing]);
+  if (refusal) return { refusal: { ...refusal, cena: shot.cena } };
+  const arquivo = rascunho ? sheetName(shot, DRAFTS).replace(/jpg$/, 'mp4') : freeName(dir, shot);
   const problem = encode(context, drawing, arquivo);
   if (problem) return { refusal: { reason: 'clip-failed', cena: shot.cena, message: problem } };
-  register(context, {
-    cena: shot.cena, modelo: shot.modelo, arquivo, sha256: sha256Of(videoPath(context.dir, arquivo)), origem,
+  const sheet = contactSheet(context, drawing, sheetName(shot, rascunho ? DRAFTS : PROOFS));
+  if (sheet.problem) return { refusal: { reason: 'clip-failed', cena: shot.cena, message: sheet.problem } };
+  addToRegistro(dir, rascunho ? 'rascunhos' : 'animacoes', {
+    cena: shot.cena, modelo: shot.modelo, arquivo, sha256: sha256Of(videoPath(dir, arquivo)), origem, roteiros: scriptsDigest(context, shot), motor: context.desenho.motor, placa, blender: blender.versao, feitaEm: nowOf().toISOString(),
   });
   fs.rmSync(drawing.pasta, { recursive: true, force: true });
   return {
-    cena: shot.cena, arquivo, segundos: shot.segundos, reaproveitada: false, segundosDeRender: events.find(({ evento }) => evento === 'cena')?.segundos ?? null,
+    cena: shot.cena, arquivo, segundos: shot.segundos, ...sheet, ...(!rascunho && { reaproveitada: false }), placa, segundosDeRender: eventOf(events, 'cena')?.segundos ?? null,
   };
 }
 
@@ -222,27 +291,86 @@ function drawAll(context, shots) {
   }
 }
 
+function drawingOf({ prova, rascunho, motor }) {
+  const forced = process.env.ESTUDIO_BLENDER_MOTOR;
+  return {
+    motor: forced ?? motor,
+    amostras: forced ? TEST_SAMPLES : ENGINES[motor][rascunho ? 'rascunho' : 'final'],
+    meia: Boolean(prova || rascunho),
+    ...(forced && { processador: true }),
+  };
+}
+
 export function animar(folder, projetoNome, videoNome, ffmpeg, ffprobe, requestText) {
   const stage = stageOf(folder, projetoNome, videoNome);
   if (stage.refusal) return { drawn: false, ...stage.refusal };
   const { projeto, video, dir, record } = stage;
   const refuse = (refusal) => ({ drawn: false, projeto, video, ...refusal });
-  const { cenas, prova, problem } = requestOf(requestText);
+  const {
+    cenas, prova, rascunho, motor, problem,
+  } = requestOf(requestText);
   if (problem) return refuse({ reason: 'invalid-request', message: problem });
   const kit = kitOfVideo(dir);
   const { largura, altura } = FRAME_SIZES[compositionOf(record)];
   const after = Math.max(LONGEST_ARRIVAL_FRAMES, Math.round(((kit?.movimento?.entradaMs ?? 0) / 1000) * NARRADO_FPS));
   const palavras = readJson(videoPath(dir, PALAVRAS));
   const shots = cenas.map((cena) => shotOf(stage, cena, { palavras, tail: after }));
-  const refused = shots.find(({ refusal }) => refusal);
-  if (refused) return refuse(refused.refusal);
+  const refused = shots.find(({ refusal }) => refusal)?.refusal ?? (prova || rascunho ? null : shots.map((shot) => draftRefusal({ dir }, shot)).find(Boolean));
+  if (refused) return refuse(refused);
   if (!works(ffmpeg, '-version') || !works(ffprobe, '-version')) return refuse({ reason: 'no-ffmpeg' });
   const blender = findBlender();
   if (blender.reason) return refuse(blender);
   const context = {
-    folder, dir, blender, ffmpeg, ffprobe, cores: kit?.cores ?? {}, tamanho: { largura, altura },
+    folder, dir, blender, ffmpeg, ffprobe, rascunho, cores: kit?.cores ?? {}, tamanho: { largura, altura }, desenho: drawingOf({ prova, rascunho, motor }),
   };
   const result = prova ? prove(context, shots, prova) : drawAll(context, shots);
   if (result.refusal) return refuse(result.refusal);
-  return { drawn: true, projeto, video, prova: Boolean(prova), blender: blender.versao, cenas: result.cenas };
+  return {
+    drawn: true, projeto, video, prova: Boolean(prova), rascunho, motor: context.desenho.motor, blender: blender.versao, cenas: result.cenas,
+  };
+}
+
+function critiqueOf(text, known) {
+  const { value, problem } = parseJsonObject(text, 'veredito, cenas, pontos and, when they apply, naoConferido and custo');
+  if (problem) return { problem };
+  const unknown = Object.keys(value).find((key) => !['veredito', 'cenas', 'pontos', 'naoConferido', 'custo'].includes(key));
+  if (unknown) return { problem: `${unknown} is not a field of the judgement (veredito, cenas, pontos, naoConferido, custo)` };
+  const {
+    veredito, cenas, pontos, naoConferido = [], custo,
+  } = value;
+  if (!['aprovado', 'reprovado'].includes(veredito)) return { problem: 'veredito must be aprovado or reprovado' };
+  if (!Array.isArray(cenas) || cenas.length === 0 || new Set(cenas).size !== cenas.length) return { problem: 'cenas must list the shots that were judged, each once' };
+  const without = cenas.find((cena) => !known.has(cena));
+  if (without !== undefined) return { problem: `cena ${without} has no draft to judge` };
+  const isPoint = (point) => isObject(point) && cenas.includes(point.cena) && isText(point.codigo) && isText(point.ponto);
+  if (!Array.isArray(pontos) || !pontos.every(isPoint)) return { problem: 'pontos must list what to improve, each with the cena (one of cenas), the codigo and the ponto' };
+  const silent = cenas.find((cena) => !pontos.some((point) => point.cena === cena));
+  if (silent !== undefined) return { problem: `cena ${silent} has no point: a draft always has something to evolve` };
+  if (!Array.isArray(naoConferido) || !naoConferido.every(isText)) return { problem: 'naoConferido must list, in words, what the judgement could not check' };
+  const cost = custo === undefined ? null : costProblem(custo);
+  if (cost) return { problem: cost };
+  return {
+    veredito, cenas, pontos: pontos.map(({ cena, codigo, ponto }) => ({ cena, codigo, ponto })), naoConferido, custo,
+  };
+}
+
+// The judgement of the Crítico de 3D on the drafts, which frees the clips once the scripts evolve.
+export function registrarCritica3d(folder, projetoNome, videoNome, critiqueText) {
+  const stage = stageOf(folder, projetoNome, videoNome);
+  if (stage.refusal) return { recorded: false, ...stage.refusal };
+  const { projeto, video, dir } = stage;
+  const latest = new Map(readRegistro(dir).rascunhos.map((draft) => [draft.cena, draft]));
+  const { problem, custo, ...critique } = critiqueOf(critiqueText, latest);
+  if (problem) {
+    return {
+      recorded: false, projeto, video, reason: 'invalid-critique', message: problem,
+    };
+  }
+  addToRegistro(dir, 'criticas', {
+    ...critique, cenas: critique.cenas.map((cena) => ({ cena, roteiros: latest.get(cena).roteiros })), em: nowOf().toISOString(),
+  });
+  if (custo) addCostToInternalCounters(dir, custo);
+  return {
+    recorded: true, projeto, video, veredito: critique.veredito, cenas: critique.cenas, pontos: critique.pontos.length, proximoPasso: 'desenhar-de-novo',
+  };
 }

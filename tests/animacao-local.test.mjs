@@ -50,7 +50,22 @@ const animar = (prepared, blender, request, environment = {}) => runWithEnv(
   { ...blender.environment, ...environment }, 'animar', prepared.dir, PROJETO, VIDEO, tools.ffmpeg ?? 'ffmpeg', tools.ffprobe ?? 'ffprobe', JSON.stringify(request),
 ).out;
 
-const registroOf = (video) => JSON.parse(fs.readFileSync(path.join(video, 'animacoes', 'animacoes.json'), 'utf8')).animacoes;
+const registroOf = (video) => JSON.parse(fs.readFileSync(path.join(video, 'animacoes', 'animacoes.json'), 'utf8'));
+
+const registrarCritica = (prepared, critique) => runWithEnv({}, 'registrar-critica-3d', prepared.dir, PROJETO, VIDEO, JSON.stringify(critique)).out;
+
+const critiqueOf = (cenas, more = {}) => ({
+  veredito: 'reprovado', cenas, pontos: cenas.map((cena) => ({ cena, codigo: 'luz', ponto: `a cena ${cena} está sem sombra de contato` })), ...more,
+});
+
+const evolve = ({ video }, cena, body = 'pass') => write(video, `animacoes/${MODEL}/cena-0${cena}.py`, `def animar(palco): ${body}  # ${cena}, segunda execução\n`);
+
+// The draft, its judgement and the scripts evolved from it: what every clip of the edit needs first.
+function judgedDraft(prepared, blender, cenas) {
+  assert.equal(animar(prepared, blender, { cenas, rascunho: true }).drawn, true);
+  assert.equal(registrarCritica(prepared, critiqueOf(cenas)).recorded, true);
+  cenas.forEach((cena) => evolve(prepared, cena));
+}
 
 test('an animacao shot needs what it demonstrates and the model it uses', () => {
   const cenas = structuredClone(DOCUMENTS);
@@ -103,6 +118,7 @@ test('the stills are drawn first, with the Kit colours and the words said during
 test('each shot becomes a muted clip as long as its scene and the longest arrival after it, from one model', needsFfmpeg, () => {
   const prepared = videoComAnimacao();
   const blender = standInBlender();
+  judgedDraft(prepared, blender, [FIRST, SECOND]);
 
   const out = animar(prepared, blender, { cenas: [FIRST, SECOND] });
 
@@ -114,17 +130,79 @@ test('each shot becomes a muted clip as long as its scene and the longest arriva
   assert.deepEqual(streams.map(({ codec_type: type }) => type), ['video']);
   assert.equal(Number(streams[0].nb_frames), 2 * FRAME_RATE + ARRIVAL_FRAMES);
   assert.equal(new Set(blender.requests().map(({ request }) => request.blend)).size, 1, 'the shots open one model file');
-  assert.deepEqual(registroOf(prepared.video).map(({ cena, blender: version }) => [cena, version]), [[FIRST, '5.3.1'], [SECOND, '5.3.1']]);
+  assert.deepEqual(registroOf(prepared.video).animacoes.map(({ cena, blender: version, placa }) => [cena, version, placa]), [
+    [FIRST, '5.3.1', 'NVIDIA GeForce RTX 3060 (OPTIX)'], [SECOND, '5.3.1', 'NVIDIA GeForce RTX 3060 (OPTIX)'],
+  ]);
+  assert.ok(out.cenas.every(({ folha }) => fs.existsSync(path.join(prepared.video, folha))), 'the finished clip has a sheet to look at');
+});
+
+test('the draft is the whole movement at half size, on a clip and on one sheet of its moments', needsFfmpeg, () => {
+  const prepared = videoComAnimacao();
+  const blender = standInBlender();
+
+  const out = animar(prepared, blender, { cenas: [FIRST], rascunho: true, motor: 'cycles' });
+
+  assert.equal(out.drawn, true, JSON.stringify(out));
+  const [draft] = out.cenas;
+  assert.deepEqual([draft.arquivo, draft.folha], [`animacoes/${MODEL}/rascunho/cena-02.mp4`, `animacoes/${MODEL}/rascunho/cena-02.jpg`]);
+  assert.deepEqual([draft.momentos.length, draft.momentos[0], draft.momentos.at(-1) < draft.segundos], [12, 0, true]);
+  const [{ request }] = blender.requests();
+  assert.deepEqual([request.motor, request.meia, request.cenas[0].quadros], ['cycles', true, 2 * FRAME_RATE + ARRIVAL_FRAMES]);
+  assert.deepEqual(registroOf(prepared.video).rascunhos.map(({ cena, arquivo }) => [cena, arquivo]), [[FIRST, draft.arquivo]]);
+});
+
+test('no clip is drawn before the Crítico de 3D judged its draft, nor from the scripts of that draft', needsFfmpeg, () => {
+  const prepared = videoComAnimacao();
+  const blender = standInBlender();
+  const clip = () => animar(prepared, blender, { cenas: [FIRST] });
+
+  assert.deepEqual([clip().reason, clip().cena], ['draft-not-judged', FIRST]);
+  animar(prepared, blender, { cenas: [FIRST], rascunho: true });
+  assert.equal(clip().reason, 'draft-not-judged');
+  const judged = registrarCritica(prepared, critiqueOf([FIRST], { naoConferido: ['o som'], custo: { tokens: 1200, segundos: 40 } }));
+  assert.deepEqual([judged.recorded, judged.veredito, judged.pontos], [true, 'reprovado', 1]);
+  assert.equal(clip().reason, 'same-as-draft');
+  assert.equal(blender.requests().length, 1, 'only the draft was drawn');
+
+  evolve(prepared, FIRST);
+  assert.equal(clip().drawn, true);
+  assert.deepEqual(registroOf(prepared.video).criticas.map(({ veredito, naoConferido }) => [veredito, naoConferido]), [['reprovado', ['o som']]]);
+});
+
+test('an approved draft is evolved as well: its judgement names what to improve in every shot', needsFfmpeg, () => {
+  const prepared = videoComAnimacao();
+  animar(prepared, standInBlender(), { cenas: [FIRST], rascunho: true });
+  const refused = (critique) => {
+    const out = registrarCritica(prepared, critique);
+    assert.deepEqual([out.recorded, out.reason], [false, 'invalid-critique'], JSON.stringify(critique));
+    return out.message;
+  };
+
+  assert.match(refused(critiqueOf([FIRST], { veredito: 'aprovado', pontos: [] })), /cena 2 has no point/);
+  assert.match(refused(critiqueOf([SECOND])), /cena 4 has no draft/);
+  assert.match(refused(critiqueOf([FIRST], { veredito: 'bom' })), /veredito/);
+  assert.match(refused(critiqueOf([FIRST], { nota: 9 })), /nota is not a field/);
+  assert.match(refused(critiqueOf([FIRST], { naoConferido: 'nada' })), /naoConferido/);
+  assert.equal(registrarCritica(prepared, critiqueOf([FIRST], { veredito: 'aprovado' })).recorded, true);
+});
+
+test('Cycles is refused where Blender finds no graphics card', needsFfmpeg, () => {
+  const prepared = videoComAnimacao();
+  const blender = standInBlender({ card: null });
+
+  assert.equal(animar(prepared, blender, { cenas: [FIRST], rascunho: true, motor: 'cycles' }).reason, 'no-graphics-card');
+  assert.equal(animar(prepared, blender, { cenas: [FIRST], rascunho: true }).drawn, true, 'EEVEE always draws on the card');
 });
 
 test('a shot whose scripts did not change is not drawn again, and a changed one gets a file of its own', needsFfmpeg, () => {
   const prepared = videoComAnimacao();
   const blender = standInBlender();
+  judgedDraft(prepared, blender, [FIRST]);
   animar(prepared, blender, { cenas: [FIRST] });
 
   const again = animar(prepared, blender, { cenas: [FIRST] });
   assert.deepEqual(again.cenas.map(({ arquivo, reaproveitada }) => [arquivo, reaproveitada]), [['animacoes/02_barco.mp4', true]]);
-  assert.equal(blender.requests().length, 1);
+  assert.equal(blender.requests().length, 2, 'the draft and the clip');
 
   write(prepared.video, `animacoes/${MODEL}/cena-02.py`, 'def animar(palco): palco.look("noite")\n');
   const redone = animar(prepared, blender, { cenas: [FIRST] });
@@ -138,8 +216,8 @@ test('animar refuses, drawing nothing, what it cannot draw', needsFfmpeg, () => 
   assert.equal(animar(videoComAnimacao({ approved: false }), blender, { cenas: [FIRST] }).reason, 'plano-not-approved');
   assert.deepEqual([animar(ready, blender, { cenas: [1] })].map(({ reason, cena, tipo }) => [reason, cena, tipo]), [['not-animacao-shot', 1, 'arquivo']]);
   assert.deepEqual(animar(videoComAnimacao({ scripts: false }), blender, { cenas: [FIRST] }).arquivos, ['animacoes/barco/modelo.py', 'animacoes/barco/cena-02.py']);
-  assert.equal(animar(ready, blender, { cenas: [FIRST] }, { ESTUDIO_BLENDER: '/nenhum/blender' }).reason, 'no-blender');
-  for (const request of [{}, { cenas: [] }, { cenas: [2, 2] }, { cenas: ['2'] }, { cenas: [2], prova: 'sim' }, { cenas: [2], modelo: 'barco' }]) {
+  assert.equal(animar(ready, blender, { cenas: [FIRST], rascunho: true }, { ESTUDIO_BLENDER: '/nenhum/blender' }).reason, 'no-blender');
+  for (const request of [{}, { cenas: [] }, { cenas: [2, 2] }, { cenas: ['2'] }, { cenas: [2], prova: 'sim' }, { cenas: [2], modelo: 'barco' }, { cenas: [2], prova: true, rascunho: true }, { cenas: [2], motor: 'octane' }]) {
     assert.equal(animar(ready, blender, request).reason, 'invalid-request', JSON.stringify(request));
   }
   assert.deepEqual(blender.requests(), []);
@@ -148,7 +226,8 @@ test('animar refuses, drawing nothing, what it cannot draw', needsFfmpeg, () => 
 test('a script Blender cannot run comes back with its own message, and the shots drawn before it stay', needsFfmpeg, () => {
   const prepared = videoComAnimacao();
   const blender = standInBlender();
-  write(prepared.video, `animacoes/${MODEL}/cena-04.py`, 'def animar(palco): raise RuntimeError\n');
+  judgedDraft(prepared, blender, [FIRST, SECOND]);
+  evolve(prepared, SECOND, 'raise RuntimeError');
 
   const out = animar(prepared, blender, { cenas: [FIRST, SECOND] });
 
@@ -160,6 +239,7 @@ test('a script Blender cannot run comes back with its own message, and the shots
 test('no animation is drawn while another render runs on the same Estúdio', needsFfmpeg, () => {
   const prepared = videoComAnimacao();
   const blender = standInBlender();
+  judgedDraft(prepared, blender, [FIRST]);
   const lock = renderLockFile(prepared.dir);
   fs.mkdirSync(path.dirname(lock), { recursive: true });
   fs.writeFileSync(lock, `${process.pid}\n`);
@@ -168,13 +248,15 @@ test('no animation is drawn while another render runs on the same Estúdio', nee
 
   assert.deepEqual([out.drawn, out.reason], [false, 'render-running']);
   assert.ok(out.message.includes(String(process.pid)), out.message);
-  assert.deepEqual(blender.requests(), []);
+  assert.equal(blender.requests().length, 1, 'only the draft before it');
   assert.equal(animar(prepared, blender, { cenas: [FIRST], prova: true }).drawn, true, 'a still is no render');
 });
 
 test('receber-imagens-geradas records the clip of an animacao shot, and only a clip of animacoes', needsFfmpeg, () => {
   const prepared = videoComAnimacao();
-  animar(prepared, standInBlender(), { cenas: [FIRST] });
+  const blender = standInBlender();
+  judgedDraft(prepared, blender, [FIRST]);
+  animar(prepared, blender, { cenas: [FIRST] });
   write(prepared.video, 'gerados/02_barco.jpg', 'imagem');
   write(prepared.video, 'animacoes/02_barco.png', 'imagem');
   const receber = (files) => runWithEnv({}, 'receber-imagens-geradas', prepared.dir, PROJETO, VIDEO, JSON.stringify(files)).out;
