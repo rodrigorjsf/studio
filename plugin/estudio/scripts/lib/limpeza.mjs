@@ -146,10 +146,12 @@ const reportOf = (folder, { stages, chosen, lists, confirmacao, descartado }, no
   discoDoWsl: insideWslDisk(folder),
 });
 
-// Her standing yes is for the Vídeos she publishes from then on. An older one is covered only after
-// she said yes to a cleanup of its own.
+const dayOf = (date) => new Date(date).toISOString().slice(0, 10);
+
+// Her standing yes is for the Vídeos she publishes from that day on. An older one is covered only
+// after she said yes to a cleanup of its own.
 const isOlderThanHerYes = ({ publicadoEm }, limpezas, desde) => !limpezas.some(({ autorizadoPor }) => autorizadoPor === HER)
-  && (desde === null || Date.parse(publicadoEm) < Date.parse(desde));
+  && (desde === null || dayOf(publicadoEm) < dayOf(desde));
 
 function authorityRefusal(folder, input, { record }, { lists, limpezas, descartado }) {
   if (input.autorizadoPor === HER) return null;

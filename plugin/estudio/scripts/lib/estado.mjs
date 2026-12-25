@@ -405,7 +405,7 @@ export async function estadoDaSessao(folder) {
       const dir = videoFolderOf(folder, projeto.id, video.id);
       return dir ? untoldVersionChanges(dir).map((mudanca) => ({ projeto: projeto.id, video: video.id, ...mudanca })) : [];
     }));
-  const { cleanedStagesOf } = await import('./limpeza-registro.mjs');
+  const { cleanedStagesOf } = await import('./limpeza-etapas.mjs');
   // `limpo`, only on a Vídeo whose files a cleanup deleted: the stages that left the disk.
   const projetos = state.projetos.map((projeto) => ({
     ...projeto,

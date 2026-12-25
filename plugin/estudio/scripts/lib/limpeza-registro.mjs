@@ -34,9 +34,7 @@ export const cleanedNamesIn = (dir, folder) => [...new Set(recordedFilesOf(dir)
 export const wasCleaned = (dir, relative) => recordedFilesOf(dir)
   .some((recorded) => recorded.arquivo === relative.normalize('NFC') && isGone(dir)(recorded));
 
-export const cleanedStagesOf = (dir) => [...new Set(readCleanings(dir).limpezas
-  .filter(({ arquivos }) => listOf(arquivos).length > 0)
-  .flatMap(({ etapas }) => (Array.isArray(etapas) ? etapas : [])))];
+export const cleanedGroupsOf = (dir) => new Set(recordedFilesOf(dir).filter(isGone(dir)).map(({ grupo }) => grupo));
 
 export function cleanedHashOf(dir, relative) {
   const wanted = relative.normalize('NFC');

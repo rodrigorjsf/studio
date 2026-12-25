@@ -12,7 +12,7 @@ import {
 import { json, gravadoComVideo, URL_DO_VIDEO } from './support/publicado.mjs';
 import {
   DRAFTS, FINAL, LONGO, MEDIA, NO_AR, OFFLINE, PROJETO, PUBLICADO_EM, RECORDS, SHORTS, TEN_DAYS_LATER, THIRTY_DAYS_LATER,
-  addVideo, cleaner, confirmed, exists, filesIn, fillFolder, folderOf, publish, publishedFamily, readRecord, standInFfmpeg, write,
+  addVideo, cleaner, confirmed, exists, filesIn, fillFolder, folderOf, linkOf, publish, publishedFamily, readRecord, standInFfmpeg, write,
 } from './support/limpeza.mjs';
 import { needsFfmpeg, tools } from './support/tools.mjs';
 
@@ -265,6 +265,20 @@ test('her standing yes does not reach a Vídeo published before it, until she sa
   assert.equal(run('estado', dir).out.perfil.limpezaDesde, null);
 });
 
+test('correcting the link of an older Vídeo does not make it new for her standing yes', async () => {
+  const { dir, folder } = publishedFamily();
+  runWithEnv({ ESTUDIO_NOW: TEN_DAYS_LATER }, 'registrar-limpeza', dir, 'automática');
+  assert.equal(run('publicar', dir, PROJETO, LONGO, json({ url: linkOf('corrigido') })).out.publicadoEm, PUBLICADO_EM);
+  assert.equal((await confirmed(await cleaner(dir), LONGO, { autorizadoPor: 'estudio' })).reason, 'older-needs-her-word');
+  stay(folder, DRAFTS);
+});
+
+test('her standing yes covers what she published on the day she gave it', async () => {
+  const { dir } = publishedFamily();
+  runWithEnv({ ESTUDIO_NOW: `${PUBLICADO_EM}T18:00:00.000Z` }, 'registrar-limpeza', dir, 'automática');
+  assert.equal((await confirmed(await cleaner(dir), LONGO, { autorizadoPor: 'estudio' })).cleaned, true);
+});
+
 test('with no final file in entrega the versions stay: one of them may be the only copy', async () => {
   const { dir, folder } = publishedFamily();
   fs.rmSync(path.join(folder, ...FINAL.split('/')));
@@ -276,7 +290,7 @@ test('with no final file in entrega the versions stay: one of them may be the on
   stay(folder, ['revisao/v01/Pompeia 16x9.mp4', 'revisao/v02/Pompeia 16x9.mp4', 'entrega-v01-guardada/Pompeia 16x9.mp4']);
 });
 
-test('a file another Vídeo in production uses stays until that Vídeo is published', async () => {
+test('a file another Vídeo uses stays while that one is made, and while its own images wait', async () => {
   const { dir, folder } = publishedFamily();
   write(folder, 'gerados/farol.png');
   write(folder, 'gerados/navio à vela.png');
@@ -299,7 +313,10 @@ test('a file another Vídeo in production uses stays until that Vídeo is publis
 
   assert.equal(run('registrar-video', dir, PROJETO, 'Herculano', json({ status: 'Entregue' })).out.recorded, true);
   publish(dir, 'Herculano');
-  assert.equal((await confirmed(clean, LONGO)).cleaned, true);
+  // Published with no Short yet: one may still be made from what it uses, its neighbour's files included.
+  assert.equal((await clean(LONGO)).sai.arquivos, 0);
+
+  assert.equal((await confirmed(clean, LONGO, { now: THIRTY_DAYS_LATER, etapas: ['midias'] })).cleaned, true);
   left(folder, used);
   stay(folder, ['folha-de-imagens.jpg', 'folha-de-imagens-2.jpg']);
 });
@@ -581,6 +598,23 @@ test('estado lists the published Vídeos with something a released stage lets go
     write(folderOf(dir, LONGO), 'limpeza.json', record);
     assert.equal(run('estado', dir).out.isEstudio, true, record);
   }
+});
+
+test('estado never says the published file left while it is still on disk', async () => {
+  const { dir, folder } = publishedFamily();
+  assert.equal(run('registrar-desempenho', dir, PROJETO, LONGO, json({ visualizacoes28dias: 900 })).out.recorded, true);
+  const other = addVideo(dir, 'Herculano', { status: 'Construção' });
+  write(other, 'plano.json', json({ cenas: [{ ativo: `videos/${LONGO}/${FINAL}` }] }));
+  const limpo = () => run('estado', dir).out.projetos[0].videos.find(({ id }) => id === LONGO).limpo;
+  const clean = await cleaner(dir);
+
+  assert.equal((await confirmed(clean, LONGO, { now: THIRTY_DAYS_LATER, etapas: ['rascunhos', 'final'] })).cleaned, true);
+  stay(folder, [FINAL]);
+  assert.deepEqual(limpo(), ['rascunhos']);
+
+  fs.rmSync(path.join(other, 'plano.json'));
+  assert.equal((await confirmed(clean, LONGO, { now: THIRTY_DAYS_LATER, etapas: ['final'] })).cleaned, true);
+  assert.deepEqual(limpo(), ['rascunhos', 'final']);
 });
 
 test('an unknown input, stage or authority is refused before anything is read', async () => {

@@ -4,8 +4,9 @@
 import path from 'node:path';
 import { nfc } from './estado.mjs';
 import {
-  FINAL, MIDIAS, RASCUNHOS, hasFinalVideo, videosOf,
+  ETAPAS, FINAL, GRUPOS, MIDIAS, RASCUNHOS, hasFinalVideo, videosOf,
 } from './limpeza-arquivos.mjs';
+import { cleanedGroupsOf } from './limpeza-registro.mjs';
 import { VIDEOS } from './layout.mjs';
 import { LIMPEZA_DIAS_DO_VIDEO_FINAL, SHORTS_PER_TOPIC } from './limites.mjs';
 import { dismissedMarksOf } from './registro.mjs';
@@ -33,15 +34,13 @@ export const isDiscarded = ({ record, dir }) => isShort(record) && statusOf(reco
 
 const longVideoOf = (video, record) => (isShort(record) ? nfc(record.videoLongo) : video);
 
-// Every Vídeo of the Projeto. One whose document cannot be read is `ilegivel`: it counts as in
-// production, so what it uses stays, and it may be a Short of any family.
+// Every Vídeo of the Projeto. One whose document cannot be read is `ilegivel`: it counts as not
+// published, so what it uses stays, and it may be a Short of any family.
 export const recordedVideosOf = (projetoDir) => videosOf(path.join(projetoDir, VIDEOS))
   .map(({ video, dir }) => {
     const { record } = readVideoRecord({ dir, video });
     return isObject(record) ? { video, dir, record } : { video, dir, record: {}, ilegivel: true };
   });
-
-export const inProductionOf = (videos, now) => videos.filter((other) => !isPublished(other.record, now) && !isDiscarded(other));
 
 const daysAfter = (publicadoEm, days) => new Date(Date.parse(publicadoEm) + days * DAY_MS);
 
@@ -73,6 +72,12 @@ function mediaStage({ video, record, tipo }, videos, now) {
   return released(MIDIAS);
 }
 
+// The Vídeos that may still draw a file: every one in production, and a published one while its own
+// images wait, since the Short or the Formato they wait for is made from what it uses. With no `tipo`
+// (a damaged briefing) nobody can tell what waits, so all of them count.
+export const stillDrawingOf = (videos, tipo, now) => videos.filter((other) => !isDiscarded(other)
+  && (!isPublished(other.record, now) || tipo === null || !mediaStage({ ...other, tipo }, videos, now).liberada));
+
 function finalStage(record, now) {
   const from = daysAfter(record.publicadoEm, LIMPEZA_DIAS_DO_VIDEO_FINAL);
   if (now < from) return waits(FINAL, 'before-28-days', { aPartirDe: from.toISOString() });
@@ -101,3 +106,12 @@ export function stagesOf(found, videos, now) {
 }
 
 export const releasedOf = (stages) => stages.filter(({ liberada }) => liberada).map(({ etapa }) => etapa);
+
+// The stages whose files left, read from the files themselves: one that was asked for and stayed,
+// because another Vídeo uses it or a program had it open, is still on disk. `final` says that the
+// published file left, so another Formato alone counts only when no full Vídeo is left in `entrega/`.
+export function cleanedStagesOf(dir) {
+  const groups = cleanedGroupsOf(dir);
+  if (!groups.has('final') && hasFinalVideo(dir)) groups.delete('formatos');
+  return ETAPAS.filter((etapa) => [...groups].some((grupo) => GRUPOS[grupo]?.etapa === etapa));
+}

@@ -119,6 +119,15 @@ test('publicar on a Publicado Vídeo corrects its URL and date', () => {
   assert.deepEqual(out, { published: true, projeto: NARRADO, video: 'Pompeia', status: 'Publicado', url: URL_DO_VIDEO, publicadoEm: '2026-12-03' });
 });
 
+test('publicar keeps the date of the publication when she corrects only the link, unless that date is still to come', () => {
+  const dir = narradoComVideo('Pompeia', 'Entregue');
+  const publicar = (input) => run('publicar', dir, NARRADO, 'Pompeia', json(input)).out;
+  publicar({ url: 'https://www.youtube.com/watch?v=errado000000', publicadoEm: '2026-12-01' });
+  assert.equal(publicar({ url: URL_DO_VIDEO }).publicadoEm, '2026-12-01');
+  publicar({ url: URL_DO_VIDEO, publicadoEm: '2126-12-01' });
+  assert.ok(Date.parse(publicar({ url: URL_DO_VIDEO }).publicadoEm) <= Date.now());
+});
+
 test('publicar on an Arquivado Vídeo records where it went up and keeps it Arquivado', () => {
   const dir = narradoComVideo('Pompeia', 'Arquivado');
   const { out } = run('publicar', dir, NARRADO, 'Pompeia', json({ url: URL_DO_VIDEO, publicadoEm: '2026-12-04' }));

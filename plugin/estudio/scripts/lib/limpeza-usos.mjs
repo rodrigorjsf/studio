@@ -1,12 +1,14 @@
-// Who else needs a file the cleanup of one Vídeo would delete: a Vídeo still in production, of any
-// Projeto, a Projeto's Kit, or an edit in `src/`. The search errs on the side of keeping: every text
-// document is read whole, a path counts however it is written (relative, escaped, as a web address,
-// with Windows separators, in another case, inside a sentence), and a named folder keeps what it holds.
+// Who else needs a file the cleanup of one Vídeo would delete: a Vídeo of any Projeto that is still
+// in production or whose own images still wait, a Projeto's Kit, or an edit in `src/`. The search
+// errs on the side of keeping: every text document is read whole, a path counts however it is written
+// (relative, escaped, as a web address, with Windows separators, in another case, inside a sentence),
+// and a named folder keeps what it holds.
 import fs from 'node:fs';
 import path from 'node:path';
 import { nfc, subfolders } from './estado.mjs';
-import { inProductionOf, recordedVideosOf } from './limpeza-etapas.mjs';
-import { KIT, PROJETOS, REGISTRO_DE_LICENCAS } from './layout.mjs';
+import { recordedVideosOf, stillDrawingOf } from './limpeza-etapas.mjs';
+import { KIT, PROJETO_DOC, PROJETOS, REGISTRO_DE_LICENCAS } from './layout.mjs';
+import { briefingTipo } from './tipo.mjs';
 import { isObject } from './valores.mjs';
 
 const DOCUMENTS = new Set(['.json', '.md', '.txt', '.html']);
@@ -133,27 +135,28 @@ const once = (compute) => {
 export function usesIn(folder, now) {
   const projetosDir = path.join(folder, PROJETOS);
   const everyone = once(() => subfolders(projetosDir).flatMap((name) => {
-    const videos = recordedVideosOf(path.join(projetosDir, name));
-    const inProduction = new Set(inProductionOf(videos, now));
-    return videos.map((video) => ({ ...video, projeto: nfc(name), emProducao: inProduction.has(video) }));
+    const dir = path.join(projetosDir, name);
+    const videos = recordedVideosOf(dir);
+    const stillDrawing = new Set(stillDrawingOf(videos, briefingTipo(path.join(dir, PROJETO_DOC)), now));
+    return videos.map((video) => ({ ...video, projeto: nfc(name), aindaUsa: stillDrawing.has(video) }));
   }));
-  const videoDocuments = once(() => everyone().filter(({ emProducao }) => emProducao)
+  const videoDocuments = once(() => everyone().filter(({ aindaUsa }) => aindaUsa)
     .map((video) => ({ ...video, documents: [...filesOf(video.dir, DOCUMENTS)].map(documentOf) })));
   const projetoDocuments = once(() => subfolders(projetosDir).map((name) => {
     const [kit, licences] = [KIT, REGISTRO_DE_LICENCAS].map((file) => path.join(projetosDir, name, file)).map((file) => (fs.existsSync(file) ? documentOf(file) : null));
     return { projeto: nfc(name), kit, licences };
   }));
   const sources = once(() => {
-    const isWorking = new Map();
-    const learn = (key, emProducao) => isWorking.set(key, emProducao || isWorking.get(key) === true);
-    everyone().forEach((video) => [...slugsOf(video), folded(video.video)].forEach((key) => learn(key, video.emProducao)));
+    const isDrawing = new Map();
+    const learn = (key, aindaUsa) => isDrawing.set(key, aindaUsa || isDrawing.get(key) === true);
+    everyone().forEach((video) => [...slugsOf(video), folded(video.video)].forEach((key) => learn(key, video.aindaUsa)));
     const registered = registeredIn(path.join(folder, SOURCE_FOLDER, 'Root.tsx'));
     const ownerOf = (relative) => {
       const [, group, owner, ...inside] = relative.split('/');
       if (!FOLDERS_OF_ONE_VIDEO.includes(group) || owner === undefined) return null;
       return inside.length > 0 ? owner : owner.replace(/\.[^.]+$/, '');
     };
-    const isFinished = (slug) => slug !== null && isWorking.get(registered.get(slug) ?? slug) === false;
+    const isFinished = (slug) => slug !== null && isDrawing.get(registered.get(slug) ?? slug) === false;
     const all = [...filesOf(path.join(folder, SOURCE_FOLDER), SOURCES)].map((file) => {
       const relative = path.relative(folder, file).split(path.sep).join('/');
       return { file, relative, slug: ownerOf(relative) };
@@ -197,12 +200,12 @@ export function usesIn(folder, now) {
 }
 
 // The Registro de licenças names every Vídeo an asset was placed in: it is in use while one of them
-// is in production.
+// may still draw it.
 function licencedUses({ projeto, licences }, name, videos, nameFrom) {
   return licences.objects.map(({ object }) => object).filter(({ arquivo, colocacoes }) => typeof arquivo === 'string' && Array.isArray(colocacoes)).flatMap(({ arquivo, colocacoes }) => {
     const paths = spellingsOf(arquivo).flatMap((text) => pathsAfter(text, `${name}/`));
     if (paths.length === 0) return [];
     const placed = new Set(colocacoes.map((place) => (typeof place?.video === 'string' ? nfc(place.video) : null)));
-    return videos.filter((other) => other.emProducao && other.projeto === projeto && placed.has(other.video)).map((other) => ({ usadoPor: nameFrom(other), paths }));
+    return videos.filter((other) => other.aindaUsa && other.projeto === projeto && placed.has(other.video)).map((other) => ({ usadoPor: nameFrom(other), paths }));
   });
 }
