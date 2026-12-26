@@ -4,7 +4,7 @@ import path from 'node:path';
 import { jsonDigestOf, sha256IfPresent, sha256Of } from '../../mcp/file-hash.mjs';
 import { kitFileOfVideo } from './kit.mjs';
 import {
-  AUDIO_MIXADO, ENQUADRAMENTO, KIT_ASSETS, PALAVRAS, PLANO, PREVIA_REGISTRO,
+  AUDIO_MIXADO, AUDIO_MIXADO_REGISTRO, ENQUADRAMENTO, KIT_ASSETS, PALAVRAS, PLANO, PREVIA_REGISTRO,
 } from './layout.mjs';
 import { PREVIA_SEGUNDOS } from './limites.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
@@ -60,9 +60,24 @@ function soundDigest(file, seconds) {
   }
 }
 
+// A mix made before the studio recorded what its first minute is made of is known by its samples.
+function soundOfFirstMinute(dir, seconds) {
+  const mixed = videoPath(dir, AUDIO_MIXADO);
+  if (!fs.existsSync(mixed)) return null;
+  return readJson(videoPath(dir, AUDIO_MIXADO_REGISTRO))?.primeiroMinuto ?? soundDigest(mixed, seconds);
+}
+
+// The sounds of a shot are heard, not drawn: `som` answers for the ones of the first minute, and a
+// shot that crosses its end may hold one after it.
+function drawnFraming(shot) {
+  if (!isObject(shot) || shot.sons === undefined) return shot ?? null;
+  const { sons, ...drawn } = shot;
+  return Object.keys(drawn).length > 0 ? drawn : null;
+}
+
 // The framing of the first shots, and what the Vídeo sets for every shot (`tom`, `textura`, `cartoes`).
 function framingOfShots(framing, count) {
-  const ofShots = Array.from({ length: count }, (_, index) => framing?.cenas?.[String(index + 1)] ?? null);
+  const ofShots = Array.from({ length: count }, (_, index) => drawnFraming(framing?.cenas?.[String(index + 1)]));
   const { cenas, ...ofVideo } = isObject(framing) ? framing : {};
   return Object.keys(ofVideo).length > 0 ? [ofVideo, ...ofShots] : ofShots;
 }
@@ -86,7 +101,7 @@ export function firstMinuteOf(folder, dir) {
     cenas: jsonDigestOf(shots.map((cena) => [cena, typeof cena.ativo === 'string' ? sha256IfPresent(videoPath(dir, cena.ativo)) : null, ...(isLivingPhoto(cena) ? [depthMapOf(dir, mapas, cena.ativo)] : [])])),
     enquadramento: jsonDigestOf(framingOfShots(framing, shots.length)),
     legendas: jsonDigestOf((Array.isArray(words) ? words : []).filter((word) => word.s < seconds)),
-    som: fs.existsSync(videoPath(dir, AUDIO_MIXADO)) ? soundDigest(videoPath(dir, AUDIO_MIXADO), seconds) : null,
+    som: soundOfFirstMinute(dir, seconds),
   };
   return {
     frames, seconds, shots, document, lock, partes, resumo: jsonDigestOf(partes),

@@ -7,6 +7,7 @@ import {
 } from './layout.mjs';
 import { CRITICO_DO_ESPECTADOR_MAX_REJEICOES, SHORT_MAX_SECONDS } from './limites.mjs';
 import { videoPath } from './narracao-estagio.mjs';
+import { marksAnswer, marksProblem, weighedMarks } from './notas-de-retencao.mjs';
 import { currentPreview, firstMinuteOf } from './previa.mjs';
 import {
   addTurnToInternalCounters, afterTurn, costProblem, digestOf, nextStep, refusedWith,
@@ -48,6 +49,7 @@ const STAGES = {
   },
   curto: {
     forShort: true,
+    givesMarks: true,
     record: CURTO_VEREDITOS,
     place: 'segundo',
     placeProblem: secondProblemOf('Short', 'reason'),
@@ -59,7 +61,14 @@ export const OPINION_PLACE = 'segundo';
 export const ETAPAS_DO_ESPECTADOR = [...Object.keys(STAGES), ETAPA_DA_OPINIAO];
 export const placeOfStage = (etapa) => (etapa === ETAPA_DA_OPINIAO ? OPINION_PLACE : STAGES[etapa].place);
 export const VEREDITOS_DO_ESPECTADOR = ['aprovado', 'reprovado'];
-const INPUTS = ['critico', 'etapa', 'veredito', 'motivos', 'comentarios', 'semAssistir', 'custo'];
+const INPUTS = ['critico', 'etapa', 'veredito', 'motivos', 'comentarios', 'notas', 'semAssistir', 'custo'];
+
+export const givesMarks = (etapa) => STAGES[etapa]?.givesMarks === true;
+
+function notasProblem(etapa, notas) {
+  if (notas === undefined) return null;
+  return givesMarks(etapa) ? marksProblem(notas) : `etapa ${etapa} has no notas: only a whole piece gets them, and it is judged at the stage curto`;
+}
 
 const reasonPartsOf = (etapa) => ['codigo', STAGES[etapa].place, 'motivo'];
 
@@ -108,14 +117,15 @@ function readTurn(text) {
   const { etapa, veredito, motivos = [] } = input;
   if (!Object.hasOwn(STAGES, etapa)) return { problem: `etapa must be one of: ${ETAPAS_DO_ESPECTADOR.join(', ')}` };
   if (!VEREDITOS_DO_ESPECTADOR.includes(veredito)) return { problem: `veredito of ${ESPECTADOR} must be one of: ${VEREDITOS_DO_ESPECTADOR.join(', ')}` };
-  const reasonsIssue = reasonsProblem(veredito, motivos, etapa);
-  if (reasonsIssue) return { problem: reasonsIssue };
+  const issue = reasonsProblem(veredito, motivos, etapa) ?? notasProblem(etapa, input.notas);
+  if (issue) return { problem: issue };
   const shared = readViewerTurnFields(input);
   if (shared.problem) return shared;
   return {
     etapa,
     veredito,
     motivos: motivos.map(({ motivo, ...place }) => ({ ...place, motivo: motivo.trim() })),
+    ...(input.notas && { notas: weighedMarks(input.notas) }),
     ...shared,
   };
 }
@@ -281,6 +291,7 @@ const turnOf = (input, counts, current) => ({
   veredito: input.veredito,
   motivos: input.motivos,
   comentarios: input.comentarios,
+  ...(input.notas && { notas: input.notas }),
   semAssistir: input.semAssistir,
   custo: input.custo,
   impressao: { [input.etapa]: current },
@@ -295,7 +306,7 @@ function stepAfter(turn, turnos, current, etapa) {
 }
 
 const answerOf = ({ projeto, video }, input, {
-  counts, proximo, pontoEmAberto, data,
+  counts, proximo, pontoEmAberto, data, marks,
 }) => ({
   recorded: true,
   projeto,
@@ -305,6 +316,7 @@ const answerOf = ({ projeto, video }, input, {
   veredito: input.veredito,
   motivos: input.motivos,
   comentarios: input.comentarios,
+  ...marks,
   semAssistir: input.semAssistir,
   ...counts,
   pontoEmAberto,
@@ -340,6 +352,6 @@ export function registrarDoEspectador(folder, projetoNome, videoNome, turnText) 
   const all = [...turnos, turn];
   fs.writeFileSync(path.join(found.dir, STAGES[input.etapa].record), `${JSON.stringify({ turnos: all }, null, 2)}\n`);
   return answerOf(found, input, {
-    counts, proximo: stepAfter(turn, all, current, input.etapa), pontoEmAberto: openPointOf(all, current, input.etapa), data,
+    counts, proximo: stepAfter(turn, all, current, input.etapa), pontoEmAberto: openPointOf(all, current, input.etapa), data, marks: marksAnswer(turn, turnos),
   });
 }

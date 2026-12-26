@@ -28,6 +28,9 @@ const GOOD_KEY = 'good-key-123';
 const SERVER_TEMPORARY_FOLDER = newTemporaryFolder('estudio-viewer-curto-tmp-');
 
 const APPROVED = { veredito: 'aprovado', resumo: 'A viewer would stay.', motivos: [], comentarios: ['o final fecha com a abertura'] };
+const MARKS = {
+  gancho: 6, entenderSozinho: 9, emocao: 7, valor: 8, desfecho: 6.5,
+};
 const REJECTED = {
   veredito: 'reprovado',
   resumo: 'The Short only points to the long Vídeo.',
@@ -90,17 +93,29 @@ test('agy is asked once, in plan mode, with the persona\'s rules, the Short\'s p
   assert.equal(fs.existsSync(task.folder), false, 'the work folder is deleted when agy answered');
 });
 
-test('agy is asked for a verdict made of the two verdicts, the four codes and a whole second', async () => {
+test('agy is asked for a verdict made of the two verdicts, the four codes, a whole second and the five marks', async () => {
   const agy = standInAgy({ opinion: APPROVED });
 
   await judge(agy);
 
   const schema = JSON.parse(argumentOf(agy.tasks()[0], '--json-schema'));
-  assert.deepEqual(schema.required, ['veredito', 'resumo', 'motivos', 'comentarios']);
+  assert.deepEqual(schema.required, ['veredito', 'resumo', 'motivos', 'comentarios', 'notas']);
+  assert.deepEqual(schema.properties.notas.required, Object.keys(MARKS));
   assert.deepEqual(schema.properties.veredito.enum, ['aprovado', 'reprovado']);
   const reason = schema.properties.motivos.items.properties;
   assert.deepEqual(reason.codigo.enum, CODIGOS_DO_ESPECTADOR);
   assert.deepEqual([reason.segundo.type, 'cena' in reason], ['integer', false]);
+});
+
+test('the five marks of agy come with its verdict and are recorded with it, and marks nobody can read are left out', async () => {
+  const dir = curtoDeRoteiro();
+  const { answer } = await judge(standInAgy({ opinion: { ...APPROVED, notas: MARKS } }), { dir });
+  assert.deepEqual(answer.notas, MARKS);
+  const recorded = registrarDoCurto(dir, turnoDoCurto(answer.veredito, answer.motivos, { notas: answer.notas, custo: answer.custo }));
+  assert.deepEqual([recorded.notas.total, recorded.notas.melhorarPrimeiro], [7.3, 'gancho']);
+
+  const { answer: unreadable } = await judge(standInAgy({ opinion: { ...APPROVED, notas: { ...MARKS, gancho: 'high' } } }));
+  assert.deepEqual([unreadable.instrumento, 'notas' in unreadable], ['agy', false]);
 });
 
 test('the inputs of a Short with a script of its own hold its promise, its delivery, its script and the topic of the long Vídeo', async () => {

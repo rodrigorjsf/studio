@@ -2,8 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf } from '../scripts/lib/aposta.mjs';
 import {
-  CODIGOS_DO_ESPECTADOR, ETAPAS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, outsideProblem, placeOfStage, planoToJudge, reasonsProblem, shortReferenceOf, unfitRecordForVerdict,
+  CODIGOS_DO_ESPECTADOR, ETAPAS_DO_ESPECTADOR, VEREDITOS_DO_ESPECTADOR, givesMarks, outsideProblem, placeOfStage, planoToJudge, reasonsProblem, shortReferenceOf, unfitRecordForVerdict,
 } from '../scripts/lib/espectador.mjs';
+import { isReuse } from '../scripts/lib/imagem-repetida.mjs';
 import { kitOfVideo } from '../scripts/lib/kit.mjs';
 import {
   NARRACAO_REGISTRO, PALAVRAS, ROTEIRO,
@@ -11,6 +12,7 @@ import {
 import { SHORT_MAX_SECONDS } from '../scripts/lib/limites.mjs';
 import { measuresOf } from '../scripts/lib/medidas.mjs';
 import { wordsOfStretch } from '../scripts/lib/narracao-estagio.mjs';
+import { marksProblem, marksSchema } from '../scripts/lib/notas-de-retencao.mjs';
 import {
   RENDER_OF_A_VERSION, currentOpinion, judgedRender, locateVersionRender, pointsOutsideProblem, pointsShapeProblem,
 } from '../scripts/lib/opiniao-do-espectador.mjs';
@@ -81,15 +83,18 @@ const verdictSchemaOf = (etapa) => {
         },
       },
       comentarios: { type: 'array', items: { type: 'string' } },
+      ...(givesMarks(etapa) && { notas: marksSchema }),
       ...(watchesVideo && { watched: { type: 'boolean' } }),
     },
-    required: [...(advises ? [] : ['veredito']), 'resumo', findings, 'comentarios', ...(watchesVideo ? ['watched'] : [])],
+    required: [...(advises ? [] : ['veredito']), 'resumo', findings, 'comentarios', ...(givesMarks(etapa) ? ['notas'] : []), ...(watchesVideo ? ['watched'] : [])],
   };
 };
 
 const wordsDuring = (palavras, { inicio, fim }) => palavras.filter(({ s }) => s >= inicio && s < fim).map(({ w }) => w).join(' ');
 
-function shotOf(cena, index, palavras) {
+// A declared reuse that no longer shows the earlier picture is not told as one.
+function shotOf(cenas, index, palavras) {
+  const cena = cenas[index];
   return {
     cena: index + 1,
     inicio: cena.inicio,
@@ -99,6 +104,8 @@ function shotOf(cena, index, palavras) {
     ...(cena.funcao ? { funcao: cena.funcao, aparencia: lookOf(cena) } : {}),
     ...(cena.entende ? { entende: cena.entende } : {}),
     texto: cena.texto ?? null,
+    ...(cena.mudanca !== undefined && { mudanca: cena.mudanca }),
+    ...(isReuse(cenas, index + 1) && { reaproveitamento: cena.reaproveitamento }),
     narracao: wordsDuring(palavras, cena),
   };
 }
@@ -166,6 +173,7 @@ function previewWork(folder) {
     shots,
     limit: preview.duracaoSeg,
     lasts: preview.duracaoSeg,
+    measured: { paradas: preview.paradas ?? null },
     videoFile: path.join(folder, ...preview.arquivo.split('/')),
   };
 }
@@ -215,7 +223,7 @@ function inputsOf(folder, etapa, render) {
   requireAskable(record, folder, etapa);
   if (stage.inputs) return stage.inputs(folder, record);
   const {
-    shots, limit, lasts, videoFile,
+    shots, limit, lasts, videoFile, measured,
   } = STAGES[etapa].work(folder, render);
   const palavras = readJson(path.join(folder, PALAVRAS));
   if (!Array.isArray(palavras)) throw new Refusal('no-transcricao', 'The Vídeo folder has no transcription of its Narração, so the words over each shot are unknown.');
@@ -230,7 +238,8 @@ function inputsOf(folder, etapa, render) {
       aposta: aposta && { promessa: aposta.promessa, titulos: aposta.titulos, frase: aposta.frase },
       duracaoSeg: lasts,
       template: kitOfVideo(folder)?.canal?.template ?? null,
-      cenas: shots.map((cena, index) => shotOf(cena, index, palavras)),
+      cenas: shots.map((_, index) => shotOf(shots, index, palavras)),
+      ...measured,
       ...(videoFile && { video: AGY_VIDEO_NAME }),
     },
   };
@@ -275,6 +284,8 @@ function verdictOf(output, { etapa, limit }) {
     resumo: output.resumo.trim(),
     [findings]: output[findings],
     comentarios: comentarios.map((comment) => comment.trim()),
+    // The marks only advise: a verdict without readable ones is still a verdict.
+    ...(givesMarks(etapa) && marksProblem(output.notas) === null && { notas: output.notas }),
   };
 }
 

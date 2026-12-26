@@ -284,7 +284,7 @@ function stepProblem(passo, context) {
   return targetProblem(passo, context) ?? placesProblem(passo, context) ?? wordProblem(passo, context);
 }
 
-const STAGE_SHOT_FIELDS = ['passos', 'entrada', 'clima', 'rotulo', 'aviso'];
+const STAGE_SHOT_FIELDS = ['passos', 'entrada', 'clima', 'rotulo', 'aviso', 'sons'];
 
 // What the framing file asks of one stage shot. On the first shot of a stage a step with no word is
 // how the stage stands when it opens, so something still has to happen there on a word.

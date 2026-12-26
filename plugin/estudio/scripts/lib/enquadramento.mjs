@@ -22,7 +22,7 @@ const CUT_OUT_POINTS = { least: 4, most: 80 };
 const SMALLEST_CUT_OUT = 8;
 const CLOSEST_ZOOM = 4;
 // What a shot of a collage takes from the framing file; the table decides the rest.
-const COLLAGE_FIELDS = ['recorte', 'nome', 'marcas', 'foco', 'zoom', 'rotulo', 'aviso', 'entrada', 'clima'];
+const COLLAGE_FIELDS = ['recorte', 'nome', 'marcas', 'foco', 'zoom', 'rotulo', 'aviso', 'sons', 'entrada', 'clima'];
 // How wide a written mark is drawn (marcas.tsx), and the room it keeps from the sides while the
 // camera grows the picture. Both in pixels of a frame whose short side is 1080.
 const MARK_LETTER_WIDTH = 32;

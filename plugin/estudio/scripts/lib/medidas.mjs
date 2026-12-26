@@ -219,6 +219,8 @@ function freshGrayFramesFile(folder, media, withPictureChanges) {
   return file;
 }
 
+const storeFolderOf = (file) => path.join(path.dirname(file), STORE, path.basename(file));
+
 const storeFoldersIn = (videoDir) => foldersNamedIn(videoDir, STORE, STORE_SEARCH_DEPTH)
   .flatMap(directoriesIn)
   .sort();
@@ -252,12 +254,20 @@ function measuresKeptElsewhere({
   return null;
 }
 
+export const forgetMeasures = (file) => fs.rmSync(storeFolderOf(file), { recursive: true, force: true });
+
+// A file made under one name and kept under another takes its measures along.
+export function moveMeasures({ measures, from, to }) {
+  measuresCopiedInto(storeFolderOf(to), to, measures);
+  forgetMeasures(from);
+}
+
 function plannedMeasures({
   ffprobe, file, videoDir, withPictureChanges,
 }) {
   if (!fs.statSync(file, { throwIfNoEntry: false })?.isFile()) return { done: null };
   const sha256 = sha256Of(file);
-  const folder = path.join(path.dirname(file), STORE, path.basename(file));
+  const folder = storeFolderOf(file);
   const kept = keptMeasures(folder, sha256, withPictureChanges) ?? (videoDir && measuresKeptElsewhere({
     videoDir, sha256, folder, file, withPictureChanges,
   }));

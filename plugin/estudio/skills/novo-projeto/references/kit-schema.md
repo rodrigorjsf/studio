@@ -21,7 +21,7 @@ In the Estúdio's Remotion template, `src/_shared/kit.ts` loads this file for ev
 | `camera` | `{comportamento, enquadramento}` (text) | empty | Comportamento de câmera, Enquadramento |
 | `zonaDoRosto` | map of recording setup name to `{x, y, largura, altura}`, as fractions 0–1 of the frame | `{}` | Enquadramento. The values are only a starting guess; each Vídeo measures the real face zone from its frames. |
 | `imagens` | `{prints, interacao}` (text) | Prints shown whole, with the highlighter on the quoted phrase | Prints, Interação com imagens |
-| `som` | `{efeitos}` (text) | `"sutis"` | Som |
+| `som` | `{efeitos}` (text) | `"sutis"` | Som. In a Narrado Vídeo it sets the sound effects the mix plays: none (`"nenhum"`), subtle, also when the text says neither, or striking (`"marcantes"`, louder but always under the voice). |
 | `musica.politica` | `"no-app"` (she adds music in Instagram/TikTok), `"arquivo-dela"` (she supplies a file), `"sem-musica"` | `"no-app"` | Música |
 | `entregaveis` | `{formatos: non-empty list of Formato, overlays: bool}` | `["9:16"]`, false | Entregáveis |
 | `plataformas` | non-empty list, without repeats, of `"reels"`, `"tiktok"` and `"shorts"`: the apps the Projeto posts on. The Social media writes the Texto do post only for these. **Optional:** a Kit without the field (made before it existed) reads as all three. | `["reels", "tiktok", "shorts"]` | Plataformas (asked after the catalogue, no briefing section) |

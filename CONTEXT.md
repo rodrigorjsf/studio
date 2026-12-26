@@ -242,6 +242,18 @@ _Avoid_: glossário, dicionário de pronúncia, léxico
 The Projeto's record of every third-party image, video, music, sound or map a Vídeo uses: where it came from, its licence and the credit line it requires.
 _Avoid_: licence ledger (in chat), créditos (alone), atribuições
 
+**Efeito sonoro**:
+A short sound the studio makes by calculation (air going by, a rise, a hit, a key, a run of keys, a shutter) and plays under the voice, on a word or on the arrival it belongs to. It is no file and has no licence; the Kit says whether a channel has none, subtle or striking ones.
+_Avoid_: SFX, som de biblioteca, trilha (that is the music)
+
+**Notas de retenção**:
+The five marks from 0 to 10 the Crítico de roteiro gives a script, and the Crítico do espectador a Short: hook, being understood alone, emotion, value and ending. The studio weighs them into one total and says which to improve first. They advise and never reject.
+_Avoid_: score, nota do vídeo, retenção (alone: that is what YouTube measures after publication)
+
+**Parada**:
+A stretch of the Prévia where nothing new appears in the picture for more than three seconds, captions left out: a slow zoom over one photo is one. It is a measure handed to the Motion designer and to the Crítico do espectador, never a rejection by itself.
+_Avoid_: congelado (a frozen frame, which the QC técnico reports), trecho-parado (the Crítico's code)
+
 **Filmagem**:
 Real footage from a free source shown in an `arquivo` shot, with who filmed it. It is of the event itself (`acontecimento`) or of the same kind of thing (`ilustracao`), and the second is never passed off as the first.
 _Avoid_: b-roll (in chat), clipe de IA, stock

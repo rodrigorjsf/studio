@@ -154,7 +154,7 @@ test('the first shot of a stage makes something happen on a word; the next ones 
   assert.match(stepsAsked({ quadros: {} })[0], /needs passos/);
   const cenas = [shot({ fim: 4 }), shot({ inicio: 4 })];
   const first = { passos: [opening, { acao: 'realcar', alvo: 'torre', gatilho: cue(1) }] };
-  assert.deepEqual(stepsAsked({ cenas, quadros: { 1: first, 2: { passos: [opening], rotulo: { titulo: 'São Paulo' } } } }), []);
+  assert.deepEqual(stepsAsked({ cenas, quadros: { 1: first, 2: { passos: [opening], rotulo: { titulo: 'São Paulo' }, sons: [{ som: 'impacto' }] } } }), []);
   assert.match(stepsAsked({ cenas, quadros: { 1: first, 2: { passos: [opening], entrada: 'flash' } } })[0], /entrada is for a shot that begins/);
   assert.match(stepsAsked({ cenas, quadros: { 1: { ...first, zoom: 0.2 }, 2: { passos: [opening] } } })[0], /zoom frames a picture/);
 });
