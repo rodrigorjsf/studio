@@ -23,7 +23,7 @@ test('an animacao shot says its level, its model, what it makes understood and i
     [{ medidas: [] }, /needs its medidas/],
     [{ medidas: ['24 m', ''] }, /needs its medidas/],
     [{ inicio: 1, fim: 14 }, /at most 12 s \(this one 13 s\)/],
-    [{ inicio: 1, fim: 13.01 }, /at most 12 s/],
+    [{ inicio: 1, fim: 13.02 }, /at most 12 s \(this one 12.02 s\)/],
   ]) assert.match(animationShotProblem({ ...realistic, ...change }), wanted, JSON.stringify(change));
 });
 

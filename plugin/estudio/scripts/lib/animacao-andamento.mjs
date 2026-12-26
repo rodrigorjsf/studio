@@ -5,7 +5,7 @@ import { sha256Of } from '../../mcp/file-hash.mjs';
 import { animationShot, orderOf } from './animacao-cena.mjs';
 import { isAnimation, REALISTA } from './animacao-plano.mjs';
 import {
-  CLIPE, progressOf, RASCUNHO, readRegistro, reportOf,
+  ETAPA_CLIPE, progressOf, ETAPA_RASCUNHO, readRegistro, reportOf,
 } from './animacao-rodadas.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { readPlano } from './plano.mjs';
@@ -19,12 +19,13 @@ export function standingOfShot({ dir, document }, registro, cena) {
   const shot = animationShot({ dir, document }, cena);
   const progress = progressOf(registro, shot);
   const { passo, rascunhos, clips } = progress;
-  const drawn = clips.at(-1) ?? rascunhos.at(-1);
+  // The clip of a realista shot is its last draft drawn again, so the draft tells which order both answer.
+  const drawn = shot.nivel === REALISTA ? rascunhos.at(-1) : clips.at(-1) ?? rascunhos.at(-1);
   const isOutdated = STEPS_ON_A_FILE.includes(passo.proximoPasso) && drawn.pedido !== orderOf(shot);
   return {
     ...progress,
     shot,
-    passo: isOutdated ? { proximoPasso: 'nova-execucao', desenhar: shot.nivel === REALISTA || clips.length === 0 ? RASCUNHO : CLIPE, planoMudou: true } : passo,
+    passo: isOutdated ? { proximoPasso: 'nova-execucao', desenhar: shot.nivel === REALISTA || clips.length === 0 ? ETAPA_RASCUNHO : ETAPA_CLIPE, planoMudou: true } : passo,
   };
 }
 

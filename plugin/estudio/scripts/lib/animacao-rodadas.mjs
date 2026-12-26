@@ -15,9 +15,9 @@ import { videoPath } from './narracao-estagio.mjs';
 import { isObject, isText, readJson } from './valores.mjs';
 
 const REGISTRO_SCHEMA_VERSION = 1;
-export const RASCUNHO = 'rascunho';
-export const CLIPE = 'clipe';
-export const ETAPAS = [RASCUNHO, CLIPE];
+export const ETAPA_RASCUNHO = 'rascunho';
+export const ETAPA_CLIPE = 'clipe';
+export const ETAPAS = [ETAPA_RASCUNHO, ETAPA_CLIPE];
 export const GRAVE = 'impede';
 export const FRACO = 'enfraquece';
 export const FATOS = 'fatos';
@@ -71,12 +71,16 @@ const judgementsOf = ({ criticas }, cena) => criticas.flatMap(({
   olhar, etapa, sha256, execucao, pontos: pontos.filter((point) => point.cena === cena), naoConferido,
 })));
 
-// Who still has to watch a file. The first clip is watched with every look of its level. A draft, or a
-// clip drawn again, goes back only to the looks that still have a grave point, since the others repeat
-// what they said; with no grave point standing, to all of them.
-function standingOf({ sha256 }, { judgements, nivel, needsEveryLook = false }) {
-  const own = judgements.filter((judged) => judged.sha256 === sha256);
-  const before = latestBy(judgements.filter((judged) => judged.sha256 !== sha256), 'olhar');
+// Whether a judgement is of this drawing. The same picture may come out of another execution, when only
+// what the Plano asks of the shot changed, and then it is judged again.
+const isOf = ({ sha256, execucao }) => (judged) => judged.sha256 === sha256 && judged.execucao === execucao;
+
+// Who still has to watch a file. The clip of an execution is watched with every look of its level. A
+// draft, or a clip drawn again with more samples, goes back only to the looks that still have a grave
+// point, since the others repeat what they said; with no grave point standing, to all of them.
+function standingOf(drawing, { judgements, nivel, needsEveryLook = false }) {
+  const own = judgements.filter(isOf(drawing));
+  const before = latestBy(judgements.filter((judged) => !isOf(drawing)(judged)), 'olhar');
   const isOwed = (look) => before.find(({ olhar }) => olhar === look)?.pontos.some(isGrave) ?? true;
   const owed = looksOf(nivel).filter(isOwed);
   const asked = needsEveryLook || owed.length === 0 ? looksOf(nivel) : owed;
@@ -108,20 +112,23 @@ function stepOfClip(clip, { standing: { olhares, graves }, rounds, desenhar }) {
   return afterRejection({ rounds, graves, desenhar, goOn: { proximoPasso: 'receber', arquivo } });
 }
 
+const isFirstOfItsExecution = (clip, clips) => clips.find(({ execucao }) => execucao === clip.execucao) === clip;
+const standingOfClip = (clip, { clips, judgements, nivel }) => standingOf(clip, { judgements, nivel, needsEveryLook: isFirstOfItsExecution(clip, clips) });
+
 // The judgements made since the last clip that was let through, `current` apart: a note of hers on a
 // finished shot starts the count of its rounds again.
 function sinceLetThrough({ clips, judgements, nivel }, current, roundsIn) {
   let from = 0;
   for (const clip of clips.filter(({ execucao }) => execucao !== current?.execucao)) {
-    const heard = judgements.slice(0, judgements.findLastIndex(({ sha256 }) => sha256 === clip.sha256) + 1);
-    const { olhares, graves } = standingOf(clip, { judgements: heard, nivel, needsEveryLook: clip === clips[0] });
+    const heard = judgements.slice(0, judgements.findLastIndex(isOf(clip)) + 1);
+    const { olhares, graves } = standingOfClip(clip, { clips, judgements: heard, nivel });
     const wentOnWeak = roundsIn(heard.slice(from)).length >= MOST_ROUNDS && !graves.some(isFact);
     if (olhares.length === 0 && (graves.length === 0 || wentOnWeak)) from = heard.length;
   }
   return judgements.slice(from);
 }
 
-const draftRounds = (judgements) => roundsOf(judgements.filter(({ etapa }) => etapa === RASCUNHO));
+const draftRounds = (judgements) => roundsOf(judgements.filter(({ etapa }) => etapa === ETAPA_RASCUNHO));
 
 function realisticStep(shot) {
   const {
@@ -130,11 +137,11 @@ function realisticStep(shot) {
   const draft = rascunhos.at(-1);
   const clip = clips.findLast(({ execucao }) => execucao === draft.execucao);
   const rounds = draftRounds(sinceLetThrough(shot, clip, draftRounds));
-  if (clip) return stepOfClip(clip, { standing: standingOf(clip, { judgements, nivel, needsEveryLook: clip === clips[0] }), rounds, desenhar: RASCUNHO });
+  if (clip) return stepOfClip(clip, { standing: standingOfClip(clip, shot), rounds, desenhar: ETAPA_RASCUNHO });
   const { olhares, graves } = standingOf(draft, { judgements, nivel });
   if (olhares.length > 0) return { proximoPasso: 'criticar-rascunho', arquivo: draft.arquivo, olhares };
-  if (graves.length > 0) return afterRejection({ rounds, graves, desenhar: RASCUNHO, goOn: { proximoPasso: 'desenhar-clipe' } });
-  return draftRounds(judgements).length < FEWEST_REALISTIC_DRAFTS ? { proximoPasso: 'nova-execucao', desenhar: RASCUNHO } : { proximoPasso: 'desenhar-clipe' };
+  if (graves.length > 0) return afterRejection({ rounds, graves, desenhar: ETAPA_RASCUNHO, goOn: { proximoPasso: 'desenhar-clipe' } });
+  return draftRounds(judgements).length < FEWEST_REALISTIC_DRAFTS ? { proximoPasso: 'nova-execucao', desenhar: ETAPA_RASCUNHO } : { proximoPasso: 'desenhar-clipe' };
 }
 
 function explanatoryStep(shot) {
@@ -144,19 +151,18 @@ function explanatoryStep(shot) {
   const clip = clips.at(-1);
   if (clip) {
     const rounds = roundsOf(sinceLetThrough(shot, clip, roundsOf));
-    return stepOfClip(clip, { standing: standingOf(clip, { judgements, nivel }), rounds, desenhar: CLIPE });
+    return stepOfClip(clip, { standing: standingOfClip(clip, shot), rounds, desenhar: ETAPA_CLIPE });
   }
-  const { arquivo, sha256 } = rascunhos.at(-1);
-  const { olhares } = standingOf({ sha256 }, { judgements, nivel });
-  return olhares.length > 0 ? { proximoPasso: 'criticar-rascunho', arquivo, olhares } : { proximoPasso: 'nova-execucao', desenhar: CLIPE };
+  const draft = rascunhos.at(-1);
+  const { olhares } = standingOf(draft, { judgements, nivel });
+  return olhares.length > 0 ? { proximoPasso: 'criticar-rascunho', arquivo: draft.arquivo, olhares } : { proximoPasso: 'nova-execucao', desenhar: ETAPA_CLIPE };
 }
 
 // Where a shot stands and what comes next. A shot that takes another model starts again.
 export function progressOf(registro, { cena, modelo, nivel }) {
   const ofShot = (list) => list.filter((entry) => entry.cena === cena && entry.modelo === modelo && entry.nivel === nivel);
   const [rascunhos, clips] = [ofShot(registro.rascunhos), ofShot(registro.animacoes)];
-  const files = new Set([...rascunhos, ...clips].map(({ sha256 }) => sha256));
-  const judgements = judgementsOf(registro, cena).filter(({ sha256 }) => files.has(sha256));
+  const judgements = judgementsOf(registro, cena).filter((judged) => [...rascunhos, ...clips].some((drawing) => isOf(drawing)(judged)));
   const stepOf = nivel === REALISTA ? realisticStep : explanatoryStep;
   return {
     passo: rascunhos.length === 0 ? { proximoPasso: 'desenhar-rascunho' } : stepOf({
@@ -175,7 +181,7 @@ const plainPoint = ({ segundo, ponto }) => ({ ...(segundo !== undefined && { seg
 // again with more samples was watched only by the look that saw the noise, so what the others said of the
 // clip before it, drawn from the same scripts, still holds.
 export function reportOf({ judgements }, { execucao }) {
-  const own = latestBy(judgements.filter((judged) => judged.etapa === CLIPE && judged.execucao === execucao), 'olhar');
+  const own = latestBy(judgements.filter((judged) => judged.etapa === ETAPA_CLIPE && judged.execucao === execucao), 'olhar');
   return { pontosFracos: pointsOf(own).map(plainPoint), naoConferido: [...new Set(own.flatMap(({ naoConferido }) => naoConferido))] };
 }
 

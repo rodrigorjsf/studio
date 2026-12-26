@@ -7,7 +7,7 @@ import { standingOfShot } from './animacao-andamento.mjs';
 import { animationStage } from './animacao-cena.mjs';
 import { isAnimation } from './animacao-plano.mjs';
 import {
-  addToRegistro, CLIPE, CODES_OF_LOOK, ETAPAS, FRACO, GRAVE, looksOf, progressOf, RASCUNHO, readRegistro,
+  addToRegistro, ETAPA_CLIPE, CODES_OF_LOOK, ETAPAS, FRACO, GRAVE, looksOf, progressOf, ETAPA_RASCUNHO, readRegistro,
 } from './animacao-rodadas.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { addCostToInternalCounters, costProblem } from './turnos.mjs';
@@ -18,7 +18,7 @@ import {
 const FIELDS = ['etapa', 'olhar', 'veredito', 'arquivos', 'pontos', 'naoConferido', 'custo'];
 const CODES = Object.values(CODES_OF_LOOK).flat();
 
-const LISTS = { [RASCUNHO]: 'rascunhos', [CLIPE]: 'animacoes' };
+const LISTS = { [ETAPA_RASCUNHO]: 'rascunhos', [ETAPA_CLIPE]: 'animacoes' };
 
 // The path of a file as the registry has it, from the Vídeo folder, however the Crítico wrote it.
 const insideVideo = (dir, file) => path.relative(dir, path.resolve(dir, file)).split(path.sep).join('/');
@@ -27,7 +27,7 @@ const insideVideo = (dir, file) => path.relative(dir, path.resolve(dir, file)).s
 const drawingAt = (dir, registro, etapa, file) => registro[LISTS[etapa]].findLast((entry) => (
   entry.arquivo === insideVideo(dir, file) && fs.existsSync(videoPath(dir, entry.arquivo)) && sha256Of(videoPath(dir, entry.arquivo)) === entry.sha256));
 
-const lastFileOf = (registro, shot, etapa) => progressOf(registro, shot)[etapa === RASCUNHO ? 'rascunhos' : 'clips'].at(-1)?.arquivo;
+const lastFileOf = (registro, shot, etapa) => progressOf(registro, shot)[etapa === ETAPA_RASCUNHO ? 'rascunhos' : 'clips'].at(-1)?.arquivo;
 
 function pointProblem(point, cenas) {
   if (!isObject(point) || !cenas.includes(point.cena) || !isText(point.ponto)) return 'pontos must list each defect with its cena (the shot of one of arquivos), codigo, peso and ponto';
@@ -62,10 +62,12 @@ function critiqueProblem({
 
 // A judgement that is well written and comes too late: of a file drawn again since, or said twice.
 function lateRefusal({ etapa, olhar }, drawings, { document, registro }) {
-  for (const { cena, arquivo, sha256 } of drawings) {
+  for (const {
+    cena, arquivo, sha256, execucao,
+  } of drawings) {
     const ultimo = lastFileOf(registro, { ...document.cenas[cena - 1], cena }, etapa);
     if (ultimo !== arquivo) return { reason: 'not-the-last-file', cena, arquivo, ultimo: ultimo ?? null, message: `${arquivo} is not the last ${etapa} of cena ${cena}, so what was said of it holds no more: do what andamento-das-animacoes says` };
-    if (registro.criticas.some((said) => said.olhar === olhar && said.cenas.some((judged) => judged.sha256 === sha256))) {
+    if (registro.criticas.some((said) => said.olhar === olhar && said.cenas.some((judged) => judged.sha256 === sha256 && judged.execucao === execucao))) {
       return { reason: 'already-judged', cena, arquivo, message: `the look ${olhar} already judged ${arquivo}, and its first answer stands: do what andamento-das-animacoes says` };
     }
   }

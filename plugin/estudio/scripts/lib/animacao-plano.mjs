@@ -27,7 +27,7 @@ export function animationShotProblem(cena) {
   if (!Array.isArray(medidas) || medidas.length === 0 || !medidas.every(isText)) return 'animacao needs its medidas: each height, width, distance and count it is built from, one line each, with its source';
   if (nivel === EXPLICATIVA && funcao !== undefined && !PURPOSES_OF_EXPLICATIVA.includes(funcao)) return `an ${EXPLICATIVA} animacao is there to ${PURPOSES_OF_EXPLICATIVA.join(' or ')}: to ${funcao}, use a ${REALISTA} one or another look`;
   const seconds = isNumber(inicio) && isNumber(fim) ? Math.round((fim - inicio) * 1000) / 1000 : 0;
-  return seconds > LONGEST_ANIMATION_SECONDS ? `an animacao lasts at most ${LONGEST_ANIMATION_SECONDS} s (this one ${Math.round(seconds * 10) / 10} s): split it, or give part of it another look` : null;
+  return seconds > LONGEST_ANIMATION_SECONDS ? `an animacao lasts at most ${LONGEST_ANIMATION_SECONDS} s (this one ${Math.round(seconds * 100) / 100} s): split it, or give part of it another look` : null;
 }
 
 // What the 3D of the Vídeo adds up to, so she approves a Plano knowing it. Null when it has none.

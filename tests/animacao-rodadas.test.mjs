@@ -175,6 +175,13 @@ test('a clip taken back before every look watched it does not start the rounds a
   assert.deepEqual(shot.step(), { proximoPasso: 'trocar-cena' });
 });
 
+test('every look watches the clip of each execution, whatever they said of an earlier one', () => {
+  const shot = historyOf(REALISTIC).draft('a').judged('rascunho').draft('b').judged('rascunho').clip('b').judged('clipe', { luz: ['luz'] });
+  for (const execucao of ['c', 'd', 'e', 'f']) shot.draft(execucao).judged('rascunho', { luz: ['luz'] }, ['luz']);
+  assert.equal(shot.step().proximoPasso, 'desenhar-clipe', 'six rounds, and only the finish is wrong');
+  assert.deepEqual(shot.clip('f').step().olhares, LOOKS);
+});
+
 test('a shot that takes another model starts again', () => {
   const { registro } = historyOf(REALISTIC).draft('a').judged('rascunho');
   assert.deepEqual(progressOf(registro, { ...REALISTIC, modelo: 'dique' }).passo, { proximoPasso: 'desenhar-rascunho' });

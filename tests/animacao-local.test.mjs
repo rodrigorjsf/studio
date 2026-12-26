@@ -232,6 +232,29 @@ test('a finished shot whose sizes are corrected in the Plano is drawn again', ()
   const { proximoPasso, desenhar, planoMudou } = standingOf(prepared, EXPLANATORY);
   assert.deepEqual([proximoPasso, desenhar, planoMudou], ['nova-execucao', 'clipe', true]);
   assert.equal(draw(prepared, blender, EXPLANATORY).arquivo, 'animacoes/04_barco_v2.mp4', 'the same scripts answer another order');
+  assert.equal(standingOf(prepared, EXPLANATORY).proximoPasso, 'criticar-clipe', 'nobody said that this picture has the corrected size');
+});
+
+test('a finished realistic shot whose sizes are corrected goes through a draft again and gets there', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  reachClip(prepared, blender, REALISTIC);
+  draw(prepared, blender, REALISTIC);
+  judge(prepared, REALISTIC, 'clipe');
+  const plano = readPlanoOf(prepared);
+  plano.cenas[1].medidas = ['26 m de comprimento (laudo, p. 9)'];
+  writePlano(prepared.video, plano);
+  const stepOf = () => standingOf(prepared, REALISTIC).proximoPasso;
+  const { proximoPasso, desenhar, planoMudou } = standingOf(prepared, REALISTIC);
+  assert.deepEqual([proximoPasso, desenhar, planoMudou], ['nova-execucao', 'rascunho', true]);
+
+  draw(prepared, blender, REALISTIC, { rascunho: true });
+  assert.equal(stepOf(), 'criticar-rascunho');
+  assert.equal(judge(prepared, REALISTIC, 'rascunho').proximoPasso, 'desenhar-clipe');
+  const { arquivo } = draw(prepared, blender, REALISTIC);
+  assert.equal(stepOf(), 'criticar-clipe', 'the same picture answers another order, so it is judged again');
+  assert.equal(judge(prepared, REALISTIC, 'clipe').proximoPasso, 'receber');
+  assert.equal(receber(prepared, { [REALISTIC]: arquivo }).received, true);
 });
 
 test('only a Short shows a clip nobody judged there, and only while its file is there', () => {

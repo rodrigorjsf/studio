@@ -33,7 +33,7 @@ A shot lasts at most 12 seconds.
 | `trocar-cena` | six rounds and the shot still says something false: it takes another look |
 | `pronta` | nothing. `relato` has the weak points that stayed and what nobody could check |
 
-A look that found nothing grave does not watch the next draft, since it would repeat itself; every look of the level watches the first draft and the clip. A clip rejected only for its grain is drawn again from the same scripts with more samples. A note of hers on a finished clip starts the count of the six rounds again.
+A look that found nothing grave does not watch the next draft, since it would repeat itself; every look of the level watches the first draft and the clip of each execution. A clip rejected only for its grain is drawn again from the same scripts with more samples. A note of hers on a finished clip starts the count of the six rounds again.
 
 ## The files
 

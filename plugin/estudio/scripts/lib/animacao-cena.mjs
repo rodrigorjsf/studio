@@ -63,8 +63,9 @@ const framesAfter = (dir) => Math.max(LONGEST_ARRIVAL_FRAMES, Math.round(((kitOf
 
 function wordsOfShot(dir, { inicio, fim }) {
   const palavras = readJson(videoPath(dir, PALAVRAS));
-  return (Array.isArray(palavras) ? palavras : []).flatMap(({ w, s, e }, indice) => (s >= inicio - 1 / NARRADO_FPS && s < fim
-    ? [{ indice, w, s: Math.max(0, roundMs(s - inicio)), e: roundMs(e - inicio) }] : []));
+  if (!Array.isArray(palavras)) return [];
+  return palavras.flatMap((palavra, indice) => (palavra?.s >= inicio - 1 / NARRADO_FPS && palavra.s < fim
+    ? [{ indice, w: palavra.w, s: Math.max(0, roundMs(palavra.s - inicio)), e: roundMs(palavra.e - inicio) }] : []));
 }
 
 // The shot as it is drawn: `quadros` goes on under the arrival of the next shot, `noQuadro` is what is
