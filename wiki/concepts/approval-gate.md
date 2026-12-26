@@ -1,7 +1,7 @@
 ---
 title: Approval gate
 type: concept
-updated: 2026-12-18
+updated: 2026-12-26
 sources: [../sources/estudio-profissional-de-video-report.md]
 ---
 
@@ -25,6 +25,8 @@ Built (ticket #237 of spec #225): the Crítico do espectador's opinion on the fi
 Built (ticket #238 of spec #225): a Short is judged as a viewer who never saw the long Vídeo by the Crítico do espectador before any image is paid for it. A Short records its own `promessa` and `entrega` when `novo-curto` creates it (one line each; a missing one and a `promessa` equal to a sibling's are refused), and `registrar-veredito` with `"etapa": "curto"` records the verdict in `curto-vereditos.json`, bound to the Short's script or, for a Short cut from the long Narração, its stretch. `aprovar-custo` for an estimate with images or clips, and `gastar-custo` for an image or a clip, refuse a Short with no current verdict (`no-verdict`), after a first rejection (`verdict-rejected`) and after a script or a stretch that changed since its last verdict that watched (`verdict-outdated`), go on after the second rejection in a row with the open point in the answer, in the record and, under Autonomia `alta`, in "Decisões que tomei", and are never held by a verdict marked "sem assistir"; a change to an image asks for no new verdict, the cost of the narration alone is never held, and a Short from before the promise reads and goes on as it was. The verdict stands beside the two of the script (#181) with its own record and count, and `montar-curto` still asks only for those two (evidence `plugin/estudio/scripts/lib/espectador.mjs`, `plugin/estudio/scripts/lib/custo.mjs`, `plugin/estudio/scripts/lib/curto.mjs`, `tests/curto-espectador.test.mjs`, `tests/curto-promessa.test.mjs`).
 
 Built (ticket #187 of spec #225): the Shorts are made while the long Vídeo is built, and the services server's `narrate` holds a Short's narration on its verdicts. A Short's own script (`roteiro-curto.wav`) is refused `no-verdict`, `verdict-outdated` (`mudou`), `verdict-rejected`, `verdict-doubts` or `invalid-turns` until the Verificador de fatos, the Crítico de roteiro and the Crítico do espectador stand on the script and Dossiê as they are, and a hook line (`gancho.wav`) until the Crítico do espectador stands on the stretch, nothing being called or written; a Short with no promise and no verdict reads as it did, and the cost of the voice is still recorded by `gastar-custo` after the call. When a review changes a fact or a scene a Short uses, that Short alone is judged again (its verdicts are outdated by themselves) or made again, and the others stand (evidence `plugin/estudio/mcp/narration.mjs`, `plugin/estudio/scripts/lib/curto.mjs`, `tests/mcp-narrate-curto.test.mjs`, `tests/curto-construcao.test.mjs`).
+
+Built (plugin 0.10.0, [ADR 0035](../../docs/adr/0035-a-3d-shot-is-drawn-twice-and-judged-by-somebody-else.md)): a 3D shot has a gate of its own that is not hers. `receber-imagens-geradas` refuses a clip the Crítico de 3D has not approved (`clip-not-approved`), and `animar` refuses to draw a clip before its drafts were judged. She hears at her review what stayed weak and what nobody could check.
 
 Proposed project status set: Briefing → Planning → Building → Internal QC → Review (round N) → Changes requested → Approved → Delivered → Archived.
 

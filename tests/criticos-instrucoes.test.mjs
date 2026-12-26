@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { between, edicao } from './support/edicao-skill.mjs';
 import { pluginText } from './support/shipped.mjs';
 
-const CRITICOS = ['critico-de-roteiro', 'critico-do-espectador', 'verificador-de-fatos', 'qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma'];
+const CRITICOS = ['critico-de-roteiro', 'critico-do-espectador', 'verificador-de-fatos', 'qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'critico-de-3d'];
 const PICTURE_CODE = 'imagem-fora-da-narracao';
 const VIEWER_CODES = ['trecho-parado', 'promessa-atrasada', 'repeticao', 'sem-valor'];
 

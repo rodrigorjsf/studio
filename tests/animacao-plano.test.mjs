@@ -64,6 +64,7 @@ test('a realistic animation says it is a reconstruction, and takes no camera of 
   const problemsOf = (quadro) => framingProblems({ framing: { cenas: { [REALISTIC]: quadro } }, cenas: SHOTS, palavras: [] }).map(({ cena, problema }) => [cena, problema]);
 
   assert.deepEqual(problemsOf({ aviso: 'Reconstituição ilustrativa', entrada: 'corte', escurecer: 0.2 }), []);
+  assert.deepEqual(problemsOf({ aviso: 'Reconstituição ilustrativa', foco: [40, 50], modo: 'inteiro' }), [], 'a Short shows a wide clip cropped or whole');
   const [[cena, missing]] = problemsOf({});
   assert.equal(cena, REALISTIC);
   assert.match(missing, /needs aviso, like "Reconstituição ilustrativa"/);

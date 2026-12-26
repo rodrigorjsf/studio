@@ -230,6 +230,22 @@ test('a clip the Short shows again comes with what it is, when it was filmed and
   ]);
 });
 
+test('a 3D shot the Short shows again comes with its level, its model and what it explains', () => {
+  const { dir, video } = longVideo();
+  const ativo = 'animacoes/01_barco.mp4';
+  const facts = { nivel: 'explicativa', modelo: 'barco', entende: 'o peso no alto vira o barco', medidas: ['24 m de comprimento (laudo)'] };
+  const card = (inicio, fim) => ({ tipo: 'cartao', inicio, fim, visual: 'a data', texto: 'Dia 1' });
+  fs.mkdirSync(path.join(video, 'animacoes'), { recursive: true });
+  fs.writeFileSync(path.join(video, ...ativo.split('/')), 'clipe');
+  writePlano(video, { cenas: [card(0, 20), { tipo: 'animacao', inicio: 20, fim: 30, visual: 'o barco', ativo, ...facts }, card(30, 70.5)] });
+  const palavras = readJsonFile(path.join(video, 'transcricao', 'palavras.json'));
+
+  const { ativos } = novoCurto(dir, SHORT, stretchOf(palavras, FROM, TO));
+
+  assert.deepEqual(ativos.map(({ arquivo, nivel, modelo, entende, medidas, segundos }) => ({ arquivo, nivel, modelo, entende, medidas, segundos })), [{ arquivo: ativo, ...facts, segundos: 10 }]);
+  assert.equal(fs.readFileSync(path.join(folderOf(dir, SHORT), ...ativo.split('/')), 'utf8'), 'clipe');
+});
+
 test('a stretch that does not stand alone gets one narrated hook line before it, timed word by word', { skip: !hasShell && 'needs /bin/sh' }, () => {
   const speech = speechStandIn();
   try {

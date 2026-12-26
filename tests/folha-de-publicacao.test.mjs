@@ -2,11 +2,12 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { planoNarrado, writePlano } from './support/construcao.mjs';
 import { cleanup, gravadoAprovado, run } from './support/narrado.mjs';
 import { CREDITS_IN_COMMENT } from '../plugin/estudio/scripts/lib/folha-de-publicacao.mjs';
 import {
   BEATS, CLAIMS, FIRST_SECONDARY, MINIATURAS, PRIMARY_SOURCE, PROJETO, REQUEST,
-  folha, roteiroDe, videoParaEmbalar, writeDossie, writeFile,
+  cenasDoVideo, folha, roteiroDe, videoParaEmbalar, writeDossie, writeFile,
 } from './support/folha.mjs';
 
 after(cleanup);
@@ -49,6 +50,26 @@ test('the sheet file carries every title, the whole description, the thumbnails 
   assert.match(text, /AI use/);
   assert.deepEqual(out.usoDeIa, { cenas: 1 });
   assert.match(text, /1 cena com imagem gerada por IA/);
+});
+
+test('a realistic 3D shot counts in the AI use beside the generated images, and a maquette does not', () => {
+  const { dir, video, duracao, palavras } = videoParaEmbalar();
+  const facts = { modelo: 'vesuvio', entende: 'a nuvem subiu antes de descer', medidas: ['33 km de altura (Plínio)'], ativo: 'animacoes/01_vesuvio.mp4' };
+  const cenas = cenasDoVideo(duracao).map((cena) => (cena.tipo === 'arquivo' ? { ...cena, tipo: 'animacao', nivel: 'realista', ...facts } : cena));
+  writeFile(video, facts.ativo, 'clipe');
+  const sheetWith = (list) => {
+    writePlano(video, planoNarrado({ duracao, palavras, cenas: list }));
+    const { out } = folha(dir);
+    assert.equal(out.generated, true, JSON.stringify(out));
+    return { out, text: fs.readFileSync(sheetOf(video), 'utf8') };
+  };
+
+  const realistic = sheetWith(cenas);
+  assert.deepEqual(realistic.out.usoDeIa, { cenas: 1, animacoesRealistas: cenas.filter(({ nivel }) => nivel).length });
+  assert.match(realistic.text, /de animação 3D realista/);
+  const plain = sheetWith(cenas.map((cena) => (cena.nivel ? { ...cena, nivel: 'explicativa' } : cena)));
+  assert.deepEqual(plain.out.usoDeIa, { cenas: 1 });
+  assert.doesNotMatch(plain.text, /animação 3D/);
 });
 
 test('each Dossiê source is listed once, in the order the claims first cite it', () => {
