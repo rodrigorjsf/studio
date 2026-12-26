@@ -67,7 +67,7 @@ function collageProblem(cenas, index) {
   while (isCollage(cenas[last + 1])) last += 1;
   const { tipo, inicio, fim } = cenas[index];
   if (tipo === 'ia' && cenas.slice(first, last + 1).some(({ funcao }) => funcao === 'provar')) return 'an AI image shares this collage with a record that is there to provar, and would pass for evidence: give one of them another look, or part them with a shot of another look';
-  return last > first && fim - inicio < SHORTEST_COLLAGE_SECONDS ? `a picture of a collage lands and is seen in ${SHORTEST_COLLAGE_SECONDS} s or more: this shot lasts ${rounded(fim - inicio)} s` : null;
+  return last > first && rounded(fim - inicio) < SHORTEST_COLLAGE_SECONDS ? `a picture of a collage lands and is seen in ${SHORTEST_COLLAGE_SECONDS} s or more: this shot lasts ${rounded(fim - inicio)} s` : null;
 }
 
 export const statesPurposes = (cenas) => cenas.some((cena) => cena?.funcao !== undefined);

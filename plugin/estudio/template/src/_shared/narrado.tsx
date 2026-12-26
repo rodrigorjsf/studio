@@ -342,7 +342,7 @@ const Palco: React.FC<{cenas: NarradoScene[]; index: number; projeto: string; vi
   const passosDe = (n: number) => enquadramento.cenas?.[String(n + 1)]?.passos ?? [];
   const quadro = enquadramento.cenas?.[String(index + 1)] ?? {};
   const src = staticFile(`${projeto}/videos/${video}/${cena.ativo}`);
-  const stage = {src, kit, passos: passosDoPalco(cenas, index, passosDe, palavras), todos: passosDoPalco(cenas, cenas.length - 1 - [...cenas].reverse().findIndex(({ativo}) => ativo === cena.ativo), passosDe, palavras), nascem: nascidosDe(cenas, cena.ativo, passosDe)};
+  const stage = {src, kit, passos: passosDoPalco(cenas, index, passosDe, palavras, NARRADO_FPS), todos: passosDoPalco(cenas, cenas.length - 1 - [...cenas].reverse().findIndex(({ativo}) => ativo === cena.ativo), passosDe, palavras, NARRADO_FPS), nascem: nascidosDe(cenas, cena.ativo, passosDe)};
   return (
     <AbsoluteFill>
       {cena.tipo === 'maquete' ? <Maquete {...stage} /> : <Desenho {...stage} />}
