@@ -39,7 +39,7 @@ Every step has an `acao`; most have an `alvo` (an `id` of the file, or a list of
 | `queimar` | maquette: the floors of a `bloco` in flames, climbing from the first to the last | `alvo`, `andares` |
 | `contar` | drawing: the number of a `<text>` counts. It stands at `de` until its word is said, and is written as the file writes it: 1974, 2,5 or 12.000 | `alvo`, `de` (0 when left out), `ate` |
 
-`andares` counts the floors of that `bloco` from its own base, so a tower that stands on a seven-floor base has its 13th floor at `andares` 6. A name or a measure says only what the script or the Dossiê says. In a maquette, a measure in metres or kilometres, counted or written in full, is refused when its line has another length.
+`andares` counts the floors of that `bloco` from its own base, so a tower that stands on a seven-floor base has its 13th floor at `andares` 6. They show on its rows of windows, so not with `janelas: false`; a `realcar` with no `andares` lights the whole building. A name or a measure says only what the script or the Dossiê says. In a maquette, a measure in metres or kilometres, counted or written in full, is refused when its line has another length.
 
 ## A drawing (`construcao/desenhos/<nome>.svg`)
 
