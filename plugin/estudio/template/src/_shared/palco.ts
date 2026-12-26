@@ -68,7 +68,7 @@ const atua = (estado: Estado, passo: PassoNoTempo, k: number): Estado => {
   switch (passo.acao) {
     case 'surgir': return {...estado, presente: mix(estado.presente, 1, k)};
     case 'sumir': return {...estado, presente: mix(estado.presente, 0, k)};
-    case 'realcar': return {...estado, realce: mix(estado.realce, 1, k), apagado: mix(estado.apagado, 0, k), andares: passo.andares ?? estado.andares};
+    case 'realcar': return {...estado, realce: mix(estado.realce, 1, k), apagado: mix(estado.apagado, 0, k), andares: passo.andares ?? null};
     case 'apagar': return {...estado, apagado: mix(estado.apagado, 1, k), realce: mix(estado.realce, 0, k)};
     case 'normal': return {...estado, realce: mix(estado.realce, 0, k), apagado: mix(estado.apagado, 0, k), riscado: mix(estado.riscado, 0, k)};
     case 'riscar': return {...estado, riscado: mix(estado.riscado, 1, k)};
@@ -103,12 +103,14 @@ export type Fala = {s: number; e: number};
 const noChao = (passo: Passo): Passo => (passo.por?.length === 2 ? {...passo, por: [passo.por[0], 0, passo.por[1]]} : passo);
 
 // Every step taken on this stage up to and with the shot `index`, in the order it happens. A word
-// said just before its shot begins starts the step with the shot, never half way through it.
-export const passosDoPalco = (cenas: CenaDoPalco[], index: number, passosDe: (index: number) => Passo[], palavras: Fala[]): PassoNoTempo[] => {
+// said just before its shot begins starts the step with the shot, never half way through it. A shot
+// begins on a frame, which can come a little before its second: its opening steps already hold there.
+export const passosDoPalco = (cenas: CenaDoPalco[], index: number, passosDe: (index: number) => Passo[], palavras: Fala[], fps: number): PassoNoTempo[] => {
   const {ativo, tipo} = cenas[index];
   const shots = cenas.map((cena, n) => ({cena, n})).filter(({cena, n}) => n <= index && cena.ativo === ativo);
+  const naTela = (segundo: number) => Math.round(segundo * fps) / fps;
   return shots.flatMap(({cena, n}, order) => passosDe(n).map((passo) => ({
-    ...(tipo === 'maquete' ? noChao(passo) : passo), inicio: Math.max(cena.inicio, passo.gatilho ? palavras[passo.gatilho.indice]?.s ?? 0 : 0), fimDoPlano: cena.fim, abertura: order === 0 && !passo.gatilho,
+    ...(tipo === 'maquete' ? noChao(passo) : passo), inicio: Math.max(naTela(cena.inicio), passo.gatilho ? palavras[passo.gatilho.indice]?.s ?? 0 : 0), fimDoPlano: naTela(cena.fim), abertura: order === 0 && !passo.gatilho,
   }))).sort((a, b) => a.inicio - b.inicio);
 };
 

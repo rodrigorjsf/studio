@@ -123,6 +123,7 @@ function pieceProblems(peca, order) {
   const absent = Object.entries(form.needs).filter(([field]) => peca[field] === undefined).map(([field, [, wants]]) => `needs ${field}: ${wants}`);
   const problems = [...absent, ...fieldProblems(peca, { ...EVERY_PIECE, ...form.needs, ...form.takes }, ['forma'])];
   if (peca.giro !== undefined && !TURNING_FORMS.includes(peca.forma)) problems.push(`takes no giro: only ${TURNING_FORMS.join(', ')} are turned`);
+  if (peca.janelas === false && peca.chamas !== undefined) problems.push('burns at its windows: chamas needs janelas');
   if (peca.forma === 'vizinhanca' && isPositiveNumber(peca.lado) && peca.lado / (isPositiveNumber(peca.quadra) ? peca.quadra : 13) > MOST_NEIGHBOURS_A_SIDE) problems.push(`has too many buildings: keep lado under ${MOST_NEIGHBOURS_A_SIDE} times quadra`);
   return problems.map((problem) => `${name}: ${problem}`);
 }
@@ -225,6 +226,8 @@ function targetProblem(passo, { parts, tipo }) {
   if (passo.andares !== undefined) {
     const block = targets.map((id) => parts.get(id)).find(({ forma, andares }) => forma !== 'bloco' || !(andares >= passo.andares[1]));
     if (block) return 'andares counts the floors of a bloco that states its own andares, at least that many';
+    const blind = targets.find((id) => parts.get(id).janelas === false);
+    if (blind) return `andares is shown on the rows of windows, and ${blind} has none (janelas false)`;
   }
   const still = STILL_FORMS[passo.acao];
   const unmoved = tipo === 'maquete' && still ? targets.map((id) => parts.get(id).forma).find((forma) => still(forma)) : undefined;
@@ -246,10 +249,10 @@ function placesProblem(passo, { tipo }) {
 }
 
 const METRES_OF = { m: 1, metro: 1, metros: 1, km: 1000, quilômetro: 1000, quilômetros: 1000 };
-const WRITTEN_LENGTH = new RegExp(`(\\{n\\}|\\d[\\d.]*(?:,\\d+)?)\\s*(${Object.keys(METRES_OF).join('|')})(?![\\p{L}\\d²³])`, 'u');
+const WRITTEN_LENGTH = new RegExp(`(\\{n\\}|\\d[\\d.]*(?:,\\d+)?)\\s*(${Object.keys(METRES_OF).join('|')})(?![\\p{L}\\d²³]|\\s*/|\\s+por\\s)`, 'u');
 const numberWritten = (text) => Number(text.replaceAll('.', '').replace(',', '.'));
 
-// A length written over a maquette, with {n} or in full, is the one its line has.
+// A length written over a maquette (not a speed), with {n} or in full, is the one its line has.
 function metresProblem({ de, ate, texto = '', valor }) {
   const [, written, unit] = WRITTEN_LENGTH.exec(texto) ?? [];
   if (!written) return null;

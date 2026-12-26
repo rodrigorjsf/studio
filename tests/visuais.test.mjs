@@ -64,6 +64,8 @@ test('what an AI drew never shares a collage with evidence, and each picture of 
 
   const hurried = [0, 1.2].map((inicio, n) => ({ ...laid(photo, 'explicar'), inicio, fim: [1.2, 4][n] }));
   assert.match(shotLookProblem(hurried, 0, true), /lands and is seen in 1\.5 s or more: this shot lasts 1\.2 s/);
+  const justEnough = hurried.map((cena, index) => ({ ...cena, inicio: 3.1 + index * 1.5, fim: index === 0 ? 4.6 : 4.6 + 1.5 }));
+  assert.equal(shotLookProblem(justEnough, 0, true), null);
   assert.equal(shotLookProblem(hurried, 1, true), null);
 });
 

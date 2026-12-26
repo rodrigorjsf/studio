@@ -120,7 +120,7 @@ test('a drawing file is refused for what a drawing never holds, and for letterin
 
 test('each step says what it needs, acts on a part that exists and lands on a word of its shot', () => {
   const asked = (passo, tipo) => stepsAsked({ tipo, passos: [{ gatilho: cue(1), ...passo }] });
-  for (const passo of [{ acao: 'surgir', alvo: 'torre' }, { acao: 'realcar', alvo: 'torre', andares: [13, 14] }, { acao: 'camera', alvo: 'tudo', giro: 30, altura: 12 }, { acao: 'camera', em: [0, 30, 0], raio: 12 }, { acao: 'medir', de: [0, 0, 0], ate: [0, 60, 0], valor: 60, texto: '{n} m' }, { acao: 'medir', de: [0, 0], ate: [0, 2500], texto: '2,5 km de rio' }, { acao: 'medir', de: [0, 0], ate: [0, 30], texto: '300 m² de laje' }, { acao: 'queimar', alvo: 'torre', andares: [12, 18] }]) {
+  for (const passo of [{ acao: 'surgir', alvo: 'torre' }, { acao: 'realcar', alvo: 'torre', andares: [13, 14] }, { acao: 'camera', alvo: 'tudo', giro: 30, altura: 12 }, { acao: 'camera', em: [0, 30, 0], raio: 12 }, { acao: 'medir', de: [0, 0, 0], ate: [0, 60, 0], valor: 60, texto: '{n} m' }, { acao: 'medir', de: [0, 0], ate: [0, 2500], texto: '2,5 km de rio' }, { acao: 'medir', de: [0, 0], ate: [0, 30], texto: '300 m² de laje' }, { acao: 'medir', de: [0, 0], ate: [0, 340], valor: 80, texto: '{n} km/h' }, { acao: 'medir', de: [0, 0], ate: [0, 340], texto: '80 km por hora' }, { acao: 'queimar', alvo: 'torre', andares: [12, 18] }]) {
     assert.deepEqual(asked(passo), [], JSON.stringify(passo));
   }
   for (const passo of [{ acao: 'riscar', alvo: 'escada', fica: true }, { acao: 'contar', alvo: 'conta', ate: 25 }, { acao: 'medir', de: [0, 0], ate: [100, 100], texto: '40 m' }, { acao: 'nomear', alvo: 'escada', texto: 'escada' }]) {
@@ -193,12 +193,15 @@ test('the reference the Motion designer reads names every form, colour and step,
   assert.ok(steps.cenas['14'].passos.every(({ acao }) => Object.hasOwn(STAGE_STEPS, acao)));
 });
 
-test('a step that would change nothing on its part is refused', () => {
-  const content = { pecas: [TORRE, { id: 'escada', forma: 'escada', de: [0, 0, 9], ate: [0, 30, 6], largura: 2 }, { id: 'fumaca', forma: 'fumaca', em: [0, 60, 0], tamanho: [9, 9, 20] }] };
+test('a step that cannot act on its part is refused', () => {
+  const content = { pecas: [TORRE, { ...TORRE, id: 'caixa', janelas: false }, { id: 'escada', forma: 'escada', de: [0, 0, 9], ate: [0, 30, 6], largura: 2 }, { id: 'fumaca', forma: 'fumaca', em: [0, 60, 0], tamanho: [9, 9, 20] }] };
   const asked = (passo) => stepsAsked({ content, passos: [{ gatilho: cue(1), ...passo }] });
   assert.deepEqual(asked({ acao: 'girar', alvo: 'torre', graus: 20 }), []);
   assert.match(asked({ acao: 'girar', alvo: ['torre', 'escada'], graus: 20 })[0], /girar does nothing to a escada/);
   assert.match(asked({ acao: 'realcar', alvo: 'fumaca' })[0], /realcar does nothing to a fumaca/);
+  assert.deepEqual(asked({ acao: 'realcar', alvo: 'caixa' }), []);
+  for (const acao of ['realcar', 'queimar']) assert.match(asked({ acao, alvo: 'caixa', andares: [2, 3] })[0], /caixa has none/);
+  assert.match(problemsOf('maquete', { pecas: [{ ...TORRE, janelas: false, chamas: [2, 3] }] })[0], /chamas needs janelas/);
 });
 
 test('a still is drawn from the shot it falls in and from those that share its stage or its collage', () => {
