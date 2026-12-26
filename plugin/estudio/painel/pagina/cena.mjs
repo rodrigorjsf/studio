@@ -2,7 +2,7 @@ export const TILE = 16;
 export const BALLOON_MS = 12000;
 export const WALK_PIXELS_PER_SECOND = 56;
 
-const COLUMNS = 20;
+const COLUMNS = 21;
 const ROWS = 21;
 const WALL_ROWS = 2;
 const DESK_COLUMNS_WIDTH = 3;
@@ -15,16 +15,16 @@ const DIRECTOR_NAME = 'Diretor';
 const PLAN = [
   { area: 'pesquisa', col: 0, row: 2, cols: 5, rows: 5, deskColumns: 2, deskRows: 1 },
   { area: 'roteiro', col: 5, row: 2, cols: 5, rows: 5, deskColumns: 2, deskRows: 1 },
-  { area: 'narracao', col: 10, row: 2, cols: 5, rows: 5, deskColumns: 0, deskRows: 0 },
-  { area: 'arte', col: 15, row: 2, cols: 5, rows: 5, deskColumns: 2, deskRows: 1 },
-  { area: 'construcao', col: 0, row: 7, cols: 6, rows: 9, deskColumns: 2, deskRows: 2 },
-  { area: 'criticos', col: 6, row: 7, cols: 9, rows: 9, deskColumns: 3, deskRows: 2 },
-  { area: 'entrega', col: 15, row: 7, cols: 5, rows: 9, deskColumns: 2, deskRows: 1 },
-  { area: HOME, col: 0, row: 16, cols: 20, rows: 5, deskColumns: 2, deskRows: 1 },
+  { area: 'narracao', col: 10, row: 2, cols: 3, rows: 5, deskColumns: 0, deskRows: 0 },
+  { area: 'arte', col: 13, row: 2, cols: 8, rows: 5, deskColumns: 3, deskRows: 1 },
+  { area: 'construcao', col: 0, row: 7, cols: 5, rows: 9, deskColumns: 2, deskRows: 2 },
+  { area: 'criticos', col: 5, row: 7, cols: 11, rows: 9, deskColumns: 4, deskRows: 2 },
+  { area: 'entrega', col: 16, row: 7, cols: 5, rows: 9, deskColumns: 2, deskRows: 1 },
+  { area: HOME, col: 0, row: 16, cols: 21, rows: 5, deskColumns: 2, deskRows: 1 },
 ];
 
 const LOUNGE_FIRST_COLUMN = 5;
-const LOUNGE_ROWS = [{ row: 18, columns: 10 }, { row: 20, columns: 9 }];
+const LOUNGE_ROWS = [{ row: 18, columns: 11 }, { row: 20, columns: 10 }];
 
 const WALL_PROPS = [
   { piece: 'quadro-grande', x: 2 * TILE, y: 0 },
@@ -32,24 +32,22 @@ const WALL_PROPS = [
   { piece: 'relogio', x: 9 * TILE, y: 0 },
   { piece: 'estante-dupla', x: 11 * TILE, y: 0 },
   { piece: 'quadro-pequeno', x: 14 * TILE, y: 0 },
-  { piece: 'quadro-grande', x: 16 * TILE, y: 0 },
+  { piece: 'quadro-grande', x: 17 * TILE, y: 0 },
 ];
 
 const PROPS = [
   { piece: 'estante', col: 10, row: 3 },
   { piece: 'microfone', col: 11, row: 5 },
-  { piece: 'planta', col: 14, row: 4 },
-  { piece: 'lixeira', col: 5, row: 15 },
-  { piece: 'planta', col: 14, row: 15 },
-  { piece: 'camera', col: 16, row: 14 },
-  { piece: 'microfone', col: 19, row: 14 },
-  { piece: 'planta', col: 15, row: 12 },
   { piece: 'planta', col: 10, row: 6 },
-  { piece: 'sofa', col: 15, row: 20 },
-  { piece: 'poltrona', col: 17, row: 20 },
-  { piece: 'planta', col: 19, row: 20 },
-  { piece: 'mesa-pequena', col: 16, row: 19 },
-  { piece: 'cafe', col: 17, row: 18, over: true },
+  { piece: 'planta', col: 16, row: 12 },
+  { piece: 'lixeira', col: 20, row: 12 },
+  { piece: 'camera', col: 17, row: 14 },
+  { piece: 'microfone', col: 20, row: 14 },
+  { piece: 'sofa', col: 16, row: 20 },
+  { piece: 'poltrona', col: 18, row: 20 },
+  { piece: 'planta', col: 20, row: 20 },
+  { piece: 'mesa-pequena', col: 17, row: 19 },
+  { piece: 'cafe', col: 18, row: 18, over: true },
 ];
 
 const PIECE_SIZES = {

@@ -15,7 +15,7 @@ const WIDE = 760;
 const NARROW = 360;
 const NARRATE = 'mcp__plugin_estudio_services__narrate';
 const prompt = `Trabalhe no vídeo projetos/${PROJECT}/videos/${VIDEO}`;
-const ON_DESK = ['motion-designer', 'pesquisador-de-arquivo', 'roteirista-estrategista', 'artista-generativo', 'finalizador', 'critico-de-roteiro', 'critico-do-espectador', 'verificador-de-fatos', 'qc-tecnico'];
+const ON_DESK = ['motion-designer', 'pesquisador-de-arquivo', 'roteirista-estrategista', 'artista-generativo', 'finalizador', 'critico-de-roteiro', 'critico-do-espectador', 'verificador-de-fatos', 'qc-tecnico', 'animador-3d', 'critico-de-3d'];
 
 const SCENE = `JSON.parse(document.getElementById('estudio').dataset.cena ?? '[]')`;
 const allSettled = `${SCENE}.every((figure) => figure.pose !== 'walking')`;
@@ -43,7 +43,7 @@ test('records stills of the Painel at a few moments: the studio at rest, a perso
   const stopped = (agent, persona, message) => session.personaStopped(agent, persona, message);
   try {
     await page.open(painel.address);
-    await page.until(`document.getElementById('estudio')?.hidden === false && ${SCENE}.length`, 20);
+    await page.until(`document.getElementById('estudio')?.hidden === false && ${SCENE}.length`, 22);
     await still(page, '01-rest.png', WIDE);
     assert.deepEqual(JSON.parse(await page.evaluate(`JSON.stringify([...new Set(${SCENE}.filter((entry) => entry.persona !== 'diretor').map((entry) => entry.place))])`)), ['rest']);
 

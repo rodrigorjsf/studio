@@ -71,7 +71,7 @@ test('the studio has a room for each area of the cast table and a desk, in the p
   assert.equal(layout.stations.find((station) => station.home === 'helper').area, cast.ajudante.area);
   assert.equal(layout.stations.find((station) => station.home === 'diretor').area, cast.diretor.area);
   assert.deepEqual(layout.stations.map((station) => station.home).filter(Boolean).sort(), [...Object.keys(cast.personas), 'diretor', 'helper'].sort());
-  assert.ok(desksOf('criticos').length >= 6);
+  assert.ok(desksOf('criticos').length >= 7);
   assert.equal(new Set(layout.stations.map((station) => `${station.seat.col},${station.seat.row}`)).size, layout.stations.length, 'no two desks share a seat');
 });
 

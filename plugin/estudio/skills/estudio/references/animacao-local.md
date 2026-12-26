@@ -1,8 +1,39 @@
 # Local animations: the `animacao` shots, drawn with Blender
 
-A Narrado Vídeo may show a mechanism instead of telling it: how a dam gives way, why a boat rolls over, which way the water came, how high a building was beside a person. That shot is `animacao`: a short 3D clip drawn by the Blender on her computer. It costs nothing, never touches Gemini, and is plainly an illustration, so nobody takes it for a photograph.
+A Narrado Vídeo may show a thing instead of telling it: how a dam gives way, why a boat rolls over, which way the water came, how high a building was beside a person. That shot is `animacao`: a short 3D clip drawn by the Blender on her computer. It costs nothing, never touches Gemini, and is plainly an illustration, so nobody takes it for a photograph.
 
-The **Motion designer** makes them. The studio never installs Blender: `animacao-local` says whether this computer has one (4.2 or newer), and where it does not, the Plano has no `animacao` shot.
+The **Animador 3D** makes them, the **Crítico de 3D** judges them, and the studio's commands hold both to the order below. The studio never installs Blender: `animacao-local` says whether this computer has one (4.2 or newer), and where it does not, the Plano has no `animacao` shot. Any other 3D made for a Vídeo goes through the same rounds. The quick `maquete` of the template is another kind of shot, with its own manual ([desenho-e-maquete](desenho-e-maquete.md)).
+
+## The two levels
+
+The Plano says in `nivel` how far each shot is taken, beside its `modelo`, its `entende` and its `medidas`, each with its source.
+
+| | `realista` | `explicativa` |
+|---|---|---|
+| What it is for | the main object or event of the Vídeo, one or two shots | a place, a height, a distance or an order made clear (`funcao` `situar` or `explicar`) |
+| Engine | Cycles, always | EEVEE, or Cycles with `"motor": "cycles"` |
+| Looks of the Crítico | `movimento`, `fatos` and `luz` | `fatos` alone |
+| Executions | two judged drafts or more, then the clip from the approved draft's own files | one judged draft, then a new execution drawn as the clip |
+| Finish | the best picture this computer can draw | may be plain, when that lets the Vídeo have more of them |
+| A wrong fact, measure or era | rejects | rejects |
+
+A shot lasts at most 12 seconds.
+
+## The rounds
+
+`andamento-das-animacoes "<estudio>" "<projeto>" "<nome do vídeo>"` answers, for each `animacao` shot, what comes next in `proximoPasso`. Nobody has to remember it, and a build that stopped goes on from there:
+
+| `proximoPasso` | What is done |
+|---|---|
+| `desenhar-rascunho` | the Animador 3D writes the ficha and the scripts and draws the first draft |
+| `criticar-rascunho`, `criticar-clipe` | one Crítico de 3D for each look in `olhares`, on `arquivo`; each answer is recorded with `registrar-critica-3d` |
+| `nova-execucao` | the Animador 3D works every point into a new execution and draws what `desenhar` says (`rascunho` or `clipe`). `outraAbordagem`: two rounds brought no gain, so the approach changes and not the detail. `tempoMudou`: the Plano moved the shot after its file was drawn |
+| `desenhar-clipe` | `animar` draws the clip from the same scripts, with the `amostras` the answer names when it names them. `ressalvas`: the points of finish that six rounds did not cure, said to her at the end |
+| `receber` | `receber-imagens-geradas` writes `arquivo` into the Plano |
+| `trocar-cena` | six rounds and the shot still says something false: it takes another look |
+| `pronta` | nothing. `relato` has the weak points that stayed and what nobody could check |
+
+A look that found nothing grave does not watch the next draft, since it would repeat itself; every look of the level watches the first draft and the clip. A clip rejected only for its grain is drawn again from the same scripts with more samples.
 
 ## The files
 
@@ -10,11 +41,13 @@ Everything is in the Vídeo's `animacoes/` folder:
 
 | File | What it is |
 |---|---|
-| `animacoes/<modelo>/modelo.py` | the object and its surroundings, built once by `montar(palco)`; `<modelo>` is the `modelo` of the shots in the Plano |
+| `animacoes/<modelo>/modelo.py` | the object and its surroundings, built once by `montar(palco)`; `<modelo>` is the `modelo` of the shots in the Plano. Helpers and textures stay beside it, and are part of the model |
 | `animacoes/<modelo>/cena-NN.py` | one shot, `NN` its number in the Plano with two digits: `animar(palco)` sets the camera and the moves |
-| `animacoes/<modelo>/provas/` | the stills you look at before drawing the clip |
+| `animacoes/<modelo>/ficha-NN.md` | what the shot shows, from what sources, and the answers to the Crítico's points |
+| `animacoes/<modelo>/provas/` | the stills |
+| `animacoes/<modelo>/rascunhos/cena-NN-rK/` | each draft: `clipe.mp4`, `folha.jpg` (12 moments), `quadro.png` (one frame at the size of the clip) and the scripts it came from |
 | `animacoes/NN_<modelo>.mp4` | the clip of the shot, muted, 1920 x 1080 (1080 x 1920 in a Short), 30 frames a second |
-| `animacoes/animacoes.json` | which clip was drawn from which scripts; written by `animar`, never by you |
+| `animacoes/animacoes.json` | every draft, judgement and clip; written by the commands, never by you |
 
 **One model, many shots.** The model is built once and every shot opens the same one, so the object is identical in every scene and a new shot costs only its own drawing. Build everything the shots need in `modelo.py`, name each part, and in a shot find a part by its name (`palco.object('casco')`), move it, hide it or look at it from elsewhere. A Vídeo of 12 to 15 minutes needs one model, two at most.
 
@@ -25,8 +58,8 @@ Both functions receive `palco`, the stage. Units are metres, z is up, the ground
 ```python
 # animacoes/barragem/modelo.py
 def montar(palco):
-    earth = palco.material('terra', '#7A5A3C', rough=0.95)
-    fill = palco.material('rejeito', '#6B3A1E', rough=0.4)
+    earth = palco.material('terra', '#7A5A3C', rough=0.95, surface='terra')
+    fill = palco.material('rejeito', '#6B3A1E', rough=0.4, surface='lama')
     palco.ground('vale', (400, 300), lambda x, y: -0.03 * x + 0.002 * y * y, earth)
     palco.solid('dique', [(-20, 0), (20, 0), (4, 18), (-4, 18)], 120, (0, 0, 0), earth)
     palco.path('onda', [(12, 0, 2), (60, 6, -1), (180, -10, -5)], 9, fill, flat=0.4)
@@ -42,21 +75,26 @@ def animar(palco):
 
 | Call | What it makes |
 |---|---|
-| `material(name, color, rough, metal, glow, alpha)` | a surface; `color` is `#RRGGBB` or a colour of the Kit by name (`fundo`, `primaria`, `destaque`, `texto`) |
+| `material(name, color, rough, metal, glow, alpha, surface, detail)` | a surface; `color` is `#RRGGBB` or a colour of the Kit by name (`fundo`, `primaria`, `destaque`, `texto`). `surface` gives it the patches, relief and uneven shine of the real thing: `terra`, `areia`, `lama`, `grama`, `pedra`, `concreto`, `metal`, `pintura`, `madeira`; `detail` makes the pattern finer or coarser |
 | `box(name, size, at, material, parent)` | a block: a building, a wall, a deck |
 | `solid(name, profile, width, at, material, parent)` | a side view `[(x, z), …]` given a width along y: a dam, a ramp, a slab in section |
-| `loft(name, sections, material, parent)` | a skin over cross sections with the same number of points: a hull, a tunnel |
+| `loft(name, sections, material, parent)`, `sheet(name, points, material)`, `mesh(name, vertices, faces, material)` | a skin over cross sections (a hull, a tunnel), a surface through a grid of points, any shape |
 | `cylinder(name, radius, height, at, material, parent, top, sides, turn)`, `ball(name, radius, at, material, parent, scale)` | round shapes; `top=0` makes a cone |
 | `ground(name, (x, y), height, material)` | land whose height is `height(x, y)`: a valley, a shore |
 | `path(name, points, radius, material, parent, flat)` | a tube that `grow` draws from its start: a flow, a route, a cable |
 | `water(name, size, material, waves, level)` | open water with moving waves |
+| `trees()`, `crowns()`, `stones()`, `scatter(name, spots, sizes, things)` | trees for near, crowns for beyond a kilometre, rocks, and thousands of copies of any of them over the land |
 | `person(name, at, material, parent, height)` | a plain figure with no face |
-| `arrow(name, start, end, material, parent, radius)`, `label(name, text, at, size, color)` | a pointer, and a few words that always face the camera (call `camera` first) |
+| `arrow(name, start, end, material, parent, radius)`, `label(name, text, at, size, color)` | a pointer, and a few words in the Kit's typeface that always face the camera (call `camera` first). A Kit with no typeface file refuses `label`: the words then go in `rotulo` of the framing file |
 | `group(name, at, parent)` | an empty holder: move it and all its parts move |
-| `look(name, turn)`, `lamp(name, at, color, energy, parent)` | the light: `dia`, `entardecer`, `noite`, `estudio` (the Kit's `fundo` behind), and a lamp |
-| `camera(at, to, lens, end, end_to)` | the camera, travelling from `at` to `end` over the shot |
+| `look(name, turn)`, `lamp(name, at, color, energy, parent)` | the light: `dia`, `nublado`, `entardecer`, `noite`, `estudio` (the Kit's `fundo` behind), and a lamp |
+| `clouds(cover)`, `air(far)`, `mist(density)` | clouds over the sky, distance that pales what is far (last in `modelo.py`, no time and no grain), and real mist, which costs both |
+| `camera(at, to, lens, end, end_to, blur)` | the camera, travelling from `at` to `end` over the shot |
 | `move`, `turn` (degrees), `resize`, `grow`, each `(object, [(second, value), …])`; `show(object, second)`, `hide(object)` | the moves |
-| `word(indice)`, `palavras`, `segundos`, `random` | when a word is said, the words of the shot, its length, and a random generator that repeats |
+| `alive(sheet, points_at)` | a surface worked out again for every frame: growth, a flood, a slide |
+| `word(indice)`, `palavras`, `segundos`, `random`, `modelo` | when a word is said, the words of the shot, its length, a random generator that repeats, and what `modelo.py` defines, by name |
+
+`natureza.py` and `nos.py`, beside the stage, have the tools under these: noise (`field`), layers (`beds`), and the nodes of a material in a few words (`Nos`). A script may import them.
 
 ## Drawing
 
@@ -64,18 +102,30 @@ def animar(palco):
 "<node>" "<plugin>/scripts/estudio.mjs" animar "<estudio>" "<projeto>" "<nome do vídeo>" "<ffmpeg>" "<ffprobe>" '{"cenas": [12], "prova": true}'
 ```
 
-1. **Stills first.** With `"prova": true` it draws the start, the middle and the end of each shot at half size into `provas/` (or give the seconds: `"prova": [0.5, 3.2]`). Open every one and hold it against the rules below. Fix the scripts and draw the stills again, up to four rounds.
-2. **Then the clips**, without `prova`: `'{"cenas": [12, 31]}'`. Run it in the background: a shot of six seconds takes about two minutes on a computer with a graphics card, and several without one. It draws one shot after another and answers each one's `arquivo`. A shot whose scripts did not change is not drawn again (`reaproveitada`), a changed one gets a new name (`12_barco_v2.mp4`), and a run that stopped goes on from the frame where it was when you ask for it again.
-3. Report each clip with the number of its shot: `{"12": "animacoes/12_barco.mp4"}`. The Diretor records it in the Plano.
+| Request | What it draws |
+|---|---|
+| `{"cenas": [12], "prova": true}` | the start, the middle and the end at half size; `"prova": [0.5, 3.2]` draws those seconds |
+| `{"cenas": [12], "prova": [3.2], "inteira": true, "amostras": 192}` | a still at the size and the samples of the clip: 48, 96 (the usual) or 192. It answers `minutosDoClipe` |
+| `{"cenas": [12], "rascunho": true}` | the draft: the whole movement at half size, its sheet and one frame at the size of the clip |
+| `{"cenas": [12]}` | the clip, when its turn came |
 
-It refuses, and nothing is drawn: `not-animacao-shot`, `script-not-found` (`arquivos`), `plano-not-approved`, `not-building`, `render-running` (another render of the Estúdio is running: wait for it, never stop it), `no-blender`, `old-blender`, `no-ffmpeg`. `blender-failed` carries Blender's own message: read it, fix the script, ask again. `clip-failed` names what is wrong with the clip.
+A still takes seconds. A draft of eight seconds takes about six minutes with Cycles on a good card and its clip about forty; the maquette in EEVEE takes a few minutes. So start a draft and a clip in the background, with the answer in a file, and wait for it in steps of a few minutes:
+
+```bash
+"<node>" "<plugin>/scripts/estudio.mjs" animar … '{"cenas": [12], "rascunho": true}' > "<temporary file>"      # run in the background
+timeout 540 bash -c 'until [ -s "<temporary file>" ]; do sleep 5; done'; cat "<temporary file>"                 # again until it answers
+```
+
+A shot whose files did not change is not drawn again (`reaproveitada`), a new clip gets a new name (`12_barco_v2.mp4`), and a run that stopped goes on from the frame where it was when you ask for it again. Every answer names the graphics card in `placa`, and an `aviso` when Blender named none.
+
+It refuses, and nothing is drawn: `not-animacao-shot`, `script-not-found` (`arquivos`), `plano-not-approved`, `not-building`, `no-blender`, `old-blender`, `no-ffmpeg`, `invalid-request`; `render-running` (another render of the Estúdio is running: wait for it, never stop it); `low-memory` (`livreMb`, `precisaMb`: wait for what is running, or she closes programs); `no-graphics-card` (a `realista` shot is never drawn by the processor, which would take hours: the Diretor changes its level or its look). The order of the rounds refuses `draft-not-judged` (`olhares`), `draft-not-approved`, `one-draft-only`, `not-the-judged-draft`, `same-as-draft`, `clip-rejected` and `rounds-spent`, each with what to do in `message`. `blender-failed` carries Blender's own message: read it, fix the script, ask again. `clip-failed` names what is wrong with the clip.
 
 ## What makes one good
 
 - **It shows what is being said, when it is said.** Start each move on its word with `word()`. A shot explains one thing; when the narration goes on to the next, the next shot does.
 - **Quantities, order and position are the script's and the Dossiê's.** Three floors are three floors, the second tank arrives second, the water comes from the side the source says. A size the Dossiê does not give is a plausible one, and the shot never presents it as measured: no number on screen that the Dossiê does not hold.
-- **It never claims to be a calculation.** A list, a crack or a flood path you drew shows the direction of the effect. The first `animacao` shot of a Vídeo carries the label `Reconstituição ilustrativa` through `rotulo` in `construcao/enquadramento.json`.
-- **The part that matters stands out.** One accent colour (`destaque`) on the part the narration names, quiet colours on the rest. The subject fills at least half of the frame's height, with nothing cut off by accident and no label over it.
+- **It never claims to be a record or a calculation.** A list, a crack or a flood path you drew shows the direction of the effect. A `realista` shot carries `"aviso": "Reconstituição ilustrativa"` in `construcao/enquadramento.json`, and the render refuses it without one.
+- **The part that matters stands out** because the others are darker, never because its colour changed. The subject fills at least half of the frame's height, with nothing cut off by accident and no label over it.
 - **One slow camera move**, or none. Never a full turn around the object, never a jump inside a shot.
 - **People are plain figures**, small, still or walking; never a fall, a body or a face. A shot of victims is not an animation.
-- **Simple and finished beats detailed and rough.** Bevelled blocks with good light read well. Never let two shapes cross, float above the ground or flicker into each other: look for it in the stills.
+- **A maquette is simple and finished.** Bevelled blocks with good light read well, and beat detail left half done. Never let two shapes cross, float above the ground or flicker into each other: look for it in the stills.

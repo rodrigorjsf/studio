@@ -31,6 +31,8 @@ const CRITIC_VERDICTS = [
   ['guardiao-da-marca', 'Aprovado.', 'aprovado'],
   ['guardiao-da-marca', "reprovado\ncor: at 12 s the title is #2A6FDB; the Kit's cores are #111111, #FFD400", 'reprovou: cor'],
   ['revisor-de-plataforma', 'reprovado\narea-livre: at 18 s the caption ends inside the bottom 420 px', 'reprovou: área livre'],
+  ['critico-de-3d', 'reprovado\nescala: at 2.4 s the wall is 40 px beside a 4 m truck of 60 px\nmaterial: at 3 s, lower left, the mud looks like plastic\nMust survive: the light of the first second', 'reprovou: tamanho errado, materiais'],
+  ['critico-de-3d', 'aprovado\ncor: at 1 s the grass is a little grey', 'aprovado'],
   ['critico-de-roteiro', 'Preciso de mais um dia para decidir', 'terminou'],
   ['critico-de-roteiro', '', 'terminou'],
   ['motion-designer', 'aprovado', 'terminou'],
@@ -78,7 +80,7 @@ test('a log line that names a code outside its Crítico\'s table, or a verdict f
   stopPainel(live.painel);
 });
 
-const CRITICS = ['critico-de-roteiro', 'critico-do-espectador', 'verificador-de-fatos', 'qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma'];
+const CRITICS = ['critico-de-roteiro', 'critico-do-espectador', 'verificador-de-fatos', 'qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'critico-de-3d'];
 const CODE_TABLE_HEADER = /^\| (?:`codigo`|`check`|Code) \|/;
 
 function codesOfBrief(persona) {

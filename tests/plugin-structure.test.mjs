@@ -77,6 +77,10 @@ function fixture(files = {}) {
       '---\nname: estrategista-de-embalagem\nmodel: claude-opus-5-6\neffort: medium\ntools: Bash, Read\ncolor: purple\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/agents/analista-do-canal.md':
       '---\nname: analista-do-canal\nmodel: claude-opus-5-6\neffort: medium\ntools: Bash, Read\ncolor: green\ndescription: A persona.\n---\nBody\n',
+    'plugin/estudio/agents/animador-3d.md':
+      '---\nname: animador-3d\nmodel: claude-opus-5-6\neffort: xhigh\ntools: Bash, Read, Write, Edit\ncolor: orange\ndescription: A persona.\n---\nBody\n',
+    'plugin/estudio/agents/critico-de-3d.md':
+      '---\nname: critico-de-3d\nmodel: claude-opus-5-6\neffort: xhigh\ntools: Bash, Read\ncolor: green\ndescription: A persona.\n---\nBody\n',
     'plugin/estudio/skills/estudio/references/platform-rules.md':
       '# Platform rules\n\n## YouTube\n\n- [official] YouTube ignores every hashtag past 60. sourced: 2026-09-30 <https://support.google.com/youtube/answer/6390658>\n',
   };
@@ -1295,7 +1299,7 @@ test('a hooks.json that names an event the Painel reporter does not read is reje
   assertRejected(fixture({ 'plugin/estudio/hooks/hooks.json': JSON.stringify({ hooks: { Eclipse: lost } }) }), 'hooks.json: declares the event "Eclipse", which the Painel reporter does not read: add it to REPORTED_HOOK_EVENTS in plugin/estudio/scripts/lib/painel-registro.mjs, or remove it from hooks.json');
 });
 
-const CAST_PERSONAS = ['social-media', 'verificador-de-fatos', 'pesquisador-de-arquivo', 'critico-de-roteiro', 'critico-do-espectador', 'estrategista-de-embalagem', 'analista-do-canal'];
+const CAST_PERSONAS = ['social-media', 'verificador-de-fatos', 'pesquisador-de-arquivo', 'critico-de-roteiro', 'critico-do-espectador', 'estrategista-de-embalagem', 'analista-do-canal', 'animador-3d', 'critico-de-3d'];
 const ART_COMMIT = '746663cbc0a35ac7a9ed27b2e5f26f1ad5fe38bc';
 const THIRD_PARTY_FILE = 'plugin/estudio/THIRD_PARTY.md';
 const VENDOR_FILE = 'plugin/estudio/vendor.json';
