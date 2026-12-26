@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  EXPLANATORY, MODEL, REALISTIC, SHOTS, andamento, animar, critique, draw, evolve, judge, point, reachClip, readPlanoOf, receber, registrarCritica, registroOf, scriptOf, standingOf, videoComAnimacoes, write,
+  EXPLANATORY, MODEL, REALISTIC, SHOTS, andamento, animar, critique, draw, evolve, judge, lastFileOf, point, reachClip, readPlanoOf, receber, registrarCritica, registroOf, scriptOf, standingOf, videoComAnimacoes, write,
 } from './support/animacao.mjs';
 import { writePlano } from './support/construcao.mjs';
+import { markAsShort } from './support/espectador.mjs';
 import { cleanup, runWithEnv } from './support/narrado.mjs';
 import { standInBlender } from './support/stand-in-blender.mjs';
 import { needsFfmpeg, solidImage, streamsOf, tools } from './support/tools.mjs';
 import { contactSheet, encodeClip } from '../plugin/estudio/scripts/lib/animacao-desenho.mjs';
-import { freeRamForBlender, installFoldersIn } from '../plugin/estudio/scripts/lib/blender.mjs';
+import { freeRamForBlender, installFoldersIn, pathForBlender } from '../plugin/estudio/scripts/lib/blender.mjs';
 import { renderLockFile } from '../plugin/estudio/scripts/lib/render-lock.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 
@@ -212,17 +213,135 @@ test('a clip of other words, or one nobody drew here, never enters the Plano', (
   Object.assign(plano.cenas[3], { inicio: 4.5, gatilho: { indice: 9, palavra: 'palavra9' } });
   writePlano(prepared.video, plano);
   const refused = receber(prepared, { [EXPLANATORY]: arquivo });
-  assert.deepEqual([refused.reason, refused.passo], ['clip-not-approved', { proximoPasso: 'nova-execucao', desenhar: 'clipe', tempoMudou: true }]);
+  assert.deepEqual([refused.reason, refused.passo], ['clip-not-approved', { proximoPasso: 'nova-execucao', desenhar: 'clipe', planoMudou: true }]);
 });
 
-test('a Short shows a clip of its long Vídeo as ready, with no rounds of its own', () => {
+test('a finished shot whose sizes are corrected in the Plano is drawn again', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  reachClip(prepared, blender, EXPLANATORY);
+  const { arquivo } = draw(prepared, blender, EXPLANATORY);
+  judge(prepared, EXPLANATORY, 'clipe');
+  receber(prepared, { [EXPLANATORY]: arquivo });
+  assert.equal(standingOf(prepared, EXPLANATORY).proximoPasso, 'pronta');
+
+  const plano = readPlanoOf(prepared);
+  plano.cenas[3].medidas = ['26 m de comprimento (laudo, p. 9)'];
+  writePlano(prepared.video, plano);
+
+  const { proximoPasso, desenhar, planoMudou } = standingOf(prepared, EXPLANATORY);
+  assert.deepEqual([proximoPasso, desenhar, planoMudou], ['nova-execucao', 'clipe', true]);
+  assert.equal(draw(prepared, blender, EXPLANATORY).arquivo, 'animacoes/04_barco_v2.mp4', 'the same scripts answer another order');
+});
+
+test('only a Short shows a clip nobody judged there, and only while its file is there', () => {
+  const ativo = 'animacoes/04_barco.mp4';
   const cenas = structuredClone(SHOTS);
-  cenas[3].ativo = 'animacoes/04_barco.mp4';
+  cenas[3].ativo = ativo;
   const prepared = videoComAnimacoes({ cenas, scripts: false });
+  const stepOf = () => standingOf(prepared, EXPLANATORY).proximoPasso;
 
-  const standing = standingOf(prepared, EXPLANATORY);
+  write(prepared.video, ativo, 'clipe');
+  assert.equal(stepOf(), 'desenhar-rascunho', 'a long Vídeo has every clip judged');
 
-  assert.deepEqual([standing.proximoPasso, standing.arquivo, standing.reaproveitada], ['pronta', 'animacoes/04_barco.mp4', true]);
+  markAsShort(prepared);
+  const { proximoPasso, arquivo, reaproveitada } = standingOf(prepared, EXPLANATORY);
+  assert.deepEqual([proximoPasso, arquivo, reaproveitada], ['pronta', ativo, true]);
+
+  fs.rmSync(inVideo(prepared, ativo));
+  assert.equal(stepOf(), 'desenhar-rascunho');
+});
+
+test('what is written in the sheet of a shot leaves its judged draft as it was', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  write(prepared.video, `animacoes/${MODEL}/ficha-02.md`, 'primeira versão\n');
+  reachClip(prepared, blender, REALISTIC);
+
+  write(prepared.video, `animacoes/${MODEL}/ficha-02.md`, 'com as respostas aos pontos\n');
+
+  assert.equal(draw(prepared, blender, REALISTIC).arquivo, 'animacoes/02_barco.mp4');
+});
+
+test('a maquette goes on with the engine its last drawing had, unless another is asked', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  const engineOf = (request) => draw(prepared, blender, EXPLANATORY, request).motor;
+  assert.equal(engineOf({ rascunho: true, motor: 'cycles' }), 'cycles');
+  judge(prepared, EXPLANATORY, 'rascunho');
+  evolve(prepared, EXPLANATORY);
+  assert.equal(engineOf({}), 'cycles');
+  judge(prepared, EXPLANATORY, 'clipe', [{ olhar: 'fatos', ...point(EXPLANATORY, { codigo: 'ruido' }) }]);
+
+  const again = draw(prepared, blender, EXPLANATORY);
+
+  assert.deepEqual([again.motor, again.amostras], ['cycles', 192]);
+  assert.equal(engineOf({ prova: true }), 'cycles');
+  assert.equal(engineOf({ prova: true, motor: 'eevee' }), 'eevee');
+});
+
+test('a damaged record of the rounds stops everything and is never written over', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  const { arquivo } = draw(prepared, blender, REALISTIC, { rascunho: true });
+  const good = registroOf(prepared);
+  write(prepared.video, 'animacoes/02_barco.mp4', 'clipe');
+  for (const damaged of ['{"rascunhos": [', JSON.stringify({ ...good, criticas: [{ olhar: 'luz' }] }), JSON.stringify({ ...good, animacoes: undefined })]) {
+    write(prepared.video, 'animacoes/animacoes.json', damaged);
+    const answers = [
+      andamento(prepared),
+      animar(prepared, blender, { cenas: [REALISTIC], rascunho: true }),
+      registrarCritica(prepared, critique(arquivo, 'rascunho', 'luz')),
+      receber(prepared, { [REALISTIC]: 'animacoes/02_barco.mp4' }),
+    ];
+    assert.deepEqual(answers.map(({ reason }) => reason), Array(4).fill('invalid-animacoes'), damaged);
+    assert.equal(fs.readFileSync(inVideo(prepared, 'animacoes/animacoes.json'), 'utf8'), damaged);
+  }
+});
+
+test('a judgement counts for the file it watched, once, and not for one drawn since', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  const answer = (arquivo, olhar = 'luz') => registrarCritica(prepared, critique(arquivo, 'rascunho', olhar));
+  const first = draw(prepared, blender, REALISTIC, { rascunho: true }).arquivo;
+  assert.equal(answer(inVideo(prepared, first)).recorded, true, 'a whole path names the same file');
+  assert.equal(answer(first).reason, 'already-judged');
+  evolve(prepared, REALISTIC);
+  const second = draw(prepared, blender, REALISTIC, { rascunho: true }).arquivo;
+
+  const late = answer(first, 'fatos');
+
+  assert.deepEqual([late.recorded, late.reason, late.ultimo], [false, 'not-the-last-file', second]);
+  assert.equal(answer(second, 'fatos').recorded, true);
+  assert.deepEqual(registroOf(prepared).criticas.map(({ olhar, cenas }) => [olhar, cenas[0].arquivo]), [['luz', first], ['fatos', second]]);
+});
+
+test('two trials of one still with other samples stay side by side', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  const trial = (amostras) => draw(prepared, blender, REALISTIC, { prova: [0.5], inteira: true, amostras }).provas[0].arquivo;
+
+  const files = [trial(48), trial(192)];
+
+  assert.deepEqual(files, ['48', '192'].map((samples) => `animacoes/${MODEL}/provas/cena-02-inteira-${samples}-1.png`));
+  for (const file of files) assert.ok(isThere(prepared, file));
+});
+
+test('the Blender of Windows is given the Windows name of a file nobody wrote yet, or none at all', { skip: process.platform === 'win32' }, () => {
+  const bin = newTemporaryFolder('estudio wslpath ');
+  // Like wslpath: only what exists has a Windows name.
+  fs.writeFileSync(path.join(bin, 'wslpath'), '#!/bin/sh\n[ -e "$2" ] || exit 1\nprintf \'%s\\n\' "\\\\\\\\wsl.localhost\\\\Ubuntu$(printf %s "$2" | tr / \'\\\\\')"\n', { mode: 0o755 });
+  const folder = newTemporaryFolder('estudio quadros ');
+  const before = process.env.PATH;
+  process.env.PATH = `${bin}:${before}`;
+  try {
+    const nameOf = (file) => pathForBlender({ programa: '/mnt/f/Blender/blender.exe' }, file, { platform: 'linux' });
+    assert.equal(nameOf(path.join(folder, 'inteiro.png')), `\\\\wsl.localhost\\Ubuntu${folder.replaceAll('/', '\\')}\\inteiro.png`);
+    assert.equal(nameOf(path.join(folder, 'nada', 'inteiro.png')), null);
+    assert.equal(pathForBlender({ programa: 'blender' }, '/x/y.png', { platform: 'linux' }), '/x/y.png');
+  } finally {
+    process.env.PATH = before;
+  }
 });
 
 test('a judgement names its look, its file and points the studio can act on, and its verdict follows from them', () => {
@@ -230,7 +349,8 @@ test('a judgement names its look, its file and points the studio can act on, and
   const blender = standInBlender();
   draw(prepared, blender, REALISTIC, { rascunho: true });
   draw(prepared, blender, EXPLANATORY, { rascunho: true });
-  const good = critique(REALISTIC, 'rascunho', 'luz', [point(REALISTIC)]);
+  const [realistic, maquette] = [REALISTIC, EXPLANATORY].map((cena) => lastFileOf(prepared, cena, 'rascunho'));
+  const good = critique(realistic, 'rascunho', 'luz', [point(REALISTIC)]);
   const refused = (change) => {
     const out = registrarCritica(prepared, { ...good, ...change });
     assert.deepEqual([out.recorded, out.reason], [false, 'invalid-critique'], JSON.stringify(change));
@@ -239,9 +359,11 @@ test('a judgement names its look, its file and points the studio can act on, and
 
   assert.match(refused({ etapa: 'prova' }), /etapa/);
   assert.match(refused({ olhar: 'cor' }), /olhar must be one of: movimento, fatos, luz/);
-  assert.match(refused({ etapa: 'clipe' }), /cena 2 has no clipe to judge/);
-  assert.match(refused({ cenas: [1], pontos: [] }), /cena 1 has no rascunho/);
-  assert.match(refused({ cenas: [EXPLANATORY], pontos: [], veredito: 'aprovado' }), /cena 4 is explicativa: it is judged with fatos/);
+  assert.match(refused({ etapa: 'clipe' }), /clipe\.mp4 is not a clipe that animar drew/);
+  assert.match(refused({ arquivos: [] }), /arquivos must list/);
+  assert.match(refused({ arquivos: ['ativos/porto.mp4'], pontos: [] }), /ativos\/porto\.mp4 is not a rascunho/);
+  assert.match(refused({ cenas: [REALISTIC] }), /cenas is not a field/);
+  assert.match(refused({ arquivos: [maquette], pontos: [], veredito: 'aprovado' }), /cena 4 is explicativa: it is judged with fatos/);
   assert.match(refused({ pontos: [point(EXPLANATORY)] }), /pontos must list/);
   assert.match(refused({ pontos: [point(REALISTIC, { codigo: 'feio' })] }), /codigo/);
   assert.match(refused({ pontos: [point(REALISTIC, { peso: 'grave' })] }), /peso/);

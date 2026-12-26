@@ -65,9 +65,13 @@ export function findBlender({ env = process.env, platform = process.platform, ws
 
 const isWindowsBlenderOnWsl = ({ programa }, platform) => platform === 'linux' && WINDOWS_PROGRAM.test(programa);
 
-// The path as Blender reads it: from WSL, the Windows Blender needs the Windows name of a file.
-export const pathForBlender = (blender, file, { platform = process.platform } = {}) => (
-  isWindowsBlenderOnWsl(blender, platform) ? converted('-w', file) ?? file : file);
+// The path as Blender reads it, or null when it has none: from WSL, the Windows Blender needs the Windows
+// name of a file. Only the folder is converted, because `wslpath` may refuse a file not written yet.
+export function pathForBlender(blender, file, { platform = process.platform } = {}) {
+  if (!isWindowsBlenderOnWsl(blender, platform)) return file;
+  const folder = converted('-w', path.dirname(file));
+  return folder && path.win32.isAbsolute(folder) ? path.win32.join(folder, path.basename(file)) : null;
+}
 
 // The memory Blender will draw from, in MB: that of Windows when the studio runs in WSL and Blender does
 // not. Null when the computer does not say.

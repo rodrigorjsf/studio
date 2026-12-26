@@ -11,7 +11,7 @@ The Plano says in `nivel` how far each shot is taken, beside its `modelo`, its `
 | | `realista` | `explicativa` |
 |---|---|---|
 | What it is for | the main object or event of the Vídeo, one or two shots | a place, a height, a distance or an order made clear (`funcao` `situar` or `explicar`) |
-| Engine | Cycles, always | EEVEE, or Cycles with `"motor": "cycles"` |
+| Engine | Cycles, always | EEVEE, or Cycles with `"motor": "cycles"`; the next drawing keeps the one the last had |
 | Looks of the Crítico | `movimento`, `fatos` and `luz` | `fatos` alone |
 | Executions | two judged drafts or more, then the clip from the approved draft's own files | one judged draft, then a new execution drawn as the clip |
 | Finish | the best picture this computer can draw | may be plain, when that lets the Vídeo have more of them |
@@ -27,13 +27,13 @@ A shot lasts at most 12 seconds.
 |---|---|
 | `desenhar-rascunho` | the Animador 3D writes the ficha and the scripts and draws the first draft |
 | `criticar-rascunho`, `criticar-clipe` | one Crítico de 3D for each look in `olhares`, on `arquivo`; each answer is recorded with `registrar-critica-3d` |
-| `nova-execucao` | the Animador 3D works every point into a new execution and draws what `desenhar` says (`rascunho` or `clipe`). `outraAbordagem`: two rounds brought no gain, so the approach changes and not the detail. `tempoMudou`: the Plano moved the shot after its file was drawn |
+| `nova-execucao` | the Animador 3D works every point into a new execution and draws what `desenhar` says (`rascunho` or `clipe`). `outraAbordagem`: two rounds brought no gain, so the approach changes and not the detail. `planoMudou`: the Plano changed the shot after its file was drawn: its time, its words, its `entende` or its `medidas` |
 | `desenhar-clipe` | `animar` draws the clip from the same scripts, with the `amostras` the answer names when it names them. `ressalvas`: the points of finish that six rounds did not cure, said to her at the end |
 | `receber` | `receber-imagens-geradas` writes `arquivo` into the Plano |
 | `trocar-cena` | six rounds and the shot still says something false: it takes another look |
 | `pronta` | nothing. `relato` has the weak points that stayed and what nobody could check |
 
-A look that found nothing grave does not watch the next draft, since it would repeat itself; every look of the level watches the first draft and the clip. A clip rejected only for its grain is drawn again from the same scripts with more samples.
+A look that found nothing grave does not watch the next draft, since it would repeat itself; every look of the level watches the first draft and the clip. A clip rejected only for its grain is drawn again from the same scripts with more samples. A note of hers on a finished clip starts the count of the six rounds again.
 
 ## The files
 
@@ -43,8 +43,8 @@ Everything is in the Vídeo's `animacoes/` folder:
 |---|---|
 | `animacoes/<modelo>/modelo.py` | the object and its surroundings, built once by `montar(palco)`; `<modelo>` is the `modelo` of the shots in the Plano. Helpers and textures stay beside it, and are part of the model |
 | `animacoes/<modelo>/cena-NN.py` | one shot, `NN` its number in the Plano with two digits: `animar(palco)` sets the camera and the moves |
-| `animacoes/<modelo>/ficha-NN.md` | what the shot shows, from what sources, and the answers to the Crítico's points |
-| `animacoes/<modelo>/provas/` | the stills |
+| `animacoes/<modelo>/ficha-NN.md` | what the shot shows, from what sources, and the answers to the Crítico's points. No `.md` is part of the model, so writing in it leaves a judged draft as it was |
+| `animacoes/<modelo>/provas/` | the stills: `cena-NN-1.png` and on, drawn over at each request, and `cena-NN-inteira-<amostras>-1.png` at the size of the clip, so two trials stay side by side |
 | `animacoes/<modelo>/rascunhos/cena-NN-rK/` | each draft: `clipe.mp4`, `folha.jpg` (12 moments), `quadro.png` (one frame at the size of the clip) and the scripts it came from |
 | `animacoes/NN_<modelo>.mp4` | the clip of the shot, muted, 1920 x 1080 (1080 x 1920 in a Short), 30 frames a second |
 | `animacoes/animacoes.json` | every draft, judgement and clip; written by the commands, never by you |
@@ -109,16 +109,18 @@ def animar(palco):
 | `{"cenas": [12], "rascunho": true}` | the draft: the whole movement at half size, its sheet and one frame at the size of the clip |
 | `{"cenas": [12]}` | the clip, when its turn came |
 
-A still takes seconds. A draft of eight seconds takes about six minutes with Cycles on a good card and its clip about forty; the maquette in EEVEE takes a few minutes. So start a draft and a clip in the background, with the answer in a file, and wait for it in steps of a few minutes:
+A still takes seconds. A draft of eight seconds takes about six minutes with Cycles on a good card and its clip about forty; the maquette in EEVEE takes a few minutes. So start a draft and a clip in the background, with the answer in a file and the longest `timeout` the tool takes (7200000: the usual half hour would stop a clip midway), and wait for it in steps of a few minutes:
 
 ```bash
-"<node>" "<plugin>/scripts/estudio.mjs" animar … '{"cenas": [12], "rascunho": true}' > "<temporary file>"      # run in the background
-timeout 540 bash -c 'until [ -s "<temporary file>" ]; do sleep 5; done'; cat "<temporary file>"                 # again until it answers
+"<node>" "<plugin>/scripts/estudio.mjs" animar … '{"cenas": [12], "rascunho": true}' > "<temporary file>" & echo $! > "<temporary file>.pid"; wait      # run in the background
+timeout 540 bash -c 'while [ ! -s "<temporary file>" ] && kill -0 "$(cat "<temporary file>.pid")"; do sleep 5; done'; cat "<temporary file>"             # again until it answers
 ```
+
+`No such process` with no answer means that the drawing was stopped: ask for it again, and never go on waiting.
 
 A shot whose files did not change is not drawn again (`reaproveitada`), a new clip gets a new name (`12_barco_v2.mp4`), and a run that stopped goes on from the frame where it was when you ask for it again. Every answer names the graphics card in `placa`, and an `aviso` when Blender named none.
 
-It refuses, and nothing is drawn: `not-animacao-shot`, `script-not-found` (`arquivos`), `plano-not-approved`, `not-building`, `no-blender`, `old-blender`, `no-ffmpeg`, `invalid-request`; `render-running` (another render of the Estúdio is running: wait for it, never stop it); `low-memory` (`livreMb`, `precisaMb`: wait for what is running, or she closes programs); `no-graphics-card` (a `realista` shot is never drawn by the processor, which would take hours: the Diretor changes its level or its look). The order of the rounds refuses `draft-not-judged` (`olhares`), `draft-not-approved`, `one-draft-only`, `not-the-judged-draft`, `same-as-draft`, `clip-rejected` and `rounds-spent`, each with what to do in `message`. `blender-failed` carries Blender's own message: read it, fix the script, ask again. `clip-failed` names what is wrong with the clip.
+It refuses, and nothing is drawn: `not-animacao-shot`, `script-not-found` (`arquivos`), `plano-not-approved`, `not-building`, `no-blender`, `old-blender`, `no-ffmpeg`, `invalid-request`; `render-running` (another render of the Estúdio is running: wait for it, never stop it); `low-memory` (`livreMb`, `precisaMb`: wait for what is running, or she closes programs); `invalid-animacoes` (`animacoes.json` is damaged: report it, never write it yourself); `no-graphics-card` (a `realista` shot is never drawn by the processor, which would take hours: the Diretor changes its level or its look). The order of the rounds refuses `draft-not-judged` (`olhares`), `draft-not-approved`, `one-draft-only`, `not-the-judged-draft`, `same-as-draft`, `clip-rejected` and `rounds-spent`, each with what to do in `message`. `blender-failed` carries Blender's own message: read it, fix the script, ask again. `clip-failed` names what is wrong with the clip.
 
 ## What makes one good
 

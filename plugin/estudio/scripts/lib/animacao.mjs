@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import {
-  animationShot, animationStage, executionOf, filesOfShot, missingScripts, modelFolder, timingOf, twoDigits,
+  animationShot, animationStage, executionOf, filesOfShot, missingScripts, modelFolder, orderOf, twoDigits,
 } from './animacao-cena.mjs';
 import {
   contactSheet, encodeClip, framesFolder, runBlender, sourceDigest,
@@ -70,30 +70,43 @@ function requestOf(text) {
 }
 
 // A realista shot is always drawn by Cycles, whose light behaves as the real one; the maquette by
-// EEVEE, which takes seconds a shot, unless it is asked otherwise.
-function drawingOf({ nivel }, { prova, inteira, rascunho, motor = EEVEE, amostras }, suggested) {
+// EEVEE, which takes seconds a shot, unless it is asked otherwise. `before` is what the shot was last
+// drawn with: what the Crítico de 3D judged is not drawn next by another engine unasked.
+function drawingOf({ nivel }, {
+  prova, inteira, rascunho, motor, amostras,
+}, before) {
   const isHalf = rascunho || Boolean(prova && !inteira);
-  const engine = nivel === REALISTA ? CYCLES : motor;
-  const samples = isHalf ? SAMPLES[engine].rascunho : amostras ?? suggested ?? SAMPLES[engine].final;
+  const engine = nivel === REALISTA ? CYCLES : motor ?? before.motor ?? EEVEE;
+  const samples = isHalf ? SAMPLES[engine].rascunho : amostras ?? before.amostras ?? SAMPLES[engine].final;
   const forced = process.env.ESTUDIO_BLENDER_MOTOR;
   return forced ? {
     motor: forced, amostras: TEST_SAMPLES, meia: isHalf, processador: true,
   } : { motor: engine, amostras: samples, meia: isHalf };
 }
 
+function drawnBefore(registro, shot) {
+  const { passo: { amostras }, rascunhos, clips } = progressOf(registro, shot);
+  return { motor: (clips.at(-1) ?? rascunhos.at(-1))?.motor, amostras };
+}
+
 const samplesOfClip = ({ desenho: { motor } }) => (process.env.ESTUDIO_BLENDER_MOTOR ? TEST_SAMPLES : SAMPLES[motor].final);
 
 const minutesOfClip = ({ quadros }, secondsPerFrame) => (secondsPerFrame ? Math.ceil((secondsPerFrame * quadros) / 60) : null);
 
-function proofFrames({ cena, modelo, noQuadro }, prova) {
+// Stills at the size of the clip have their samples in the name, so two trials can be put side by side.
+function proofFrames({
+  cena, modelo, noQuadro, desenho: { amostras },
+}, { prova, inteira }) {
   const frames = prova === true
     ? PROOF_MOMENTS.map((part) => Math.max(1, Math.round(part * noQuadro)))
     : prova.map((second) => Math.min(noQuadro, 1 + Math.round(second * NARRADO_FPS)));
-  return [...new Set(frames)].map((frame, index) => [frame, `${modelFolder(modelo)}/${PROOFS}/cena-${twoDigits(cena)}-${index + 1}.png`]);
+  const trial = inteira ? `inteira-${amostras}-` : '';
+  return [...new Set(frames)].map((frame, index) => [frame, `${modelFolder(modelo)}/${PROOFS}/cena-${twoDigits(cena)}-${trial}${index + 1}.png`]);
 }
 
 function prove(context, shot, { prova, inteira }) {
-  const frames = proofFrames(shot, prova);
+  const frames = proofFrames(shot, { prova, inteira });
+  fs.mkdirSync(videoPath(context.dir, `${modelFolder(shot.modelo)}/${PROOFS}`), { recursive: true });
   const { refusal, placa, medida } = runBlender(context, shot, { frames });
   if (refusal) return { refusal };
   return {
@@ -157,7 +170,7 @@ function draw(context, shot, { rascunho }) {
     sha256: sha256Of(videoPath(dir, arquivo)),
     origem,
     execucao,
-    tempo: timingOf(shot),
+    pedido: orderOf(shot),
     motor: shot.desenho.motor,
     amostras: shot.desenho.amostras,
     placa,
@@ -203,13 +216,14 @@ function drawAlone(context, shots, request) {
 function shotsOf(stage, { cenas, prova, rascunho, ...request }) {
   const { dir } = stage;
   const registro = readRegistro(dir);
+  if (registro.refusal) return registro;
   const shots = cenas.map((cena) => {
     const shot = animationShot(stage, cena);
     if (shot.refusal) return shot;
     if (shot.nivel === REALISTA && request.motor === EEVEE) return { refusal: { reason: 'invalid-request', cena, message: `a ${REALISTA} shot is always drawn by ${CYCLES}` } };
     const whyNot = rascunho ? draftRefusal : clipRefusal;
     const refusal = missingScripts(dir, shot) ?? (prova ? null : whyNot(registro, shot, executionOf(dir, shot)));
-    return refusal ? { refusal } : { ...shot, desenho: drawingOf(shot, { prova, rascunho, ...request }, progressOf(registro, shot).passo.amostras) };
+    return refusal ? { refusal } : { ...shot, desenho: drawingOf(shot, { prova, rascunho, ...request }, drawnBefore(registro, shot)) };
   });
   return { shots, refusal: shots.find(({ refusal }) => refusal)?.refusal };
 }
@@ -219,6 +233,11 @@ function lowMemory(blender) {
   return livre === null || livre >= FREE_RAM_NEEDED_MB ? null : {
     reason: 'low-memory', livreMb: livre, precisaMb: FREE_RAM_NEEDED_MB, message: `this computer has ${livre} MB of memory free and a 3D scene needs ${FREE_RAM_NEEDED_MB} MB: wait for what is running to end, or she closes programs, and ask again`,
   };
+}
+
+function fontFileOf(dir, font) {
+  const file = isText(font) ? path.join(dir, '..', '..', ...font.split('/')) : null;
+  return file && isFile(file) ? file : null;
 }
 
 const NO_CARD = 'Blender named no graphics card: say so to the Diretor, because this drawing may have been made by the processor';
@@ -240,7 +259,7 @@ export function animar(folder, projetoNome, videoNome, ffmpeg, ffprobe, requestT
   const kit = kitOfVideo(dir);
   const font = kit?.tipografia?.titulo?.arquivo;
   const context = {
-    folder, dir, blender, ffmpeg, ffprobe, cores: kit?.cores ?? {}, fonte: isText(font) ? path.join(dir, '..', '..', ...font.split('/')) : null, tamanho: { largura, altura },
+    folder, dir, blender, ffmpeg, ffprobe, cores: kit?.cores ?? {}, fonte: fontFileOf(dir, font), tamanho: { largura, altura },
   };
   const result = request.prova ? eachShot(shots, (shot) => prove(context, shot, request)) : drawAlone(context, shots, request);
   if (result.refusal) return refuse(result.refusal);

@@ -8,10 +8,11 @@
 //
 // A wrong fact, size or era keeps a shot out at both levels, whatever the round.
 import fs from 'node:fs';
+import { writeAtomically } from '../../mcp/outputs.mjs';
 import { REALISTA } from './animacao-plano.mjs';
 import { ANIMACOES_REGISTRO } from './layout.mjs';
 import { videoPath } from './narracao-estagio.mjs';
-import { isObject, readJson } from './valores.mjs';
+import { isObject, isText, readJson } from './valores.mjs';
 
 const REGISTRO_SCHEMA_VERSION = 1;
 export const RASCUNHO = 'rascunho';
@@ -34,16 +35,27 @@ const ROUNDS_WITH_NO_GAIN = 2;
 export const SAMPLES_OF_CLIP = [48, 96, 192];
 export const samplesAfter = (samples) => SAMPLES_OF_CLIP.find((next) => next > samples) ?? null;
 
+const isDrawing = (entry) => isObject(entry) && [entry.arquivo, entry.sha256, entry.execucao].every(isText);
+const isJudgement = (entry) => isObject(entry) && [entry.cenas, entry.pontos].every((list) => Array.isArray(list) && list.every(isObject)) && Array.isArray(entry.naoConferido);
+const KEPT = { rascunhos: isDrawing, criticas: isJudgement, animacoes: isDrawing };
+
+// Every draft, judgement and clip of the Vídeo, or {refusal} when the file is there and damaged, so a new
+// entry never erases the rounds already paid for.
 export function readRegistro(dir) {
-  const read = readJson(videoPath(dir, ANIMACOES_REGISTRO));
-  const listOf = (key) => (Array.isArray(read?.[key]) ? read[key].filter(isObject) : []);
-  return { rascunhos: listOf('rascunhos'), criticas: listOf('criticas'), animacoes: listOf('animacoes') };
+  const file = videoPath(dir, ANIMACOES_REGISTRO);
+  if (!fs.existsSync(file)) return { rascunhos: [], criticas: [], animacoes: [] };
+  const read = readJson(file);
+  const isWhole = isObject(read) && Object.entries(KEPT).every(([key, isEntry]) => Array.isArray(read[key]) && read[key].every(isEntry));
+  if (!isWhole) return { refusal: { reason: 'invalid-animacoes', message: `${ANIMACOES_REGISTRO} is damaged: it holds what every 3D shot went through, so put back a good copy of it before anything else is drawn or judged` } };
+  const { rascunhos, criticas, animacoes } = read;
+  return { rascunhos, criticas, animacoes };
 }
 
 export function addToRegistro(dir, key, entry) {
-  const registro = readRegistro(dir);
+  const { refusal, ...registro } = readRegistro(dir);
+  if (refusal) throw new Error(refusal.message);
   const updated = { schemaVersion: REGISTRO_SCHEMA_VERSION, ...registro, [key]: [...registro[key], entry] };
-  fs.writeFileSync(videoPath(dir, ANIMACOES_REGISTRO), `${JSON.stringify(updated, null, 2)}\n`);
+  writeAtomically(videoPath(dir, ANIMACOES_REGISTRO), `${JSON.stringify(updated, null, 2)}\n`, 'the rounds of the 3D shots');
 }
 
 const isGrave = ({ peso }) => peso === GRAVE;
@@ -96,20 +108,44 @@ function stepOfClip(clip, { standing: { olhares, graves }, rounds, desenhar }) {
   return afterRejection({ rounds, graves, desenhar, goOn: { proximoPasso: 'receber', arquivo } });
 }
 
-function realisticStep({ rascunhos, clips, judgements, nivel }) {
+// The judgements made since the last clip that was let through, `current` apart: a note of hers on a
+// finished shot starts the count of its rounds again.
+function sinceLetThrough({ clips, judgements, nivel }, current, roundsIn) {
+  let from = 0;
+  for (const clip of clips.filter(({ execucao }) => execucao !== current?.execucao)) {
+    const heard = judgements.slice(0, judgements.findLastIndex(({ sha256 }) => sha256 === clip.sha256) + 1);
+    const { olhares, graves } = standingOf(clip, { judgements: heard, nivel, needsEveryLook: clip === clips[0] });
+    const wentOnWeak = roundsIn(heard.slice(from)).length >= MOST_ROUNDS && !graves.some(isFact);
+    if (olhares.length === 0 && (graves.length === 0 || wentOnWeak)) from = heard.length;
+  }
+  return judgements.slice(from);
+}
+
+const draftRounds = (judgements) => roundsOf(judgements.filter(({ etapa }) => etapa === RASCUNHO));
+
+function realisticStep(shot) {
+  const {
+    rascunhos, clips, judgements, nivel,
+  } = shot;
   const draft = rascunhos.at(-1);
-  const rounds = roundsOf(judgements.filter(({ etapa }) => etapa === RASCUNHO));
   const clip = clips.findLast(({ execucao }) => execucao === draft.execucao);
-  if (clip) return stepOfClip(clip, { standing: standingOf(clip, { judgements, nivel, needsEveryLook: clips.length === 1 }), rounds, desenhar: RASCUNHO });
+  const rounds = draftRounds(sinceLetThrough(shot, clip, draftRounds));
+  if (clip) return stepOfClip(clip, { standing: standingOf(clip, { judgements, nivel, needsEveryLook: clip === clips[0] }), rounds, desenhar: RASCUNHO });
   const { olhares, graves } = standingOf(draft, { judgements, nivel });
   if (olhares.length > 0) return { proximoPasso: 'criticar-rascunho', arquivo: draft.arquivo, olhares };
   if (graves.length > 0) return afterRejection({ rounds, graves, desenhar: RASCUNHO, goOn: { proximoPasso: 'desenhar-clipe' } });
-  return rounds.length < FEWEST_REALISTIC_DRAFTS ? { proximoPasso: 'nova-execucao', desenhar: RASCUNHO } : { proximoPasso: 'desenhar-clipe' };
+  return draftRounds(judgements).length < FEWEST_REALISTIC_DRAFTS ? { proximoPasso: 'nova-execucao', desenhar: RASCUNHO } : { proximoPasso: 'desenhar-clipe' };
 }
 
-function explanatoryStep({ rascunhos, clips, judgements, nivel }) {
+function explanatoryStep(shot) {
+  const {
+    rascunhos, clips, judgements, nivel,
+  } = shot;
   const clip = clips.at(-1);
-  if (clip) return stepOfClip(clip, { standing: standingOf(clip, { judgements, nivel }), rounds: roundsOf(judgements), desenhar: CLIPE });
+  if (clip) {
+    const rounds = roundsOf(sinceLetThrough(shot, clip, roundsOf));
+    return stepOfClip(clip, { standing: standingOf(clip, { judgements, nivel }), rounds, desenhar: CLIPE });
+  }
   const { arquivo, sha256 } = rascunhos.at(-1);
   const { olhares } = standingOf({ sha256 }, { judgements, nivel });
   return olhares.length > 0 ? { proximoPasso: 'criticar-rascunho', arquivo, olhares } : { proximoPasso: 'nova-execucao', desenhar: CLIPE };
@@ -135,9 +171,11 @@ export function progressOf(registro, { cena, modelo, nivel }) {
 
 const plainPoint = ({ segundo, ponto }) => ({ ...(segundo !== undefined && { segundo }), ponto });
 
-// What the Diretor says of a finished clip: what stayed weak, and what nobody could check.
-export function reportOf({ judgements }, { sha256 }) {
-  const own = judgements.filter((judged) => judged.sha256 === sha256);
+// What the Diretor says of a finished clip: what stayed weak, and what nobody could check. A clip drawn
+// again with more samples was watched only by the look that saw the noise, so what the others said of the
+// clip before it, drawn from the same scripts, still holds.
+export function reportOf({ judgements }, { execucao }) {
+  const own = latestBy(judgements.filter((judged) => judged.etapa === CLIPE && judged.execucao === execucao), 'olhar');
   return { pontosFracos: pointsOf(own).map(plainPoint), naoConferido: [...new Set(own.flatMap(({ naoConferido }) => naoConferido))] };
 }
 

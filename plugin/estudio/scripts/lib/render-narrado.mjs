@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256IfPresent, sha256Of } from '../../mcp/file-hash.mjs';
+import { isAnimation } from './animacao-plano.mjs';
 import { mixedAudioProblem } from './audio-narrado.mjs';
 import { narradoBuildStage } from './construcao-narrado.mjs';
 import { previaJudgement } from './espectador.mjs';
@@ -82,11 +83,11 @@ export function assetProblems({ dir, document, video, folder, projetoNome }) {
   return { missing, unrecorded };
 }
 
-// The archive clips the edit cannot draw as it frames them, each with its shot.
+// The archive clips and the 3D ones the edit cannot draw as it frames them, each with its shot.
 export function clipProblems({ dir, document, composition }, ffprobe) {
   const framing = readJson(videoPath(dir, ENQUADRAMENTO));
   return document.cenas.flatMap((cena, index) => {
-    if (cena.tipo !== 'arquivo' || !CLIP_FILE.test(cena.ativo ?? '')) return [];
+    if (!(cena.tipo === 'arquivo' || isAnimation(cena)) || !CLIP_FILE.test(cena.ativo ?? '')) return [];
     const refusal = clipDrawingRefusal(mediaOf(ffprobe, videoPath(dir, cena.ativo)), {
       segundos: cena.fim - cena.inicio, quadro: framing?.cenas?.[String(index + 1)], frame: FRAME_SIZES[composition],
     });

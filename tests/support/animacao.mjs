@@ -58,9 +58,9 @@ export const standingOf = (prepared, cena) => andamento(prepared).cenas.find((sh
 
 export const point = (cena, more = {}) => ({ cena, codigo: 'luz', peso: 'impede', segundo: 0.5, onde: 'no casco', ponto: 'o casco não tem sombra de contato', ...more });
 
-// One judgement; `pontos` is what the look found, and the verdict follows from it.
-export const critique = (cena, etapa, olhar, pontos = []) => ({
-  etapa, olhar, cenas: [cena], pontos, veredito: pontos.some(({ peso }) => peso === 'impede') ? 'reprovado' : 'aprovado', naoConferido: [],
+// One judgement of `arquivo`; `pontos` is what the look found, and the verdict follows from it.
+export const critique = (arquivo, etapa, olhar, pontos = []) => ({
+  etapa, olhar, arquivos: [arquivo], pontos, veredito: pontos.some(({ peso }) => peso === 'impede') ? 'reprovado' : 'aprovado', naoConferido: [],
 });
 
 let executions = 0;
@@ -71,8 +71,11 @@ export function evolve({ video }, cena) {
 
 const LOOKS = { [REALISTIC]: ['movimento', 'fatos', 'luz'], [EXPLANATORY]: ['fatos'] };
 
+export const lastFileOf = (prepared, cena, etapa) => registroOf(prepared)[etapa === 'rascunho' ? 'rascunhos' : 'animacoes'].findLast((drawn) => drawn.cena === cena).arquivo;
+
 export function judge(prepared, cena, etapa, pontos = [], looks = LOOKS[cena]) {
-  const answers = looks.map((olhar) => registrarCritica(prepared, critique(cena, etapa, olhar, pontos.filter((found) => found.olhar === olhar).map(({ olhar: _, ...found }) => found))));
+  const arquivo = lastFileOf(prepared, cena, etapa);
+  const answers = looks.map((olhar) => registrarCritica(prepared, critique(arquivo, etapa, olhar, pontos.filter((found) => found.olhar === olhar).map(({ olhar: _, ...found }) => found))));
   answers.forEach((answer) => assert.equal(answer.recorded, true, JSON.stringify(answer)));
   return answers.at(-1).proximosPassos[0];
 }

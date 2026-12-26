@@ -61,7 +61,12 @@ export function runBlender(context, shot, { frames, pasta, inteiro }) {
   const {
     blender, dir, cores, fonte, tamanho,
   } = context;
-  const inBlender = (file) => pathForBlender(blender, file);
+  const unreachable = [];
+  const inBlender = (file) => {
+    const converted = pathForBlender(blender, file);
+    if (converted === null) unreachable.push(file);
+    return converted;
+  };
   const inVideo = (file) => inBlender(videoPath(dir, file));
   const request = {
     ...tamanho,
@@ -84,10 +89,12 @@ export function runBlender(context, shot, { frames, pasta, inteiro }) {
   };
   abandonRequestsOfTheDead();
   const requestFile = path.join(WORK_FOLDER, `pedido-${process.pid}.json`);
+  const args = ['-b', '--factory-startup', '--offline-mode', '--python-exit-code', '1', '-P', inBlender(RUNNER), '--', inBlender(requestFile)];
+  if (unreachable.length > 0) {
+    return { refusal: { reason: 'blender-failed', cena: shot.cena, modelo: shot.modelo, message: `the Blender of Windows cannot reach these files of WSL (wslpath gave them no Windows name): ${unreachable.join(', ')}` } };
+  }
   fs.writeFileSync(requestFile, JSON.stringify(request));
-  const run = runTool(blender.programa, [
-    '-b', '--factory-startup', '--offline-mode', '--python-exit-code', '1', '-P', inBlender(RUNNER), '--', inBlender(requestFile),
-  ], { encoding: 'utf8', maxBuffer: LOG_BYTES, windowsHide: true });
+  const run = runTool(blender.programa, args, { encoding: 'utf8', maxBuffer: LOG_BYTES, windowsHide: true });
   fs.rmSync(requestFile, { force: true });
   const events = eventsOf(run.stdout ?? '');
   if (run.status === 0 && events.fim) return { placa: events.placa?.placa ?? null, medida: events.cena };

@@ -299,8 +299,9 @@ test('the plan of the chunks needs the shots to have their files, recorded in th
   assert.equal(plan(silent.dir).reason, 'not-mixed');
 });
 
-function withClip(size, seconds, framing) {
-  const clip = { ...SHOTS[1], midia: 'video', registro: 'acontecimento', gravadoEm: '2015', ativo: 'ativos/azul.mp4' };
+const FOOTAGE = { ...SHOTS[1], midia: 'video', registro: 'acontecimento', gravadoEm: '2015', ativo: 'ativos/azul.mp4' };
+
+function withClip(size, seconds, framing, clip = FOOTAGE) {
   const prepared = fixture({ cenas: [SHOTS[0], clip], assets: { 'verde.png': '#20A060' }, recorded: false });
   ffmpeg('-f', 'lavfi', '-i', `color=c=blue:s=${size}:r=30:d=${seconds}`, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', inVideo(prepared.video, clip.ativo));
   recordAsset(prepared.dir, SHOTS[0].ativo, 1);
@@ -321,6 +322,20 @@ test('the plan of the chunks refuses an archive clip that would freeze before it
 
   assert.equal(plan(withClip('640x360', 2.5, { modo: 'inteiro', escala: 0.6 }).dir).planned, true);
   assert.equal(plan(withClip('1920x1080', 2.5).dir).planned, true);
+});
+
+test('a 3D clip a Short shows for longer than it lasts is refused like an archive one', needsFfmpeg, () => {
+  const {
+    inicio, fim, visual, gatilho,
+  } = SHOTS[1];
+  const drawn = {
+    tipo: 'animacao', nivel: 'explicativa', modelo: 'barco', entende: 'o barco vira', medidas: ['24 m (laudo, p. 3)'], inicio, fim, visual, gatilho, ativo: 'ativos/azul.mp4',
+  };
+
+  const short = plan(withClip('1920x1080', 1, undefined, drawn).dir);
+
+  assert.deepEqual([short.reason, short.cenas.map(({ cena, problema }) => [cena, problema])], ['clips-not-ready', [[2, 'clip-too-short']]]);
+  assert.equal(plan(withClip('1920x1080', 2.5, undefined, drawn).dir).planned, true);
 });
 
 test('the plan splits the Narração into chunks of equal frames, the last one shorter, and clears the chunks of an earlier plan', needsFfmpeg, () => {

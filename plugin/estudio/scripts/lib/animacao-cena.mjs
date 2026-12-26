@@ -16,6 +16,7 @@ import { findVideo } from './video.mjs';
 
 const MODEL_SCRIPT = 'modelo.py';
 const SHOT_SCRIPT = /^cena-\d+\.py$/;
+const NOTES = /\.md$/i;
 
 export const twoDigits = (number) => String(number).padStart(2, '0');
 export const modelFolder = (modelo) => `${ANIMACOES}/${modelo}`;
@@ -23,9 +24,9 @@ export const shotScript = (modelo, cena) => `${modelFolder(modelo)}/cena-${twoDi
 export const modelScript = (modelo) => `${modelFolder(modelo)}/${MODEL_SCRIPT}`;
 
 // What the model is built from: every file beside `modelo.py` (a helper, a texture, a height map), and
-// none of the scripts that move it in a shot.
+// none of the scripts that move it in a shot nor of the sheets written about it.
 export const modelFiles = (dir, modelo) => fs.readdirSync(videoPath(dir, modelFolder(modelo)), { withFileTypes: true })
-  .filter((entry) => entry.isFile() && !SHOT_SCRIPT.test(entry.name))
+  .filter((entry) => entry.isFile() && !SHOT_SCRIPT.test(entry.name) && !NOTES.test(entry.name))
   .map(({ name }) => `${modelFolder(modelo)}/${name}`)
   .sort();
 
@@ -34,9 +35,12 @@ export const filesOfShot = (dir, { modelo, cena }) => [...modelFiles(dir, modelo
 const digestOfFiles = (dir, files) => files.map((file) => [path.posix.basename(file), sha256Of(videoPath(dir, file))]);
 export const modelDigestOf = (dir, modelo) => jsonDigestOf(digestOfFiles(dir, modelFiles(dir, modelo)));
 
-// When it is on screen and what is said meanwhile: a clip drawn for other words is another clip.
-export const timingOf = ({ quadros, palavras }) => jsonDigestOf([quadros, palavras]);
-export const executionOf = (dir, shot) => jsonDigestOf([digestOfFiles(dir, filesOfShot(dir, shot)), timingOf(shot)]);
+// What the Plano asks of the shot: how long it is on screen, what is said meanwhile, what it must make
+// understood and the sizes it is built from. A file drawn for another order is another file.
+export const orderOf = ({
+  quadros, palavras, entende, medidas,
+}) => jsonDigestOf([quadros, palavras, entende, medidas]);
+export const executionOf = (dir, shot) => jsonDigestOf([digestOfFiles(dir, filesOfShot(dir, shot)), orderOf(shot)]);
 
 export function animationStage(folder, projetoNome, videoNome) {
   const stage = narradoBuildStage(folder, projetoNome, videoNome);
@@ -58,8 +62,8 @@ const framesOnScreen = ({ inicio, fim }) => Math.round(fim * NARRADO_FPS) - Math
 const framesAfter = (dir) => Math.max(LONGEST_ARRIVAL_FRAMES, Math.round(((kitOfVideo(dir)?.movimento?.entradaMs ?? 0) / 1000) * NARRADO_FPS));
 
 function wordsOfShot(dir, { inicio, fim }) {
-  const palavras = readJson(videoPath(dir, PALAVRAS)) ?? [];
-  return palavras.flatMap(({ w, s, e }, indice) => (s >= inicio - 1 / NARRADO_FPS && s < fim
+  const palavras = readJson(videoPath(dir, PALAVRAS));
+  return (Array.isArray(palavras) ? palavras : []).flatMap(({ w, s, e }, indice) => (s >= inicio - 1 / NARRADO_FPS && s < fim
     ? [{ indice, w, s: Math.max(0, roundMs(s - inicio)), e: roundMs(e - inicio) }] : []));
 }
 
@@ -68,10 +72,20 @@ function wordsOfShot(dir, { inicio, fim }) {
 export function animationShot({ dir, document }, cena) {
   const planned = document.cenas[cena - 1];
   if (!isAnimation(planned)) return { refusal: { reason: 'not-animacao-shot', cena, tipo: planned?.tipo ?? null } };
-  const { modelo, nivel } = planned;
+  const {
+    modelo, nivel, entende, medidas,
+  } = planned;
   const noQuadro = framesOnScreen(planned);
   return {
-    cena, modelo, nivel, segundos: roundMs(noQuadro / NARRADO_FPS), quadros: noQuadro + framesAfter(dir), noQuadro, palavras: wordsOfShot(dir, planned),
+    cena,
+    modelo,
+    nivel,
+    entende,
+    medidas,
+    segundos: roundMs(noQuadro / NARRADO_FPS),
+    quadros: noQuadro + framesAfter(dir),
+    noQuadro,
+    palavras: wordsOfShot(dir, planned),
   };
 }
 

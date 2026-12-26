@@ -1,39 +1,56 @@
 // `registrar-critica-3d`: keeps what the Crítico de 3D said of a draft or of a clip with the file it
 // watched, and answers what comes next for each shot.
+import fs from 'node:fs';
+import path from 'node:path';
+import { sha256Of } from '../../mcp/file-hash.mjs';
 import { standingOfShot } from './animacao-andamento.mjs';
 import { animationStage } from './animacao-cena.mjs';
 import { isAnimation } from './animacao-plano.mjs';
 import {
-  addToRegistro, CODES_OF_LOOK, ETAPAS, FRACO, GRAVE, looksOf, progressOf, RASCUNHO, readRegistro,
+  addToRegistro, CLIPE, CODES_OF_LOOK, ETAPAS, FRACO, GRAVE, looksOf, progressOf, RASCUNHO, readRegistro,
 } from './animacao-rodadas.mjs';
+import { videoPath } from './narracao-estagio.mjs';
 import { addCostToInternalCounters, costProblem } from './turnos.mjs';
 import {
   isNonNegativeNumber, isObject, isText, nowOf, parseJsonObject,
 } from './valores.mjs';
 
-const FIELDS = ['etapa', 'olhar', 'veredito', 'cenas', 'pontos', 'naoConferido', 'custo'];
+const FIELDS = ['etapa', 'olhar', 'veredito', 'arquivos', 'pontos', 'naoConferido', 'custo'];
 const CODES = Object.values(CODES_OF_LOOK).flat();
 
-const latestFile = (registro, shot, etapa) => progressOf(registro, shot)[etapa === RASCUNHO ? 'rascunhos' : 'clips'].at(-1);
+const LISTS = { [RASCUNHO]: 'rascunhos', [CLIPE]: 'animacoes' };
+
+// The path of a file as the registry has it, from the Vídeo folder, however the Crítico wrote it.
+const insideVideo = (dir, file) => path.relative(dir, path.resolve(dir, file)).split(path.sep).join('/');
+
+// The drawing of `etapa` that `file` is, untouched since it was made, or undefined.
+const drawingAt = (dir, registro, etapa, file) => registro[LISTS[etapa]].findLast((entry) => (
+  entry.arquivo === insideVideo(dir, file) && fs.existsSync(videoPath(dir, entry.arquivo)) && sha256Of(videoPath(dir, entry.arquivo)) === entry.sha256));
+
+const lastFileOf = (registro, shot, etapa) => progressOf(registro, shot)[etapa === RASCUNHO ? 'rascunhos' : 'clips'].at(-1)?.arquivo;
 
 function pointProblem(point, cenas) {
-  if (!isObject(point) || !cenas.includes(point.cena) || !isText(point.ponto)) return 'pontos must list each defect with its cena (one of cenas), codigo, peso and ponto';
+  if (!isObject(point) || !cenas.includes(point.cena) || !isText(point.ponto)) return 'pontos must list each defect with its cena (the shot of one of arquivos), codigo, peso and ponto';
   if (!CODES.includes(point.codigo)) return `the codigo of a point must be one of: ${CODES.join(', ')}`;
   if (![GRAVE, FRACO].includes(point.peso)) return `the peso of a point must be ${GRAVE} (a viewer would notice it, or it says something false) or ${FRACO} (only a professional would)`;
   if (point.segundo !== undefined && !isNonNegativeNumber(point.segundo)) return 'segundo must be a second of the shot, 0 or more';
   return point.onde === undefined || isText(point.onde) ? null : 'onde must say, in words, where in the picture the defect is';
 }
 
+// What is wrong with the JSON of the judgement, or null.
 function critiqueProblem({
-  etapa, olhar, veredito, cenas, pontos, naoConferido, custo,
-}, planned, registro) {
+  etapa, olhar, veredito, arquivos, pontos, naoConferido, custo,
+}, { dir, document, registro }) {
   if (!ETAPAS.includes(etapa)) return `etapa must be one of: ${ETAPAS.join(', ')}`;
   if (!Object.hasOwn(CODES_OF_LOOK, olhar)) return `olhar must be one of: ${Object.keys(CODES_OF_LOOK).join(', ')}`;
-  if (!Array.isArray(cenas) || cenas.length === 0 || new Set(cenas).size !== cenas.length) return 'cenas must list the shots that were judged, each once';
-  const unknown = cenas.find((cena) => !isAnimation(planned[cena - 1]) || !latestFile(registro, { ...planned[cena - 1], cena }, etapa));
-  if (unknown !== undefined) return `cena ${unknown} has no ${etapa} to judge`;
-  const otherLook = cenas.find((cena) => !looksOf(planned[cena - 1].nivel).includes(olhar));
-  if (otherLook !== undefined) return `cena ${otherLook} is ${planned[otherLook - 1].nivel}: it is judged with ${looksOf(planned[otherLook - 1].nivel).join(', ')}`;
+  if (!Array.isArray(arquivos) || arquivos.length === 0 || !arquivos.every(isText)) return 'arquivos must list the files that were judged, as andamento-das-animacoes names them';
+  const drawings = arquivos.map((file) => drawingAt(dir, registro, etapa, file));
+  const unknown = arquivos.find((_, index) => !isAnimation(document.cenas[(drawings[index]?.cena ?? 0) - 1]));
+  if (unknown !== undefined) return `${unknown} is not a ${etapa} that animar drew for a shot of this Plano, or it changed since`;
+  const cenas = drawings.map(({ cena }) => cena);
+  if (new Set(cenas).size !== cenas.length) return 'arquivos must have one file for each shot';
+  const otherLook = cenas.find((cena) => !looksOf(document.cenas[cena - 1].nivel).includes(olhar));
+  if (otherLook !== undefined) return `cena ${otherLook} is ${document.cenas[otherLook - 1].nivel}: it is judged with ${looksOf(document.cenas[otherLook - 1].nivel).join(', ')}`;
   if (!Array.isArray(pontos)) return 'pontos must be a list, empty when there is no defect';
   const wrong = pontos.map((point) => pointProblem(point, cenas)).find(Boolean);
   if (wrong) return wrong;
@@ -43,35 +60,49 @@ function critiqueProblem({
   return custo === undefined ? null : costProblem(custo);
 }
 
+// A judgement that is well written and comes too late: of a file drawn again since, or said twice.
+function lateRefusal({ etapa, olhar }, drawings, { document, registro }) {
+  for (const { cena, arquivo, sha256 } of drawings) {
+    const ultimo = lastFileOf(registro, { ...document.cenas[cena - 1], cena }, etapa);
+    if (ultimo !== arquivo) return { reason: 'not-the-last-file', cena, arquivo, ultimo: ultimo ?? null, message: `${arquivo} is not the last ${etapa} of cena ${cena}, so what was said of it holds no more: do what andamento-das-animacoes says` };
+    if (registro.criticas.some((said) => said.olhar === olhar && said.cenas.some((judged) => judged.sha256 === sha256))) {
+      return { reason: 'already-judged', cena, arquivo, message: `the look ${olhar} already judged ${arquivo}, and its first answer stands: do what andamento-das-animacoes says` };
+    }
+  }
+  return null;
+}
+
 export function registrarCritica3d(folder, projetoNome, videoNome, critiqueText) {
   const stage = animationStage(folder, projetoNome, videoNome);
   if (stage.refusal) return { recorded: false, ...stage.refusal };
-  const { projeto, video, dir, document } = stage;
-  const refuse = (message) => ({
-    recorded: false, projeto, video, reason: 'invalid-critique', message,
-  });
+  const { projeto, video, dir } = stage;
+  const refuse = (refusal) => ({ recorded: false, projeto, video, ...refusal });
+  const refuseText = (message) => refuse({ reason: 'invalid-critique', message });
   const { value, problem } = parseJsonObject(critiqueText, FIELDS.join(', '));
-  if (problem) return refuse(problem);
+  if (problem) return refuseText(problem);
   const unknown = Object.keys(value).find((key) => !FIELDS.includes(key));
-  if (unknown) return refuse(`${unknown} is not a field of the judgement (${FIELDS.join(', ')})`);
-  const critique = { naoConferido: [], ...value };
+  if (unknown) return refuseText(`${unknown} is not a field of the judgement (${FIELDS.join(', ')})`);
   const registro = readRegistro(dir);
-  const wrong = critiqueProblem(critique, document.cenas, registro);
-  if (wrong) return refuse(wrong);
+  if (registro.refusal) return refuse(registro.refusal);
+  const critique = { naoConferido: [], ...value };
+  const judged = { ...stage, registro };
+  const wrong = critiqueProblem(critique, judged);
+  if (wrong) return refuseText(wrong);
   const {
-    etapa, olhar, veredito, cenas, pontos, naoConferido, custo,
+    etapa, olhar, veredito, arquivos, pontos, naoConferido, custo,
   } = critique;
-  const shots = cenas.map((cena) => ({ ...document.cenas[cena - 1], cena }));
+  const drawings = arquivos.map((file) => drawingAt(dir, registro, etapa, file));
+  const late = lateRefusal(critique, drawings, judged);
+  if (late) return refuse(late);
   addToRegistro(dir, 'criticas', {
     etapa,
     olhar,
     veredito,
-    cenas: shots.map((shot) => {
-      const { arquivo, sha256, execucao } = latestFile(registro, shot, etapa);
-      return {
-        cena: shot.cena, arquivo, sha256, execucao,
-      };
-    }),
+    cenas: drawings.map(({
+      cena, arquivo, sha256, execucao,
+    }) => ({
+      cena, arquivo, sha256, execucao,
+    })),
     pontos,
     naoConferido,
     em: nowOf().toISOString(),
@@ -79,6 +110,6 @@ export function registrarCritica3d(folder, projetoNome, videoNome, critiqueText)
   if (custo) addCostToInternalCounters(dir, custo);
   const updated = readRegistro(dir);
   return {
-    recorded: true, projeto, video, etapa, olhar, veredito, proximosPassos: cenas.map((cena) => ({ cena, ...standingOfShot(stage, updated, cena).passo })),
+    recorded: true, projeto, video, etapa, olhar, veredito, proximosPassos: drawings.map(({ cena }) => ({ cena, ...standingOfShot(stage, updated, cena).passo })),
   };
 }

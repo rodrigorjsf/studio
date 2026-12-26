@@ -2,16 +2,17 @@
 // the Plano. The Diretor reads the next step here instead of keeping it in mind, and tells her in the end
 // what stayed weak and what nobody could check.
 import { sha256Of } from '../../mcp/file-hash.mjs';
-import { animationShot, timingOf } from './animacao-cena.mjs';
+import { animationShot, orderOf } from './animacao-cena.mjs';
 import { isAnimation, REALISTA } from './animacao-plano.mjs';
 import {
   CLIPE, progressOf, RASCUNHO, readRegistro, reportOf,
 } from './animacao-rodadas.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { readPlano } from './plano.mjs';
-import { findVideo } from './video.mjs';
+import { isFile } from './valores.mjs';
+import { findVideo, isShort, readVideoRecord } from './video.mjs';
 
-// Steps that rest on a file already drawn, which shows other words once the Plano moved the shot.
+// Steps that rest on a file already drawn, which answers another order once the Plano changed the shot.
 const STEPS_ON_A_FILE = ['criticar-rascunho', 'desenhar-clipe', 'criticar-clipe', 'receber'];
 
 export function standingOfShot({ dir, document }, registro, cena) {
@@ -19,11 +20,11 @@ export function standingOfShot({ dir, document }, registro, cena) {
   const progress = progressOf(registro, shot);
   const { passo, rascunhos, clips } = progress;
   const drawn = clips.at(-1) ?? rascunhos.at(-1);
-  const isOutdated = STEPS_ON_A_FILE.includes(passo.proximoPasso) && drawn.tempo !== timingOf(shot);
+  const isOutdated = STEPS_ON_A_FILE.includes(passo.proximoPasso) && drawn.pedido !== orderOf(shot);
   return {
     ...progress,
     shot,
-    passo: isOutdated ? { proximoPasso: 'nova-execucao', desenhar: shot.nivel === REALISTA || clips.length === 0 ? RASCUNHO : CLIPE, tempoMudou: true } : passo,
+    passo: isOutdated ? { proximoPasso: 'nova-execucao', desenhar: shot.nivel === REALISTA || clips.length === 0 ? RASCUNHO : CLIPE, planoMudou: true } : passo,
   };
 }
 
@@ -34,7 +35,7 @@ function shownStanding(context, registro, cena) {
   } = standing;
   const { ativo } = context.document.cenas[cena - 1];
   // A Short shows again the clip its long Vídeo had judged: nothing of it is drawn here.
-  const isReused = rascunhos.length === 0 && ativo !== undefined;
+  const isReused = context.curto && rascunhos.length === 0 && ativo !== undefined && isFile(videoPath(context.dir, ativo));
   const clip = passo.proximoPasso === 'receber' ? clips.findLast(({ arquivo }) => arquivo === passo.arquivo) : null;
   const isReady = isReused || (clip !== null && ativo === clip.arquivo);
   return {
@@ -56,8 +57,11 @@ export function andamentoDasAnimacoes(folder, projetoNome, videoNome) {
   const { projeto, video, dir } = found;
   const { data: document, reason } = readPlano(dir);
   if (reason) return { checked: false, reason, projeto, video };
+  const { record, refusal = readRegistro(dir).refusal } = readVideoRecord(found);
+  if (refusal) return { checked: false, projeto, video, ...refusal };
+  const context = { dir, document, curto: isShort(record) };
   const registro = readRegistro(dir);
-  const cenas = (Array.isArray(document.cenas) ? document.cenas : []).flatMap((cena, index) => (isAnimation(cena) ? [shownStanding({ dir, document }, registro, index + 1)] : []));
+  const cenas = (Array.isArray(document.cenas) ? document.cenas : []).flatMap((cena, index) => (isAnimation(cena) ? [shownStanding(context, registro, index + 1)] : []));
   return {
     checked: true, projeto, video, prontas: cenas.every(({ proximoPasso }) => proximoPasso === 'pronta'), cenas,
   };
@@ -72,6 +76,7 @@ const NOT_YET = {
 // said over it now, and the Crítico de 3D let it through.
 export function clipReceiptRefusal({ dir, document }, cena, file) {
   const registro = readRegistro(dir);
+  if (registro.refusal) return { ...registro.refusal, cena };
   const { passo, clips } = standingOfShot({ dir, document }, registro, cena);
   const clip = clips.findLast(({ arquivo }) => arquivo === file);
   if (!clip || sha256Of(videoPath(dir, file)) !== clip.sha256) return { reason: 'unknown-clip', cena, message: NOT_YET['unknown-clip'] };

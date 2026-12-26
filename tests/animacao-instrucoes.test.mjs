@@ -40,6 +40,15 @@ test('the manual names every reason for which the order of the rounds refuses a 
   namedIn(sectionOf(manual, 'Drawing'), uniqueIn(refusals, /^ {2}'([a-z-]+)':/gm), 'the manual');
 });
 
+test('the judgement the Crítico de 3D is shown how to write has the fields the studio takes', () => {
+  const fields = uniqueIn(read('scripts', 'lib', 'animacao-critica.mjs').split('const FIELDS = [')[1].split(']')[0], /'([a-zA-Z]+)'/g);
+  const example = JSON.parse(critic.split('```json\n')[1].split('\n```')[0]);
+  assert.deepEqual(Object.keys(example), fields.filter((field) => field !== 'custo'));
+  const recorded = rounds.split(' registrar-critica-3d ')[1].split('\n```')[0];
+  assert.deepEqual(uniqueIn(recorded, /"([a-zA-Z]+)": /g).filter((name) => !['tokens', 'segundos'].includes(name)), fields);
+  namedIn(sectionOf(rounds, 'The loop'), ['not-the-last-file', 'already-judged', 'invalid-animacoes'], 'the rounds');
+});
+
 test('what the manual says the stage makes is what the stage has', () => {
   const stage = ['palco.py', 'natureza.py'].map((file) => read('scripts', 'blender', file)).join('\n');
   const calls = sectionOf(manual, 'The stage').split('\n').filter((line) => line.startsWith('| `')).map((line) => line.split(' | ')[0]).join(' ');

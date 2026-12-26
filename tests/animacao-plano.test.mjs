@@ -14,6 +14,7 @@ const [, realistic, , explanatory] = SHOTS;
 test('an animacao shot says its level, its model, what it makes understood and its measures', () => {
   assert.equal(animationShotProblem(realistic), null);
   assert.equal(animationShotProblem(explanatory), null);
+  assert.equal(animationShotProblem({ ...realistic, inicio: 4.1, fim: 16.1 }), null, 'twelve seconds, whatever the subtraction leaves over');
   for (const [change, wanted] of [
     [{ nivel: undefined }, /needs its nivel: realista/],
     [{ nivel: 'maquete' }, /needs its nivel/],
@@ -22,6 +23,7 @@ test('an animacao shot says its level, its model, what it makes understood and i
     [{ medidas: [] }, /needs its medidas/],
     [{ medidas: ['24 m', ''] }, /needs its medidas/],
     [{ inicio: 1, fim: 14 }, /at most 12 s \(this one 13 s\)/],
+    [{ inicio: 1, fim: 13.01 }, /at most 12 s/],
   ]) assert.match(animationShotProblem({ ...realistic, ...change }), wanted, JSON.stringify(change));
 });
 

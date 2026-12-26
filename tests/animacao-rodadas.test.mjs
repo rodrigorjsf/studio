@@ -151,6 +151,30 @@ test('an explicativa shot still wrong after six rounds is given another look', (
   assert.deepEqual(shot.step(), { proximoPasso: 'trocar-cena' });
 });
 
+test('a note of hers on a finished shot starts its rounds again', () => {
+  const realistic = rejectedRounds(5, ['luz']).draft('ok').judged('rascunho').clip('ok').judged('clipe');
+  assert.equal(realistic.step().proximoPasso, 'receber');
+  realistic.draft('note').judged('rascunho', { fatos: ['fatos'] });
+  assert.deepEqual(realistic.step(), { proximoPasso: 'nova-execucao', desenhar: 'rascunho' });
+  realistic.draft('note 2').judged('rascunho');
+  assert.equal(realistic.step().proximoPasso, 'desenhar-clipe', 'the shot had its two drafts long ago');
+
+  const weak = rejectedRounds(6, ['luz']).clip('r6').judged('clipe', { luz: ['luz'] });
+  assert.equal(weak.step().proximoPasso, 'receber');
+  assert.equal(weak.draft('note').judged('rascunho', { luz: ['luz'] }).step().proximoPasso, 'nova-execucao', 'a clip that went on weak was finished too');
+
+  const maquette = historyOf(EXPLANATORY).draft('r1').judged('rascunho', { fatos: ['fatos'] });
+  for (let round = 2; round <= 5; round += 1) maquette.clip(`r${round}`).judged('clipe', { fatos: ['fatos'] });
+  maquette.clip('ok').judged('clipe').clip('note').judged('clipe', { fatos: ['escala'] });
+  assert.deepEqual(maquette.step(), { proximoPasso: 'nova-execucao', desenhar: 'clipe' });
+});
+
+test('a clip taken back before every look watched it does not start the rounds again', () => {
+  const shot = rejectedRounds(5, ['fatos']).draft('ok').judged('rascunho').clip('ok').judged('clipe', {}, ['movimento']);
+  shot.draft('r7').judged('rascunho', { fatos: ['fatos'] });
+  assert.deepEqual(shot.step(), { proximoPasso: 'trocar-cena' });
+});
+
 test('a shot that takes another model starts again', () => {
   const { registro } = historyOf(REALISTIC).draft('a').judged('rascunho');
   assert.deepEqual(progressOf(registro, { ...REALISTIC, modelo: 'dique' }).passo, { proximoPasso: 'desenhar-rascunho' });
@@ -162,4 +186,15 @@ test('the report of a clip has its weak points and, once each, what nobody could
   assert.deepEqual(reportOf(progressOf(registro, EXPLANATORY), registro.animacoes[0]), {
     pontosFracos: [{ segundo: 1, ponto: 'fatos fraco' }], naoConferido: ['fatos sem referência', 'o som'],
   });
+});
+
+test('a clip drawn again for its noise keeps in its report what the other looks said of the first', () => {
+  const shot = historyOf(REALISTIC).draft('a').judged('rascunho').draft('b').judged('rascunho').clip('b').judged('clipe', { movimento: ['ruido'] });
+  shot.clip('b', 192).judged('clipe', {}, ['movimento']);
+  assert.deepEqual(shot.step(), { proximoPasso: 'receber', arquivo: 'animacoes-2.mp4' });
+
+  const { pontosFracos, naoConferido } = reportOf(progressOf(shot.registro, REALISTIC), shot.registro.animacoes[1]);
+
+  assert.deepEqual(pontosFracos.map(({ ponto }) => ponto).sort(), ['fatos fraco', 'luz fraco', 'movimento fraco']);
+  assert.deepEqual(naoConferido.sort(), ['fatos sem referência', 'luz sem referência', 'movimento sem referência', 'o som']);
 });

@@ -28,7 +28,7 @@ For each shot, do what its `proximoPasso` says:
 |---|---|
 | `desenhar-rascunho`, `nova-execucao` | spawn the Animador 3D with what "What each one receives" lists |
 | `criticar-rascunho`, `criticar-clipe` | spawn one Crítico de 3D for each look in `olhares`, all in one message and in the background, on `arquivo`. A look that is not in `olhares` is not asked: each one spends about 200 thousand tokens of her plan |
-| `desenhar-clipe` | run `animar` yourself, in the background, with `{"cenas": [<cena>]}`, plus `"amostras"` with the number the answer names or, when it names none, the one the Animador 3D recommended for a `realista` shot. The scripts are the judged draft's: nobody touches them in between |
+| `desenhar-clipe` | run `animar` yourself, in the background and waiting for it as [Drawing](animacao-local.md#drawing) says, with `{"cenas": [<cena>]}`, plus `"amostras"` with the number the answer names or, when it names none, the one the Animador 3D recommended for a `realista` shot. The scripts are the judged draft's: nobody touches them in between |
 | `receber` | `receber-imagens-geradas` with `{"<cena>": "<arquivo>"}` |
 | `trocar-cena` | the shot still says something false after six rounds: give it another look, as "A change to the Plano during the build" says. Say in the question, or in the decision you record, what the Crítico de 3D found |
 | `pronta` | nothing |
@@ -36,10 +36,10 @@ For each shot, do what its `proximoPasso` says:
 **Record each judgement as it returns**, one command at a time, with the JSON of the Crítico de 3D as it wrote it, plus what the run cost (`total_tokens`, and `duration_ms` in seconds):
 
 ```bash
-"<node>" "<plugin>/scripts/estudio.mjs" registrar-critica-3d "." "<projeto>" "<nome do vídeo>" '{"etapa": "rascunho", "olhar": "fatos", "veredito": "reprovado", "cenas": [12], "pontos": […], "naoConferido": […], "custo": {"tokens": <n>, "segundos": <n>}}'
+"<node>" "<plugin>/scripts/estudio.mjs" registrar-critica-3d "." "<projeto>" "<nome do vídeo>" '{"etapa": "rascunho", "olhar": "fatos", "veredito": "reprovado", "arquivos": ["<arquivo>"], "pontos": […], "naoConferido": […], "custo": {"tokens": <n>, "segundos": <n>}}'
 ```
 
-It answers `proximosPassos`. `invalid-critique` names what is wrong with the JSON (a verdict that does not follow from the weights, a look the level does not have): send that sentence back to the same Crítico, and change nothing in its place.
+It answers `proximosPassos`. `invalid-critique` names what is wrong with the JSON (a verdict that does not follow from the weights, a look the level does not have): send that sentence back to the same Crítico, and change nothing in its place. `not-the-last-file` (the shot was drawn again while it was judged) and `already-judged` (this look has already spoken of this file) record nothing: run `andamento-das-animacoes` and do what it says. `invalid-animacoes`, from any of these commands, means that `animacoes/animacoes.json` is damaged: nothing is drawn or judged until a good copy is back, so tell her, and never write the file yourself.
 
 An `animar` that answers `drawn: false` drew nothing: `render-running` and `low-memory` wait (say to her in one line which programs weigh, when nothing of the studio is running); `no-graphics-card` changes the shot's `nivel` or its look; anything about a script or the order of the rounds goes back to the Animador 3D word for word.
 
@@ -47,7 +47,7 @@ An `animar` that answers `drawn: false` drew nothing: `render-running` and `low-
 
 Every path absolute and quoted. The **Animador 3D**: `<vídeo>`, `<cenas>`, `<kit>`, `<referencias>` (the files in `ativos/` that show the real thing, and the pages of the Dossiê that do), `<passo>` (the shot's entry of `andamento-das-animacoes`), `<pontos>` from the second execution on, `<estudio>`, `<projeto>`, `<nome do vídeo>`, `<plugin>`, `<node>`, `<ffmpeg>`, `<ffprobe>` and the two Caderno paths. `<pontos>` is every point of every look that judged the last file, the light ones too, and what they said must survive, word for word.
 
-The **Crítico de 3D**: `<clipe>` (`arquivo`), `<etapa>` (`rascunho` or `clipe`), its one `<olhar>`, `<cena>` with its `<nivel>` (a list, when several `explicativa` shots are judged together), `<ficha>` (`animacoes/<modelo>/ficha-NN.md`), `<referencias>`, `<vídeo>`, `<anteriores>` (the points raised before on this shot, when there are any), `<kit>`, `<ffmpeg>`, `<ffprobe>` and the two Caderno paths. Never what the Animador 3D thinks is weak, nor that a round is the last one: that bends the judgement.
+The **Crítico de 3D**: `<clipe>` (`arquivo`, as the answer names it, from `<vídeo>`), `<etapa>` (`rascunho` or `clipe`), its one `<olhar>`, `<cena>` with its `<nivel>` (a list, when several `explicativa` shots are judged together), `<ficha>` (`animacoes/<modelo>/ficha-NN.md`), `<referencias>`, `<vídeo>`, `<anteriores>` (the points raised before on this shot, when there are any), `<kit>`, `<ffmpeg>`, `<ffprobe>` and the two Caderno paths. Never what the Animador 3D thinks is weak, nor that a round is the last one: that bends the judgement.
 
 ## What she hears
 
