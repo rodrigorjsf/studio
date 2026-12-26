@@ -11,7 +11,9 @@ import {
 } from './layout.mjs';
 import { addPlacement, openProjeto } from './licencas.mjs';
 import { PREVIA_SEGUNDOS } from './limites.mjs';
-import { measuresOf, roundMs } from './medidas.mjs';
+import {
+  forgetMeasures, measuresOf, moveMeasures, roundMs,
+} from './medidas.mjs';
 import { intactLock, videoPath } from './narracao-estagio.mjs';
 import { ONE_FRAME } from './plano-narrado.mjs';
 import { runTool, works } from './programa.mjs';
@@ -157,6 +159,7 @@ function produceMix({
   const failed = (reason, extra = {}) => {
     fs.rmSync(raw, { force: true });
     fs.rmSync(output, { force: true });
+    forgetMeasures(output);
     if (written?.file) fs.rmSync(written.file, { force: true });
     return { failure: { reason, extra } };
   };
@@ -176,14 +179,18 @@ function produceMix({
   }).status !== 0) return failed('mix-failed');
   fs.rmSync(raw, { force: true });
 
-  const outputMeasures = measuresOf({ ffmpeg, ffprobe, file: output });
+  const outputMeasures = measuresOf({
+    ffmpeg, ffprobe, file: output, videoDir: dir,
+  });
   const duracaoSeg = outputMeasures?.media.duracao ?? null;
   if (duracaoSeg === null || Math.abs(duracaoSeg - lock.duracaoSeg) > ONE_FRAME) return failed('duration-off', { duracaoSeg, narracao: lock.duracaoSeg });
   const integrated = outputMeasures.audio.loudnessIntegrado ?? null;
   if (integrated === null || Math.abs(integrated - target) > LOUDNESS_TOLERANCE_LU) {
     return failed('loudness-off-target', { alvo: target, medido: integrated });
   }
-  fs.renameSync(output, videoPath(dir, AUDIO_MIXADO));
+  const kept = videoPath(dir, AUDIO_MIXADO);
+  fs.renameSync(output, kept);
+  moveMeasures({ measures: outputMeasures, from: output, to: kept });
   return {
     duracaoSeg, level: { integrado: integrated, truePeak: outputMeasures.audio.truePeak }, sha256: outputMeasures.sha256,
   };

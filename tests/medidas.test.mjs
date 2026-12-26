@@ -143,13 +143,17 @@ test('the mixed audio is measured once: mixing the same Narração again reads i
   });
   const stand = loggingFfmpeg();
   const mix = () => run('mixar-audio', dir, 'Minutos Finais', NARRADO_VIDEO, stand.program, tools.ffprobe).out;
-  const mixed = path.join(video, 'construcao', 'audio.wav');
+  const [mixed, beingMade] = ['audio.wav', 'audio-novo.wav'].map((name) => path.join(video, 'construcao', name));
+  const decodes = () => stand.decodesOf(mixed).audio + stand.decodesOf(beingMade).audio;
   assert.equal(mix().mixed, true);
-  assert.deepEqual(stand.decodesOf(mixed).audio, 1);
+  assert.equal(decodes(), 1);
+  const kept = () => fs.readdirSync(path.join(video, 'construcao', 'medidas'));
+  assert.deepEqual(kept(), ['audio.wav']);
   stand.forget();
   assert.equal(mix().mixed, true);
-  assert.deepEqual(stand.decodesOf(mixed).audio, 0);
-  assert.equal(fs.existsSync(path.join(video, 'construcao', 'medidas', 'audio.wav', 'medidas.json')), true);
+  assert.equal(decodes(), 0);
+  assert.deepEqual(kept(), ['audio.wav']);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(video, 'construcao', 'medidas', 'audio.wav', 'medidas.json'), 'utf8')).sha256, sha256Of(mixed));
 });
 
 const APPROVED_RELATIVE = 'revisao/v01/Dica rápida 9x16.mp4';
