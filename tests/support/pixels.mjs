@@ -33,11 +33,16 @@ export function pixelsMatching(image, hex, { tolerance = 40, inside = { x0: 0, y
 }
 
 export function boundsOf(points) {
-  const xs = points.map(({ x }) => x);
-  const ys = points.map(({ y }) => y);
-  return {
-    x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys),
+  const bounds = {
+    x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity,
   };
+  for (const { x, y } of points) {
+    bounds.x0 = Math.min(bounds.x0, x);
+    bounds.x1 = Math.max(bounds.x1, x);
+    bounds.y0 = Math.min(bounds.y0, y);
+    bounds.y1 = Math.max(bounds.y1, y);
+  }
+  return bounds;
 }
 
 export const withoutFrame = (image, frame) => ({

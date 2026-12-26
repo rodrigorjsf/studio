@@ -2,6 +2,8 @@
 // template/src/_shared/movimento.tsx and narrado.tsx so the Prova knows where each change of
 // picture starts. tests/entradas.test.mjs holds the two copies together.
 
+import { followsStage } from './palco.mjs';
+
 export const NARRADO_FPS = 30;
 export const ENTRADAS = ['corte', 'fusao', 'preto', 'flash', 'desfoque', 'luz', 'deslize'];
 export const ENTRADA_FRAMES = {
@@ -39,13 +41,14 @@ export function leadFrames(entrada) {
   return 0;
 }
 
-// Each scene's arrival (scenes counted from 1, as the Plano and the framing file count them).
+// Each scene's arrival (scenes counted from 1, as the Plano and the framing file count them). A shot
+// that goes on with the drawing or the maquette of the one before it arrives with no cut to see.
 export function arrivalsOf(cenas, kit, framing) {
   const fusaoDoKit = isFusao(kit?.movimento?.transicao);
   const entradaMs = Number(kit?.movimento?.entradaMs);
   const fusaoFrames = Number.isFinite(entradaMs) && entradaMs > 0 ? Math.round((entradaMs / 1000) * NARRADO_FPS) : 0;
   return cenas.map((_, index) => {
-    const entrada = index === 0 ? 'corte' : entradaOf(framing?.cenas?.[String(index + 1)], fusaoDoKit);
+    const entrada = index === 0 || followsStage(cenas, index) ? 'corte' : entradaOf(framing?.cenas?.[String(index + 1)], fusaoDoKit);
     return { entrada, quadros: arrivalFrames(entrada, fusaoFrames), antes: leadFrames(entrada) };
   });
 }

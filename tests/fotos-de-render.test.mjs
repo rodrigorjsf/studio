@@ -54,6 +54,19 @@ test('a 24 MP photo is drawn from a derived copy twice the frame wide, and its o
   assert.deepEqual(copiesOf(video), [path.basename(photo.arquivo)]);
 });
 
+test('a photo cut out on a collage is drawn from its own pixels, since a part of it fills the place of a whole one', needsFfmpeg, () => {
+  const laid = (extra) => ({ ...photoShot('grande.jpg', 0), funcao: 'explicar', tratamento: 'colagem', ...extra });
+  const copiesWith = (framing) => {
+    const { dir, video } = videoWithPhotos([{ name: 'grande.jpg', size: '6000x4000' }], { cenas: [laid(), { ...photoShot('grande.jpg', 1), funcao: 'mostrar' }] });
+    fs.writeFileSync(inVideo(video, 'construcao/enquadramento.json'), JSON.stringify({ cenas: { 1: framing } }));
+    const planned = planParts(dir);
+    assert.equal(planned.planned, true, JSON.stringify(planned));
+    return planned.fotos.map(({ largura }) => largura);
+  };
+  assert.deepEqual(copiesWith({ nome: 'o prédio' }), [3840]);
+  assert.deepEqual(copiesWith({ recorte: [[30, 30], [50, 30], [50, 60], [30, 60]] }), []);
+});
+
 test('the plan of a Vídeo with no photo above the size says so and makes no copy', needsFfmpeg, () => {
   const { dir, video } = videoWithPhotos([
     { name: 'exata.jpg', size: '3840x2560' }, { name: 'celular.jpg', size: '4000x3000' }, { name: 'pequena.jpg', size: '1600x1066' },
