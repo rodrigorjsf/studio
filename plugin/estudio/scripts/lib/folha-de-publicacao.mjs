@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isAnimation, REALISTA } from './animacao-plano.mjs';
 import { readInput } from './creditos.mjs';
 import {
   packagingOf, packagingTextOf, samePackagingText, tidyPackagingText,
@@ -136,9 +137,13 @@ function thumbnailsOf(dir) {
 function sheetText({
   titulos, descricao, comentario, tags, categoria, miniaturas, layouts, usoDeIa,
 }) {
-  const scenes = `${usoDeIa.cenas} ${usoDeIa.cenas === 1 ? 'cena' : 'cenas'}`;
-  const aiUse = usoDeIa.cenas > 0
-    ? `- Em Atributos, marque "AI use" como Sim: o Plano tem ${scenes} com imagem gerada por IA.`
+  const scenes = (count) => `${count} ${count === 1 ? 'cena' : 'cenas'}`;
+  const made = [
+    ...(usoDeIa.cenas > 0 ? [`${scenes(usoDeIa.cenas)} com imagem gerada por IA`] : []),
+    ...(usoDeIa.animacoesRealistas > 0 ? [`${scenes(usoDeIa.animacoesRealistas)} de animação 3D realista`] : []),
+  ];
+  const aiUse = made.length > 0
+    ? `- Em Atributos, marque "AI use" como Sim: o Plano tem ${made.join(' e ')}.`
     : '- Em Atributos, confira o campo "AI use": o Plano não tem cena com imagem gerada por IA.';
   return [
     '# Folha de publicação',
@@ -275,7 +280,9 @@ export function buildSheet(folder, projetoNome, videoNome, request) {
     return refuse('credits-too-long', { caracteres: characterCount(comentario), limite: COMMENT_MAX_CHARACTERS, message: 'the credits fit neither in the description nor in one comment' });
   }
 
-  const usoDeIa = { cenas: cenas.filter((cena) => cena?.tipo === 'ia').length };
+  // YouTube asks about any realistic scene that did not happen, whichever tool made it.
+  const realistic = cenas.filter((cena) => isAnimation(cena) && cena.nivel === REALISTA).length;
+  const usoDeIa = { cenas: cenas.filter((cena) => cena?.tipo === 'ia').length, ...(realistic > 0 && { animacoesRealistas: realistic }) };
   const { miniaturas, layouts, layoutsFaltando } = thumbnails;
   return {
     dir,

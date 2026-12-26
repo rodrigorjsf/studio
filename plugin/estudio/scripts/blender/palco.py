@@ -283,9 +283,16 @@ class Palco(Natureza):
             sea.keyframe_insert('time', frame=self.frame(second))
         return made
 
+    def typeface(self):
+        file = self.request.get('fonte')
+        if not file:
+            raise SystemExit('the Kit has no typeface file, so no word is drawn in the scene: write it in the framing file (rotulo)')
+        return bpy.data.fonts.load(file, check_existing=True)
+
     def label(self, name, text, at, size=0.6, color='texto', parent=None):
-        """A few words on a plate, standing in the scene and always turned to the camera. Call it after camera()."""
+        """A few words on a plate, in the Kit's typeface, always turned to the camera. Call it after camera()."""
         data = bpy.data.curves.new(name, 'FONT')
+        data.font = self.typeface()
         data.body, data.size, data.align_x, data.align_y = text, size, 'CENTER', 'CENTER'
         made = self.link(name, data, self.material(f'texto {color}', color, rough=1, glow=1.0), parent)
         made.location = at

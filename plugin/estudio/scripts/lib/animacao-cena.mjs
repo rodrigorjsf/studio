@@ -1,16 +1,17 @@
 // One `animacao` shot of a Plano as the studio draws it: its scripts, its words, its length, and the
-// digest of what makes it the same execution (ADR 0034).
+// digest of what makes it the same execution (ADR 0035).
 import fs from 'node:fs';
 import path from 'node:path';
 import { jsonDigestOf, sha256Of } from '../../mcp/file-hash.mjs';
 import { isAnimation } from './animacao-plano.mjs';
 import { narradoBuildStage } from './construcao-narrado.mjs';
-import { ANIMACOES } from './layout.mjs';
+import { kitOfVideo } from './kit.mjs';
+import { ANIMACOES, PALAVRAS } from './layout.mjs';
 import { roundMs } from './medidas.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { NARRADO_FPS } from './plano-narrado.mjs';
 import { checkedPlano, readPlano } from './plano.mjs';
-import { isFile } from './valores.mjs';
+import { isFile, readJson } from './valores.mjs';
 import { findVideo } from './video.mjs';
 
 const MODEL_SCRIPT = 'modelo.py';
@@ -51,22 +52,30 @@ export function animationStage(folder, projetoNome, videoNome) {
   return { ...stage, document: data };
 }
 
+// The longest arrival of the template that draws the next shot over the end of this one (movimento.tsx).
+const LONGEST_ARRIVAL_FRAMES = 18;
 const framesOnScreen = ({ inicio, fim }) => Math.round(fim * NARRADO_FPS) - Math.round(inicio * NARRADO_FPS);
+const framesAfter = (dir) => Math.max(LONGEST_ARRIVAL_FRAMES, Math.round(((kitOfVideo(dir)?.movimento?.entradaMs ?? 0) / 1000) * NARRADO_FPS));
 
-function wordsOfShot(palavras, { inicio, fim }) {
+function wordsOfShot(dir, { inicio, fim }) {
+  const palavras = readJson(videoPath(dir, PALAVRAS)) ?? [];
   return palavras.flatMap(({ w, s, e }, indice) => (s >= inicio - 1 / NARRADO_FPS && s < fim
     ? [{ indice, w, s: Math.max(0, roundMs(s - inicio)), e: roundMs(e - inicio) }] : []));
 }
 
-// `after` is how many frames the clip goes on under the arrival of the next shot.
-export function shotOf({ dir, document }, cena, { palavras, after }) {
+// The shot as it is drawn: `quadros` goes on under the arrival of the next shot, `noQuadro` is what is
+// seen before it.
+export function animationShot({ dir, document }, cena) {
   const planned = document.cenas[cena - 1];
   if (!isAnimation(planned)) return { refusal: { reason: 'not-animacao-shot', cena, tipo: planned?.tipo ?? null } };
   const { modelo, nivel } = planned;
-  const missing = [modelScript(modelo), shotScript(modelo, cena)].filter((file) => !isFile(videoPath(dir, file)));
-  if (missing.length > 0) return { refusal: { reason: 'script-not-found', cena, arquivos: missing } };
   const noQuadro = framesOnScreen(planned);
   return {
-    cena, modelo, nivel, segundos: roundMs(noQuadro / NARRADO_FPS), quadros: noQuadro + after, noQuadro, palavras: wordsOfShot(palavras, planned),
+    cena, modelo, nivel, segundos: roundMs(noQuadro / NARRADO_FPS), quadros: noQuadro + framesAfter(dir), noQuadro, palavras: wordsOfShot(dir, planned),
   };
+}
+
+export function missingScripts(dir, { modelo, cena }) {
+  const missing = [modelScript(modelo), shotScript(modelo, cena)].filter((file) => !isFile(videoPath(dir, file)));
+  return missing.length > 0 ? { reason: 'script-not-found', cena, arquivos: missing } : null;
 }

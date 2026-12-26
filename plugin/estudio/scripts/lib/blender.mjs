@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { freeRamMbOf } from './hardware.mjs';
 import { onWsl } from './navegador.mjs';
 
 const MINIMUM_VERSION = [4, 2];
@@ -12,6 +13,8 @@ const UNINSTALL_KEYS = [
   'HKCU\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall',
 ];
 const WINDOWS_REG_ON_WSL = '/mnt/c/Windows/System32/reg.exe';
+const POWERSHELL_ON_WSL = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
+const WINDOWS_FREE_KB_QUERY = '(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory';
 const MAC_BLENDER = '/Applications/Blender.app/Contents/MacOS/Blender';
 const WINDOWS_PROGRAM = /\.exe$/i;
 
@@ -60,9 +63,19 @@ export function findBlender({ env = process.env, platform = process.platform, ws
     : { reason: 'no-blender', minima, message: `Blender was not found on this computer: she installs it (blender.org, free, ${minima} or newer), or the shot becomes another kind` };
 }
 
+const isWindowsBlenderOnWsl = ({ programa }, platform) => platform === 'linux' && WINDOWS_PROGRAM.test(programa);
+
 // The path as Blender reads it: from WSL, the Windows Blender needs the Windows name of a file.
 export const pathForBlender = (blender, file, { platform = process.platform } = {}) => (
-  platform === 'linux' && WINDOWS_PROGRAM.test(blender.programa) ? converted('-w', file) ?? file : file);
+  isWindowsBlenderOnWsl(blender, platform) ? converted('-w', file) ?? file : file);
+
+// The memory Blender will draw from, in MB: that of Windows when the studio runs in WSL and Blender does
+// not. Null when the computer does not say.
+export function freeRamForBlender(blender, { env = process.env, platform = process.platform } = {}) {
+  if (env.ESTUDIO_FREE_RAM_MB !== undefined || !isWindowsBlenderOnWsl(blender, platform)) return freeRamMbOf(env);
+  const freeKb = Number.parseInt(answerOf(POWERSHELL_ON_WSL, ['-NoProfile', '-NonInteractive', '-Command', WINDOWS_FREE_KB_QUERY]).stdout ?? '', 10);
+  return Number.isNaN(freeKb) ? null : Math.floor(freeKb / 1024);
+}
 
 export function animacaoLocal() {
   const { programa, versao, ...refusal } = findBlender();

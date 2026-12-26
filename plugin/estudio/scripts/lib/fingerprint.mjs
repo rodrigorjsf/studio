@@ -16,7 +16,7 @@ const SCHEMA_VERSION = 1;
 const PARTS = ['composicao', 'props', 'kit', 'fontes', 'ativos'];
 const ROOT_FILE = 'src/Root.tsx';
 const CONFIG_FILES = ['package.json', 'remotion.config.ts'];
-const VIDEO_ASSET_FOLDERS = ['prints', 'gerados', 'animacoes', 'higgsedit'];
+const VIDEO_ASSET_FOLDERS = ['prints', 'gerados', 'higgsedit'];
 const COMPOSITION_TAG = '<Composition';
 
 const absolute = (root, relative) => path.join(root, ...relative.split('/'));

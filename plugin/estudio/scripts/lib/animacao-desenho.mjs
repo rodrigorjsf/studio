@@ -1,0 +1,126 @@
+// Runs Blender for one `animacao` shot (scripts/blender/animar.py) and turns the frames it drew into a
+// clip and a sheet. The model of a Vídeo is built once and kept as a `.blend` beside the frames, in the
+// temporary folder: every shot of one object opens the same file.
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { jsonDigestOf, sha256IfPresent, sha256Of } from '../../mcp/file-hash.mjs';
+import { modelDigestOf, modelScript, shotScript } from './animacao-cena.mjs';
+import { pathForBlender } from './blender.mjs';
+import { roundMs, streamsOf } from './medidas.mjs';
+import { videoPath } from './narracao-estagio.mjs';
+import { NARRADO_FPS } from './plano-narrado.mjs';
+import { runTool, tail } from './programa.mjs';
+import { isAlive } from './render-bundle.mjs';
+
+const BLENDER_SCRIPTS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'blender');
+const RUNNER = path.join(BLENDER_SCRIPTS, 'animar.py');
+const WORK_FOLDER = path.join(os.tmpdir(), 'estudio-animacoes');
+const REQUEST_FILE = /^pedido-(\d+)\.json$/;
+const SHEET = { columns: 4, rows: 3, width: 480 };
+const LOG_BYTES = 256 * 1024 * 1024;
+const EVENT = /^ESTUDIO (\{.*\})\s*$/gm;
+
+const studioDigest = () => jsonDigestOf(fs.readdirSync(BLENDER_SCRIPTS).filter((name) => name.endsWith('.py')).sort()
+  .map((name) => [name, sha256Of(path.join(BLENDER_SCRIPTS, name))]));
+
+const kitDigest = ({ cores, fonte }) => [cores, fonte && sha256IfPresent(fonte)];
+
+const buildDigest = (context, modelo) => jsonDigestOf([studioDigest(), modelDigestOf(context.dir, modelo), kitDigest(context), context.tamanho]).slice(0, 16);
+
+// Everything a picture of the shot depends on: the same source draws the same frames.
+export const sourceDigest = (context, { desenho }, execucao) => jsonDigestOf([studioDigest(), execucao, kitDigest(context), context.tamanho, desenho]);
+
+const workFolderOf = (dir) => path.join(WORK_FOLDER, jsonDigestOf([dir]).slice(0, 16));
+export const framesFolder = ({ dir }, origem) => path.join(workFolderOf(dir), origem.slice(0, 24));
+
+// The built model, with the builds of earlier scripts of the same model taken away.
+function builtModel(context, modelo) {
+  const folder = workFolderOf(context.dir);
+  fs.mkdirSync(folder, { recursive: true });
+  const name = `${modelo}@${buildDigest(context, modelo)}.blend`;
+  fs.readdirSync(folder).filter((file) => file.startsWith(`${modelo}@`) && file !== name)
+    .forEach((file) => fs.rmSync(path.join(folder, file), { force: true }));
+  return path.join(folder, name);
+}
+
+// animar.py stops when its request is gone, so a Blender whose studio process died does not go on
+// holding the graphics card.
+function abandonRequestsOfTheDead() {
+  fs.readdirSync(WORK_FOLDER)
+    .filter((name) => REQUEST_FILE.test(name) && !isAlive(Number(REQUEST_FILE.exec(name)[1])))
+    .forEach((name) => fs.rmSync(path.join(WORK_FOLDER, name), { force: true }));
+}
+
+const eventsOf = (stdout) => Object.fromEntries([...stdout.matchAll(EVENT)].map(([, json]) => JSON.parse(json)).map((event) => [event.evento, event]));
+
+// `frames` are single pictures ([frame, file from the Vídeo folder]), `pasta` the folder of the whole
+// movement, and `inteiro` one frame of it at the size and the samples of the clip.
+export function runBlender(context, shot, { frames, pasta, inteiro }) {
+  const {
+    blender, dir, cores, fonte, tamanho,
+  } = context;
+  const inBlender = (file) => pathForBlender(blender, file);
+  const inVideo = (file) => inBlender(videoPath(dir, file));
+  const request = {
+    ...tamanho,
+    ...shot.desenho,
+    fps: NARRADO_FPS,
+    cores,
+    fonte: fonte && inBlender(fonte),
+    blend: inBlender(builtModel(context, shot.modelo)),
+    modelo: inVideo(modelScript(shot.modelo)),
+    cena: {
+      cena: shot.cena,
+      roteiro: inVideo(shotScript(shot.modelo, shot.cena)),
+      quadros: shot.quadros,
+      segundos: shot.segundos,
+      palavras: shot.palavras,
+      ...(frames && { soltos: frames.map(([frame, file]) => [frame, inVideo(file)]) }),
+      ...(pasta && { pasta: inBlender(pasta) }),
+      ...(inteiro && { inteiro: { ...inteiro, arquivo: inBlender(inteiro.arquivo) } }),
+    },
+  };
+  abandonRequestsOfTheDead();
+  const requestFile = path.join(WORK_FOLDER, `pedido-${process.pid}.json`);
+  fs.writeFileSync(requestFile, JSON.stringify(request));
+  const run = runTool(blender.programa, [
+    '-b', '--factory-startup', '--offline-mode', '--python-exit-code', '1', '-P', inBlender(RUNNER), '--', inBlender(requestFile),
+  ], { encoding: 'utf8', maxBuffer: LOG_BYTES, windowsHide: true });
+  fs.rmSync(requestFile, { force: true });
+  const events = eventsOf(run.stdout ?? '');
+  if (run.status === 0 && events.fim) return { placa: events.placa?.placa ?? null, medida: events.cena };
+  const message = tail(`${run.stderr ?? ''}\n${run.error?.message ?? ''}`, 1500).trim() || tail(run.stdout, 1500);
+  return { refusal: { reason: events['sem-placa'] ? 'no-graphics-card' : 'blender-failed', cena: shot.cena, modelo: shot.modelo, message } };
+}
+
+const framesOf = (pasta) => ['-v', 'error', '-y', '-framerate', String(NARRADO_FPS), '-i', path.join(pasta, '%04d.png')];
+
+// Answers what is wrong with the clip, or null.
+export function encodeClip({ ffmpeg, ffprobe }, { quadros }, { pasta, target }) {
+  const partial = path.join(pasta, 'clipe.mp4');
+  const run = runTool(ffmpeg, [
+    ...framesOf(pasta),
+    '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-an', '-movflags', '+faststart', partial,
+  ], { encoding: 'utf8' });
+  if (run.status !== 0) return `the frames could not be made into a clip: ${tail(run.stderr)}`;
+  const frames = Number(streamsOf(ffprobe, partial)?.picture?.nb_frames);
+  if (frames !== quadros) return `the clip has ${frames} frames and the shot needs ${quadros}`;
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  fs.copyFileSync(partial, target);
+  return null;
+}
+
+// Moments of the whole shot on one picture, in order, so its movement can be read without playing it.
+export function contactSheet({ ffmpeg }, { noQuadro }, { pasta, target }) {
+  const step = Math.max(1, Math.ceil(noQuadro / (SHEET.columns * SHEET.rows)));
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const run = runTool(ffmpeg, [
+    ...framesOf(pasta),
+    '-vf', `select=lt(n\\,${noQuadro})*not(mod(n\\,${step})),scale=${SHEET.width}:-2,tile=${SHEET.columns}x${SHEET.rows}`, '-frames:v', '1', '-q:v', '3', target,
+  ], { encoding: 'utf8' });
+  if (run.status !== 0) return { problem: `the contact sheet could not be made: ${tail(run.stderr)}` };
+  return { momentos: Array.from({ length: Math.ceil(noQuadro / step) }, (_, index) => roundMs((index * step) / NARRADO_FPS)) };
+}

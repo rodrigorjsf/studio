@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { clipReceiptRefusal } from './animacao-andamento.mjs';
+import { isAnimation } from './animacao-plano.mjs';
 import {
   ANIMACOES, GENERATED_FILE, GERADOS, generatedKindOf,
 } from './layout.mjs';
@@ -34,20 +36,26 @@ function fileRefusal(dir, cena, file, { pasta, isMade, what, example }) {
   return null;
 }
 
-function receiveImage({ cena, file, shot, dir }) {
+function receiveImage({
+  cena, file, shot, dir, document,
+}) {
   if (!Object.hasOwn(MADE_BY_KIND, shot?.tipo ?? '')) {
     return { refusal: { reason: 'not-ia-shot', cena, tipo: shot?.tipo ?? null, message: `cena ${cena} is not an ia or animacao shot of the Plano, so nothing the studio made belongs to it` } };
   }
   const refusal = fileRefusal(dir, cena, file, MADE_BY_KIND[shot.tipo]);
   if (refusal) return { refusal };
-  return shot.ativo === file ? { shot, escrita: null } : { shot: { ...shot, ativo: file }, escrita: { cena, ativo: file } };
+  if (shot.ativo === file) return { shot, escrita: null };
+  const notYet = isAnimation(shot) ? clipReceiptRefusal({ dir, document }, cena, file) : null;
+  return notYet ? { refusal: notYet } : { shot: { ...shot, ativo: file }, escrita: { cena, ativo: file } };
 }
 
-function receiveAll(images, { cenas, dir }) {
-  const received = { cenas: [...cenas], escritas: [], recusas: [] };
+function receiveAll(images, { document, dir }) {
+  const received = { cenas: [...document.cenas], escritas: [], recusas: [] };
   Object.entries(images).forEach(([cena, file]) => {
     const number = Number(cena);
-    const result = receiveImage({ cena: number, file: file.trim(), shot: received.cenas[number - 1], dir });
+    const result = receiveImage({
+      cena: number, file: file.trim(), shot: received.cenas[number - 1], dir, document,
+    });
     if (result.refusal) {
       received.recusas.push(result.refusal);
       return;
@@ -71,7 +79,7 @@ export function receberImagensGeradas(folder, projetoNome, videoNome, imagensTex
   const { data, reason } = readPlano(dir);
   if (reason) return refuse(reason);
 
-  const received = receiveAll(parsed.value, { cenas: Array.isArray(data.cenas) ? data.cenas : [], dir });
+  const received = receiveAll(parsed.value, { document: { ...data, cenas: Array.isArray(data.cenas) ? data.cenas : [] }, dir });
   const checked = receivedPlano(found, data, received);
   if (checked.reason) return refuse(checked.reason, checked.details);
   const { escritas } = received;

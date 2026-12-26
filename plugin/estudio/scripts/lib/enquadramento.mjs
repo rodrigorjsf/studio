@@ -1,3 +1,4 @@
+import { isAnimation, REALISTA } from './animacao-plano.mjs';
 import { isNumber, triggerProblem } from './gatilho.mjs';
 import { ENQUADRAMENTO, IMAGE_FILE, PALAVRAS } from './layout.mjs';
 import { videoPath } from './narracao-estagio.mjs';
@@ -138,6 +139,16 @@ function collageProblems(context) {
 const COLLAGE_ONLY = ['recorte', 'nome'];
 const collageFieldProblems = ({ quadro }) => COLLAGE_ONLY.filter((field) => quadro[field] !== undefined).map((field) => `${field} is for a picture laid on a collage: it needs "tratamento": "colagem" on the shot in the Plano`);
 
+// The camera of an animation is in its script, and what it shows is drawn into it.
+const PICTURE_FIELDS = ['camera', 'zoom', 'foco', 'ate', 'modo', 'profundidade', 'vivo', 'marcas', 'passos', ...COLLAGE_ONLY];
+function animationProblems({ cena, quadro }) {
+  const others = PICTURE_FIELDS.filter((field) => quadro[field] !== undefined);
+  return [
+    ...(others.length > 0 ? [`an animacao has its camera and its marks in its own script: leave out ${others.join(', ')}`] : []),
+    ...(cena.nivel === REALISTA && !isLine(quadro.aviso) ? ['a realista animacao may pass for footage: it needs aviso, like "Reconstituição ilustrativa"'] : []),
+  ];
+}
+
 const pictureProblems = (context) => (context.quadro.passos === undefined ? [] : ['passos act on a desenho or a maquete: a picture has its camera, marcas and vivo'])
   .concat(collageFieldProblems(context), marksProblems(context), livingProblems(context), depthProblems(context));
 
@@ -167,6 +178,7 @@ export function framingProblems({ framing, cenas, palavras, curto = false, stage
         cena, quadro, palavras, curto, follows: followsStage(cenas, index),
       }));
     }
+    if (isAnimation(cena)) return say(animationProblems({ cena, quadro }));
     if (!isStage(cena)) return say(pictureProblems({ cena, quadro, palavras, curto }));
     const isFirst = !stages.has(cena.ativo);
     if (isFirst) stages.set(cena.ativo, stageOf(cena));

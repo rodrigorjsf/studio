@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { nfc, subfolders } from './estado.mjs';
 import {
-  CONSTRUCAO, ENTREGA, GERADOS, HIGGSEDIT, KIT_ASSETS, MASTER, NARRACAO, ORIGINAL, PREVIA, PRINTS, PROVA, QUADROS, REVISAO, renderFileOf,
+  ANIMACOES, CONSTRUCAO, ENTREGA, GERADOS, HIGGSEDIT, KIT_ASSETS, MASTER, NARRACAO, ORIGINAL, PREVIA, PRINTS, PROVA, QUADROS, REVISAO, renderFileOf,
 } from './layout.mjs';
 import { FORMATOS, kitOfVideo } from './kit.mjs';
 
@@ -31,7 +31,9 @@ const KINDS = {
 };
 const NEVER_TOUCHED = new Set([ORIGINAL, MASTER, PRINTS, KIT_ASSETS]);
 const WORK_FOLDERS = new Set([CONSTRUCAO, PREVIA, 'frames']);
-const IMAGE_FOLDERS = new Set([GERADOS, 'ativos', HIGGSEDIT]);
+const IMAGE_FOLDERS = new Set([GERADOS, 'ativos', HIGGSEDIT, ANIMACOES]);
+// What an animation went through before its clip: animacoes/<modelo>/provas and animacoes/<modelo>/rascunhos.
+const ANIMATION_TRIALS = new Set(['provas', 'rascunhos']);
 const MEASURES = 'medidas';
 // An Entrega put aside whole when a newer version replaced it: entrega-v03-guardada-2026-12-15.
 const ENTREGA_PUT_ASIDE = /^entrega-v\d{2,}-guardada(-\d{4}-\d{2}-\d{2})?$/;
@@ -62,6 +64,7 @@ function groupOf(relative, versionFolders) {
   if (WORK_FOLDERS.has(top)) return 'trabalho';
   if (top === QUADROS) return 'provas';
   if (top === GERADOS && rest.length === 1 && THUMBNAIL_ART.test(rest[0])) return null;
+  if (top === ANIMACOES && ANIMATION_TRIALS.has(rest[1])) return reviewGroupOf(kind);
   if (IMAGE_FOLDERS.has(top) && kind !== 'audio') return 'imagens';
   if (top === NARRACAO && kind === 'audio') return 'narracao';
   return UNKNOWN;
