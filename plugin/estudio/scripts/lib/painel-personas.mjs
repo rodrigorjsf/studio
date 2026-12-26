@@ -90,10 +90,28 @@ const PLATFORM_REVIEWER_CODES = {
   'metadado-enganoso': 'metadado enganoso',
 };
 
+const ANIMATION_CRITIC_CODES = {
+  geometria: 'formas',
+  movimento: 'movimento',
+  camera: 'câmera',
+  ruido: 'grão na imagem',
+  fatos: 'fato errado',
+  escala: 'tamanho errado',
+  fisica: 'física errada',
+  tempo: 'fora da palavra',
+  leitura: 'difícil de entender',
+  material: 'materiais',
+  luz: 'luz',
+  composicao: 'composição',
+  cor: 'cor',
+};
+
 export const PERSONAS = {
   'analista-do-canal': { sentences: { reading: 'Lendo os números do canal', working: 'Explicando os números do Vídeo' } },
+  'animador-3d': { sentences: { reading: 'Estudando o que a cena 3D precisa mostrar', writing: 'Modelando a cena 3D', rendering: 'Desenhando a cena 3D no Blender', working: 'Fazendo a cena 3D do Vídeo' } },
   'artista-generativo': { sentences: { working: 'Gerando as imagens e os clipes do Vídeo', imaging: 'Gerando as imagens e os clipes do Vídeo' } },
   'assistente-de-edicao': { sentences: { reading: 'Lendo o que a gravação diz', working: 'Preparando a gravação para a edição' } },
+  'critico-de-3d': { codes: ANIMATION_CRITIC_CODES, sentences: { reading: 'Olhando a cena 3D quadro a quadro', working: 'Julgando a cena 3D' } },
   'critico-de-roteiro': { codes: SCRIPT_CRITIC_CODES, sentences: { reading: 'Lendo o roteiro para julgá-lo', working: 'Julgando o roteiro' } },
   'critico-do-espectador': { codes: VIEWER_CRITIC_CODES, sentences: { reading: 'Assistindo como um espectador', working: 'Julgando se vale a pena assistir' } },
   'diretor-de-arte': { sentences: { reading: 'Olhando os quadros da gravação', working: 'Desenhando os quadros de estilo' } },

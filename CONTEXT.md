@@ -23,7 +23,7 @@ The persona that runs the Grilling for the Perfil, a Projeto or a Vídeo.
 _Avoid_: interviewer bot, onboarding wizard
 
 **Crítico**:
-A persona that approves or rejects another persona's output and never edits it; there are six — QC técnico, Guardião da marca, Revisor de plataforma, Verificador de fatos, Crítico de roteiro, Crítico do espectador.
+A persona that approves or rejects another persona's output and never edits it; there are seven — QC técnico, Guardião da marca, Revisor de plataforma, Verificador de fatos, Crítico de roteiro, Crítico do espectador, Crítico de 3D.
 _Avoid_: reviewer (when the Criadora's review is meant), checker
 
 **Verificador de fatos**:
@@ -37,6 +37,14 @@ _Avoid_: revisor de roteiro, editor de roteiro, Roteirista-estrategista (that pe
 **Crítico do espectador**:
 The sixth Crítico. It judges, as a viewer who clicked would, whether a Narrado Vídeo is worth staying for, before the full render: first the Plano of a long Vídeo, from its shot list with the words spoken over each shot, then its Prévia, the first minute rendered with its sound; and a Short, from its promise, its delivery and its script or stretch, before any image is paid for it. A rejection carries one code of a closed list (`trecho-parado`, `promessa-atrasada`, `repeticao`, `sem-valor`) and the scene it is about, or on the Prévia and on a Short the second; anything else is a comment and never rejects. It runs on the Antigravity CLI, on her own plan, and never on the Gemini API; when Antigravity cannot answer, Claude judges from the text (on the Prévia, from frames, the words and measurements of the sound) and the verdict is marked "sem assistir", which only advises. After two rejections in a row at a stage it yields: the work goes on with the open point recorded and shown to her. On the finished render of a version it only advises: it names the seconds where a viewer would leave, each with a code from the same list, and never rejects the version (see Opinião do espectador). The last word stays hers.
 _Avoid_: crítico de audiência, analista de retenção (the Analista do canal explains numbers after publication), Guardião da marca (that Crítico judges the Kit, not attraction)
+
+**Animador 3D**:
+The Autor that draws the cenas 3D of a Narrado Vídeo with the Blender of her computer, during the build: the sheet with the sources, the model, the movement tied to the words, a draft, and another complete execution with what the Crítico de 3D found. It never judges its own work and says at the end what is weak and what nobody could check.
+_Avoid_: modelador, artista 3D, Artista generativo (that persona makes the AI images)
+
+**Crítico de 3D**:
+The seventh Crítico. It watches each draft and each clip of a cena 3D with one look at a time, movement, facts or light, and rejects what a viewer would notice or what is false. A cena realista gets the three looks, a cena explicativa only the one of the facts. It has no tool to draw with.
+_Avoid_: revisor de animação, Guardião da marca (that Crítico judges the Kit, and the quick maquete)
 
 **Opinião do espectador**:
 What the Crítico do espectador says about the full render of a version, once the internal Críticos are through: the seconds where a viewer would leave, each with a code of its closed list, the scene of the Plano at that second and one sentence, as advice. It never rejects the version, never adds a turn to the internal loop and never delays her review, which opens the same way with many points, with none and with no opinion at all; she sees the points then, with their minute and second, after what the Críticos said. It is kept with the version and follows the bytes of the render: a new render needs a new one and a byte-for-byte copy keeps it. It is apart from the second opinion of the Pacote de provas, which keeps judging correctness.
@@ -255,7 +263,7 @@ What a shot of a Narrado Vídeo is there to do for whoever watches: place them (
 _Avoid_: intenção, objetivo, tipo (that is where the picture comes from)
 
 **Visual**:
-How a shot looks to the viewer: a clean picture, a foto viva, real footage, a card, a desenho explicativo, a maquete or a colagem. The `visual` field of a shot in `plano.json` is another thing, the words that say what it shows.
+How a shot looks to the viewer: a clean picture, a foto viva, real footage, a card, a desenho explicativo, a maquete, a cena 3D or a colagem. The `visual` field of a shot in `plano.json` is another thing, the words that say what it shows.
 _Avoid_: estilo (that is the Kit's), efeito, tratamento (in chat)
 
 **Foto viva**:
@@ -271,8 +279,12 @@ A shot (`desenho`) that explains by drawing: a cut, a route, a sequence, traced 
 _Avoid_: infográfico, animação, ilustração (that is a clip of the same kind of thing)
 
 **Maquete**:
-A shot (`maquete`) that shows a place as a small model in real measures: how high, how far, what stood in between. The studio draws the quick one by itself, several a Vídeo; the one made in Blender is for a main moment. A wrong measure rejects both.
-_Avoid_: 3D (in chat), simulação, reconstituição
+A shot (`maquete`) that shows a place as a small model in real measures: how high, how far, what stood in between. The studio draws the quick one by itself, several a Vídeo; one that needs more than that is a cena 3D of the level `explicativa`. A wrong measure rejects both.
+_Avoid_: 3D (that is the cena 3D), simulação, reconstituição
+
+**Cena 3D**:
+A shot (`animacao`) drawn in three dimensions by the Blender of her computer, at no cost, to show what nobody filmed. It has two levels, stated in the Plano: `realista`, the best picture the computer can draw, for one or two main moments of the Vídeo and with a notice that it is an illustration; and `explicativa`, a maquette that may be plain. None goes from its first drawing to the Vídeo: there is always a draft, a judgement by the Crítico de 3D and another complete execution. It explains and never proves.
+_Avoid_: animação (in chat), simulação, render, reconstituição (alone, as if it were a record)
 
 **Colagem**:
 The pictures of consecutive shots laid one by one on the same paper table, whole or cut out, tied by a thread, with a camera that travels from one to the next. It lays evidence side by side or lists things; it never mourns.

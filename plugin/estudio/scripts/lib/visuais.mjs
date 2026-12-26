@@ -4,9 +4,9 @@ import { isNumber } from './gatilho.mjs';
 // What a shot is there to do for whoever watches (`funcao`), and the looks that can do it
 // (ADR 0029). The look follows from the sentence, never the other way round.
 export const LOOKS_OF_PURPOSE = {
-  situar: ['limpo', 'viva', 'filmagem', 'maquete', 'desenho', 'colagem', 'cartao'],
-  mostrar: ['viva', 'limpo', 'filmagem'],
-  explicar: ['desenho', 'maquete', 'colagem', 'viva', 'limpo', 'filmagem', 'cartao'],
+  situar: ['limpo', 'viva', 'filmagem', 'maquete', 'desenho', 'animacao', 'colagem', 'cartao'],
+  mostrar: ['viva', 'limpo', 'filmagem', 'animacao'],
+  explicar: ['desenho', 'maquete', 'animacao', 'colagem', 'viva', 'limpo', 'filmagem', 'cartao'],
   provar: ['colagem', 'limpo', 'cartao', 'filmagem'],
   sentir: ['limpo', 'cartao', 'filmagem'],
 };

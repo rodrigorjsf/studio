@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256IfPresent, sha256Of } from '../../mcp/file-hash.mjs';
+import { isAnimation } from './animacao-plano.mjs';
 import { mixedAudioProblem } from './audio-narrado.mjs';
 import { narradoBuildStage } from './construcao-narrado.mjs';
 import { previaJudgement } from './espectador.mjs';
 import { nfc } from './estado.mjs';
 import { framingRefusal } from './enquadramento.mjs';
 import { clipDrawingRefusal } from './filmagens.mjs';
-import { NARRADO_FPS, ONE_FRAME } from './plano-narrado.mjs';
+import { NARRADO_FPS, ONE_FRAME, SHOT_KINDS_WITH_FILE } from './plano-narrado.mjs';
 import { copiesAreCurrent, makeRenderCopies, shotsDrawingCopies } from './fotos-de-render.mjs';
 import {
   AUDIO_MIXADO, CLIP_FILE, CONSTRUCAO, ENQUADRAMENTO, PARTES_DO_RENDER, PARTES_PLANO, PLANO, PROPS_DO_RENDER,
@@ -18,7 +19,7 @@ import {
 } from './medidas.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { outdatedSharedFiles } from './modelo.mjs';
-import { STAGE_KINDS, stagesHash } from './palco.mjs';
+import { stagesHash } from './palco.mjs';
 import { plano } from './plano.mjs';
 import { depthMapsHash, forgetOldMaps, shotsWithoutDepth } from './profundidade.mjs';
 import { runTool, works } from './programa.mjs';
@@ -35,7 +36,6 @@ const FRAME_TOLERANCE = 0.001;
 export const AUDIO_BITRATE = '384k';
 export const AUDIO_SAMPLE_RATE = 48000;
 const PARTS_LIST = `${CONSTRUCAO}/partes.txt`;
-const SHOT_KINDS_WITH_FILE = ['arquivo', 'ia', ...STAGE_KINDS];
 export const FRAME_SIZES = {
   [COMPOSITION]: { largura: 1920, altura: 1080 },
   [SHORT_COMPOSITION]: { largura: 1080, altura: 1920 },
@@ -83,11 +83,11 @@ export function assetProblems({ dir, document, video, folder, projetoNome }) {
   return { missing, unrecorded };
 }
 
-// The archive clips the edit cannot draw as it frames them, each with its shot.
+// The archive clips and the 3D ones the edit cannot draw as it frames them, each with its shot.
 export function clipProblems({ dir, document, composition }, ffprobe) {
   const framing = readJson(videoPath(dir, ENQUADRAMENTO));
   return document.cenas.flatMap((cena, index) => {
-    if (cena.tipo !== 'arquivo' || !CLIP_FILE.test(cena.ativo ?? '')) return [];
+    if (!(cena.tipo === 'arquivo' || isAnimation(cena)) || !CLIP_FILE.test(cena.ativo ?? '')) return [];
     const refusal = clipDrawingRefusal(mediaOf(ffprobe, videoPath(dir, cena.ativo)), {
       segundos: cena.fim - cena.inicio, quadro: framing?.cenas?.[String(index + 1)], frame: FRAME_SIZES[composition],
     });

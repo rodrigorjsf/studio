@@ -476,6 +476,22 @@ test('only an Entrega put aside by its version is the studio\'s: any other folde
   assert.equal((await (await cleaner(dir))(LONGO)).naoReconhecidos.reduce((sum, { arquivos }) => sum + arquivos, 0), hers.length);
 });
 
+test('the drafts of a 3D shot leave with the drafts of the edit, its clip with the images, and its scripts stay', async () => {
+  const { dir, folder } = publishedFamily();
+  const drafts = ['animacoes/vesuvio/rascunhos/cena-02-r1/clipe.mp4', 'animacoes/vesuvio/rascunhos/cena-02-r1/folha.jpg', 'animacoes/vesuvio/provas/cena-02-1.png'];
+  const clip = 'animacoes/02_vesuvio.mp4';
+  const kept = ['animacoes/vesuvio/modelo.py', 'animacoes/vesuvio/cena-02.py', 'animacoes/vesuvio/ficha-02.md', 'animacoes/vesuvio/rascunhos/cena-02-r1/cena-02.py', 'animacoes/animacoes.json'];
+  [...drafts, clip, ...kept].forEach((file) => write(folder, file));
+
+  const { sai } = await (await cleaner(dir))(LONGO);
+  assert.deepEqual(groupsOf(sai), {
+    versoes: 4, trabalho: 4, provas: 4, imagens: 3, narracao: 2,
+  });
+  assert.equal((await confirmed(await cleaner(dir), LONGO)).cleaned, true);
+  left(folder, [...drafts, clip]);
+  stay(folder, kept);
+});
+
 test('a folder the studio does not know is reported and never deleted, and a link is never followed', async () => {
   const { dir, folder } = publishedFamily();
   write(folder, 'fotos-em-espera/torre.jpg');

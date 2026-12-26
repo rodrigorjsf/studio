@@ -25,6 +25,11 @@
       "area": "pesquisa",
       "look": { "body": "bust", "skin": "Pale", "hair": { "part": "bob", "color": "#b04e26" }, "top": { "part": "long_sleeved_shirt", "color": "#3f9e5a" }, "pants": { "part": "jeans", "colorway": "Original" }, "shoes": { "part": "sneakers", "colorway": "White" }, "shades": { "part": "glasses", "colorway": "Tortoise" }, "necklace": { "part": "necklace", "colorway": "Silver" } }
     },
+    "animador-3d": {
+      "name": "Animador 3D",
+      "area": "arte",
+      "look": { "body": "flat", "skin": "Tan", "hair": { "part": "mop", "color": "#221e1e" }, "top": { "part": "long_sleeved_shirt", "color": "#e07a2f" }, "pants": { "part": "jeans", "colorway": "Navy" }, "shoes": { "part": "sneakers", "colorway": "White" }, "shades": { "part": "glasses", "colorway": "Tortoise" }, "watch": { "part": "watch", "colorway": "Black" } }
+    },
     "artista-generativo": {
       "name": "Artista generativo",
       "area": "arte",
@@ -34,6 +39,11 @@
       "name": "Assistente de edição",
       "area": "construcao",
       "look": { "body": "flat", "skin": "Dark", "hair": { "part": "bowl_cut", "color": "#221e1e" }, "top": { "part": "tshirt", "color": "#36b3c7" }, "jacket": { "part": "open_shirt", "colorway": "Original" }, "pants": { "part": "jeans", "colorway": "Original" }, "shoes": { "part": "sneakers", "colorway": "Black" } }
+    },
+    "critico-de-3d": {
+      "name": "Crítico de 3D",
+      "area": "criticos",
+      "look": { "body": "bust", "skin": "Dark", "hair": { "part": "low_ponytail", "color": "#6b6b6b" }, "top": { "part": "turtleneck", "color": "#d8d3c8" }, "jacket": { "part": "blazer", "color": "#3f9e5a" }, "pants": { "part": "jeans", "colorway": "Navy" }, "shoes": { "part": "boots", "colorway": "Black" }, "shades": { "part": "glasses", "colorway": "White" } }
     },
     "critico-de-roteiro": {
       "name": "Crítico de roteiro",

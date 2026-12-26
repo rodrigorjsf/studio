@@ -97,7 +97,7 @@ test('each step has its start, end and duration, and the time saved is the sum o
   assert.equal(report.passedMs, 600000);
   assert.equal(report.sumMs, 700000);
   assert.equal(report.savedMs, 100000);
-  assert.deepEqual(report.notRun, ['AI images', "Shorts' scripts"]);
+  assert.deepEqual(report.notRun, ['AI images', '3D shots', "Shorts' scripts"]);
 });
 
 test('steps that ran one after the other save nothing', () => {
@@ -176,7 +176,7 @@ test('the markdown report is a table of the steps and the saving', () => {
   assert.equal(run.status, 0, run.stderr);
   assert.match(run.stdout, /\| archive search \| 0:00 \| 5:00 \| 5:00 \|/);
   assert.match(run.stdout, /Time that passed: 10:00/);
-  assert.match(run.stdout, /Steps not run: AI images, packaging and thumbnails, Shorts' scripts/);
+  assert.match(run.stdout, /Steps not run: AI images, 3D shots, packaging and thumbnails, Shorts' scripts/);
   assert.match(run.stdout, /Renders: 0, overlapping: 0/);
   assert.match(run.stdout, /Spending calls: 0, before their Gate: 0/);
 });

@@ -55,7 +55,7 @@ const WORK_OF_TOOL = [
 const studioCommand = (names) => new RegExp(`estudio\\.mjs["']?\\s+(?:${names})\\b`);
 const WORK_OF_COMMAND = [
   [/\bremotion\s+(?:render|still)\b/, 'rendering'],
-  [studioCommand('partes-do-render|juntar-render|previa-do-render|juntar-previa'), 'rendering'],
+  [studioCommand('partes-do-render|juntar-render|previa-do-render|juntar-previa|animar'), 'rendering'],
   [studioCommand('montar-narracao|alinhar-narracao'), 'narrating'],
   [studioCommand('qc|qc-interno|prova|segunda-opiniao|dossie|conferir-[a-z-]+'), 'checking'],
   [/^\s*(?:cat|head|tail|ls|find|grep|rg|wc|stat|file|jq)\b/, 'reading'],

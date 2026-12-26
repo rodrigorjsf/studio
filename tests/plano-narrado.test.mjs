@@ -99,6 +99,7 @@ test('a shot over eight seconds is refused, unless it says what changes in it or
   assert.equal(refused.length, 5);
   assert.match(refused[0], NOTHING_NEW);
   assert.deepEqual(longShotsOf(fixture, (cena) => { cena.mudanca = 'a linha desenha o caminho da lava aos 4 s'; }), []);
+  assert.deepEqual(longShotsOf(fixture, (cena) => { cena.tipo = 'animacao'; }), [], 'a 3D shot moves by itself');
   assert.deepEqual(longShotsOf(fixture, (cena) => { cena.ativo = 'ativos/mar.mp4'; }), []);
   const filmed = longShotsOf(fixture, (cena, index) => { if (index === 0) Object.assign(cena, { midia: 'video', registro: 'ilustracao' }); });
   assert.deepEqual(filmed.map((problem) => problem.split(':')[0]), ['cena 2', 'cena 3', 'cena 4', 'cena 5']);
@@ -137,7 +138,7 @@ test('archive comes first: an archive shot names its source, an AI shot says why
     'cena 2: arquivo needs the busca it was found with',
     'cena 5: ia needs semRegistro: why no archive record shows this scene, since archive comes first',
     'cena 7: cartao needs its texto',
-    'cena 8: tipo "camera" is not a shot of a Narrado Vídeo (arquivo, ia, cartao, desenho, maquete)',
+    'cena 8: tipo "camera" is not a shot of a Narrado Vídeo (arquivo, ia, animacao, cartao, desenho, maquete)',
     'cena 9: ativo must be a file path inside the Vídeo folder',
   ]);
 });

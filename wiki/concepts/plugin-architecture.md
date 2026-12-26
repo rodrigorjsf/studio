@@ -1,7 +1,7 @@
 ---
 title: Plugin architecture
 type: concept
-updated: 2026-12-25
+updated: 2026-12-26
 sources: [../sources/youtube-api-policies-2026.md, ../../raw/research/canal-dark/notes/offline-voice.md, ../sources/google-authorization-spike.md, ../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md, ../sources/canal-dark-research.md, ../sources/painel-hooks-probe.md]
 ---
 
@@ -132,7 +132,7 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - **The rule.** Each shot of the Plano states its `funcao` (`situar`, `mostrar`, `explicar`, `provar`, `sentir`); `plugin/estudio/scripts/lib/visuais.mjs` holds the looks each one takes and `plano` refuses the rest. `visuais` in the answer counts the looks and advises where they stop changing; an advice never refuses. A Plano with no `funcao` stays valid.
 - **The living photo.** `tratamento: "viva"` on an `arquivo` photograph or an `ia` image: the camera moves into it by a depth map (`profundidade`, MiDaS v2.1 small, MIT, on her computer, optional, about 65 MB). Drawn in `foto-viva.tsx` on a canvas, with no graphics card and no new package, so `atualizar-modelo` brings it to an Estúdio already created. Fire, smoke or water moves only in a generated picture (`vivo` in `enquadramento.json`), never in a record. Without the model the photo is drawn flat.
 - **The marks.** `marcas` in `enquadramento.json`: a circle, an arrow, a line, a strike or a written word, drawn on its Palavra-gatilho and tied to a point of the picture. The renders refuse `invalid-enquadramento` with what is wrong in each shot.
-- **Next.** The drawing, the quick maquette and the collage came with 0.9.10, below. The Blender maquette for a main moment is not built yet.
+- **Next.** The drawing, the quick maquette and the collage came with 0.9.10, below. The 3D shots drawn with Blender, for a main moment or for a maquette that needs more, came with 0.10.0.
 - Proof: `tests/visuais.test.mjs`, `tests/enquadramento.test.mjs`, `tests/profundidade.test.mjs`, `tests/narrado-foto-viva.test.mjs`, `tests/preparar.test.mjs`. No Vídeo has been made with it yet, and the Windows installer step was not run on Windows.
 
 ## Built: what would stop or waste a paid call, checked before it (plugin 0.9.9, ADR 0030)
@@ -150,7 +150,7 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - **The stage.** Shots with the same `ativo` share one SVG drawing or one JSON of pieces in metres. It stays as the shot before left it, and two in a row have no cut. The `passos` of each shot, in `construcao/enquadramento.json`, say what happens on which word: a part rises, is named, measured, struck out, moved, burns, and the camera goes to what is said.
 - **How it is drawn.** By the template, on the processor, with no new package and no graphics card, the same frame everywhere. The drawing is traced by hand and trembles; the maquette has a small renderer of its own with sun, shadow and smoke, about 20 seconds of render for a second of video on four cores.
 - **What is refused before a frame is drawn** (`invalid-enquadramento`): a file that names a piece or a colour the template does not have, a step on a part that does not exist or on a word not said in the shot, a measure whose line has another length, a step that cannot act on its part, a text too small for a phone. A still is held only against the shot it shows and those that share its stage, and is refused with `modelo-desatualizado` in an Estúdio whose template cannot draw it yet.
-- **Two levels of maquette.** The quick one is for several moments a Vídeo and is judged by whether a viewer understands it on a phone; the Blender one is for a main moment. A wrong measure, era or fact rejects both (maintainer, 2026-12-25).
+- **Two levels of maquette.** The quick one is for several moments a Vídeo and is judged by whether a viewer understands it on a phone; the one made in Blender is a 3D shot (`animacao`, below), `explicativa` or `realista`. A wrong measure, era or fact rejects every one of them (maintainer, 2026-12-25).
 - Proof: `tests/palco.test.mjs` (also holds the Motion designer's manual to the rules), `tests/narrado-palco.test.mjs` (renders both), `tests/enquadramento.test.mjs`. A 31-second example on the fire of Vídeo 03 was drawn with it; no Vídeo has been made with it yet.
 
 ## Built: the collage, one paper table several shots share (plugin 0.9.10, ADR 0032)
@@ -170,6 +170,17 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - **Still stretches.** `juntar-previa` answers `paradas`, each stretch over 3 s where nothing new appears in the picture, captions left out (`paradas.mjs`). A slow zoom brings nothing new however bright the photo is; a small label or a thin line does. The Diretor hands them once to the Motion designer, then to the Crítico; they hold nothing back. The four prototypes the maintainer approved give none, the published Vídeo 23 of its 31 seconds.
 - **Long shots and repeated pictures.** `plano` refuses a shot over 8 s with no `mudanca` and no clip while the Plano is not approved, and answers `avisos` for a picture shown or asked for twice with no `reaproveitamento` (`imagem-repetida.mjs`). A declaration that does not hold is refused while the Plano is written and only an `aviso` after its approval, so it never stops the build. An `ia` reuse is drawn and paid once. The archive search does not know a reuse yet (issue #283).
 - Proof: `tests/sons.test.mjs`, `tests/audio-narrado.test.mjs`, `tests/notas-de-retencao.test.mjs`, `tests/paradas.test.mjs`, `tests/imagem-repetida.test.mjs`, `tests/plano-narrado.test.mjs`. No Vídeo has been made with it yet.
+
+## Built: 3D shots drawn with Blender, in rounds (plugin 0.10.0, ADR 0035)
+
+- **Why.** The centre of a tragedy is what nobody filmed, and a generated picture of it costs money and gets shapes and quantities wrong. Two tests on published themes showed that Claude draws it in the free Blender of the maintainer's computer, and that the first result is never good enough.
+- **The shot.** `tipo` `animacao`, for the `funcao` `situar`, `mostrar` or `explicar`, with `nivel`, `modelo`, `entende` and `medidas`, each with its source, at most 12 s. `realista`: Cycles, one or two main moments a Vídeo, always with a notice on the frame. `explicativa`: a maquette that may be plain, in EEVEE. A wrong fact, measure or era rejects at both levels (maintainer, 2026-12-25).
+- **The rounds.** The Animador 3D draws, the Crítico de 3D judges, each on Opus 5.6 at `xhigh` by the maintainer's word. A `realista` shot needs two judged drafts at least, with the looks `movimento`, `fatos` and `luz`, and a clip drawn from the approved draft's own files; an `explicativa` one a judged draft and a new execution, with the look `fatos`. `plugin/estudio/scripts/lib/animacao-rodadas.mjs` works out what comes next (`andamento-das-animacoes`), and `animar` and `receber-imagens-geradas` refuse what is out of order. After six rounds a shot with only weak finish goes on with what is weak said to her; one that says something false takes another look.
+- **What a critic costs.** 200 to 250 thousand tokens each in the test, so the three looks watch the first draft and the clip only, and in between only the look that still rejects.
+- **How it is drawn.** `blender.mjs` finds the program (4.2 or newer, the Windows one from WSL) and never installs it; `animar` runs it with no window, on the graphics card, one render at a time, and goes on from where a stopped run was. The persona's Python talks to a stage (`plugin/estudio/scripts/blender/palco.py`) that brings materials with relief, land, water, light and the second of each word. One `modelo.py` serves every shot of the object.
+- **Times measured** on the maintainer's computer (RTX 3060, 7.8 s of video): about 6 minutes for a draft at half size, about 36 for the clip at 1080p with 96 samples.
+- **YouTube.** A realistic scene that did not happen needs the AI label [verified: YouTube Help, "Disclosing use of altered or synthetic content", 2026-12-25], so a `realista` shot counts in the AI line of the publication sheet.
+- Proof: `tests/animacao-plano.test.mjs`, `tests/animacao-rodadas.test.mjs`, `tests/animacao-local.test.mjs` (on a stand-in for Blender). The stage itself drew a still and a draft with Blender 5.3.1 in the cloud, on the processor. No Vídeo has been made with it yet, and the graphics card path of these commands was not run on her computer.
 
 ## Built: Gemini limits told apart (issue #223)
 

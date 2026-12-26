@@ -203,8 +203,8 @@ test('the shipped images were composed from the looks the table holds now', () =
   }
 });
 
-test('the six Críticos work in the room of the Críticos and nobody else does', () => {
-  const critics = ['qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'verificador-de-fatos', 'critico-de-roteiro', 'critico-do-espectador'];
+test('the seven Críticos work in the room of the Críticos and nobody else does', () => {
+  const critics = ['qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'verificador-de-fatos', 'critico-de-roteiro', 'critico-do-espectador', 'critico-de-3d'];
   const inTheRoom = Object.entries(shippedCast.personas).filter(([, entry]) => entry.area === 'criticos').map(([id]) => id);
   assert.deepEqual(inTheRoom.sort(), critics.sort());
 });

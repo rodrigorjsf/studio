@@ -5,6 +5,7 @@ import { writeAtomically } from '../../mcp/outputs.mjs';
 import {
   decodeAudio, encodeWav, fadedEdges, joinWithoutClicks,
 } from '../../mcp/wav.mjs';
+import { isAnimation } from './animacao-plano.mjs';
 import { claimlessSentences, claimsInScript } from './dossie.mjs';
 import { shortsOf } from './entrega-narrado.mjs';
 import { nfc } from './estado.mjs';
@@ -275,11 +276,14 @@ const fileOfScene = (long, cena) => {
 const needsNoFile = (cena) => cena?.tipo === 'cartao' || isStage(cena);
 
 // What the Short's shot must say of a clip it shows again, and how long the clip surely lasts.
-const clipFactsOf = ({
-  midia, registro, gravadoEm, inicio, fim,
-}) => (midia === 'video' ? {
-  midia, registro, ...(gravadoEm && { gravadoEm }), segundos: roundMs(fim - inicio),
-} : {});
+function clipFactsOf(cena) {
+  const {
+    midia, registro, gravadoEm, nivel, modelo, entende, medidas, inicio, fim,
+  } = cena;
+  const segundos = roundMs(fim - inicio);
+  if (isAnimation(cena)) return { nivel, modelo, entende, medidas, segundos };
+  return midia === 'video' ? { midia, registro, ...(gravadoEm && { gravadoEm }), segundos } : {};
+}
 
 function reusedAssets(folder, projetoNome, long, short, picks) {
   const cenas = longScenes(long);

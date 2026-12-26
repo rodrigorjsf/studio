@@ -1,5 +1,6 @@
 import { DEFAULT_IMAGE_SIZE } from '../../mcp/image-models.mjs';
 import { dollars, imageCost } from '../../mcp/prices.mjs';
+import { animationShotProblem, animationsOf, isAnimation } from './animacao-plano.mjs';
 import { footageOf, shotFootageProblem } from './filmagens.mjs';
 import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
 import { imageRepeats, isReuse, reuseProblem } from './imagem-repetida.mjs';
@@ -11,7 +12,9 @@ import { STAGE_KINDS, stageShotProblem } from './palco.mjs';
 import { isObject, isText, readJson } from './valores.mjs';
 import { looksOf, shotLookProblem, statesPurposes } from './visuais.mjs';
 
-export const NARRADO_SCENES = ['arquivo', 'ia', 'cartao', ...STAGE_KINDS];
+export const NARRADO_SCENES = ['arquivo', 'ia', 'animacao', 'cartao', ...STAGE_KINDS];
+const DRAWN_BY_THE_STUDIO = ['animacao', ...STAGE_KINDS];
+export const SHOT_KINDS_WITH_FILE = NARRADO_SCENES.filter((tipo) => tipo !== 'cartao');
 export const NARRADO_FPS = 30;
 // The sizes the Plano may ask an AI image in: a larger one is only for a shot the picture is
 // zoomed or cropped in, since it costs half as much again.
@@ -48,7 +51,7 @@ function sourceProblem(cena) {
   if (cena.tipo === 'ia' && !isText(cena.semRegistro)) return 'ia needs semRegistro: why no archive record shows this scene, since archive comes first';
   if (cena.tipo === 'cartao' && !isText(cena.texto)) return 'cartao needs its texto';
   if ('ativo' in cena && !isInsideVideo(cena.ativo)) return 'ativo must be a file path inside the Vídeo folder';
-  return stageShotProblem(cena) ?? shotFootageProblem(cena) ?? imageSizeProblem(cena);
+  return stageShotProblem(cena) ?? animationShotProblem(cena) ?? shotFootageProblem(cena) ?? imageSizeProblem(cena);
 }
 
 function startProblem(cena, palavras) {
@@ -129,7 +132,7 @@ function longestShotOf(alvo) {
   return average > CENA_SEM_MUDANCA_MAX_SEGUNDOS ? round(average * 1.5) : CENA_SEM_MUDANCA_MAX_SEGUNDOS;
 }
 
-const changesByItself = (cena) => isText(cena.mudanca) || cena.midia === 'video' || (typeof cena.ativo === 'string' && CLIP_FILE.test(cena.ativo));
+const changesByItself = (cena) => isText(cena.mudanca) || isAnimation(cena) || cena.midia === 'video' || (typeof cena.ativo === 'string' && CLIP_FILE.test(cena.ativo));
 
 // Only a Plano still being written is held to it: an approved one is checked again at every file
 // it receives, and the work in progress goes on.
@@ -142,10 +145,10 @@ function longShotProblems(cenas, { alvo }) {
   });
 }
 
-// The share of each kind of shot; a drawing or a maquette is named only when the Vídeo has one.
+// The share of each kind of shot; what the studio draws itself is named only when the Vídeo has one.
 export function mixOf(cenas) {
   const counts = Object.fromEntries(NARRADO_SCENES.map((tipo) => [tipo, cenas.filter((cena) => cena?.tipo === tipo).length])
-    .filter(([tipo, count]) => count > 0 || !STAGE_KINDS.includes(tipo)));
+    .filter(([tipo, count]) => count > 0 || !DRAWN_BY_THE_STUDIO.includes(tipo)));
   return Object.fromEntries(Object.entries(counts).map(([tipo, count]) => [tipo, cenas.length === 0 ? 0 : round(count / cenas.length)]));
 }
 
@@ -166,6 +169,7 @@ export function narradoProblems(cenas, {
   // search found another picture, the earlier shot became a card) must not stop the others.
   const reuses = reuseProblems(cenas);
   const purposesAreStated = statesPurposes(cenas);
+  const animacoes = animationsOf(cenas);
   return {
     problems: [
       ...cenas.flatMap((_, index) => sceneProblems(cenas, index, { palavras, duracao, purposesAreStated })),
@@ -179,5 +183,6 @@ export function narradoProblems(cenas, {
     imagensDeIa: imagesCostOf(cenas),
     filmagens: footageOf(cenas),
     visuais: looksOf(cenas, { curto }),
+    ...(animacoes && { animacoes }),
   };
 }

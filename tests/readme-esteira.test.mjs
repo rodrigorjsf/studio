@@ -116,15 +116,28 @@ test('the Crítico do espectador row names its four codes, Antigravity, the yiel
   }
 });
 
-test('the README says there are six Críticos, and the glossary and the personas page name the sixth', () => {
+test('the README says what the two personas of the 3D shots do: two levels, a draft judged, another execution, and Blender never installed by the studio', () => {
   const part = section();
-  assert.match(part, /Há seis Críticos:[^.]*Crítico do espectador/);
+  const rowOf = (name) => tableRows(h3(part, 'Quem é quem')).find(([first]) => first.startsWith(`**${name}**`)) ?? assert.fail(`no actors-table row for the ${name}`);
+  assert.ok(rowOf('Crítico de 3D')[0].includes('(Crítico)'), 'the Crítico de 3D is a Crítico');
+  for (const token of ['movimento', 'fatos', 'luz', 'maquete explicativa', 'nunca conserta']) assert.ok(rowOf('Crítico de 3D').join(' ').includes(token), `the row of the Crítico de 3D never says ${token}`);
+  for (const token of ['Blender', 'sem custo', 'rascunho', 'nunca instala', 'execução']) assert.ok(rowOf('Animador 3D').join(' ').includes(token), `the row of the Animador 3D never says ${token}`);
+  const bullet = part.split('\n').find((line) => line.startsWith('- **Cenas 3D feitas no seu computador.**')) ?? assert.fail('no bullet about the 3D shots');
+  for (const token of ['realista', 'explicativa', 'rascunho', 'nunca o instala', 'uso de IA']) assert.ok(bullet.includes(token), `the bullet never says ${token}`);
+});
+
+test('the README says there are seven Críticos, and the glossary and the personas page name the last two', () => {
+  const part = section();
+  assert.match(part, /Há sete Críticos:[^.]*Crítico do espectador e o Crítico de 3D/);
   const glossary = read('CONTEXT.md');
   assert.ok(glossary.includes('**Crítico do espectador**:'), 'the glossary never defines the Crítico do espectador');
-  assert.match(glossary, /there are six — [^.]*Crítico do espectador/);
+  assert.ok(glossary.includes('**Crítico de 3D**:'), 'the glossary never defines the Crítico de 3D');
+  assert.match(glossary, /there are seven — [^.]*Crítico do espectador, Crítico de 3D/);
   const personas = read('wiki/entities/studio-personas.md');
   assert.ok(personas.includes('agents/critico-do-espectador.md'), 'the personas page never cites agents/critico-do-espectador.md');
   assert.ok(personas.includes('the sixth Crítico'), 'the personas page never says it is the sixth Crítico');
+  assert.ok(personas.includes('agents/critico-de-3d.md'), 'the personas page never cites agents/critico-de-3d.md');
+  assert.ok(personas.includes('the seventh Crítico'), 'the personas page never says the Crítico de 3D is the seventh');
 });
 
 test('the README and the glossary say the preview is the first minute with its sound, never a Gate or a version, that a note of hers stops the full render, and that the Crítico do espectador judges it', () => {

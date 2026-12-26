@@ -236,6 +236,7 @@ test('the work of a persona comes from its tool, a render, a check and a narrati
     ['Bash', { command: 'npx remotion render src/index.ts Vertical "entrega/v.mp4"' }, 'rendering', 'Renderizando a edição do Vídeo'],
     ['Bash', { command: 'cd estudio && npx remotion still src/index.ts Vertical foto.png --frame=75' }, 'rendering', 'Renderizando a edição do Vídeo'],
     ['Bash', { command: estudioCommand('partes-do-render') }, 'rendering', 'Renderizando a edição do Vídeo'],
+    ['Bash', { command: estudioCommand('animar') }, 'rendering', 'Renderizando a edição do Vídeo'],
     ['Bash', { command: estudioCommand('qc') }, 'checking', 'Conferindo o Vídeo'],
     ['Bash', { command: estudioCommand('prova') }, 'checking', 'Conferindo o Vídeo'],
     ['Bash', { command: estudioCommand('montar-narracao') }, 'narrating', 'Gerando a narração do Vídeo'],
