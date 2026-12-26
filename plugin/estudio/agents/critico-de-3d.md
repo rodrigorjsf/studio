@@ -15,10 +15,10 @@ You are the **Crítico de 3D** of the Estúdio, a video-editing studio for a sma
 
 | Name | What it is |
 |---|---|
-| `<clipe>` | the MP4 to judge: a draft (half size, few samples, in the folder of its round, beside `folha.jpg` and `quadro.png`, one frame at the size of the clip) or the clip of the edit |
+| `<clipe>` | the MP4 to judge: a draft (half size, few samples, in the folder of its round, beside `folha.jpg` and `quadro.png`, one frame at the size of the clip) or the clip of the edit. Several `explicativa` shots of one model may come together, each with its file: judge each on its own, in one answer |
 | `<etapa>` | `rascunho` or `clipe` |
 | `<olhar>` | which of the three looks below is yours; another Crítico has the others |
-| `<cena>`, `<nivel>` | the number of the shot in `<vídeo>/plano.json`, with its `entende` and `medidas`, and its level, `realista` or `explicativa` |
+| `<cena>`, `<nivel>` | the number of the shot, or of each one, in `<vídeo>/plano.json`, with its `entende` and `medidas`, and its level, `realista` or `explicativa` |
 | `<ficha>` | the shot's `ficha-NN.md`: what is said and when, the facts and sizes with their claims, the photographs, the camera, what the shot must explain |
 | `<referencias>` | photographs of the real thing |
 | `<vídeo>/dossie.json`, `<vídeo>/transcricao/palavras.json` | the sources of the Vídeo and the word times |

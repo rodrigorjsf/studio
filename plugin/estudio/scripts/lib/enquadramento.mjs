@@ -139,8 +139,9 @@ function collageProblems(context) {
 const COLLAGE_ONLY = ['recorte', 'nome'];
 const collageFieldProblems = ({ quadro }) => COLLAGE_ONLY.filter((field) => quadro[field] !== undefined).map((field) => `${field} is for a picture laid on a collage: it needs "tratamento": "colagem" on the shot in the Plano`);
 
-// The camera of an animation is in its script, and what it shows is drawn into it.
-const PICTURE_FIELDS = ['camera', 'zoom', 'foco', 'ate', 'modo', 'profundidade', 'vivo', 'marcas', 'passos', ...COLLAGE_ONLY];
+// The camera of an animation is in its script, and what it shows is drawn into it. `foco` and `modo` stay:
+// a Short shows a clip drawn wide for the long Vídeo, cropped or whole.
+const PICTURE_FIELDS = ['camera', 'zoom', 'ate', 'profundidade', 'vivo', 'marcas', 'passos', ...COLLAGE_ONLY];
 function animationProblems({ cena, quadro }) {
   const others = PICTURE_FIELDS.filter((field) => quadro[field] !== undefined);
   return [
