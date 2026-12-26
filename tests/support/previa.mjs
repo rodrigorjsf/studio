@@ -35,18 +35,29 @@ const QUIET_KIT = { canal: { template: { planosPorMinuto: 3, loudnessLufs: -16 }
 
 export { changePlano, inVideo } from './construcao.mjs';
 
+function changeMixRecord(prepared, change) {
+  const registro = inVideo(prepared.video, 'construcao/audio.json');
+  const record = JSON.parse(fs.readFileSync(registro, 'utf8'));
+  change(record);
+  fs.writeFileSync(registro, JSON.stringify(record));
+}
+
 export function replaceMixedAudio(prepared, change) {
   const file = inVideo(prepared.video, 'construcao/audio.wav');
   const wav = fs.readFileSync(file);
   change(wav);
   fs.writeFileSync(file, wav);
-  const registro = inVideo(prepared.video, 'construcao/audio.json');
-  const record = JSON.parse(fs.readFileSync(registro, 'utf8'));
-  record.arquivoSha256 = sha256Of(file);
-  fs.writeFileSync(registro, JSON.stringify(record));
+  changeMixRecord(prepared, (record) => { record.arquivoSha256 = sha256Of(file); });
 }
 
-export const mix = (dir) => run('mixar-audio', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe).out;
+export const mix = (dir, ...extra) => run('mixar-audio', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe, ...extra).out;
+
+export function mixWithSounds(prepared, cenas) {
+  fs.mkdirSync(inVideo(prepared.video, 'construcao'), { recursive: true });
+  fs.writeFileSync(inVideo(prepared.video, 'construcao/enquadramento.json'), `${JSON.stringify({ cenas })}\n`);
+  const mixed = mix(prepared.dir, '{"manterMusica": true}');
+  assert.equal(mixed.mixed, true, JSON.stringify(mixed));
+}
 
 export const planPreview = (dir) => run('previa-do-render', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe).out;
 
@@ -70,11 +81,13 @@ export function fakeMutedPreview(prepared, planned, {
 
 export const heavyMutedPreview = (prepared, planned) => fakeMutedPreview(prepared, planned, { size: '640x360', megabitsPerSecond: 4 });
 
-export function longVideo(options = {}) {
+// `oldMix`: the audio was mixed before the studio recorded what its first minute is made of.
+export function longVideo({ oldMix = false, ...options } = {}) {
   const prepared = videoComRender({
     duracao: LONG_SECONDS, cenas: MINUTE_AND_A_HALF, kit: QUIET_KIT, ...options,
   });
   assert.equal(mix(prepared.dir).mixed, true);
+  if (oldMix) changeMixRecord(prepared, (record) => { delete record.primeiroMinuto; });
   return prepared;
 }
 

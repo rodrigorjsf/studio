@@ -2,11 +2,13 @@ import { DEFAULT_IMAGE_SIZE } from '../../mcp/image-models.mjs';
 import { dollars, imageCost } from '../../mcp/prices.mjs';
 import { footageOf, shotFootageProblem } from './filmagens.mjs';
 import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
-import { PALAVRAS } from './layout.mjs';
+import { imageRepeats, isReuse, reuseProblem } from './imagem-repetida.mjs';
+import { CLIP_FILE, PALAVRAS } from './layout.mjs';
 import { MEDIA_SOURCES } from './licencas.mjs';
+import { CENA_SEM_MUDANCA_MAX_SEGUNDOS } from './limites.mjs';
 import { intactLock, videoPath } from './narracao-estagio.mjs';
 import { STAGE_KINDS, stageShotProblem } from './palco.mjs';
-import { isText, readJson } from './valores.mjs';
+import { isObject, isText, readJson } from './valores.mjs';
 import { looksOf, shotLookProblem, statesPurposes } from './visuais.mjs';
 
 export const NARRADO_SCENES = ['arquivo', 'ia', 'cartao', ...STAGE_KINDS];
@@ -61,6 +63,8 @@ function startProblem(cena, palavras) {
   return null;
 }
 
+const mudancaProblem = ({ mudanca }) => (mudanca === undefined || isText(mudanca) ? null : 'mudanca must say what changes on screen during the shot');
+
 function sceneProblems(cenas, index, { palavras, duracao, purposesAreStated }) {
   const [cena, n] = [cenas[index], index + 1];
   const say = (message) => (message ? [`cena ${n}: ${message}`] : []);
@@ -72,10 +76,16 @@ function sceneProblems(cenas, index, { palavras, duracao, purposesAreStated }) {
     : `tipo ${JSON.stringify(cena.tipo ?? null)} is not a shot of a Narrado Vídeo (${NARRADO_SCENES.join(', ')})`;
   return [
     ...say(kindProblem ?? shotLookProblem(cenas, index, purposesAreStated)),
+    ...say(mudancaProblem(cena)),
     ...say(startProblem(cena, palavras)),
     ...say(cena.fim > duracao + SAME_TIME ? `ends at ${cena.fim} s, after the Narração (${duracao} s)` : null),
   ];
 }
+
+const reuseProblems = (cenas) => cenas.flatMap((cena, index) => {
+  const problem = isObject(cena) ? reuseProblem(cenas, index + 1) : null;
+  return problem ? [`cena ${index + 1}: ${problem}`] : [];
+});
 
 function coverageProblems(cenas, duracao) {
   const problems = [];
@@ -112,6 +122,26 @@ function rhythmProblem({ planosPorMinuto, alvo, faixa }) {
   return [`the shot list runs at ${planosPorMinuto} shots a minute; the channel's template asks for ${alvo}, within ${SHOTS_PER_MINUTE_TOLERANCE * 100}%`];
 }
 
+// How long one shot may stay: 8 s, or one and a half times the template's average shot when that
+// average is longer than 8 s, since the channel's own pace asks for such shots.
+function longestShotOf(alvo) {
+  const average = alvo === null ? 0 : 60 / alvo;
+  return average > CENA_SEM_MUDANCA_MAX_SEGUNDOS ? round(average * 1.5) : CENA_SEM_MUDANCA_MAX_SEGUNDOS;
+}
+
+const changesByItself = (cena) => isText(cena.mudanca) || cena.midia === 'video' || (typeof cena.ativo === 'string' && CLIP_FILE.test(cena.ativo));
+
+// Only a Plano still being written is held to it: an approved one is checked again at every file
+// it receives, and the work in progress goes on.
+function longShotProblems(cenas, { alvo }) {
+  const limit = longestShotOf(alvo);
+  return cenas.flatMap((cena, index) => {
+    const seconds = cena?.fim - cena?.inicio;
+    if (!(seconds > limit + ONE_FRAME) || changesByItself(cena)) return [];
+    return [`cena ${index + 1}: lasts ${round(seconds, 1)} s with nothing new on screen, over the ${limit} s a viewer waits: split it on a word, or say in mudanca what changes in it and when`];
+  });
+}
+
 // The share of each kind of shot; a drawing or a maquette is named only when the Vídeo has one.
 export function mixOf(cenas) {
   const counts = Object.fromEntries(NARRADO_SCENES.map((tipo) => [tipo, cenas.filter((cena) => cena?.tipo === tipo).length])
@@ -119,26 +149,31 @@ export function mixOf(cenas) {
   return Object.fromEntries(Object.entries(counts).map(([tipo, count]) => [tipo, cenas.length === 0 ? 0 : round(count / cenas.length)]));
 }
 
-// What the AI images of the shot list cost at the list price, one image per `ia` shot: the redo
-// margin and the thumbnails are the Roteirista's to add.
+// What the AI images of the shot list cost at the list price, one image per `ia` shot that does not
+// show an earlier one's again: the redo margin and the thumbnails are the Roteirista's to add.
 export function imagesCostOf(cenas) {
-  const sizes = cenas.filter((cena) => cena?.tipo === 'ia').map((cena) => cena.tamanho ?? DEFAULT_IMAGE_SIZE);
+  const sizes = cenas.filter((cena, index) => cena?.tipo === 'ia' && !isReuse(cenas, index + 1)).map((cena) => cena.tamanho ?? DEFAULT_IMAGE_SIZE);
   const porTamanho = Object.fromEntries(SHOT_IMAGE_SIZES.map((size) => [size, sizes.filter((each) => each === size).length]));
   const usd = Object.entries(porTamanho).reduce((sum, [imageSize, count]) => sum + count * imageCost({ imageSize }).usd, 0);
   return { porTamanho, usd: dollars(usd) };
 }
 
 export function narradoProblems(cenas, {
-  palavras, duracao, template, curto = false,
+  palavras, duracao, template, curto = false, aprovado = false,
 }) {
   const ritmo = rhythmOf(cenas, duracao, template, curto);
+  // After the approval the files arrive one by one, and a declared reuse that no longer holds (the
+  // search found another picture, the earlier shot became a card) must not stop the others.
+  const reuses = reuseProblems(cenas);
   const purposesAreStated = statesPurposes(cenas);
   return {
     problems: [
       ...cenas.flatMap((_, index) => sceneProblems(cenas, index, { palavras, duracao, purposesAreStated })),
       ...coverageProblems(cenas, duracao),
       ...rhythmProblem(ritmo),
+      ...(aprovado ? [] : [...reuses, ...longShotProblems(cenas, ritmo)]),
     ],
+    avisos: [...(aprovado ? reuses : []), ...imageRepeats(cenas)],
     ritmo,
     mix: mixOf(cenas),
     imagensDeIa: imagesCostOf(cenas),

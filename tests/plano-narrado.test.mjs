@@ -79,8 +79,47 @@ test('the shots must follow each other and last as long as the Narração, with 
 test('the shot list keeps to the shots per minute of the channel template', () => {
   const fixture = planejando();
   const slow = checked(fixture, (plano) => { plano.cenas = planoNarrado({ ...fixture, shots: 5 }).cenas; });
-  assert.deepEqual(slow.problemas.plano, ["the shot list runs at 5 shots a minute; the channel's template asks for 9, within 20%"]);
+  assert.equal(slow.problemas.plano[0], "the shot list runs at 5 shots a minute; the channel's template asks for 9, within 20%");
   assert.equal(slow.ritmo.planosPorMinuto, 5);
+});
+
+const NOTHING_NEW = /^cena \d+: lasts 12 s with nothing new on screen, over the 8 s a viewer waits/;
+const withLongShots = (edit = () => {}) => (plano, fixture) => {
+  plano.cenas = planoNarrado({ ...fixture, shots: 5 }).cenas;
+  plano.cenas.forEach(edit);
+};
+const longShotsOf = (fixture, edit, stamp) => checked(fixture, (plano) => {
+  withLongShots(edit)(plano, fixture);
+  Object.assign(plano, stamp);
+}).problemas.plano.filter((problem) => /with nothing new on screen/.test(problem));
+
+test('a shot over eight seconds is refused, unless it says what changes in it or is a clip', () => {
+  const fixture = planejando();
+  const refused = longShotsOf(fixture);
+  assert.equal(refused.length, 5);
+  assert.match(refused[0], NOTHING_NEW);
+  assert.deepEqual(longShotsOf(fixture, (cena) => { cena.mudanca = 'a linha desenha o caminho da lava aos 4 s'; }), []);
+  assert.deepEqual(longShotsOf(fixture, (cena) => { cena.ativo = 'ativos/mar.mp4'; }), []);
+  const filmed = longShotsOf(fixture, (cena, index) => { if (index === 0) Object.assign(cena, { midia: 'video', registro: 'ilustracao' }); });
+  assert.deepEqual(filmed.map((problem) => problem.split(':')[0]), ['cena 2', 'cena 3', 'cena 4', 'cena 5']);
+  assert.equal(checked(fixture, (plano) => { plano.cenas[0].mudanca = 3; }).problemas.plano[0], 'cena 1: mudanca must say what changes on screen during the shot');
+});
+
+test('the eight seconds never stop a Plano approved before, nor a channel whose own template is slower', () => {
+  assert.deepEqual(longShotsOf(planejando(), () => {}, { aprovadoEm: '2026-11-30T12:00:00.000Z' }), []);
+  const slow = planejando({ kit: { canal: { template: { planosPorMinuto: 5, loudnessLufs: -16 } } } });
+  assert.deepEqual(checked(slow, (plano) => withLongShots()(plano, slow)).problemas.plano, []);
+  const almostNine = planejando({ kit: { canal: { template: { planosPorMinuto: 7, loudnessLufs: -16 } } } });
+  assert.deepEqual(checked(almostNine, (plano) => { plano.cenas = planoNarrado({ ...almostNine, shots: 7 }).cenas; }).problemas.plano, []);
+});
+
+test('a picture asked for twice is an aviso of the Plano and refuses nothing, and a wrong reuse is refused', () => {
+  const fixture = planejando();
+  const out = checked(fixture);
+  assert.equal(out.pronto.plano, true);
+  assert.match(out.avisos[0], /^cena 2: asks for the same picture as shot 1/);
+  const wrong = checked(fixture, (plano) => { plano.cenas[1].reaproveitamento = 2; });
+  assert.deepEqual(wrong.problemas.plano, ['cena 2: reaproveitamento names shot 2, which does not come before this one']);
 });
 
 test('archive comes first: an archive shot names its source, an AI shot says why no record exists, a card its text', () => {

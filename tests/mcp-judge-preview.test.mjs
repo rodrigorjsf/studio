@@ -115,6 +115,7 @@ for (const [label, agy, reason] of [
     assert.deepEqual(Object.keys(inputs.medidas).sort(), ['congelados', 'loudnessIntegrado', 'pretos', 'silencios']);
     assert.deepEqual(inputs.cenas.map(({ cena }) => cena), [1, 2, 3], 'only the shots that start inside the preview');
     assert.match(inputs.cenas[0].narracao, /^palavra0 palavra1 /);
+    assert.ok(Array.isArray(inputs.paradas), 'the still stretches measured when the preview was joined');
   });
 }
 

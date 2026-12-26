@@ -10,6 +10,7 @@ import {
   PROJETO, VIDEO, planoNarrado, videoPlanejando, writePlano,
 } from './support/construcao.mjs';
 import { PHOTO_ENTRY } from './support/archive-search.mjs';
+import { mixedAudioProblem } from '../plugin/estudio/scripts/lib/audio-narrado.mjs';
 import { toneSamples } from './support/narracao.mjs';
 import {
   ffmpeg, loudnessOf, meanVolumeOf, needsFfmpeg, streamsOf, tools,
@@ -86,13 +87,15 @@ test('the music is a bed under the voice: heard where the Narração is silent, 
   assert.ok(voiced - bed >= 6, `the voice is only ${voiced - bed} dB above the bed`);
 });
 
-// The music's own level in a stretch of the mix: the voice is a 4 kHz tone and the music a
-// 220 Hz one, so a narrow band around 220 Hz hears the bed alone.
-function bedLevelOf(file, from, to) {
-  const filtered = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cama ')), 'cama.wav');
-  ffmpeg('-i', file, '-af', 'bandpass=f=220:width_type=q:w=8', filtered);
+function bandLevelOf(file, hertz, from, to) {
+  const filtered = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'faixa ')), 'faixa.wav');
+  ffmpeg('-i', file, '-af', `bandpass=f=${hertz}:width_type=q:w=8`, filtered);
   return meanVolumeOf(filtered, from, to);
 }
+
+// The music's own level in a stretch of the mix: the voice is a 4 kHz tone and the music a
+// 220 Hz one, so a narrow band around 220 Hz hears the bed alone.
+const bedLevelOf = (file, from, to) => bandLevelOf(file, 220, from, to);
 
 test('the bed stays down through the short pause between two sentences, instead of swelling in it', needsFfmpeg, () => {
   const samples = new Int16Array(SECONDS * SAMPLE_RATE);
@@ -195,7 +198,98 @@ test('a request that is not a recorded track path, or names another input, is re
   const wrongType = mix(dir, '{"musica": 3}');
   assert.deepEqual([wrongType.reason, wrongType.message], ['invalid-request', 'musica must be the path of a recorded track, as `escolher-musica` gives it']);
   const other = mix(dir, '{"volume": 3}');
-  assert.deepEqual([other.reason, other.message], ['invalid-request', 'volume is not an input of the mix (musica)']);
+  assert.deepEqual([other.reason, other.message], ['invalid-request', 'volume is not an input of the mix (musica, manterMusica)']);
   assert.equal(mix(dir, 'não é JSON').reason, 'invalid-request');
   assert.equal(fs.existsSync(mixedFile(dir)), false);
+});
+
+function pedirSons(fixture, sons) {
+  writePlano(fixture.video, planoNarrado(fixture));
+  fs.mkdirSync(path.join(fixture.video, 'construcao'), { recursive: true });
+  fs.writeFileSync(path.join(fixture.video, 'construcao', 'enquadramento.json'), JSON.stringify({ cenas: { 1: { sons } } }));
+}
+
+const mixProblem = ({ video }) => mixedAudioProblem(video, JSON.parse(fs.readFileSync(path.join(video, 'narracao', 'narracao.json'), 'utf8')));
+
+// The voice is silent until second 3, so what is heard before it is the sound effect.
+test('a sound of the framing is heard on its word, and the voice keeps the target loudness', needsFfmpeg, () => {
+  const fixture = construindo();
+  pedirSons(fixture, [{ som: 'impacto', gatilho: { indice: 3, palavra: 'palavra3' } }]);
+  const out = mix(fixture.dir);
+  assert.equal(out.mixed, true, JSON.stringify(out));
+  assert.deepEqual(out.sons, { nivel: 'sutis', tocados: 1, porMinuto: 7.5 });
+  const before = meanVolumeOf(mixedFile(fixture.dir), 0.5, 1.4);
+  const landed = meanVolumeOf(mixedFile(fixture.dir), 1.5, 2);
+  assert.ok(before < -70, `something plays before the word (${before} dB)`);
+  assert.ok(landed > -40, `the sound is not heard (${landed} dB)`);
+  assert.ok(Math.abs(loudnessOf(mixedFile(fixture.dir)).integrated - TARGET_LUFS) <= 1);
+  assert.equal(fs.existsSync(path.join(fixture.video, 'construcao', 'sons.wav')), false);
+});
+
+test('a sound asked for, changed or taken away after the mix makes the mix stale until it is made again with the same track', needsFfmpeg, () => {
+  const fixture = construindo();
+  const track = importTrack(fixture.dir);
+  assert.equal(mix(fixture.dir, JSON.stringify({ musica: track.arquivo })).mixed, true);
+  assert.equal(mixProblem(fixture), null);
+
+  pedirSons(fixture, [{ som: 'passagem' }]);
+  assert.deepEqual(mixProblem(fixture), { reason: 'stale-mix', mudou: ['sons'] });
+  const again = mix(fixture.dir, '{"manterMusica": true}');
+  assert.deepEqual([again.mixed, again.musica.id, again.sons.tocados], [true, track.id, 1]);
+  assert.equal(mixProblem(fixture), null);
+
+  pedirSons(fixture, []);
+  assert.deepEqual(mixProblem(fixture), { reason: 'stale-mix', mudou: ['sons'] });
+});
+
+test('a sound that cannot be placed refuses the mix and keeps the last one', needsFfmpeg, () => {
+  const fixture = construindo();
+  assert.equal(mix(fixture.dir).mixed, true);
+  pedirSons(fixture, [{ som: 'trovao' }]);
+  const out = mix(fixture.dir, '{"manterMusica": true}');
+  assert.equal(out.reason, 'invalid-sons');
+  assert.match(out.problemas[0].problema, /som 1: som must be one of/);
+  assert.equal(fs.existsSync(mixedFile(fixture.dir)), true);
+  assert.equal(mixProblem(fixture).reason, 'invalid-sons');
+});
+
+test('the music bed and the sounds are both heard in one mix', needsFfmpeg, () => {
+  const fixture = construindo();
+  const track = importTrack(fixture.dir);
+  const levels = () => {
+    const file = mixedFile(fixture.dir);
+    return { bed: bandLevelOf(file, 220, 0.5, 1.4), landed: bandLevelOf(file, 60, 1.5, 2), before: bandLevelOf(file, 60, 0.5, 1.4) };
+  };
+  mix(fixture.dir, JSON.stringify({ musica: track.arquivo }));
+  const alone = levels();
+  pedirSons(fixture, [{ som: 'impacto', gatilho: { indice: 3, palavra: 'palavra3' } }]);
+  assert.equal(mix(fixture.dir, '{"manterMusica": true}').mixed, true);
+  const both = levels();
+
+  assert.ok(Math.abs(both.bed - alone.bed) < 2, `the bed went from ${alone.bed} to ${both.bed} dB`);
+  assert.ok(both.landed - alone.landed > 10, `the sound is not heard over the bed (${alone.landed} to ${both.landed} dB)`);
+  assert.ok(Math.abs(both.before - alone.before) < 2, 'something plays before the word');
+});
+
+test('a mix that fails leaves the last good one as it was, and no scratch file', needsFfmpeg, () => {
+  const fixture = construindo();
+  assert.equal(mix(fixture.dir).mixed, true);
+  const before = fs.readFileSync(mixedFile(fixture.dir));
+  pedirSons(fixture, [{ som: 'passagem' }]);
+  const failing = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'ffmpeg que falha ')), 'ffmpeg');
+  fs.writeFileSync(failing, `#!/bin/sh\ncase "$*" in *amix*) exit 1;; esac\nexec "${tools.ffmpeg}" "$@"\n`, { mode: 0o755 });
+
+  const out = run('mixar-audio', fixture.dir, PROJETO, VIDEO, failing, tools.ffprobe, '{"manterMusica": true}').out;
+  assert.equal(out.reason, 'mix-failed');
+  assert.equal(fs.readFileSync(mixedFile(fixture.dir)).equals(before), true);
+  assert.deepEqual(fs.readdirSync(path.dirname(mixedFile(fixture.dir))).filter((name) => name.endsWith('.wav')), ['audio.wav']);
+  assert.deepEqual(mixProblem(fixture), { reason: 'stale-mix', mudou: ['sons'] });
+});
+
+test('the track of the last mix is kept only when there was one, and never beside a named track', needsFfmpeg, () => {
+  const { dir } = construindo();
+  assert.equal(mix(dir, '{"manterMusica": true}').reason, 'not-mixed');
+  assert.match(mix(dir, '{"manterMusica": true, "musica": "musica/x.wav"}').message, /send one of them/);
+  assert.equal(mix(dir).mixed, true);
+  assert.equal(mix(dir, '{"manterMusica": true}').musica, null);
 });

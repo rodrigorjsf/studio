@@ -89,7 +89,7 @@ const OUTLINE = [[10, 10], [60, 5], [90, 80], [20, 95]];
 const highlight = { tipo: 'grifo', de: [10, 40], ate: [80, 40], gatilho: cue(1) };
 
 test('a collage takes the outline, the name, the marks and where the camera closes in, each as it can be drawn', () => {
-  assert.deepEqual(collageProblems({ 1: { nome: 'O laudo', marcas: [{ ...highlight, grossura: 4 }], foco: [50, 40], zoom: 2, entrada: 'corte' }, 2: { recorte: OUTLINE, aviso: 'Imagem ilustrativa' } }), []);
+  assert.deepEqual(collageProblems({ 1: { nome: 'O laudo', marcas: [{ ...highlight, grossura: 4 }], foco: [50, 40], zoom: 2, entrada: 'corte' }, 2: { recorte: OUTLINE, aviso: 'Imagem ilustrativa', sons: [{ som: 'passagem' }] } }), []);
   for (const [quadros, message] of [
     [{ 1: { recorte: OUTLINE } }, /^1: recorte cuts the picture: a record that is there to provar is laid whole/],
     [{ 2: { recorte: [[10, 10], [60, 5]] } }, /^2: recorte must be the outline of the subject, 4 to 80 points/],

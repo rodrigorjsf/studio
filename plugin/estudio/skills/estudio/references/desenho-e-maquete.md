@@ -25,7 +25,7 @@ A Short that uses a stage of its long Vídeo has the same `ativo`: when the file
   {"acao": "nomear", "alvo": "escada", "texto": "13º andar", "gatilho": {"indice": 221, "palavra": "décimo"}}]}}}
 ```
 
-Every step has an `acao`; most have an `alvo` (an `id` of the file, or a list of them), a `gatilho` (the word it starts on, said while the shot is on screen) and `durante` (seconds, a good one when left out). On the first shot of a stage, the steps with no `gatilho` are how it stands when it opens; on a later shot they start with the shot. A stage shot also takes `entrada` and `clima` (not when it goes on with the stage of the shot before it), `rotulo` and `aviso`, and no other field.
+Every step has an `acao`; most have an `alvo` (an `id` of the file, or a list of them), a `gatilho` (the word it starts on, said while the shot is on screen) and `durante` (seconds, a good one when left out). On the first shot of a stage, the steps with no `gatilho` are how it stands when it opens; on a later shot they start with the shot. A stage shot also takes `entrada` and `clima` (not when it goes on with the stage of the shot before it), `rotulo`, `aviso` and `sons`, and no other field.
 
 | `acao` | What it does | Takes |
 |---|---|---|
