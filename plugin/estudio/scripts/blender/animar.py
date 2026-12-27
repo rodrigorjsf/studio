@@ -127,7 +127,10 @@ def draw_stills(shot):
 
 
 def draw_frames(shot):
+    """The whole movement, or the stretch of it that was asked, one frame in every `passo`."""
     scene = bpy.context.scene
+    part = shot.get('trecho') or {'de': 1, 'ate': shot['quadros'], 'passo': 1}
+    scene.frame_start, scene.frame_end, scene.frame_step = part['de'], part['ate'], part['passo']
     folder = shot['pasta']
     os.makedirs(folder, exist_ok=True)
     kept = sorted(name for name in os.listdir(folder) if name.endswith('.png'))
@@ -135,7 +138,7 @@ def draw_frames(shot):
         os.remove(os.path.join(folder, kept[-1]))  # a stopped render may have cut the last one short
     scene.render.filepath = os.path.join(folder, '####')
     bpy.ops.render.render(animation=True)
-    return shot['quadros'] - max(0, len(kept) - 1)
+    return len(range(part['de'], part['ate'] + 1, part['passo'])) - max(0, len(kept) - 1)
 
 
 def draw_whole_frame(request, whole):

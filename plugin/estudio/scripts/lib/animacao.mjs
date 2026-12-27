@@ -1,20 +1,23 @@
 // `animar`: draws the `animacao` shots of a Narrado Vídeo with the Blender of her computer, so what the
 // Narração explains is shown moving, at no price. The Animador 3D writes one model per subject
 // (`animacoes/<modelo>/modelo.py`) and one short script per shot (`cena-NN.py`). A shot is drawn as
-// stills, to look at while it is built; as a draft in motion at half size, which the Crítico de 3D
-// judges; and as the clip of the edit, only when animacao-rodadas.mjs says its turn came.
+// stills and as a rehearsal of the stretch that changed, to look at while it is built; as a whole draft
+// in motion at half size, which the Crítico de 3D judges; and as the clip of the edit, only when
+// animacao-rodadas.mjs says its turn came and the model was held against the Dossiê
+// (animacao-conferencia.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
-import { sha256Of } from '../../mcp/file-hash.mjs';
+import { jsonDigestOf, sha256Of } from '../../mcp/file-hash.mjs';
 import {
   animationShot, animationStage, executionOf, filesOfShot, missingScripts, modelFolder, orderOf, twoDigits,
 } from './animacao-cena.mjs';
+import { conferenceRefusal } from './animacao-conferencia.mjs';
 import {
-  contactSheet, encodeClip, framesFolder, runBlender, sourceDigest,
+  contactSheet, encodeClip, framesFolder, numberFrames, runBlender, sourceDigest,
 } from './animacao-desenho.mjs';
 import { REALISTA } from './animacao-plano.mjs';
 import {
-  addToRegistro, clipRefusal, draftRefusal, progressOf, readRegistro, SAMPLES_OF_CLIP,
+  addToRegistro, clipRefusal, draftRefusal, lastDrawingOf, progressOf, readRegistro, SAMPLES_OF_CLIP,
 } from './animacao-rodadas.mjs';
 import { findBlender, freeRamForBlender } from './blender.mjs';
 import { kitOfVideo } from './kit.mjs';
@@ -31,17 +34,23 @@ import {
 
 const CYCLES = 'cycles';
 const EEVEE = 'eevee';
-const SAMPLES = { [EEVEE]: { rascunho: 16, final: 64 }, [CYCLES]: { rascunho: 24, final: 96 } };
+// Cycles starts a clip at 48: the first realista shot of a Vídeo was approved with it, in 61 minutes
+// against 78 at 96. Grain in the stills, or in the clip, is what asks for more.
+const SAMPLES = { [EEVEE]: { rascunho: 16, final: 64 }, [CYCLES]: { rascunho: 24, final: 48 } };
 const TEST_SAMPLES = 4;
 const PROOF_MOMENTS = [0.02, 0.5, 0.98];
+// A rehearsal draws one frame in three, which is enough to see a move and takes a third of the time.
+const REHEARSAL_STEP = 3;
+const REHEARSAL_FPS = NARRADO_FPS / REHEARSAL_STEP;
+const SHORTEST_REHEARSAL_SECONDS = 0.5;
 // A scene of land, trees and water took 1.5 GB of a computer with 16 GB.
 const FREE_RAM_NEEDED_MB = 2500;
 const PROOFS = 'provas';
 const DRAFTS = 'rascunhos';
-const FIELDS = ['cenas', 'prova', 'inteira', 'rascunho', 'motor', 'amostras'];
+const FIELDS = ['cenas', 'prova', 'inteira', 'ensaio', 'rascunho', 'motor', 'amostras'];
 
 function requestProblem({
-  cenas, prova, inteira, rascunho, motor, amostras,
+  cenas, prova, inteira, ensaio, rascunho, motor, amostras,
 }) {
   if (!Array.isArray(cenas) || cenas.length === 0 || !cenas.every(isPositiveCount) || new Set(cenas).size !== cenas.length) {
     return 'cenas must list the numbers of the animacao shots to draw, each once, like [12, 31]';
@@ -49,10 +58,12 @@ function requestProblem({
   const moments = Array.isArray(prova) && prova.length > 0 && prova.every(isNonNegativeNumber);
   if (typeof prova !== 'boolean' && !moments) return 'prova must be true (the start, the middle and the end of each shot) or a list of seconds of the shot';
   if (typeof rascunho !== 'boolean') return 'rascunho must be true (the draft the Crítico de 3D judges) or false';
-  if (prova && rascunho) return 'ask for the stills (prova) or for the draft (rascunho), one at a time';
+  if ([prova, ensaio, rascunho].filter(Boolean).length > 1) return 'ask for the stills (prova), for the rehearsal (ensaio) or for the draft (rascunho), one at a time';
+  const isStretch = Array.isArray(ensaio) && ensaio.length === 2 && ensaio.every(isNonNegativeNumber) && roundMs(ensaio[1] - ensaio[0]) >= SHORTEST_REHEARSAL_SECONDS;
+  if (ensaio !== undefined && (!isStretch || cenas.length > 1)) return `ensaio must be the stretch of one shot that changed, as its first and last second, at least ${SHORTEST_REHEARSAL_SECONDS} s apart, like [1.2, 2.4]`;
   if (typeof inteira !== 'boolean' || (inteira && !prova)) return 'inteira must be true or false, and goes with prova: stills at the size and the samples of the clip';
   if (motor !== undefined && !Object.hasOwn(SAMPLES, motor)) return `motor must be one of: ${Object.keys(SAMPLES).join(', ')}`;
-  if (amostras !== undefined && (!SAMPLES_OF_CLIP.includes(amostras) || rascunho || (prova && !inteira))) {
+  if (amostras !== undefined && (!SAMPLES_OF_CLIP.includes(amostras) || rascunho || ensaio || (prova && !inteira))) {
     return `amostras must be one of: ${SAMPLES_OF_CLIP.join(', ')}, for the clip or for stills with inteira`;
   }
   return null;
@@ -73,9 +84,9 @@ function requestOf(text) {
 // EEVEE, which takes seconds a shot, unless it is asked otherwise. `before` is what the shot was last
 // drawn with: what the Crítico de 3D judged is not drawn next by another engine unasked.
 function drawingOf({ nivel }, {
-  prova, inteira, rascunho, motor, amostras,
+  prova, inteira, ensaio, rascunho, motor, amostras,
 }, before) {
-  const isHalf = rascunho || Boolean(prova && !inteira);
+  const isHalf = rascunho || Boolean(ensaio) || Boolean(prova && !inteira);
   const engine = nivel === REALISTA ? CYCLES : motor ?? before.motor ?? EEVEE;
   const samples = isHalf ? SAMPLES[engine].rascunho : amostras ?? before.amostras ?? SAMPLES[engine].final;
   const forced = process.env.ESTUDIO_BLENDER_MOTOR;
@@ -85,8 +96,8 @@ function drawingOf({ nivel }, {
 }
 
 function drawnBefore(registro, shot) {
-  const { passo: { amostras }, rascunhos, clips } = progressOf(registro, shot);
-  return { motor: (clips.at(-1) ?? rascunhos.at(-1))?.motor, amostras };
+  const progress = progressOf(registro, shot);
+  return { motor: lastDrawingOf(progress)?.motor, amostras: progress.passo.amostras };
 }
 
 const samplesOfClip = ({ desenho: { motor } }) => (process.env.ESTUDIO_BLENDER_MOTOR ? TEST_SAMPLES : SAMPLES[motor].final);
@@ -107,16 +118,70 @@ function proofFrames({
 function prove(context, shot, { prova, inteira }) {
   const frames = proofFrames(shot, { prova, inteira });
   fs.mkdirSync(videoPath(context.dir, `${modelFolder(shot.modelo)}/${PROOFS}`), { recursive: true });
-  const { refusal, placa, medida } = runBlender(context, shot, { frames });
+  const {
+    refusal, placa, medida, segundos,
+  } = runBlender(context, shot, { frames });
   if (refusal) return { refusal };
+  addToRegistro(context.dir, 'provas', {
+    cena: shot.cena, modelo: shot.modelo, execucao: executionOf(context.dir, shot), imagens: frames.length, inteira, segundosDeRender: segundos, feitaEm: nowOf().toISOString(),
+  });
   return {
     cena: shot.cena,
     modelo: shot.modelo,
     segundos: shot.segundos,
     motor: shot.desenho.motor,
     placa,
+    segundosDeRender: segundos,
     provas: frames.map(([frame, arquivo]) => ({ segundo: roundMs((frame - 1) / NARRADO_FPS), arquivo })),
     ...(inteira && { amostras: shot.desenho.amostras, minutosDoClipe: minutesOfClip(shot, medida?.segundosPorQuadro) }),
+  };
+}
+
+// The stretch that changed, drawn over at each request: it is looked at and never judged.
+function rehearse(context, shot, { ensaio }) {
+  if (ensaio[1] > shot.segundos + 1 / NARRADO_FPS) return { refusal: { reason: 'invalid-request', cena: shot.cena, message: `cena ${shot.cena} lasts ${shot.segundos} s, so ensaio cannot go to ${ensaio[1]}` } };
+  const [de, ate] = ensaio.map((second) => Math.min(shot.noQuadro, 1 + Math.round(second * NARRADO_FPS)));
+  const execucao = executionOf(context.dir, shot);
+  const pasta = framesFolder(context, jsonDigestOf([sourceDigest(context, shot, execucao), de, ate]));
+  fs.rmSync(pasta, { recursive: true, force: true });
+  fs.mkdirSync(pasta, { recursive: true });
+  try {
+    return drawRehearsal(context, shot, {
+      ensaio, de, ate, execucao, pasta,
+    });
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
+}
+
+function drawRehearsal(context, shot, {
+  ensaio, de, ate, execucao, pasta,
+}) {
+  const { dir } = context;
+  const {
+    refusal, placa, segundos,
+  } = runBlender(context, shot, { pasta, trecho: { de, ate, passo: REHEARSAL_STEP } });
+  if (refusal) return { refusal };
+  numberFrames(pasta);
+  const quadros = Math.floor((ate - de) / REHEARSAL_STEP) + 1;
+  const [arquivo, folha] = ['mp4', 'jpg'].map((extension) => `${modelFolder(shot.modelo)}/${PROOFS}/cena-${twoDigits(shot.cena)}-ensaio.${extension}`);
+  const encoding = encodeClip(context, { quadros }, { pasta, target: videoPath(dir, arquivo), fps: REHEARSAL_FPS });
+  const { momentos, problem = encoding } = encoding ? {} : contactSheet(context, { noQuadro: quadros }, { pasta, target: videoPath(dir, folha), fps: REHEARSAL_FPS });
+  if (problem) return { refusal: { reason: 'clip-failed', cena: shot.cena, message: problem } };
+  addToRegistro(dir, 'ensaios', {
+    cena: shot.cena, modelo: shot.modelo, execucao, trecho: ensaio, segundosDeRender: segundos, feitaEm: nowOf().toISOString(),
+  });
+  const inicio = (de - 1) / NARRADO_FPS;
+  return {
+    cena: shot.cena,
+    ensaio,
+    arquivo,
+    folha,
+    momentos: momentos.map((moment) => roundMs(inicio + moment)),
+    motor: shot.desenho.motor,
+    amostras: shot.desenho.amostras,
+    placa,
+    segundosDeRender: segundos,
   };
 }
 
@@ -149,7 +214,9 @@ function draw(context, shot, { rascunho }) {
   const pasta = framesFolder(context, origem);
   fs.mkdirSync(pasta, { recursive: true });
   const inteiro = rascunho ? { quadro: Math.ceil(shot.noQuadro / 2), arquivo: path.join(pasta, 'inteiro.png'), amostras: samplesOfClip(shot) } : null;
-  const { refusal, placa, medida } = runBlender(context, shot, { pasta, inteiro });
+  const {
+    refusal, placa, medida, segundos,
+  } = runBlender(context, shot, { pasta, inteiro });
   if (refusal) return { refusal };
 
   const folder = rascunho ? draftFolder(dir, shot) : null;
@@ -175,6 +242,7 @@ function draw(context, shot, { rascunho }) {
     amostras: shot.desenho.amostras,
     placa,
     blender: blender.versao,
+    segundosDeRender: segundos,
     feitaEm: nowOf().toISOString(),
   });
   fs.rmSync(pasta, { recursive: true, force: true });
@@ -189,7 +257,7 @@ function draw(context, shot, { rascunho }) {
     motor: shot.desenho.motor,
     amostras: shot.desenho.amostras,
     placa,
-    segundosDeRender: medida?.segundos ?? null,
+    segundosDeRender: segundos,
   };
 }
 
@@ -207,13 +275,20 @@ function drawAlone(context, shots, request) {
   const lock = takeRenderLock(context.folder);
   if ('owner' in lock) return { refusal: { reason: 'render-running', message: anotherRenderMessage(context.folder, lock.owner) } };
   try {
-    return eachShot(shots, (shot) => draw(context, shot, request));
+    return eachShot(shots, (shot) => (request.ensaio ? rehearse : draw)(context, shot, request));
   } finally {
     lock.release();
   }
 }
 
-function shotsOf(stage, { cenas, prova, rascunho, ...request }) {
+// Stills and rehearsals are how a shot is built, so they are always drawn.
+function whyNotDrawn({ dir, registro, cores }, shot, { prova, ensaio, rascunho }) {
+  if (prova || ensaio) return null;
+  const outOfOrder = (rascunho ? draftRefusal : clipRefusal)(registro, shot, executionOf(dir, shot));
+  return outOfOrder ?? conferenceRefusal(dir, shot, cores);
+}
+
+function shotsOf(stage, { cenas, ...request }, cores) {
   const { dir } = stage;
   const registro = readRegistro(dir);
   if (registro.refusal) return registro;
@@ -221,9 +296,8 @@ function shotsOf(stage, { cenas, prova, rascunho, ...request }) {
     const shot = animationShot(stage, cena);
     if (shot.refusal) return shot;
     if (shot.nivel === REALISTA && request.motor === EEVEE) return { refusal: { reason: 'invalid-request', cena, message: `a ${REALISTA} shot is always drawn by ${CYCLES}` } };
-    const whyNot = rascunho ? draftRefusal : clipRefusal;
-    const refusal = missingScripts(dir, shot) ?? (prova ? null : whyNot(registro, shot, executionOf(dir, shot)));
-    return refusal ? { refusal } : { ...shot, desenho: drawingOf(shot, { prova, rascunho, ...request }, drawnBefore(registro, shot)) };
+    const refusal = missingScripts(dir, shot) ?? whyNotDrawn({ dir, registro, cores }, shot, request);
+    return refusal ? { refusal } : { ...shot, desenho: drawingOf(shot, request, drawnBefore(registro, shot)) };
   });
   return { shots, refusal: shots.find(({ refusal }) => refusal)?.refusal };
 }
@@ -249,17 +323,18 @@ export function animar(folder, projetoNome, videoNome, ffmpeg, ffprobe, requestT
   const refuse = (refusal) => ({ drawn: false, projeto, video, ...refusal });
   const { problem, ...request } = requestOf(requestText);
   if (problem) return refuse({ reason: 'invalid-request', message: problem });
-  const { shots, refusal: refused } = shotsOf(stage, request);
+  const kit = kitOfVideo(dir);
+  const cores = kit?.cores ?? {};
+  const { shots, refusal: refused } = shotsOf(stage, request, cores);
   if (refused) return refuse(refused);
   if (!works(ffmpeg, '-version') || !works(ffprobe, '-version')) return refuse({ reason: 'no-ffmpeg' });
   const blender = findBlender();
   const noRoom = blender.reason ? blender : lowMemory(blender);
   if (noRoom) return refuse(noRoom);
   const { largura, altura } = FRAME_SIZES[compositionOf(record)];
-  const kit = kitOfVideo(dir);
   const font = kit?.tipografia?.titulo?.arquivo;
   const context = {
-    folder, dir, blender, ffmpeg, ffprobe, cores: kit?.cores ?? {}, fonte: fontFileOf(dir, font), tamanho: { largura, altura },
+    folder, dir, blender, ffmpeg, ffprobe, cores, fonte: fontFileOf(dir, font), tamanho: { largura, altura },
   };
   const result = request.prova ? eachShot(shots, (shot) => prove(context, shot, request)) : drawAlone(context, shots, request);
   if (result.refusal) return refuse(result.refusal);

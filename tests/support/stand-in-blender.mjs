@@ -25,7 +25,8 @@ const draw = (file, frame, amostras) => {
   fs.writeFileSync(file, JSON.stringify([fs.readFileSync(request.modelo, 'utf8'), script, request.motor, request.meia, amostras, frame]));
 };
 for (const [frame, file] of shot.soltos ?? []) draw(file, frame, request.amostras);
-if (shot.pasta) for (let frame = 1; frame <= shot.quadros; frame += 1) draw(path.join(shot.pasta, String(frame).padStart(4, '0') + '.png'), frame, request.amostras);
+const { de, ate, passo } = shot.trecho ?? { de: 1, ate: shot.quadros, passo: 1 };
+if (shot.pasta) for (let frame = de; frame <= ate; frame += passo) draw(path.join(shot.pasta, String(frame).padStart(4, '0') + '.png'), frame, request.amostras);
 if (shot.inteiro) draw(shot.inteiro.arquivo, shot.inteiro.quadro, shot.inteiro.amostras);
 say({ evento: 'cena', segundos: 2.5, segundosPorQuadro: 0.5, segundosDoInteiro: shot.inteiro ? 10 : null });
 say({ evento: 'fim' });

@@ -16,7 +16,8 @@ import { findVideo } from './video.mjs';
 
 const MODEL_SCRIPT = 'modelo.py';
 const SHOT_SCRIPT = /^cena-\d+\.py$/;
-const NOTES = /\.md$/i;
+// What is written about the model: its sheets, and what it was held against (animacao-conferencia.mjs).
+const NOTES = /\.md$|^conferencia\.json$/i;
 
 export const twoDigits = (number) => String(number).padStart(2, '0');
 export const modelFolder = (modelo) => `${ANIMACOES}/${modelo}`;
@@ -24,9 +25,9 @@ export const shotScript = (modelo, cena) => `${modelFolder(modelo)}/cena-${twoDi
 export const modelScript = (modelo) => `${modelFolder(modelo)}/${MODEL_SCRIPT}`;
 
 // What the model is built from: every file beside `modelo.py` (a helper, a texture, a height map), and
-// none of the scripts that move it in a shot nor of the sheets written about it.
-export const modelFiles = (dir, modelo) => fs.readdirSync(videoPath(dir, modelFolder(modelo)), { withFileTypes: true })
-  .filter((entry) => entry.isFile() && !SHOT_SCRIPT.test(entry.name) && !NOTES.test(entry.name))
+// none of the scripts that move it in a shot (unless they are asked for) nor of what is written about it.
+export const modelFiles = (dir, modelo, { withShots = false } = {}) => fs.readdirSync(videoPath(dir, modelFolder(modelo)), { withFileTypes: true })
+  .filter((entry) => entry.isFile() && (withShots || !SHOT_SCRIPT.test(entry.name)) && !NOTES.test(entry.name))
   .map(({ name }) => `${modelFolder(modelo)}/${name}`)
   .sort();
 

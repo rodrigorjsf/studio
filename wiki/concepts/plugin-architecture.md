@@ -1,7 +1,7 @@
 ---
 title: Plugin architecture
 type: concept
-updated: 2026-12-26
+updated: 2026-12-27
 sources: [../sources/youtube-api-policies-2026.md, ../../raw/research/canal-dark/notes/offline-voice.md, ../sources/google-authorization-spike.md, ../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md, ../sources/canal-dark-research.md, ../sources/painel-hooks-probe.md]
 ---
 
@@ -174,13 +174,22 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 ## Built: 3D shots drawn with Blender, in rounds (plugin 0.10.0, ADR 0035)
 
 - **Why.** The centre of a tragedy is what nobody filmed, and a generated picture of it costs money and gets shapes and quantities wrong. Two tests on published themes showed that Claude draws it in the free Blender of the maintainer's computer, and that the first result is never good enough.
-- **The shot.** `tipo` `animacao`, for the `funcao` `situar`, `mostrar` or `explicar`, with `nivel`, `modelo`, `entende` and `medidas`, each with its source, at most 12 s. `realista`: Cycles, one or two main moments a Vídeo, always with a notice on the frame. `explicativa`: a maquette that may be plain, in EEVEE. A wrong fact, measure or era rejects at both levels (maintainer, 2026-12-25).
-- **The rounds.** The Animador 3D draws, the Crítico de 3D judges, each on Opus 5.6 at `xhigh` by the maintainer's word. A `realista` shot needs two judged drafts at least, with the looks `movimento`, `fatos` and `luz`, and a clip drawn from the approved draft's own files; an `explicativa` one a judged draft and a new execution, with the look `fatos`. `plugin/estudio/scripts/lib/animacao-rodadas.mjs` works out what comes next (`andamento-das-animacoes`), and `animar` and `receber-imagens-geradas` refuse what is out of order. After six rounds a shot with only weak finish goes on with what is weak said to her; one that says something false takes another look.
+- **The shot.** `tipo` `animacao`, for the `funcao` `situar`, `mostrar` or `explicar`, with `nivel`, `modelo`, `entende` and `medidas`, each with its source, at most 12 s. `realista`: Cycles, one main moment a Vídeo at most (maintainer, 2026-12-27; two until plugin 0.10.0), always with a notice on the frame. `explicativa`: a maquette that may be plain, in EEVEE. A wrong fact, measure or era rejects at both levels (maintainer, 2026-12-25).
+- **The rounds.** The Animador 3D draws, the Crítico de 3D judges, each on Opus 5.6 at `xhigh` by the maintainer's word. A `realista` shot needs two judged drafts at least, with the looks `movimento`, `fatos` and `luz`, and a clip drawn from the approved draft's own files; an `explicativa` one a judged draft and a new execution, seen as a draft before its clip, with the look `fatos`. `plugin/estudio/scripts/lib/animacao-rodadas.mjs` works out what comes next (`andamento-das-animacoes`), and `animar` and `receber-imagens-geradas` refuse what is out of order. After six rounds a shot with only weak finish goes on with what is weak said to her; one that says something false takes another look.
 - **What a critic costs.** 200 to 250 thousand tokens each in the test, so the three looks watch the first draft and the clip only, and in between only the look that still rejects.
 - **How it is drawn.** `blender.mjs` finds the program (4.2 or newer, the Windows one from WSL) and never installs it; `animar` runs it with no window, on the graphics card, one render at a time, and goes on from where a stopped run was. The persona's Python talks to a stage (`plugin/estudio/scripts/blender/palco.py`) that brings materials with relief, land, water, light and the second of each word. One `modelo.py` serves every shot of the object.
 - **Times measured** on the maintainer's computer (RTX 3060, 7.8 s of video): about 6 minutes for a draft at half size, about 36 for the clip at 1080p with 96 samples.
 - **YouTube.** A realistic scene that did not happen needs the AI label [verified: YouTube Help, "Disclosing use of altered or synthetic content", 2026-12-25], so a `realista` shot counts in the AI line of the publication sheet.
-- Proof: `tests/animacao-plano.test.mjs`, `tests/animacao-rodadas.test.mjs`, `tests/animacao-local.test.mjs` (on a stand-in for Blender). The stage itself drew a still and a draft with Blender 5.3.1 in the cloud, on the processor. No Vídeo has been made with it yet, and the graphics card path of these commands was not run on her computer.
+- Proof: `tests/animacao-plano.test.mjs`, `tests/animacao-rodadas.test.mjs`, `tests/animacao-local.test.mjs` (on a stand-in for Blender). The stage itself drew a still and a draft with Blender 5.3.1 in the cloud, on the processor. The first Vídeo made with it (nine shots, eight of them maquettes, 2026-12-26) ran on the graphics card of the maintainer's computer.
+
+## Built: less time on what nobody judges in a 3D shot (plugin 0.11.0, ADR 0036)
+
+- **What the first Vídeo cost.** 16 h 22 min of the computer and 4.84 million tokens for nine shots; the one `realista` shot of 4.8 s took over 9 h and 2.7 million tokens of Críticos (maintainer's review, 2026-12-27). Waste that was measured: a hull colour that a claim of the Dossiê contradicted (115 min, 7 clips), 5 of 9 drafts of the `realista` shot never judged (78 min), 3 clips of maquettes drawn twice (66 min).
+- **The model against the Dossiê.** `animacoes/<modelo>/conferencia.json`, one item for each visible part and aspect (`cor`, `medida`, `quantidade`, `epoca`). `animar` refuses a draft or a clip without it (`model-not-checked`), compares the numbers, looks for the colours in the scripts, refuses one far from what the claim names and lists the claims on how a thing looks that nothing answers (`animacao-afirmacoes.mjs`). On four real Dossiês of 116 to 121 claims it asks for 11 to 19.
+- **A draft before the clip of a maquette** (`draft-first`), and **a rehearsal of the stretch that changed** (`ensaio`, one frame in three at half size) before another whole draft of a `realista` shot (`rehearse-first`).
+- **48 samples** start a Cycles clip (96 before): 61 min against 78 foreseen for the approved shot.
+- **What it cost, on record.** Seconds of every drawing, tokens and seconds of every judgement and of every run of the Animador 3D (`registrar-animador-3d`), added up by `andamento-das-animacoes` in `gasto`.
+- Proof: `tests/animacao-local.test.mjs`, `tests/animacao-rodadas.test.mjs`, `tests/animacao-plano.test.mjs`; 60 thousand random histories of the rounds all reached an end; a rehearsal drawn by Blender 5.3.1 in the cloud. The savings are those of one Vídeo and are not measured on another yet.
 
 ## Built: Gemini limits told apart (issue #223)
 

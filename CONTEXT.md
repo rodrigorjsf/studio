@@ -39,7 +39,7 @@ The sixth Crítico. It judges, as a viewer who clicked would, whether a Narrado 
 _Avoid_: crítico de audiência, analista de retenção (the Analista do canal explains numbers after publication), Guardião da marca (that Crítico judges the Kit, not attraction)
 
 **Animador 3D**:
-The Autor that draws the cenas 3D of a Narrado Vídeo with the Blender of her computer, during the build: the sheet with the sources, the model, the movement tied to the words, a draft, and another complete execution with what the Crítico de 3D found. It never judges its own work and says at the end what is weak and what nobody could check.
+The Autor that draws the cenas 3D of a Narrado Vídeo with the Blender of her computer, during the build: the sheet with the sources, the model, the movement tied to the words, the conferência of the model against the Dossiê, a draft, and another complete execution with what the Crítico de 3D found. It never judges its own work and says at the end what is weak and what nobody could check.
 _Avoid_: modelador, artista 3D, Artista generativo (that persona makes the AI images)
 
 **Crítico de 3D**:
@@ -283,8 +283,16 @@ A shot (`maquete`) that shows a place as a small model in real measures: how hig
 _Avoid_: 3D (that is the cena 3D), simulação, reconstituição
 
 **Cena 3D**:
-A shot (`animacao`) drawn in three dimensions by the Blender of her computer, at no cost, to show what nobody filmed. It has two levels, stated in the Plano: `realista`, the best picture the computer can draw, for one or two main moments of the Vídeo and with a notice that it is an illustration; and `explicativa`, a maquette that may be plain. None goes from its first drawing to the Vídeo: there is always a draft, a judgement by the Crítico de 3D and another complete execution. It explains and never proves.
+A shot (`animacao`) drawn in three dimensions by the Blender of her computer, at no cost, to show what nobody filmed. It has two levels, stated in the Plano: `realista`, the best picture the computer can draw, for the one main moment of the Vídeo and with a notice that it is an illustration; and `explicativa`, a maquette that may be plain. None goes from its first drawing to the Vídeo: there is always a draft, a judgement by the Crítico de 3D and another complete execution. It explains and never proves.
 _Avoid_: animação (in chat), simulação, render, reconstituição (alone, as if it were a record)
+
+**Conferência** (of a 3D model):
+The list that holds the model of a cena 3D against the Dossiê before it is drawn in motion: each visible part with its colour, size, quantity or era, what the sources say and what the model has. A difference is corrected in the model, never in the list.
+_Avoid_: checklist, revisão (that is hers)
+
+**Ensaio**:
+Only the stretch of a cena 3D that changed, drawn small and with one frame in three, for the Animador 3D to look at. It is no draft: nobody judges it and it counts as no round.
+_Avoid_: rascunho (the whole shot, which the Crítico de 3D judges), prévia (the first minute of the Vídeo), teste
 
 **Colagem**:
 The pictures of consecutive shots laid one by one on the same paper table, whole or cut out, tied by a thread, with a camera that travels from one to the next. It lays evidence side by side or lists things; it never mourns.

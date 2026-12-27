@@ -27,6 +27,25 @@ export function write(video, file, content) {
   fs.writeFileSync(target, content);
 }
 
+// What the Dossiê says of how the boat looks, and the model held against it.
+const CLAIMS = [
+  { id: 'a01', frase: 'O barco tinha 24 metros de comprimento.' },
+  { id: 'a02', frase: 'O casco era pintado de branco até a linha d’água.' },
+  { id: 'a03', frase: 'A festa começou às nove da noite.' },
+  { id: 'a04', frase: 'No convés de cima havia duas caixas d’água.' },
+];
+export const conferenceFile = `animacoes/${MODEL}/conferencia.json`;
+export const conference = () => ({
+  itens: [
+    { parte: 'casco, de ponta a ponta', aspecto: 'medida', afirmacao: 'a01', dossie: 24, modelo: 24.4, unidade: 'm' },
+    { parte: 'casco', aspecto: 'cor', afirmacao: 'a02', dossie: 'branco', modelo: '#F2F0EA' },
+    { parte: 'janelas de cada bordo', aspecto: 'quantidade', base: 'fotografia de 1988', modelo: 9 },
+    { parte: 'casaria', aspecto: 'epoca', base: 'fotografia de 1988', modelo: 'dois conveses fechados' },
+  ],
+  fora: { a04: 'o convés de cima não aparece neste enquadramento' },
+});
+export const writeConference = ({ video }, content = conference()) => write(video, conferenceFile, JSON.stringify(content));
+
 export const scriptOf = (cena) => `animacoes/${MODEL}/cena-0${cena}.py`;
 
 export function videoComAnimacoes({ approved = true, scripts = true, cenas = SHOTS } = {}) {
@@ -37,7 +56,9 @@ export function videoComAnimacoes({ approved = true, scripts = true, cenas = SHO
   const plano = planoNarrado({ ...prepared, cenas: structuredClone(cenas) });
   writePlano(prepared.video, approved ? { ...plano, aprovadoEm: APPROVED_AT, quadrosAprovadosEm: APPROVED_AT } : plano);
   if (scripts) {
-    write(prepared.video, `animacoes/${MODEL}/modelo.py`, 'def montar(palco): pass\n');
+    write(prepared.video, `animacoes/${MODEL}/modelo.py`, 'def montar(palco): pass  # casco #F2F0EA, escada #C8552A\n');
+    write(prepared.video, 'dossie.json', JSON.stringify({ afirmacoes: CLAIMS }));
+    writeConference(prepared);
     for (const cena of [REALISTIC, EXPLANATORY]) write(prepared.video, scriptOf(cena), `def animar(palco): pass  # ${cena}\n`);
   }
   return prepared;
@@ -53,6 +74,7 @@ export const animar = ({ dir }, blender, request, environment = {}) => runWithEn
 const command = (name) => ({ dir }, input) => runWithEnv({}, name, dir, PROJETO, VIDEO, ...(input === undefined ? [] : [JSON.stringify(input)])).out;
 export const registrarCritica = command('registrar-critica-3d');
 export const receber = command('receber-imagens-geradas');
+export const registrarAnimador = command('registrar-animador-3d');
 export const andamento = command('andamento-das-animacoes');
 export const standingOf = (prepared, cena) => andamento(prepared).cenas.find((shot) => shot.cena === cena);
 
@@ -92,7 +114,6 @@ export function reachClip(prepared, blender, cena) {
   draw(prepared, blender, cena, { rascunho: true });
   judge(prepared, cena, 'rascunho');
   evolve(prepared, cena);
-  if (cena === EXPLANATORY) return;
   draw(prepared, blender, cena, { rascunho: true });
-  judge(prepared, cena, 'rascunho');
+  if (cena === REALISTIC) judge(prepared, cena, 'rascunho');
 }

@@ -3,6 +3,7 @@
 // what stayed weak and what nobody could check.
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { animationShot, orderOf } from './animacao-cena.mjs';
+import { spentOn } from './animacao-custo.mjs';
 import { isAnimation, REALISTA } from './animacao-plano.mjs';
 import {
   ETAPA_CLIPE, progressOf, ETAPA_RASCUNHO, readRegistro, reportOf,
@@ -64,7 +65,7 @@ export function andamentoDasAnimacoes(folder, projetoNome, videoNome) {
   const registro = readRegistro(dir);
   const cenas = (Array.isArray(document.cenas) ? document.cenas : []).flatMap((cena, index) => (isAnimation(cena) ? [shownStanding(context, registro, index + 1)] : []));
   return {
-    checked: true, projeto, video, prontas: cenas.every(({ proximoPasso }) => proximoPasso === 'pronta'), cenas,
+    checked: true, projeto, video, prontas: cenas.every(({ proximoPasso }) => proximoPasso === 'pronta'), cenas, gasto: spentOn(registro),
   };
 }
 

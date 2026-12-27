@@ -4,9 +4,12 @@
 //
 // - `realista`: at least two drafts, different from each other, each judged. The clip is drawn from the
 //   very files of a draft with no grave point left, and is judged again before it enters the Plano.
-// - `explicativa`: one draft, judged; then a new execution, drawn as the clip, and judged.
+// - `explicativa`: one draft, judged; then a new execution, drawn as a draft that only its Animador looks
+//   at, then as the clip, and judged.
 //
-// A wrong fact, size or era keeps a shot out at both levels, whatever the round.
+// A wrong fact, size or era keeps a shot out at both levels, whatever the round. A whole draft is for a
+// judgement (ADR 0036): after one that nobody judged, a `realista` shot shows the stretch that changed
+// (`ensaio`) before another whole one is drawn.
 import fs from 'node:fs';
 import { writeAtomically } from '../../mcp/outputs.mjs';
 import { REALISTA } from './animacao-plano.mjs';
@@ -38,17 +41,22 @@ export const samplesAfter = (samples) => SAMPLES_OF_CLIP.find((next) => next > s
 const isDrawing = (entry) => isObject(entry) && [entry.arquivo, entry.sha256, entry.execucao].every(isText);
 const isJudgement = (entry) => isObject(entry) && [entry.cenas, entry.pontos].every((list) => Array.isArray(list) && list.every(isObject)) && Array.isArray(entry.naoConferido);
 const KEPT = { rascunhos: isDrawing, criticas: isJudgement, animacoes: isDrawing };
+// What a Vídeo begun before plugin 0.11.0 does not have: the rehearsals, the stills, and what each run of
+// the Animador 3D cost.
+const KEPT_SINCE = { ensaios: isObject, provas: isObject, trabalhos: isObject };
+const LISTS = { ...KEPT, ...KEPT_SINCE };
+const emptyLists = (lists) => Object.fromEntries(Object.keys(lists).map((key) => [key, []]));
 
 // Every draft, judgement and clip of the Vídeo, or {refusal} when the file is there and damaged, so a new
 // entry never erases the rounds already paid for.
 export function readRegistro(dir) {
   const file = videoPath(dir, ANIMACOES_REGISTRO);
-  if (!fs.existsSync(file)) return { rascunhos: [], criticas: [], animacoes: [] };
-  const read = readJson(file);
-  const isWhole = isObject(read) && Object.entries(KEPT).every(([key, isEntry]) => Array.isArray(read[key]) && read[key].every(isEntry));
+  if (!fs.existsSync(file)) return emptyLists(LISTS);
+  const onDisk = readJson(file);
+  const read = { ...emptyLists(KEPT_SINCE), ...(isObject(onDisk) && onDisk) };
+  const isWhole = Object.entries(LISTS).every(([key, isEntry]) => Array.isArray(read[key]) && read[key].every(isEntry));
   if (!isWhole) return { refusal: { reason: 'invalid-animacoes', message: `${ANIMACOES_REGISTRO} is damaged: it holds what every 3D shot went through, so put back a good copy of it before anything else is drawn or judged` } };
-  const { rascunhos, criticas, animacoes } = read;
-  return { rascunhos, criticas, animacoes };
+  return Object.fromEntries(Object.keys(LISTS).map((key) => [key, read[key]]));
 }
 
 export function addToRegistro(dir, key, entry) {
@@ -153,9 +161,11 @@ function explanatoryStep(shot) {
     const rounds = roundsOf(sinceLetThrough(shot, clip, roundsOf));
     return stepOfClip(clip, { standing: standingOfClip(clip, shot), rounds, desenhar: ETAPA_CLIPE });
   }
+  // One judged draft is enough: the ones after it are the Animador's own look before the clip.
+  const owedBy = (draft) => standingOf(draft, { judgements, nivel }).olhares;
+  if (rascunhos.some((draft) => owedBy(draft).length === 0)) return { proximoPasso: 'nova-execucao', desenhar: ETAPA_CLIPE };
   const draft = rascunhos.at(-1);
-  const { olhares } = standingOf(draft, { judgements, nivel });
-  return olhares.length > 0 ? { proximoPasso: 'criticar-rascunho', arquivo: draft.arquivo, olhares } : { proximoPasso: 'nova-execucao', desenhar: ETAPA_CLIPE };
+  return { proximoPasso: 'criticar-rascunho', arquivo: draft.arquivo, olhares: owedBy(draft) };
 }
 
 // Where a shot stands and what comes next. A shot that takes another model starts again.
@@ -175,6 +185,9 @@ export function progressOf(registro, { cena, modelo, nivel }) {
   };
 }
 
+// The last thing drawn whole of a shot, its own draft before a clip included.
+export const lastDrawingOf = ({ rascunhos, clips }) => [...rascunhos, ...clips].sort((one, other) => (one.feitaEm ?? '').localeCompare(other.feitaEm ?? '')).at(-1);
+
 const plainPoint = ({ segundo, ponto }) => ({ ...(segundo !== undefined && { segundo }), ponto });
 
 // What the Diretor says of a finished clip: what stayed weak, and what nobody could check. A clip drawn
@@ -191,6 +204,8 @@ const REFUSALS = {
   'one-draft-only': 'a realista shot is drawn from its second draft or a later one: work what the Crítico de 3D said into a new execution and draw its draft',
   'not-the-judged-draft': 'the scripts, or the words of the shot, changed after the draft the Crítico de 3D judged: draw a draft of them as they are now and have it judged',
   'same-as-draft': 'nothing changed since the draft of this shot was judged: work the points of the Crítico de 3D into a new execution first',
+  'draft-first': 'the clip of a maquette takes many times longer than its draft: draw the draft of these scripts (rascunho), look at the whole movement, and ask for the clip when nothing is left to change',
+  'rehearse-first': 'nobody judged the last whole draft of this shot, and another one would take as long: draw only the stretch that changed with these scripts (ensaio), and the whole draft when it is the one to be judged',
   'clip-rejected': 'the Crítico de 3D rejected the clip of these very scripts: work its points into a new execution first',
   'rounds-spent': `after ${MOST_ROUNDS} rounds this shot still says something false: give it another look in the Plano`,
 };
@@ -199,23 +214,28 @@ const refusalOf = (reason, { cena }, extra = {}) => ({ reason, cena, message: RE
 // Why the clip of the edit may not be drawn from the shot's scripts as they stand, or null.
 export function clipRefusal(registro, shot, execucao) {
   const {
-    passo: { proximoPasso, olhares }, rodadas, rascunhos, clips,
+    passo: { proximoPasso, olhares }, rodadas, rascunhos, clips, judgements,
   } = progressOf(registro, shot);
   const refuse = (reason, extra) => refusalOf(reason, shot, extra);
   const isSame = (entry) => entry?.execucao === execucao;
   if (proximoPasso === 'trocar-cena') return refuse('rounds-spent');
   if (proximoPasso === 'desenhar-rascunho' || proximoPasso === 'criticar-rascunho') return refuse('draft-not-judged', { olhares: olhares ?? looksOf(shot.nivel) });
   if (shot.nivel === REALISTA && !isSame(rascunhos.at(-1))) return refuse('not-the-judged-draft');
-  if (shot.nivel !== REALISTA && rascunhos.some(isSame)) return refuse('same-as-draft');
+  if (shot.nivel !== REALISTA && judgements.some((judged) => judged.etapa === ETAPA_RASCUNHO && isSame(judged))) return refuse('same-as-draft');
+  if (shot.nivel !== REALISTA && ![...rascunhos, ...clips].some(isSame)) return refuse('draft-first');
   if (proximoPasso !== 'nova-execucao') return null;
   if (isSame(clips.at(-1))) return refuse('clip-rejected');
   if (shot.nivel !== REALISTA) return null;
   return refuse(rodadas.at(-1).graves > 0 ? 'draft-not-approved' : 'one-draft-only');
 }
 
-// Why a draft would show nothing new, or null.
+// Why a whole draft would show nothing new, or what a rehearsal shows in a fraction of the time, or null.
 export function draftRefusal(registro, shot, execucao) {
-  const { passo, judgements } = progressOf(registro, shot);
+  const { passo, judgements, rascunhos } = progressOf(registro, shot);
   if (passo.proximoPasso === 'trocar-cena') return refusalOf('rounds-spent', shot);
-  return judgements.some((judged) => judged.execucao === execucao) ? refusalOf('same-as-draft', shot) : null;
+  if (judgements.some((judged) => judged.execucao === execucao)) return refusalOf('same-as-draft', shot);
+  const last = rascunhos.at(-1);
+  const isUnjudged = last !== undefined && last.execucao !== execucao && !judgements.some(isOf(last));
+  const isRehearsed = registro.ensaios?.some((entry) => entry.cena === shot.cena && entry.execucao === execucao);
+  return shot.nivel === REALISTA && isUnjudged && !isRehearsed ? refusalOf('rehearse-first', shot) : null;
 }
