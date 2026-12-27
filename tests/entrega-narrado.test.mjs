@@ -251,6 +251,67 @@ test('an archived Short and the Short of another long Vídeo do not hold the Ent
 
 const COLLAGE_AND_TWO = ['colagem', 'objeto-gigante', 'mapa'];
 
+const VERTICAL_ONLY = { formato: '9:16', entregaveis: { formatos: ['9:16'] }, plataformas: ['reels'] };
+
+function verticalAprovado({ kit = VERTICAL_ONLY } = {}) {
+  const prepared = videoParaEmbalar({ beats: ONE_BEAT, thumbnails: [], kit });
+  const { video, dir } = prepared;
+  const render = 'entrega/Pompeia 9x16.mp4';
+  fs.mkdirSync(path.join(video, 'entrega'), { recursive: true });
+  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=1080x1920:r=30:d=${SECONDS}`, '-i', tone, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', path.join(video, ...render.split('/')));
+  run('prova', dir, PROJETO, VIDEO, render, tools.ffmpeg, tools.ffprobe, '', '');
+  return prepared;
+}
+
+const videoEntryOf = (dir) => run('estado', dir).out.projetos[0].videos.find((video) => video.id === VIDEO);
+
+test('a standalone vertical Vídeo, whose Kit delivers only 9:16, is delivered with no packaging sheet and no thumbnails, and can then be published', needsFfmpeg, () => {
+  const { dir, video } = verticalAprovado();
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.deepEqual(out.arquivos, ['Pompeia 9x16.mp4']);
+  assert.deepEqual(['folha', 'miniaturas', 'curtos'].filter((key) => key in out), []);
+  assert.deepEqual(fs.readdirSync(path.join(video, 'entrega')).filter((name) => /folha|miniatura/.test(name)), []);
+  assert.equal(videoEntryOf(dir).status, 'Entregue');
+
+  const published = run('publicar', dir, PROJETO, VIDEO, JSON.stringify({ url: 'https://www.instagram.com/reel/abc123/' })).out;
+  assert.equal(published.published, true, JSON.stringify(published));
+  assert.equal(videoEntryOf(dir).status, 'Publicado');
+});
+
+test('a standalone vertical Vídeo with a thumbnail style in its Kit is not asked for the thumbnails either', needsFfmpeg, () => {
+  const { dir } = verticalAprovado();
+  giveKitStyle(dir, COLLAGE_AND_TWO);
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+});
+
+test('a Short, which names its long Vídeo, is delivered with no sheet and no thumbnails under a Kit that also delivers 16:9', needsFfmpeg, () => {
+  const { dir, video } = verticalAprovado({ kit: {} });
+  const document = path.join(video, 'video.md');
+  fs.writeFileSync(document, fs.readFileSync(document, 'utf8').replace(/^status: .*$/m, (status) => `${status}\nvideoLongo: O dia de Pompeia`));
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.deepEqual(['folha', 'miniaturas', 'curtos'].filter((key) => key in out), []);
+});
+
+test('the Kit that decides is the one the Vídeo follows: its own kit.json, and the Projeto\'s only when it has none', needsFfmpeg, () => {
+  const long = verticalAprovado({ kit: {} });
+  const frozen = run('editar-kit', long.dir, PROJETO, JSON.stringify(VERTICAL_ONLY)).out;
+  assert.deepEqual(frozen.videosKeepingTheirKit, [VIDEO]);
+  const refused = entregar(long.dir);
+  assert.deepEqual([refused.delivered, refused.reason], [false, 'no-folha']);
+
+  const vertical = verticalAprovado();
+  const both = run('editar-kit', vertical.dir, PROJETO, JSON.stringify({ entregaveis: { formatos: ['16:9', '9:16'] } })).out;
+  assert.deepEqual(both.videosKeepingTheirKit, [VIDEO]);
+  const out = entregar(vertical.dir);
+  assert.equal(out.delivered, true, JSON.stringify(out));
+});
+
 test('the Entrega of a Vídeo whose Kit has the collage and two other layouts is refused when the collage is missing, and the refusal says so', needsFfmpeg, () => {
   const { dir, video } = aprovadoComRender();
   giveKitStyle(dir, COLLAGE_AND_TWO);

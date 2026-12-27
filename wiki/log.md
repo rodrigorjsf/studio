@@ -859,3 +859,7 @@ Updated concepts/plugin-architecture.md, entities/studio-personas.md and overvie
 ## [2026-12-27] update | what the first approved realistic 3D shot taught is a piece of the stage: a rough sea, foam that runs with the break, spray, old boards and wet surfaces, for any object in the water (plugin 0.13.0, ADR 0038)
 
 Updated concepts/plugin-architecture.md, entities/studio-personas.md and overview.md; evidence: plugin/estudio/scripts/blender/kit_mar.py, plugin/estudio/scripts/blender/kit_borrifo.py, plugin/estudio/scripts/blender/kit_molhado.py, plugin/estudio/scripts/blender/palco.py, plugin/estudio/skills/estudio/references/animacao-local.md, plugin/estudio/agents/animador-3d.md, docs/adr/0038-what-an-approved-shot-taught-is-kept-as-a-piece.md, tests/animacao-instrucoes.test.mjs.
+
+## [2026-12-27] update | a standalone vertical Vídeo of a Narrado Projeto is delivered with no packaging sheet, no thumbnails and no Shorts, because its Kit delivers no 16:9 (plugin 0.13.1, issue #319)
+
+Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/kit.mjs, plugin/estudio/scripts/lib/entrega-narrado.mjs, plugin/estudio/scripts/lib/estado.mjs, plugin/estudio/skills/edicao/SKILL.md, tests/entrega-narrado.test.mjs, tests/estado-curtos.test.mjs.

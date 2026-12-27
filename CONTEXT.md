@@ -136,6 +136,10 @@ _Avoid_: job, edit, episode, task
 A vertical Vídeo of a Narrado Projeto that tells one complete idea of a long Vídeo's topic, with a script and Narração of its own or a stretch of the long one's, and its own Status, Pacote de provas and history. It records its own **promessa** and its own **entrega**, one sentence each: what a viewer who never saw the long Vídeo is promised, and what the Short itself gives them. The Shorts of a topic make different promises, and the Crítico do espectador judges a Short before any image is paid for it. The three Shorts of a topic are written and judged while the long Vídeo is built, once the scenes they name have their files, and a Short is never narrated before the verdicts its kind needs.
 _Avoid_: corte, clipe, cut-down
 
+**Vídeo vertical avulso**:
+A vertical Vídeo of a Narrado Projeto made on its own, for Reels or TikTok, with no long Vídeo behind it. The Kit it follows delivers no 16:9, which is how the studio tells it from a long Vídeo. It has no Folha de publicação, no thumbnails and no Shorts.
+_Avoid_: Short (a Short belongs to a long Vídeo), Reels avulso
+
 **Status**:
 Where a Vídeo stands. Gravado: Briefing, Planejamento, Construção, QC interno, Revisão (rodada N), Ajustes, Aprovado, Entregue, Publicado, Arquivado. Narrado: Ideia, Pesquisa, Roteiro, Narração, then the same from Planejamento on. Publicado holds the published URL and any performance the Criadora pastes.
 _Avoid_: stage (for status), state

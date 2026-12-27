@@ -2,7 +2,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { cleanup, run } from './support/narrado.mjs';
-import { PROJETO, VIDEO } from './support/construcao.mjs';
+import { PROJETO, VIDEO, videoPlanejando } from './support/construcao.mjs';
 import {
   FROM, TO, folderOf, longVideo, novoCurto, readJsonFile, stretchOf,
 } from './support/curto.mjs';
@@ -50,4 +50,10 @@ test('the Shorts are asked for during the build only: not before it, not after i
   assert.equal(entryOf(dir, VIDEO).curtosFaltando, 2);
   setStatus(dir, VIDEO, 'Entregue');
   assert.equal('curtosFaltando' in entryOf(dir, VIDEO), false, 'a delivered Vídeo is told to make Shorts');
+});
+
+test('a standalone vertical Vídeo, whose Kit delivers no 16:9, is never told to make Shorts', () => {
+  const { dir } = videoPlanejando({ status: 'Construção', kit: { formato: '9:16', entregaveis: { formatos: ['9:16'] } } });
+
+  assert.equal('curtosFaltando' in entryOf(dir, VIDEO), false);
 });
