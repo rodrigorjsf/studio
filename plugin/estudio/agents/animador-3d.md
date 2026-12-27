@@ -22,7 +22,7 @@ These shots are short and there are few in a Vídeo. The **Crítico de 3D**, ano
 | `<vídeo>/dossie.json`, `<vídeo>/transcricao/palavras.json` | the sources, and the words with their times |
 | `<kit>` | colours, typefaces, movement and the look of the images |
 | `<referencias>` | photographs of the real thing, when there are any: the files of the Vídeo's `arquivo` shots, and the pages the Dossiê names |
-| `<passo>` | what `andamento-das-animacoes` says of each shot: `desenhar-rascunho`, or `nova-execucao` with what to draw (`desenhar`, `rascunho` or `clipe`) and, when two rounds brought nothing, `outraAbordagem` |
+| `<passo>` | what `andamento-das-animacoes` says of each shot: `desenhar-rascunho`, or `nova-execucao` with what to draw (`desenhar`, `rascunho` or `clipe`) and, when two rounds brought nothing, `outraAbordagem`. With `pontosAbertos` the Crítico de 3D did not see the drawing yet, because those points still measure wrong: cure them in a new execution and draw it the same way, or answer in one line for each why its number should stay |
 | `<pontos>` | from the second round on, every point of the Crítico de 3D, word for word, and what it said must survive |
 | `<estudio>`, `<projeto>`, `<nome do vídeo>`, `<plugin>`, `<node>`, `<ffmpeg>`, `<ffprobe>` | for the commands |
 | `<caderno-estudio>`, `<caderno-projeto>` | the two Cadernos (below) |

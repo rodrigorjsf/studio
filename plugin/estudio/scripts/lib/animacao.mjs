@@ -12,7 +12,9 @@ import {
   animationShot, animationStage, executionOf, filesOfShot, missingScripts, modelFolder, orderOf, twoDigits,
 } from './animacao-cena.mjs';
 import { conferenceRefusal } from './animacao-conferencia.mjs';
-import { askedOfBlender, measuresOf, numbersRefusal } from './animacao-numeros.mjs';
+import {
+  askedOfBlender, measuredAgain, measuresOf, notMeasured, numbersRefusal,
+} from './animacao-numeros.mjs';
 import {
   contactSheet, encodeClip, framesFolder, numberFrames, runBlender, sourceDigest,
 } from './animacao-desenho.mjs';
@@ -244,8 +246,9 @@ function draw(context, shot, { rascunho }) {
   const key = rascunho ? 'rascunhos' : 'animacoes';
   const before = readRegistro(dir)[key].findLast((entry) => entry.cena === shot.cena && entry.origem === origem && isWhole(context, entry));
   if (before) {
+    const { medidas } = measuredAgain(dir, shot, before);
     return {
-      cena: shot.cena, arquivo: before.arquivo, segundos: shot.segundos, reaproveitada: true, medidas: before.medidas ?? [], ...pointsNow(context, shot, before),
+      cena: shot.cena, arquivo: before.arquivo, segundos: shot.segundos, reaproveitada: true, medidas, ...notMeasured(dir, shot, medidas), ...pointsNow(context, shot, before),
     };
   }
 
@@ -285,6 +288,7 @@ function draw(context, shot, { rascunho }) {
     segundosDeRender: segundos,
     contexto,
     medidas,
+    ...(semNumeros && { semNumeros }),
     feitaEm: nowOf().toISOString(),
   });
   fs.rmSync(pasta, { recursive: true, force: true });
@@ -298,6 +302,7 @@ function draw(context, shot, { rascunho }) {
     reaproveitada: false,
     medidas,
     ...(semNumeros && { semNumeros }),
+    ...notMeasured(dir, shot, medidas),
     ...pointsNow(context, shot, { ...drawing, medidas }),
     motor: shot.desenho.motor,
     amostras: shot.desenho.amostras,

@@ -6,7 +6,9 @@
 //                                  `motor`): every key it has must be that of the shot
 //   padrao, faixaAprovada          the value to start from, and the lowest and highest already approved
 //   reprovados                     the values the Crítico de 3D refused, each with its code and its words
-//   origem                         the shots it comes from
+//   origem                         the shots it comes from, each with the `valor` it gave
+//   escolhido                      the `padrao` and the `faixaAprovada` somebody wrote by hand, which the
+//                                  shots widen and never replace
 //
 // Only a shot that entered a Plano gives a value to `faixaAprovada`, which says what was tried and passed,
 // never where the limit is.
@@ -21,6 +23,7 @@ import {
 
 const SCHEMA_VERSION = 1;
 const SAME_COLOUR = 3;
+const NEAR_REFUSED = 0.01;
 const HEX = /^#[0-9a-f]{6}$/i;
 export const isHex = (value) => typeof value === 'string' && HEX.test(value);
 export const isValue = (value) => isHex(value) || (typeof value === 'number' && Number.isFinite(value));
@@ -38,7 +41,8 @@ export function readPadroes(dir) {
   const file = fileOf(dir);
   if (!fs.existsSync(file)) return { document: { schemaVersion: SCHEMA_VERSION, padroes: [] } };
   const document = readJson(file);
-  return isObject(document) && Array.isArray(document.padroes) && document.padroes.every(isStandard) ? { document }
+  return isObject(document) && Array.isArray(document.padroes) && document.padroes.every(isStandard)
+    ? { document: { ...document, padroes: document.padroes.map((entry) => ({ ...entry, reprovados: entry.reprovados ?? [], origem: entry.origem ?? [] })) } }
     : { problem: `${PADROES_3D} of the Projeto is damaged: put back a good copy of it, because it holds the values that were approved` };
 }
 
@@ -66,10 +70,14 @@ function isRefused(valor, { padrao, faixaAprovada, reprovados = [] }) {
 }
 
 function situationOf(valor, standard) {
-  const { padrao, faixaAprovada } = standard;
-  const isApproved = isHex(valor) ? areColours(padrao) && isSameColour(valor, padrao) : valor === padrao || (isRange(faixaAprovada) && isIn(valor, faixaAprovada));
-  if (isApproved) return DENTRO;
-  return isRefused(valor, standard) ? REPROVADO : NUNCA_USADO;
+  const {
+    padrao, faixaAprovada, reprovados, origem,
+  } = standard;
+  if (isHex(valor) ? areColours(padrao) && isSameColour(valor, padrao) : valor === padrao || origem.some((entry) => entry.valor === valor)) return DENTRO;
+  // A range runs over what was refused inside it, in a shot that had another defect or none to be compared.
+  const isAtRefused = typeof valor === 'number' && reprovados.some((refused) => typeof refused.valor === 'number' && Math.abs(refused.valor - valor) <= Math.abs(refused.valor) * NEAR_REFUSED);
+  if (!isAtRefused && typeof valor === 'number' && isRange(faixaAprovada) && isIn(valor, faixaAprovada)) return DENTRO;
+  return isAtRefused || isRefused(valor, standard) ? REPROVADO : NUNCA_USADO;
 }
 
 // Each measure beside the standard it answers to. One with no standard yet goes as it is.
@@ -98,60 +106,79 @@ function newStandard({ parametro, unidade }, contexto) {
   };
 }
 
-const placeOf = (padroes, medida, contexto) => {
-  const known = standardFor(padroes, medida.parametro, contexto);
-  if (known) return { standard: known, isNew: false };
-  const standard = newStandard(medida, contexto);
-  padroes.push(standard);
-  return { standard, isNew: true };
-};
+const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
+// Whether the values of a standard were written by hand, and not learned from shots.
+const isChosen = ({ escolhido, origem, padrao, faixaAprovada }) => escolhido !== undefined
+  || (!origem.some(({ valor }) => valor !== undefined) && (isValue(padrao) || isRange(faixaAprovada)));
+const hasKeysOf = (one, other) => Object.keys(one).sort().join() === Object.keys(other).sort().join();
 
-function widened(standard, valor, origem) {
-  const isSame = (entry) => entry.video === origem.video && entry.cena === origem.cena && entry.valor === valor;
-  standard.origem = [...(standard.origem ?? []).filter((entry) => !isSame(entry)), { ...origem, valor }];
-  if (isHex(valor)) {
-    standard.padrao ??= valor;
-    return;
-  }
-  const [least, most] = isRange(standard.faixaAprovada) ? standard.faixaAprovada : [valor, valor];
-  standard.faixaAprovada = [Math.min(least ?? valor, valor), Math.max(most ?? valor, valor)];
-  // A standard somebody chose stays; one made here is the middle of what was approved.
-  if (standard.origem.every((entry) => typeof entry.valor === 'number')) standard.padrao = medianOf(standard.origem.map((entry) => entry.valor));
+// The standard a value goes to: one written by hand that holds in the shot, or the one of its own context. A
+// wider one that was learned is of shots that said less of themselves, so its values stay apart.
+function placeOf(padroes, medida, contexto) {
+  const own = newStandard(medida, contexto);
+  const known = standardFor(padroes.filter((entry) => isChosen(entry) || hasKeysOf(entry.contexto, own.contexto)), medida.parametro, contexto);
+  if (!known) padroes.push(own);
+  return { standard: known ?? own, isNew: !known };
+}
+
+// `padrao` and `faixaAprovada` out of what was written by hand and what each shot gave.
+function workedOut({ escolhido, origem }) {
+  const values = origem.map(({ valor }) => valor).filter(isValue);
+  const colour = [escolhido?.padrao, ...values].find(isHex);
+  if (colour) return { padrao: colour, faixaAprovada: null };
+  const written = isRange(escolhido?.faixaAprovada) ? escolhido.faixaAprovada : [escolhido?.padrao, escolhido?.padrao];
+  const endOf = (end, furthest) => (written[end] === null ? null : furthest(...[written[end], ...values].filter(isNumber)));
+  const hasValues = values.length > 0 || written.some(isNumber);
+  return {
+    padrao: escolhido?.padrao ?? (values.length > 0 ? medianOf(values) : null), faixaAprovada: hasValues ? [endOf(0, Math.min), endOf(1, Math.max)] : null,
+  };
 }
 
 function save(dir, document) {
   writeAtomically(fileOf(dir), `${JSON.stringify({ ...document, schemaVersion: SCHEMA_VERSION, atualizadoEm: nowOf().toISOString().slice(0, 10) }, null, 2)}\n`, 'the standards of the 3D shots');
 }
 
-// Adds the values of a shot that entered the Plano. A parameter the Crítico de 3D still has a point on is
-// left out, whatever its weight.
-export function learnApproved(dir, { contexto, medidas, comPonto = [] }, origem) {
+const isWorthKeeping = (standard) => isChosen(standard) || standard.origem.length > 0 || standard.reprovados.length > 0;
+
+// Adds the values of a shot that entered the Plano. A clip that takes the place of another takes the place of
+// its values too.
+export function learnApproved(dir, { contexto, medidas }, origem) {
   const { document, problem } = readPadroes(dir);
   if (problem) return { aviso: problem };
-  const values = medidas.filter(({ parametro, valor }) => isValue(valor) && !comPonto.includes(parametro));
-  if (values.length === 0) return null;
+  const values = medidas.filter(({ valor }) => isValue(valor));
+  const { padroes } = document;
+  const isOfThisShot = ({ video, cena, valor }) => video === origem.video && cena === origem.cena && valor !== undefined;
+  const touched = new Set(padroes.filter((standard) => standard.origem.some(isOfThisShot)));
+  if (values.length === 0 && touched.size === 0) return null;
+  for (const standard of touched) {
+    standard.origem = standard.origem.filter((entry) => !isOfThisShot(entry));
+    Object.assign(standard, workedOut(standard));
+  }
   const novos = new Set();
   for (const medida of values) {
-    const { standard, isNew } = placeOf(document.padroes, medida, contexto);
+    const { standard, isNew } = placeOf(padroes, medida, contexto);
     if (isNew) novos.add(medida.parametro);
-    widened(standard, medida.valor, origem);
+    if (isChosen(standard)) standard.escolhido ??= { padrao: standard.padrao ?? null, faixaAprovada: standard.faixaAprovada ?? null };
+    standard.origem.push({ ...origem, valor: medida.valor });
+    touched.add(standard);
   }
-  save(dir, document);
+  for (const standard of touched) Object.assign(standard, workedOut(standard));
+  save(dir, { ...document, padroes: padroes.filter(isWorthKeeping) });
   return { arquivo: PADROES_3D, valores: values.length, novos: [...novos] };
 }
 
 // Keeps the values of the grave points beside the approved ones, so the same mistake is seen in the numbers
-// before it is drawn again.
+// before it is drawn again. A drawing that does not say its light has no place to keep them in.
 export function learnRefused(dir, contexto, points, origem) {
   const measured = points.filter(({ parametro, medido }) => isText(parametro) && isValue(medido));
   const { document, problem } = readPadroes(dir);
-  if (problem || measured.length === 0) return;
+  if (problem || !contexto || measured.length === 0) return;
   for (const { parametro, medido, unidade, codigo, ponto, onde } of measured) {
     const { standard } = placeOf(document.padroes, { parametro, unidade }, contexto);
     const refused = {
       valor: medido, codigo, ...origem, palavras: ponto, ...(onde && { onde }),
     };
-    standard.reprovados = [...standard.reprovados ?? [], refused];
+    standard.reprovados.push(refused);
   }
   save(dir, document);
 }

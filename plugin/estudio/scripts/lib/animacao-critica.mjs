@@ -7,7 +7,9 @@ import { standingOfShot } from './animacao-andamento.mjs';
 import { animationStage } from './animacao-cena.mjs';
 import { learnRefused } from './animacao-padroes.mjs';
 import { isAnimation } from './animacao-plano.mjs';
-import { measuredProblem, POINT_NUMBERS, pointNumbersProblem } from './animacao-pontos.mjs';
+import {
+  measuredProblem, POINT_NUMBERS, pointNumbersProblem, withReading,
+} from './animacao-pontos.mjs';
 import {
   addToRegistro, earlierPointsOf, ETAPA_CLIPE, CODES_OF_LOOK, ETAPAS, FRACO, GRAVE, looksOf, progressOf, ETAPA_RASCUNHO, readRegistro,
 } from './animacao-rodadas.mjs';
@@ -124,8 +126,9 @@ export function registrarCritica3d(folder, projetoNome, videoNome, critiqueText)
     em: nowOf().toISOString(),
   });
   if (custo) addCostToInternalCounters(dir, custo);
-  for (const { cena, arquivo, contexto, nivel } of drawings) {
-    learnRefused(dir, contexto ?? { nivel }, pontos.filter((point) => point.cena === cena && point.peso === GRAVE), { video, cena, versao: arquivo });
+  for (const { cena, arquivo, contexto, medidas } of drawings) {
+    const graves = pontos.filter((point) => point.cena === cena && point.peso === GRAVE).map((point) => withReading(point, medidas));
+    learnRefused(dir, contexto, graves, { video, cena, versao: arquivo });
   }
   const updated = readRegistro(dir);
   return {

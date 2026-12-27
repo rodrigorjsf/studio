@@ -197,7 +197,7 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - **`numeros-NN.json`** beside the scripts says the shot's light, framing and highlights; `animar` draws no draft and no clip without it (`numbers-not-written`).
 - **Measured before anybody judges**: mean brightness, burnt and black area, how far each highlight stands out from what is around it, white that is born in place in a `realista` shot, the camera and the sun. Highlights are found by lines of sight from the camera to the named objects. A measure advises (`dentro`, `nunca-usado`, `reprovado`) and refuses nothing.
 - **A point has numbers.** `medido`, `alvo` and `unidade` on a grave point of a code that can be measured, or `semMedida` with the reason; a point that names a measure of the studio closes by itself when a later drawing enters its target.
-- Proof: `tests/animacao-numeros.test.mjs`; a still and a rehearsal drawn and measured by Blender 5.3.1 in the cloud; the scenes of the first Vídeo with 3D shots drawn again small, where the measure of the foam accuses the draft that was refused for it (1.2%) and not the approved one (0%), and the camera and sun agree with the values read by hand. No Vídeo was made with it yet.
+- Proof: `tests/animacao-numeros.test.mjs`; a still and a rehearsal drawn and measured by Blender 5.3.1 in the cloud; the scenes of the first Vídeo with 3D shots drawn again small, where the measure of the foam accuses the draft that was refused for it (1.1%) and not the approved one (0%), and the camera and sun agree with the values read by hand. No Vídeo was made with it yet.
 
 ## Built: Gemini limits told apart (issue #223)
 

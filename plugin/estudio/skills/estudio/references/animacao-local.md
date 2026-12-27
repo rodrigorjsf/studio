@@ -125,7 +125,7 @@ Write it with the first stills, before the first draft, and again whenever the m
 "<node>" "<plugin>/scripts/estudio.mjs" numeros-da-cena "<estudio>" "<projeto>" "<nome do vídeo>" 12
 ```
 
-It answers `padroes` (those that hold in this shot: `padrao`, where to start; `faixaAprovada`, the lowest and highest approved so far; `reprovados`), `medidas` of the last drawing and `pontos` (each point of the Crítico the studio can measure: `antes`, `alvo`, `agora`, `fechado`). `invalid-padroes`: the file is damaged, so report it and never write it yourself.
+It answers `padroes` (those that hold in this shot: `padrao`, where to start; `faixaAprovada`, the lowest and highest approved so far; `reprovados`), `medidas` of the last drawing and `pontos` (each point of the Crítico the studio can measure: `antes`, `alvo`, `agora`, `fechado`). `aviso` names a highlight that drawing has no measure of, and `semNumeros` says why Blender could not measure it: neither says that something is missing in the picture. `invalid-padroes`: the file is damaged, so report it and never write it yourself.
 
 `animar` draws no draft and no clip (`numbers-not-written`, with `problemas`) before `animacoes/<modelo>/numeros-NN.json` says what the shot is:
 
@@ -136,9 +136,11 @@ It answers `padroes` (those that hold in this shot: `padrao`, where to start; `f
  "motivos": {"lente": "o casco inteiro não cabe com 37 mm"}}
 ```
 
-- **`contexto`** picks the standards: `luz` (`dia`, `nublado`, `entardecer`, `noite`, `estudio`, `interior`), `plano`, and `assunto` when there is one. Use the words the standards already have.
+- **`contexto`** picks the standards: `luz` (`dia`, `nublado`, `entardecer`, `noite`, `estudio`, `interior`), `plano`, and `assunto` when there is one. Use the words the standards already have. Nothing else goes in it.
 - **`destaques`**: what the viewer must see, and the second it is said. `objeto` and `contra` are names of the model, one or a list (a group counts with all its parts), or a place `[x, y, width, height]` in parts of the picture; with no `contra`, whatever is around it. An `explicativa` shot has at least one.
-- **`valores`**: what only the scripts know and another shot would need, under the name the standards use. **`motivos`**: why a value is outside what was approved.
+- **`valores`**: what only the scripts know and another shot would need, under the name the standards use. They come back with `declarado`: the studio did not measure them, so they close no point. **`motivos`**: why a value is outside what was approved.
+
+What you correct in this file counts at once for the last drawing too, but a highlight you add or change is measured only in the next one, or in a still of its second.
 
 What comes back in `medidas`, for stills and rehearsals too:
 
@@ -146,8 +148,8 @@ What comes back in `medidas`, for stills and rehearsals too:
 |---|---|
 | `claridade.media` | mean brightness, 0 to 255, before the colour of the channel |
 | `estouro.area`, `preto.area` | the worst second, in % of the picture above 235 and below 16 |
-| `destaque.contraste` | how far the highlight stands out (delta E). Under 10 it is lost; approved ones had 20 or more. `valor` `null`: it is not seen at that second |
-| `branco.nasceNoLugar` | in a `realista` shot: white that lights up where nothing white was near, as foam that does not run. It should be 0 |
+| `destaque.contraste` | how far the highlight stands out (delta E). Under 10 it is lost; approved ones had 20 or more. `valor` `null`: it is not seen at that second. A thin thing (a mast, a cable) reads lower than it looks, and for a thing inside glass or water give its place |
+| `branco.nasceNoLugar` | in a `realista` shot: white that lights up where nothing white was near, as foam that does not run. It should be 0; a lamp switched on and a flash count too, so say in `motivos` when it is one |
 | `lente`, `distancia`, `altura`, `movimento`, `luz.giroEmRelacaoACamera` | the camera, at the first and last second, and the angle from it to the sun |
 | `sol.*`, `ceu.forca`, `exposicao` | the light |
 

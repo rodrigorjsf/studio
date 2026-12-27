@@ -11,8 +11,10 @@ import { standInBlender } from './support/stand-in-blender.mjs';
 import {
   colourDistance, gridOf, highlightMeasure, lightMeasures, rgbOf, sceneMeasures, smallSizeOf,
 } from '../plugin/estudio/scripts/lib/animacao-medidas.mjs';
-import { compared, standardsFor } from '../plugin/estudio/scripts/lib/animacao-padroes.mjs';
-import { measuredPoints, pointNumbersProblem, reaches } from '../plugin/estudio/scripts/lib/animacao-pontos.mjs';
+import { compared, learnApproved, learnRefused, standardsFor } from '../plugin/estudio/scripts/lib/animacao-padroes.mjs';
+import {
+  isDoubted, measuredPoints, measuredProblem, pointNumbersProblem, reaches, withReading,
+} from '../plugin/estudio/scripts/lib/animacao-pontos.mjs';
 
 after(cleanup);
 
@@ -59,6 +61,11 @@ test('white that lights up in place is told from white that runs across the pict
   assert.equal(running.valor, 0);
   assert.equal(still.valor, 0);
   assert.equal(measured(pictures(() => [0, 0, 1, 1]), { isRealistic: false })['branco.nasceNoLugar'], undefined);
+
+  const entering = measured(pictures((index) => [0.007 * index - 0.2, 0.4, 0.2, 0.2]))['branco.nasceNoLugar'];
+  assert.equal(entering.valor, 0, 'a white hull that comes in from the side was not born there');
+  const dawning = measured(Array.from({ length: 24 }, (_, index) => picture(() => grey(144 + Math.floor(index / 2)))))['branco.nasceNoLugar'];
+  assert.equal(dawning.valor, 0, 'a sky that gets light little by little is no foam');
 });
 
 test('a highlight is measured against what is beside it, by the name Blender found or by its place', () => {
@@ -85,6 +92,7 @@ test('a highlight is measured against what is beside it, by the name Blender fou
   const hidden = measure({ objeto: 'caixas', contra: 'mar' }, '0'.repeat(mascara.length));
   assert.deepEqual([hidden.valor, hidden.motivo], [null, 'caixas não aparece neste segundo']);
   assert.equal(measure({ objeto: 'caixas', contra: 'mar' }, mascara.replaceAll('2', '0')).motivo, 'mar não aparece neste segundo');
+  assert.equal(measure({ objeto: 'mar' }, '1'.repeat(mascara.length)).motivo, 'mar ocupa o quadro inteiro, sem nada ao lado');
 });
 
 test('the distance between two colours is the one the first standards were measured with', () => {
@@ -128,6 +136,8 @@ test('each measure is told from what was approved, what was refused and what nob
   assert.deepEqual(['#586E71', '#596F72', '#61798C', '#FF0000'].map((valor) => situation('mar.cor', valor)), ['dentro', 'dentro', 'reprovado', 'nunca-usado']);
   assert.equal(situation('lente', 37), undefined, 'a measure with no standard goes as it is');
   assert.equal(situation('claridade.media', 63, { nivel: 'realista', luz: 'noite' }), undefined);
+  const refusedInside = { padroes: [{ ...STANDARDS.padroes[0], reprovados: [{ valor: 106, codigo: 'luz' }], origem: [{ valor: 112 }] }] };
+  assert.deepEqual([106, 107, 109, 112].map((valor) => compared(refusedInside, { ...night, luz: 'dia' }, [{ parametro: 'claridade.media', valor }])[0].situacao), ['reprovado', 'reprovado', 'dentro', 'dentro']);
   assert.deepEqual(standardsFor(STANDARDS, { nivel: 'explicativa' }).length, 4, 'a shot that does not say its light yet sees them all');
   assert.deepEqual(standardsFor(STANDARDS, night).length, 3);
 });
@@ -147,18 +157,58 @@ test('a grave point that can be measured has its value, its target and its unit'
   assert.match(grave({ ...numbersOf, alvo: '#FFFFFF' }), /alvo must be/);
   assert.match(grave({ ...numbersOf, unidade: undefined }), /unidade must name/);
   assert.match(grave({ ...numbersOf, medido: 65 }), /already answers alvo/);
+  assert.match(grave({ medido: '#8C8C8C', alvo: [60, 70], unidade: 'sRGB' }), /alvo must be/, 'a colour never enters a range');
   assert.equal(grave({ medido: '#8C8C8C', alvo: '#F2F0EA', unidade: 'sRGB' }), null);
 
   assert.deepEqual([reaches(26, [26, null]), reaches(25.9, [26, null]), reaches(9, [null, 10]), reaches(24.9, 24), reaches(26, 24), reaches('#F2F0EA', '#F1F0EA')], [true, false, true, true, false, true]);
 });
 
-test('a point closes when the measure nearest to its second enters the target', () => {
-  const medidas = [{ parametro: 'destaque.contraste', valor: 12, segundo: 1 }, { parametro: 'destaque.contraste', valor: 40, segundo: 3 }];
-  const asked = (segundo) => measuredPoints([{ parametro: 'destaque.contraste', segundo, medido: 9, alvo: [26, null], unidade: 'delta E' }], medidas);
+const highlight = (more) => ({
+  parametro: 'destaque.contraste', segundo: 1, medido: 9, alvo: [26, null], unidade: 'delta E', ...more,
+});
 
-  assert.deepEqual(asked(1.2), [{ parametro: 'destaque.contraste', segundo: 1.2, antes: 9, alvo: [26, null], unidade: 'delta E', agora: 12, fechado: false }]);
-  assert.equal(asked(2.8)[0].fechado, true);
-  assert.deepEqual(measuredPoints([{ parametro: 'onda.altura', medido: 1, alvo: 2 }, { ponto: 'sem número' }], medidas), []);
+test('a point closes when the measure of the same thing enters the target', () => {
+  const lens = [{ parametro: 'lente', valor: 37, segundo: 0 }, { parametro: 'lente', valor: 55, segundo: 2 }];
+  const asked = (segundo) => measuredPoints([{
+    parametro: 'lente', segundo, medido: 37, alvo: [50, 60], unidade: 'mm',
+  }], lens);
+
+  assert.deepEqual(asked(0.4), [{
+    parametro: 'lente', segundo: 0.4, antes: 37, alvo: [50, 60], unidade: 'mm', agora: 37, fechado: false,
+  }]);
+  assert.equal(asked(1.6)[0].fechado, true, 'the measure nearest to its second');
+  assert.deepEqual(measuredPoints([{ parametro: 'onda.altura', medido: 1, alvo: 2 }, { ponto: 'sem número' }], lens), []);
+  assert.deepEqual(measuredPoints([{ parametro: 'mar.rugosidade', medido: 0.5, alvo: [0.1, 0.2] }], [{ parametro: 'mar.rugosidade', valor: 0.15, declarado: true }]), [], 'what the Animador wrote is no measure');
+});
+
+test('a point about one highlight is never answered by the measure of another', () => {
+  const at = (segundo, valor, onde = 'caixas contra mar') => ({
+    parametro: 'destaque.contraste', segundo, valor, onde,
+  });
+  const closed = (medidas, more) => measuredPoints([highlight(more)], medidas).map(({ agora, fechado }) => [agora, fechado]);
+
+  assert.deepEqual(closed([at(1, null), at(3, 40)]), [[null, false]], 'one that is not seen any more is not cured');
+  assert.deepEqual(closed([at(3, 40)]), [], 'a still of another second says nothing of it');
+  const together = [at(1, 77.6), at(1, 0, 'concreto contra casco')];
+  assert.deepEqual(closed(together, { onde: 'Concreto contra casco' }), [[0, false]]);
+  assert.deepEqual(closed(together, { onde: 'no convés' }), [], 'with two at one second, words that name neither say nothing');
+
+  const problem = (point, medidas, before = []) => measuredProblem({ cena: 4, ...highlight(point) }, { medidas, before }, true);
+  assert.equal(problem({ medido: 0, onde: 'concreto contra casco' }, together), null);
+  assert.equal(problem({ segundo: 3, medido: 30, alvo: [40, null] }, [at(1, 12), at(3, 30)], [highlight()]), null, 'the 26 asked at 1 s was asked of another highlight');
+  assert.match(problem({ medido: 30, alvo: [40, null] }, [at(1, 30)], [highlight()]), /that point is closed/);
+});
+
+test('the number of a point is the one the studio read', () => {
+  const problem = (point, ...medidas) => measuredProblem({ cena: 4, unidade: 'x', ...point }, { medidas, before: [] }, true);
+  const light = { parametro: 'claridade.media', valor: 65 };
+
+  assert.match(problem({ parametro: 'claridade.media', medido: 90, alvo: [40, 50] }, light), /measured claridade.media 65 in this file and medido says 90/);
+  assert.match(problem({ parametro: 'claridade.media', medido: 71, alvo: [60, 70] }, light), /which already answers alvo/);
+  assert.match(problem({ parametro: 'branco.nasceNoLugar', medido: 1, alvo: 0 }, { parametro: 'branco.nasceNoLugar', valor: 0.2 }), /medido says 1/, 'a small number is held as closely as a large one');
+  assert.equal(problem({ parametro: 'claridade.media', medido: 67, alvo: [40, 50] }, light), null);
+  assert.equal(withReading({ parametro: 'claridade.media', medido: 67 }, [light]).medido, 65);
+  assert.equal(withReading({ parametro: 'onda.altura', medido: 2 }, [light]).medido, 2);
 });
 
 const standardsFile = ({ video }) => path.join(video, '..', '..', 'padroes-3d.json');
@@ -181,6 +231,7 @@ test('no shot is drawn in motion before its numbers are written, and stills neve
   assert.equal(draw(prepared, blender, EXPLANATORY, { prova: true }).medidas.some(({ parametro }) => parametro === 'claridade.media'), true);
   assert.match(problems(numbers({ contexto: { luz: 'escuro', plano: 'x' } })), /contexto.luz must be one of/);
   assert.match(problems(numbers({ contexto: { luz: 'dia' } })), /contexto.plano must say/);
+  assert.match(problems(numbers({ contexto: { luz: 'dia', plano: 'x', nivel: 'realista' } })), /nivel is not a field of contexto/);
   assert.match(problems(numbers({ destaques: [] })), /at least one thing the viewer has to see/);
   assert.match(problems(numbers({ destaques: [{ objeto: 'caixas', segundo: 9 }] })), /0 to 2/);
   assert.match(problems(numbers({ destaques: [{ objeto: [0.5, 0.5, 2, 1], segundo: 1 }] })), /in parts from 0 to 1/);
@@ -225,6 +276,9 @@ test('stills and rehearsals are measured at the seconds they show', () => {
   assert.deepEqual(secondsOf(draw(prepared, blender, EXPLANATORY, { prova: [0.2] })), [], 'the highlight is not in this still');
   assert.deepEqual(secondsOf(draw(prepared, blender, EXPLANATORY, { ensaio: [0.4, 1.4] })), [1]);
   assert.deepEqual(secondsOf(draw(prepared, blender, EXPLANATORY, { ensaio: [1.2, 1.9] })), []);
+
+  writeNumbers(prepared, EXPLANATORY, numbers({ destaques: [{ objeto: 'caixas', segundo: 2 }] }));
+  assert.deepEqual(secondsOf(draw(prepared, blender, EXPLANATORY, { ensaio: [1.4, 2] })), [2], 'the last frame of the shot is two after the last of the rehearsal');
 });
 
 const CONTRAST = { codigo: 'leitura', parametro: 'destaque.contraste', medido: 0, alvo: [26, null], unidade: 'delta E', segundo: 1, semMedida: undefined, ponto: 'as caixas somem no mar' };
@@ -286,6 +340,98 @@ test('only a clip that enters the Plano gives its values to the standards, and a
   assert.deepEqual(andamento(prepared).cenas[1].proximoPasso, 'pronta');
 });
 
+const DAY = { nivel: 'explicativa', luz: 'dia', plano: 'barco inteiro' };
+const brightness = (valor) => ({ parametro: 'claridade.media', valor, unidade: '0 a 255' });
+const learn = ({ video }, contexto, medidas, cena = EXPLANATORY) => learnApproved(video, { contexto, medidas }, { video: VIDEO, cena });
+
+test('a clip that takes the place of another takes the place of its values, and what was written by hand stays', () => {
+  const prepared = videoComAnimacoes();
+  learn(prepared, DAY, [brightness(41)]);
+  learn(prepared, DAY, [brightness(115)]);
+  const [learned] = standardsOf(prepared);
+  assert.deepEqual([learned.faixaAprovada, learned.padrao, learned.origem.length], [[115, 115], 115, 1], 'the value she complained about is approved no more');
+
+  learn(prepared, DAY, [brightness(105)], REALISTIC);
+  assert.deepEqual([standardsOf(prepared)[0].faixaAprovada, standardsOf(prepared)[0].padrao], [[105, 115], 110]);
+
+  writeStandards(prepared, { padroes: [{ parametro: 'claridade.media', contexto: { nivel: 'explicativa' }, unidade: '0 a 255', padrao: 114, faixaAprovada: [99, 119], reprovados: null }] });
+  learn(prepared, DAY, [brightness(60)]);
+  learn(prepared, DAY, [brightness(125)]);
+  const [chosen] = standardsOf(prepared);
+  assert.deepEqual([standardsOf(prepared).length, chosen.padrao, chosen.faixaAprovada, chosen.escolhido], [1, 114, [99, 125], { padrao: 114, faixaAprovada: [99, 119] }]);
+});
+
+test('the values of shots of different light, framing or subject never share a standard', () => {
+  const prepared = videoComAnimacoes();
+  const rough = (valor) => ({ parametro: 'mar.rugosidade', valor, unidade: '0 a 1', declarado: true });
+  learn(prepared, DAY, [rough(0.05)], 2);
+  learn(prepared, { ...DAY, assunto: 'mar agitado' }, [rough(0.6)], 3);
+  learn(prepared, { ...DAY, assunto: 'mar calmo' }, [rough(0.1)], 4);
+  assert.deepEqual(standardsOf(prepared).map(({ contexto, faixaAprovada }) => [contexto.assunto, faixaAprovada]), [[undefined, [0.05, 0.05]], ['mar agitado', [0.6, 0.6]], ['mar calmo', [0.1, 0.1]]]);
+
+  learnRefused(prepared.video, undefined, [{ parametro: 'claridade.media', medido: 104, codigo: 'luz', ponto: 'claro demais' }], { video: VIDEO, cena: 4 });
+  assert.equal(standardsOf(prepared).length, 3, 'a drawing that never said its light teaches nothing');
+});
+
+test('a point with no measure puts in doubt what it may be about', () => {
+  const doubted = (codigo, medida, parametro) => isDoubted(medida, [{ codigo, parametro }]);
+
+  assert.deepEqual(['claridade.media', 'sol.energia', 'lente', 'destaque.contraste'].map((parametro) => doubted('luz', { parametro })), [true, true, false, false]);
+  assert.deepEqual([doubted('material', { parametro: 'mar.rugosidade', declarado: true }), doubted('camera', { parametro: 'mar.rugosidade', declarado: true })], [true, false]);
+  assert.deepEqual([doubted('luz', { parametro: 'sol.energia' }, 'claridade.media'), doubted('luz', { parametro: 'claridade.media' }, 'claridade.media')], [false, true], 'one that names its measure is of that measure alone');
+});
+
+test('a clip let through with a grave point after the last round teaches nothing', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  const grave = { olhar: 'fatos', ...point(EXPLANATORY, { codigo: 'composicao', semMedida: 'a cena está vazia' }) };
+  draw(prepared, blender, EXPLANATORY, { rascunho: true });
+  let next = judge(prepared, EXPLANATORY, 'rascunho', [grave]);
+  for (let round = 0; next.proximoPasso === 'nova-execucao' && round < 9; round += 1) {
+    evolve(prepared, EXPLANATORY);
+    draw(prepared, blender, EXPLANATORY, { rascunho: true });
+    draw(prepared, blender, EXPLANATORY);
+    next = judge(prepared, EXPLANATORY, 'clipe', [grave]);
+  }
+  assert.deepEqual([next.proximoPasso, next.ressalvas.length], ['receber', 1]);
+  const received = receber(prepared, { [EXPLANATORY]: next.arquivo });
+  assert.deepEqual([received.received, received.padroes, fs.existsSync(standardsFile(prepared))], [true, undefined, false]);
+});
+
+test('the Crítico is not kept waiting for a point nothing could have cured, or for a light one', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  const dark = { olhar: 'luz', ...point(REALISTIC, { peso: 'enfraquece', parametro: 'claridade.media', medido: 100, alvo: [80, 90], unidade: '0 a 255', semMedida: undefined }) };
+  scriptWith(prepared, REALISTIC, 'claridade 100');
+  draw(prepared, blender, REALISTIC, { rascunho: true });
+  judge(prepared, REALISTIC, 'rascunho', [dark]);
+  scriptWith(prepared, REALISTIC, 'claridade 100, de novo');
+  draw(prepared, blender, REALISTIC, { rascunho: true });
+  assert.equal(standingOf(prepared, REALISTIC).pontosAbertos, undefined, 'a light point holds nobody back');
+  judge(prepared, REALISTIC, 'rascunho', [dark]);
+
+  const clip = draw(prepared, blender, REALISTIC);
+  assert.equal(clip.pontos, undefined, 'the clip comes from the scripts of the draft that was approved');
+  assert.deepEqual([standingOf(prepared, REALISTIC).proximoPasso, standingOf(prepared, REALISTIC).pontosAbertos], ['criticar-clipe', undefined]);
+});
+
+test('what is corrected in the numbers of a shot counts at once, and what has no measure is named', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  writeStandards(prepared);
+  scriptWith(prepared, EXPLANATORY, 'claridade 115');
+  writeNumbers(prepared, EXPLANATORY, numbers({ contexto: { luz: 'noite', plano: 'barco inteiro' } }));
+  const light = ({ medidas }) => byName(medidas)['claridade.media'];
+  assert.equal(light(draw(prepared, blender, EXPLANATORY, { rascunho: true })).situacao, 'reprovado');
+
+  writeNumbers(prepared, EXPLANATORY, numbers({ destaques: [{ objeto: 'escada', segundo: 1.5 }] }));
+  const again = draw(prepared, blender, EXPLANATORY, { rascunho: true });
+  assert.deepEqual([again.reaproveitada, light(again).situacao], [true, 'dentro']);
+  assert.match(again.aviso, /no measure of escada \(1.5 s\): ask for a still/);
+  assert.equal(numbersOfShot(prepared, EXPLANATORY).aviso, again.aviso);
+  assert.equal(numbersOfShot(prepared, EXPLANATORY).contexto.luz, 'dia');
+});
+
 test('numeros-da-cena gives the standards of the shot, what is missing and what the last drawing measured', () => {
   const prepared = videoComAnimacoes();
   const blender = standInBlender();
@@ -302,6 +448,9 @@ test('numeros-da-cena gives the standards of the shot, what is missing and what 
   assert.deepEqual(shown.padroes.map(({ parametro }) => parametro), ['claridade.media', 'destaque.contraste', 'mar.cor']);
   assert.deepEqual(shown.padroes[1].reprovados, [9, 25]);
   assert.deepEqual([shown.desenho, shown.medidas.length > 10, shown.pontos], [lastFileOf(prepared, EXPLANATORY, 'rascunho'), true, []]);
+
+  judge(prepared, EXPLANATORY, 'rascunho', [{ olhar: 'fatos', ...point(EXPLANATORY, CONTRAST) }]);
+  assert.deepEqual(numbersOfShot(prepared, EXPLANATORY).pontos.map(({ antes, alvo, fechado }) => [antes, alvo, fechado]), [[0, [26, null], false]], 'what was said of the last drawing is what comes next to cure');
 
   assert.equal(numbersOfShot(prepared, 1).reason, 'not-animacao-shot');
   fs.writeFileSync(standardsFile(prepared), '{"padroes": 3}');

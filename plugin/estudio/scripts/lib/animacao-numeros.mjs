@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { animationShot, modelFolder, twoDigits } from './animacao-cena.mjs';
 import {
-  gridOf, highlightMeasure, lightMeasures, namesIn, pictureOfFile, picturesOfFolder, sceneMeasures,
+  gridOf, HIGHLIGHT_MEASURE, highlightMeasure, lightMeasures, namesIn, pictureOfFile, picturesOfFolder, placeOfHighlight, sceneMeasures,
 } from './animacao-medidas.mjs';
 import {
   compared, isValue, readPadroes, standardsFor,
@@ -28,6 +28,7 @@ import {
 import { findVideo } from './video.mjs';
 
 const FIELDS = ['contexto', 'destaques', 'valores', 'motivos'];
+const CONTEXT_FIELDS = ['luz', 'plano', 'assunto'];
 const LIGHTS = ['dia', 'nublado', 'entardecer', 'noite', 'estudio', 'interior'];
 
 export const numbersFile = ({ modelo, cena }) => `${modelFolder(modelo)}/numeros-${twoDigits(cena)}.json`;
@@ -47,8 +48,10 @@ function numbersProblems(numbers, shot) {
     contexto, destaques, valores, motivos,
   } = { destaques: [], valores: [], motivos: {}, ...numbers };
   const unknown = Object.keys(numbers).find((key) => !FIELDS.includes(key));
+  const unknownOfContext = Object.keys(contexto ?? {}).find((key) => !CONTEXT_FIELDS.includes(key));
   return [
     unknown && `${unknown} is not one of its fields (${FIELDS.join(', ')})`,
+    unknownOfContext && `${unknownOfContext} is not a field of contexto (${CONTEXT_FIELDS.join(', ')}); nivel is the one of the Plano`,
     !LIGHTS.includes(contexto?.luz) && `contexto.luz must be one of: ${LIGHTS.join(', ')}`,
     !isText(contexto?.plano) && 'contexto.plano must say what is framed, in the words the standards use when one fits ("barco inteiro")',
     contexto?.assunto !== undefined && !isText(contexto.assunto) && 'contexto.assunto must say what the shot is about, in words ("mar agitado")',
@@ -80,12 +83,17 @@ const contextOf = (shot, numbers) => ({ nivel: shot.nivel, ...(shot.desenho && {
 
 const frameAt = (segundo, { noQuadro }) => Math.min(noQuadro, 1 + Math.round(segundo * NARRADO_FPS));
 const secondOf = (frame) => Math.round(((frame - 1) / NARRADO_FPS) * 1000) / 1000;
+// A rehearsal has one frame in three, so the second of a highlight is at most two frames from one of them.
+const MOST_FRAMES_AWAY = 2;
 
 // What Blender is asked to say of the scene, for the frames that are drawn.
 export function askedOfBlender({ dir, tamanho }, shot, frames) {
   const { numbers } = readNumbers(dir, shot);
-  const drawn = new Set(frames);
-  const nearest = (frame) => (drawn.has(frame) ? frame : frames.find((other) => Math.abs(other - frame) <= 1));
+  const nearest = (frame) => {
+    const awayFrom = (other) => Math.abs(other - frame);
+    const closest = frames.reduce((best, other) => (awayFrom(other) < awayFrom(best) ? other : best));
+    return awayFrom(closest) <= MOST_FRAMES_AWAY ? closest : undefined;
+  };
   const destaques = (numbers?.destaques ?? []).map((one) => ({ ...one, quadro: nearest(frameAt(one.segundo, shot)) })).filter(({ quadro }) => quadro !== undefined);
   return {
     numbers,
@@ -96,6 +104,27 @@ export function askedOfBlender({ dir, tamanho }, shot, frames) {
       destaques: destaques.map(({ objeto, contra, quadro }) => ({ quadro, objeto: namesIn(objeto), contra: namesIn(contra) })),
     },
   };
+}
+
+const besideStandards = ({ dir }, contexto, motivos, medidas) => compared(readPadroes(dir).document ?? { padroes: [] }, contexto, medidas)
+  .map((medida) => ({ ...medida, ...(motivos?.[medida.parametro] && { motivo: motivos[medida.parametro] }) }));
+
+// A drawing's measures beside what the numbers file and the standards say now, which may have changed since.
+export function measuredAgain(dir, shot, { contexto, medidas = [] }) {
+  const { numbers } = readNumbers(dir, shot);
+  const now = { ...contexto, ...contextOf(shot, numbers) };
+  return {
+    contexto: now, medidas: besideStandards({ dir }, now, numbers?.motivos, medidas.map(({
+      padrao, faixaAprovada, situacao, ...medida
+    }) => medida)),
+  };
+}
+
+// The highlights of the numbers file a drawing has no measure of, in words, or nothing.
+export function notMeasured(dir, shot, medidas = []) {
+  const { numbers } = readNumbers(dir, shot);
+  const missing = (numbers?.destaques ?? []).filter((one) => !medidas.some(({ parametro, segundo, onde }) => parametro === HIGHLIGHT_MEASURE && segundo === one.segundo && onde === placeOfHighlight(one)));
+  return missing.length > 0 && { aviso: `this drawing has no measure of ${missing.map((one) => `${placeOfHighlight(one)} (${one.segundo} s)`).join(', ')}: ask for a still of that second (prova)` };
 }
 
 // Every measure of a drawing beside its standard: what Blender said of the scene (`numeros`), what the
@@ -110,18 +139,21 @@ export function measuresOf(context, shot, {
   const seen = pictures.filter(Boolean);
   const contexto = contextOf(shot, numbers);
   const highlights = destaques.flatMap((one, index) => {
-    const picture = pictures[frames.indexOf(one.quadro)];
-    return picture ? [highlightMeasure(picture, one, { mascara: numeros?.mascaras?.[index], tamanho })] : [];
+    const [picture, mascara] = [pictures[frames.indexOf(one.quadro)], numeros?.mascaras?.[index]];
+    // With no mask Blender did not look for the names, which says nothing of whether they are seen.
+    const isLookedFor = typeof mascara === 'string' || namesIn(one.objeto).concat(namesIn(one.contra)).length === 0;
+    return picture && isLookedFor ? [highlightMeasure(picture, one, { mascara, tamanho })] : [];
   });
-  const { document } = readPadroes(dir);
-  const medidas = compared(document ?? { padroes: [] }, contexto, [
+  const medidas = besideStandards(context, contexto, numbers?.motivos, [
     ...lightMeasures(seen, {
       tamanho, segundos: frames.map(secondOf), fps, isRealistic: shot.nivel === REALISTA,
     }),
     ...highlights,
     ...sceneMeasures(numeros, NARRADO_FPS),
-    ...(numbers?.valores ?? []),
-  ]).map((medida) => ({ ...medida, ...(numbers?.motivos[medida.parametro] && { motivo: numbers.motivos[medida.parametro] }) }));
+    ...(numbers?.valores ?? []).map(({ parametro, valor, unidade }) => ({
+      parametro, valor, unidade, declarado: true,
+    })),
+  ]);
   return { contexto, medidas };
 }
 
@@ -150,9 +182,9 @@ export function numerosDaCena(folder, projetoNome, videoNome, cenaText) {
   const shot = animationShot({ dir, document }, cena);
   const progress = progressOf(registro, shot);
   const last = lastDrawingOf(progress);
-  const { numbers, problemas } = readNumbers(dir, shot);
+  const { problemas } = readNumbers(dir, shot);
   const arquivo = numbersFile(shot);
-  const contexto = { ...(last?.contexto ?? {}), ...contextOf(shot, numbers) };
+  const { contexto, medidas } = measuredAgain(dir, shot, last ?? {});
   return {
     checked: true,
     projeto,
@@ -161,6 +193,12 @@ export function numerosDaCena(folder, projetoNome, videoNome, cenaText) {
     contexto,
     numeros: { arquivo, ...(problemas && { falta: problemas }) },
     padroes: standardsFor(padroes, contexto).map(shownStandard),
-    ...(last && { desenho: last.arquivo, medidas: last.medidas ?? [], pontos: measuredPoints(standingPointsOf(progress, last), last.medidas) }),
+    ...(last && {
+      desenho: last.arquivo,
+      medidas,
+      ...(last.semNumeros && { semNumeros: last.semNumeros }),
+      ...notMeasured(dir, shot, medidas),
+      pontos: measuredPoints(standingPointsOf(progress), medidas),
+    }),
   };
 }

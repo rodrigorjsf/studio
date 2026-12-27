@@ -3,14 +3,27 @@ asks for, and which part of the picture each highlighted object covers. Run by `
 draws, so a shot is compared with the standards of the project without anybody reading its script.
 """
 import math
+import time
 
 import bpy
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Vector
 
 from palco import to_hex
 
 MOST_LAYERS = 8
 STEP_THROUGH = 0.001
 BACKGROUND, FRONT, BEHIND = '0', '1', '2'
+# A body whose own colour covers less than this shows what is behind it.
+SEE_THROUGH = 0.6
+# Every line of sight asks every copy that `scatter` made, so a hill of trees makes each one slow: the
+# picture is then looked at in blocks of cells, as many as fit in the time.
+MOST_SECONDS = 8.0
+FIRST_LOOKS = 24
+WIDEST_BLOCK = 8
+# What a highlight is compared with is up to this many cells from it (RING_CELLS of animacao-medidas.mjs).
+AROUND = 7
+FEWEST_BEHIND = 8
 
 
 def degrees_between(one, other):
@@ -70,18 +83,31 @@ def light_of(scene):
     return values
 
 
-def is_seen_through(item):
+def is_not_drawn(item):
     return item.hide_render or not item.visible_camera or item.display_type in ('WIRE', 'BOUNDS')
 
 
-def first_seen(scene, depsgraph, origin, direction):
-    """The name of what the camera sees on that line, through what is not drawn."""
+def is_clear(item):
+    """Whether what is behind the object shows through it, by the Alpha of its materials."""
+    covers = [
+        node.inputs['Alpha'].default_value
+        for slot in item.material_slots if slot.material and slot.material.node_tree
+        for node in slot.material.node_tree.nodes if node.type == 'BSDF_PRINCIPLED' and not node.inputs['Alpha'].is_linked
+    ]
+    return bool(covers) and max(covers) < SEE_THROUGH
+
+
+def first_seen(scene, depsgraph, line, named):
+    """The name of what the camera sees on that line, through what is not drawn and through a clear body
+    that was not asked for."""
+    origin, direction = line
     for _ in range(MOST_LAYERS):
         found, place, _, _, item, _ = scene.ray_cast(depsgraph, origin, direction)
         if not found:
             return None
-        if not is_seen_through(item):
-            return item.original.name if item.original else item.name
+        name = item.original.name if item.original else item.name
+        if not is_not_drawn(item) and (name in named or not is_clear(item)):
+            return name
         origin = place + direction * STEP_THROUGH
     return None
 
@@ -100,24 +126,79 @@ def lines_of(scene, camera, wide, high):
                 yield matrix.translation, (turn @ point).normalized()
 
 
-def names_under(palco, names):
-    return {item.name for name in names for made in [palco.object(name)] for item in (made, *made.children_recursive)}
+def under(palco, names):
+    return [item for name in names for made in [palco.object(name)] for item in (made, *made.children_recursive)]
+
+
+def is_copied(item):
+    """Whether what is drawn of an object is elsewhere than the object: copies on faces or by nodes."""
+    return item.instance_type != 'NONE' or (item.parent and item.parent.instance_type != 'NONE') or any(change.type == 'NODES' for change in item.modifiers)
+
+
+def cells_around(scene, depsgraph, items, wide, high):
+    """The part of the grid the objects are in, with what is beside them: left, top, right and bottom."""
+    whole = (0, 0, wide, high)
+    corners = []
+    for item in items:
+        if is_copied(item):
+            return whole
+        if item.type == 'EMPTY':
+            continue
+        made = item.evaluated_get(depsgraph)
+        corners += [world_to_camera_view(scene, scene.camera, made.matrix_world @ Vector(corner)) for corner in made.bound_box]
+    if not corners or min(corner.z for corner in corners) <= 0:
+        return whole
+    across, down = [corner.x * wide for corner in corners], [(1 - corner.y) * high for corner in corners]
+    left, right = (max(0, min(wide, math.floor(end))) for end in (min(across) - AROUND, max(across) + AROUND + 1))
+    top, bottom = (max(0, min(high, math.floor(end))) for end in (min(down) - AROUND, max(down) + AROUND + 1))
+    return left, top, right, bottom
+
+
+def block_for(cells, look):
+    """How many cells wide a block must be for all of them to be looked at in time, or None."""
+    if len(cells) <= FIRST_LOOKS:
+        return 1
+    started = time.perf_counter()
+    for cell in cells[::len(cells) // FIRST_LOOKS]:
+        look(cell)
+    each = (time.perf_counter() - started) / len(cells[::len(cells) // FIRST_LOOKS])
+    block = max(1, math.ceil(math.sqrt(each * len(cells) / MOST_SECONDS)))
+    return block if block <= WIDEST_BLOCK else None
 
 
 def mask_of(palco, wide, high, asked):
-    """One character for each cell: the highlighted object, what it must stand out from, or neither."""
+    """One character for each cell: the highlighted object, what it must stand out from, or neither. None
+    when no object is asked for, or when the scene has too many copies to look through."""
     scene = palco.scene
     scene.frame_set(asked['quadro'])
-    front, behind = (names_under(palco, asked.get(part) or []) for part in ('objeto', 'contra'))
+    front, behind = (under(palco, asked.get(part) or []) for part in ('objeto', 'contra'))
     if not front and not behind:
         return None
     depsgraph = bpy.context.evaluated_depsgraph_get()
+    marks = {item.name: BEHIND for item in behind} | {item.name: FRONT for item in front}
+    lines = list(lines_of(scene, scene.camera, wide, high))
+    seen = [None] * (wide * high)
 
-    def cell(line):
-        name = first_seen(scene, depsgraph, *line)
-        return FRONT if name in front else BEHIND if name in behind else BACKGROUND
+    def look(cell):
+        return marks.get(first_seen(scene, depsgraph, lines[cell], marks), BACKGROUND)
 
-    return ''.join(cell(line) for line in lines_of(scene, scene.camera, wide, high))
+    def look_at(left, top, right, bottom):
+        block = block_for([row * wide + column for row in range(top, bottom) for column in range(left, right)], look)
+        if block is None:
+            return False
+        for row in range(top, bottom, block):
+            for column in range(left, right, block):
+                cells = [r * wide + c for r in range(row, min(row + block, bottom)) for c in range(column, min(column + block, right)) if seen[r * wide + c] is None]
+                mark = look(cells[len(cells) // 2]) if cells else None
+                for cell in cells:
+                    seen[cell] = mark
+        return True
+
+    if not look_at(*cells_around(scene, depsgraph, front or behind, wide, high)):
+        return None
+    if front and behind and seen.count(BEHIND) < FEWEST_BEHIND and not look_at(*cells_around(scene, depsgraph, behind, wide, high)):
+        return None
+    return ''.join(mark or BACKGROUND for mark in seen)
 
 
 def measured(palco, asked):

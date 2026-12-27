@@ -25,6 +25,8 @@ const REACH_SECONDS = 0.1;
 const BIRTH_SECONDS = 0.5;
 // The part of the picture that is looked at: a quarter of its width and of its height, moved by halves.
 const WINDOW = 4;
+// What lights up gets this much brighter in that half second; a sky that passes WHITE little by little does not.
+const LEAST_RISE = 30;
 
 export const smallSizeOf = ({ largura, altura }) => {
   const scale = PICTURE_SIDE / Math.max(largura, altura);
@@ -99,23 +101,30 @@ function countInWindows(marks, { wide, high }) {
   return windows;
 }
 
+// The points so near a side of the picture that what enters it may have come from outside.
+const nearTheSides = ({ wide, high }, reach) => Uint8Array.from({ length: wide * high }, (_, at) => {
+  const [column, row] = [at % wide, Math.floor(at / wide)];
+  return Math.min(column, row, wide - 1 - column, high - 1 - row) < reach ? 1 : 0;
+});
+
 // The most white that is born in place in half a second, in one part of the picture. The pictures are read a
 // tenth of a second apart, as a rehearsal has them, so a rehearsal and a draft say the same.
 function whiteBornInPlace(brightness, size, { fps, segundos }) {
   const apart = Math.round(REACH_SECONDS * fps);
   const long = Math.round(BIRTH_SECONDS / REACH_SECONDS);
   const reach = Math.round(REACH * size.wide);
+  const isBySide = nearTheSides(size, reach);
   const whites = brightness.map((values) => values.map((value) => (value >= WHITE ? 1 : 0)));
   const born = whites.map((marks, index) => {
     if (index < apart) return new Uint8Array(marks.length);
     const near = spread(whites[index - apart], size, reach);
-    return marks.map((mark, at) => (mark && !near[at] ? 1 : 0));
+    return marks.map((mark, at) => (mark && !near[at] && !isBySide[at] ? 1 : 0));
   });
   let worst = null;
   for (let first = 0; first + long * apart < whites.length; first += 1) {
-    const last = whites[first + long * apart];
-    const stayed = new Uint8Array(last.length);
-    for (let step = 1; step <= long; step += 1) born[first + step * apart].forEach((mark, at) => { stayed[at] |= mark & last[at]; });
+    const [start, end] = [first, first + long * apart].map((index) => brightness[index]);
+    const stayed = new Uint8Array(end.length);
+    for (let step = 1; step <= long; step += 1) born[first + step * apart].forEach((mark, at) => { if (mark && end[at] >= WHITE && end[at] - start[at] >= LEAST_RISE) stayed[at] = 1; });
     for (const { percent, onde } of countInWindows(stayed, size)) if (!worst || percent > worst.valor) worst = { valor: percent, onde, segundo: segundos[first] };
   }
   return worst && oneDecimal(worst.valor) > 0 ? worst : worst && { valor: 0 };
@@ -176,14 +185,17 @@ function medianColour(picture, cells, wide) {
   return channels.map(medianOf);
 }
 
+const nameOf = (part) => (isPlace(part) ? `o trecho ${part.join(', ')}` : namesIn(part).join(' e '));
+export const HIGHLIGHT_MEASURE = 'destaque.contraste';
+export const placeOfHighlight = ({ objeto, contra }) => (contra === undefined ? nameOf(objeto) : `${nameOf(objeto)} contra ${nameOf(contra)}`);
+
 // How far a highlight stands out from what is beside it, in one picture: the middle colour of all of it that
 // is seen, its shaded side too, against that of a ring around it. A pair read by hand on the lit side of the
 // same thing gives more. `mascara` says where Blender found the names of `objeto` and of `contra`.
 export function highlightMeasure(picture, { objeto, contra, segundo }, { mascara, tamanho }) {
   const grid = gridOf(tamanho);
-  const nameOf = (part) => (isPlace(part) ? `o trecho ${part.join(', ')}` : namesIn(part).join(' e '));
   const entry = {
-    parametro: 'destaque.contraste', unidade: 'delta E', segundo, onde: contra === undefined ? nameOf(objeto) : `${nameOf(objeto)} contra ${nameOf(contra)}`,
+    parametro: HIGHLIGHT_MEASURE, unidade: 'delta E', segundo, onde: placeOfHighlight({ objeto, contra }),
   };
   const front = cellsOf(objeto, '1', mascara, grid);
   if (!front.includes(true)) return { ...entry, valor: null, motivo: `${nameOf(objeto)} não aparece neste segundo` };
@@ -192,7 +204,7 @@ export function highlightMeasure(picture, { objeto, contra, segundo }, { mascara
   const [tooNear, near] = RING_CELLS.map((reach) => within(front, grid, reach - 1));
   const beside = chosen([...near].map((isNear, cell) => isNear === 1 && !tooNear[cell]));
   const isAgainst = contra === undefined ? front.map((isIn) => !isIn) : cellsOf(contra, '2', mascara, grid);
-  if (!isAgainst.includes(true)) return { ...entry, valor: null, motivo: `${nameOf(contra)} não aparece neste segundo` };
+  if (!isAgainst.includes(true)) return { ...entry, valor: null, motivo: contra === undefined ? `${nameOf(objeto)} ocupa o quadro inteiro, sem nada ao lado` : `${nameOf(contra)} não aparece neste segundo` };
   const ring = beside.filter((cell) => isAgainst[cell]);
   const [frontCells, backCells] = [inner.length >= FEWEST_CELLS ? inner : chosen(front), ring.length >= FEWEST_CELLS ? ring : chosen(isAgainst)];
   const [one, other] = [frontCells, backCells].map((cells) => medianColour(picture, cells, grid[0]));
