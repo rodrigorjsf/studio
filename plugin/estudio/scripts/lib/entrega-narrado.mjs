@@ -4,6 +4,7 @@ import {
 } from './estado.mjs';
 import { ENTREGA, FOLHA_DE_PUBLICACAO } from './layout.mjs';
 import { folhaProblem } from './folha-de-publicacao.mjs';
+import { deliversLongVideo, kitOfVideo } from './kit.mjs';
 import { thumbnailLayoutProblem } from './miniaturas-do-video.mjs';
 import { textoDoPost } from './texto-do-post.mjs';
 import { findProjetoVideos, isShort, readVideoRecord } from './video.mjs';
@@ -35,7 +36,7 @@ function deliveryOf(folder, projetoNome, { video, dir, status }) {
 }
 
 export function narradoPackaging({ folder, projetoNome, video, dir, tipo, record }) {
-  if (tipo !== 'narrado' || isShort(record)) return { report: {} };
+  if (tipo !== 'narrado' || isShort(record) || !deliversLongVideo(kitOfVideo(dir))) return { report: {} };
   const layouts = thumbnailLayoutProblem(dir);
   if (layouts) return { refusal: layouts };
   const sheet = folhaProblem(folder, projetoNome, video, dir);

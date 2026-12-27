@@ -161,6 +161,19 @@ test('the Entrega still refuses what it refused before: the same reasons are nam
   ]);
 });
 
+test('the edicao skill says what a standalone vertical Vídeo is, and that it has no packaging sheet, no thumbnails and no Shorts', () => {
+  const standalone = between(edicao, '   **A standalone vertical Vídeo has no packaging and no Shorts.**', '   1. **Write it.**');
+  const shorts = between(edicao, '   **The Shorts\' scripts are written and judged while the three go on', '   **The archive search.**');
+  sayings(standalone, [
+    'no `videoLongo` in `estado` whose Kit (its own `kit.json`, or the Projeto\'s when it has none) lists no `16:9` in `entregaveis.formatos`',
+    'skip the packaging (the items below), the Shorts\' scripts and "Before the preview", which starts the thumbnails and the Shorts, at the Entrega skip item 6',
+    'never ask her about a YouTube test (step 8, item 5)',
+    'Look at the shape of its first version before her review',
+  ]);
+  sayings(shorts, ['a standalone vertical Vídeo has no Shorts']);
+  sayings(atTheEntrega, ['it has no packaging sheet, no thumbnails and no Shorts, `entregar` asks for none of them']);
+});
+
 test('the README, the glossary, the developer guide and ADR 0023 say who writes the packaging, when, and that the sheet comes last', () => {
   const readme = shipped('README.md');
   const glossary = shipped('CONTEXT.md');

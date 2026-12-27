@@ -60,12 +60,14 @@ export const writeDossie = (video, afirmacoes = CLAIMS) => writeFile(video, 'dos
 export const writeThumbnails = (video, names = MINIATURAS) => names.forEach((name) => writeFile(video, name, `miniatura ${name}`));
 
 export function videoParaEmbalar({
-  beats = BEATS, claims = CLAIMS, thumbnails = MINIATURAS, recorded = true, status = 'Aprovado',
+  beats = BEATS, claims = CLAIMS, thumbnails = MINIATURAS, recorded = true, status = 'Aprovado', kit = {},
 } = {}) {
   const total = beats.reduce((sum, { palavras }) => sum + palavras, 0);
   const palavras = wordsOf(total);
   const duracao = palavras.length * 0.5;
-  const prepared = videoPlanejando({ duracao, palavras, status });
+  const prepared = videoPlanejando({
+    duracao, palavras, status, kit,
+  });
   const { video, dir } = prepared;
   writeFile(video, 'roteiro.md', roteiroDe(beats));
   writeDossie(video, claims);

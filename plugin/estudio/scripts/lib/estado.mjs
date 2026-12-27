@@ -6,7 +6,9 @@ import { APOSTA_RECORD, PROMESSA_RECORD, readEarlierPromises } from './aposta.mj
 import { unansweredSections } from './briefing.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
 import { transcriptProblem, zonaProblem } from './ingest.mjs';
-import { retiredVoiceOf, validateKit } from './kit.mjs';
+import {
+  deliversLongVideo, kitOfVideo, retiredVoiceOf, validateKit,
+} from './kit.mjs';
 import { browserReach } from './navegador.mjs';
 import { readNotion } from './notion.mjs';
 import { readPerfil } from './perfil.mjs';
@@ -257,6 +259,7 @@ export function estado(folder) {
 
     const measured = [];
     const dueMarks = [];
+    const longVideos = new Set();
     const videos = subfolders(path.join(dir, VIDEOS)).map((videoName) => {
       const doc = path.join(dir, VIDEOS, videoName, VIDEO_DOC);
       const video = {
@@ -331,13 +334,14 @@ export function estado(folder) {
         fail(doc, 'a Publicado Vídeo needs its url and publicadoEm');
       }
       if (isLine(data.videoLongo)) video.videoLongo = nfc(data.videoLongo);
+      else if (tipo === 'narrado' && deliversLongVideo(kitOfVideo(path.join(dir, VIDEOS, videoName)))) longVideos.add(video);
       const numbers = measurement(video, data);
       if (numbers) measured.push(numbers);
       const marco = tipo === 'narrado' ? dueMarkOf(video.status, data, now) : null;
       if (marco) dueMarks.push({ video: video.id, videoLongo: video.videoLongo, marco });
       return video;
     });
-    if (tipo === 'narrado') addShortsStillToMake(videos);
+    if (tipo === 'narrado') addShortsStillToMake(videos, longVideos);
     reminders.push(...remindersOf(nfc(name), dueMarks));
     return {
       id: nfc(name), tipo, briefing: briefingState, kit, ...(vozAposentada ? { vozAposentada } : {}), caderno: cadernoOf(dir), notion: notion(dir), videos, metricas: metrics(measured),
@@ -369,9 +373,9 @@ export function estado(folder) {
   };
 }
 
-function addShortsStillToMake(videos) {
+function addShortsStillToMake(videos, longVideos) {
   videos
-    .filter((video) => video.videoLongo === null && BUILDING.has(video.status))
+    .filter((video) => longVideos.has(video) && BUILDING.has(video.status))
     .forEach((video) => {
       const shorts = videos.filter((other) => other.videoLongo === video.id && other.status !== 'Arquivado');
       video.curtosFaltando = Math.max(0, SHORTS_PER_TOPIC - shorts.length);

@@ -1,8 +1,9 @@
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
-import { cleanup, run } from './support/narrado.mjs';
-import { PROJETO, VIDEO } from './support/construcao.mjs';
+import { cleanup, readKit, run } from './support/narrado.mjs';
+import { PROJETO, VIDEO, videoPlanejando } from './support/construcao.mjs';
 import {
   FROM, TO, folderOf, longVideo, novoCurto, readJsonFile, stretchOf,
 } from './support/curto.mjs';
@@ -50,4 +51,24 @@ test('the Shorts are asked for during the build only: not before it, not after i
   assert.equal(entryOf(dir, VIDEO).curtosFaltando, 2);
   setStatus(dir, VIDEO, 'Entregue');
   assert.equal('curtosFaltando' in entryOf(dir, VIDEO), false, 'a delivered Vídeo is told to make Shorts');
+});
+
+test('a standalone vertical Vídeo, whose Kit delivers no 16:9, is never told to make Shorts', () => {
+  const { dir } = videoPlanejando({ status: 'Construção', kit: { formato: '9:16', entregaveis: { formatos: ['9:16'] } } });
+
+  assert.equal('curtosFaltando' in entryOf(dir, VIDEO), false);
+});
+
+test('a Vídeo whose own Kit cannot be read, or whose Formatos are not all known, still counts as a long one', () => {
+  const { dir, video } = videoPlanejando({ status: 'Construção' });
+  const kit = readKit(dir, PROJETO);
+  const withKit = (text) => fs.writeFileSync(path.join(video, 'kit.json'), text);
+  const kitOf = (formato, formatos) => JSON.stringify({ ...kit, formato, entregaveis: { formatos } });
+
+  for (const text of ['{', '{}', kitOf('9:16', []), kitOf('9:16', ['16x9']), kitOf('16:9', ['9:16'])]) {
+    withKit(text);
+    assert.equal(entryOf(dir, VIDEO).curtosFaltando, 3, text);
+  }
+  withKit(kitOf('9:16', ['9:16', '1:1']));
+  assert.equal('curtosFaltando' in entryOf(dir, VIDEO), false);
 });

@@ -268,8 +268,7 @@ test('the Painel stops on SIGTERM, takes its address away so the reporter leaves
   const folder = path.dirname(registryFileOf(data));
   assert.ok(fs.existsSync(path.join(folder, 'sessoes')));
   stopPainel(painel);
-  await waitUntil(() => !fs.existsSync(path.join(folder, 'painel.json')), { failure: () => 'the Painel never took its address away' });
-  assert.deepEqual(fs.readdirSync(folder), []);
+  await waitUntil(() => fs.readdirSync(folder).length === 0, { failure: () => `the Painel left ${fs.readdirSync(folder).join(', ')} behind` });
   reportAll(eventsOf('persona-in-background'), { estudio, data });
   assert.deepEqual(fs.readdirSync(folder), []);
   const again = openPainel(estudio, data);
