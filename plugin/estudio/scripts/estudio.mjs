@@ -98,6 +98,7 @@ const COMMANDS = {
   animar: { load: () => import('./lib/animacao.mjs'), exportName: 'animar', args: ['"<projeto>"', '"<vídeo>"', '"<ffmpeg>"', '"<ffprobe>"', "'<json>'"] },
   'registrar-critica-3d': { load: () => import('./lib/animacao-critica.mjs'), exportName: 'registrarCritica3d', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   'registrar-animador-3d': { load: () => import('./lib/animacao-custo.mjs'), exportName: 'registrarAnimador3d', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'numeros-da-cena': { load: () => import('./lib/animacao-numeros.mjs'), exportName: 'numerosDaCena', args: ['"<projeto>"', '"<vídeo>"', '<cena>'] },
   'andamento-das-animacoes': { load: () => import('./lib/animacao-andamento.mjs'), exportName: 'andamentoDasAnimacoes', args: ['"<projeto>"', '"<vídeo>"'] },
   'bloco-de-creditos': { load: () => import('./lib/licencas.mjs'), exportName: 'blocoDeCreditos', args: ['"<projeto>"', '"<vídeo>"'] },
   'importar-musica': { load: () => import('./lib/musica.mjs'), exportName: 'importarMusica', args: ['"<projeto>"', "'<json>'"] },

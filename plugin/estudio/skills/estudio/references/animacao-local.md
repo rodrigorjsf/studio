@@ -45,10 +45,11 @@ Everything is in the Vídeo's `animacoes/` folder:
 | `animacoes/<modelo>/cena-NN.py` | one shot, `NN` its number in the Plano with two digits: `animar(palco)` sets the camera and the moves |
 | `animacoes/<modelo>/ficha-NN.md` | what the shot shows, from what sources, and the answers to the Crítico's points. No `.md` is part of the model, so writing in it leaves a judged draft as it was |
 | `animacoes/<modelo>/conferencia.json` | the model held against the Dossiê, item by item ([below](#the-model-against-the-dossiê)). It is no part of the model either |
+| `animacoes/<modelo>/numeros-NN.json` | the light and the framing of the shot, and what must stand out in it ([below](#the-numbers-of-a-shot)). No part of the model either |
 | `animacoes/<modelo>/provas/` | the stills: `cena-NN-1.png` and on, drawn over at each request, and `cena-NN-inteira-<amostras>-1.png` at the size of the clip, so two trials stay side by side; the last rehearsal, `cena-NN-ensaio.mp4` and its sheet `.jpg` |
 | `animacoes/<modelo>/rascunhos/cena-NN-rK/` | each draft: `clipe.mp4`, `folha.jpg` (12 moments), `quadro.png` (one frame at the size of the clip) and the scripts it came from |
 | `animacoes/NN_<modelo>.mp4` | the clip of the shot, muted, 1920 x 1080 (1080 x 1920 in a Short), 30 frames a second |
-| `animacoes/animacoes.json` | every still, rehearsal, draft, judgement and clip, with the time it took to draw, and the tokens and time of each persona; written by the commands, never by you |
+| `animacoes/animacoes.json` | every still, rehearsal, draft, judgement and clip, with its measures, the time it took to draw, and the tokens and time of each persona; written by the commands, never by you |
 
 **One model, many shots.** The model is built once and every shot opens the same one, so the object is identical in every scene and a new shot costs only its own drawing. Build everything the shots need in `modelo.py`, name each part, and in a shot find a part by its name (`palco.object('casco')`), move it, hide it or look at it from elsewhere. A Vídeo of 12 to 15 minutes needs one model, two at most.
 
@@ -116,6 +117,44 @@ A colour copied from an illustration once cost seven clips: the claim that contr
 
 Write it with the first stills, before the first draft, and again whenever the model changes. Stills and rehearsals never wait for it.
 
+## The numbers of a shot
+
+"Too bright" says nothing of how much. The values of approved shots are the standards of the Projeto (`projetos/<projeto>/padroes-3d.json`, written by the commands), the studio measures every drawing beside them, and an adjustment is the difference between two numbers. Read them before you build and before you judge:
+
+```bash
+"<node>" "<plugin>/scripts/estudio.mjs" numeros-da-cena "<estudio>" "<projeto>" "<nome do vídeo>" 12
+```
+
+It answers `padroes` (those that hold in this shot: `padrao`, where to start; `faixaAprovada`, the lowest and highest approved so far; `reprovados`), `medidas` of the last drawing and `pontos` (each point of the Crítico the studio can measure: `antes`, `alvo`, `agora`, `fechado`). `aviso` names a highlight that drawing has no measure of, and `semNumeros` says why Blender could not measure it: neither says that something is missing in the picture. `invalid-padroes`: the file is damaged, so report it and never write it yourself.
+
+`animar` draws no draft and no clip (`numbers-not-written`, with `problemas`) before `animacoes/<modelo>/numeros-NN.json` says what the shot is:
+
+```json
+{"contexto": {"luz": "noite", "plano": "barco inteiro", "assunto": "excesso de peso"},
+ "destaques": [{"objeto": ["caixa 1", "caixa 2"], "contra": "mar", "segundo": 3.2}],
+ "valores": [{"parametro": "mar.rugosidade", "valor": 0.16, "unidade": "0 a 1"}],
+ "motivos": {"lente": "o casco inteiro não cabe com 37 mm"}}
+```
+
+- **`contexto`** picks the standards: `luz` (`dia`, `nublado`, `entardecer`, `noite`, `estudio`, `interior`), `plano`, and `assunto` when there is one. Use the words the standards already have. Nothing else goes in it.
+- **`destaques`**: what the viewer must see, and the second it is said. `objeto` and `contra` are names of the model, one or a list (a group counts with all its parts), or a place `[x, y, width, height]` in parts of the picture; with no `contra`, whatever is around it. An `explicativa` shot has at least one.
+- **`valores`**: what only the scripts know and another shot would need, under the name the standards use. They come back with `declarado`: the studio did not measure them, so they close no point. **`motivos`**: why a value is outside what was approved.
+
+What you correct in this file counts at once for the last drawing too, but a highlight you add or change is measured only in the next one, or in a still of its second.
+
+What comes back in `medidas`, for stills and rehearsals too:
+
+| `parametro` | What it is |
+|---|---|
+| `claridade.media` | mean brightness, 0 to 255, before the colour of the channel |
+| `estouro.area`, `preto.area` | the worst second, in % of the picture above 235 and below 16 |
+| `destaque.contraste` | how far the highlight stands out (delta E). Under 10 it is lost; approved ones had 20 or more. `valor` `null`: it is not seen at that second. A thin thing (a mast, a cable) reads lower than it looks, and for a thing inside glass or water give its place |
+| `branco.nasceNoLugar` | in a `realista` shot: white that lights up where nothing white was near, as foam that does not run. It should be 0; a lamp switched on and a flash count too, so say in `motivos` when it is one |
+| `lente`, `distancia`, `altura`, `movimento`, `luz.giroEmRelacaoACamera` | the camera, at the first and last second, and the angle from it to the sun |
+| `sol.*`, `ceu.forca`, `exposicao` | the light |
+
+`situacao` says `dentro`, `nunca-usado` (nobody tried it, which is no defect) or `reprovado` (as far as a value the Crítico refused). It advises and never refuses: a range of one value only means that nothing else was tried. A highlight is measured in a still only when the still is of its `segundo`.
+
 ## Drawing
 
 ```bash
@@ -141,7 +180,7 @@ timeout 540 bash -c 'while [ ! -s "<temporary file>" ] && kill -0 "$(cat "<tempo
 
 A shot whose files did not change is not drawn again (`reaproveitada`), a new clip gets a new name (`12_barco_v2.mp4`), and a run that stopped goes on from the frame where it was when you ask for it again. Every answer names the graphics card in `placa`, and an `aviso` when Blender named none.
 
-It refuses, and nothing is drawn: `not-animacao-shot`, `script-not-found` (`arquivos`), `plano-not-approved`, `not-building`, `no-blender`, `old-blender`, `no-ffmpeg`, `invalid-request`; `render-running` (another render of the Estúdio is running: wait for it, never stop it); `low-memory` (`livreMb`, `precisaMb`: wait for what is running, or she closes programs); `invalid-animacoes` (`animacoes.json` is damaged: report it, never write it yourself); `no-graphics-card` (a `realista` shot is never drawn by the processor, which would take hours: the Diretor changes its level or its look). The order of the rounds refuses `draft-not-judged` (`olhares`), `draft-not-approved`, `one-draft-only`, `not-the-judged-draft`, `same-as-draft`, `draft-first` (the clip of a maquette whose scripts have no draft yet), `rehearse-first` (another whole draft of a `realista` shot when nobody judged the last one: rehearse the stretch that changed first), `clip-rejected` and `rounds-spent`, each with what to do in `message`. Then `model-not-checked` (`arquivo`, `problemas`, `faltam`). `blender-failed` carries Blender's own message: read it, fix the script, ask again. `clip-failed` names what is wrong with the clip.
+It refuses, and nothing is drawn: `not-animacao-shot`, `script-not-found` (`arquivos`), `plano-not-approved`, `not-building`, `no-blender`, `old-blender`, `no-ffmpeg`, `invalid-request`; `render-running` (another render of the Estúdio is running: wait for it, never stop it); `low-memory` (`livreMb`, `precisaMb`: wait for what is running, or she closes programs); `invalid-animacoes` (`animacoes.json` is damaged: report it, never write it yourself); `no-graphics-card` (a `realista` shot is never drawn by the processor, which would take hours: the Diretor changes its level or its look). The order of the rounds refuses `draft-not-judged` (`olhares`), `draft-not-approved`, `one-draft-only`, `not-the-judged-draft`, `same-as-draft`, `draft-first` (the clip of a maquette whose scripts have no draft yet), `rehearse-first` (another whole draft of a `realista` shot when nobody judged the last one: rehearse the stretch that changed first), `clip-rejected` and `rounds-spent`, each with what to do in `message`. Then `model-not-checked` (`arquivo`, `problemas`, `faltam`) and `numbers-not-written` (`arquivo`, `problemas`). `blender-failed` carries Blender's own message: read it, fix the script, ask again. `clip-failed` names what is wrong with the clip.
 
 ## What makes one good
 

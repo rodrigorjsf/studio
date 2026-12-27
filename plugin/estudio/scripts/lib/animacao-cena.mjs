@@ -16,8 +16,9 @@ import { findVideo } from './video.mjs';
 
 const MODEL_SCRIPT = 'modelo.py';
 const SHOT_SCRIPT = /^cena-\d+\.py$/;
-// What is written about the model: its sheets, and what it was held against (animacao-conferencia.mjs).
-const NOTES = /\.md$|^conferencia\.json$/i;
+// What is written about the model: its sheets, what it was held against (animacao-conferencia.mjs) and the
+// numbers of its shots (animacao-numeros.mjs).
+const NOTES = /\.md$|^conferencia\.json$|^numeros-\d+\.json$/i;
 
 export const twoDigits = (number) => String(number).padStart(2, '0');
 export const modelFolder = (modelo) => `${ANIMACOES}/${modelo}`;

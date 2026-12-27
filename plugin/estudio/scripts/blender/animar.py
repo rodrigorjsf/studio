@@ -16,6 +16,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import bpy  # noqa: E402
+from numeros import measured  # noqa: E402
 from palco import Palco  # noqa: E402
 from placa import usar_placa  # noqa: E402
 
@@ -150,6 +151,15 @@ def draw_whole_frame(request, whole):
     return round(time.time() - started, 2)
 
 
+def say_numbers(palco, asked):
+    """The numbers of the shot, before it is drawn. A highlight that names no object of the model stops here,
+    before the minutes of the render; a scene that cannot be measured is drawn all the same."""
+    try:
+        say(evento='numeros', **measured(palco, asked))
+    except Exception as problem:  # noqa: BLE001
+        say(evento='sem-numeros', motivo=f'{type(problem).__name__}: {problem}')
+
+
 def draw_shot(request, request_file):
     shot = request['cena']
     started = time.time()
@@ -158,10 +168,13 @@ def draw_shot(request, request_file):
     scene = bpy.context.scene
     scene.frame_start, scene.frame_end = 1, shot['quadros']
     scene.render.fps = request['fps']
-    entry_point(shot['roteiro'], 'animar')(Palco(request, shot))
+    palco = Palco(request, shot)
+    entry_point(shot['roteiro'], 'animar')(palco)
     if scene.camera is None:
         raise SystemExit(f'cena {shot["cena"]} has no camera: call palco.camera(...)')
     set_renderer(request)
+    if request.get('medir'):
+        say_numbers(palco, request['medir'])
     ready = time.time()
     drawn = (draw_stills if shot.get('soltos') else draw_frames)(shot)
     each = round((time.time() - ready) / max(1, drawn), 2)

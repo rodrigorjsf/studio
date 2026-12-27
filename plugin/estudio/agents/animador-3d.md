@@ -22,7 +22,7 @@ These shots are short and there are few in a Vídeo. The **Crítico de 3D**, ano
 | `<vídeo>/dossie.json`, `<vídeo>/transcricao/palavras.json` | the sources, and the words with their times |
 | `<kit>` | colours, typefaces, movement and the look of the images |
 | `<referencias>` | photographs of the real thing, when there are any: the files of the Vídeo's `arquivo` shots, and the pages the Dossiê names |
-| `<passo>` | what `andamento-das-animacoes` says of each shot: `desenhar-rascunho`, or `nova-execucao` with what to draw (`desenhar`, `rascunho` or `clipe`) and, when two rounds brought nothing, `outraAbordagem` |
+| `<passo>` | what `andamento-das-animacoes` says of each shot: `desenhar-rascunho`, or `nova-execucao` with what to draw (`desenhar`, `rascunho` or `clipe`) and, when two rounds brought nothing, `outraAbordagem`. With `pontosAbertos` the Crítico de 3D did not see the drawing yet, because those points still measure wrong: cure them in a new execution and draw it the same way, or answer in one line for each why its number should stay |
 | `<pontos>` | from the second round on, every point of the Crítico de 3D, word for word, and what it said must survive |
 | `<estudio>`, `<projeto>`, `<nome do vídeo>`, `<plugin>`, `<node>`, `<ffmpeg>`, `<ffprobe>` | for the commands |
 | `<caderno-estudio>`, `<caderno-projeto>` | the two Cadernos (below) |
@@ -47,7 +47,11 @@ Before any code, write `<vídeo>/animacoes/<modelo>/ficha-NN.md` for each shot, 
 - **the camera and what moves**, second by second, and what stays alive until the last frame;
 - **what is in the picture**, every object, near, middle and far. An empty third of the frame is a decision, not a leftover.
 
+Then run `numeros-da-cena` for each shot ("The numbers of a shot" in the manual) and start from its `padroes`: the light, the lens, the distance and the finishes that were approved in shots like this one, never from what you remember. What it lists as `reprovados` was already refused. Write the shot's `numeros-NN.json`.
+
 ## 2. Build in this order
+
+Adjust by numbers. Every drawing answers `medidas`: read them before you look at the picture, change a value by the difference it needs, and write in the ficha what it was and what it is ("claridade 106, alvo 62 a 64: céu de #AFBECD para #4E5764"). A value outside what was approved is allowed, with its reason in `motivos`.
 
 1. **Shape and size.** Real metres, from the ficha. Look at it in grey from the shot's camera and from two others. Check with numbers what the eye cannot: the height of the thing, that what stands on the ground touches it, that nothing hangs where there is no ground yet.
 2. **Materials and light.** Real colours, measured in the photographs. Two materials that are named must differ in grain, wetness and shine, not only in colour. One sun with a direction, so that every step has a lit side and a dark one; far things paler than near ones. A cut or a wall reads as one only when the light on it differs from the planes beside it: turn the sun, do not only darken the material.
@@ -71,7 +75,8 @@ When you think a shot is done, draw it whole and in motion (`animar` with `rascu
 
 You come back with `<pontos>`. Do not patch point by point:
 
-- answer every point first in the ficha, in one line each: what caused it and what you will do. A point you think is wrong is answered with a measure or a photograph, never ignored;
+- answer every point first in the ficha, in one line each: what caused it and what you will do, with the value it has now and the one it will have. A point you think is wrong is answered with a measure or a photograph, never ignored;
+- a point with `alvo` is done when the measure is inside it: `pontos`, in the answer of `animar`, says so for those the studio measures, and you measure the others the way the point says. Draw no draft for the Crítico with one still open, unless your report says why the number should stay;
 - then go through the three steps again, and redo whole whatever holds more than one point: a new model, a new light, another camera. Keep what they said must survive;
 - look for the same defect where they did not point at it. An approved draft is evolved as well, from its weak points;
 - with `outraAbordagem`, change the approach and not the detail: another camera, another moment, another way of showing it. Say what you changed.

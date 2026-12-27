@@ -4,9 +4,12 @@
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { animationShot, orderOf } from './animacao-cena.mjs';
 import { spentOn } from './animacao-custo.mjs';
+import { learnApproved } from './animacao-padroes.mjs';
 import { isAnimation, REALISTA } from './animacao-plano.mjs';
+import { measuredAgain } from './animacao-numeros.mjs';
+import { isDoubted, measuredPoints } from './animacao-pontos.mjs';
 import {
-  ETAPA_CLIPE, progressOf, ETAPA_RASCUNHO, readRegistro, reportOf,
+  ETAPA_CLIPE, GRAVE, pointsOfClip, progressOf, ETAPA_RASCUNHO, readRegistro, reportOf, standingPointsOf,
 } from './animacao-rodadas.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { readPlano } from './plano.mjs';
@@ -40,6 +43,9 @@ function shownStanding(context, registro, cena) {
   const isReused = context.curto && rascunhos.length === 0 && ativo !== undefined && isFile(videoPath(context.dir, ativo));
   const clip = passo.proximoPasso === 'receber' ? clips.findLast(({ arquivo }) => arquivo === passo.arquivo) : null;
   const isReady = isReused || (clip !== null && ativo === clip.arquivo);
+  const judged = passo.olhares && [...rascunhos, ...clips].findLast(({ arquivo }) => arquivo === passo.arquivo);
+  const graves = judged ? standingPointsOf(standing, judged).filter(({ peso }) => peso === GRAVE) : [];
+  const abertos = measuredPoints(graves, judged?.medidas).filter(({ fechado }) => !fechado);
   return {
     cena,
     nivel: shot.nivel,
@@ -48,6 +54,7 @@ function shownStanding(context, registro, cena) {
     ...passo,
     ...(isReady && { proximoPasso: 'pronta', arquivo: ativo }),
     ...(isReused && { reaproveitada: true }),
+    ...(abertos.length > 0 && { pontosAbertos: abertos }),
     rodadas,
     ...(clip && { relato: reportOf(standing, clip) }),
   };
@@ -85,4 +92,19 @@ export function clipReceiptRefusal({ dir, document }, cena, file) {
   return passo.proximoPasso === 'receber' && passo.arquivo === file ? null : {
     reason: 'clip-not-approved', cena, passo, message: NOT_YET['clip-not-approved'],
   };
+}
+
+// Gives the numbers of a clip that entered the Plano to the standards of the Projeto. One that went on with
+// a grave point after the last round was let through, not approved, and teaches nothing: what the clip it
+// takes the place of had taught goes away all the same.
+export function learnFromClip({ dir, document, video }, cena, file) {
+  const registro = readRegistro(dir);
+  const shot = animationShot({ dir, document }, cena);
+  const progress = progressOf(registro, shot);
+  const clip = progress.clips.findLast(({ arquivo }) => arquivo === file);
+  if (!clip) return null;
+  const { contexto, medidas } = measuredAgain(dir, shot, clip);
+  const points = pointsOfClip(progress, clip);
+  const isApproved = clip.medidas !== undefined && !points.some(({ peso }) => peso === GRAVE);
+  return learnApproved(dir, { contexto, medidas: isApproved ? medidas.filter((medida) => !isDoubted(medida, points)) : [] }, { video, cena });
 }

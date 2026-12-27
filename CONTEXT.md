@@ -294,6 +294,14 @@ _Avoid_: checklist, revisão (that is hers)
 Only the stretch of a cena 3D that changed, drawn small and with one frame in three, for the Animador 3D to look at. It is no draft: nobody judges it and it counts as no round.
 _Avoid_: rascunho (the whole shot, which the Crítico de 3D judges), prévia (the first minute of the Vídeo), teste
 
+**Padrões 3D**:
+The numbers the approved cenas 3D of a Projeto had (light, camera, materials, movement), each with the shots it holds in, the lowest and highest approved and the refused ones. A new shot starts from them. The approved range is what was tried, never a limit.
+_Avoid_: preset, regra, limite (a limit of the studio refuses; a standard advises)
+
+**Medida** (of a cena 3D):
+What the studio reads by itself in a drawing, in numbers, before the Crítico de 3D sees it: brightness, burnt area, how far the highlight stands out, the camera and the sun. A point of the Crítico that names one closes when it enters its target.
+_Avoid_: nota, avaliação (those are judgements), métrica
+
 **Colagem**:
 The pictures of consecutive shots laid one by one on the same paper table, whole or cut out, tied by a thread, with a camera that travels from one to the next. It lays evidence side by side or lists things; it never mourns.
 _Avoid_: mural, quadro de investigação (in chat), montagem (that is the edit)

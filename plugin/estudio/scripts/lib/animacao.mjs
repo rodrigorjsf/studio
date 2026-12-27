@@ -4,7 +4,7 @@
 // stills and as a rehearsal of the stretch that changed, to look at while it is built; as a whole draft
 // in motion at half size, which the Crítico de 3D judges; and as the clip of the edit, only when
 // animacao-rodadas.mjs says its turn came and the model was held against the Dossiê
-// (animacao-conferencia.mjs).
+// (animacao-conferencia.mjs). Whatever is drawn is measured too (animacao-numeros.mjs).
 import fs from 'node:fs';
 import path from 'node:path';
 import { jsonDigestOf, sha256Of } from '../../mcp/file-hash.mjs';
@@ -13,11 +13,15 @@ import {
 } from './animacao-cena.mjs';
 import { conferenceRefusal } from './animacao-conferencia.mjs';
 import {
+  askedOfBlender, measuredAgain, measuresOf, notMeasured, numbersRefusal,
+} from './animacao-numeros.mjs';
+import {
   contactSheet, encodeClip, framesFolder, numberFrames, runBlender, sourceDigest,
 } from './animacao-desenho.mjs';
 import { REALISTA } from './animacao-plano.mjs';
+import { measuredPoints } from './animacao-pontos.mjs';
 import {
-  addToRegistro, clipRefusal, draftRefusal, lastDrawingOf, progressOf, readRegistro, SAMPLES_OF_CLIP,
+  addToRegistro, clipRefusal, draftRefusal, lastDrawingOf, progressOf, readRegistro, SAMPLES_OF_CLIP, standingPointsOf,
 } from './animacao-rodadas.mjs';
 import { findBlender, freeRamForBlender } from './blender.mjs';
 import { kitOfVideo } from './kit.mjs';
@@ -115,13 +119,35 @@ function proofFrames({
   return [...new Set(frames)].map((frame, index) => [frame, `${modelFolder(modelo)}/${PROOFS}/cena-${twoDigits(cena)}-${trial}${index + 1}.png`]);
 }
 
+// Draws, and measures what was drawn: `measured` has the numbers beside their standards, and the points of
+// the Crítico de 3D that they close (animacao-numeros.mjs).
+function drawMeasured(context, shot, { drawing, frames, pictures }) {
+  const asked = askedOfBlender(context, shot, frames);
+  const run = runBlender(context, shot, { ...drawing, medir: asked.medir });
+  if (run.refusal) return run;
+  const measured = () => {
+    const { contexto, medidas } = measuresOf(context, shot, {
+      asked, numeros: run.numeros, frames, ...pictures,
+    });
+    const semNumeros = run.semNumeros ?? run.numeros?.semMascara;
+    return { contexto, medidas, ...(semNumeros && { semNumeros }) };
+  };
+  return { ...run, measured };
+}
+
+function pointsNow({ dir }, shot, drawing) {
+  const pontos = measuredPoints(standingPointsOf(progressOf(readRegistro(dir), shot), drawing), drawing.medidas);
+  return pontos.length > 0 && { pontos };
+}
+
 function prove(context, shot, { prova, inteira }) {
   const frames = proofFrames(shot, { prova, inteira });
   fs.mkdirSync(videoPath(context.dir, `${modelFolder(shot.modelo)}/${PROOFS}`), { recursive: true });
   const {
-    refusal, placa, medida, segundos,
-  } = runBlender(context, shot, { frames });
+    refusal, placa, medida, segundos, measured,
+  } = drawMeasured(context, shot, { drawing: { frames }, frames: frames.map(([frame]) => frame), pictures: { arquivos: frames.map(([, arquivo]) => arquivo) } });
   if (refusal) return { refusal };
+  const { medidas, semNumeros } = measured();
   addToRegistro(context.dir, 'provas', {
     cena: shot.cena, modelo: shot.modelo, execucao: executionOf(context.dir, shot), imagens: frames.length, inteira, segundosDeRender: segundos, feitaEm: nowOf().toISOString(),
   });
@@ -133,6 +159,9 @@ function prove(context, shot, { prova, inteira }) {
     placa,
     segundosDeRender: segundos,
     provas: frames.map(([frame, arquivo]) => ({ segundo: roundMs((frame - 1) / NARRADO_FPS), arquivo })),
+    medidas,
+    ...(semNumeros && { semNumeros }),
+    ...pointsNow(context, shot, { medidas }),
     ...(inteira && { amostras: shot.desenho.amostras, minutosDoClipe: minutesOfClip(shot, medida?.segundosPorQuadro) }),
   };
 }
@@ -158,12 +187,16 @@ function drawRehearsal(context, shot, {
   ensaio, de, ate, execucao, pasta,
 }) {
   const { dir } = context;
+  const quadros = Math.floor((ate - de) / REHEARSAL_STEP) + 1;
   const {
-    refusal, placa, segundos,
-  } = runBlender(context, shot, { pasta, trecho: { de, ate, passo: REHEARSAL_STEP } });
+    refusal, placa, segundos, measured,
+  } = drawMeasured(context, shot, {
+    drawing: { pasta, trecho: { de, ate, passo: REHEARSAL_STEP } },
+    frames: Array.from({ length: quadros }, (_, index) => de + index * REHEARSAL_STEP),
+    pictures: { pasta, fps: REHEARSAL_FPS },
+  });
   if (refusal) return { refusal };
   numberFrames(pasta);
-  const quadros = Math.floor((ate - de) / REHEARSAL_STEP) + 1;
   const [arquivo, folha] = ['mp4', 'jpg'].map((extension) => `${modelFolder(shot.modelo)}/${PROOFS}/cena-${twoDigits(shot.cena)}-ensaio.${extension}`);
   const encoding = encodeClip(context, { quadros }, { pasta, target: videoPath(dir, arquivo), fps: REHEARSAL_FPS });
   const { momentos, problem = encoding } = encoding ? {} : contactSheet(context, { noQuadro: quadros }, { pasta, target: videoPath(dir, folha), fps: REHEARSAL_FPS });
@@ -172,12 +205,16 @@ function drawRehearsal(context, shot, {
     cena: shot.cena, modelo: shot.modelo, execucao, trecho: ensaio, segundosDeRender: segundos, feitaEm: nowOf().toISOString(),
   });
   const inicio = (de - 1) / NARRADO_FPS;
+  const { medidas, semNumeros } = measured();
   return {
     cena: shot.cena,
     ensaio,
     arquivo,
     folha,
     momentos: momentos.map((moment) => roundMs(inicio + moment)),
+    medidas,
+    ...(semNumeros && { semNumeros }),
+    ...pointsNow(context, shot, { medidas }),
     motor: shot.desenho.motor,
     amostras: shot.desenho.amostras,
     placa,
@@ -209,14 +246,21 @@ function draw(context, shot, { rascunho }) {
   const origem = sourceDigest(context, shot, execucao);
   const key = rascunho ? 'rascunhos' : 'animacoes';
   const before = readRegistro(dir)[key].findLast((entry) => entry.cena === shot.cena && entry.origem === origem && isWhole(context, entry));
-  if (before) return { cena: shot.cena, arquivo: before.arquivo, segundos: shot.segundos, reaproveitada: true };
+  if (before) {
+    const { medidas } = measuredAgain(dir, shot, before);
+    return {
+      cena: shot.cena, arquivo: before.arquivo, segundos: shot.segundos, reaproveitada: true, medidas, ...notMeasured(dir, shot, { ...before, medidas }), ...pointsNow(context, shot, before),
+    };
+  }
 
   const pasta = framesFolder(context, origem);
   fs.mkdirSync(pasta, { recursive: true });
   const inteiro = rascunho ? { quadro: Math.ceil(shot.noQuadro / 2), arquivo: path.join(pasta, 'inteiro.png'), amostras: samplesOfClip(shot) } : null;
   const {
-    refusal, placa, medida, segundos,
-  } = runBlender(context, shot, { pasta, inteiro });
+    refusal, placa, medida, segundos, measured,
+  } = drawMeasured(context, shot, {
+    drawing: { pasta, inteiro }, frames: Array.from({ length: shot.noQuadro }, (_, index) => index + 1), pictures: { pasta, fps: NARRADO_FPS },
+  });
   if (refusal) return { refusal };
 
   const folder = rascunho ? draftFolder(dir, shot) : null;
@@ -229,20 +273,23 @@ function draw(context, shot, { rascunho }) {
     fs.copyFileSync(inteiro.arquivo, videoPath(dir, `${folder}/quadro.png`));
     copyScripts(dir, shot, folder);
   }
+  const { contexto, medidas, semNumeros } = measured();
+  const drawing = { arquivo, sha256: sha256Of(videoPath(dir, arquivo)), execucao };
   addToRegistro(dir, key, {
     cena: shot.cena,
     modelo: shot.modelo,
     nivel: shot.nivel,
-    arquivo,
-    sha256: sha256Of(videoPath(dir, arquivo)),
+    ...drawing,
     origem,
-    execucao,
     pedido: orderOf(shot),
     motor: shot.desenho.motor,
     amostras: shot.desenho.amostras,
     placa,
     blender: blender.versao,
     segundosDeRender: segundos,
+    contexto,
+    medidas,
+    ...(semNumeros && { semNumeros }),
     feitaEm: nowOf().toISOString(),
   });
   fs.rmSync(pasta, { recursive: true, force: true });
@@ -254,6 +301,10 @@ function draw(context, shot, { rascunho }) {
     momentos,
     ...(folder && { quadroInteiro: `${folder}/quadro.png`, minutosDoClipe: minutesOfClip(shot, medida?.segundosDoInteiro) }),
     reaproveitada: false,
+    medidas,
+    ...(semNumeros && { semNumeros }),
+    ...notMeasured(dir, shot, { medidas, semNumeros }),
+    ...pointsNow(context, shot, { ...drawing, medidas }),
     motor: shot.desenho.motor,
     amostras: shot.desenho.amostras,
     placa,
@@ -285,7 +336,7 @@ function drawAlone(context, shots, request) {
 function whyNotDrawn({ dir, registro, cores }, shot, { prova, ensaio, rascunho }) {
   if (prova || ensaio) return null;
   const outOfOrder = (rascunho ? draftRefusal : clipRefusal)(registro, shot, executionOf(dir, shot));
-  return outOfOrder ?? conferenceRefusal(dir, shot, cores);
+  return outOfOrder ?? conferenceRefusal(dir, shot, cores) ?? numbersRefusal(dir, shot);
 }
 
 function shotsOf(stage, { cenas, ...request }, cores) {

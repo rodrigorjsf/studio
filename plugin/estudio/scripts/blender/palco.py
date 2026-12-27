@@ -43,6 +43,14 @@ def linear(channel):
     return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
 
 
+def to_hex(colour):
+    """A linear RGB colour as the '#RRGGBB' that `Palco.color` would read."""
+    def channel(value):
+        value = min(1.0, max(0.0, value))
+        return round(255 * (value * 12.92 if value <= 0.0031308 else 1.055 * value ** (1 / 2.4) - 0.055))
+    return '#' + ''.join(f'{channel(value):02X}' for value in colour)
+
+
 class Palco(Natureza):
     def __init__(self, request, shot=None):
         self.request = request

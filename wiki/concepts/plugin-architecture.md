@@ -191,6 +191,14 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - **What it cost, on record.** Seconds of every drawing, tokens and seconds of every judgement and of every run of the Animador 3D (`registrar-animador-3d`), added up by `andamento-das-animacoes` in `gasto`.
 - Proof: `tests/animacao-local.test.mjs`, `tests/animacao-rodadas.test.mjs`, `tests/animacao-plano.test.mjs`; 60 thousand random histories of the rounds all reached an end; a rehearsal drawn by Blender 5.3.1 in the cloud. The savings are those of one Vídeo and are not measured on another yet.
 
+## Built: a 3D shot is adjusted in numbers (plugin 0.12.0, ADR 0037)
+
+- **Standards of the Projeto.** `projetos/<projeto>/padroes-3d.json`: the light, camera, materials and movement of approved shots, each with the shots it holds in, a value to start from, the lowest and highest approved and the refused ones. Only a clip that entered the Plano widens the approved range; a grave point puts its value among the refused ones. `numeros-da-cena` gives the ones that hold in a shot, to the Animador 3D before it models and to the Crítico de 3D before it judges.
+- **`numeros-NN.json`** beside the scripts says the shot's light, framing and highlights; `animar` draws no draft and no clip without it (`numbers-not-written`).
+- **Measured before anybody judges**: mean brightness, burnt and black area, how far each highlight stands out from what is around it, white that is born in place in a `realista` shot, the camera and the sun. Highlights are found by lines of sight from the camera to the named objects. A measure advises (`dentro`, `nunca-usado`, `reprovado`) and refuses nothing.
+- **A point has numbers.** `medido`, `alvo` and `unidade` on a grave point of a code that can be measured, or `semMedida` with the reason; a point that names a measure of the studio closes by itself when a later drawing enters its target.
+- Proof: `tests/animacao-numeros.test.mjs`; a still and a rehearsal drawn and measured by Blender 5.3.1 in the cloud; the scenes of the first Vídeo with 3D shots drawn again small, where the measure of the foam accuses the draft that was refused for it (1.1%) and not the approved one (0%), and the camera and sun agree with the values read by hand. No Vídeo was made with it yet.
+
 ## Built: Gemini limits told apart (issue #223)
 
 - **Why.** Every HTTP 429 used to be one refusal, `limited`, and nothing waited; HTTP 402 read "try again in a few minutes"; the image model was fixed. In two sessions of a real channel all 30 answers 429 came from narration's requests-per-minute limit.
