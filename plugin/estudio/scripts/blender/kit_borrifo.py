@@ -400,7 +400,7 @@ def surface(palco, name, at, faces, material):
 
 class KitDoBorrifo:
     def spray(self, sea, name, thing=None, along=None, second=None, force=1.0, amount=1.0, body=True):
-        """Water thrown up by a wave, at one place. `along` is the line it leaves, [(x, y), ...] in the measures of
+        """Water thrown up by a wave, at one place. `along` is the line it leaves, [(x, y), ...] in metres along the axes of
         `thing` and starting where the wave strikes first; it is put on the waterline by itself. It leaves when the
         crest of the breaker gets there, or at `second`. `force` 1 throws it some 2 m up; `amount` is the share of the
         370 thousand drops of the approved shot; `body=False` is drops alone, for the far side of a thing.
@@ -414,16 +414,18 @@ class KitDoBorrifo:
         if thing is None:
             flight = off_the_crest(sea, rng, int(22_000 * amount))
             n = len(flight.t)
+            if n == 0:
+                raise SystemExit('the breaker is not white during this shot, so nothing falls from its crest: take this spray away')
             self.fly(name, Drops(flight, np.full(n, 0.01), rng.uniform(0.45, 1.0, n), np.ones(n), sea.breaker.second))
             return
         held = next((one for one in sea.bodies if one.thing == thing), None)
         if held is None or not along or len(along) < 2:
             raise SystemExit(f'spray needs a line along {thing.name}, and {thing.name} in the `around` of opensea')
         skins = Skins(sea, held, along, second, force)
-        big, big_born = skins.drops(sea, rng, int(38_000 * amount), 0.0024, 0.0095, 0.50, 0.6, 1.0, 1.4)
+        big, big_born = skins.drops(sea, rng, max(int(38_000 * amount), 1), 0.0024, 0.0095, 0.50, 0.6, 1.0, 1.4)
         big.life = np.minimum(big.life, big_born + 0.10 + 0.55 * rng.random(len(big_born)) ** 1.8)
         big.r *= 0.30 + 1.25 * rng.random(len(big_born)) ** 1.8
-        fine, fine_born = skins.drops(sea, rng, int(330_000 * amount), 0.0015, 0.0036, 0.42, 0.35, 0.8, 1.4)
+        fine, fine_born = skins.drops(sea, rng, max(int(330_000 * amount), 1), 0.0015, 0.0036, 0.42, 0.35, 0.8, 1.4)
         fine.life = np.minimum(fine.life, fine_born + 0.12 + 0.85 * rng.random(len(fine_born)) ** 1.5)
         streak = np.concatenate([rng.uniform(0.3, 1.1, len(fine_born)), rng.uniform(0.7, 2.6, len(big_born))])
         tone = np.concatenate([rng.uniform(0.70, 1.0, len(fine_born)), rng.uniform(0.45, 1.0, len(big_born))])
@@ -432,7 +434,7 @@ class KitDoBorrifo:
             self.fly(name, drops)
             return
         clots = Clots(*skins.drops(sea, rng, max(int(160 * amount), 1), 0.006, 0.013, 0.36, 0.5, 0.9, 1.0), rng)
-        self.fly(name, drops, Threads(skins, rng, int(2800 * amount)), self.shreds(sea, skins, rng, int(3200 * amount), int(800 * amount)), clots)
+        self.fly(name, drops, Threads(skins, rng, max(int(2800 * amount), 1)), self.shreds(sea, skins, rng, max(int(3200 * amount), 1), max(int(800 * amount), 1)), clots)
 
     def shreds(self, sea, skins, rng, flying, low):
         """Big tongues that fly, and a low white roll that stays at the waterline."""

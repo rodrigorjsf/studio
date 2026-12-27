@@ -107,7 +107,7 @@ For a `realista` shot in Cycles. These are the pieces of the first `realista` sh
 # animacoes/barco/cena-86.py
 def animar(palco):
     palco.camera((46, -60, 5.5), (0.9, 0, 2.7), lens=90, end=(44, -58, 5.2))
-    palco.look('noite', energy=0)
+    palco.look('noite', energy=0, exposure=0)
     palco.softlight('luz larga', (44, -41, 19), (0, 0, 1.5), size=26, energy=20000, color='#F4F1EA')
     hit = palco.word(477)
     boat = palco.object('barco')                                          # its bow along x, and all its parts on it
@@ -120,21 +120,21 @@ def animar(palco):
     palco.wet('costado', boat, [(0, 0.1), (hit, 0.1), (hit + 1.25, 1)], line=(0.4, 1.5), upright=True)
 ```
 
-Call them in this order: the camera and everything that moves before `opensea`, which reads their moves once, and `spray` after it.
+Call them in this order: the moves of the boat itself (`move`, `turn`), then `ride`, which adds the waves to them; the camera and everything that moves before `opensea`, which reads their moves once; and `spray` after it. The sea is finest at the breaker or, with none, at the first thing of `around`.
 
 | Call | What it makes |
 |---|---|
 | `sea(height, longest, toward, seed)` | the numbers of a wind sea: the mean of its highest waves (1.45 m), their usual length (25 m), where they go. Draws nothing |
 | `breaker(sea, at, toward, second, height, length, speed, wide, runs, breaks, shelter)` | one steep wave (1.5 m high, 25 m long, 6.6 m/s) with its crest at `at` at `second`. It whitens where the break arrives, which runs along the crest at `runs` (10 m/s) from `breaks`, `(metres from at, second)`, and leaves foam that fades in 1.9 s |
-| `ride(boat, sea, length, width, heel)` | keys a boat on the water at every frame, as heavily as wood follows it. `heel`, in degrees, is what the claim says the boat did: the waves add to it and never decide it |
+| `ride(boat, sea, length, width, heel)` | keys a boat on the water at every frame, as heavily as wood follows it. `heel`, in degrees, is what the claim says the boat did, positive when its side of y below 0 goes down (starboard, with the bow along x): the waves add to it and never decide it |
 | `opensea(sea, around, name, deep, cloudy, foam, air, far)` | the sea from the camera to the horizon, as fine as the picture needs. `around` are the things in it, each with all that hangs on it: the water is cut inside them, foams beside them, climbs them where the wave strikes and is lower behind them. The colours are those of a night; `air` and `far` are the haze (`far=0` for none) |
-| `spray(sea, name, thing, along, second, force, amount, body)` | the water a wave throws up. `along` is the line it leaves, in the measures of `thing`, starting where the wave strikes first; it goes to the waterline by itself, and leaves when the crest gets there or at `second`. `amount` 1 is 370 thousand drops, 4 thousand torn sheets, threads and clots; `body=False` leaves only the drops, for the far side. With no `thing` it is the water that falls down the front of the breaker |
+| `spray(sea, name, thing, along, second, force, amount, body)` | the water a wave throws up. `along` is the line it leaves, in metres along the axes of `thing`, starting where the wave strikes first; it goes to the waterline by itself, and leaves when the crest gets there or at `second`. `amount` 1 is 370 thousand drops, 4 thousand torn sheets, threads and clots; `body=False` leaves only the drops, for the far side. With no `thing` it is the water that falls down the front of the breaker |
 | `boards(name, color, width, upright, worn, on, dirt, bare)` | painted boards with their seams, dirt and chips: a deck, or a wall with `upright` |
-| `wet(name, on, moments, line, above, upright)` | makes a finish of the model wet, `[(second, 0 to 1), …]`: darker and smoother (0.34) under a skin of water (roughness 0.035 to 0.10) that runs down at 0.55 m/s. All that is under `line`, a height in the measures of `on` that goes from the first number to the second, and patches over it on `above` of the surface |
+| `wet(name, on, moments, line, above, upright)` | makes a finish of the model wet, `[(second, 0 to 1), …]`: darker and smoother (0.34) under a skin of water (roughness 0.035 to 0.10) that runs down at 0.55 m/s. All that is under `line`, a height in metres along the z of `on` that goes from the first number to the second, and patches over it on `above` of the surface |
 
 - **What was refused**, so do not go back to it: foam added by a clock, which lights up in place; foam brighter than `#DADCD6` or with less relief; 210 thousand drops running off the deck, which read as snow; a second light on what is wet, which gave it blue spots like plastic.
 - **It takes time to prepare**: about half a minute before the first frame, once for each request, so ask for all your stills in one, and some 3 s in each frame.
-- **What it does not do**: water that stays on a deck, water running off an edge, rain, wakes, and a wave that turns over on a beach. The code of the pieces is in `kit_mar.py`, `kit_borrifo.py` and `kit_molhado.py`, beside the stage. A shot that needs more imports from them (`from kit_mar import cloud`) and never edits them.
+- **What it does not do**: a camera that turns or orbits by more than about 110 degrees in the shot, whose sea is even and coarse and ends before the horizon; water that stays on a deck, water running off an edge, rain, wakes, and a wave that turns over on a beach. The code of the pieces is in `kit_mar.py`, `kit_borrifo.py` and `kit_molhado.py`, beside the stage. A shot that needs more imports from them (`from kit_mar import cloud`) and never edits them.
 - **It does not judge itself.** The shot has its drafts and its three looks like any other, and `branco.nasceNoLugar` says whether the foam lights up in place.
 
 ## The model against the Dossiê

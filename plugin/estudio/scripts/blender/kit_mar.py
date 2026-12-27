@@ -63,11 +63,12 @@ def clock(palco, nodes, name, pace=1.0):
 
 
 def every_frame(palco, draw):
-    """Calls draw(second) at every frame, once for each however many times Blender announces it."""
+    """Calls draw(second) once for each frame, however many times Blender announces it. For motion blur it also
+    announces the moments around the frame, and what is worked out here does not blur."""
     last = {}
 
     def announced(scene, *_):
-        if last.get('frame') != scene.frame_current:
+        if scene.frame_subframe == 0 and last.get('frame') != scene.frame_current:
             last['frame'] = scene.frame_current
             draw((scene.frame_current - 1) / palco.fps)
     announced(palco.scene)
@@ -313,6 +314,7 @@ class Sea:
     def __init__(self, palco, height, longest, toward, seed):
         self.palco = palco
         self.toward = np.array(toward[:2], float) / np.hypot(*toward[:2])
+        self.tall = height
         self.waves, self.breaker, self.bodies = Waves(height, longest, self.toward, seed), None, []
         self.pile, self.drawn = None, None
 
@@ -364,11 +366,13 @@ class Sea:
         ahead = ways[0].mean(0)[:2]
         ahead = ahead / max(np.hypot(*ahead), 1e-6)
         moved = np.hypot(*(places[:, :2] - places[0, :2]).T).max()
-        eye = places[0, :2] - ahead * moved
+        # from a little behind the camera, because close to it the waves push the water in from the sides
+        eye = places[0, :2] - ahead * (moved + 2.8 * max(self.tall, self.breaker.height if self.breaker else 0))
         away = seen - eye
         angle = np.arctan2(away[..., 1] * ahead[0] - away[..., 0] * ahead[1], away[..., 0] * ahead[0] + away[..., 1] * ahead[1])
         radius = np.hypot(away[..., 0], away[..., 1])
-        subject = np.hypot(*(self.breaker.at - eye)) if self.breaker else np.median(radius[0])
+        there = self.breaker.at if self.breaker else self.bodies[0].track.at(self.bodies[0].which, 0.0)[0][:2] if self.bodies else None
+        subject = np.median(radius[0]) if there is None else np.hypot(*(there - places[0, :2]))
         subject = float(np.clip(np.hypot(subject, places[0, 2]), 6, 400))
         if np.ptp(angle) > math.radians(110):                                   # looking down on it: an even grid
             low, high = seen.reshape(-1, 2).min(0), seen.reshape(-1, 2).max(0)
@@ -649,29 +653,37 @@ class KitDoMar:
 
     def ride(self, made, sea, length, width, heel=()):
         """Keys a boat, its bow along its own x, on the waves of `sea` at every frame, as heavily as wood follows them.
-        `heel` adds degrees by hand, [(second, degrees), ...]: what the claim says it did is never left to the waves."""
-        step, begin = 1 / 120, -6.0
+        Where it goes and how it turns by itself is keyed before, with `move` and `turn`, and stays. `heel` adds degrees
+        by hand, [(second, degrees), ...], positive when its side of y below 0 goes down: what the claim says it did
+        is never left to the waves."""
+        step, begin, last = 1 / 120, -6.0, int((self.segundos + 1) * self.fps)
+        now, way, own = self.scene.frame_current, [], []
+        for k in range(last):
+            self.scene.frame_set(k + 1)
+            place, turn, _ = made.matrix_world.decompose()
+            way.append((*place[:2], turn.to_euler('XYZ').z))
+            own.append((made.location.copy(), made.rotation_euler.copy()))
+        self.scene.frame_set(now)
         times = np.arange(begin, self.segundos + 1, step)
         coarse = np.arange(begin, self.segundos + 1.1, 1 / 20)
         along, across = (axis.ravel() for axis in np.meshgrid(np.linspace(-0.44, 0.44, 13) * length, np.linspace(-0.4, 0.4, 3) * width, indexing='ij'))
-        turn, base = made.rotation_euler.z, made.location.copy()
-        x = base.x + along * math.cos(turn) - across * math.sin(turn)
-        y = base.y + along * math.sin(turn) + across * math.cos(turn)
-        under = 0.8 * sea.height(x[None], y[None], coarse[:, None])
-        mean = under.mean(1)
+        way = np.array(way)
+        way[:, 2] = np.unwrap(way[:, 2])
+        x, y, turn = (np.interp(coarse, np.arange(last) / self.fps, series)[:, None] for series in way.T)
+        c, s = np.cos(turn), np.sin(turn)
+        under = 0.8 * sea.height(x + along * c - across * s, y + along * s + across * c, coarse[:, None])
         slopes = [(under * axis).sum(1) / (axis * axis).sum() for axis in (along, across)]
-        mean, pitch, roll = (np.interp(times, coarse, series) for series in (mean, *slopes))
+        mean, pitch, roll = (np.interp(times, coarse, series) for series in (under.mean(1), *slopes))
         up = heavy(0.72 * mean, 2.9, 0.65, step)
         pitch = heavy(np.degrees(np.arctan(pitch)) * 0.62, 3.0, 0.62, step)
         roll = heavy(np.degrees(np.arctan(roll)) * 0.5, 3.0, 0.7, step)
         if heel:
             roll = roll + heavy(np.interp(times, *zip(*heel)), 6.4, 0.92, step)
         made.rotation_mode = 'XYZ'
-        for k in range(int((self.segundos + 1) * self.fps)):
-            now = k / self.fps
-            z, bow, side = (float(np.interp(now, times, series)) for series in (up, pitch, roll))
-            made.location = base + Vector((0, 0, z))
-            made.rotation_euler = (math.radians(side), math.radians(-bow), turn)
+        for k, (place, turned) in enumerate(own):
+            z, bow, side = (float(np.interp(k / self.fps, times, series)) for series in (up, pitch, roll))
+            made.location = place + Vector((0, 0, z))
+            made.rotation_euler = (turned.x + math.radians(side), turned.y - math.radians(bow), turned.z)
             made.keyframe_insert('location', frame=1 + k)
             made.keyframe_insert('rotation_euler', frame=1 + k)
 

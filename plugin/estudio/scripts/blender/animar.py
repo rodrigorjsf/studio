@@ -167,7 +167,8 @@ def draw_shot(request, request_file):
     stop_when_abandoned(request_file)
     scene = bpy.context.scene
     scene.frame_start, scene.frame_end = 1, shot['quadros']
-    scene.render.fps = request['fps']
+    # the shape of the picture is known before the shot is built, which may lay things only where the camera sees
+    scene.render.fps, scene.render.resolution_x, scene.render.resolution_y = request['fps'], request['largura'], request['altura']
     palco = Palco(request, shot)
     entry_point(shot['roteiro'], 'animar')(palco)
     if scene.camera is None:

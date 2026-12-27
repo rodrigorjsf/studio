@@ -10,7 +10,7 @@ from nos import Nos
 
 
 class Finish(Nos):
-    """The nodes of one finish. Its patterns are read in the measures of a thing, so they never slide when it moves."""
+    """The nodes of one finish. Its patterns are read from a thing, so they never slide when it moves."""
 
     def __init__(self, palco, name, on=None):
         super().__init__(name)
@@ -18,6 +18,9 @@ class Finish(Nos):
         coordinates = self.tree.nodes.new('ShaderNodeTexCoord')
         coordinates.object = on
         self.at = coordinates.outputs['Object']
+        if on is not None:                                                      # in metres, whatever the scale of the thing
+            bpy.context.view_layer.update()
+            self.at = self.node('ShaderNodeVectorMath', operation='MULTIPLY', into={0: self.at, 1: tuple(on.matrix_world.to_scale())})
 
     def grain(self, size, octaves=5, stretch=None, rough=0.6, where=None):
         where = where or self.at
@@ -59,7 +62,7 @@ class Finish(Nos):
 class KitDoMolhado:
     def boards(self, name, color, width=0.15, upright=False, worn=1.0, on=None, dirt='#7E7564', bare='#5F574B'):
         """A finish of painted boards `width` metres wide, seams, dirt and chips included: a deck, or a wall with
-        `upright`. `worn` 0 is new paint. `on` is the thing whose measures the boards follow, when several share them."""
+        `upright`. `worn` 0 is new paint. `on` is the thing whose axes the boards follow, when several share them."""
         found = bpy.data.materials.get(name)
         if found:
             return found
@@ -73,7 +76,7 @@ class KitDoMolhado:
 
     def wet(self, name, on, moments, line=(0.4, 1.1), above=1.0, upright=False):
         """A finish that gets wet, by its name. `moments` say how wet, [(second, 0 to 1), ...]. The water covers all
-        that is under a line, whose height in the measures of `on` goes from line[0] dry to line[1] at 1, and over it
+        that is under a line, whose height in metres along the z of `on` goes from line[0] dry to line[1] at 1, and over it
         a film spreads in patches, on `above` of the surface at most. `upright` is a wall: its water runs in threads."""
         if bpy.data.materials.get(name) is None:
             raise SystemExit(f'there is no material {name!r} to wet')
