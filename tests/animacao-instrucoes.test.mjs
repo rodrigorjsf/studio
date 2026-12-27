@@ -66,8 +66,32 @@ test('the conference the manual shows is one the studio accepts', () => {
   assert.equal(conferenceRefusal(dir, { modelo: 'barco' }, {}), null);
 });
 
+const STAGE = ['palco.py', 'natureza.py', 'kit_mar.py', 'kit_borrifo.py', 'kit_molhado.py'];
+
+test('the pieces of rough water are called in the manual with the arguments they take', () => {
+  const stage = STAGE.map((file) => read('scripts', 'blender', file)).join('\n');
+  const section = sectionOf(manual, 'Rough water and wet wood');
+  const argumentsOf = (name) => stage.match(new RegExp(`^ {4}def ${name}\\(self, ([^\\n]*)\\):$`, 'm'))?.[1].replace(/=\([^)]*\)/g, '').split(', ').map((part) => part.split('=')[0]) ?? assert.fail(`the stage has no ${name}`);
+  const rows = [...section.matchAll(/^\| `([a-z]+)\(([^)]*)\)` \|/gm)];
+  assert.equal(rows.length, 7);
+  for (const [, name, given] of rows) {
+    const taken = argumentsOf(name);
+    if (name === 'ride') taken[0] = 'boat';
+    assert.deepEqual(given.split(', '), taken, name);
+  }
+  const example = section.split('```python\n')[1].split('\n```')[0];
+  for (const [, name, given] of example.matchAll(/palco\.([a-z]+)\((.*)\)/g)) {
+    for (const [, keyword] of given.matchAll(/[(,] ?([a-z_]+)=(?!=)/g)) assert.ok([keyword, '**changes'].some((one) => argumentsOf(name).includes(one)), `${name} takes no ${keyword}`);
+  }
+});
+
+test('no file of the studio takes the name a Vídeo would give to one of its own', () => {
+  const files = fs.readdirSync(path.join(pluginRoot, 'scripts', 'blender')).filter((file) => file.startsWith('kit'));
+  assert.deepEqual(files.sort(), STAGE.filter((file) => file.startsWith('kit')).sort());
+});
+
 test('what the manual says the stage makes is what the stage has', () => {
-  const stage = ['palco.py', 'natureza.py'].map((file) => read('scripts', 'blender', file)).join('\n');
+  const stage = STAGE.map((file) => read('scripts', 'blender', file)).join('\n');
   const calls = sectionOf(manual, 'The stage').split('\n').filter((line) => line.startsWith('| `')).map((line) => line.split(' | ')[0]).join(' ');
   const names = uniqueIn(calls, /`([a-z]+)\(/g).concat(['move', 'turn', 'resize', 'grow']);
   assert.ok(names.length > 20, names.join(', '));
