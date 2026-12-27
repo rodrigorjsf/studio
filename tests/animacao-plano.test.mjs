@@ -5,6 +5,7 @@ import { PROJETO, VIDEO } from './support/construcao.mjs';
 import { cleanup, run } from './support/narrado.mjs';
 import { animationShotProblem, animationsOf } from '../plugin/estudio/scripts/lib/animacao-plano.mjs';
 import { framingProblems } from '../plugin/estudio/scripts/lib/enquadramento.mjs';
+import { narradoProblems } from '../plugin/estudio/scripts/lib/plano-narrado.mjs';
 import { shotLookProblem } from '../plugin/estudio/scripts/lib/visuais.mjs';
 
 after(cleanup);
@@ -40,13 +41,21 @@ test('an animation never proves and never stands for what is felt', () => {
   for (const funcao of ['situar', 'mostrar', 'explicar']) assert.equal(shotLookProblem([{ ...realistic, funcao }], 0, true), null);
 });
 
-test('the Plano tells what its animations add up to, and warns past two realistic ones', () => {
+test('the Plano tells what its animations add up to', () => {
   assert.equal(animationsOf([SHOTS[0]]), null);
   assert.deepEqual(animationsOf(SHOTS), {
-    realistas: 1, explicativas: 1, modelos: ['barco'], segundos: 4, avisos: [],
+    realistas: 1, explicativas: 1, modelos: ['barco'], segundos: 4,
   });
-  const [warning] = animationsOf([realistic, realistic, realistic]).avisos;
-  assert.match(warning, /^3 shots are realista/);
+});
+
+test('a new Plano has one realistic shot to draw at most, and an approved one goes on with what it has', () => {
+  const problemsOf = (cenas, more = {}) => narradoProblems(cenas, { palavras: [], duracao: 6, ...more }).problems.filter((problem) => problem.includes('at most 1'));
+  const [first, second, card] = [realistic, { ...explanatory, nivel: 'realista' }, SHOTS[2]];
+
+  assert.match(problemsOf([SHOTS[0], first, card, second])[0], /^cenas 2, 4 are realista/);
+  assert.deepEqual(problemsOf([SHOTS[0], first, card, explanatory]), []);
+  assert.deepEqual(problemsOf([SHOTS[0], first, card, { ...second, ativo: 'animacoes/04_barco.mp4' }]), [], 'a Short shows the clip its long Vídeo drew');
+  assert.deepEqual(problemsOf([SHOTS[0], first, card, second], { aprovado: true }), []);
 });
 
 test('plano answers the animations beside the mix, and an animation costs nothing', () => {

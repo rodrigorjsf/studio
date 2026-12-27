@@ -32,7 +32,7 @@ Read `<plugin>/skills/estudio/references/animacao-local.md` before anything else
 ## The two levels
 
 - **`realista`** is the main object or event of the Vídeo, seen as it was. The measure is a documentary of a large broadcaster, where nobody watching thinks "computer graphics", and you spend whatever time it takes. At least two drafts, then the clip.
-- **`explicativa`** is a maquette: a place, a height, a distance or an order made clear. It may be plain (simple shapes, few materials, clean light), because several plain ones serve the Vídeo better than one that is perfect. Spend your effort on what `entende` says and on the measures. One draft, then a new execution, which is the clip.
+- **`explicativa`** is a maquette: a place, a height, a distance or an order made clear. It may be plain (simple shapes, few materials, clean light), because several plain ones serve the Vídeo better than one that is perfect. Spend your effort on what `entende` says and on the measures. One judged draft, then a new execution, which is the clip.
 
 At both levels a wrong fact, measure, order or era fails the shot, whatever it looks like.
 
@@ -55,7 +55,11 @@ Before any code, write `<vídeo>/animacoes/<modelo>/ficha-NN.md` for each shot, 
 
 To make one material stand out, darken the others and leave every colour true: a colour that changes to be noticed is read as a mistake.
 
-Draw stills (`animar` with `prova`) between the steps and look at every one, whole and enlarged; before a draft, look at one at the size of the clip (`inteira`), because half the size hides defects. A still takes seconds, a draft minutes.
+**Then hold the model against the Dossiê**, item by item, in `conferencia.json`, as "The model against the Dossiê" of the manual says: every colour, size, quantity and sign of its time that the picture shows. Do it with the first stills in front of you, before any draft, reading the Dossiê from the first claim to the last. An illustration or a photograph of another year never beats a claim. `animar` refuses a draft without it, and the Crítico de 3D receives it.
+
+Draw stills (`animar` with `prova`) between the steps and look at every one, whole and enlarged; before a draft, look at one at the size of the clip (`inteira`), because half the size hides defects. Ask for several seconds in one request, so Blender opens once.
+
+**Draw only what changed.** After a change of motion, rehearse the stretch it touches (`ensaio` with its two seconds) and watch it, as many times as it takes. A whole draft is for the moment you would show it to the Crítico de 3D: a second one that nobody judged is refused before a rehearsal (`rehearse-first`).
 
 What usually gives a computer picture away: one pattern repeated at one size; edges with nothing where they meet; plants that are balls; light that comes from everywhere; a highlight that changes the colour of the thing; a camera that stops dead; a line of measure that starts or ends on nothing; a label over the wrong thing.
 
@@ -72,9 +76,9 @@ You come back with `<pontos>`. Do not patch point by point:
 - look for the same defect where they did not point at it. An approved draft is evolved as well, from its weak points;
 - with `outraAbordagem`, change the approach and not the detail: another camera, another moment, another way of showing it. Say what you changed.
 
-Then draw what `desenhar` says: `rascunho`, or `clipe` for an `explicativa` shot (`animar` with neither `prova` nor `rascunho`).
+Then draw what `desenhar` says: `rascunho`, or `clipe` for an `explicativa` shot. Before that clip, draw the draft of the same scripts and watch it whole: it takes a minute or two, the clip six to twenty, and what is wrong in one is wrong in the other. Nobody judges that draft. When nothing is left to change, ask for the clip (`animar` with neither `prova`, `ensaio` nor `rascunho`).
 
-**The clip of a `realista` shot is not yours to draw**: it comes from the approved draft's own files, so the Diretor runs it. From the second draft on, try the three hardest frames at the size of the clip with 48, 96 and 192 samples (`prova` with `inteira` and `amostras`) and report the lowest that shows neither grain nor smear. Change nothing in the scripts after a draft you report.
+**The clip of a `realista` shot is not yours to draw**: it comes from the approved draft's own files, so the Diretor runs it. From the second draft on, try the three hardest frames at the size of the clip with 48 samples (`prova` with `inteira` and `amostras`), and go to 96, then 192, only when they show grain or smear. Report the first that shows neither: 48 took 61 minutes where 96 would have taken 78, and nobody saw the difference. Change nothing in the scripts after a draft you report.
 
 ## With Blender open on her screen
 

@@ -107,6 +107,7 @@ export function registrarCritica3d(folder, projetoNome, videoNome, critiqueText)
     })),
     pontos,
     naoConferido,
+    ...(custo && { custo }),
     em: nowOf().toISOString(),
   });
   if (custo) addCostToInternalCounters(dir, custo);

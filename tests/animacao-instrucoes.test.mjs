@@ -6,6 +6,8 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { edicao, narradoBuild } from './support/edicao-skill.mjs';
 import { cli, pluginRoot } from './support/narrado.mjs';
+import { newTemporaryFolder } from './support/temporary-folder.mjs';
+import { conferenceRefusal } from '../plugin/estudio/scripts/lib/animacao-conferencia.mjs';
 import { NIVEIS } from '../plugin/estudio/scripts/lib/animacao-plano.mjs';
 import { CODES_OF_LOOK } from '../plugin/estudio/scripts/lib/animacao-rodadas.mjs';
 
@@ -49,6 +51,21 @@ test('the judgement the Crítico de 3D is shown how to write has the fields the 
   namedIn(sectionOf(rounds, 'The loop'), ['not-the-last-file', 'already-judged', 'invalid-animacoes'], 'the rounds');
 });
 
+test('the conference the manual shows is one the studio accepts', () => {
+  const dir = newTemporaryFolder('estudio conferencia ');
+  const example = sectionOf(manual, 'The model against the Dossiê').split('```json\n')[1].split('\n```')[0];
+  const claims = [['a12', 'O barco tinha 24 metros.'], ['a28', 'A sala de máquinas tinha paredes de aço.'], ['a78', 'O fundo do casco era branco.']];
+  const files = {
+    'dossie.json': JSON.stringify({ afirmacoes: claims.map(([id, frase]) => ({ id, frase })) }),
+    'animacoes/barco/modelo.py': `BRANCO = '${example.match(/#[0-9A-F]{6}/)[0]}'\n`,
+    'animacoes/barco/conferencia.json': example,
+  };
+  fs.mkdirSync(path.join(dir, 'animacoes', 'barco'), { recursive: true });
+  for (const [name, content] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), content);
+
+  assert.equal(conferenceRefusal(dir, { modelo: 'barco' }, {}), null);
+});
+
 test('what the manual says the stage makes is what the stage has', () => {
   const stage = ['palco.py', 'natureza.py'].map((file) => read('scripts', 'blender', file)).join('\n');
   const calls = sectionOf(manual, 'The stage').split('\n').filter((line) => line.startsWith('| `')).map((line) => line.split(' | ')[0]).join(' ');
@@ -65,7 +82,7 @@ test('both levels are told to who writes the shot, who draws it and who judges i
 
 test('the commands the instructions run exist', () => {
   const known = JSON.parse(spawnSync(process.execPath, [cli], { encoding: 'utf8' }).stdout).error;
-  for (const command of ['animacao-local', 'animar', 'andamento-das-animacoes', 'registrar-critica-3d']) {
+  for (const command of ['animacao-local', 'animar', 'andamento-das-animacoes', 'registrar-critica-3d', 'registrar-animador-3d']) {
     assert.ok(known.includes(command), `${command} is not a command`);
     assert.ok(`${manual}${rounds}`.includes(command), `no manual names ${command}`);
   }

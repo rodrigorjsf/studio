@@ -56,8 +56,11 @@ function abandonRequestsOfTheDead() {
 const eventsOf = (stdout) => Object.fromEntries([...stdout.matchAll(EVENT)].map(([, json]) => JSON.parse(json)).map((event) => [event.evento, event]));
 
 // `frames` are single pictures ([frame, file from the Vídeo folder]), `pasta` the folder of the whole
-// movement, and `inteiro` one frame of it at the size and the samples of the clip.
-export function runBlender(context, shot, { frames, pasta, inteiro }) {
+// movement or of the `trecho` of it that is asked, and `inteiro` one frame at the size and the samples of
+// the clip. `segundos` is how long it all took, with the opening of Blender and the build of the model.
+export function runBlender(context, shot, {
+  frames, pasta, trecho, inteiro,
+}) {
   const {
     blender, dir, cores, fonte, tamanho,
   } = context;
@@ -83,7 +86,7 @@ export function runBlender(context, shot, { frames, pasta, inteiro }) {
       segundos: shot.segundos,
       palavras: shot.palavras,
       ...(frames && { soltos: frames.map(([frame, file]) => [frame, inVideo(file)]) }),
-      ...(pasta && { pasta: inBlender(pasta) }),
+      ...(pasta && { pasta: inBlender(pasta), trecho }),
       ...(inteiro && { inteiro: { ...inteiro, arquivo: inBlender(inteiro.arquivo) } }),
     },
   };
@@ -94,21 +97,29 @@ export function runBlender(context, shot, { frames, pasta, inteiro }) {
     return { refusal: { reason: 'blender-failed', cena: shot.cena, modelo: shot.modelo, message: `the Blender of Windows cannot reach these files of WSL (wslpath gave them no Windows name): ${unreachable.join(', ')}` } };
   }
   fs.writeFileSync(requestFile, JSON.stringify(request));
+  const started = performance.now();
   const run = runTool(blender.programa, args, { encoding: 'utf8', maxBuffer: LOG_BYTES, windowsHide: true });
   fs.rmSync(requestFile, { force: true });
   const events = eventsOf(run.stdout ?? '');
-  if (run.status === 0 && events.fim) return { placa: events.placa?.placa ?? null, medida: events.cena };
+  const segundos = Math.round((performance.now() - started) / 100) / 10;
+  if (run.status === 0 && events.fim) return { placa: events.placa?.placa ?? null, medida: events.cena, segundos };
   const message = tail(`${run.stderr ?? ''}\n${run.error?.message ?? ''}`, 1500).trim() || tail(run.stdout, 1500);
   return { refusal: { reason: events['sem-placa'] ? 'no-graphics-card' : 'blender-failed', cena: shot.cena, modelo: shot.modelo, message } };
 }
 
-const framesOf = (pasta) => ['-v', 'error', '-y', '-framerate', String(NARRADO_FPS), '-i', path.join(pasta, '%04d.png')];
+const framesOf = (pasta, fps = NARRADO_FPS) => ['-v', 'error', '-y', '-framerate', String(fps), '-i', path.join(pasta, '%04d.png')];
+
+// Blender names a frame by its number in the shot; a clip of some of them needs 1, 2, 3 with none missing.
+export function numberFrames(pasta) {
+  const frames = fs.readdirSync(pasta).filter((name) => /^\d+\.png$/.test(name)).sort();
+  frames.forEach((name, index) => fs.renameSync(path.join(pasta, name), path.join(pasta, `${String(index + 1).padStart(4, '0')}.png`)));
+}
 
 // Answers what is wrong with the clip, or null.
-export function encodeClip({ ffmpeg, ffprobe }, { quadros }, { pasta, target }) {
+export function encodeClip({ ffmpeg, ffprobe }, { quadros }, { pasta, target, fps }) {
   const partial = path.join(pasta, 'clipe.mp4');
   const run = runTool(ffmpeg, [
-    ...framesOf(pasta),
+    ...framesOf(pasta, fps),
     '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
     '-c:v', 'libx264', '-preset', 'medium', '-crf', '16', '-an', '-movflags', '+faststart', partial,
   ], { encoding: 'utf8' });
@@ -120,8 +131,8 @@ export function encodeClip({ ffmpeg, ffprobe }, { quadros }, { pasta, target }) 
   return null;
 }
 
-// Moments of the whole shot on one picture, in order, so its movement can be read without playing it.
-export function contactSheet({ ffmpeg }, { noQuadro }, { pasta, target }) {
+// Moments of the frames on one picture, in order, so the movement can be read without playing it.
+export function contactSheet({ ffmpeg }, { noQuadro }, { pasta, target, fps = NARRADO_FPS }) {
   const step = Math.max(1, Math.ceil(noQuadro / (SHEET.columns * SHEET.rows)));
   fs.mkdirSync(path.dirname(target), { recursive: true });
   const run = runTool(ffmpeg, [
@@ -129,5 +140,5 @@ export function contactSheet({ ffmpeg }, { noQuadro }, { pasta, target }) {
     '-vf', `select=lt(n\\,${noQuadro})*not(mod(n\\,${step})),scale=${SHEET.width}:-2,tile=${SHEET.columns}x${SHEET.rows}`, '-frames:v', '1', '-q:v', '3', target,
   ], { encoding: 'utf8' });
   if (run.status !== 0) return { problem: `the contact sheet could not be made: ${tail(run.stderr)}` };
-  return { momentos: Array.from({ length: Math.ceil(noQuadro / step) }, (_, index) => roundMs((index * step) / NARRADO_FPS)) };
+  return { momentos: Array.from({ length: Math.ceil(noQuadro / step) }, (_, index) => roundMs((index * step) / fps)) };
 }

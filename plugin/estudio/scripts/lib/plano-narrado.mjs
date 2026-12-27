@@ -1,6 +1,8 @@
 import { DEFAULT_IMAGE_SIZE } from '../../mcp/image-models.mjs';
 import { dollars, imageCost } from '../../mcp/prices.mjs';
-import { animationShotProblem, animationsOf, isAnimation } from './animacao-plano.mjs';
+import {
+  animationShotProblem, animationsOf, isAnimation, realisticShotsProblem,
+} from './animacao-plano.mjs';
 import { footageOf, shotFootageProblem } from './filmagens.mjs';
 import { SAME_TIME, isNumber, triggerProblem } from './gatilho.mjs';
 import { imageRepeats, isReuse, reuseProblem } from './imagem-repetida.mjs';
@@ -134,8 +136,6 @@ function longestShotOf(alvo) {
 
 const changesByItself = (cena) => isText(cena.mudanca) || isAnimation(cena) || cena.midia === 'video' || (typeof cena.ativo === 'string' && CLIP_FILE.test(cena.ativo));
 
-// Only a Plano still being written is held to it: an approved one is checked again at every file
-// it receives, and the work in progress goes on.
 function longShotProblems(cenas, { alvo }) {
   const limit = longestShotOf(alvo);
   return cenas.flatMap((cena, index) => {
@@ -170,12 +170,15 @@ export function narradoProblems(cenas, {
   const reuses = reuseProblems(cenas);
   const purposesAreStated = statesPurposes(cenas);
   const animacoes = animationsOf(cenas);
+  // Only a Plano still being written is held to these: an approved one is checked again at every file
+  // it receives, and the work in progress goes on.
+  const ofANewPlano = () => [...reuses, ...longShotProblems(cenas, ritmo), realisticShotsProblem(cenas)].filter(Boolean);
   return {
     problems: [
       ...cenas.flatMap((_, index) => sceneProblems(cenas, index, { palavras, duracao, purposesAreStated })),
       ...coverageProblems(cenas, duracao),
       ...rhythmProblem(ritmo),
-      ...(aprovado ? [] : [...reuses, ...longShotProblems(cenas, ritmo)]),
+      ...(aprovado ? [] : ofANewPlano()),
     ],
     avisos: [...(aprovado ? reuses : []), ...imageRepeats(cenas)],
     ritmo,

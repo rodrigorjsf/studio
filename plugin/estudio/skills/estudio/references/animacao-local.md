@@ -10,10 +10,10 @@ The Plano says in `nivel` how far each shot is taken, beside its `modelo`, its `
 
 | | `realista` | `explicativa` |
 |---|---|---|
-| What it is for | the main object or event of the Vídeo, one or two shots | a place, a height, a distance or an order made clear (`funcao` `situar` or `explicar`) |
+| What it is for | the main object or event of the Vídeo, in one shot: the check refuses a new Plano with two | a place, a height, a distance or an order made clear (`funcao` `situar` or `explicar`) |
 | Engine | Cycles, always | EEVEE, or Cycles with `"motor": "cycles"`; the next drawing keeps the one the last had |
 | Looks of the Crítico | `movimento`, `fatos` and `luz` | `fatos` alone |
-| Executions | two judged drafts or more, then the clip from the approved draft's own files | one judged draft, then a new execution drawn as the clip |
+| Executions | two judged drafts or more, then the clip from the approved draft's own files | one judged draft, then a new execution: its draft, which only the Animador 3D looks at, then the clip |
 | Finish | the best picture this computer can draw | may be plain, when that lets the Vídeo have more of them |
 | A wrong fact, measure or era | rejects | rejects |
 
@@ -27,7 +27,7 @@ A shot lasts at most 12 seconds.
 |---|---|
 | `desenhar-rascunho` | the Animador 3D writes the ficha and the scripts and draws the first draft |
 | `criticar-rascunho`, `criticar-clipe` | one Crítico de 3D for each look in `olhares`, on `arquivo`; each answer is recorded with `registrar-critica-3d` |
-| `nova-execucao` | the Animador 3D works every point into a new execution and draws what `desenhar` says (`rascunho` or `clipe`). `outraAbordagem`: two rounds brought no gain, so the approach changes and not the detail. `planoMudou`: the Plano changed the shot after its file was drawn: its time, its words, its `entende` or its `medidas` |
+| `nova-execucao` | the Animador 3D works every point into a new execution and draws what `desenhar` says (`rascunho`, or `clipe` after a draft of the same scripts). `outraAbordagem`: two rounds brought no gain, so the approach changes and not the detail. `planoMudou`: the Plano changed the shot after its file was drawn: its time, its words, its `entende` or its `medidas` |
 | `desenhar-clipe` | `animar` draws the clip from the same scripts, with the `amostras` the answer names when it names them. `ressalvas`: the points of finish that six rounds did not cure, said to her at the end |
 | `receber` | `receber-imagens-geradas` writes `arquivo` into the Plano |
 | `trocar-cena` | six rounds and the shot still says something false: it takes another look |
@@ -44,10 +44,11 @@ Everything is in the Vídeo's `animacoes/` folder:
 | `animacoes/<modelo>/modelo.py` | the object and its surroundings, built once by `montar(palco)`; `<modelo>` is the `modelo` of the shots in the Plano. Helpers and textures stay beside it, and are part of the model |
 | `animacoes/<modelo>/cena-NN.py` | one shot, `NN` its number in the Plano with two digits: `animar(palco)` sets the camera and the moves |
 | `animacoes/<modelo>/ficha-NN.md` | what the shot shows, from what sources, and the answers to the Crítico's points. No `.md` is part of the model, so writing in it leaves a judged draft as it was |
-| `animacoes/<modelo>/provas/` | the stills: `cena-NN-1.png` and on, drawn over at each request, and `cena-NN-inteira-<amostras>-1.png` at the size of the clip, so two trials stay side by side |
+| `animacoes/<modelo>/conferencia.json` | the model held against the Dossiê, item by item ([below](#the-model-against-the-dossiê)). It is no part of the model either |
+| `animacoes/<modelo>/provas/` | the stills: `cena-NN-1.png` and on, drawn over at each request, and `cena-NN-inteira-<amostras>-1.png` at the size of the clip, so two trials stay side by side; the last rehearsal, `cena-NN-ensaio.mp4` and its sheet `.jpg` |
 | `animacoes/<modelo>/rascunhos/cena-NN-rK/` | each draft: `clipe.mp4`, `folha.jpg` (12 moments), `quadro.png` (one frame at the size of the clip) and the scripts it came from |
 | `animacoes/NN_<modelo>.mp4` | the clip of the shot, muted, 1920 x 1080 (1080 x 1920 in a Short), 30 frames a second |
-| `animacoes/animacoes.json` | every draft, judgement and clip; written by the commands, never by you |
+| `animacoes/animacoes.json` | every still, rehearsal, draft, judgement and clip, with the time it took to draw, and the tokens and time of each persona; written by the commands, never by you |
 
 **One model, many shots.** The model is built once and every shot opens the same one, so the object is identical in every scene and a new shot costs only its own drawing. Build everything the shots need in `modelo.py`, name each part, and in a shot find a part by its name (`palco.object('casco')`), move it, hide it or look at it from elsewhere. A Vídeo of 12 to 15 minutes needs one model, two at most.
 
@@ -96,6 +97,25 @@ def animar(palco):
 
 `natureza.py` and `nos.py`, beside the stage, have the tools under these: noise (`field`), layers (`beds`), and the nodes of a material in a few words (`Nos`). A script may import them.
 
+## The model against the Dossiê
+
+A colour copied from an illustration once cost seven clips: the claim that contradicted it was read only after they were drawn. So `animar` draws no draft and no clip of a model (`model-not-checked`) before `animacoes/<modelo>/conferencia.json` holds it against the Dossiê:
+
+```json
+{"itens": [
+  {"parte": "casco, de ponta a ponta", "aspecto": "medida", "afirmacao": "a12", "dossie": 24, "modelo": 24.2, "unidade": "m"},
+  {"parte": "fundo do casco", "aspecto": "cor", "afirmacao": "a78", "dossie": "branco", "modelo": "#F2F0EA"},
+  {"parte": "janelas de cada bordo", "aspecto": "quantidade", "base": "fotografia de 1988", "modelo": 9},
+  {"parte": "casaria", "aspecto": "epoca", "base": "fotografia de 1988", "modelo": "dois conveses fechados, sem radar"}
+], "fora": {"a28": "a sala de máquinas não aparece"}}
+```
+
+- **One item for each visible part and `aspecto`**: `cor`, `medida`, `quantidade`, `epoca`, each at least once. `dossie` is what the claim says and `modelo` what the scripts have: a number for a size (with its `unidade`) or a quantity (`dossie` may be `[least, most]`), `#RRGGBB` or a Kit colour for a colour, words for an era. With no claim, `base` says where it came from, a guess included.
+- **`fora`**: each claim the model does not show, with the reason.
+- The refusal names in `problemas` what is wrong (a size more than 5% off, a quantity that differs, a colour no script has) and in `faltam` the claims on colour, material, size or number that nothing answers. A difference is corrected in the model, never in the file.
+
+Write it with the first stills, before the first draft, and again whenever the model changes. Stills and rehearsals never wait for it.
+
 ## Drawing
 
 ```bash
@@ -105,11 +125,12 @@ def animar(palco):
 | Request | What it draws |
 |---|---|
 | `{"cenas": [12], "prova": true}` | the start, the middle and the end at half size; `"prova": [0.5, 3.2]` draws those seconds |
-| `{"cenas": [12], "prova": [3.2], "inteira": true, "amostras": 192}` | a still at the size and the samples of the clip: 48, 96 (the usual) or 192. It answers `minutosDoClipe` |
+| `{"cenas": [12], "prova": [3.2], "inteira": true, "amostras": 192}` | a still at the size and the samples of the clip: 48 (where Cycles starts), 96 or 192. It answers `minutosDoClipe`. Several seconds in one request open Blender once |
+| `{"cenas": [12], "ensaio": [1.2, 2.4]}` | a rehearsal: only that stretch of one shot, at half size, one frame in three, played at its real speed. It is looked at and never judged |
 | `{"cenas": [12], "rascunho": true}` | the draft: the whole movement at half size, its sheet and one frame at the size of the clip |
 | `{"cenas": [12]}` | the clip, when its turn came |
 
-A still takes seconds. A draft of eight seconds takes about six minutes with Cycles on a good card and its clip about forty; the maquette in EEVEE takes a few minutes. So start a draft and a clip in the background, with the answer in a file and the longest `timeout` the tool takes (7200000: the usual half hour would stop a clip midway), and wait for it in steps of a few minutes:
+A still takes seconds. A draft of eight seconds takes about six minutes with Cycles on a good card and its clip about twenty at 48 samples and forty at 96; a rehearsal of one second takes about one. In EEVEE the draft of a maquette takes under two minutes and its clip six to twenty. Moving water costs several times more. Every answer has `segundosDeRender`. So start a draft and a clip in the background, with the answer in a file and the longest `timeout` the tool takes (7200000: the usual half hour would stop a clip midway), and wait for it in steps of a few minutes:
 
 ```bash
 "<node>" "<plugin>/scripts/estudio.mjs" animar … '{"cenas": [12], "rascunho": true}' > "<temporary file>" & echo $! > "<temporary file>.pid"; wait      # run in the background
@@ -120,7 +141,7 @@ timeout 540 bash -c 'while [ ! -s "<temporary file>" ] && kill -0 "$(cat "<tempo
 
 A shot whose files did not change is not drawn again (`reaproveitada`), a new clip gets a new name (`12_barco_v2.mp4`), and a run that stopped goes on from the frame where it was when you ask for it again. Every answer names the graphics card in `placa`, and an `aviso` when Blender named none.
 
-It refuses, and nothing is drawn: `not-animacao-shot`, `script-not-found` (`arquivos`), `plano-not-approved`, `not-building`, `no-blender`, `old-blender`, `no-ffmpeg`, `invalid-request`; `render-running` (another render of the Estúdio is running: wait for it, never stop it); `low-memory` (`livreMb`, `precisaMb`: wait for what is running, or she closes programs); `invalid-animacoes` (`animacoes.json` is damaged: report it, never write it yourself); `no-graphics-card` (a `realista` shot is never drawn by the processor, which would take hours: the Diretor changes its level or its look). The order of the rounds refuses `draft-not-judged` (`olhares`), `draft-not-approved`, `one-draft-only`, `not-the-judged-draft`, `same-as-draft`, `clip-rejected` and `rounds-spent`, each with what to do in `message`. `blender-failed` carries Blender's own message: read it, fix the script, ask again. `clip-failed` names what is wrong with the clip.
+It refuses, and nothing is drawn: `not-animacao-shot`, `script-not-found` (`arquivos`), `plano-not-approved`, `not-building`, `no-blender`, `old-blender`, `no-ffmpeg`, `invalid-request`; `render-running` (another render of the Estúdio is running: wait for it, never stop it); `low-memory` (`livreMb`, `precisaMb`: wait for what is running, or she closes programs); `invalid-animacoes` (`animacoes.json` is damaged: report it, never write it yourself); `no-graphics-card` (a `realista` shot is never drawn by the processor, which would take hours: the Diretor changes its level or its look). The order of the rounds refuses `draft-not-judged` (`olhares`), `draft-not-approved`, `one-draft-only`, `not-the-judged-draft`, `same-as-draft`, `draft-first` (the clip of a maquette whose scripts have no draft yet), `rehearse-first` (another whole draft of a `realista` shot when nobody judged the last one: rehearse the stretch that changed first), `clip-rejected` and `rounds-spent`, each with what to do in `message`. Then `model-not-checked` (`arquivo`, `problemas`, `faltam`). `blender-failed` carries Blender's own message: read it, fix the script, ask again. `clip-failed` names what is wrong with the clip.
 
 ## What makes one good
 

@@ -10,7 +10,7 @@ const LOOKS = ['movimento', 'fatos', 'luz'];
 
 // What the shot went through, written as the registry keeps it.
 function historyOf(shot) {
-  const registro = { rascunhos: [], criticas: [], animacoes: [] };
+  const registro = { rascunhos: [], criticas: [], animacoes: [], ensaios: [] };
   const add = (key, execucao, amostras) => {
     const sha256 = `${key}-${registro[key].length + 1}`;
     registro[key].push({ ...shot, arquivo: `${sha256}.mp4`, sha256, execucao, amostras });
@@ -20,6 +20,10 @@ function historyOf(shot) {
     registro,
     draft: (execucao) => add('rascunhos', execucao, 24),
     clip: (execucao, amostras = 96) => add('animacoes', execucao, amostras),
+    rehearsal(execucao) {
+      registro.ensaios.push({ ...shot, execucao });
+      return history;
+    },
     // `found` has, for each look, the codes of what it calls grave; a look left out found nothing.
     judged(etapa, found = {}, looks = looksOf(shot.nivel)) {
       const { sha256, execucao } = registro[etapa === 'rascunho' ? 'rascunhos' : 'animacoes'].at(-1);
@@ -134,6 +138,10 @@ test('an explicativa shot has one draft and one look, then a new execution drawn
   shot.judged('rascunho');
   assert.deepEqual(shot.step(), { proximoPasso: 'nova-execucao', desenhar: 'clipe' }, 'an approved draft is still a draft');
   assert.equal(shot.clipRefused('a'), 'same-as-draft');
+  assert.equal(shot.clipRefused('b'), 'draft-first', 'a clip takes many times longer than the draft that shows what is wrong');
+  assert.equal(shot.draftRefused('b'), null);
+  shot.draft('b');
+  assert.deepEqual(shot.step(), { proximoPasso: 'nova-execucao', desenhar: 'clipe' }, 'nobody judges the draft its Animador looks at');
   assert.equal(shot.clipRefused('b'), null);
 
   shot.clip('b');
@@ -141,8 +149,21 @@ test('an explicativa shot has one draft and one look, then a new execution drawn
   shot.judged('clipe', { fatos: ['escala'] });
   assert.deepEqual(shot.step(), { proximoPasso: 'nova-execucao', desenhar: 'clipe' }, 'a wrong size rejects a maquette too');
   assert.equal(shot.clipRefused('b'), 'clip-rejected');
-  shot.clip('c').judged('clipe');
+  assert.equal(shot.clipRefused('c'), 'draft-first');
+  shot.draft('c').clip('c').judged('clipe');
   assert.deepEqual(shot.step(), { proximoPasso: 'receber', arquivo: 'animacoes-2.mp4' });
+});
+
+test('after a whole draft nobody judged, a realista shot shows the stretch that changed before another whole one', () => {
+  const shot = historyOf(REALISTIC).draft('a').judged('rascunho', { luz: ['luz'] });
+  assert.equal(shot.draftRefused('b'), null, 'the draft before it was judged');
+  shot.draft('b');
+  assert.equal(shot.draftRefused('b'), null, 'the same draft is answered from the disk');
+  assert.equal(shot.draftRefused('c'), 'rehearse-first');
+  assert.equal(shot.rehearsal('b').draftRefused('c'), 'rehearse-first', 'the rehearsal of other scripts shows nothing of these');
+  assert.equal(shot.rehearsal('c').draftRefused('c'), null);
+
+  assert.equal(historyOf(EXPLANATORY).draft('a').draftRefused('b'), null, 'the whole draft of a maquette takes seconds');
 });
 
 test('an explicativa shot still wrong after six rounds is given another look', () => {

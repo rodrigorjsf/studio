@@ -50,8 +50,9 @@
 //                                    `gastar-creditos` authorized: file, model, quoted credits, prompt
 //   projetos/<projeto>/videos/<vídeo>/animacoes/           a Narrado Vídeo's local 3D animations, drawn with
 //                                    Blender on her computer: the clip of each `animacao` shot, one
-//                                    folder per model (modelo.py, one cena-NN.py per shot, provas/) and
-//                                    animacoes.json, what each clip was drawn from (`animar`)
+//                                    folder per model (modelo.py, one cena-NN.py per shot, provas/, and
+//                                    conferencia.json, the model held against the Dossiê) and
+//                                    animacoes.json, what each clip was drawn from and cost (`animar`)
 //   projetos/<projeto>/videos/<vídeo>/higgsedit/           Nível 2, only on her explicit request: what
 //                                    Higgsedit montaged (a part of the Vídeo or all of it), pedidos.json
 //                                    (each request `aprovar-higgsedit` approved: her words, the part, the

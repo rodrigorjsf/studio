@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  EXPLANATORY, MODEL, REALISTIC, SHOTS, andamento, animar, critique, draw, evolve, judge, lastFileOf, point, reachClip, readPlanoOf, receber, registrarCritica, registroOf, scriptOf, standingOf, videoComAnimacoes, write,
+  EXPLANATORY, MODEL, REALISTIC, SHOTS, andamento, animar, conference, conferenceFile, critique, draw, evolve, judge, lastFileOf, point, reachClip, readPlanoOf, receber, registrarAnimador, registrarCritica, registroOf, scriptOf, standingOf, videoComAnimacoes, write, writeConference,
 } from './support/animacao.mjs';
 import { writePlano } from './support/construcao.mjs';
 import { markAsShort } from './support/espectador.mjs';
 import { cleanup, runWithEnv } from './support/narrado.mjs';
 import { standInBlender } from './support/stand-in-blender.mjs';
 import { needsFfmpeg, solidImage, streamsOf, tools } from './support/tools.mjs';
-import { contactSheet, encodeClip } from '../plugin/estudio/scripts/lib/animacao-desenho.mjs';
+import { spentOn } from '../plugin/estudio/scripts/lib/animacao-custo.mjs';
+import { contactSheet, encodeClip, numberFrames } from '../plugin/estudio/scripts/lib/animacao-desenho.mjs';
 import { freeRamForBlender, installFoldersIn, pathForBlender } from '../plugin/estudio/scripts/lib/blender.mjs';
 import { renderLockFile } from '../plugin/estudio/scripts/lib/render-lock.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
@@ -92,7 +93,7 @@ test('each draft keeps its movement, its sheet, one frame at the size of the cli
   assert.equal(isThere(prepared, `${folderOf(1)}/cena-04.py`), false, 'the script of another shot has nothing to do here');
   assert.deepEqual([draft.momentos.length, draft.momentos[0], draft.momentos.at(-1) < draft.segundos], [12, 0, true]);
   const { cena, meia, amostras } = lastRequest(blender);
-  assert.deepEqual([meia, amostras, cena.quadros, cena.inteiro.amostras], [true, 24, 2 * FRAME_RATE + ARRIVAL_FRAMES, 96]);
+  assert.deepEqual([meia, amostras, cena.quadros, cena.inteiro.amostras], [true, 24, 2 * FRAME_RATE + ARRIVAL_FRAMES, 48]);
   assert.equal(draft.minutosDoClipe, Math.ceil((10 * cena.quadros) / 60), 'measured on the whole frame, not on half of it');
 
   judge(prepared, REALISTIC, 'rascunho');
@@ -120,7 +121,7 @@ test('a realistic shot reaches the Plano only through its drafts, its clip and t
   assert.equal(judge(prepared, REALISTIC, 'rascunho', [], ['luz']).proximoPasso, 'desenhar-clipe');
 
   const drawn = clip().cenas[0];
-  assert.deepEqual([drawn.arquivo, drawn.amostras, drawn.placa, drawn.reaproveitada], ['animacoes/02_barco.mp4', 96, CARD, false]);
+  assert.deepEqual([drawn.arquivo, drawn.amostras, drawn.placa, drawn.reaproveitada], ['animacoes/02_barco.mp4', 48, CARD, false]);
   assert.ok(isThere(prepared, drawn.folha));
   assert.equal(receber(prepared, { [REALISTIC]: drawn.arquivo }).reason, 'clip-not-approved');
   assert.equal(judge(prepared, REALISTIC, 'clipe', [{ olhar: 'luz', ...point(REALISTIC, { peso: 'enfraquece' }) }]).proximoPasso, 'receber');
@@ -133,7 +134,7 @@ test('a realistic shot reaches the Plano only through its drafts, its clip and t
   assert.equal(andamento(prepared).prontas, false, 'the other shot is not ready');
 });
 
-test('a maquette is drawn as a draft once, and its new execution is the clip', () => {
+test('a maquette has one draft judged, and its new execution is looked at as a draft before it is the clip', () => {
   const prepared = videoComAnimacoes();
   const blender = standInBlender();
   draw(prepared, blender, EXPLANATORY, { rascunho: true });
@@ -141,6 +142,8 @@ test('a maquette is drawn as a draft once, and its new execution is the clip', (
   assert.equal(animar(prepared, blender, { cenas: [EXPLANATORY] }).reason, 'same-as-draft');
 
   evolve(prepared, EXPLANATORY);
+  assert.equal(animar(prepared, blender, { cenas: [EXPLANATORY] }).reason, 'draft-first');
+  draw(prepared, blender, EXPLANATORY, { rascunho: true });
   const { arquivo } = draw(prepared, blender, EXPLANATORY);
   judge(prepared, EXPLANATORY, 'clipe');
   assert.deepEqual(receber(prepared, { [EXPLANATORY]: arquivo }).escritas, [{ cena: EXPLANATORY, ativo: 'animacoes/04_barco.mp4' }]);
@@ -158,6 +161,8 @@ test('the shots of one object open one model, and what is not the shot’s own d
   assert.equal(draw(prepared, blender, REALISTIC, { rascunho: true }).reaproveitada, true, 'another shot moved, not this one');
 
   write(prepared.video, `animacoes/${MODEL}/medidas.py`, 'COMPRIMENTO = 24\n');
+  assert.equal(animar(prepared, blender, { cenas: [REALISTIC], rascunho: true }).reason, 'rehearse-first', 'nobody judged the draft before it');
+  draw(prepared, blender, REALISTIC, { ensaio: [0, 0.5] });
   assert.equal(draw(prepared, blender, REALISTIC, { rascunho: true }).reaproveitada, false, 'a helper of the model is part of it');
   assert.equal(blends().size, 2);
   const work = path.dirname(lastRequest(blender).blend);
@@ -179,6 +184,7 @@ test('a clip is as long as its scene and the longest arrival after it, and is no
   judge(prepared, EXPLANATORY, 'clipe', [{ olhar: 'fatos', ...point(EXPLANATORY, { codigo: 'escala' }) }]);
   assert.equal(animar(prepared, blender, { cenas: [EXPLANATORY] }).reason, 'clip-rejected');
   evolve(prepared, EXPLANATORY);
+  draw(prepared, blender, EXPLANATORY, { rascunho: true });
   assert.equal(draw(prepared, blender, EXPLANATORY).arquivo, 'animacoes/04_barco_v2.mp4');
   assert.ok(isThere(prepared, 'animacoes/04_barco.mp4'), 'the clip a version already shows stays');
 });
@@ -187,7 +193,7 @@ test('a clip rejected for its noise is drawn from the same scripts with more sam
   const prepared = videoComAnimacoes();
   const blender = standInBlender();
   reachClip(prepared, blender, REALISTIC);
-  draw(prepared, blender, REALISTIC, { amostras: 48 });
+  draw(prepared, blender, REALISTIC);
   const next = judge(prepared, REALISTIC, 'clipe', [{ olhar: 'movimento', ...point(REALISTIC, { codigo: 'ruido' }) }]);
 
   assert.deepEqual(next, { cena: REALISTIC, proximoPasso: 'desenhar-clipe', amostras: 96 });
@@ -231,6 +237,7 @@ test('a finished shot whose sizes are corrected in the Plano is drawn again', ()
 
   const { proximoPasso, desenhar, planoMudou } = standingOf(prepared, EXPLANATORY);
   assert.deepEqual([proximoPasso, desenhar, planoMudou], ['nova-execucao', 'clipe', true]);
+  draw(prepared, blender, EXPLANATORY, { rascunho: true });
   assert.equal(draw(prepared, blender, EXPLANATORY).arquivo, 'animacoes/04_barco_v2.mp4', 'the same scripts answer another order');
   assert.equal(standingOf(prepared, EXPLANATORY).proximoPasso, 'criticar-clipe', 'nobody said that this picture has the corrected size');
 });
@@ -293,12 +300,13 @@ test('a maquette goes on with the engine its last drawing had, unless another is
   assert.equal(engineOf({ rascunho: true, motor: 'cycles' }), 'cycles');
   judge(prepared, EXPLANATORY, 'rascunho');
   evolve(prepared, EXPLANATORY);
+  assert.equal(engineOf({ rascunho: true }), 'cycles');
   assert.equal(engineOf({}), 'cycles');
   judge(prepared, EXPLANATORY, 'clipe', [{ olhar: 'fatos', ...point(EXPLANATORY, { codigo: 'ruido' }) }]);
 
   const again = draw(prepared, blender, EXPLANATORY);
 
-  assert.deepEqual([again.motor, again.amostras], ['cycles', 192]);
+  assert.deepEqual([again.motor, again.amostras], ['cycles', 96]);
   assert.equal(engineOf({ prova: true }), 'cycles');
   assert.equal(engineOf({ prova: true, motor: 'eevee' }), 'eevee');
 });
@@ -337,6 +345,119 @@ test('a judgement counts for the file it watched, once, and not for one drawn si
   assert.deepEqual([late.recorded, late.reason, late.ultimo], [false, 'not-the-last-file', second]);
   assert.equal(answer(second, 'fatos').recorded, true);
   assert.deepEqual(registroOf(prepared).criticas.map(({ olhar, cenas }) => [olhar, cenas[0].arquivo]), [['luz', first], ['fatos', second]]);
+});
+
+test('a rehearsal draws one frame in three of the stretch that changed, at the speed it is seen', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+
+  const rehearsal = draw(prepared, blender, REALISTIC, { ensaio: [0.5, 1.5] });
+
+  const { cena, meia, amostras } = lastRequest(blender);
+  assert.deepEqual([meia, amostras, cena.trecho, cena.inteiro], [true, 24, { de: 16, ate: 46, passo: 3 }, undefined]);
+  assert.deepEqual([rehearsal.arquivo, rehearsal.folha], ['mp4', 'jpg'].map((extension) => `animacoes/${MODEL}/provas/cena-02-ensaio.${extension}`));
+  assert.equal(JSON.parse(fs.readFileSync(inVideo(prepared, rehearsal.arquivo), 'utf8')).frames, 11);
+  assert.deepEqual([rehearsal.momentos[0], rehearsal.momentos.at(-1)], [0.5, 1.5], 'the seconds are of the shot, not of the stretch');
+  assert.equal(standingOf(prepared, REALISTIC).proximoPasso, 'desenhar-rascunho', 'a rehearsal is no round');
+
+  evolve(prepared, REALISTIC);
+  draw(prepared, blender, REALISTIC, { ensaio: [0.5, 1.5] });
+  assert.deepEqual(registroOf(prepared).ensaios.map(({ trecho }) => trecho), [[0.5, 1.5], [0.5, 1.5]]);
+  assert.equal(fs.readdirSync(path.dirname(cena.pasta)).some((name) => /^[0-9a-f]+$/.test(name)), false, 'its frames are taken away');
+});
+
+test('no shot is drawn in motion before its model is held against the Dossiê, and stills and rehearsals always are', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  const asked = () => animar(prepared, blender, { cenas: [REALISTIC], rascunho: true });
+  fs.rmSync(inVideo(prepared, conferenceFile));
+
+  const missing = asked();
+  assert.deepEqual([missing.drawn, missing.reason, missing.arquivo, missing.problemas], [false, 'model-not-checked', conferenceFile, []]);
+  assert.deepEqual(missing.faltam.map(({ afirmacao }) => afirmacao), ['a01', 'a02', 'a04'], 'what says how it looks, and not the hour of the party');
+  draw(prepared, blender, REALISTIC, { prova: true });
+  draw(prepared, blender, REALISTIC, { ensaio: [0, 1] });
+
+  writeConference(prepared);
+  assert.equal(asked().drawn, true);
+  judge(prepared, REALISTIC, 'rascunho');
+  writeConference(prepared, { ...conference(), fora: { ...conference().fora, a03: 'não é do barco' } });
+  assert.equal(asked().reason, 'same-as-draft', 'the file is no part of the model');
+});
+
+test('the conference names each part whose colour, size, number or era is not what the Dossiê says', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  const problemsWith = (index, change) => {
+    const { itens, fora } = conference();
+    Object.assign(itens[index], change);
+    writeConference(prepared, { itens, fora });
+    const out = animar(prepared, blender, { cenas: [EXPLANATORY], rascunho: true });
+    assert.equal(out.reason, 'model-not-checked', JSON.stringify(change));
+    return out.problemas.join('\n');
+  };
+
+  assert.match(problemsWith(0, { modelo: 30 }), /casco, de ponta a ponta \(medida\): the Dossiê says 24 m and the model has 30: correct the model/);
+  assert.match(problemsWith(0, { unidade: undefined }), /unidade/);
+  assert.match(problemsWith(1, { modelo: '#C1272D' }), /casco \(cor\): #C1272D is in no script of the model/);
+  assert.match(problemsWith(1, { modelo: 'vermelho' }), /as #RRGGBB or the name of a colour of the Kit/);
+  assert.match(problemsWith(1, { afirmacao: 'a99' }), /the Dossiê has no claim a99/);
+  assert.match(problemsWith(2, { base: undefined }), /name the claim it comes from/);
+  assert.match(problemsWith(2, { afirmacao: 'a04', dossie: 2, modelo: 3 }), /the Dossiê says 2 and the model has 3/);
+  assert.match(problemsWith(2, { afirmacao: 'a04', dossie: [2, 3], modelo: 4 }), /the Dossiê says 2 to 3 and the model has 4/);
+  assert.match(problemsWith(3, { aspecto: 'medida', modelo: 6, unidade: 'm' }), /no item says the epoca of anything in the model/);
+  assert.match(problemsWith(3, { aspecto: 'forma' }), /aspecto must be one of/);
+  assert.deepEqual(blender.requests(), []);
+
+  writeConference(prepared, { itens: conference().itens });
+  assert.deepEqual(animar(prepared, blender, { cenas: [EXPLANATORY], rascunho: true }).faltam.map(({ afirmacao }) => afirmacao), ['a04']);
+  write(prepared.video, conferenceFile, '{"itens": [');
+  assert.equal(animar(prepared, blender, { cenas: [EXPLANATORY], rascunho: true }).reason, 'model-not-checked');
+});
+
+test('the registry keeps the time of every drawing and the cost of every run, and adds them up', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  draw(prepared, blender, REALISTIC, { prova: true });
+  draw(prepared, blender, REALISTIC, { ensaio: [0, 1] });
+  const { arquivo } = draw(prepared, blender, REALISTIC, { rascunho: true });
+  const registered = (more) => registrarAnimador(prepared, { cenas: [REALISTIC], custo: { tokens: 90000, segundos: 800 }, ...more });
+
+  assert.equal(registered().recorded, true);
+  registrarCritica(prepared, { ...critique(arquivo, 'rascunho', 'luz'), custo: { tokens: 1200, segundos: 40 } });
+  registrarCritica(prepared, critique(arquivo, 'rascunho', 'fatos'));
+
+  const registro = registroOf(prepared);
+  for (const drawn of [registro.provas, registro.ensaios, registro.rascunhos]) assert.ok(drawn.length === 1 && drawn[0].segundosDeRender >= 0, JSON.stringify(drawn));
+  assert.deepEqual(registro.trabalhos[0].cenas, [{ cena: REALISTIC, arquivo }]);
+  const { gasto } = andamento(prepared);
+  assert.deepEqual([gasto.animador, gasto.criticos], [{ tokens: 90000, segundos: 800 }, { tokens: 1200, segundos: 40 }]);
+  assert.deepEqual(spentOn({
+    ...registro, provas: [{ segundosDeRender: 21.4 }, { segundosDeRender: 30.2 }], ensaios: [], rascunhos: [{ segundosDeRender: 360 }], animacoes: [{}, { segundosDeRender: 3660 }],
+  }).segundosDeRender, {
+    provas: 52, ensaios: 0, rascunhos: 360, clipes: 3660,
+  });
+
+  for (const wrong of [{ cenas: [1] }, { cenas: [] }, { custo: { tokens: 1 } }, { custo: undefined }, { nota: 1 }]) {
+    assert.deepEqual([registered(wrong).recorded, registered(wrong).reason], [false, 'invalid-cost'], JSON.stringify(wrong));
+  }
+});
+
+test('a record of the rounds begun before the rehearsals goes on as it was', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  draw(prepared, blender, EXPLANATORY, { rascunho: true });
+  judge(prepared, EXPLANATORY, 'rascunho');
+  const { rascunhos, criticas, animacoes } = registroOf(prepared);
+  const old = rascunhos.map(({ segundosDeRender, ...drawing }) => drawing);
+  write(prepared.video, 'animacoes/animacoes.json', JSON.stringify({ schemaVersion: 1, rascunhos: old, criticas, animacoes }));
+
+  assert.equal(standingOf(prepared, EXPLANATORY).proximoPasso, 'nova-execucao');
+  assert.equal(andamento(prepared).gasto.segundosDeRender.rascunhos, 0);
+  evolve(prepared, EXPLANATORY);
+  draw(prepared, blender, EXPLANATORY, { rascunho: true });
+  draw(prepared, blender, EXPLANATORY);
+  assert.equal(judge(prepared, EXPLANATORY, 'clipe').proximoPasso, 'receber');
 });
 
 test('two trials of one still with other samples stay side by side', () => {
@@ -396,7 +517,7 @@ test('a judgement names its look, its file and points the studio can act on, and
   assert.match(refused({ nota: 9 }), /nota is not a field/);
   assert.match(refused({ custo: { tokens: -1, segundos: 3 } }), /custo/);
   assert.equal(registrarCritica(prepared, { ...good, custo: { tokens: 1200, segundos: 40 } }).recorded, true);
-  assert.deepEqual(registroOf(prepared).criticas.map(({ olhar, veredito }) => [olhar, veredito]), [['luz', 'reprovado']]);
+  assert.deepEqual(registroOf(prepared).criticas.map(({ olhar, veredito, custo }) => [olhar, veredito, custo.tokens]), [['luz', 'reprovado', 1200]]);
 });
 
 test('Cycles is refused where Blender finds no graphics card, and EEVEE says it named none', () => {
@@ -429,6 +550,8 @@ test('animar refuses, drawing nothing, what it cannot draw', () => {
   for (const request of [
     {}, { cenas: [] }, { cenas: [2, 2] }, { cenas: ['2'] }, { cenas: [2], prova: 'sim' }, { cenas: [2], modelo: 'barco' }, { cenas: [2], prova: true, rascunho: true },
     { cenas: [2], motor: 'octane' }, { cenas: [2], inteira: true }, { cenas: [2], amostras: 100 }, { cenas: [2], rascunho: true, amostras: 96 }, { cenas: [2], prova: true, amostras: 96 },
+    { cenas: [2], ensaio: true }, { cenas: [2], ensaio: [1] }, { cenas: [2], ensaio: [1.5, 0.5] }, { cenas: [2], ensaio: [-1, 1] }, { cenas: [2, 4], ensaio: [0, 1] },
+    { cenas: [2], ensaio: [0, 1], prova: true }, { cenas: [2], ensaio: [0, 1], rascunho: true }, { cenas: [2], ensaio: [0, 1], amostras: 48 }, { cenas: [2], ensaio: [5, 9] },
   ]) assert.equal(animar(ready, blender, request).reason, 'invalid-request', JSON.stringify(request));
   assert.deepEqual(blender.requests(), []);
 });
@@ -476,4 +599,16 @@ test('with the real ffmpeg, the frames become a silent clip of that length and o
 
   assert.deepEqual(streamsOf(clip).map(({ codec_type: type, nb_frames: frames }) => [type, Number(frames)]), [['video', 12]]);
   assert.ok(fs.existsSync(sheet));
+});
+
+test('with the real ffmpeg, the frames of a stretch are numbered again and last what the stretch lasts', needsFfmpeg, () => {
+  const pasta = newTemporaryFolder('estudio trecho ');
+  for (let frame = 31; frame <= 61; frame += 3) solidImage(path.join(pasta, `${String(frame).padStart(4, '0')}.png`), '#2050A0', '320x180');
+  const clip = path.join(pasta, 'saida', 'ensaio.mp4');
+
+  numberFrames(pasta);
+
+  assert.equal(encodeClip(tools, { quadros: 11 }, { pasta, target: clip, fps: 10 }), null);
+  const [video] = streamsOf(clip);
+  assert.deepEqual([Number(video.nb_frames), Math.round(Number(video.duration) * 10)], [11, 11]);
 });

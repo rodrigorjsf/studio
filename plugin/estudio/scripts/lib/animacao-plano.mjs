@@ -12,7 +12,8 @@ export const isAnimation = (cena) => cena?.tipo === 'animacao';
 
 // Every second is drawn frame by frame on her graphics card, and judged frame by frame.
 export const LONGEST_ANIMATION_SECONDS = 12;
-export const MOST_REALISTIC_SHOTS = 2;
+// One realista shot took nine of the sixteen hours the 3D of a Vídeo cost (ADR 0036).
+const MOST_REALISTIC_SHOTS = 1;
 const PURPOSES_OF_EXPLICATIVA = ['situar', 'explicar'];
 const MODEL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -30,19 +31,23 @@ export function animationShotProblem(cena) {
   return seconds > LONGEST_ANIMATION_SECONDS ? `an animacao lasts at most ${LONGEST_ANIMATION_SECONDS} s (this one ${Math.round(seconds * 100) / 100} s): split it, or give part of it another look` : null;
 }
 
+// A shot that already has its file (a Short shows the one of its long Vídeo) is not drawn again.
+export function realisticShotsProblem(cenas) {
+  const numbers = cenas.flatMap((cena, index) => (isAnimation(cena) && cena.nivel === REALISTA && cena.ativo === undefined ? [index + 1] : []));
+  return numbers.length <= MOST_REALISTIC_SHOTS ? null
+    : `cenas ${numbers.join(', ')} are ${REALISTA}: each takes hours of this computer and much of the plan's usage, so a Vídeo has at most ${MOST_REALISTIC_SHOTS}. Keep the moment the Vídeo is about, and make the others ${EXPLICATIVA} or another look`;
+}
+
 // What the 3D of the Vídeo adds up to, so she approves a Plano knowing it. Null when it has none.
 export function animationsOf(cenas) {
   const shots = cenas.filter(isAnimation);
   if (shots.length === 0) return null;
   const countOf = (level) => shots.filter(({ nivel }) => nivel === level).length;
-  const realistas = countOf(REALISTA);
   const seconds = shots.reduce((sum, { inicio, fim }) => sum + (isNumber(inicio) && isNumber(fim) ? fim - inicio : 0), 0);
   return {
-    realistas,
+    realistas: countOf(REALISTA),
     explicativas: countOf(EXPLICATIVA),
     modelos: [...new Set(shots.map(({ modelo }) => modelo).filter(isText))],
     segundos: Math.round(seconds * 10) / 10,
-    avisos: realistas > MOST_REALISTIC_SHOTS
-      ? [`${realistas} shots are ${REALISTA}: each takes hours of this computer and much of the plan's usage, so keep them to the ${MOST_REALISTIC_SHOTS} moments the Vídeo is about and make the others ${EXPLICATIVA}, or another look`] : [],
   };
 }
