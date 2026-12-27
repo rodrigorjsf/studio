@@ -101,7 +101,7 @@ A Projeto whose Vídeos start from a recording the Criadora makes; each has an O
 _Avoid_: normal, padrão, com rosto
 
 **Narrado**:
-A Projeto whose Vídeos the studio researches, scripts, narrates by text-to-speech and illustrates, with no recording by the Criadora — e.g. a faceless YouTube channel. Each topic yields one long horizontal Vídeo and three Shorts.
+A Projeto whose Vídeos the studio researches, scripts, narrates by text-to-speech and illustrates, with no recording by the Criadora — e.g. a faceless YouTube channel. Each topic yields one long horizontal Vídeo and three Shorts, or one Vídeo vertical avulso when the Kit delivers no 16:9.
 _Avoid_: canal dark (in definitions), faceless, automático
 
 **Kit de marca**:

@@ -862,4 +862,4 @@ Updated concepts/plugin-architecture.md, entities/studio-personas.md and overvie
 
 ## [2026-12-27] update | a standalone vertical Vídeo of a Narrado Projeto is delivered with no packaging sheet, no thumbnails and no Shorts, because its Kit delivers no 16:9 (plugin 0.13.1, issue #319)
 
-Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/kit.mjs, plugin/estudio/scripts/lib/entrega-narrado.mjs, plugin/estudio/scripts/lib/estado.mjs, plugin/estudio/skills/edicao/SKILL.md, tests/entrega-narrado.test.mjs, tests/estado-curtos.test.mjs.
+Updated concepts/plugin-architecture.md and overview.md; evidence: plugin/estudio/scripts/lib/kit.mjs, plugin/estudio/scripts/lib/entrega-narrado.mjs, plugin/estudio/scripts/lib/estado.mjs, plugin/estudio/skills/edicao/SKILL.md, tests/entrega-narrado.test.mjs, tests/estado-curtos.test.mjs.

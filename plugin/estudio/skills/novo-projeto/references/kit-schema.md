@@ -23,7 +23,7 @@ In the Estúdio's Remotion template, `src/_shared/kit.ts` loads this file for ev
 | `imagens` | `{prints, interacao}` (text) | Prints shown whole, with the highlighter on the quoted phrase | Prints, Interação com imagens |
 | `som` | `{efeitos}` (text) | `"sutis"` | Som. In a Narrado Vídeo it sets the sound effects the mix plays: none (`"nenhum"`), subtle, also when the text says neither, or striking (`"marcantes"`, louder but always under the voice). |
 | `musica.politica` | `"no-app"` (she adds music in Instagram/TikTok), `"arquivo-dela"` (she supplies a file), `"sem-musica"` | `"no-app"` | Música |
-| `entregaveis` | `{formatos: non-empty list of Formato, overlays: bool}` | `["9:16"]`, false | Entregáveis |
+| `entregaveis` | `{formatos: non-empty list of Formato, overlays: bool}`; in a Narrado Projeto, a list with no `"16:9"` makes every Vídeo that is no Short a standalone vertical one, with no packaging sheet, no thumbnails and no Shorts | `["9:16"]`, false | Entregáveis |
 | `plataformas` | non-empty list, without repeats, of `"reels"`, `"tiktok"` and `"shorts"`: the apps the Projeto posts on. The Social media writes the Texto do post only for these. **Optional:** a Kit without the field (made before it existed) reads as all three. | `["reels", "tiktok", "shorts"]` | Plataformas (asked after the catalogue, no briefing section) |
 | `creditos` | `{porVideo, porMes}`: Higgsfield credits (0 or more), or `null` when not set | both `null` | Orçamento de créditos |
 | `fazer`, `evitar` | text[] | `[]` | any topic ("sempre…", "nunca…") |

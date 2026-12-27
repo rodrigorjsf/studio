@@ -440,11 +440,12 @@ export function kitOfVideo(videoDir) {
 
 // A long Vídeo of a Narrado Projeto is a 16:9 one. Under a Kit that delivers no 16:9, a Vídeo that is
 // no Short stands alone: it has no packaging sheet, no thumbnails and no Shorts of its own. A Kit
-// that cannot be read, or that lists no Formato, is held as one that delivers it.
+// that cannot be read, or whose Formatos are not all known ones, is held as one that delivers it.
 const LONG_FORMATO = '16:9';
 export function deliversLongVideo(kit) {
   const formatos = kit?.entregaveis?.formatos;
-  return !Array.isArray(formatos) || formatos.length === 0 || formatos.includes(LONG_FORMATO);
+  const isKnown = Array.isArray(formatos) && formatos.length > 0 && formatos.every((formato) => FORMATOS.includes(formato));
+  return !isKnown || kit.formato === LONG_FORMATO || formatos.includes(LONG_FORMATO);
 }
 
 export function kitFileOfVideo(videoDir) {
