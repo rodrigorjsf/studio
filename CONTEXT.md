@@ -298,6 +298,10 @@ _Avoid_: rascunho (the whole shot, which the Crítico de 3D judges), prévia (th
 The numbers the approved cenas 3D of a Projeto had (light, camera, materials, movement), each with the shots it holds in, the lowest and highest approved and the refused ones. A new shot starts from them. The approved range is what was tried, never a limit.
 _Avoid_: preset, regra, limite (a limit of the studio refuses; a standard advises)
 
+**Peça pronta**:
+A part of a cena 3D that was approved once and is kept in the stage for any other, with the numbers it was approved with: the rough sea, its foam, the spray, the wet wood. A shot starts from it and is judged like any other.
+_Avoid_: preset, template, efeito, asset
+
 **Medida** (of a cena 3D):
 What the studio reads by itself in a drawing, in numbers, before the Crítico de 3D sees it: brightness, burnt area, how far the highlight stands out, the camera and the sun. A point of the Crítico that names one closes when it enters its target.
 _Avoid_: nota, avaliação (those are judgements), métrica

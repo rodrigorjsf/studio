@@ -57,6 +57,8 @@ Adjust by numbers. Every drawing answers `medidas`: read them before you look at
 2. **Materials and light.** Real colours, measured in the photographs. Two materials that are named must differ in grain, wetness and shine, not only in colour. One sun with a direction, so that every step has a lit side and a dark one; far things paler than near ones. A cut or a wall reads as one only when the light on it differs from the planes beside it: turn the sun, do not only darken the material.
 3. **Motion.** On the words that are said. Weight: things start slowly, settle, and nothing appears from one frame to the next. What grows, floods or slides is worked out again for every frame (`palco.alive`), never blended between a few stages.
 
+Rough sea, foam, spray, old boards and wet surfaces are pieces of the stage already ("Rough water and wet wood" in the manual), with the numbers of the shot that was approved. Start from them, never from water of your own, and spend your time on what the shot adds.
+
 To make one material stand out, darken the others and leave every colour true: a colour that changes to be noticed is read as a mistake.
 
 **Then hold the model against the Dossiê**, item by item, in `conferencia.json`, as "The model against the Dossiê" of the manual says: every colour, size, quantity and sign of its time that the picture shows. Do it with the first stills in front of you, before any draft, reading the Dossiê from the first claim to the last. An illustration or a photograph of another year never beats a claim. `animar` refuses a draft without it, and the Crítico de 3D receives it.

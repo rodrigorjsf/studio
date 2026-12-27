@@ -199,6 +199,14 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - **A point has numbers.** `medido`, `alvo` and `unidade` on a grave point of a code that can be measured, or `semMedida` with the reason; a point that names a measure of the studio closes by itself when a later drawing enters its target.
 - Proof: `tests/animacao-numeros.test.mjs`; a still and a rehearsal drawn and measured by Blender 5.3.1 in the cloud; the scenes of the first Vídeo with 3D shots drawn again small, where the measure of the foam accuses the draft that was refused for it (1.1%) and not the approved one (0%), and the camera and sun agree with the values read by hand. No Vídeo was made with it yet.
 
+## Built: what an approved 3D shot taught is a piece of the stage (plugin 0.13.0, ADR 0038)
+
+- **Pieces.** A rough sea (`sea`, `opensea`), one wave that breaks (`breaker`), a boat that rides them (`ride`), the water thrown up (`spray`), painted boards (`boards`) and any finish made wet (`wet`), with a wide lamp (`softlight`). Their defaults are the numbers of the first approved `realista` shot. They are in `kit_mar.py`, `kit_borrifo.py` and `kit_molhado.py`, beside the stage.
+- **No boat inside.** The distance to any object is worked out once in a box around it: it cuts the water, gathers the foam, keeps the lee and ends the drops.
+- **No white by a clock.** A stretch of the crest whitens when the break arrives, and what it leaves only fades: the defect that refused a whole draft cannot come from the piece.
+- **A start, not an approval.** The shot has its drafts, its looks and its measures like any other.
+- Proof: the approved shot drawn again with the pieces by Blender 5.3.1 in the cloud, small, beside the original; a pier, a rock seen from above and a vertical frame; `tests/animacao-instrucoes.test.mjs` holds the manual against the arguments the pieces take. No Vídeo has used them yet.
+
 ## Built: Gemini limits told apart (issue #223)
 
 - **Why.** Every HTTP 429 used to be one refusal, `limited`, and nothing waited; HTTP 402 read "try again in a few minutes"; the image model was fixed. In two sessions of a real channel all 30 answers 429 came from narration's requests-per-minute limit.

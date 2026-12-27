@@ -13,6 +13,9 @@ import bmesh
 import bpy
 from mathutils import Vector
 
+from kit_borrifo import KitDoBorrifo
+from kit_mar import KitDoMar
+from kit_molhado import KitDoMolhado
 from natureza import Natureza
 
 # `air` is how much of the physical sky is seen instead of the flat colour.
@@ -51,7 +54,7 @@ def to_hex(colour):
     return '#' + ''.join(f'{channel(value):02X}' for value in colour)
 
 
-class Palco(Natureza):
+class Palco(Natureza, KitDoMar, KitDoBorrifo, KitDoMolhado):
     def __init__(self, request, shot=None):
         self.request = request
         self.shot = shot or {}
@@ -371,6 +374,16 @@ class Palco(Natureza):
         data.color, data.energy, data.shadow_soft_size = self.color(color), energy, size
         made = self.link(name, data, parent=parent)
         made.location = at
+        return made
+
+    def softlight(self, name, at, to, size=6, energy=2000, color='#FFFFFF', spread=100):
+        """A round lamp `size` metres wide at `at`, turned to `to`: light with soft edges that fades with distance.
+        At night it is what gives water and foam a shape; the bare sky does not."""
+        data = bpy.data.lights.new(name, 'AREA')
+        data.shape, data.size, data.energy, data.color, data.spread = 'DISK', size, energy, self.color(color), math.radians(spread)
+        made = self.link(name, data)
+        made.location = at
+        made.rotation_euler = (Vector(to) - Vector(at)).to_track_quat('-Z', 'Y').to_euler()
         return made
 
     def camera(self, at, to, lens=40, end=None, end_to=None, blur=None):
