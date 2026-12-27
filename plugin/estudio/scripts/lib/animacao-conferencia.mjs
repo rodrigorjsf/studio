@@ -25,6 +25,7 @@ const EPOCA = 'epoca';
 // Every model has these four; its materials are named when a claim speaks of them.
 const REQUIRED = [COR, MEDIDA, QUANTIDADE, EPOCA];
 const ASPECTS = [...REQUIRED, MATERIAL];
+const AMOUNTS = [MEDIDA, QUANTIDADE];
 const MEASURE_TOLERANCE = 0.05;
 const ROUNDING = 1e-9;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -61,10 +62,12 @@ function amountProblem({
   return `the Dossiê says ${Array.isArray(dossie) ? shownRange(dossie) : dossie}${isText(unidade) ? ` ${unidade}` : ''} and the model has ${modelo}: correct the model`;
 }
 
+const COLOUR_NEEDED = 'modelo must be the colour the scripts have, as #RRGGBB, the name of a colour of the Kit, or the picture beside the model that gives it';
 function colourProblem({ modelo, afirmacao }, { scripts, texturas, cores, claims }) {
   if (texturas.includes(modelo)) return null;
+  if (!isText(modelo)) return COLOUR_NEEDED;
   const hex = HEX.test(modelo) ? modelo : Object.hasOwn(cores, modelo) && cores[modelo];
-  if (!hex) return 'modelo must be the colour the scripts have, as #RRGGBB, the name of a colour of the Kit, or the picture beside the model that gives it';
+  if (!hex) return COLOUR_NEEDED;
   if (!scripts.includes(modelo.toLowerCase())) return `${modelo} is in no script of the model: write the colour the scripts have`;
   const frase = claims.get(afirmacao);
   return frase === undefined || mayBeTheColourOf(frase, hex) ? null : `the Dossiê says "${frase}" and the model has ${hex}: correct the model`;
@@ -85,7 +88,7 @@ function itemProblem(item, context) {
   const isFromDossie = isText(afirmacao);
   if (isFromDossie && !context.claims.has(afirmacao)) return `${where}: the Dossiê has no claim ${afirmacao}`;
   if (!isFromDossie && !isText(item.base)) return `${where}: name the claim it comes from (afirmacao), or say in base what it was taken from (a photograph, the thing beside it, a guess)`;
-  const problem = [MEDIDA, QUANTIDADE].includes(aspecto) ? amountProblem(item, isFromDossie) : wordProblem(item, isFromDossie, context);
+  const problem = AMOUNTS.includes(aspecto) ? amountProblem(item, isFromDossie) : wordProblem(item, isFromDossie, context);
   return problem && `${where}: ${problem}`;
 }
 
@@ -100,11 +103,13 @@ function problemsOf({ itens, fora }, context) {
   ];
 }
 
-// The claims on how a thing looks that nothing answers. One that names a colour is answered by a colour.
+// The claims on how a thing looks that nothing answers. One that names a colour is answered by a colour,
+// and any other by one of what it says; a number may be a size or a count, whichever the words suggest.
+const answersOf = (said) => (said.some((aspecto) => AMOUNTS.includes(aspecto)) ? [...new Set([...said, ...AMOUNTS])] : said);
 function unansweredOf({ itens, fora }, claims) {
   return [...claims].flatMap(([afirmacao, frase]) => {
     const said = aspectsSaidIn(frase);
-    const aspectos = said.includes(COR) ? [COR] : said;
+    const aspectos = said.includes(COR) ? [COR] : answersOf(said);
     const isAnswered = Object.hasOwn(fora, afirmacao) || itens.some((item) => item?.afirmacao === afirmacao && aspectos.includes(item.aspecto));
     return aspectos.length === 0 || isAnswered ? [] : [{ afirmacao, aspectos, frase }];
   });

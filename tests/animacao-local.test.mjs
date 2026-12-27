@@ -427,6 +427,7 @@ test('the conference names each part whose colour, size, number or era is not wh
   assert.match(problemsWith(0, { unidade: undefined }), /unidade/);
   assert.match(problemsWith(1, { modelo: '#C1272D' }), /casco \(cor\): #C1272D is in no script of the model/);
   assert.match(problemsWith(1, { modelo: 'vermelho' }), /as #RRGGBB, the name of a colour of the Kit/);
+  assert.match(problemsWith(1, { modelo: ['#F2F0EA'] }), /as #RRGGBB, the name of a colour of the Kit/);
   assert.match(problemsWith(1, { modelo: 'destaque' }), /destaque is in no script of the model/);
   assert.match(problemsWith(1, { modelo: '#C8552A' }), /the Dossiê says "O casco era pintado de branco.*" and the model has #C8552A: correct the model/);
   assert.match(problemsWith(1, { afirmacao: 'a99' }), /the Dossiê has no claim a99/);
@@ -444,7 +445,7 @@ test('the conference names each part whose colour, size, number or era is not wh
     return animar(prepared, blender, { cenas: [EXPLANATORY], rascunho: true }).faltam.map(({ afirmacao, aspectos }) => [afirmacao, aspectos]);
   };
   const { itens, fora } = conference();
-  assert.deepEqual(missingWith({ itens }), [['a04', ['quantidade']]]);
+  assert.deepEqual(missingWith({ itens }), [['a04', ['quantidade', 'medida']]]);
   const era = itens.map((item) => (item.aspecto === 'cor' ? { ...item, afirmacao: undefined, base: 'fotografia' } : item));
   assert.deepEqual(missingWith({ itens: [...era, { parte: 'casco', aspecto: 'epoca', afirmacao: 'a02', dossie: 'branco', modelo: 'branco' }], fora }), [['a02', ['cor']]], 'a colour is answered by a colour');
   write(prepared.video, conferenceFile, '{"itens": [');

@@ -10,10 +10,14 @@ export const QUANTIDADE = 'quantidade';
 
 const NUMBER = '(?:\\d[\\d.,]*|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|quatorze|catorze|quinze|dezesseis|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|(?:duz|trez|quatroc|quinh|seisc|setec|oitoc|novec)ent[oa]s|mil)';
 const COMPOUND = `${NUMBER}(?:\\s+(?:e|uma?|${NUMBER}))*`;
-const UNIT = '(?:metros?|m|quilometros?|km|centimetros?|cm|milimetros?|mm|toneladas?|quilos?|kg|andar(?:es)?|pavimentos?|litros?|polegadas?)';
+const UNIT = '(?:metros?|m|quilometros?|km|centimetros?|cm|milimetros?|mm|toneladas?|quilos?|kg|andar(?:es)?|pavimentos?|litros?|polegadas?|graus?|hectares?|milhas?)';
 // What is counted and is no part of a thing: times, people, money, and the small words after a number.
 const NOT_A_PART = ['anos', 'dias', 'meses', 'horas', 'minutos', 'segundos', 'semanas', 'vezes', 'pessoas', 'mortos', 'mortes', 'vitimas', 'vidas', 'feridos', 'criancas', 'mulheres', 'homens', 'filhos', 'alunos', 'moradores', 'passageiros', 'tripulantes', 'funcionarios', 'trabalhadores', 'familias', 'reais', 'milhoes', 'depois', 'antes', 'mais', 'deles', 'delas', 'das', 'dos', 'nas', 'nos', 'aos'];
 const NOT_THE_ONLY_PART = ['vez', 'pessoa', 'sobrevivente', 'forma', 'maneira', 'coisa', 'chance', 'esperanca', 'certeza', 'resposta'];
+
+// Names that hold the word of a colour and are none.
+const NOT_A_COLOUR = /\b(?:azulej\w*|rio branco|cruz vermelha|ouro preto|caixas?[- ]pretas?)\b/g;
+const colourTextOf = (text) => text.replace(NOT_A_COLOUR, '');
 
 const SAYS = {
   [COR]: [/\b(?:branc|esbranquicad|pret[ao]|vermelh|avermelhad|azu[li]|azulad|verde|esverdead|amarel|cinza|cinzent|acinzentad|marro[mn]|laranja|alaranjad|bege|rox[ao]|dourad|pratead|pintad|cor(?:es)?\b)/],
@@ -31,7 +35,7 @@ const SAYS = {
 
 export function aspectsSaidIn(frase) {
   const text = foldedText(frase);
-  return Object.keys(SAYS).filter((aspecto) => SAYS[aspecto].some((pattern) => pattern.test(text)));
+  return Object.keys(SAYS).filter((aspecto) => SAYS[aspecto].some((pattern) => pattern.test(aspecto === COR ? colourTextOf(text) : text)));
 }
 
 function hueOf([red, green, blue], most, spread) {
@@ -50,20 +54,20 @@ function toneOf(hex) {
 const between = (matiz, from, to) => matiz >= from && matiz <= to;
 const FAMILIES = [
   [/\b(?:branc|esbranquicad)/, ({ saturacao, valor }) => valor >= 0.55 && saturacao <= 0.35],
-  [/\bpret[ao]/, ({ valor }) => valor <= 0.4],
-  [/\ba?cinz/, ({ saturacao }) => saturacao <= 0.35],
+  [/\bpret[ao]/, ({ valor }) => valor <= 0.45],
+  [/\ba?cinz/, ({ saturacao }) => saturacao <= 0.4],
   [/\b(?:a?vermelh)/, ({ matiz, saturacao }) => saturacao >= 0.25 && (matiz <= 30 || matiz >= 330)],
   [/\b(?:laranja|alaranjad)/, ({ matiz, saturacao }) => saturacao >= 0.25 && between(matiz, 8, 52)],
-  [/\bmarro[mn]/, ({ matiz, saturacao, valor }) => saturacao >= 0.15 && valor <= 0.75 && between(matiz, 0, 55)],
-  [/\b(?:amarel|dourad)/, ({ matiz, saturacao }) => saturacao >= 0.2 && between(matiz, 30, 75)],
-  [/\b(?:verde|esverdead)/, ({ matiz, saturacao }) => saturacao >= 0.1 && between(matiz, 60, 185)],
+  [/\bmarro[mn]/, ({ matiz, saturacao, valor }) => saturacao >= 0.15 && valor <= 0.85 && between(matiz, 0, 55)],
+  [/\b(?:amarel|dourad)/, ({ matiz, saturacao }) => saturacao >= 0.15 && between(matiz, 30, 75)],
+  [/\b(?:verde|esverdead)/, ({ matiz, saturacao }) => saturacao >= 0.1 && between(matiz, 40, 205)],
   [/\bazu/, ({ matiz, saturacao }) => saturacao >= 0.1 && between(matiz, 165, 270)],
   [/\brox[ao]/, ({ matiz, saturacao }) => saturacao >= 0.1 && between(matiz, 250, 335)],
 ];
 
 // Whether a colour may be one of those a claim names; true when the claim names none that is known here.
 export function mayBeTheColourOf(frase, hex) {
-  const text = foldedText(frase);
+  const text = colourTextOf(foldedText(frase));
   const named = FAMILIES.filter(([word]) => word.test(text));
   return named.length === 0 || named.some(([, holds]) => holds(toneOf(hex)));
 }

@@ -139,7 +139,7 @@ function prove(context, shot, { prova, inteira }) {
 
 // The stretch that changed, drawn over at each request: it is looked at and never judged.
 function rehearse(context, shot, { ensaio }) {
-  if (ensaio[1] > shot.segundos) return { refusal: { reason: 'invalid-request', cena: shot.cena, message: `cena ${shot.cena} lasts ${shot.segundos} s, so ensaio cannot go to ${ensaio[1]}` } };
+  if (ensaio[1] > shot.segundos + 1 / NARRADO_FPS) return { refusal: { reason: 'invalid-request', cena: shot.cena, message: `cena ${shot.cena} lasts ${shot.segundos} s, so ensaio cannot go to ${ensaio[1]}` } };
   const [de, ate] = ensaio.map((second) => Math.min(shot.noQuadro, 1 + Math.round(second * NARRADO_FPS)));
   const execucao = executionOf(context.dir, shot);
   const pasta = framesFolder(context, jsonDigestOf([sourceDigest(context, shot, execucao), de, ate]));
