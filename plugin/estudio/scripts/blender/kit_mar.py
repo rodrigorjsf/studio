@@ -42,12 +42,17 @@ def cloud(x, y, z=0.0, octaves=4):
     return total / weights
 
 
+def curves_of(owner):
+    action = owner.animation_data and owner.animation_data.action
+    if not action:
+        return []
+    return list(action.fcurves) if hasattr(action, 'fcurves') else [
+        curve for layer in action.layers for strip in layer.strips for bag in strip.channelbags for curve in bag.fcurves]
+
+
 def straight(owner):
     """Straight lines between the keys of a clock, which Blender would otherwise ease in and out."""
-    action = owner.animation_data.action
-    curves = action.fcurves if hasattr(action, 'fcurves') else [
-        curve for layer in action.layers for strip in layer.strips for bag in strip.channelbags for curve in bag.fcurves]
-    for curve in curves:
+    for curve in curves_of(owner):
         for key in curve.keyframe_points:
             key.interpolation = 'LINEAR'
 
@@ -372,7 +377,7 @@ class Sea:
         angle = np.arctan2(away[..., 1] * ahead[0] - away[..., 0] * ahead[1], away[..., 0] * ahead[0] + away[..., 1] * ahead[1])
         radius = np.hypot(away[..., 0], away[..., 1])
         there = self.breaker.at if self.breaker else self.bodies[0].track.at(self.bodies[0].which, 0.0)[0][:2] if self.bodies else None
-        subject = np.median(radius[0]) if there is None else np.hypot(*(there - places[0, :2]))
+        subject = np.median(radius[0]) if there is None else np.hypot(*(there - eye))
         subject = float(np.clip(np.hypot(subject, places[0, 2]), 6, 400))
         if np.ptp(angle) > math.radians(110):                                   # looking down on it: an even grid
             low, high = seen.reshape(-1, 2).min(0), seen.reshape(-1, 2).max(0)
@@ -680,6 +685,9 @@ class KitDoMar:
         if heel:
             roll = roll + heavy(np.interp(times, *zip(*heel)), 6.4, 0.92, step)
         made.rotation_mode = 'XYZ'
+        for curve in curves_of(made):                                           # its own moves are in `own`: a key left between two frames would smear one
+            if curve.data_path in ('location', 'rotation_euler'):
+                curve.keyframe_points.clear()
         for k, (place, turned) in enumerate(own):
             z, bow, side = (float(np.interp(k / self.fps, times, series)) for series in (up, pitch, roll))
             made.location = place + Vector((0, 0, z))

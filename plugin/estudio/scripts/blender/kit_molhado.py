@@ -20,7 +20,7 @@ class Finish(Nos):
         self.at = coordinates.outputs['Object']
         if on is not None:                                                      # in metres, whatever the scale of the thing
             bpy.context.view_layer.update()
-            self.at = self.node('ShaderNodeVectorMath', operation='MULTIPLY', into={0: self.at, 1: tuple(on.matrix_world.to_scale())})
+            self.at = self.node('ShaderNodeVectorMath', operation='MULTIPLY', into={0: self.at, 1: tuple(abs(part) for part in on.matrix_world.to_scale())})
 
     def grain(self, size, octaves=5, stretch=None, rough=0.6, where=None):
         where = where or self.at

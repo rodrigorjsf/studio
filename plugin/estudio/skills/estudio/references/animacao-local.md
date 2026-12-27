@@ -134,7 +134,7 @@ Call them in this order: the moves of the boat itself (`move`, `turn`), then `ri
 
 - **What was refused**, so do not go back to it: foam added by a clock, which lights up in place; foam brighter than `#DADCD6` or with less relief; 210 thousand drops running off the deck, which read as snow; a second light on what is wet, which gave it blue spots like plastic.
 - **It takes time to prepare**: about half a minute before the first frame, once for each request, so ask for all your stills in one, and some 3 s in each frame.
-- **What it does not do**: a camera that turns or orbits by more than about 110 degrees in the shot, whose sea is even and coarse and ends before the horizon; water that stays on a deck, water running off an edge, rain, wakes, and a wave that turns over on a beach. The code of the pieces is in `kit_mar.py`, `kit_borrifo.py` and `kit_molhado.py`, beside the stage. A shot that needs more imports from them (`from kit_mar import cloud`) and never edits them.
+- **What it does not do**: a camera that sees more than about 110 degrees in all, its lens and its turn together, whose sea is even and coarse and ends before the horizon; water that stays on a deck, water running off an edge, rain, wakes, and a wave that turns over on a beach. The code of the pieces is in `kit_mar.py`, `kit_borrifo.py` and `kit_molhado.py`, beside the stage. A shot that needs more imports from them (`from kit_mar import cloud`) and never edits them.
 - **It does not judge itself.** The shot has its drafts and its three looks like any other, and `branco.nasceNoLugar` says whether the foam lights up in place.
 
 ## The model against the Dossiê
