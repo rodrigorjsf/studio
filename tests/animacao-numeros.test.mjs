@@ -13,7 +13,7 @@ import {
 } from '../plugin/estudio/scripts/lib/animacao-medidas.mjs';
 import { compared, learnApproved, learnRefused, standardsFor } from '../plugin/estudio/scripts/lib/animacao-padroes.mjs';
 import {
-  isDoubted, measuredPoints, measuredProblem, pointNumbersProblem, reaches, withReading,
+  isDoubted, measuredPoints, measuredProblem, pointNumbersProblem, reaches, withHighlight, withReading,
 } from '../plugin/estudio/scripts/lib/animacao-pontos.mjs';
 
 after(cleanup);
@@ -134,6 +134,8 @@ test('each measure is told from what was approved, what was refused and what nob
   assert.equal(situation('claridade.media', 104, { ...night, luz: 'dia' }), 'dentro', 'the light of the shot picks the standard');
   assert.deepEqual([30, 25.5, 25, 7].map((valor) => situation('destaque.contraste', valor)), ['dentro', 'nunca-usado', 'reprovado', 'reprovado']);
   assert.deepEqual(['#586E71', '#596F72', '#61798C', '#FF0000'].map((valor) => situation('mar.cor', valor)), ['dentro', 'dentro', 'reprovado', 'nunca-usado']);
+  const twoColours = { padroes: [{ ...STANDARDS.padroes[3], origem: [{ valor: '#586E71' }, { valor: '#778899' }] }] };
+  assert.equal(compared(twoColours, night, [{ parametro: 'mar.cor', valor: '#778899' }])[0].situacao, 'dentro');
   assert.equal(situation('lente', 37), undefined, 'a measure with no standard goes as it is');
   assert.equal(situation('claridade.media', 63, { nivel: 'realista', luz: 'noite' }), undefined);
   const refusedInside = { padroes: [{ ...STANDARDS.padroes[0], reprovados: [{ valor: 106, codigo: 'luz' }], origem: [{ valor: 112 }] }] };
@@ -192,6 +194,9 @@ test('a point about one highlight is never answered by the measure of another', 
   const together = [at(1, 77.6), at(1, 0, 'concreto contra casco')];
   assert.deepEqual(closed(together, { onde: 'Concreto contra casco' }), [[0, false]]);
   assert.deepEqual(closed(together, { onde: 'no convés' }), [], 'with two at one second, words that name neither say nothing');
+  const recorded = withHighlight(highlight({ onde: 'concreto contra casco' }), together);
+  assert.deepEqual(closed([at(1, 77.6)], recorded), [], 'the one it was about left the file, and the other answers nothing');
+  assert.deepEqual(closed([at(1.4, 30, 'concreto contra casco')], recorded), [[30, true]]);
 
   const problem = (point, medidas, before = []) => measuredProblem({ cena: 4, ...highlight(point) }, { medidas, before }, true);
   assert.equal(problem({ medido: 0, onde: 'concreto contra casco' }, together), null);
@@ -359,6 +364,13 @@ test('a clip that takes the place of another takes the place of its values, and 
   learn(prepared, DAY, [brightness(125)]);
   const [chosen] = standardsOf(prepared);
   assert.deepEqual([standardsOf(prepared).length, chosen.padrao, chosen.faixaAprovada, chosen.escolhido], [1, 114, [99, 125], { padrao: 114, faixaAprovada: [99, 119] }]);
+
+  writeStandards(prepared, { padroes: [{ parametro: 'claridade.media', contexto: { nivel: 'explicativa' }, padrao: 114, faixaAprovada: [99, 119], origem: [{ video: VIDEO, cena: EXPLANATORY, valor: 114 }] }] });
+  learn(prepared, DAY, [brightness(130)]);
+  assert.deepEqual([standardsOf(prepared)[0].padrao, standardsOf(prepared)[0].faixaAprovada], [114, [99, 130]], 'a range wider than its shots was written by hand');
+
+  learn(prepared, DAY, []);
+  assert.deepEqual(standardsOf(prepared)[0].faixaAprovada, [99, 119], 'a clip with nothing to teach takes away what the one before it taught');
 });
 
 test('the values of shots of different light, framing or subject never share a standard', () => {
@@ -369,7 +381,7 @@ test('the values of shots of different light, framing or subject never share a s
   learn(prepared, { ...DAY, assunto: 'mar calmo' }, [rough(0.1)], 4);
   assert.deepEqual(standardsOf(prepared).map(({ contexto, faixaAprovada }) => [contexto.assunto, faixaAprovada]), [[undefined, [0.05, 0.05]], ['mar agitado', [0.6, 0.6]], ['mar calmo', [0.1, 0.1]]]);
 
-  learnRefused(prepared.video, undefined, [{ parametro: 'claridade.media', medido: 104, codigo: 'luz', ponto: 'claro demais' }], { video: VIDEO, cena: 4 });
+  learnRefused(prepared.video, { nivel: 'explicativa' }, [{ parametro: 'claridade.media', medido: 104, codigo: 'luz', ponto: 'claro demais' }], { video: VIDEO, cena: 4 });
   assert.equal(standardsOf(prepared).length, 3, 'a drawing that never said its light teaches nothing');
 });
 
@@ -427,9 +439,15 @@ test('what is corrected in the numbers of a shot counts at once, and what has no
   writeNumbers(prepared, EXPLANATORY, numbers({ destaques: [{ objeto: 'escada', segundo: 1.5 }] }));
   const again = draw(prepared, blender, EXPLANATORY, { rascunho: true });
   assert.deepEqual([again.reaproveitada, light(again).situacao], [true, 'dentro']);
-  assert.match(again.aviso, /no measure of escada \(1.5 s\): ask for a still/);
+  assert.match(again.aviso, /no measure of escada \(1.5 s\): a still of that second/);
   assert.equal(numbersOfShot(prepared, EXPLANATORY).aviso, again.aviso);
   assert.equal(numbersOfShot(prepared, EXPLANATORY).contexto.luz, 'dia');
+
+  writeNumbers(prepared, EXPLANATORY, numbers({ valores: [{ parametro: 'mar.cor', valor: '#61798C', unidade: 'sRGB' }] }));
+  const color = numbersOfShot(prepared, EXPLANATORY).medidas.filter(({ parametro }) => parametro === 'mar.cor');
+  assert.deepEqual(color.map(({ valor, situacao, declarado }) => [valor, situacao, declarado]), [['#61798C', 'reprovado', true]]);
+  judge(prepared, EXPLANATORY, 'rascunho', [{ olhar: 'fatos', ...point(EXPLANATORY, { codigo: 'luz', parametro: 'claridade.media', medido: light(again).valor, alvo: [60, 70], unidade: '0 a 255', semMedida: undefined }) }]);
+  assert.deepEqual(standardsOf(prepared).slice(0, 2).map(({ contexto, reprovados }) => [contexto.luz, reprovados.length]), [['dia', 1], ['noite', 1]], 'the refused value goes to the light the file says now');
 });
 
 test('numeros-da-cena gives the standards of the shot, what is missing and what the last drawing measured', () => {

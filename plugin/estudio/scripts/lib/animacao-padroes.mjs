@@ -73,7 +73,7 @@ function situationOf(valor, standard) {
   const {
     padrao, faixaAprovada, reprovados, origem,
   } = standard;
-  if (isHex(valor) ? areColours(padrao) && isSameColour(valor, padrao) : valor === padrao || origem.some((entry) => entry.valor === valor)) return DENTRO;
+  if ([padrao, ...origem.map((entry) => entry.valor)].some((approved) => (isHex(valor) ? areColours(approved) && isSameColour(valor, approved) : approved === valor))) return DENTRO;
   // A range runs over what was refused inside it, in a shot that had another defect or none to be compared.
   const isAtRefused = typeof valor === 'number' && reprovados.some((refused) => typeof refused.valor === 'number' && Math.abs(refused.valor - valor) <= Math.abs(refused.valor) * NEAR_REFUSED);
   if (!isAtRefused && typeof valor === 'number' && isRange(faixaAprovada) && isIn(valor, faixaAprovada)) return DENTRO;
@@ -107,9 +107,17 @@ function newStandard({ parametro, unidade }, contexto) {
 }
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value);
-// Whether the values of a standard were written by hand, and not learned from shots.
-const isChosen = ({ escolhido, origem, padrao, faixaAprovada }) => escolhido !== undefined
-  || (!origem.some(({ valor }) => valor !== undefined) && (isValue(padrao) || isRange(faixaAprovada)));
+// Whether the values of a standard were written by hand: they are not what its shots give.
+function isChosen({
+  escolhido, origem, padrao = null, faixaAprovada = null,
+}) {
+  if (escolhido !== undefined) return true;
+  const learned = workedOut({ origem });
+  return (isValue(padrao) && padrao !== learned.padrao) || (isRange(faixaAprovada) && faixaAprovada.join() !== learned.faixaAprovada?.join());
+}
+function keepChosen(standard) {
+  if (isChosen(standard)) standard.escolhido ??= { padrao: standard.padrao ?? null, faixaAprovada: standard.faixaAprovada ?? null };
+}
 const hasKeysOf = (one, other) => Object.keys(one).sort().join() === Object.keys(other).sort().join();
 
 // The standard a value goes to: one written by hand that holds in the shot, or the one of its own context. A
@@ -151,6 +159,7 @@ export function learnApproved(dir, { contexto, medidas }, origem) {
   const touched = new Set(padroes.filter((standard) => standard.origem.some(isOfThisShot)));
   if (values.length === 0 && touched.size === 0) return null;
   for (const standard of touched) {
+    keepChosen(standard);
     standard.origem = standard.origem.filter((entry) => !isOfThisShot(entry));
     Object.assign(standard, workedOut(standard));
   }
@@ -158,7 +167,7 @@ export function learnApproved(dir, { contexto, medidas }, origem) {
   for (const medida of values) {
     const { standard, isNew } = placeOf(padroes, medida, contexto);
     if (isNew) novos.add(medida.parametro);
-    if (isChosen(standard)) standard.escolhido ??= { padrao: standard.padrao ?? null, faixaAprovada: standard.faixaAprovada ?? null };
+    if (!touched.has(standard)) keepChosen(standard);
     standard.origem.push({ ...origem, valor: medida.valor });
     touched.add(standard);
   }
@@ -172,7 +181,7 @@ export function learnApproved(dir, { contexto, medidas }, origem) {
 export function learnRefused(dir, contexto, points, origem) {
   const measured = points.filter(({ parametro, medido }) => isText(parametro) && isValue(medido));
   const { document, problem } = readPadroes(dir);
-  if (problem || !contexto || measured.length === 0) return;
+  if (problem || !contexto.luz || measured.length === 0) return;
   for (const { parametro, medido, unidade, codigo, ponto, onde } of measured) {
     const { standard } = placeOf(document.padroes, { parametro, unidade }, contexto);
     const refused = {

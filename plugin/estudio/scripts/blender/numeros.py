@@ -97,19 +97,22 @@ def is_clear(item):
     return bool(covers) and max(covers) < SEE_THROUGH
 
 
-def first_seen(scene, depsgraph, line, named):
-    """The name of what the camera sees on that line, through what is not drawn and through a clear body
-    that was not asked for."""
+def seen_on(scene, depsgraph, line, marks):
+    """The mark of what the camera sees on that line, through what is not drawn. A clear body is looked
+    through too, unless it is the highlight: with nothing marked behind it, its own mark counts."""
     origin, direction = line
+    passed = BACKGROUND
     for _ in range(MOST_LAYERS):
         found, place, _, _, item, _ = scene.ray_cast(depsgraph, origin, direction)
         if not found:
-            return None
-        name = item.original.name if item.original else item.name
-        if not is_not_drawn(item) and (name in named or not is_clear(item)):
-            return name
+            break
+        if not is_not_drawn(item):
+            mark = marks.get(item.original.name if item.original else item.name, BACKGROUND)
+            if mark == FRONT or not is_clear(item):
+                return passed if mark == BACKGROUND else mark
+            passed = passed if mark == BACKGROUND else mark
         origin = place + direction * STEP_THROUGH
-    return None
+    return passed
 
 
 def lines_of(scene, camera, wide, high):
@@ -135,18 +138,14 @@ def is_copied(item):
     return item.instance_type != 'NONE' or (item.parent and item.parent.instance_type != 'NONE') or any(change.type == 'NODES' for change in item.modifiers)
 
 
-def cells_around(scene, depsgraph, items, wide, high):
-    """The part of the grid the objects are in, with what is beside them: left, top, right and bottom."""
+def cells_around(scene, depsgraph, item, wide, high):
+    """The part of the grid an object is in, with what is beside it: left, top, right and bottom."""
     whole = (0, 0, wide, high)
-    corners = []
-    for item in items:
-        if is_copied(item):
-            return whole
-        if item.type == 'EMPTY':
-            continue
-        made = item.evaluated_get(depsgraph)
-        corners += [world_to_camera_view(scene, scene.camera, made.matrix_world @ Vector(corner)) for corner in made.bound_box]
-    if not corners or min(corner.z for corner in corners) <= 0:
+    if is_copied(item):
+        return whole
+    made = item.evaluated_get(depsgraph)
+    corners = [world_to_camera_view(scene, scene.camera, made.matrix_world @ Vector(corner)) for corner in made.bound_box]
+    if min(corner.z for corner in corners) <= 0:
         return whole
     across, down = [corner.x * wide for corner in corners], [(1 - corner.y) * high for corner in corners]
     left, right = (max(0, min(wide, math.floor(end))) for end in (min(across) - AROUND, max(across) + AROUND + 1))
@@ -180,23 +179,28 @@ def mask_of(palco, wide, high, asked):
     seen = [None] * (wide * high)
 
     def look(cell):
-        return marks.get(first_seen(scene, depsgraph, lines[cell], marks), BACKGROUND)
+        return seen_on(scene, depsgraph, lines[cell], marks)
 
-    def look_at(left, top, right, bottom):
-        block = block_for([row * wide + column for row in range(top, bottom) for column in range(left, right)], look)
+    def look_around(items, wanted):
+        """Whether the parts of the picture these objects are in could be looked at, and well enough to say
+        that none of them is seen."""
+        parts = {cells_around(scene, depsgraph, item, wide, high) for item in items if item.type != 'EMPTY'}
+        inside = {row * wide + column for left, top, right, bottom in parts for row in range(top, bottom) for column in range(left, right)}
+        block = block_for(sorted(cell for cell in inside if seen[cell] is None), look)
         if block is None:
             return False
-        for row in range(top, bottom, block):
-            for column in range(left, right, block):
-                cells = [r * wide + c for r in range(row, min(row + block, bottom)) for c in range(column, min(column + block, right)) if seen[r * wide + c] is None]
-                mark = look(cells[len(cells) // 2]) if cells else None
-                for cell in cells:
-                    seen[cell] = mark
-        return True
+        for left, top, right, bottom in parts:
+            for row in range(top, bottom, block):
+                for column in range(left, right, block):
+                    cells = [r * wide + c for r in range(row, min(row + block, bottom)) for c in range(column, min(column + block, right)) if seen[r * wide + c] is None]
+                    mark = look(cells[len(cells) // 2]) if cells else None
+                    for cell in cells:
+                        seen[cell] = mark
+        return block == 1 or wanted in seen
 
-    if not look_at(*cells_around(scene, depsgraph, front or behind, wide, high)):
+    if front and not look_around(front, FRONT):
         return None
-    if front and behind and seen.count(BEHIND) < FEWEST_BEHIND and not look_at(*cells_around(scene, depsgraph, behind, wide, high)):
+    if behind and seen.count(BEHIND) < FEWEST_BEHIND and not look_around(behind, BEHIND):
         return None
     return ''.join(mark or BACKGROUND for mark in seen)
 
@@ -205,8 +209,11 @@ def measured(palco, asked):
     """Every number of the shot the studio asked for (`medir` of the request)."""
     scene = palco.scene
     wide, high = asked['grade']
+    masks = [mask_of(palco, wide, high, one) for one in asked['destaques']]
+    lost = [name for one, mask in zip(asked['destaques'], masks) if mask is None for name in (*one['objeto'], *one['contra'])]
     return {
         'camera': [camera_at(scene, frame) for frame in asked['quadros']],
         'luz': light_of(scene),
-        'mascaras': [mask_of(palco, wide, high, one) for one in asked['destaques']],
+        'mascaras': masks,
+        **({'semMascara': f'there are too many copies in the scene to look for {", ".join(lost)} in time'} if lost else {}),
     }

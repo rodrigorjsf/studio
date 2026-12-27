@@ -4,11 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { standingOfShot } from './animacao-andamento.mjs';
-import { animationStage } from './animacao-cena.mjs';
+import { animationShot, animationStage } from './animacao-cena.mjs';
+import { measuredAgain } from './animacao-numeros.mjs';
 import { learnRefused } from './animacao-padroes.mjs';
 import { isAnimation } from './animacao-plano.mjs';
 import {
-  measuredProblem, POINT_NUMBERS, pointNumbersProblem, withReading,
+  measuredProblem, POINT_NUMBERS, pointNumbersProblem, withHighlight, withReading,
 } from './animacao-pontos.mjs';
 import {
   addToRegistro, earlierPointsOf, ETAPA_CLIPE, CODES_OF_LOOK, ETAPAS, FRACO, GRAVE, looksOf, progressOf, ETAPA_RASCUNHO, readRegistro,
@@ -120,15 +121,16 @@ export function registrarCritica3d(folder, projetoNome, videoNome, critiqueText)
     }) => ({
       cena, arquivo, sha256, execucao,
     })),
-    pontos,
+    pontos: pontos.map((point) => withHighlight(point, drawings.find(({ cena }) => cena === point.cena).medidas)),
     naoConferido,
     ...(custo && { custo }),
     em: nowOf().toISOString(),
   });
   if (custo) addCostToInternalCounters(dir, custo);
-  for (const { cena, arquivo, contexto, medidas } of drawings) {
+  for (const drawing of drawings) {
+    const { cena, arquivo, medidas } = drawing;
     const graves = pontos.filter((point) => point.cena === cena && point.peso === GRAVE).map((point) => withReading(point, medidas));
-    learnRefused(dir, contexto, graves, { video, cena, versao: arquivo });
+    learnRefused(dir, measuredAgain(dir, animationShot(stage, cena), drawing).contexto, graves, { video, cena, versao: arquivo });
   }
   const updated = readRegistro(dir);
   return {

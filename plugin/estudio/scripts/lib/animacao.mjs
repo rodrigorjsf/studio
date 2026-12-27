@@ -129,7 +129,8 @@ function drawMeasured(context, shot, { drawing, frames, pictures }) {
     const { contexto, medidas } = measuresOf(context, shot, {
       asked, numeros: run.numeros, frames, ...pictures,
     });
-    return { contexto, medidas, ...(run.semNumeros && { semNumeros: run.semNumeros }) };
+    const semNumeros = run.semNumeros ?? run.numeros?.semMascara;
+    return { contexto, medidas, ...(semNumeros && { semNumeros }) };
   };
   return { ...run, measured };
 }
@@ -248,7 +249,7 @@ function draw(context, shot, { rascunho }) {
   if (before) {
     const { medidas } = measuredAgain(dir, shot, before);
     return {
-      cena: shot.cena, arquivo: before.arquivo, segundos: shot.segundos, reaproveitada: true, medidas, ...notMeasured(dir, shot, medidas), ...pointsNow(context, shot, before),
+      cena: shot.cena, arquivo: before.arquivo, segundos: shot.segundos, reaproveitada: true, medidas, ...notMeasured(dir, shot, { ...before, medidas }), ...pointsNow(context, shot, before),
     };
   }
 
@@ -302,7 +303,7 @@ function draw(context, shot, { rascunho }) {
     reaproveitada: false,
     medidas,
     ...(semNumeros && { semNumeros }),
-    ...notMeasured(dir, shot, medidas),
+    ...notMeasured(dir, shot, { medidas, semNumeros }),
     ...pointsNow(context, shot, { ...drawing, medidas }),
     motor: shot.desenho.motor,
     amostras: shot.desenho.amostras,

@@ -45,7 +45,7 @@ Before the first frame, read the numbers of each shot:
 "<node>" "<plugin>/scripts/estudio.mjs" numeros-da-cena "<estudio>" "<projeto>" "<nome do vídeo>" <cena>
 ```
 
-`padroes` has what was approved and refused in shots like this one, `medidas` what the studio measured in this file, `pontos` which of the points before are closed. A value never used before is no defect, and one inside the range is no proof that the picture is good: they tell you where to look and what to ask for.
+`padroes` has what was approved and refused in shots like this one, `medidas` what the studio measured in this file, `pontos` which of the points before are closed. A value never used before is no defect, and one inside the range is no proof that the picture is good: they tell you where to look and what to ask for. A measure with `declarado` is what the Animador 3D wrote, not what the studio read, so no point closes by it. `aviso` and `semNumeros` say that a highlight was not measured in this file, which is no defect of the picture: judge it with your eyes, and leave the still they ask for to the Animador 3D.
 
 1. **The whole shot, small.** Tile one frame every quarter of a second, 12 to a sheet, and look at every sheet:
 

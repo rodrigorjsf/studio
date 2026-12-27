@@ -109,22 +109,26 @@ export function askedOfBlender({ dir, tamanho }, shot, frames) {
 const besideStandards = ({ dir }, contexto, motivos, medidas) => compared(readPadroes(dir).document ?? { padroes: [] }, contexto, medidas)
   .map((medida) => ({ ...medida, ...(motivos?.[medida.parametro] && { motivo: motivos[medida.parametro] }) }));
 
+const declaredIn = ({ valores }) => valores.map(({ parametro, valor, unidade }) => ({
+  parametro, valor, unidade, declarado: true,
+}));
+
 // A drawing's measures beside what the numbers file and the standards say now, which may have changed since.
 export function measuredAgain(dir, shot, { contexto, medidas = [] }) {
   const { numbers } = readNumbers(dir, shot);
   const now = { ...contexto, ...contextOf(shot, numbers) };
-  return {
-    contexto: now, medidas: besideStandards({ dir }, now, numbers?.motivos, medidas.map(({
-      padrao, faixaAprovada, situacao, ...medida
-    }) => medida)),
-  };
+  const measured = medidas.filter(({ declarado }) => !(numbers && declarado)).map(({
+    padrao, faixaAprovada, situacao, ...medida
+  }) => medida);
+  return { contexto: now, medidas: besideStandards({ dir }, now, numbers?.motivos, [...measured, ...(numbers ? declaredIn(numbers) : [])]) };
 }
 
 // The highlights of the numbers file a drawing has no measure of, in words, or nothing.
-export function notMeasured(dir, shot, medidas = []) {
+export function notMeasured(dir, shot, { medidas = [], semNumeros }) {
   const { numbers } = readNumbers(dir, shot);
   const missing = (numbers?.destaques ?? []).filter((one) => !medidas.some(({ parametro, segundo, onde }) => parametro === HIGHLIGHT_MEASURE && segundo === one.segundo && onde === placeOfHighlight(one)));
-  return missing.length > 0 && { aviso: `this drawing has no measure of ${missing.map((one) => `${placeOfHighlight(one)} (${one.segundo} s)`).join(', ')}: ask for a still of that second (prova)` };
+  const cure = semNumeros ? 'Blender could not look for them (semNumeros), so give their place in the picture, [x, y, width, height], instead of their names' : 'a still of that second (prova) measures them';
+  return missing.length > 0 && { aviso: `this drawing has no measure of ${missing.map((one) => `${placeOfHighlight(one)} (${one.segundo} s)`).join(', ')}: ${cure}` };
 }
 
 // Every measure of a drawing beside its standard: what Blender said of the scene (`numeros`), what the
@@ -150,9 +154,7 @@ export function measuresOf(context, shot, {
     }),
     ...highlights,
     ...sceneMeasures(numeros, NARRADO_FPS),
-    ...(numbers?.valores ?? []).map(({ parametro, valor, unidade }) => ({
-      parametro, valor, unidade, declarado: true,
-    })),
+    ...(numbers ? declaredIn(numbers) : []),
   ]);
   return { contexto, medidas };
 }
@@ -197,7 +199,7 @@ export function numerosDaCena(folder, projetoNome, videoNome, cenaText) {
       desenho: last.arquivo,
       medidas,
       ...(last.semNumeros && { semNumeros: last.semNumeros }),
-      ...notMeasured(dir, shot, medidas),
+      ...notMeasured(dir, shot, { ...last, medidas }),
       pontos: measuredPoints(standingPointsOf(progress), medidas),
     }),
   };

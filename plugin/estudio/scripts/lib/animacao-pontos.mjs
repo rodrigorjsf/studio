@@ -26,12 +26,17 @@ export function reaches(valor, alvo) {
 }
 
 // What the studio measured of the thing a point is about, or undefined when it measured nothing of it. Each
-// highlight is another thing, told by its second and, when two have the same one, by its `onde`; of the rest
-// the nearest second counts. What the Animador 3D wrote of its own scripts (`declarado`) is no measure.
-function measureOf({ parametro, segundo, onde }, medidas = []) {
+// highlight is another thing, told by its second and, when two have the same one, by its `onde`; a recorded
+// point keeps the one it was about (`destaque`). Of the rest the nearest second counts. What the Animador 3D
+// wrote of its own scripts (`declarado`) is no measure.
+function measureOf({
+  parametro, segundo, onde, destaque,
+}, medidas = []) {
   const known = medidas.filter((medida) => medida.parametro === parametro && !medida.declarado);
   const isFar = ({ segundo: at }) => Math.abs((at ?? segundo ?? 0) - (segundo ?? at ?? 0));
-  if (!HIGHLIGHT.test(parametro)) return known.sort((one, other) => isFar(one) - isFar(other))[0];
+  const nearest = (list) => list.sort((one, other) => isFar(one) - isFar(other))[0];
+  if (!HIGHLIGHT.test(parametro)) return nearest(known);
+  if (destaque !== undefined) return nearest(known.filter((medida) => medida.onde === destaque));
   const ofItsMoment = known.filter((medida) => isFar(medida) <= SAME_MOMENT);
   return ofItsMoment.length === 1 ? ofItsMoment[0] : ofItsMoment.find((medida) => isText(onde) && foldedText(medida.onde) === foldedText(onde));
 }
@@ -81,6 +86,12 @@ export const measuredPoints = (points, medidas) => points.flatMap((point) => {
     parametro: point.parametro, ...(segundo !== undefined && { segundo }), ...(onde && { onde }), antes: point.medido, alvo: point.alvo, unidade: point.unidade, agora: measure.valor, fechado: reaches(measure.valor, point.alvo),
   }];
 });
+
+// A point as it is recorded: with the highlight it is about, whatever the numbers of the shot say later.
+export function withHighlight(point, medidas) {
+  const measure = isText(point.parametro) && HIGHLIGHT.test(point.parametro) ? measureOf(point, medidas) : undefined;
+  return measure ? { ...point, destaque: measure.onde } : point;
+}
 
 // A point with the studio's number in the place of the one that was read by eye.
 export const withReading = (point, medidas) => ({ ...point, medido: (isText(point.parametro) ? measureOf(point, medidas)?.valor : undefined) ?? point.medido });

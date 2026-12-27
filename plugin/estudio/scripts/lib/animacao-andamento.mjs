@@ -95,14 +95,16 @@ export function clipReceiptRefusal({ dir, document }, cena, file) {
 }
 
 // Gives the numbers of a clip that entered the Plano to the standards of the Projeto. One that went on with
-// a grave point after the last round was let through, not approved, and teaches nothing.
+// a grave point after the last round was let through, not approved, and teaches nothing: what the clip it
+// takes the place of had taught goes away all the same.
 export function learnFromClip({ dir, document, video }, cena, file) {
   const registro = readRegistro(dir);
   const shot = animationShot({ dir, document }, cena);
   const progress = progressOf(registro, shot);
   const clip = progress.clips.findLast(({ arquivo }) => arquivo === file);
-  if (!clip?.medidas || pointsOfClip(progress, clip).some(({ peso }) => peso === GRAVE)) return null;
+  if (!clip) return null;
   const { contexto, medidas } = measuredAgain(dir, shot, clip);
   const points = pointsOfClip(progress, clip);
-  return learnApproved(dir, { contexto, medidas: medidas.filter((medida) => !isDoubted(medida, points)) }, { video, cena });
+  const isApproved = clip.medidas !== undefined && !points.some(({ peso }) => peso === GRAVE);
+  return learnApproved(dir, { contexto, medidas: isApproved ? medidas.filter((medida) => !isDoubted(medida, points)) : [] }, { video, cena });
 }
