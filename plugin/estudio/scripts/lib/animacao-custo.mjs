@@ -1,8 +1,10 @@
-// What the 3D shots of a Vídeo cost (ADR 0036): each drawing, judgement and run of the Animador 3D is kept
-// with its time or its tokens, so what made a shot slow is read from the registry instead of guessed.
+// What the 3D shots of a Vídeo cost (ADR 0036): each finished drawing, judgement and run of the Animador 3D
+// is kept with its time or its tokens, so what made a shot slow is read from the registry instead of guessed.
 import { animationStage } from './animacao-cena.mjs';
 import { isAnimation } from './animacao-plano.mjs';
-import { addToRegistro, progressOf, readRegistro } from './animacao-rodadas.mjs';
+import {
+  addToRegistro, lastDrawingOf, progressOf, readRegistro,
+} from './animacao-rodadas.mjs';
 import { costProblem } from './turnos.mjs';
 import { isPositiveCount, nowOf, parseJsonObject } from './valores.mjs';
 
@@ -21,11 +23,6 @@ export const spentOn = ({
   animador: costOf(trabalhos),
   criticos: costOf(criticas),
 });
-
-function lastDrawingOf(registro, shot) {
-  const { rascunhos, clips } = progressOf(registro, shot);
-  return [...rascunhos, ...clips].sort((one, other) => String(one.feitaEm).localeCompare(String(other.feitaEm))).at(-1)?.arquivo ?? null;
-}
 
 // `registrar-animador-3d`: what one run of the Animador 3D cost, beside the last thing it drew.
 export function registrarAnimador3d(folder, projetoNome, videoNome, text) {
@@ -48,7 +45,7 @@ export function registrarAnimador3d(folder, projetoNome, videoNome, text) {
   const registro = readRegistro(dir);
   if (registro.refusal) return refuse(registro.refusal);
   addToRegistro(dir, 'trabalhos', {
-    cenas: cenas.map((cena) => ({ cena, arquivo: lastDrawingOf(registro, { ...document.cenas[cena - 1], cena }) })),
+    cenas: cenas.map((cena) => ({ cena, arquivo: lastDrawingOf(progressOf(registro, { ...document.cenas[cena - 1], cena }))?.arquivo ?? null })),
     custo,
     em: nowOf().toISOString(),
   });

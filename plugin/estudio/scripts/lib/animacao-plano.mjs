@@ -31,9 +31,10 @@ export function animationShotProblem(cena) {
   return seconds > LONGEST_ANIMATION_SECONDS ? `an animacao lasts at most ${LONGEST_ANIMATION_SECONDS} s (this one ${Math.round(seconds * 100) / 100} s): split it, or give part of it another look` : null;
 }
 
-// A shot that already has its file (a Short shows the one of its long Vídeo) is not drawn again.
-export function realisticShotsProblem(cenas) {
-  const numbers = cenas.flatMap((cena, index) => (isAnimation(cena) && cena.nivel === REALISTA && cena.ativo === undefined ? [index + 1] : []));
+// A Short shows the clips its long Vídeo already drew, and only what it draws itself counts.
+export function realisticShotsProblem(cenas, { curto }) {
+  const isDrawnHere = ({ ativo }) => !curto || ativo === undefined;
+  const numbers = cenas.flatMap((cena, index) => (isAnimation(cena) && cena.nivel === REALISTA && isDrawnHere(cena) ? [index + 1] : []));
   return numbers.length <= MOST_REALISTIC_SHOTS ? null
     : `cenas ${numbers.join(', ')} are ${REALISTA}: each takes hours of this computer and much of the plan's usage, so a Vídeo has at most ${MOST_REALISTIC_SHOTS}. Keep the moment the Vídeo is about, and make the others ${EXPLICATIVA} or another look`;
 }

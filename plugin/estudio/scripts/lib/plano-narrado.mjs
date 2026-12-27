@@ -172,7 +172,7 @@ export function narradoProblems(cenas, {
   const animacoes = animationsOf(cenas);
   // Only a Plano still being written is held to these: an approved one is checked again at every file
   // it receives, and the work in progress goes on.
-  const ofANewPlano = () => [...reuses, ...longShotProblems(cenas, ritmo), realisticShotsProblem(cenas)].filter(Boolean);
+  const ofANewPlano = () => [...reuses, ...longShotProblems(cenas, ritmo), realisticShotsProblem(cenas, { curto })].filter(Boolean);
   return {
     problems: [
       ...cenas.flatMap((_, index) => sceneProblems(cenas, index, { palavras, duracao, purposesAreStated })),

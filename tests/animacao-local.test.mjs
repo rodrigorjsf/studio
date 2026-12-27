@@ -311,6 +311,18 @@ test('a maquette goes on with the engine its last drawing had, unless another is
   assert.equal(engineOf({ prova: true, motor: 'eevee' }), 'eevee');
 });
 
+test('the clip of a maquette comes out in the engine of the draft its Animador looked at', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  reachClip(prepared, blender, EXPLANATORY);
+  assert.equal(draw(prepared, blender, EXPLANATORY).motor, 'eevee');
+  judge(prepared, EXPLANATORY, 'clipe', [{ olhar: 'fatos', ...point(EXPLANATORY, { codigo: 'escala' }) }]);
+  evolve(prepared, EXPLANATORY);
+  draw(prepared, blender, EXPLANATORY, { rascunho: true, motor: 'cycles' });
+
+  assert.equal(draw(prepared, blender, EXPLANATORY).motor, 'cycles');
+});
+
 test('a damaged record of the rounds stops everything and is never written over', () => {
   const prepared = videoComAnimacoes();
   const blender = standInBlender();
@@ -360,10 +372,12 @@ test('a rehearsal draws one frame in three of the stretch that changed, at the s
   assert.deepEqual([rehearsal.momentos[0], rehearsal.momentos.at(-1)], [0.5, 1.5], 'the seconds are of the shot, not of the stretch');
   assert.equal(standingOf(prepared, REALISTIC).proximoPasso, 'desenhar-rascunho', 'a rehearsal is no round');
 
-  evolve(prepared, REALISTIC);
-  draw(prepared, blender, REALISTIC, { ensaio: [0.5, 1.5] });
-  assert.deepEqual(registroOf(prepared).ensaios.map(({ trecho }) => trecho), [[0.5, 1.5], [0.5, 1.5]]);
-  assert.equal(fs.readdirSync(path.dirname(cena.pasta)).some((name) => /^[0-9a-f]+$/.test(name)), false, 'its frames are taken away');
+  draw(prepared, blender, REALISTIC, { ensaio: [1.5, 2] });
+  assert.equal(lastRequest(blender).cena.trecho.ate, 2 * FRAME_RATE, 'the last frame seen');
+  write(prepared.video, scriptOf(REALISTIC), 'raise RuntimeError\n');
+  assert.equal(animar(prepared, blender, { cenas: [REALISTIC], ensaio: [0, 1] }).reason, 'blender-failed');
+  assert.deepEqual(registroOf(prepared).ensaios.map(({ trecho }) => trecho), [[0.5, 1.5], [1.5, 2]]);
+  assert.equal(fs.readdirSync(path.dirname(cena.pasta)).some((name) => /^[0-9a-f]+$/.test(name)), false, 'its frames are taken away, whatever happened');
 });
 
 test('no shot is drawn in motion before its model is held against the Dossiê, and stills and rehearsals always are', () => {
@@ -385,6 +399,18 @@ test('no shot is drawn in motion before its model is held against the Dossiê, a
   assert.equal(asked().reason, 'same-as-draft', 'the file is no part of the model');
 });
 
+test('a shot approved before there was a conference draws its clip from the same draft once the file is written', () => {
+  const prepared = videoComAnimacoes();
+  const blender = standInBlender();
+  reachClip(prepared, blender, REALISTIC);
+  fs.rmSync(inVideo(prepared, conferenceFile));
+  assert.equal(animar(prepared, blender, { cenas: [REALISTIC] }).reason, 'model-not-checked');
+
+  writeConference(prepared);
+
+  assert.equal(draw(prepared, blender, REALISTIC).arquivo, 'animacoes/02_barco.mp4');
+});
+
 test('the conference names each part whose colour, size, number or era is not what the Dossiê says', () => {
   const prepared = videoComAnimacoes();
   const blender = standInBlender();
@@ -400,17 +426,27 @@ test('the conference names each part whose colour, size, number or era is not wh
   assert.match(problemsWith(0, { modelo: 30 }), /casco, de ponta a ponta \(medida\): the Dossiê says 24 m and the model has 30: correct the model/);
   assert.match(problemsWith(0, { unidade: undefined }), /unidade/);
   assert.match(problemsWith(1, { modelo: '#C1272D' }), /casco \(cor\): #C1272D is in no script of the model/);
-  assert.match(problemsWith(1, { modelo: 'vermelho' }), /as #RRGGBB or the name of a colour of the Kit/);
+  assert.match(problemsWith(1, { modelo: 'vermelho' }), /as #RRGGBB, the name of a colour of the Kit/);
+  assert.match(problemsWith(1, { modelo: 'destaque' }), /destaque is in no script of the model/);
+  assert.match(problemsWith(1, { modelo: '#C8552A' }), /the Dossiê says "O casco era pintado de branco.*" and the model has #C8552A: correct the model/);
   assert.match(problemsWith(1, { afirmacao: 'a99' }), /the Dossiê has no claim a99/);
   assert.match(problemsWith(2, { base: undefined }), /name the claim it comes from/);
   assert.match(problemsWith(2, { afirmacao: 'a04', dossie: 2, modelo: 3 }), /the Dossiê says 2 and the model has 3/);
   assert.match(problemsWith(2, { afirmacao: 'a04', dossie: [2, 3], modelo: 4 }), /the Dossiê says 2 to 3 and the model has 4/);
+  assert.match(problemsWith(2, { afirmacao: 'a04', dossie: [2, null], modelo: 1 }), /the Dossiê says 2 or more and the model has 1/);
+  assert.match(problemsWith(2, { afirmacao: 'a04', dossie: [null, null], modelo: 1 }), /with null for an end it leaves open/);
   assert.match(problemsWith(3, { aspecto: 'medida', modelo: 6, unidade: 'm' }), /no item says the epoca of anything in the model/);
   assert.match(problemsWith(3, { aspecto: 'forma' }), /aspecto must be one of/);
   assert.deepEqual(blender.requests(), []);
 
-  writeConference(prepared, { itens: conference().itens });
-  assert.deepEqual(animar(prepared, blender, { cenas: [EXPLANATORY], rascunho: true }).faltam.map(({ afirmacao }) => afirmacao), ['a04']);
+  const missingWith = (content) => {
+    writeConference(prepared, content);
+    return animar(prepared, blender, { cenas: [EXPLANATORY], rascunho: true }).faltam.map(({ afirmacao, aspectos }) => [afirmacao, aspectos]);
+  };
+  const { itens, fora } = conference();
+  assert.deepEqual(missingWith({ itens }), [['a04', ['quantidade']]]);
+  const era = itens.map((item) => (item.aspecto === 'cor' ? { ...item, afirmacao: undefined, base: 'fotografia' } : item));
+  assert.deepEqual(missingWith({ itens: [...era, { parte: 'casco', aspecto: 'epoca', afirmacao: 'a02', dossie: 'branco', modelo: 'branco' }], fora }), [['a02', ['cor']]], 'a colour is answered by a colour');
   write(prepared.video, conferenceFile, '{"itens": [');
   assert.equal(animar(prepared, blender, { cenas: [EXPLANATORY], rascunho: true }).reason, 'model-not-checked');
 });
@@ -550,7 +586,7 @@ test('animar refuses, drawing nothing, what it cannot draw', () => {
   for (const request of [
     {}, { cenas: [] }, { cenas: [2, 2] }, { cenas: ['2'] }, { cenas: [2], prova: 'sim' }, { cenas: [2], modelo: 'barco' }, { cenas: [2], prova: true, rascunho: true },
     { cenas: [2], motor: 'octane' }, { cenas: [2], inteira: true }, { cenas: [2], amostras: 100 }, { cenas: [2], rascunho: true, amostras: 96 }, { cenas: [2], prova: true, amostras: 96 },
-    { cenas: [2], ensaio: true }, { cenas: [2], ensaio: [1] }, { cenas: [2], ensaio: [1.5, 0.5] }, { cenas: [2], ensaio: [-1, 1] }, { cenas: [2, 4], ensaio: [0, 1] },
+    { cenas: [2], ensaio: true }, { cenas: [2], ensaio: [1] }, { cenas: [2], ensaio: [1.5, 0.5] }, { cenas: [2], ensaio: [0, 0.02] }, { cenas: [2], ensaio: [1.5, 2.1] }, { cenas: [2], ensaio: [-1, 1] }, { cenas: [2, 4], ensaio: [0, 1] },
     { cenas: [2], ensaio: [0, 1], prova: true }, { cenas: [2], ensaio: [0, 1], rascunho: true }, { cenas: [2], ensaio: [0, 1], amostras: 48 }, { cenas: [2], ensaio: [5, 9] },
   ]) assert.equal(animar(ready, blender, request).reason, 'invalid-request', JSON.stringify(request));
   assert.deepEqual(blender.requests(), []);

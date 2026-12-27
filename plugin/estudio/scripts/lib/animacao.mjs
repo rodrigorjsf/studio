@@ -17,7 +17,7 @@ import {
 } from './animacao-desenho.mjs';
 import { REALISTA } from './animacao-plano.mjs';
 import {
-  addToRegistro, clipRefusal, draftRefusal, progressOf, readRegistro, SAMPLES_OF_CLIP,
+  addToRegistro, clipRefusal, draftRefusal, lastDrawingOf, progressOf, readRegistro, SAMPLES_OF_CLIP,
 } from './animacao-rodadas.mjs';
 import { findBlender, freeRamForBlender } from './blender.mjs';
 import { kitOfVideo } from './kit.mjs';
@@ -42,6 +42,7 @@ const PROOF_MOMENTS = [0.02, 0.5, 0.98];
 // A rehearsal draws one frame in three, which is enough to see a move and takes a third of the time.
 const REHEARSAL_STEP = 3;
 const REHEARSAL_FPS = NARRADO_FPS / REHEARSAL_STEP;
+const SHORTEST_REHEARSAL_SECONDS = 0.5;
 // A scene of land, trees and water took 1.5 GB of a computer with 16 GB.
 const FREE_RAM_NEEDED_MB = 2500;
 const PROOFS = 'provas';
@@ -58,8 +59,8 @@ function requestProblem({
   if (typeof prova !== 'boolean' && !moments) return 'prova must be true (the start, the middle and the end of each shot) or a list of seconds of the shot';
   if (typeof rascunho !== 'boolean') return 'rascunho must be true (the draft the Crítico de 3D judges) or false';
   if ([prova, ensaio, rascunho].filter(Boolean).length > 1) return 'ask for the stills (prova), for the rehearsal (ensaio) or for the draft (rascunho), one at a time';
-  const isStretch = Array.isArray(ensaio) && ensaio.length === 2 && ensaio.every(isNonNegativeNumber) && ensaio[0] < ensaio[1];
-  if (ensaio !== undefined && (!isStretch || cenas.length > 1)) return 'ensaio must be the stretch of one shot that changed, as its first and last second, like [1.2, 2.4]';
+  const isStretch = Array.isArray(ensaio) && ensaio.length === 2 && ensaio.every(isNonNegativeNumber) && roundMs(ensaio[1] - ensaio[0]) >= SHORTEST_REHEARSAL_SECONDS;
+  if (ensaio !== undefined && (!isStretch || cenas.length > 1)) return `ensaio must be the stretch of one shot that changed, as its first and last second, at least ${SHORTEST_REHEARSAL_SECONDS} s apart, like [1.2, 2.4]`;
   if (typeof inteira !== 'boolean' || (inteira && !prova)) return 'inteira must be true or false, and goes with prova: stills at the size and the samples of the clip';
   if (motor !== undefined && !Object.hasOwn(SAMPLES, motor)) return `motor must be one of: ${Object.keys(SAMPLES).join(', ')}`;
   if (amostras !== undefined && (!SAMPLES_OF_CLIP.includes(amostras) || rascunho || ensaio || (prova && !inteira))) {
@@ -95,8 +96,8 @@ function drawingOf({ nivel }, {
 }
 
 function drawnBefore(registro, shot) {
-  const { passo: { amostras }, rascunhos, clips } = progressOf(registro, shot);
-  return { motor: (clips.at(-1) ?? rascunhos.at(-1))?.motor, amostras };
+  const progress = progressOf(registro, shot);
+  return { motor: lastDrawingOf(progress)?.motor, amostras: progress.passo.amostras };
 }
 
 const samplesOfClip = ({ desenho: { motor } }) => (process.env.ESTUDIO_BLENDER_MOTOR ? TEST_SAMPLES : SAMPLES[motor].final);
@@ -138,13 +139,25 @@ function prove(context, shot, { prova, inteira }) {
 
 // The stretch that changed, drawn over at each request: it is looked at and never judged.
 function rehearse(context, shot, { ensaio }) {
-  const { dir } = context;
+  if (ensaio[1] > shot.segundos) return { refusal: { reason: 'invalid-request', cena: shot.cena, message: `cena ${shot.cena} lasts ${shot.segundos} s, so ensaio cannot go to ${ensaio[1]}` } };
   const [de, ate] = ensaio.map((second) => Math.min(shot.noQuadro, 1 + Math.round(second * NARRADO_FPS)));
-  if (de >= ate) return { refusal: { reason: 'invalid-request', cena: shot.cena, message: `cena ${shot.cena} lasts ${shot.segundos} s: ensaio must be a stretch of it` } };
-  const execucao = executionOf(dir, shot);
+  const execucao = executionOf(context.dir, shot);
   const pasta = framesFolder(context, jsonDigestOf([sourceDigest(context, shot, execucao), de, ate]));
   fs.rmSync(pasta, { recursive: true, force: true });
   fs.mkdirSync(pasta, { recursive: true });
+  try {
+    return drawRehearsal(context, shot, {
+      ensaio, de, ate, execucao, pasta,
+    });
+  } finally {
+    fs.rmSync(pasta, { recursive: true, force: true });
+  }
+}
+
+function drawRehearsal(context, shot, {
+  ensaio, de, ate, execucao, pasta,
+}) {
+  const { dir } = context;
   const {
     refusal, placa, segundos,
   } = runBlender(context, shot, { pasta, trecho: { de, ate, passo: REHEARSAL_STEP } });
@@ -158,7 +171,6 @@ function rehearse(context, shot, { ensaio }) {
   addToRegistro(dir, 'ensaios', {
     cena: shot.cena, modelo: shot.modelo, execucao, trecho: ensaio, segundosDeRender: segundos, feitaEm: nowOf().toISOString(),
   });
-  fs.rmSync(pasta, { recursive: true, force: true });
   const inicio = (de - 1) / NARRADO_FPS;
   return {
     cena: shot.cena,

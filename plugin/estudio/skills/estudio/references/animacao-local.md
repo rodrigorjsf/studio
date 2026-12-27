@@ -110,9 +110,9 @@ A colour copied from an illustration once cost seven clips: the claim that contr
 ], "fora": {"a28": "a sala de máquinas não aparece"}}
 ```
 
-- **One item for each visible part and `aspecto`**: `cor`, `medida`, `quantidade`, `epoca`, each at least once. `dossie` is what the claim says and `modelo` what the scripts have: a number for a size (with its `unidade`) or a quantity (`dossie` may be `[least, most]`), `#RRGGBB` or a Kit colour for a colour, words for an era. With no claim, `base` says where it came from, a guess included.
+- **One item for each visible part and `aspecto`**: `cor`, `medida`, `quantidade`, `epoca`, each at least once. `dossie` is what the claim says and `modelo` what the scripts have: a number for a size (with its `unidade`) or a quantity (`dossie` may be `[least, most]`, with `null` for the end the claim leaves open: "mais de vinte metros" is `[20, null]`); for a colour, the `#RRGGBB` or the Kit name the scripts have, or the name of the picture beside the model that gives it; words for an era. A claim on what a part is made of has an item too, `aspecto` `material`, in words. With no claim, `base` says where it came from, a guess included.
 - **`fora`**: each claim the model does not show, with the reason.
-- The refusal names in `problemas` what is wrong (a size more than 5% off, a quantity that differs, a colour no script has) and in `faltam` the claims on colour, material, size or number that nothing answers. A difference is corrected in the model, never in the file.
+- The refusal names in `problemas` what is wrong (a size more than 5% off, a quantity that differs, a colour no script has or that is not the one the claim names) and in `faltam` the claims on colour, material, size or number that nothing answers, each with the `aspectos` that would. The studio compares what you write: whether `dossie` says what the claim says, and `modelo` what the scripts build, is on you, and the look `fatos` checks it in the picture. A difference is corrected in the model, never in the file.
 
 Write it with the first stills, before the first draft, and again whenever the model changes. Stills and rehearsals never wait for it.
 
@@ -126,11 +126,11 @@ Write it with the first stills, before the first draft, and again whenever the m
 |---|---|
 | `{"cenas": [12], "prova": true}` | the start, the middle and the end at half size; `"prova": [0.5, 3.2]` draws those seconds |
 | `{"cenas": [12], "prova": [3.2], "inteira": true, "amostras": 192}` | a still at the size and the samples of the clip: 48 (where Cycles starts), 96 or 192. It answers `minutosDoClipe`. Several seconds in one request open Blender once |
-| `{"cenas": [12], "ensaio": [1.2, 2.4]}` | a rehearsal: only that stretch of one shot, at half size, one frame in three, played at its real speed. It is looked at and never judged |
+| `{"cenas": [12], "ensaio": [1.2, 2.4]}` | a rehearsal: only that stretch of one shot, at half size, one frame in three, played at its real speed, half a second at least. It is looked at and never judged |
 | `{"cenas": [12], "rascunho": true}` | the draft: the whole movement at half size, its sheet and one frame at the size of the clip |
 | `{"cenas": [12]}` | the clip, when its turn came |
 
-A still takes seconds. A draft of eight seconds takes about six minutes with Cycles on a good card and its clip about twenty at 48 samples and forty at 96; a rehearsal of one second takes about one. In EEVEE the draft of a maquette takes under two minutes and its clip six to twenty. Moving water costs several times more. Every answer has `segundosDeRender`. So start a draft and a clip in the background, with the answer in a file and the longest `timeout` the tool takes (7200000: the usual half hour would stop a clip midway), and wait for it in steps of a few minutes:
+A still takes seconds. A draft of eight seconds takes about six minutes with Cycles on a good card and its clip half an hour to an hour; a rehearsal of one second takes about one. In EEVEE the draft of a maquette takes under two minutes and its clip six to twenty. Moving water costs several times more. Every answer has `segundosDeRender`. So start a draft and a clip in the background, with the answer in a file and the longest `timeout` the tool takes (7200000: the usual half hour would stop a clip midway), and wait for it in steps of a few minutes:
 
 ```bash
 "<node>" "<plugin>/scripts/estudio.mjs" animar … '{"cenas": [12], "rascunho": true}' > "<temporary file>" & echo $! > "<temporary file>.pid"; wait      # run in the background

@@ -44,7 +44,7 @@ const stepsFor = (shorts) => [
   {
     step: '3D shots',
     neededByTheFirstVersion: true,
-    calls: [runsCommand('animar', 'registrar-critica-3d', 'andamento-das-animacoes')],
+    calls: [runsCommand('animar', 'registrar-critica-3d', 'registrar-animador-3d', 'andamento-das-animacoes')],
     personas: [isPersona('animador-3d', 'critico-de-3d')],
   },
   {

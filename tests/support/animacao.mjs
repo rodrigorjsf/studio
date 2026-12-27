@@ -56,7 +56,7 @@ export function videoComAnimacoes({ approved = true, scripts = true, cenas = SHO
   const plano = planoNarrado({ ...prepared, cenas: structuredClone(cenas) });
   writePlano(prepared.video, approved ? { ...plano, aprovadoEm: APPROVED_AT, quadrosAprovadosEm: APPROVED_AT } : plano);
   if (scripts) {
-    write(prepared.video, `animacoes/${MODEL}/modelo.py`, 'def montar(palco): pass  # casco #F2F0EA\n');
+    write(prepared.video, `animacoes/${MODEL}/modelo.py`, 'def montar(palco): pass  # casco #F2F0EA, escada #C8552A\n');
     write(prepared.video, 'dossie.json', JSON.stringify({ afirmacoes: CLAIMS }));
     writeConference(prepared);
     for (const cena of [REALISTIC, EXPLANATORY]) write(prepared.video, scriptOf(cena), `def animar(palco): pass  # ${cena}\n`);

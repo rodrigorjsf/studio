@@ -45,7 +45,7 @@ For each shot, do what its `proximoPasso` says:
 "<node>" "<plugin>/scripts/estudio.mjs" registrar-animador-3d "." "<projeto>" "<nome do vídeo>" '{"cenas": [<cena>], "custo": {"tokens": <n>, "segundos": <n>}}'
 ```
 
-`andamento-das-animacoes` adds it all up in `gasto`: the seconds of drawing (`provas`, `ensaios`, `rascunhos`, `clipes`) and the tokens and seconds of the Animador 3D and of the Críticos.
+`invalid-cost` names what is wrong with the JSON. `andamento-das-animacoes` adds it all up in `gasto`: the seconds of drawing (`provas`, `ensaios`, `rascunhos`, `clipes`) and the tokens and seconds of the Animador 3D and of the Críticos.
 
 `registrar-critica-3d` answers `proximosPassos`. `invalid-critique` names what is wrong with the JSON (a verdict that does not follow from the weights, a look the level does not have): send that sentence back to the same Crítico, and change nothing in its place. `not-the-last-file` (the shot was drawn again while it was judged) and `already-judged` (this look has already spoken of this file) record nothing: run `andamento-das-animacoes` and do what it says. `invalid-animacoes`, from any of these commands, means that `animacoes/animacoes.json` is damaged: nothing is drawn or judged until a good copy is back, so tell her, and never write the file yourself.
 

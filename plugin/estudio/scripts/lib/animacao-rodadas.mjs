@@ -185,6 +185,9 @@ export function progressOf(registro, { cena, modelo, nivel }) {
   };
 }
 
+// The last thing drawn whole of a shot, its own draft before a clip included.
+export const lastDrawingOf = ({ rascunhos, clips }) => [...rascunhos, ...clips].sort((one, other) => String(one.feitaEm).localeCompare(String(other.feitaEm))).at(-1);
+
 const plainPoint = ({ segundo, ponto }) => ({ ...(segundo !== undefined && { segundo }), ponto });
 
 // What the Diretor says of a finished clip: what stayed weak, and what nobody could check. A clip drawn

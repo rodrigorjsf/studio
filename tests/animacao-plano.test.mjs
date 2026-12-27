@@ -54,7 +54,9 @@ test('a new Plano has one realistic shot to draw at most, and an approved one go
 
   assert.match(problemsOf([SHOTS[0], first, card, second])[0], /^cenas 2, 4 are realista/);
   assert.deepEqual(problemsOf([SHOTS[0], first, card, explanatory]), []);
-  assert.deepEqual(problemsOf([SHOTS[0], first, card, { ...second, ativo: 'animacoes/04_barco.mp4' }]), [], 'a Short shows the clip its long Vídeo drew');
+  const drawn = { ...second, ativo: 'animacoes/04_barco.mp4' };
+  assert.deepEqual(problemsOf([SHOTS[0], first, card, drawn], { curto: true }), [], 'a Short shows the clip its long Vídeo drew');
+  assert.equal(problemsOf([SHOTS[0], first, card, drawn]).length, 1, 'a long Vídeo draws every one of its own');
   assert.deepEqual(problemsOf([SHOTS[0], first, card, second], { aprovado: true }), []);
 });
 
