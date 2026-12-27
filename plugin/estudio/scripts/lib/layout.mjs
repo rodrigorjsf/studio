@@ -5,6 +5,7 @@
 //   perfil.md                        the Perfil (pt-BR, frontmatter schema in perfil.mjs)
 //   projetos/<projeto>/projeto.md    the Projeto briefing (pt-BR, frontmatter)
 //   projetos/<projeto>/kit.json      the machine-readable Kit de marca (schema: kit.mjs)
+//   projetos/<projeto>/padroes-3d.json   the numbers its approved 3D shots had (schema: animacao-padroes.mjs)
 //   projetos/<projeto>/kit/          the Kit's assets: logos, fonts, end card, reference images
 //   projetos/<projeto>/videos/<vídeo>/video.md   the Vídeo document (frontmatter: status, rodada, nivel…)
 //   projetos/<projeto>/videos/<vídeo>/kit.json   the Vídeo's own copy of the Kit (Kit snapshot): when
@@ -145,6 +146,7 @@ export const GERADOS = 'gerados';
 export const GERADOS_REGISTRO = 'gerados/gerados.json';
 export const ANIMACOES = 'animacoes';
 export const ANIMACOES_REGISTRO = 'animacoes/animacoes.json';
+export const PADROES_3D = 'padroes-3d.json';
 export const MODELO_DE_IMAGEM = 'modelo-de-imagem.json';
 export const GENERATED_EXTENSIONS = { image: ['.png', '.jpg', '.jpeg', '.webp'], clip: ['.mp4', '.mov'] };
 export const GENERATED_FILE = new RegExp(`^[^/\\\\.][^/\\\\]*(${Object.values(GENERATED_EXTENSIONS).flat().map((extension) => `\\${extension}`).join('|')})$`, 'i');

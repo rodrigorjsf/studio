@@ -20,6 +20,16 @@ if (!fs.existsSync(request.blend)) fs.writeFileSync(request.blend, 'model');
 const shot = request.cena;
 const script = fs.readFileSync(shot.roteiro, 'utf8');
 if (script.includes('raise')) { console.error('RuntimeError: no object named mastro'); process.exit(1); }
+// The camera goes from 20 m to 18 m of its target in the shot; the highlight is the left half of the picture.
+if (request.medir) {
+  const [wide, high] = request.medir.grade;
+  say({
+    evento: 'numeros',
+    camera: request.medir.quadros.map((quadro, index) => ({ quadro, lente: 37, posicao: [0, index * 2 - 20, 0], distancia: 20 - index * 2, altura: 16, giro: 9 })),
+    luz: { ceu: 0.74, exposicao: 0, sol: { energia: 3.3, altura: 40, disco: 3.4, cor: '#FFF1DC' } },
+    mascaras: request.medir.destaques.map(({ objeto }) => (objeto.length > 0 ? Array.from({ length: wide * high }, (_, cell) => (cell % wide < wide / 2 ? '1' : '2')).join('') : null)),
+  });
+}
 const draw = (file, frame, amostras) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify([fs.readFileSync(request.modelo, 'utf8'), script, request.motor, request.meia, amostras, frame]));
@@ -37,7 +47,24 @@ const fs = require('node:fs');
 const path = require('node:path');
 const args = process.argv.slice(2);
 if (args.includes('-version')) process.exit(0);
-const folder = path.dirname(args[args.indexOf('-i') + 1]);
+const input = args[args.indexOf('-i') + 1];
+const folder = path.dirname(input);
+// Small pictures as bytes: grey, as bright as the script says ("claridade 63"), with the left half in the
+// colour it says ("destaque 180 30 30").
+if (args.at(-1) === '-') {
+  const [, wide, high] = /scale=(\\d+):(\\d+)/.exec(args[args.indexOf('-vf') + 1]).map(Number);
+  const asked = Number(args[args.indexOf('-frames:v') + 1]);
+  const files = input.includes('%') ? fs.readdirSync(folder).filter((name) => /^\\d{4}\\.png$/.test(name)).sort().slice(0, asked).map((name) => path.join(folder, name)) : [input];
+  for (const file of files) {
+    const text = fs.readFileSync(file, 'utf8');
+    const grey = Number(/claridade (\\d+)/.exec(text)?.[1] ?? 100);
+    const left = /destaque (\\d+) (\\d+) (\\d+)/.exec(text)?.slice(1).map(Number) ?? [grey, grey, grey];
+    const picture = Buffer.alloc(wide * high * 3, grey);
+    for (let at = 0; at < wide * high; at += 1) if (at % wide < wide / 2) picture.set(left, at * 3);
+    fs.writeSync(1, picture);
+  }
+  process.exit(0);
+}
 const frames = fs.readdirSync(folder).filter((name) => /^\\d{4}\\.png$/.test(name)).sort();
 fs.writeFileSync(args.at(-1), JSON.stringify({ frames: frames.length, first: fs.readFileSync(path.join(folder, frames[0]), 'utf8') }));
 `;

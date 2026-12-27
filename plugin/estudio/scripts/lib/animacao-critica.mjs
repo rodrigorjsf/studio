@@ -5,9 +5,11 @@ import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { standingOfShot } from './animacao-andamento.mjs';
 import { animationStage } from './animacao-cena.mjs';
+import { learnRefused } from './animacao-padroes.mjs';
 import { isAnimation } from './animacao-plano.mjs';
+import { measuredProblem, POINT_NUMBERS, pointNumbersProblem } from './animacao-pontos.mjs';
 import {
-  addToRegistro, ETAPA_CLIPE, CODES_OF_LOOK, ETAPAS, FRACO, GRAVE, looksOf, progressOf, ETAPA_RASCUNHO, readRegistro,
+  addToRegistro, earlierPointsOf, ETAPA_CLIPE, CODES_OF_LOOK, ETAPAS, FRACO, GRAVE, looksOf, progressOf, ETAPA_RASCUNHO, readRegistro,
 } from './animacao-rodadas.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { addCostToInternalCounters, costProblem } from './turnos.mjs';
@@ -16,6 +18,7 @@ import {
 } from './valores.mjs';
 
 const FIELDS = ['etapa', 'olhar', 'veredito', 'arquivos', 'pontos', 'naoConferido', 'custo'];
+const POINT_FIELDS = ['cena', 'segundo', 'codigo', 'peso', 'onde', 'ponto', ...POINT_NUMBERS];
 const CODES = Object.values(CODES_OF_LOOK).flat();
 
 const LISTS = { [ETAPA_RASCUNHO]: 'rascunhos', [ETAPA_CLIPE]: 'animacoes' };
@@ -34,7 +37,16 @@ function pointProblem(point, cenas) {
   if (!CODES.includes(point.codigo)) return `the codigo of a point must be one of: ${CODES.join(', ')}`;
   if (![GRAVE, FRACO].includes(point.peso)) return `the peso of a point must be ${GRAVE} (a viewer would notice it, or it says something false) or ${FRACO} (only a professional would)`;
   if (point.segundo !== undefined && !isNonNegativeNumber(point.segundo)) return 'segundo must be a second of the shot, 0 or more';
-  return point.onde === undefined || isText(point.onde) ? null : 'onde must say, in words, where in the picture the defect is';
+  if (point.onde !== undefined && !isText(point.onde)) return 'onde must say, in words, where in the picture the defect is';
+  const unknown = Object.keys(point).find((key) => !POINT_FIELDS.includes(key));
+  if (unknown) return `${unknown} is not a field of a point (${POINT_FIELDS.join(', ')})`;
+  const wrong = pointNumbersProblem(point, point.peso === GRAVE);
+  return wrong && `cena ${point.cena}, ${point.codigo}: ${wrong}`;
+}
+
+function againstTheMeasures(point, drawing, { document, registro, olhar }) {
+  const progress = progressOf(registro, { ...document.cenas[point.cena - 1], cena: point.cena });
+  return measuredProblem(point, { medidas: drawing.medidas, before: earlierPointsOf(progress, drawing, olhar) }, point.peso === GRAVE);
 }
 
 // What is wrong with the JSON of the judgement, or null.
@@ -52,7 +64,8 @@ function critiqueProblem({
   const otherLook = cenas.find((cena) => !looksOf(document.cenas[cena - 1].nivel).includes(olhar));
   if (otherLook !== undefined) return `cena ${otherLook} is ${document.cenas[otherLook - 1].nivel}: it is judged with ${looksOf(document.cenas[otherLook - 1].nivel).join(', ')}`;
   if (!Array.isArray(pontos)) return 'pontos must be a list, empty when there is no defect';
-  const wrong = pontos.map((point) => pointProblem(point, cenas)).find(Boolean);
+  const wrong = pontos.map((point) => pointProblem(point, cenas)).find(Boolean)
+    ?? pontos.map((point) => againstTheMeasures(point, drawings.find(({ cena }) => cena === point.cena), { document, registro, olhar })).find(Boolean);
   if (wrong) return wrong;
   const expected = pontos.some(({ peso }) => peso === GRAVE) ? 'reprovado' : 'aprovado';
   if (veredito !== expected) return `veredito must be ${expected}: a shot is reprovado when a point weighs ${GRAVE}, and aprovado when none does`;
@@ -111,6 +124,9 @@ export function registrarCritica3d(folder, projetoNome, videoNome, critiqueText)
     em: nowOf().toISOString(),
   });
   if (custo) addCostToInternalCounters(dir, custo);
+  for (const { cena, arquivo, contexto, nivel } of drawings) {
+    learnRefused(dir, contexto ?? { nivel }, pontos.filter((point) => point.cena === cena && point.peso === GRAVE), { video, cena, versao: arquivo });
+  }
   const updated = readRegistro(dir);
   return {
     recorded: true, projeto, video, etapa, olhar, veredito, proximosPassos: drawings.map(({ cena }) => ({ cena, ...standingOfShot(stage, updated, cena).passo })),

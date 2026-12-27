@@ -188,7 +188,15 @@ export function progressOf(registro, { cena, modelo, nivel }) {
 // The last thing drawn whole of a shot, its own draft before a clip included.
 export const lastDrawingOf = ({ rascunhos, clips }) => [...rascunhos, ...clips].sort((one, other) => (one.feitaEm ?? '').localeCompare(other.feitaEm ?? '')).at(-1);
 
+// What each look said last of the drawings before this one, which is what this one had to cure.
+export const standingPointsOf = ({ judgements }, drawing) => pointsOf(judgements.filter((judged) => !isOf(drawing)(judged)));
+// Every point of a look on the drawings before this one, in the order they were made.
+export const earlierPointsOf = ({ judgements }, drawing, olhar) => judgements.filter((judged) => judged.olhar === olhar && !isOf(drawing)(judged)).flatMap(({ pontos }) => pontos);
+
 const plainPoint = ({ segundo, ponto }) => ({ ...(segundo !== undefined && { segundo }), ponto });
+
+// The measures a finished clip still has a point on, which is no value to start the next shot from.
+export const weakParametersOf = ({ judgements }, { execucao }) => pointsOf(judgements.filter((judged) => judged.etapa === ETAPA_CLIPE && judged.execucao === execucao)).flatMap(({ parametro }) => (isText(parametro) ? [parametro] : []));
 
 // What the Diretor says of a finished clip: what stayed weak, and what nobody could check. A clip drawn
 // again with more samples was watched only by the look that saw the noise, so what the others said of the

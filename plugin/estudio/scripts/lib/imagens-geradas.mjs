@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { clipReceiptRefusal } from './animacao-andamento.mjs';
+import { clipReceiptRefusal, learnFromClip } from './animacao-andamento.mjs';
 import { isAnimation } from './animacao-plano.mjs';
 import {
   ANIMACOES, GENERATED_FILE, GERADOS, generatedKindOf,
@@ -84,7 +84,11 @@ export function receberImagensGeradas(folder, projetoNome, videoNome, imagensTex
   if (checked.reason) return refuse(checked.reason, checked.details);
   const { escritas } = received;
   if (escritas.length > 0) savePlano(dir, checked.resulting);
+  const padroes = escritas.filter(({ cena }) => isAnimation(data.cenas[cena - 1])).flatMap(({ cena, ativo }) => {
+    const learned = learnFromClip({ dir, document: data, video }, cena, ativo);
+    return learned ? [{ cena, ...learned }] : [];
+  });
   return {
-    received: true, projeto, video, escritas,
+    received: true, projeto, video, escritas, ...(padroes.length > 0 && { padroes }),
   };
 }

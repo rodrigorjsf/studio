@@ -57,9 +57,10 @@ const eventsOf = (stdout) => Object.fromEntries([...stdout.matchAll(EVENT)].map(
 
 // `frames` are single pictures ([frame, file from the Vídeo folder]), `pasta` the folder of the whole
 // movement or of the `trecho` of it that is asked, and `inteiro` one frame at the size and the samples of
-// the clip. `segundos` is how long it all took, with the opening of Blender and the build of the model.
+// the clip. `medir` is what Blender says of the scene in numbers (animacao-numeros.mjs), in `numeros`.
+// `segundos` is how long it all took, with the opening of Blender and the build of the model.
 export function runBlender(context, shot, {
-  frames, pasta, trecho, inteiro,
+  frames, pasta, trecho, inteiro, medir,
 }) {
   const {
     blender, dir, cores, fonte, tamanho,
@@ -79,6 +80,7 @@ export function runBlender(context, shot, {
     fonte: fonte && inBlender(fonte),
     blend: inBlender(builtModel(context, shot.modelo)),
     modelo: inVideo(modelScript(shot.modelo)),
+    medir,
     cena: {
       cena: shot.cena,
       roteiro: inVideo(shotScript(shot.modelo, shot.cena)),
@@ -102,7 +104,7 @@ export function runBlender(context, shot, {
   fs.rmSync(requestFile, { force: true });
   const events = eventsOf(run.stdout ?? '');
   const segundos = Math.round((performance.now() - started) / 100) / 10;
-  if (run.status === 0 && events.fim) return { placa: events.placa?.placa ?? null, medida: events.cena, segundos };
+  if (run.status === 0 && events.fim) return { placa: events.placa?.placa ?? null, medida: events.cena, numeros: events.numeros, semNumeros: events['sem-numeros']?.motivo, segundos };
   const message = tail(`${run.stderr ?? ''}\n${run.error?.message ?? ''}`, 1500).trim() || tail(run.stdout, 1500);
   return { refusal: { reason: events['sem-placa'] ? 'no-graphics-card' : 'blender-failed', cena: shot.cena, modelo: shot.modelo, message } };
 }

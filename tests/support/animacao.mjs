@@ -46,6 +46,10 @@ export const conference = () => ({
 });
 export const writeConference = ({ video }, content = conference()) => write(video, conferenceFile, JSON.stringify(content));
 
+export const numbersFile = (cena) => `animacoes/${MODEL}/numeros-0${cena}.json`;
+export const numbers = (more = {}) => ({ contexto: { luz: 'dia', plano: 'barco inteiro' }, destaques: [{ objeto: 'caixas', contra: 'mar', segundo: 1 }], ...more });
+export const writeNumbers = ({ video }, cena, content = numbers()) => write(video, numbersFile(cena), JSON.stringify(content));
+
 export const scriptOf = (cena) => `animacoes/${MODEL}/cena-0${cena}.py`;
 
 export function videoComAnimacoes({ approved = true, scripts = true, cenas = SHOTS } = {}) {
@@ -59,7 +63,10 @@ export function videoComAnimacoes({ approved = true, scripts = true, cenas = SHO
     write(prepared.video, `animacoes/${MODEL}/modelo.py`, 'def montar(palco): pass  # casco #F2F0EA, escada #C8552A\n');
     write(prepared.video, 'dossie.json', JSON.stringify({ afirmacoes: CLAIMS }));
     writeConference(prepared);
-    for (const cena of [REALISTIC, EXPLANATORY]) write(prepared.video, scriptOf(cena), `def animar(palco): pass  # ${cena}\n`);
+    for (const cena of [REALISTIC, EXPLANATORY]) {
+      write(prepared.video, scriptOf(cena), `def animar(palco): pass  # ${cena}\n`);
+      writeNumbers(prepared, cena);
+    }
   }
   return prepared;
 }
@@ -78,7 +85,9 @@ export const registrarAnimador = command('registrar-animador-3d');
 export const andamento = command('andamento-das-animacoes');
 export const standingOf = (prepared, cena) => andamento(prepared).cenas.find((shot) => shot.cena === cena);
 
-export const point = (cena, more = {}) => ({ cena, codigo: 'luz', peso: 'impede', segundo: 0.5, onde: 'no casco', ponto: 'o casco não tem sombra de contato', ...more });
+export const point = (cena, more = {}) => ({
+  cena, codigo: 'luz', peso: 'impede', segundo: 0.5, onde: 'no casco', ponto: 'o casco não tem sombra de contato', semMedida: 'falta a sombra', ...more,
+});
 
 // One judgement of `arquivo`; `pontos` is what the look found, and the verdict follows from it.
 export const critique = (arquivo, etapa, olhar, pontos = []) => ({

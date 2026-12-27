@@ -82,7 +82,7 @@ test('both levels are told to who writes the shot, who draws it and who judges i
 
 test('the commands the instructions run exist', () => {
   const known = JSON.parse(spawnSync(process.execPath, [cli], { encoding: 'utf8' }).stdout).error;
-  for (const command of ['animacao-local', 'animar', 'andamento-das-animacoes', 'registrar-critica-3d', 'registrar-animador-3d']) {
+  for (const command of ['animacao-local', 'animar', 'andamento-das-animacoes', 'registrar-critica-3d', 'registrar-animador-3d', 'numeros-da-cena']) {
     assert.ok(known.includes(command), `${command} is not a command`);
     assert.ok(`${manual}${rounds}`.includes(command), `no manual names ${command}`);
   }
