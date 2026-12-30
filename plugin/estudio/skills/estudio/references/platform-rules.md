@@ -53,6 +53,9 @@ Some official pages (TikTok Creator Academy, the Instagram Help Center) render a
 
 ## Engagement bait
 
+These rules are for the Texto do post. On the picture of a long YouTube video, the studio's own Convite (like, subscription and bell) is allowed:
+
+- [official] YouTube's fake engagement policy: "You're allowed to encourage viewers to subscribe, hit the like button, share, or leave a comment." It forbids rewards for engagement, subscribers traded for subscribers and content that exists only to ask for engagement. sourced: 2026-12-30 <https://support.google.com/youtube/answer/3399767?hl=en>
 - [official] Never ask for likes, comments, shares, tags, votes or a specific comment word ("comenta SIM", "curte se concorda", "marca 3 amigos"), and never promise rewards or giveaways for engagement. Instagram's recommendation guidelines exclude "clickbait, engagement bait, or which promotes a contest or giveaway". Read through a secondary source (the page did not render). sourced: 2026-09-30 <https://help.instagram.com/313829416281232/>
 - [official] Meta defines engagement bait as posts that explicitly request engagement (votes, shares, comments, tags, likes or other reactions). This page is scoped to Facebook. sourced: 2026-09-30 <https://transparency.meta.com/features/approach-to-ranking/content-distribution-guidelines/engagement-bait/>
 - [official] TikTok's Community Guidelines (effective 2025-09-13) make "like-for-like" promises and false incentives for gifting or following ineligible for the For You feed. Read through a mirror of the guidelines. sourced: 2026-09-30 <https://github.com/OpenTermsArchive/contrib-versions/blob/main/TikTok/Community%20Guidelines.md>

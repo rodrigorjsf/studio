@@ -175,13 +175,35 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 
   Its `sons` says how many play (`tocados`, `porMinuto`). `invalid-sons` lists each `cena` with its `problema` (a sound under a shot number the Plano no longer has is one of them): fix them and mix again. A mix that is refused leaves the last good one in place. Without a new mix, the preview and the chunks are refused with `stale-mix` and `mudou` `sons`.
 
+**The Convite: the like, the subscription and the bell, over a long Vídeo.** Every 16:9 Vídeo of three minutes or more shows one, once: a small panel that slides in at the foot of the picture for 5.5 seconds, where a pointer presses like, then "Inscreva-se", then the bell, each with a soft click. The template draws it from the Kit, in the language of the channel. The Narração says nothing about it and never stops, and a Short never has one. You choose its moment, at the top of `construcao/enquadramento.json`:
+
+```json
+{"tom": "claro", "convite": {"gatilho": {"indice": 1204, "palavra": "No"}, "lado": "esquerda"}, "cenas": {}}
+```
+
+Ask for the moments once the framing of every shot is written, because its `clima` decides which ones are left:
+
+```bash
+"<node>" "<plugin>/scripts/estudio.mjs" momentos-do-convite "<estudio>" "<projeto>" "<nome do vídeo>"
+```
+
+`momentos` lists the sentences it can come in on, each with its `relogio`, its `gatilho`, `abreCapitulo` when it opens a chapter and, in `fala`, the words that are said while it is on screen. They are all between 50% and 80% of the Vídeo, over shots that are neither a card nor `sentir` and whose `clima` is `calmo`: a viewer asked too early got nothing yet, and near the end many have left.
+
+- **Take the first calm stretch after the climax**, the opening of a chapter when there is one. Find the climax in `roteiro.md`, then read each `fala` with the sentence before it and the one after it.
+- **Never over death, victims, a rescue, mourning or a survivor's account**, whatever `clima` the shot has: a channel that asks for a like over them mocks them. No command reads that: you do.
+- `lado` is `esquerda` when left out. Take `direita` when the left foot of the picture holds a face, a mark, a name or the credit of the photo.
+- Write it in one go with the `sons`, before you mix: its clicks are in the mix, so a Convite written or moved later answers `stale-mix` with `mudou` `sons`, and you mix again. It leaves the preview as it is.
+- `"convite": false` leaves it out of this Vídeo, in two cases only: the Diretor says the Criadora wants none here, or every moment falls over what the second rule names. Say which in your report.
+- `leva: false` says that this Vídeo takes none, and why (`motivo`): write nothing.
+- Draw a still 3.5 seconds after it comes in, with the panel whole and the button pressed: it hides no face, no text and no credit. Report its minute and second and the words it comes in on, because the Diretor tells the Criadora.
+
 0. Bring the Estúdio's template up to date, once per Vídeo: an Estúdio created before a plugin update keeps the old shared composition, and the motion above lives in it. It copies only the plugin's newer `src/_shared` files and answers `atualizados` (empty when nothing was old); nothing of hers is touched.
 
    ```bash
    "<node>" "<plugin>/scripts/estudio.mjs" atualizar-modelo "<estudio>"
    ```
 
-1. Plan the chunks. It refuses `modelo-desatualizado` with `arquivos` when you skipped step 0: run it, then plan again. It refuses when a shot has no file or no record in the Registro de licenças, or when the audio is not mixed: report `reason` and `cenas` word for word (a `stale-mix` whose `mudou` is `sons`, or `invalid-sons`, is yours to fix, as in "Sound effects" above) (`no-ffmpeg` and `render-copy-failed`, with its `ativo` and `message`, the same way). It also makes, once per file, a render copy of each photo that is more than about twice the frame on its long side (`fotos` in its answer lists them, under the Vídeo's `construcao/fotos/`), and the commands you ask for next draw those copies instead of the photos: the photo files and their Registro de licenças entries stay as they are. A photo replaced after the plan makes it `stale-partes`: plan again.
+1. Plan the chunks. It refuses `modelo-desatualizado` with `arquivos` when you skipped step 0: run it, then plan again. It refuses when a shot has no file or no record in the Registro de licenças, or when the audio is not mixed: report `reason` and `cenas` word for word (a `stale-mix` whose `mudou` is `sons`, or `invalid-sons`, is yours to fix, as in "Sound effects" above, and so are `missing-convite` and an `invalid-enquadramento` whose `cena` is `null`, as in "The Convite") (`no-ffmpeg` and `render-copy-failed`, with its `ativo` and `message`, the same way). It also makes, once per file, a render copy of each photo that is more than about twice the frame on its long side (`fotos` in its answer lists them, under the Vídeo's `construcao/fotos/`), and the commands you ask for next draw those copies instead of the photos: the photo files and their Registro de licenças entries stay as they are. A photo replaced after the plan makes it `stale-partes`: plan again.
 
    ```bash
    "<node>" "<plugin>/scripts/estudio.mjs" partes-do-render "<estudio>" "<projeto>" "<nome do vídeo>" "<ffmpeg>" "<ffprobe>"
