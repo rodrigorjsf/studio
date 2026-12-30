@@ -268,6 +268,7 @@ const CANAL_SHAPE = shape({
   pastaDeMusica: musicFolder,
   custo: shape({ porVideo: dollars, porMes: dollars }),
   segundaOpiniaoGemini: flag,
+  convite: optional(flag),
   miniatura: optional(checkThumbnailStyle),
 });
 

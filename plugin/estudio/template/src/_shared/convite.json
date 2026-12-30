@@ -1,0 +1,15 @@
+{
+  "duracaoSeg": 5.5,
+  "cliques": {
+    "curtir": 1.2,
+    "inscrever": 2.2,
+    "sininho": 3.2
+  },
+  "janela": [0.5, 0.8],
+  "videoMinimoSeg": 180,
+  "botao": {
+    "pt": ["Inscreva-se", "Inscrito"],
+    "en": ["Subscribe", "Subscribed"],
+    "es": ["Suscríbete", "Suscrito"]
+  }
+}

@@ -76,9 +76,10 @@ function drawnFraming(shot) {
 }
 
 // The framing of the first shots, and what the Vídeo sets for every shot (`tom`, `textura`, `cartoes`).
+// The `convite` is left out: no Vídeo has it in its first minute.
 function framingOfShots(framing, count) {
   const ofShots = Array.from({ length: count }, (_, index) => drawnFraming(framing?.cenas?.[String(index + 1)]));
-  const { cenas, ...ofVideo } = isObject(framing) ? framing : {};
+  const { cenas, convite, ...ofVideo } = isObject(framing) ? framing : {};
   return Object.keys(ofVideo).length > 0 ? [ofVideo, ...ofShots] : ofShots;
 }
 
