@@ -14,7 +14,8 @@ import { needsFfmpeg, tools } from './support/tools.mjs';
 
 after(cleanup);
 
-const CLICKS_AT = [1.2, 2.2, 3.2];
+const CLICK_AT = 2.2;
+const BOTH_SIDES = ['esquerda', 'direita'];
 
 const momentsOf = ({ dir }) => run('momentos-do-convite', dir, PROJETO, VIDEO).out;
 const conviteAt = (second, more = {}) => ({ convite: { gatilho: wordAt(second), ...more } });
@@ -29,7 +30,9 @@ test('the moments of the Convite are the sentences of the middle of the Vídeo t
   const answer = momentsOf(longVideoWithScript());
   assert.deepEqual([answer.answered, answer.leva, answer.duracaoSeg, answer.janela, answer.convite], [true, true, LASTS, WINDOW, null]);
   assert.deepEqual(answer.momentos.map(({ inicio, fim, cena }) => [inicio, fim, cena]), [[100, 105.5, 11], [130, 135.5, 14], [150, 155.5, 16]]);
+  assert.deepEqual(answer.momentos.map(({ cenas }) => cenas), [[11], [14], [16]]);
   const [first, second] = answer.momentos;
+  assert.deepEqual(first.lados, BOTH_SIDES);
   assert.deepEqual([first.gatilho, first.relogio, first.abreCapitulo], [wordAt(100), '1:40', true]);
   assert.equal(second.abreCapitulo, undefined);
   assert.equal(first.fala, Array.from({ length: LASTS * 2 }, (_, index) => `palavra${200 + index}`).join(' '));
@@ -45,7 +48,7 @@ test('with a script that is not the one narrated, the pauses of the voice say wh
   assert.deepEqual(momentsOf(fixture).momentos.map(({ gatilho }) => gatilho), [wordAt(132)]);
 });
 
-test('a Short length, a vertical Vídeo and a channel that turned it off take no Convite, and refuse one', () => {
+test('a Vídeo too short, a vertical one and a channel that turned it off take no Convite, and refuse one', () => {
   const left = (options) => {
     const fixture = longVideoWithScript({ ...options, framing: conviteAt(80) });
     const { leva, motivo, momentos } = momentsOf(fixture);
@@ -58,6 +61,52 @@ test('a Short length, a vertical Vídeo and a channel that turned it off take no
   assert.deepEqual(soundsOfVideo(fixture.video).sons, []);
 });
 
+test('a Short takes none however long it is, though its Kit says 16:9 as the one of its long Vídeo', () => {
+  const fixture = longVideoWithScript({ framing: conviteAt(100) });
+  const document = inVideo(fixture.video, 'video.md');
+  fs.writeFileSync(document, fs.readFileSync(document, 'utf8').replace(/^---\r?\n/, '---\nvideoLongo: O longo\n'));
+  const { leva, motivo } = momentsOf(fixture);
+  assert.deepEqual([leva, motivo], [false, 'short']);
+  assert.deepEqual(soundsOfVideo(fixture.video).sons, []);
+});
+
+test('the shots that go on with a collage keep the mood of the one that opens it, and a dark shot is not calm', () => {
+  const fixture = longVideoWithScript();
+  const starts = () => momentsOf(fixture).momentos.map(({ inicio }) => inicio);
+  changePlano(fixture, ({ cenas }) => { [10, 11].forEach((index) => { cenas[index].tratamento = 'colagem'; }); });
+  writeFraming(fixture, { cenas: {} });
+  assert.deepEqual(starts(), [100, 105, 110, 130, 150]);
+  writeFraming(fixture, { cenas: { 11: { clima: 'impacto' }, 14: { tom: 'sombrio' } } });
+  assert.deepEqual(starts(), [150]);
+  writeFraming(fixture, { cenas: {}, tom: 'sombrio' });
+  assert.deepEqual(starts(), [100, 105, 110, 130, 150], 'a whole Vídeo in the dark look still has its calm');
+});
+
+test('a Convite that runs over a cut names every shot it covers', () => {
+  const fixture = longVideoWithScript({ framing: { cenas: {}, ...conviteAt(105) } });
+  const { convite, problema } = momentsOf(fixture);
+  assert.deepEqual([convite.cena, convite.cenas, problema], [11, [11, 12], undefined]);
+});
+
+test('the side of a mark that is up while the Convite lasts is not free', () => {
+  const texto = { tipo: 'texto', em: [22, 75], texto: 'Barragem de Fundão' };
+  const seta = { tipo: 'seta', de: [60, 40], ate: [80, 70] };
+  const circulo = { tipo: 'circulo', em: [50, 80], raio: 16 };
+  const fixture = longVideoWithScript();
+  const freeWith = (marcas) => {
+    writeFraming(fixture, { cenas: { 11: { marcas } } });
+    return momentsOf(fixture).momentos.find(({ inicio }) => inicio === 100)?.lados;
+  };
+  const said = (mark, second) => ({ ...mark, gatilho: wordAt(second) });
+  assert.deepEqual(freeWith([said(texto, 102)]), ['direita']);
+  assert.deepEqual(freeWith([said(seta, 102)]), ['esquerda']);
+  assert.deepEqual(freeWith([said(texto, 106)]), BOTH_SIDES, 'a mark that comes after it left');
+  assert.deepEqual(freeWith([said({ ...texto, em: [22, 20] }, 102)]), BOTH_SIDES, 'a mark at the top');
+  assert.equal(freeWith([said(circulo, 102)]), undefined, 'a mark across both sides');
+  writeFraming(fixture, { cenas: { 11: { marcas: [said(texto, 102)] } }, ...conviteAt(100) });
+  assert.match(momentsOf(fixture).problema, /would cover a mark on the esquerda: write lado "direita"/);
+});
+
 test('a Convite the studio cannot draw where it was asked says why', () => {
   const fixture = longVideoWithScript();
   const problemOf = (convite) => {
@@ -68,6 +117,9 @@ test('a Convite the studio cannot draw where it was asked says why', () => {
   assert.match(problemOf({ gatilho: wordAt(100), texto: 'Curta' }), /texto is not a field of the convite/);
   assert.match(problemOf({ gatilho: wordAt(100), lado: 'centro' }), /lado must be one of: esquerda, direita/);
   assert.match(problemOf({}), /needs a gatilho/);
+  assert.match(problemOf(true), /must be \{gatilho, lado\}, or false/);
+  assert.match(problemOf(null), /must be \{gatilho, lado\}, or false/);
+  assert.equal(problemOf(false), undefined);
   assert.match(problemOf({ gatilho: { indice: 200, palavra: 'outra' } }), /gatilho word 200 is "palavra200"/);
   assert.match(problemOf({ gatilho: wordAt(99) }), /runs from 99 to 104.5 s: the whole of it must be between 100 and 160 s/);
   assert.match(problemOf({ gatilho: wordAt(155) }), /runs from 155 to 160.5 s/);
@@ -76,9 +128,9 @@ test('a Convite the studio cannot draw where it was asked says why', () => {
   assert.match(problemOf({ gatilho: wordAt(135) }), /would cover shot 15, a card/);
 });
 
-test('the pointer clicks three times, as loud as the Kit asks, and a silent channel stays silent', () => {
+test('the pointer clicks once, on the subscription, and a silent channel stays silent', () => {
   const fixture = longVideoWithScript({ framing: conviteAt(130) });
-  assert.deepEqual(soundsOfVideo(fixture.video).sons, CLICKS_AT.map((at) => ({ cena: 14, som: 'tecla', segundo: 130 + at })));
+  assert.deepEqual(soundsOfVideo(fixture.video).sons, [{ cena: 14, som: 'tecla', segundo: 130 + CLICK_AT }]);
   const silent = longVideoWithScript({ framing: conviteAt(130), kit: { som: { efeitos: 'nenhum' } } });
   assert.deepEqual(soundsOfVideo(silent.video).sons, []);
 });
@@ -97,19 +149,20 @@ test('a long Vídeo is not rendered without its Convite, unless she wants none o
   mix(fixture);
   const missing = partsOf(fixture);
   assert.deepEqual([missing.planned, missing.reason, missing.janela], [false, 'missing-convite', WINDOW], JSON.stringify(missing));
+  for (const way of ['construcao/enquadramento.json', '"convite": {"gatilho"', '"convite": false', 'mix the audio again']) assert.ok(missing.message.includes(way), missing.message);
 
-  const withoutIt = () => {
-    const { planned, convite, ...answer } = partsOf(fixture);
-    assert.deepEqual([planned, convite], [true, undefined], JSON.stringify(answer));
+  const withoutIt = (because) => {
+    const { planned, convite, semConvite, ...answer } = partsOf(fixture);
+    assert.deepEqual([planned, convite, semConvite], [true, undefined, because], JSON.stringify(answer));
   };
   writeFraming(fixture, { convite: false });
-  withoutIt();
+  withoutIt(undefined);
   const calm = fs.readFileSync(inVideo(fixture.video, 'plano.json'));
   writeFraming(fixture, {});
   changePlano(fixture, (plano) => {
     plano.cenas.filter(({ inicio, tipo }) => tipo === 'ia' && inicio >= SECONDS / 2).forEach((cena) => { cena.funcao = 'sentir'; });
   });
-  withoutIt();
+  withoutIt('no-moment');
   fs.writeFileSync(inVideo(fixture.video, 'plano.json'), calm);
 
   writeFraming(fixture, conviteAt(135));
@@ -120,8 +173,8 @@ test('a long Vídeo is not rendered without its Convite, unless she wants none o
 
   writeFraming(fixture, conviteAt(130));
   assert.equal(partsOf(fixture).reason, 'stale-mix');
-  assert.equal(mix(fixture).sons.tocados, CLICKS_AT.length);
+  assert.equal(mix(fixture).sons.tocados, 1);
   const planned = partsOf(fixture);
   assert.equal(planned.planned, true, JSON.stringify(planned));
-  assert.deepEqual(planned.convite, { cena: 14, inicio: 130, fim: 130 + LASTS });
+  assert.deepEqual(planned.convite, { cena: 14, cenas: [14], inicio: 130, fim: 130 + LASTS });
 });

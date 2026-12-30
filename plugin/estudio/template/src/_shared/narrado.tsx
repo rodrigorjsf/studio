@@ -395,7 +395,7 @@ export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], leg
   const fusaoDoKit = isFusao(kit.movimento.transicao);
   const fade = Math.round((kit.movimento.entradaMs / 1000) * fps);
   const convite = enquadramento.convite || null;
-  const falaDoConvite = convite ? palavras[convite.gatilho.indice] : undefined;
+  const falaDoConvite = palavras[convite?.gatilho?.indice ?? -1];
   const entradas = cenas.map((_, index) => (seguePalco(cenas, index) ? 'corte' : entradaOf(enquadramento.cenas?.[String(index + 1)] ?? {}, fusaoDoKit)));
   return (
     <AbsoluteFill style={{background: kit.cores.fundo}}>

@@ -201,6 +201,7 @@ export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, 
     fotos: made.copies.map(({ sha256, ...copy }) => copy),
     partes: partes.map(({ n, de, ate, quadros, arquivo }) => ({ n, quadros: `${de}-${ate}`, total: quadros, arquivo })),
     ...(convite.place && { convite: convite.place }),
+    ...(convite.none && { semConvite: convite.none }),
     ...(semProfundidade.length > 0 && { semProfundidade }),
     ...(judgement.pontoEmAberto?.length > 0 && { pontoEmAberto: judgement.pontoEmAberto }),
   };

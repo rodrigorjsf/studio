@@ -1,4 +1,4 @@
-import { clicksOfConvite } from './convite.mjs';
+import { clickOfConvite } from './convite.mjs';
 import { cueProblem } from './enquadramento.mjs';
 import { isNumber } from './gatilho.mjs';
 import { ENQUADRAMENTO, PALAVRAS, PLANO } from './layout.mjs';
@@ -130,8 +130,8 @@ export function soundsOfVideo(dir) {
   const { sons, problemas } = soundsAsked({
     framing: readJson(videoPath(dir, ENQUADRAMENTO)), cenas: Array.isArray(cenas) ? cenas : [], palavras: Array.isArray(palavras) ? palavras : [], nivel,
   });
-  const clicks = nivel === SEM_SONS ? [] : clicksOfConvite(dir);
-  return { nivel, sons: clicks.length === 0 ? sons : [...sons, ...clicks].sort(byTime), problemas };
+  const click = nivel === SEM_SONS ? null : clickOfConvite(dir);
+  return { nivel, sons: click ? [...sons, click].sort(byTime) : sons, problemas };
 }
 
 export const withPeaks = (sons, nivel, voiceLufs) => sons.map((sound) => ({

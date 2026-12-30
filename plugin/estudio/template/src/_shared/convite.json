@@ -1,9 +1,14 @@
 {
   "duracaoSeg": 5.5,
-  "cliques": {
-    "curtir": 1.2,
-    "inscrever": 2.2,
-    "sininho": 3.2
+  "cliqueSeg": 2.2,
+  "acendeSeg": {
+    "curtir": 0.9,
+    "sininho": 3.3
+  },
+  "painel": {
+    "largura": 600,
+    "doLado": 0.05,
+    "doPe": 0.18
   },
   "janela": [0.5, 0.8],
   "videoMinimoSeg": 180,
