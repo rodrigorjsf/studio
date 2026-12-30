@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { cleanup, projetoDir, run } from './support/narrado.mjs';
 import {
-  MINIATURAS, PROJETO, VIDEO, folha, videoParaEmbalar, writeDossie,
+  MINIATURAS, PROJETO, VIDEO, claimsOf, folha, manySources, videoParaEmbalar, writeDossie,
 } from './support/folha.mjs';
 import { PLAIN_PACKAGING, approveCost, register } from './support/embalagem.mjs';
 import { loggingFfmpeg } from './support/ffmpeg-log.mjs';
@@ -197,6 +197,18 @@ test('a source added to the Dossiê after the sheet was made makes the sheet sta
   assert.equal(out.delivered, false);
   assert.equal(out.reason, 'stale-folha');
   assert.equal(out.motivo, 'changed');
+});
+
+test('a Vídeo whose sources do not fit the description is delivered, and the answer says how many have no address there', needsFfmpeg, () => {
+  const { dir, video } = aprovadoComRender();
+  writeDossie(video, claimsOf(manySources(41)));
+  const sheet = folha(dir).out;
+  assert.equal(sheet.generated, true, JSON.stringify(sheet));
+  const out = entregar(dir);
+
+  assert.equal(out.delivered, true, JSON.stringify(out));
+  assert.equal(out.fontesSemEndereco, sheet.fontesSemEndereco.length);
+  assert.ok(out.fontesSemEndereco > 0);
 });
 
 test('a thumbnail removed after the sheet was made makes the sheet stale, naming why', needsFfmpeg, () => {

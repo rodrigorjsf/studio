@@ -68,6 +68,7 @@ const COMMANDS = {
   'segunda-opiniao': { load: () => import('./lib/segunda-opiniao.mjs'), exportName: 'segundaOpiniao', args: ['"<projeto>"', '"<vídeo>"', '"<render>"', "'<json>'"] },
   qc: { load: () => import('./lib/qc.mjs'), exportName: 'qc', args: ['"<projeto>"', '"<vídeo>"', '"<render>"', '"<ffmpeg>"', '"<ffprobe>"'] },
   'qc-interno': { load: () => import('./lib/qc-interno.mjs'), exportName: 'qcInterno', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
+  'registrar-excecao': { load: () => import('./lib/excecao.mjs'), exportName: 'registrarExcecao', args: ['"<projeto>"', '"<vídeo>"', "'<json>'"] },
   dissecar: { load: () => import('./lib/dissecar.mjs'), exportName: 'dissecar', args: ['"<projeto>"', "'<json>'", '"<ffmpeg>"', '"<ffprobe>"', '"<python>"', '"<yt-dlp>"', '"<modelos>"'] },
   'concluir-dissecacao': { load: () => import('./lib/dissecar.mjs'), exportName: 'concluirDissecacao', args: ['"<projeto>"', "'<json>'"] },
   'ler-outliers': { load: () => import('./lib/outliers.mjs'), exportName: 'lerOutliers', args: ['"<arquivo>"'] },

@@ -7,7 +7,7 @@ import { cleanup, gravadoAprovado, run } from './support/narrado.mjs';
 import { CREDITS_IN_COMMENT } from '../plugin/estudio/scripts/lib/folha-de-publicacao.mjs';
 import {
   BEATS, CLAIMS, FIRST_SECONDARY, MINIATURAS, PRIMARY_SOURCE, PROJETO, REQUEST,
-  cenasDoVideo, folha, roteiroDe, videoParaEmbalar, writeDossie, writeFile,
+  cenasDoVideo, claimsOf, folha, lineOf, manySources, roteiroDe, videoParaEmbalar, writeDossie, writeFile,
 } from './support/folha.mjs';
 
 after(cleanup);
@@ -240,6 +240,7 @@ test('a description longer than the 5000 characters YouTube accepts is refused',
   assert.equal(out.reason, 'description-too-long');
   assert.equal(out.limite, 5000);
   assert.ok(out.caracteres > 5000);
+  assert.match(out.message, /summary has to be shorter/);
 });
 
 const MUSIC_CREDIT = 'Trilha: Alone in the Space for Eternity (Biblioteca de Áudio do YouTube)';
@@ -283,6 +284,59 @@ test('credits that fit leave no pinned comment, and credits too long for one com
   const out = folha(dir).out;
   assert.equal(out.reason, 'credits-too-long');
   assert.equal(out.limite, 10000);
+});
+
+test('when the sources do not fit the description, the ones that back most of the script keep their address, the others are named by publisher, and the sheet lists them', () => {
+  const sources = manySources(41);
+  const { dir, video } = videoParaEmbalar({ claims: claimsOf(sources) });
+  const credito = `Imagem 1, ${'Autor Longo '.repeat(20).trim()}, CC BY-SA 4.0`;
+  lengthenCredit(dir, credito, { music: true });
+  const { out } = folha(dir);
+
+  assert.equal(out.generated, true, JSON.stringify(out));
+  const length = [...out.descricao].length;
+  assert.ok(length <= 5000, `${length} characters`);
+  assert.equal(out.fontes, 41);
+  const listed = out.descricao.split('\n').filter((line) => line.startsWith('- Documento'));
+  assert.equal(listed.length + out.fontesSemEndereco.length, 41);
+  assert.ok(listed.length >= 10, `only ${listed.length} sources kept their address`);
+  assert.deepEqual(listed, sources.map(lineOf).filter((line) => listed.includes(line)), 'in the order the script cites them');
+  assert.ok(listed.includes(lineOf(sources[39])), 'the source behind three claims lost its address');
+  assert.ok(listed.includes(lineOf(sources[40])), 'the primary source lost its address');
+
+  const named = out.descricao.split('\n').find((line) => line.startsWith('Também consultadas: '));
+  for (const { editora } of out.fontesSemEndereco) assert.ok(named.includes(editora), editora);
+  const counted = named.replace('Também consultadas: ', '').split('; ').map((name) => Number(/\((\d+)\)$/.exec(name)?.[1] ?? 1));
+  assert.equal(counted.reduce((sum, count) => sum + count, 0), out.fontesSemEndereco.length);
+
+  const sheet = fs.readFileSync(sheetOf(video), 'utf8');
+  const section = sheet.slice(sheet.indexOf('## Fontes sem endereço na descrição'), sheet.indexOf('## Tags'));
+  for (const source of out.fontesSemEndereco) assert.ok(section.includes(lineOf(source)), source.titulo);
+  assert.ok(section.includes(`${listed.length} estão nela com o endereço, e estas ${out.fontesSemEndereco.length}`), section);
+});
+
+test('no credit gives way to the sources: the music stays in the description and every picture in the pinned comment', () => {
+  const { dir } = videoParaEmbalar({ claims: claimsOf(manySources(41)) });
+  const credito = 'Imagem 1, Autora da Foto, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Teste.png';
+  lengthenCredit(dir, credito, { music: true });
+  const { out } = folha(dir);
+
+  assert.ok(out.fontesSemEndereco.length > 0);
+  assert.ok(out.descricao.includes(['Créditos', `- ${MUSIC_CREDIT}`, CREDITS_IN_COMMENT].join('\n')));
+  assert.equal(out.comentarioFixado, ['Créditos', `- ${credito}`].join('\n'));
+  assert.ok(out.descricao.includes('Capítulos'), 'the chapters left the description');
+});
+
+test('sources that fit once the credits are out keep all their addresses, and the sheet says nothing of them', () => {
+  const { dir, video } = videoParaEmbalar({ claims: claimsOf(manySources(15)) });
+  lengthenCredit(dir, `Imagem 1, ${'Autor Muito Longo '.repeat(100).trim()}, CC BY-SA 4.0`);
+  const { out } = folha(dir);
+
+  assert.equal(out.generated, true, JSON.stringify(out));
+  assert.ok(out.comentarioFixado);
+  assert.equal(out.fontesSemEndereco, undefined);
+  assert.equal(out.descricao.split('\n').filter((line) => line.startsWith('- Documento')).length, 15);
+  assert.doesNotMatch(fs.readFileSync(sheetOf(video), 'utf8'), /Fontes sem endereço|Também consultadas/);
 });
 
 test('the sheet carries the tags in one line to paste and the YouTube category', () => {

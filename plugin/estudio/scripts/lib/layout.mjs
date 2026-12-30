@@ -38,6 +38,7 @@
 //                                    notes consolidated), notas.md (the same list, in pt-BR, for her) and,
 //                                    after an approval with small changes, ajustes/ (the stills they changed);
 //                                    qc-interno.json holds the internal Crítico turns on it (`qc-interno`)
+//                                    and the defects she accepted in her own words (`registrar-excecao`)
 //   projetos/<projeto>/videos/<vídeo>/entrega/              the Entrega: the final MP4 (9:16 by default; 16:9
 //                                    or transparent MOV overlays on request), checked by `entregar`
 //   projetos/<projeto>/videos/<vídeo>/entrega/texto-do-post.md   the Texto do post the Social media writes

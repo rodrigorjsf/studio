@@ -10,12 +10,14 @@
 //                   (Gate open) and the Diretor asks her one sentence with two options
 //
 // The cap counts the turns since the last escalation: when she answers with a direction and the
-// Diretor closes the Gate, the Motion designer gets three new turns. The turns live in the
-// version's folder (`revisao/vNN/qc-interno.json`); their count and cost add up in the Vídeo
-// document (`turnosInternos`, `tokensInternos`, `segundosInternos`).
+// Diretor closes the Gate, the Motion designer gets three new turns. Each turn names the renders it
+// judged, by their bytes. The turns live in the version's folder (`revisao/vNN/qc-interno.json`);
+// their count and cost add up in the Vídeo document (`turnosInternos`, `tokensInternos`,
+// `segundosInternos`).
 import fs from 'node:fs';
 import path from 'node:path';
 import { BUILDING, wholeCount } from './estado.mjs';
+import { rendersOf } from './excecao-registro.mjs';
 import { QC_INTERNO, REVISAO } from './layout.mjs';
 import { internalTurns, locate } from './revisao.mjs';
 import { pluginVersion } from './versao-do-plugin.mjs';
@@ -75,7 +77,7 @@ export function qcInterno(folder, projetoNome, videoNome, turnText) {
     .map((name) => ({ critico: name, motivos: input.vereditos[name].motivos }));
   const aprovado = reprovacoes.length === 0;
   const escalado = !aprovado && turno >= MAX_TURNOS;
-  const record = { ciclo, turno, aprovado, escalado, vereditos: input.vereditos, custo: input.custo, registradoEm: new Date().toISOString(), versaoDoPlugin: pluginVersion() };
+  const record = { ciclo, turno, aprovado, escalado, vereditos: input.vereditos, custo: input.custo, renders: rendersOf(dir, latest), registradoEm: new Date().toISOString(), versaoDoPlugin: pluginVersion() };
 
   const { data, message } = updateVideoRecord(dir, (current) => {
     current.status = 'QC interno';

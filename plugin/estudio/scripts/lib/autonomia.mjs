@@ -14,8 +14,9 @@
 //          review's escalation (once per version) and any other decision the skills would ask
 //          her (`decisao`); it stops for her review of the edit.
 // Some Gates are hers whatever the Autonomia: credits and Higgsedit (her Higgsfield account),
-// the Pré-corte (it changes her video), the Kit de marca and its learnings (her identity), and
-// her review. A cost over the Kit's ceilings, or in a Kit with no ceiling, is hers too.
+// the Pré-corte (it changes her video), the Kit de marca and its learnings (her identity), an
+// exception to a defect the Revisor de plataforma rejected (`registrar-excecao`), and her review.
+// A cost over the Kit's ceilings, or in a Kit with no ceiling, is hers too.
 import fs from 'node:fs';
 import path from 'node:path';
 import { videoWithKit } from './creditos.mjs';
@@ -38,7 +39,7 @@ import {
 
 const RESULTADO_PRIMEIRO = ['tema', 'promessa', 'roteiro', 'narracao', ...ETAPAS, 'custo', 'escalada', 'decisao'];
 const AUTOMATIC = { baixa: [], média: [], alta: RESULTADO_PRIMEIRO };
-const NEVER_AUTOMATIC = ['creditos', 'higgsedit', 'precorte', 'kit', 'revisao', 'aprendizados', 'hipotese', 'layout'];
+const NEVER_AUTOMATIC = ['creditos', 'higgsedit', 'precorte', 'kit', 'revisao', 'aprendizados', 'hipotese', 'layout', 'excecao'];
 const GATES = new Set([...Object.values(AUTOMATIC).flat(), ...NEVER_AUTOMATIC]);
 // The Gates whose record must say what the Diretor chose: no command of their own carries it.
 const NEEDS_DECISAO = new Set(['tema', 'promessa', 'custo', 'escalada', 'decisao']);
