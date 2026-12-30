@@ -135,6 +135,17 @@ test('in a vertical frame no line of paper comes and goes at an edge: there is n
   }
 });
 
+test('a part that moved leaves no line of paper that comes and goes, and a drawing twice as wide as it is tall is shown whole', needsRender, async () => {
+  const moved = { 1: [{ acao: 'mover', alvo: 'poste', por: [-60, 0], gatilho: cue(1), durante: 0.5 }, { acao: 'camera', alvo: 'poste', gatilho: cue(4), durante: 1 }] };
+  const stills = await stillsOf(videoWithStage('desenho', moved, ESCURO), ON_THE_POST, 'NarradoCurto', STANDING);
+  for (const [frame, still] of Object.entries(stills)) assert.equal(lightOnTheRim(still).length, 0, `frame ${frame}: ${lightOnTheRim(still).length} light points on the rim`);
+
+  const long = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1000"><rect x="100" y="400" width="1800" height="200" fill="var(--destaque)"/></svg>';
+  const [whole] = Object.values(await stillsOf(videoWithStage('desenho', {}, long), [60]));
+  const { x0, x1 } = boundsOf(accentOf(whole));
+  assert.ok(x0 > 30 && x1 < FRAME.width - 30, `the drawing goes from ${x0} to ${x1}`);
+});
+
 test('in a vertical frame a part keeps its room, and the camera follows a part that moves with no jump', needsRender, async () => {
   const drawing = (parts) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">${parts}</svg>`;
   const wide = drawing('<g id="casa"><rect x="640" y="330" width="575" height="420" fill="var(--destaque)"/></g>');

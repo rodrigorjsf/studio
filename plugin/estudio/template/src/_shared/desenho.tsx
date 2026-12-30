@@ -48,14 +48,14 @@ const keptBy = (width: number, height: number) => 1 / (1 + BREATH + 2 * DRIFT + 
 // shape than the frame (`ALIKE`), which stands on its paper in the middle of it. A view as large as
 // the drawing on one side, give or take a sliver, would bare a line of paper there that comes and
 // goes with the drift: it goes to the nearer of the two views with none, inside the drawing or
-// clear of it. Not while a part it looks at moves (`parada`), or the picture would jump on the way.
+// clear of it. Not when the view may change size on the way (`fixa`), or the picture would jump.
 type Lente = {aspect: number; cabe: number};
 const ALIKE = 1.12;
 const SLIVER = 1.04;
-const within = (view: Caixa, whole: Caixa, {aspect, cabe}: Lente, parada = true): Caixa => {
+const within = (view: Caixa, whole: Caixa, {aspect, cabe}: Lente, fixa = true): Caixa => {
   const [near, far] = [whole.h, whole.w / aspect].sort((a, b) => a - b);
   const most = Math.min(view.h, (far / near < ALIKE ? near : far) * cabe);
-  const isSliver = parada && most > near * cabe && most < near * SLIVER;
+  const isSliver = fixa && most > near * cabe && most < near * SLIVER;
   const h = isSliver ? near * (most < near ? cabe : SLIVER) : most;
   const [cx, cy] = centreOf(view);
   const hold = (centre: number, size: number, from: number, room: number) => (size / cabe >= room ? from + room / 2 : Math.max(from + (size / cabe) / 2, Math.min(from + room - (size / cabe) / 2, centre)));
@@ -138,7 +138,9 @@ const cameraDe = (passos: PassoNoTempo[], todos: Passo[], agora: number, whole: 
     const boxes = alvosDe(passo).flatMap((id) => boxOf(id) ?? []);
     const wanted = passo.em ? viewOf({x: passo.em[0] - (passo.raio ?? whole.h / 4), y: passo.em[1] - (passo.raio ?? whole.h / 4), w: 2 * (passo.raio ?? whole.h / 4), h: 2 * (passo.raio ?? whole.h / 4)}, aspect, passo.zoom)
       : boxes.length > 0 ? viewOf(around(boxes), aspect, passo.zoom) : viewOf(whole, aspect, passo.zoom);
-    const next = within(wanted, whole, lente, !alvosDe(passo).some((id) => moving.has(id)));
+    // One part keeps its size wherever it goes; several, when one of them moves in the Vídeo, do not.
+    const isFixed = alvosDe(passo).length < 2 || !alvosDe(passo).some((id) => moving.has(id));
+    const next = within(wanted, whole, lente, isFixed);
     const k = quantoDe(passo, agora);
     const [from, to] = [centreOf(view), centreOf(next)];
     const h = view.h * (next.h / view.h) ** k;
