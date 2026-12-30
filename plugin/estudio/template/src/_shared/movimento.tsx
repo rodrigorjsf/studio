@@ -79,8 +79,9 @@ export const entradaFrames = (entrada: Entrada, fusaoFrames: number) => {
 // How many frames the previous shot keeps playing under this arrival.
 export const overlapOf = (entrada: Entrada, fusaoFrames: number) => (OVERLAPPING.includes(entrada) ? entradaFrames(entrada, fusaoFrames) : 0);
 
+// An exponential easing stops a thousandth short of its end, so past the last frame the end itself is given.
 const ramp = (frame: number, frames: number, from: number, to: number, easing = Easing.out(Easing.cubic)) =>
-  frames > 0 ? interpolate(frame, [0, frames], [from, to], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing}) : to;
+  frames > 0 && frame < frames ? interpolate(frame, [0, frames], [from, to], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing}) : to;
 
 // The arrival of a shot, drawn over the first frames of its Sequence.
 export const Chegada: React.FC<{entrada: Entrada; frames: number; index: number; kit: Kit; children: React.ReactNode}> = ({entrada, frames, index, kit, children}) => {
