@@ -175,7 +175,7 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 
   Its `sons` says how many play (`tocados`, `porMinuto`). `invalid-sons` lists each `cena` with its `problema` (a sound under a shot number the Plano no longer has is one of them): fix them and mix again. A mix that is refused leaves the last good one in place. Without a new mix, the preview and the chunks are refused with `stale-mix` and `mudou` `sons`.
 
-**The Convite: the like, the subscription and the bell, over a long Vídeo.** Every 16:9 Vídeo of three minutes or more shows one, once: a small panel that slides in at the foot of the picture for 5.5 seconds, where a pointer presses like, then "Inscreva-se", then the bell, each with a soft click. The template draws it from the Kit, in the language of the channel. The Narração says nothing about it and never stops, and a Short never has one. You choose its moment, at the top of `construcao/enquadramento.json`:
+**The Convite: the like, the subscription and the bell, over a long Vídeo.** Every 16:9 Vídeo of three minutes or more shows one, once: a small panel that slides in at the lower part of the picture for 5.5 seconds, above the captions when the Kit burns them. A pointer comes for one thing alone, "Inscreva-se", and presses it with a soft click; the like and the bell light up by themselves. The template draws it from the Kit, in the language of the channel. The Narração says nothing about it and never stops, and a Short never has one. You choose its moment, at the top of `construcao/enquadramento.json`:
 
 ```json
 {"tom": "claro", "convite": {"gatilho": {"indice": 1204, "palavra": "No"}, "lado": "esquerda"}, "cenas": {}}
@@ -187,15 +187,16 @@ Ask for the moments once the framing of every shot is written, because its `clim
 "<node>" "<plugin>/scripts/estudio.mjs" momentos-do-convite "<estudio>" "<projeto>" "<nome do vídeo>"
 ```
 
-`momentos` lists the sentences it can come in on, each with its `relogio`, its `gatilho`, `abreCapitulo` when it opens a chapter and, in `fala`, the words that are said while it is on screen. They are all between 50% and 80% of the Vídeo, over shots that are neither a card nor `sentir` and whose `clima` is `calmo`: a viewer asked too early got nothing yet, and near the end many have left.
+`momentos` lists the sentences it can come in on, each with its `relogio`, its `gatilho`, `cenas` (every shot it is over: it may run past a cut), `lados` (the sides with none of your `marcas`), `abreCapitulo` when it opens a chapter and, in `fala`, the words that are said while it is on screen. They are all between 50% and 80% of the Vídeo, over shots that are neither a card nor `sentir`, whose `clima` is `calmo` (a shot that goes on with a drawing, a maquette or a collage has the `clima` of the one that opened it) and whose own `tom` is not `sombrio`: a viewer asked too early got nothing yet, and near the end many have left.
 
-- **Take the first calm stretch after the climax**, the opening of a chapter when there is one. Find the climax in `roteiro.md`, then read each `fala` with the sentence before it and the one after it.
+- **Take the first calm stretch after the climax**, the opening of a chapter when there is one. Find the climax in `roteiro.md`, then read each `fala` with the sentence before it and the one after it. When the climax comes so late that no moment follows it, take the calmest opening of a chapter before it, and say so in your report.
 - **Never over death, victims, a rescue, mourning or a survivor's account**, whatever `clima` the shot has: a channel that asks for a like over them mocks them. No command reads that: you do.
-- `lado` is `esquerda` when left out. Take `direita` when the left foot of the picture holds a face, a mark, a name or the credit of the photo.
-- Write it in one go with the `sons`, before you mix: its clicks are in the mix, so a Convite written or moved later answers `stale-mix` with `mudou` `sons`, and you mix again. It leaves the preview as it is.
+- `lado` is `esquerda` when left out, and must be one of the moment's `lados`. Take `direita` when the lower left of the picture holds a face, a name or the credit of the photo. The studio knows your `marcas` and nothing else that is written there: look yourself at what a drawing, a maquette or a collage says in that corner.
+- Write it in one go with the `sons`, before you mix: its click is in the mix, so a Convite written or moved later answers `stale-mix` with `mudou` `sons`, and you mix again. It leaves the preview as it is.
 - `"convite": false` leaves it out of this Vídeo, in two cases only: the Diretor says the Criadora wants none here, or every moment falls over what the second rule names. Say which in your report.
 - `leva: false` says that this Vídeo takes none, and why (`motivo`): write nothing.
-- Draw a still 3.5 seconds after it comes in, with the panel whole and the button pressed: it hides no face, no text and no credit. Report its minute and second and the words it comes in on, because the Diretor tells the Criadora.
+- An empty `momentos` with `leva: true` means that no calm stretch is left in that part. Look again at its shots: when one is calm and got another `clima` by habit, correct it and ask again. Otherwise write nothing: the render goes on without one, `partes-do-render` answers `semConvite` `"no-moment"`, and you say so in your report. Never call a shot calm only to make room.
+- Draw a still 3.5 seconds after it comes in, with the panel whole and the button pressed, and one in each other shot of `cenas`: in none of them does it hide a face, a text or a credit. Report its minute and second and the words it comes in on, because the Diretor tells the Criadora.
 
 0. Bring the Estúdio's template up to date, once per Vídeo: an Estúdio created before a plugin update keeps the old shared composition, and the motion above lives in it. It copies only the plugin's newer `src/_shared` files and answers `atualizados` (empty when nothing was old); nothing of hers is touched.
 

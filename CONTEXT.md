@@ -251,7 +251,7 @@ A short sound the studio makes by calculation (air going by, a rise, a hit, a ke
 _Avoid_: SFX, som de biblioteca, trilha (that is the music)
 
 **Convite**:
-The small animation that asks once for the like, the subscription and the bell in a long Narrado Vídeo, over the picture and with the Narração going on. The studio draws it from the Kit; the Motion designer chooses its moment, a calm stretch of the second half, never over death, victims or a rescue.
+The small animation that asks once for the like, the subscription and the bell in a long Narrado Vídeo, over the picture and with the Narração going on. Only the subscription is clicked; the like and the bell light up. The studio draws it from the Kit; the Motion designer chooses its moment, a calm stretch of the second half, never over death, victims or a rescue.
 _Avoid_: CTA, chamada para ação, sticker, pop-up
 
 **Notas de retenção**:

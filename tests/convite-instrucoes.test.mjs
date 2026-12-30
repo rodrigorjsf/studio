@@ -34,8 +34,29 @@ test('the Críticos know it is the studio\'s, and which of them rejects one in t
   assert.match(read('skills', 'estudio', 'references', 'platform-rules.md'), /support\.google\.com\/youtube\/answer\/3399767/);
 });
 
-test('the Kit names the switch, and the Diretor tells her the moment', () => {
+test('only the subscription is clicked, wherever the Convite is told', () => {
+  assert.ok(brief.includes('A pointer comes for one thing alone, "Inscreva-se"'));
+  for (const file of [['agents', 'motion-designer.md'], ['agents', 'guardiao-da-marca.md'], ['skills', 'edicao', 'SKILL.md']]) {
+    assert.doesNotMatch(read(...file), /three clicks|presses like/, file.join('/'));
+  }
+});
+
+test('the Motion designer looks at every shot it covers, and never makes one calm to fit it', () => {
+  for (const field of ['`cenas`', '`lados`', '`semConvite` `"no-moment"`', 'no moment follows it']) assert.ok(brief.includes(field), field);
+  assert.match(brief, /one in each other shot of `cenas`/);
+  assert.match(brief, /Never call a shot calm only to make room/);
+  assert.match(read('agents', 'guardiao-da-marca.md'), /in every other shot it runs into/);
+});
+
+test('whoever gives the second opinion is told the panel is there on purpose', () => {
+  const watch = between(read('skills', 'edicao', 'SKILL.md'), '3. **Watch it.**', '4. **A Claude Crítico instead.**');
+  assert.match(watch, /in a Vídeo with a \*\*Convite\*\*[^\n]*on purpose and while the narration goes on/);
+  assert.match(read('agents', 'qc-tecnico.md'), /the studio puts it there on purpose[^\n]*here or in the second opinion below/);
+});
+
+test('the Kit names the switch, she can turn it later, and the Diretor tells her the moment', () => {
   assert.match(read('skills', 'novo-projeto', 'references', 'kit-schema.md'), /\| `canal\.convite` \| optional/);
+  assert.match(read('skills', 'editar-projeto', 'SKILL.md'), /the Convite \(`canal\.convite`/);
   const edicao = read('skills', 'edicao', 'SKILL.md');
-  assert.ok(edicao.includes('`missing-convite`') && edicao.includes('the minute and second the **Convite** comes in on'));
+  assert.ok(edicao.includes('`missing-convite`') && edicao.includes('`semConvite`') && edicao.includes('the minute and second the **Convite** comes in on'));
 });

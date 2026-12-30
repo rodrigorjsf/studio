@@ -207,13 +207,14 @@ Related: [studio-personas](../entities/studio-personas.md), [approval-gate](appr
 - **A start, not an approval.** The shot has its drafts, its looks and its measures like any other.
 - Proof: the approved shot drawn again with the pieces by Blender 5.3.1 in the cloud, small, beside the original; a pier, a rock seen from above and a vertical frame; `tests/animacao-instrucoes.test.mjs` holds the manual against the arguments the pieces take. No Vídeo has used them yet.
 
-## Built: the Convite of a long Vídeo (after plugin 0.13.1, ADR 0039)
+## Built: the Convite of a long Vídeo (plugin 0.14.0, ADR 0039)
 
-- **What.** A panel at the foot of a 16:9 Narrado Vídeo of three minutes or more, once, for 5.5 seconds: a pointer presses like, "Inscreva-se" and the bell, in the Kit's colours, with three calculated clicks, while the Narração goes on.
-- **Where.** The whole of it between 50% and 80% of the Vídeo, on the start of a sentence, over calm shots that are neither a card nor `sentir`. `momentos-do-convite` lists the moments; the Motion designer takes the first calm one after the climax and never one over death, victims, a rescue or mourning.
-- **Held by code.** `partes-do-render` refuses `missing-convite` while a moment exists and none was chosen. `false` in the framing leaves it out of one Vídeo, `canal.convite` `false` in the Kit out of the channel.
+- **What.** A panel at the lower part of a 16:9 Narrado Vídeo of three minutes or more, once, for 5.5 seconds, in the Kit's colours, while the Narração goes on. A pointer clicks "Inscreva-se" alone, with one calculated click; the like and the bell only light up.
+- **Why the subscription.** The maintainer asked for a better click on what grows the channel most. YouTube asks for [1,000 subscribers](https://support.google.com/youtube/answer/72851?hl=en) before a channel earns from ads, [recommends from the channels a person follows](https://support.google.com/youtube/answer/16089387?hl=en), and offers [the bell](https://support.google.com/youtube/answer/9336507?hl=en) only to who is subscribed. No source measures the three against each other.
+- **Where.** The whole of it between 50% and 80% of the Vídeo, over calm shots that are neither a card nor `sentir` nor in the dark look, on a side with no mark. `momentos-do-convite` lists the sentences it can come in on, with every shot each covers; the Motion designer takes the first calm one after the climax and never one over death, victims, a rescue or mourning.
+- **Held by code.** `partes-do-render` refuses `missing-convite` while a moment exists and none was chosen, and answers `semConvite` when none exists. `false` in the framing leaves it out of one Vídeo, `canal.convite` `false` in the Kit out of the channel.
 - **What the numbers rest on.** [vidIQ's advice](https://vidiq.com/blog/post/youtube-cta/) (60 to 80%, no data) and [Wistia's measure](https://www.mediapost.com/publications/article/383025/middle-most-message-where-to-put-ctas-in-videos.html) (the middle beats the start and the end, on business videos). No study on YouTube was found; [its policy](https://support.google.com/youtube/answer/3399767?hl=en) allows asking.
-- Proof: `tests/convite.test.mjs`, `tests/convite-render.test.mjs`, `tests/convite-instrucoes.test.mjs`. Nobody has judged the clicks by ear, and no Vídeo was published with it yet.
+- Proof: `tests/convite.test.mjs`, `tests/convite-render.test.mjs`, `tests/convite-instrucoes.test.mjs`. Nobody has judged the click by ear, and no Vídeo was published with it yet.
 
 ## Built: Gemini limits told apart (issue #223)
 
