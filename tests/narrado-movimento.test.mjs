@@ -89,6 +89,14 @@ test('a shot that arrives out of black follows a shot that fades to black, and a
   assert.ok(pixelsNear(await still('depois-do-flash', 6.5, { cenas, enquadramento }), GREEN, { tolerance: 40, region: { x: 760, y: 340, width: 400, height: 400 } }) > 400 * 400 * 0.9, 'the flash does not clear');
 });
 
+test('a shot that slides in stops on the frame, with no line of the background left at the side it came from', needsRender, async () => {
+  const cenas = [photo(0, 3, 'ativos/verde.png'), photo(3, 6, 'ativos/verde.png'), photo(6, 60, 'ativos/verde.png')];
+  const enquadramento = { cenas: { 2: { entrada: 'deslize' }, 3: { entrada: 'deslize' } } };
+  const side = { y: 200, width: 2, height: 600 };
+  assert.equal(pixelsNear(await still('deslize-da-esquerda', 4.5, { cenas, enquadramento }), GREEN, { region: { ...side, x: 1918 } }), 2 * 600);
+  assert.equal(pixelsNear(await still('deslize-da-direita', 7.5, { cenas, enquadramento }), GREEN, { region: { ...side, x: 0 } }), 2 * 600);
+});
+
 test('a Kit transition that names a dissolve anywhere, as "corte seco e fusão lenta", dissolves the shots', needsRender, async () => {
   const { dir, video } = videoComRender({ kit: { ...KIT, movimento: { transicao: 'corte seco e fusão lenta', entradaMs: 1000 } } });
   solidImage(path.join(video, 'ativos', 'verde.png'), GREEN);

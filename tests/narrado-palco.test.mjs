@@ -25,10 +25,12 @@ const CORTE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
   <g id="escada"><rect x="820" y="400" width="240" height="300" fill="var(--destaque)" stroke="none"/></g>
   <text id="conta" x="100" y="200" font-size="90" fill="var(--tinta)">25</text>
 </svg>`;
-// A drawing whose dark ground goes to its own four edges, with a part nearly as tall as it is.
+// A drawing whose dark ground goes to its own four edges, with two parts nearly as tall as it is: in a
+// vertical frame, a view that holds one is a sliver smaller than the drawing, and the other a sliver larger.
 const ESCURO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
   <rect width="1920" height="1080" fill="var(--tinta)"/>
-  <g id="poste"><rect x="880" y="70" width="160" height="940" fill="var(--destaque)"/></g>
+  <g id="poste"><rect x="880" y="80" width="160" height="920" fill="var(--destaque)"/></g>
+  <g id="mastro"><rect x="1470" y="65" width="60" height="950" fill="var(--destaque)"/></g>
 </svg>`;
 // Two shots of one stage, on the words the test Narração says every half second.
 const PASSOS = {
@@ -111,23 +113,41 @@ test('a part of the drawing waits for its word, and the camera goes to what is s
   assert.ok(widthOf(drawing[RISEN]) > 200 && widthOf(drawing[END]) > widthOf(drawing[RISEN]) * 1.6, `${widthOf(drawing[RISEN])} then ${widthOf(drawing[END])}`);
 });
 
-// One still for each of the six drawings the tremble goes through, then the view of the part.
+// One still for each of the six drawings the tremble goes through, then the views of the two parts.
 const TREMBLING = [20, 24, 28, 32, 36, 40];
-const [LATER, ON_THE_PART] = [170, 300];
-const TO_THE_PART = { 1: [{ acao: 'realcar', alvo: 'poste', gatilho: cue(4) }], 2: [{ acao: 'camera', alvo: 'poste', gatilho: cue(16), durante: 1 }] };
+const [ON_THE_POST, ON_THE_MAST] = [[110, 170], [290, 320]];
+const TO_THE_PARTS = { 1: [{ acao: 'camera', alvo: 'poste', gatilho: cue(4), durante: 1 }], 2: [{ acao: 'camera', alvo: 'mastro', gatilho: cue(16), durante: 1 }] };
 
 test('the tremble of a drawing never brings the paper behind it to the edges of the frame', needsRender, async () => {
-  const stills = await stillsOf(videoWithStage('desenho', TO_THE_PART, ESCURO), [...TREMBLING, LATER, ON_THE_PART]);
+  const stills = await stillsOf(videoWithStage('desenho', TO_THE_PARTS, ESCURO), [...TREMBLING, ...ON_THE_POST, ...ON_THE_MAST]);
   for (const [frame, still] of Object.entries(stills)) assert.equal(lightOnTheRim(still).length, 0, `frame ${frame}: ${lightOnTheRim(still).length} light points on the rim`);
 });
 
-test('a drawing standing in a vertical frame shows no line of paper at its sides, nor where the camera shows nearly all its height', needsRender, async () => {
-  const stills = await stillsOf(videoWithStage('desenho', TO_THE_PART, ESCURO), [...TREMBLING, LATER, ON_THE_PART], 'NarradoCurto', STANDING);
-  const middle = [STANDING.height / 2 - 250, STANDING.height / 2 + 250];
-  for (const [frame, still] of Object.entries(stills)) {
-    const light = lightOnTheRim(still, Number(frame) === ON_THE_PART ? undefined : middle);
-    assert.equal(light.length, 0, `frame ${frame}: ${light.length} light points on the rim`);
+test('in a vertical frame no line of paper comes and goes at an edge: there is none, or a strip clear of the drawing', needsRender, async () => {
+  const stills = await stillsOf(videoWithStage('desenho', TO_THE_PARTS, ESCURO), [...TREMBLING, ...ON_THE_POST, ...ON_THE_MAST], 'NarradoCurto', STANDING);
+  const lightAt = (frame, rows) => lightOnTheRim(stills[frame], rows).length;
+  const sides = [STANDING.height / 2 - 250, STANDING.height / 2 + 250];
+  for (const frame of [...TREMBLING, ...ON_THE_MAST]) assert.equal(lightAt(frame, sides), 0, `frame ${frame}: ${lightAt(frame, sides)} light points at the sides`);
+  for (const frame of ON_THE_POST) assert.equal(lightAt(frame), 0, `frame ${frame}: ${lightAt(frame)} light points on the rim`);
+  for (const frame of ON_THE_MAST) {
+    const [top, foot] = [lightAt(frame, [0, 3]), lightAt(frame, [STANDING.height - 3, STANDING.height])];
+    assert.ok(Math.min(top, foot) >= STANDING.width * 3, `frame ${frame}: ${top} light points at the top and ${foot} at the foot, not a whole strip`);
   }
+});
+
+test('in a vertical frame a part keeps its room, and the camera follows a part that moves with no jump', needsRender, async () => {
+  const drawing = (parts) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">${parts}</svg>`;
+  const wide = drawing('<g id="casa"><rect x="640" y="330" width="575" height="420" fill="var(--destaque)"/></g>');
+  const [seen] = Object.values(await stillsOf(videoWithStage('desenho', { 1: [{ acao: 'camera', alvo: 'casa' }] }, wide), [60], 'NarradoCurto', STANDING));
+  const { x0, x1 } = boundsOf(accentOf(seen));
+  assert.ok(x0 > 40 && x1 < STANDING.width - 40, `the part goes from ${x0} to ${x1}`);
+
+  const pair = drawing('<g id="a"><rect x="600" y="440" width="150" height="150" fill="var(--destaque)"/></g><g id="b"><rect x="890" y="440" width="150" height="150" fill="var(--meio)"/></g>');
+  const passos = { 1: [{ acao: 'camera', alvo: ['a', 'b'] }, { acao: 'mover', alvo: 'b', por: [200, 0], gatilho: cue(2), durante: 3 }] };
+  const following = await stillsOf(videoWithStage('desenho', passos, pair), Array.from({ length: 17 }, (_, n) => 50 + n * 3), 'NarradoCurto', STANDING);
+  const widths = Object.values(following).map((still) => { const box = boundsOf(accentOf(still)); return box.x1 - box.x0; });
+  assert.ok(widths[0] > widths.at(-1) * 1.2, `the view did not open: ${widths}`);
+  widths.slice(1).forEach((width, n) => assert.ok(widths[n] / width < 1.05, `the view jumped: ${widths}`));
 });
 
 test('the camera waits on a part that is still to rise, and a place of the ground is two numbers', needsRender, async () => {

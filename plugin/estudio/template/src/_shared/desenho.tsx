@@ -5,7 +5,7 @@ import {Escritos, NoPalco} from './escritos';
 import {Kit, contrastRatio} from './kit';
 import type {PalcoProps} from './maquete';
 import {fontStyle} from './marca';
-import {PassoNoTempo, alvosDe, antesDaConta, comNumero, estadoDe, quantoDe} from './palco';
+import {Passo, PassoNoTempo, alvosDe, antesDaConta, comNumero, estadoDe, quantoDe} from './palco';
 
 // The explanatory drawing: an SVG drawn for one idea, its parts named by `id`, that a hand draws,
 // strikes, moves and counts on as the narration goes, under a camera that goes to what is said. The
@@ -45,16 +45,20 @@ const bleedOf = (height: number) => Math.ceil((height * TREMBLE) / 2) + 1;
 const keptBy = (width: number, height: number) => 1 / (1 + BREATH + 2 * DRIFT + (2 * bleedOf(height)) / Math.min(width, height));
 
 // The drawing goes to its own edges, so the camera never passes them, but for a drawing of another
-// shape than the frame, which stands whole on its paper. A view that would pass an edge by a sliver,
-// a line of bare paper that comes and goes with the drift, stops short of it.
+// shape than the frame (`ALIKE`), which stands on its paper in the middle of it. A view as large as
+// the drawing on one side, give or take a sliver, would bare a line of paper there that comes and
+// goes with the drift: it goes to the nearer of the two views with none, inside the drawing or
+// clear of it. Not while a part it looks at moves (`parada`), or the picture would jump on the way.
 type Lente = {aspect: number; cabe: number};
-const SLIVER = 1.12;
-const within = (view: Caixa, whole: Caixa, {aspect, cabe}: Lente): Caixa => {
+const ALIKE = 1.12;
+const SLIVER = 1.04;
+const within = (view: Caixa, whole: Caixa, {aspect, cabe}: Lente, parada = true): Caixa => {
   const [near, far] = [whole.h, whole.w / aspect].sort((a, b) => a - b);
-  const most = Math.min(view.h, far * cabe);
-  const h = most > near * cabe && most < near * SLIVER ? near * cabe : most;
+  const most = Math.min(view.h, (far / near < ALIKE ? near : far) * cabe);
+  const isSliver = parada && most > near * cabe && most < near * SLIVER;
+  const h = isSliver ? near * (most < near ? cabe : SLIVER) : most;
   const [cx, cy] = centreOf(view);
-  const hold = (centre: number, size: number, from: number, room: number) => (size >= room ? from + room / 2 : Math.max(from + (size / cabe) / 2, Math.min(from + room - (size / cabe) / 2, centre)));
+  const hold = (centre: number, size: number, from: number, room: number) => (size / cabe >= room ? from + room / 2 : Math.max(from + (size / cabe) / 2, Math.min(from + room - (size / cabe) / 2, centre)));
   return {x: hold(cx, h * aspect, whole.x, whole.w) - (h * aspect) / 2, y: hold(cy, h, whole.y, whole.h) - h / 2, w: h * aspect, h};
 };
 
@@ -125,15 +129,16 @@ export const Desenho: React.FC<PalcoProps> = (props) => {
   return text === null ? null : <Folha text={text} {...props} />;
 };
 
-const cameraDe = (passos: PassoNoTempo[], agora: number, whole: Caixa, lente: Lente, boxOf: (id: string) => Caixa | null): Caixa => {
+const cameraDe = (passos: PassoNoTempo[], todos: Passo[], agora: number, whole: Caixa, lente: Lente, boxOf: (id: string) => Caixa | null): Caixa => {
   const {aspect} = lente;
+  const moving = new Set(todos.filter(({acao}) => acao === 'mover').flatMap(alvosDe));
   let view = within(viewOf(whole, aspect), whole, lente);
   for (const passo of passos) {
     if (passo.acao !== 'camera' || agora < passo.inicio) continue;
     const boxes = alvosDe(passo).flatMap((id) => boxOf(id) ?? []);
     const wanted = passo.em ? viewOf({x: passo.em[0] - (passo.raio ?? whole.h / 4), y: passo.em[1] - (passo.raio ?? whole.h / 4), w: 2 * (passo.raio ?? whole.h / 4), h: 2 * (passo.raio ?? whole.h / 4)}, aspect, passo.zoom)
       : boxes.length > 0 ? viewOf(around(boxes), aspect, passo.zoom) : viewOf(whole, aspect, passo.zoom);
-    const next = within(wanted, whole, lente);
+    const next = within(wanted, whole, lente, !alvosDe(passo).some((id) => moving.has(id)));
     const k = quantoDe(passo, agora);
     const [from, to] = [centreOf(view), centreOf(next)];
     const h = view.h * (next.h / view.h) ** k;
@@ -180,7 +185,7 @@ const Folha: React.FC<PalcoProps & {text: string}> = ({text, src, kit, passos, t
     const {por} = estadoDe(id, passos, agora);
     return {...part.box, x: part.box.x + por[0], y: part.box.y + por[1]};
   };
-  const view = ready && parts.current ? cameraDe(passos, agora, parts.current.whole, {aspect: width / height, cabe: keptBy(width, height)}, moved) : null;
+  const view = ready && parts.current ? cameraDe(passos, todos, agora, parts.current.whole, {aspect: width / height, cabe: keptBy(width, height)}, moved) : null;
 
   useLayoutEffect(() => {
     if (!parts.current || !view) return;

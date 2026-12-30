@@ -45,7 +45,7 @@ Every step has an `acao`; most have an `alvo` (an `id` of the file, or a list of
 
 For what is flat, inside or abstract: a cut through a building, a route on a map, a sequence of failures, a mechanism, a comparison of sizes. It is drawn by hand on paper, line by line, and trembles a little, so it is never still.
 
-- `<svg viewBox="0 0 1920 1080">`, drawn to its own edges: the camera never passes them. Give every part a step acts on its own `<g id="…">`, and draw in the order the hand should draw.
+- `<svg viewBox="0 0 1920 1080">`, drawn to its own edges: the camera never passes them. A frame that shows the whole drawing hides up to 55 units at the edges it meets, so keep names and what matters 60 in from them. Give every part a step acts on its own `<g id="…">`, and draw in the order the hand should draw.
 - Only `g`, `path`, `line`, `polyline`, `polygon`, `rect`, `circle`, `ellipse` and `text`. `fill` and `stroke` are `none` or one of the drawing's colours: `var(--papel)`, `var(--claro)`, `var(--meio)`, `var(--tinta)`, `var(--destaque)`. No `style`, no font: the lettering is the Kit's.
 - Lines of 5 to 9 units for the subject, 3 to 4 for the rest. Every `text` states its own `font-size`, at least 36 (a thirtieth of the drawing's height is refused below), and holds a label or a number, never a sentence.
 - A `<rect data-vivo="fogo">` (or `fumaca`, `agua`) with `x`, `y`, `width` and `height` keeps burning, smoking or flowing inside itself.
