@@ -30,7 +30,7 @@ const MARK_PADDING = 40;
 const FRAME_WIDTH = { longo: 1920, curto: 1080 };
 const SIDE_ROOM = 6;
 
-const isPoint = (value) => Array.isArray(value) && value.length === 2 && value.every(isPercentage);
+export const isPoint = (value) => Array.isArray(value) && value.length === 2 && value.every(isPercentage);
 const isReach = (value) => (Array.isArray(value) ? value.length === 2 && value.every((part) => isPercentage(part) && part > 0) : isPercentage(value) && value > 0);
 
 const FIELD_PROBLEMS = {
@@ -51,9 +51,12 @@ export function cueProblem(gatilho, { palavras, cena }) {
   return s >= cena.inicio - 0.5 && s < cena.fim ? null : `"${w}" is said at ${s} s, outside this shot (${cena.inicio} to ${cena.fim} s)`;
 }
 
+// Half of the width a written mark takes, in percent of the frame.
+export const halfOfText = (texto, format = 'longo') => (([...texto].length * MARK_LETTER_WIDTH + MARK_PADDING) / 2 / FRAME_WIDTH[format]) * 100;
+
 function textRoomProblem({ tipo, em, texto }, { cena, curto }) {
   if (tipo !== 'texto' || isCollage(cena)) return null;
-  const half = (([...texto].length * MARK_LETTER_WIDTH + MARK_PADDING) / 2 / FRAME_WIDTH[curto ? 'curto' : 'longo']) * 100;
+  const half = halfOfText(texto, curto ? 'curto' : 'longo');
   const [least, most] = [Math.ceil(SIDE_ROOM + half), Math.floor(100 - SIDE_ROOM - half)];
   if (least > most) return 'texto is too long for the width of the frame: use fewer words';
   return em[0] >= least && em[0] <= most ? null : `texto would be cut at the side of the frame: put its em x between ${least} and ${most}`;

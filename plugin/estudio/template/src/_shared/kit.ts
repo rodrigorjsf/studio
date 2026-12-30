@@ -57,7 +57,7 @@ export type Kit = {
     recursos: string[];
   };
   ativos: {logos: string[]; fontes: string[]; cartaoFinal: string | null; outros: string[]};
-  canal?: {miniatura?: ThumbnailStyle};
+  canal?: {idioma?: string; miniatura?: ThumbnailStyle};
 };
 
 export const DEFAULT_KIT = kitPadrao as Kit;

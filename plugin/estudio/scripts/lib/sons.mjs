@@ -1,3 +1,4 @@
+import { clickOfConvite } from './convite.mjs';
 import { cueProblem } from './enquadramento.mjs';
 import { isNumber } from './gatilho.mjs';
 import { ENQUADRAMENTO, PALAVRAS, PLANO } from './layout.mjs';
@@ -104,6 +105,8 @@ const soundsOfNoShot = (framing, cenas) => Object.entries(isObject(framing?.cena
   .filter(([n, shot]) => shot?.sons !== undefined && shot.sons?.length !== 0 && !(String(Number(n)) === n && cenas[Number(n) - 1]))
   .map(([n]) => ({ cena: n, problema: `the Plano has no shot ${n}: move its sons to the shot they belong to` }));
 
+const byTime = (one, other) => one.segundo - other.segundo;
+
 export function soundsAsked({
   framing, cenas, palavras, nivel,
 }) {
@@ -116,7 +119,7 @@ export function soundsAsked({
     ...asked.flatMap(({ n, problemas: ofShot }) => ofShot.map((problema) => ({ cena: n, problema }))),
     ...soundsOfNoShot(framing, cenas),
   ];
-  const sons = asked.flatMap(({ n, tocados }) => tocados.map((tocado) => ({ cena: n, ...tocado }))).sort((one, other) => one.segundo - other.segundo);
+  const sons = asked.flatMap(({ n, tocados }) => tocados.map((tocado) => ({ cena: n, ...tocado }))).sort(byTime);
   return { sons, problemas };
 }
 
@@ -124,12 +127,11 @@ export function soundsOfVideo(dir) {
   const nivel = soundLevelOf(kitOfVideo(dir));
   const cenas = readJson(videoPath(dir, PLANO))?.cenas;
   const palavras = readJson(videoPath(dir, PALAVRAS));
-  return {
-    nivel,
-    ...soundsAsked({
-      framing: readJson(videoPath(dir, ENQUADRAMENTO)), cenas: Array.isArray(cenas) ? cenas : [], palavras: Array.isArray(palavras) ? palavras : [], nivel,
-    }),
-  };
+  const { sons, problemas } = soundsAsked({
+    framing: readJson(videoPath(dir, ENQUADRAMENTO)), cenas: Array.isArray(cenas) ? cenas : [], palavras: Array.isArray(palavras) ? palavras : [], nivel,
+  });
+  const click = nivel === SEM_SONS ? null : clickOfConvite(dir);
+  return { nivel, sons: click ? [...sons, click].sort(byTime) : sons, problemas };
 }
 
 export const withPeaks = (sons, nivel, voiceLufs) => sons.map((sound) => ({

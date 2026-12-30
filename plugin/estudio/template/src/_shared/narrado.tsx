@@ -6,6 +6,7 @@ import {KitCaptions, Word, captionBand, fontStyle, useKitFonts} from './marca';
 import {captionWordsOf, cardTextOf} from './texto-narrado';
 import {Fala, FalasDoPlano, useFalas} from './deixas';
 import {Colagem, PecaDaColagem} from './colagem';
+import {Convite, ConviteDoCanal, conviteFrames} from './convite';
 import {Desenho} from './desenho';
 import {FotoViva, Vivo} from './foto-viva';
 import {Maquete} from './maquete';
@@ -68,7 +69,7 @@ export type Enquadramento = Movimento & {
 // default) or 'liso' (the Kit background alone); `fonte` 'sob-titulo' (a small line under the title,
 // the default) or 'rodape' (a line at the card's foot, in the text font at the Kit's body size).
 export type EstiloDosCartoes = {fundo?: 'brilho' | 'liso'; fonte?: 'sob-titulo' | 'rodape'};
-export type Enquadramentos = {tom?: TomEscolhido; textura?: Textura; cartoes?: EstiloDosCartoes; cenas?: Record<string, Enquadramento>};
+export type Enquadramentos = {tom?: TomEscolhido; textura?: Textura; cartoes?: EstiloDosCartoes; convite?: Convite | false; cenas?: Record<string, Enquadramento>};
 
 export type NarradoScene = {
   tipo: 'arquivo' | 'ia' | 'animacao' | 'cartao' | 'desenho' | 'maquete';
@@ -118,7 +119,7 @@ const narradoMetadataIn = (formato: Formato) => async <P extends NarradoProps>(p
     (await optionalVideoJson<{trechos?: Array<{texto: string}>}>(props.projeto, props.video, 'narracao/trechos.json', abortSignal))?.trechos ?? null,
   );
   const enquadramento = props.enquadramento ?? (await optionalVideoJson<Enquadramentos>(props.projeto, props.video, ENQUADRAMENTO_FILE, abortSignal)) ?? {};
-  const hasCues = Object.values(enquadramento.cenas ?? {}).some((quadro) => quadro.marcas || quadro.passos);
+  const hasCues = Boolean(enquadramento.convite) || Object.values(enquadramento.cenas ?? {}).some((quadro) => quadro.marcas || quadro.passos);
   const palavras = props.palavras ?? (hasCues ? await optionalVideoJson<Fala[]>(props.projeto, props.video, 'transcricao/palavras.json', abortSignal) : null) ?? [];
   const isLiving = cenas.some((cena) => cena.tratamento === 'viva');
   const mapas = props.mapas ?? (isLiving ? await optionalVideoJson<{mapas: Mapas}>(props.projeto, props.video, MAPAS_FILE, abortSignal) : null)?.mapas ?? {};
@@ -393,6 +394,8 @@ export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], leg
   const {fps, durationInFrames} = useVideoConfig();
   const fusaoDoKit = isFusao(kit.movimento.transicao);
   const fade = Math.round((kit.movimento.entradaMs / 1000) * fps);
+  const convite = enquadramento.convite || null;
+  const falaDoConvite = palavras[convite?.gatilho?.indice ?? -1];
   const entradas = cenas.map((_, index) => (seguePalco(cenas, index) ? 'corte' : entradaOf(enquadramento.cenas?.[String(index + 1)] ?? {}, fusaoDoKit)));
   return (
     <AbsoluteFill style={{background: kit.cores.fundo}}>
@@ -417,6 +420,11 @@ export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], leg
         );
       })}
       <Pelicula textura={enquadramento.textura} />
+      {convite && falaDoConvite ? (
+        <Sequence from={Math.round(falaDoConvite.s * fps)} durationInFrames={conviteFrames(fps)}>
+          <ConviteDoCanal kit={kit} lado={convite.lado} />
+        </Sequence>
+      ) : null}
       <KitCaptions kit={kit} palavras={legenda} sombra />
     </AbsoluteFill>
   );

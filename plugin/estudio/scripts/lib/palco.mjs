@@ -19,6 +19,13 @@ export const isStage = (cena) => STAGE_KINDS.includes(cena?.tipo);
 export const followsStage = (cenas, index) => index > 0 && (isCollage(cenas[index]) ? isCollage(cenas[index - 1]) : sharesStage(cenas, index));
 const sharesStage = (cenas, index) => isStage(cenas[index]) && isText(cenas[index].ativo) && cenas[index - 1]?.ativo === cenas[index].ativo;
 
+// The shot that opens the drawing, the maquette or the collage a shot goes on with; itself when it opens one.
+export function openerOf(cenas, index) {
+  let first = index;
+  while (followsStage(cenas, first)) first -= 1;
+  return first;
+}
+
 // The shots a frame of the Vídeo is drawn from: the one it falls in and, on a stage or a collage,
 // the others that share it. Null when it falls in none.
 export function shotsDrawnAt(cenas, frame, fps) {
@@ -26,10 +33,9 @@ export function shotsDrawnAt(cenas, frame, fps) {
   if (at < 0) return null;
   const all = cenas.map((_, index) => index);
   if (isStage(cenas[at])) return all.filter((index) => cenas[index].ativo === cenas[at].ativo);
-  let [first, last] = [at, at];
-  while (followsStage(cenas, first)) first -= 1;
+  let last = at;
   while (last + 1 < cenas.length && followsStage(cenas, last + 1)) last += 1;
-  return all.slice(first, last + 1);
+  return all.slice(openerOf(cenas, at), last + 1);
 }
 
 const STAGE_FILE = {

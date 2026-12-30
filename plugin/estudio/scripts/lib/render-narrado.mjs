@@ -4,6 +4,7 @@ import { sha256IfPresent, sha256Of } from '../../mcp/file-hash.mjs';
 import { isAnimation } from './animacao-plano.mjs';
 import { mixedAudioProblem } from './audio-narrado.mjs';
 import { narradoBuildStage } from './construcao-narrado.mjs';
+import { conviteOfRender } from './convite.mjs';
 import { previaJudgement } from './espectador.mjs';
 import { nfc } from './estado.mjs';
 import { framingRefusal } from './enquadramento.mjs';
@@ -160,6 +161,8 @@ export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, 
   if (clips.length > 0) return { planned: false, reason: 'clips-not-ready', projeto, video, cenas: clips };
   const framing = framingRefusal({ dir, document, curto: composition === SHORT_COMPOSITION });
   if (framing) return { planned: false, projeto, video, ...framing };
+  const convite = conviteOfRender(dir);
+  if (convite.refusal) return { planned: false, projeto, video, ...convite.refusal };
   const made = makeRenderCopies({
     dir, document, frame: FRAME_SIZES[composition], framing: readJson(videoPath(dir, ENQUADRAMENTO)), ffmpeg, ffprobe,
   });
@@ -197,6 +200,8 @@ export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, 
     pasta: PARTES_DO_RENDER,
     fotos: made.copies.map(({ sha256, ...copy }) => copy),
     partes: partes.map(({ n, de, ate, quadros, arquivo }) => ({ n, quadros: `${de}-${ate}`, total: quadros, arquivo })),
+    ...(convite.place && { convite: convite.place }),
+    ...(convite.none && { semConvite: convite.none }),
     ...(semProfundidade.length > 0 && { semProfundidade }),
     ...(judgement.pontoEmAberto?.length > 0 && { pontoEmAberto: judgement.pontoEmAberto }),
   };

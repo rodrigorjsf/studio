@@ -1,7 +1,7 @@
 ---
 title: Overview
 type: overview
-updated: 2026-12-27
+updated: 2026-12-30
 sources: [sources/youtube-api-policies-2026.md, sources/timed-reference-journey.md, sources/parallel-personas-journey.md, sources/canal-dark-research.md, sources/estudio-profissional-de-video-report.md, sources/grilling-estudio-plugin-2026-09-29.md, sources/modelos-opus-sonnet-5-6.md, sources/modelos-opus-sonnet-5-5.md]
 ---
 
@@ -78,3 +78,5 @@ Clear pictures and captions of their own for the Shorts (2026-12-25, plugin 0.9.
 Sound effects and rulers for the Críticos (2026-12-25, plugin 0.9.11): the studio makes six sound effects by calculation and plays them under the voice, on the word the Motion designer chose, so none needs a licence. A script and a Short get five weighed marks beside their verdict, the preview names the stretches where the picture stands still for more than three seconds, and a new Plano refuses a shot over eight seconds that says nothing changes in it ([plugin architecture](concepts/plugin-architecture.md), ADRs 0033 and 0034).
 
 A Narrado Vídeo made for Reels or TikTok alone (2026-12-27, plugin 0.13.1, issue #319): when the Kit a Vídeo follows delivers no 16:9 and no long Vídeo stands behind it, the Entrega asks it for no packaging sheet, no thumbnails and no Shorts. Its render is still drawn in 16:9 unless somebody goes around the studio's composition (issue #321, [plugin architecture](concepts/plugin-architecture.md)).
+
+A long Narrado Vídeo asks once for the like, the subscription and the bell (2026-12-30, plugin 0.14.0, [ADR 0039](../docs/adr/0039-a-long-video-asks-once-for-the-like-the-subscription-and-the-bell.md)): a small animation over a calm stretch of its second half, never over death, victims or a rescue, with the Narração going on. Only the subscription is clicked, as what grows a channel most; the like and the bell light up. The published advice leaves the start and the end out, and none of it was measured on YouTube, so the channel's own retention is what will confirm the place ([plugin architecture](concepts/plugin-architecture.md)).

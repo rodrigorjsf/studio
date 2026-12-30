@@ -1,0 +1,20 @@
+{
+  "duracaoSeg": 5.5,
+  "cliqueSeg": 2.2,
+  "acendeSeg": {
+    "curtir": 0.9,
+    "sininho": 3.3
+  },
+  "painel": {
+    "largura": 600,
+    "doLado": 0.05,
+    "doPe": 0.18
+  },
+  "janela": [0.5, 0.8],
+  "videoMinimoSeg": 180,
+  "botao": {
+    "pt": ["Inscreva-se", "Inscrito"],
+    "en": ["Subscribe", "Subscribed"],
+    "es": ["Suscríbete", "Suscrito"]
+  }
+}
