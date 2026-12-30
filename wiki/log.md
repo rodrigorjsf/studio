@@ -871,3 +871,7 @@ Updated concepts/plugin-architecture.md, entities/studio-personas.md and overvie
 ## [2026-12-30] update | a drawing is laid past the frame, so its tremble no longer brings light dashes of the paper behind it to the four edges, and a shot that slides in stops on the frame (plugin 0.14.1)
 
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/template/src/_shared/desenho.tsx, plugin/estudio/template/src/_shared/movimento.tsx, plugin/estudio/skills/estudio/references/desenho-e-maquete.md, tests/narrado-palco.test.mjs, tests/narrado-movimento.test.mjs.
+
+## [2026-12-30] update | a person can keep one defect the Revisor de plataforma rejected, in their own words, and the sources of a description give way before its credits (plugin 0.14.2, ADR 0040)
+
+Updated concepts/plugin-architecture.md, concepts/approval-gate.md, overview.md and index.md; evidence: plugin/estudio/scripts/lib/excecao.mjs, plugin/estudio/scripts/lib/excecao-registro.mjs, plugin/estudio/scripts/lib/qc-interno.mjs, plugin/estudio/scripts/lib/revisao.mjs, plugin/estudio/scripts/lib/autonomia.mjs, plugin/estudio/scripts/lib/folha-de-publicacao.mjs, plugin/estudio/scripts/lib/entrega-narrado.mjs, plugin/estudio/skills/edicao/SKILL.md, docs/adr/0040-a-defect-she-keeps-takes-her-words-and-a-source-gives-way-before-a-credit.md, tests/excecao.test.mjs, tests/folha-de-publicacao.test.mjs, tests/entrega-narrado.test.mjs.

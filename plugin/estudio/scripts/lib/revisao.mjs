@@ -13,6 +13,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { BUILDING, DECISIONS, decisionFile, nfc, versionName, versionNumber, versions } from './estado.mjs';
+import {
+  exceptionProblem, exceptionsOf, hasSoundExceptions, standingExceptions,
+} from './excecao-registro.mjs';
 import { NOTAS_MD, QC_INTERNO, REVISAO } from './layout.mjs';
 import { shownOpinions } from './opiniao-do-espectador.mjs';
 import { provaProblem, rendersIn } from './pacote.mjs';
@@ -37,7 +40,7 @@ export function internalTurns(dir, versao) {
   if (!fs.existsSync(file)) return { turnos: [] };
   try {
     const { turnos } = JSON.parse(fs.readFileSync(file, 'utf8'));
-    if (Array.isArray(turnos)) return { turnos };
+    if (Array.isArray(turnos) && turnos.every(hasSoundExceptions)) return { turnos };
   } catch {
     // reported below
   }
@@ -66,11 +69,13 @@ export function abrirRevisao(folder, projetoNome, videoNome) {
     .sort()
     .map((name) => `${REVISAO}/${latest}/${name}`);
   if (stills.length === 0) return { opened: false, reason: 'no-stills', projeto, video, versao: latest };
-  // Nothing reaches her before the Críticos: their last turn approved it, or escalated to her.
+  // Nothing reaches her before the Críticos: their last turn approved it, or escalated to her, or
+  // she accepted, in her own words, every defect it rejected (`registrar-excecao`).
   const { turnos, problem } = internalTurns(dir, latest);
   if (problem) return { opened: false, reason: 'invalid-turns', projeto, video, message: problem };
   const last = turnos.at(-1);
-  if (!last?.aprovado && !last?.escalado) return { opened: false, reason: 'not-reviewed', projeto, video, versao: latest };
+  const held = last?.aprovado || last?.escalado ? null : (exceptionsOf(last).length > 0 ? exceptionProblem(dir, latest, last) : {});
+  if (held) return { opened: false, reason: 'not-reviewed', projeto, video, versao: latest, ...held };
   const folderRelative = `${REVISAO}/${latest}`;
   const proof = provaProblem(dir, folderRelative, rendersIn(dir, folderRelative));
   if (proof.reason) return { opened: false, projeto, video, versao: latest, ...proof };
@@ -81,8 +86,13 @@ export function abrirRevisao(folder, projetoNome, videoNome) {
     current.gate = 'aberto';
   });
   if (!data) return { opened: false, reason: 'invalid-document', projeto, video, message };
+  const excecoes = standingExceptions(dir, latest, last).map(({
+    critico, motivo, palavras, pergunta,
+  }) => ({
+    critico, motivo, palavras, pergunta,
+  }));
   return {
-    opened: true, projeto, video, status: data.status, rodada, versao: latest, stills, provasInconclusivas: proof.inconclusivos, opiniaoDoEspectador: shownOpinions(dir, latest),
+    opened: true, projeto, video, status: data.status, rodada, versao: latest, stills, provasInconclusivas: proof.inconclusivos, opiniaoDoEspectador: shownOpinions(dir, latest), excecoes,
   };
 }
 

@@ -29,6 +29,23 @@ export const CLAIMS = [
   { id: 'A3', frase: 'palavra90 palavra91', fontes: [PRIMARY_SOURCE] },
 ];
 
+export const manySources = (count) => Array.from({ length: count }, (_, index) => ({
+  url: `https://acervo${index}.example.org/${'documento-do-inquerito-'.repeat(4)}${index}`,
+  titulo: `Documento ${index} do inquérito sobre a erupção e as últimas horas da cidade`,
+  editora: `Acervo ${index % 12}`,
+  data: '2015-11-05',
+  tipo: index === 40 ? 'primaria' : 'secundaria',
+}));
+// Every source backs one claim; the last one is primary and the one before it backs three.
+export const claimsOf = (sources) => [
+  ...sources.map((source, index) => ({ id: `A${index}`, frase: `palavra${index}`, fontes: [source] })),
+  { id: 'B1', frase: 'palavra100', fontes: [sources.at(-2)] },
+  { id: 'B2', frase: 'palavra101', fontes: [sources.at(-2), sources.at(-2)] },
+];
+export const lineOf = ({
+  titulo, editora, data, url,
+}) => `- ${titulo} (${editora}, ${data}) ${url}`;
+
 export const REQUEST = {
   titulos: ['Pompeia: as últimas 24 horas', 'O dia em que Pompeia parou', 'Plínio viu tudo: a erupção de 79'],
   resumo: 'Em 79 d.C. o Vesúvio soterrou Pompeia em um dia. Este vídeo reconstrói as últimas horas da cidade a partir das cartas de Plínio.',

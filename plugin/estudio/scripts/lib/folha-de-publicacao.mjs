@@ -35,6 +35,9 @@ const TITLE_COUNT = 3;
 const DESCRIPTION_MAX_CHARACTERS = 5000;
 const COMMENT_MAX_CHARACTERS = 10000;
 export const CREDITS_IN_COMMENT = 'Imagens e vídeos: créditos completos no comentário fixado deste vídeo.';
+const OTHER_SOURCES = 'Também consultadas:';
+// The names of the other sources never take the room of an address.
+const OTHER_SOURCES_MAX_CHARACTERS = 1000;
 const CHAPTER_MIN_SECONDS = 10;
 const CHAPTER_MIN_COUNT = 3;
 const SOURCE_FIELDS = ['url', 'titulo', 'editora', 'data'];
@@ -74,15 +77,42 @@ function sourcesOf(dir) {
   const incomplete = claims.filter((claim) => !Array.isArray(claim.fontes) || claim.fontes.length === 0 || !claim.fontes.every(completeSource));
   if (incomplete.length > 0) return { reason: 'missing-source', extra: { afirmacoes: incomplete.map((claim) => claim.id ?? null) } };
   const listed = new Map();
-  for (const source of claims.flatMap((claim) => claim.fontes)) {
-    if (!listed.has(source.url.trim())) listed.set(source.url.trim(), source);
+  for (const claim of claims) {
+    const cited = new Set();
+    for (const source of claim.fontes) {
+      const url = source.url.trim();
+      const entry = listed.get(url) ?? { source, afirmacoes: 0, primaria: false };
+      listed.set(url, { ...entry, afirmacoes: entry.afirmacoes + (cited.has(url) ? 0 : 1), primaria: entry.primaria || source.tipo === 'primaria' });
+      cited.add(url);
+    }
   }
-  return listed.size === 0 ? { reason: 'no-sources' } : { fontes: [...listed.values()] };
+  if (listed.size === 0) return { reason: 'no-sources' };
+  const byWeight = [...listed.values()].sort((first, second) => second.afirmacoes - first.afirmacoes || Number(second.primaria) - Number(first.primaria));
+  return { fontes: [...listed.values()].map(({ source }) => source), porPeso: byWeight.map(({ source }) => source) };
 }
 
 const sourceLine = ({
   titulo, editora, data, url,
 }) => `- ${titulo} (${editora}, ${data}) ${url.trim()}`;
+
+const countOfSources = (count) => `${count} ${count === 1 ? 'fonte' : 'fontes'}`;
+
+// The publishers of the sources the description names with no address, each once with its count,
+// as many as the line takes; the rest are a number at its end.
+function publishersLine(sources) {
+  const counted = new Map();
+  for (const { editora } of sources) counted.set(nfc(editora.trim()), (counted.get(nfc(editora.trim())) ?? 0) + 1);
+  const publishers = [...counted];
+  const lineOf = (shown) => {
+    const names = publishers.slice(0, shown).map(([editora, count]) => (count > 1 ? `${editora} (${count})` : editora));
+    const unnamed = publishers.slice(shown).reduce((sum, [, count]) => sum + count, 0);
+    if (unnamed > 0) names.push(shown > 0 ? `e mais ${countOfSources(unnamed)}` : countOfSources(unnamed));
+    return `${OTHER_SOURCES} ${names.join('; ')}`;
+  };
+  let shown = publishers.length;
+  while (shown > 0 && characterCount(lineOf(shown)) > OTHER_SOURCES_MAX_CHARACTERS) shown -= 1;
+  return lineOf(shown);
+}
 
 function creditGaps({ dir, video, entradas }, cenas) {
   const used = entradas.filter((entry) => entry.colocacoes.some((place) => nfc(place.video) === video));
@@ -135,7 +165,7 @@ function thumbnailsOf(dir) {
 }
 
 function sheetText({
-  titulos, descricao, comentario, tags, categoria, miniaturas, layouts, usoDeIa,
+  titulos, descricao, semEndereco, fontes, comentario, tags, categoria, miniaturas, layouts, usoDeIa,
 }) {
   const scenes = (count) => `${count} ${count === 1 ? 'cena' : 'cenas'}`;
   const made = [
@@ -162,6 +192,14 @@ function sheetText({
     descricao,
     '```',
     '',
+    ...(semEndereco.length > 0 ? [
+      '## Fontes sem endereço na descrição',
+      '',
+      `As ${fontes} fontes não cabem nos ${DESCRIPTION_MAX_CHARACTERS} caracteres da descrição. ${fontes - semEndereco.length} estão nela com o endereço, e estas ${semEndereco.length} sem ele:`,
+      '',
+      ...semEndereco.map(sourceLine),
+      '',
+    ] : []),
     ...(tags ? [
       '## Tags',
       '',
@@ -209,7 +247,13 @@ function textProblem(titulos, descricao) {
   const where = [...titulos.map((title, index) => [`titulos[${index}]`, title]), ['descricao', descricao]].find(([, text]) => ANGLE_BRACKET.test(text));
   if (where) return { reason: 'invalid-text', extra: { onde: where[0], message: 'YouTube does not accept "<" or ">" in a title or a description' } };
   const characters = characterCount(descricao);
-  return characters > DESCRIPTION_MAX_CHARACTERS ? { reason: 'description-too-long', extra: { caracteres: characters, limite: DESCRIPTION_MAX_CHARACTERS } } : null;
+  if (characters <= DESCRIPTION_MAX_CHARACTERS) return null;
+  return {
+    reason: 'description-too-long',
+    extra: {
+      caracteres: characters, limite: DESCRIPTION_MAX_CHARACTERS, message: 'the description is too long even with the credits of the pictures out of it and a single source with its address: the summary has to be shorter',
+    },
+  };
 }
 
 function sheetInputs(folder, projetoNome, videoNome) {
@@ -244,13 +288,29 @@ function sheetInputs(folder, projetoNome, videoNome) {
 }
 
 const descriptionOf = ({
-  resumo, sources, creditos, chapters,
+  resumo, fontes, semEndereco = [], creditos, chapters,
 }) => [
   resumo.trim(),
-  ['Fontes', ...sources.fontes.map(sourceLine)].join('\n'),
+  ['Fontes', ...fontes.map(sourceLine), ...(semEndereco.length > 0 ? [publishersLine(semEndereco)] : [])].join('\n'),
   creditos,
   chapters.capitulos ? ['Capítulos', ...chapters.capitulos.map(({ tempo, titulo }) => `${tempo} ${titulo}`)].join('\n') : null,
 ].filter(Boolean).join('\n\n');
+
+const fits = (descricao) => characterCount(descricao) <= DESCRIPTION_MAX_CHARACTERS;
+
+// The description with as many sources as YouTube's limit takes. The ones that hold up most of
+// the script keep their line, in the order the script cites them, and the others are named by
+// publisher. No licence asks for a source, so only the sources give way here, never a credit.
+function fittedDescription({ sources: { fontes, porPeso }, ...rest }) {
+  let descricao = descriptionOf({ ...rest, fontes });
+  let semEndereco = [];
+  for (let kept = fontes.length - 1; kept > 0 && !fits(descricao); kept -= 1) {
+    const heaviest = new Set(porPeso.slice(0, kept));
+    semEndereco = fontes.filter((source) => !heaviest.has(source));
+    descricao = descriptionOf({ ...rest, fontes: fontes.filter((source) => heaviest.has(source)), semEndereco });
+  }
+  return { descricao, semEndereco };
+}
 
 export function buildSheet(folder, projetoNome, videoNome, request) {
   const inputs = sheetInputs(folder, projetoNome, videoNome);
@@ -265,14 +325,17 @@ export function buildSheet(folder, projetoNome, videoNome, request) {
   const chapters = chaptersOf(dir, lock.duracaoSeg);
   // The credits go in the description while it fits YouTube's limit; past it, the credits of the
   // pictures move whole to a comment pinned on the Vídeo, and the description keeps the music's
-  // credit (where a music library asks for it) and says where the rest are.
-  const whole = descriptionOf({
-    resumo: request.resumo, sources, creditos: allCredits, chapters,
+  // credit (where a music library asks for it) and says where the rest are. When the sources alone
+  // are still too long for it, some of them give way.
+  const moved = credits.resto.length > 0 && !fits(descriptionOf({
+    resumo: request.resumo, fontes: sources.fontes, creditos: allCredits, chapters,
+  }));
+  const { descricao, semEndereco } = fittedDescription({
+    resumo: request.resumo,
+    sources,
+    creditos: moved ? [blocoDosCreditos(credits.musica), CREDITS_IN_COMMENT].filter(Boolean).join('\n') : allCredits,
+    chapters,
   });
-  const moved = credits.resto.length > 0 && characterCount(whole) > DESCRIPTION_MAX_CHARACTERS;
-  const descricao = moved ? descriptionOf({
-    resumo: request.resumo, sources, creditos: [blocoDosCreditos(credits.musica), CREDITS_IN_COMMENT].filter(Boolean).join('\n'), chapters,
-  }) : whole;
   const comentario = moved ? blocoDosCreditos(credits.resto) : null;
   const invalid = textProblem(request.titulos, descricao);
   if (invalid) return refuse(invalid.reason, invalid.extra);
@@ -287,7 +350,7 @@ export function buildSheet(folder, projetoNome, videoNome, request) {
   return {
     dir,
     text: sheetText({
-      titulos: request.titulos, descricao, comentario, tags: request.tags ?? null, categoria: request.categoria ?? null, miniaturas, layouts, usoDeIa,
+      titulos: request.titulos, descricao, semEndereco, fontes: sources.fontes.length, comentario, tags: request.tags ?? null, categoria: request.categoria ?? null, miniaturas, layouts, usoDeIa,
     }),
     report: {
       projeto,
@@ -300,6 +363,13 @@ export function buildSheet(folder, projetoNome, videoNome, request) {
       categoria: request.categoria ?? null,
       capitulos: chapters.capitulos ?? [],
       fontes: sources.fontes.length,
+      ...(semEndereco.length > 0 && {
+        fontesSemEndereco: semEndereco.map(({
+          titulo, editora, data, url,
+        }) => ({
+          titulo, editora, data, url: url.trim(),
+        })),
+      }),
       creditos: credits.linhas.length,
       miniaturas,
       ...(layouts && { layouts }),

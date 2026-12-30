@@ -1,7 +1,7 @@
 ---
 title: Approval gate
 type: concept
-updated: 2026-12-26
+updated: 2026-12-30
 sources: [../sources/estudio-profissional-de-video-report.md]
 ---
 
@@ -31,3 +31,5 @@ Built (plugin 0.10.0, [ADR 0035](../../docs/adr/0035-a-3d-shot-is-drawn-twice-an
 Proposed project status set: Briefing → Planning → Building → Internal QC → Review (round N) → Changes requested → Approved → Delivered → Archived.
 
 Related: [picture-lock](picture-lock.md), [plugin-architecture](plugin-architecture.md).
+
+Built (plugin 0.14.2): a person can keep one defect the Revisor de plataforma rejected, in their own words. `registrar-excecao` writes it in the turn that rejected it, bound to that reason and to the version's renders, and `abrir-revisao` opens the version when no other reason is left. It is hers at any Autonomia, and it is not the approval of the version ([ADR 0040](../../docs/adr/0040-a-defect-she-keeps-takes-her-words-and-a-source-gives-way-before-a-credit.md)).

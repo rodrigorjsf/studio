@@ -384,6 +384,10 @@ _Avoid_: brand preview, style frame
 What the studio observed in a rendered Vídeo before calling it ready — frames from every shot, the rendered speech set against the script or the Master, the audio measurements — handed to the Criadora with it. A check that could not run is shown as inconclusive, never as passed.
 _Avoid_: QC report, relatório, evidências (alone)
 
+**Exceção**:
+One defect the Revisor de plataforma rejected in a version that the Criadora chose to keep, such as a caption that is short because the voice is fast there. It takes her own written words, covers that defect on that render alone and stays recorded beside the rejection; no Autonomia gives it for her. It does not approve the version.
+_Avoid_: waiver, override, ressalva, aprovação com ressalvas
+
 **Rodada**:
 One round of the Criadora's consolidated notes followed by a new version.
 _Avoid_: iteration, revision (for the round itself), pass
@@ -405,7 +409,7 @@ The suggested words the Criadora pastes into each app when she posts a Vídeo �
 _Avoid_: legenda (that is the burned-in caption), caption, descrição (alone), copy
 
 **Folha de publicação**:
-The sheet delivered with a long Narrado Vídeo's Entrega that the Criadora applies in YouTube Studio by copy and paste, generated last because it reads what the build settles: three title variants, the description (summary, the Dossiê's sources, the credits block of the Registro de licenças and chapters from the script's beats), the three thumbnails (each with its phrase drawn in the Kit's thumbnail style, when the Kit has one) and the reminder to set the "AI use" field. Its titles, summary, keywords and category are the packaging the Estrategista de embalagem wrote during the build, and its thumbnails are the ones made during it. The studio never uploads it.
+The sheet delivered with a long Narrado Vídeo's Entrega that the Criadora applies in YouTube Studio by copy and paste, generated last because it reads what the build settles: three title variants, the description (summary, the Dossiê's sources, the credits block of the Registro de licenças and chapters from the script's beats; what does not fit YouTube's limit moves, the credits whole to a pinned comment, then the addresses of the lesser sources to a list in the sheet), the three thumbnails (each with its phrase drawn in the Kit's thumbnail style, when the Kit has one) and the reminder to set the "AI use" field. Its titles, summary, keywords and category are the packaging the Estrategista de embalagem wrote during the build, and its thumbnails are the ones made during it. The studio never uploads it.
 _Avoid_: packaging sheet (in the Criadora's words), ficha, metadata
 
 **Limpeza**:
