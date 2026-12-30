@@ -50,13 +50,14 @@ export function exceptionProblem(dir, versao, turno) {
   return standingExceptions(dir, versao, turno).length === exceptionsOf(turno).length ? null : { motivo: 'render-changed' };
 }
 
-const isRejection = ({ motivos }) => Array.isArray(motivos) && motivos.length > 0 && motivos.every(isText);
+const isVerdict = ({ veredito, motivos }) => veredito === 'aprovado'
+  || (veredito === 'reprovado' && Array.isArray(motivos) && motivos.length > 0 && motivos.every(isText));
 const isRenderList = (renders) => Array.isArray(renders) && renders.every((render) => isObject(render) && isText(render.arquivo) && isText(render.sha256));
 
 // Whether the reasons of a rejected turn can be read one by one: at least one, each a text. A
 // damaged turn must never read as one with nothing left to accept.
 export const hasReadableRejections = (turno) => isObject(turno?.vereditos)
-  && Object.values(turno.vereditos).every((veredito) => isObject(veredito) && (veredito.veredito !== 'reprovado' || isRejection(veredito)))
+  && Object.values(turno.vereditos).every((veredito) => isObject(veredito) && isVerdict(veredito))
   && rejectionsOf(turno).length > 0;
 
 export const hasSoundExceptions = (turno) => turno?.excecoes === undefined

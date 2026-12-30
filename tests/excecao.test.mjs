@@ -183,8 +183,9 @@ test('a damaged record never reads as a version with nothing left to accept', ()
   const [turno] = turnosDe(turnos);
   const { vereditos, ...semVereditos } = turno;
   const semMotivos = { ...turno, vereditos: { ...vereditos, [REVISOR]: { veredito: 'reprovado' } } };
+  const outraPalavra = { ...turno, vereditos: { ...vereditos, 'guardiao-da-marca': { veredito: 'Reprovado', motivos: ['cores: not in the Kit'] } } };
   const semRenders = { ...turno, excecoes: turno.excecoes.map(({ renders, ...excecao }) => excecao) };
-  for (const damaged of [{ ...turno, excecoes: {} }, { ...turno, aprovado: true, excecoes: {} }, { ...turno, excecoes: [null] }, semVereditos, semMotivos, semRenders]) {
+  for (const damaged of [{ ...turno, excecoes: {} }, { ...turno, aprovado: true, excecoes: {} }, { ...turno, excecoes: [null] }, semVereditos, semMotivos, outraPalavra, semRenders]) {
     fs.writeFileSync(turnos, JSON.stringify({ turnos: [damaged] }));
     assert.equal(abrir(dir).reason, 'invalid-turns', JSON.stringify(damaged));
     assert.equal(aceitar(dir).reason, 'invalid-turns', JSON.stringify(damaged));
