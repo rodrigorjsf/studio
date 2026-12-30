@@ -6,13 +6,14 @@ import { cleanup, run } from './support/narrado.mjs';
 import { runBatch } from './support/comandos.mjs';
 import { PROJETO, VIDEO, changePlano, videoComRender } from './support/construcao.mjs';
 import { needsRender } from './support/tools.mjs';
-import { boundsOf, pixelsOf } from './support/pixels.mjs';
+import { boundsOf, lumaOf, pixelAt, pixelsOf } from './support/pixels.mjs';
 
 export const resourceClasses = ['render'];
 
 after(cleanup);
 
 const FRAME = { width: 1920, height: 1080 };
+const STANDING = { width: 1080, height: 1920 };
 const SHOT = 6;
 const cue = (indice) => ({ indice, palavra: `palavra${indice}` });
 const MAQUETE = 'construcao/maquetes/predio.json';
@@ -23,6 +24,11 @@ const CORTE = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
   <g id="predio"><rect x="600" y="140" width="700" height="800" fill="var(--claro)" stroke="var(--tinta)" stroke-width="7"/></g>
   <g id="escada"><rect x="820" y="400" width="240" height="300" fill="var(--destaque)" stroke="none"/></g>
   <text id="conta" x="100" y="200" font-size="90" fill="var(--tinta)">25</text>
+</svg>`;
+// A drawing whose dark ground goes to its own four edges, with a part nearly as tall as it is.
+const ESCURO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080">
+  <rect width="1920" height="1080" fill="var(--tinta)"/>
+  <g id="poste"><rect x="880" y="70" width="160" height="940" fill="var(--destaque)"/></g>
 </svg>`;
 // Two shots of one stage, on the words the test Narração says every half second.
 const PASSOS = {
@@ -38,7 +44,7 @@ const shotsOf = (tipo) => [0, SHOT].map((inicio) => ({
   ativo: tipo === 'maquete' ? MAQUETE : DESENHO, gatilho: cue(inicio * 2), ...(tipo === 'maquete' ? { medidas: ['altura 40 m (af-1)'] } : {}),
 }));
 
-function videoWithStage(tipo, passos) {
+function videoWithStage(tipo, passos, desenho = CORTE) {
   const fixture = videoComRender({ duracao: SHOT * 2, recorded: false, kit: { canal: { template: { planosPorMinuto: 10, loudnessLufs: -16 } }, cores: { destaque: '#FFD700' }, movimento: { transicao: 'fusão lenta', entradaMs: 600 } } });
   changePlano(fixture, (plano) => { plano.cenas = shotsOf(tipo); });
   const written = (name, value) => {
@@ -46,16 +52,16 @@ function videoWithStage(tipo, passos) {
     fs.writeFileSync(path.join(fixture.video, name), value);
   };
   written(MAQUETE, JSON.stringify({ pecas: [TORRE, ESCADA] }));
-  written(DESENHO, CORTE);
+  written(DESENHO, desenho);
   written('construcao/enquadramento.json', JSON.stringify({ cenas: Object.fromEntries(Object.entries(passos).map(([cena, list]) => [cena, { passos: list }])) }));
   return fixture;
 }
 
-async function stillsOf({ dir }, frames) {
+async function stillsOf({ dir }, frames, composicao = 'NarradoLongo', size = FRAME) {
   const props = { projeto: PROJETO, video: VIDEO, formato: null, legenda: [] };
-  const quadros = frames.map((quadro) => ({ arquivo: `${quadro}.png`, destino: path.join(dir, 'saida', `${quadro}.png`), composicao: 'NarradoLongo', quadro, props }));
+  const quadros = frames.map((quadro) => ({ arquivo: `${quadro}.png`, destino: path.join(dir, 'saida', `${quadro}.png`), composicao, quadro, props }));
   await runBatch(dir, { quadros });
-  return Object.fromEntries(quadros.map(({ quadro, destino }) => [quadro, pixelsOf(destino, FRAME)]));
+  return Object.fromEntries(quadros.map(({ quadro, destino }) => [quadro, pixelsOf(destino, size)]));
 }
 
 // The yellow of the Kit's accent, in the sun or in the shade.
@@ -65,6 +71,17 @@ function accentOf({ width, data }) {
   return found;
 }
 const differenceOf = (one, other) => one.data.reduce((sum, value, at) => sum + Math.abs(value - other.data[at]), 0) / one.data.length;
+
+// The points of the outermost pixels of the frame, between two of its rows, that are lighter than a dark ground.
+function lightOnTheRim(still, rows = [0, still.height]) {
+  const found = [];
+  const look = (x, y) => { if (y >= rows[0] && y < rows[1] && lumaOf(pixelAt(still, x, y)) > 70) found.push([x, y]); };
+  for (let depth = 0; depth < 3; depth += 1) {
+    for (let x = 0; x < still.width; x += 1) [depth, still.height - 1 - depth].forEach((y) => look(x, y));
+    for (let y = 0; y < still.height; y += 1) [depth, still.width - 1 - depth].forEach((x) => look(x, y));
+  }
+  return found;
+}
 
 const [BEFORE, RISING, RISEN, LAST, NEXT, WORDS, END] = [59, 72, 100, 179, 181, 238, 350];
 let maquette;
@@ -92,6 +109,25 @@ test('a part of the drawing waits for its word, and the camera goes to what is s
   assert.equal(accentOf(drawing[BEFORE]).length, 0, 'the part was drawn before its word');
   const widthOf = (still) => { const { x0, x1 } = boundsOf(accentOf(still)); return x1 - x0; };
   assert.ok(widthOf(drawing[RISEN]) > 200 && widthOf(drawing[END]) > widthOf(drawing[RISEN]) * 1.6, `${widthOf(drawing[RISEN])} then ${widthOf(drawing[END])}`);
+});
+
+// One still for each of the six drawings the tremble goes through, then the view of the part.
+const TREMBLING = [20, 24, 28, 32, 36, 40];
+const [LATER, ON_THE_PART] = [170, 300];
+const TO_THE_PART = { 1: [{ acao: 'realcar', alvo: 'poste', gatilho: cue(4) }], 2: [{ acao: 'camera', alvo: 'poste', gatilho: cue(16), durante: 1 }] };
+
+test('the tremble of a drawing never brings the paper behind it to the edges of the frame', needsRender, async () => {
+  const stills = await stillsOf(videoWithStage('desenho', TO_THE_PART, ESCURO), [...TREMBLING, LATER, ON_THE_PART]);
+  for (const [frame, still] of Object.entries(stills)) assert.equal(lightOnTheRim(still).length, 0, `frame ${frame}: ${lightOnTheRim(still).length} light points on the rim`);
+});
+
+test('a drawing standing in a vertical frame shows no line of paper at its sides, nor where the camera shows nearly all its height', needsRender, async () => {
+  const stills = await stillsOf(videoWithStage('desenho', TO_THE_PART, ESCURO), [...TREMBLING, LATER, ON_THE_PART], 'NarradoCurto', STANDING);
+  const middle = [STANDING.height / 2 - 250, STANDING.height / 2 + 250];
+  for (const [frame, still] of Object.entries(stills)) {
+    const light = lightOnTheRim(still, Number(frame) === ON_THE_PART ? undefined : middle);
+    assert.equal(light.length, 0, `frame ${frame}: ${light.length} light points on the rim`);
+  }
 });
 
 test('the camera waits on a part that is still to rise, and a place of the ground is two numbers', needsRender, async () => {

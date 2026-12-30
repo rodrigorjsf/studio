@@ -14,6 +14,8 @@ import {PassoNoTempo, alvosDe, antesDaConta, comNumero, estadoDe, quantoDe} from
 const ROOM = 1.16;
 const TREMBLES_PER_SECOND = 7.5;
 const TREMBLES = 6;
+// The tremble carries a point up to half of this share of the frame's height, to any side.
+const TREMBLE = 1 / 240;
 const SHAPES = 'path, line, polyline, polygon, rect, circle, ellipse';
 const LIVING = '[data-vivo]';
 const PAPER = ['#F3ECDD', '#1C1917'] as const;
@@ -33,14 +35,26 @@ const viewOf = (box: Caixa, aspect: number, zoom = 1): Caixa => {
   return {x: cx - (h * aspect) / 2, y: cy - h / 2, w: h * aspect, h};
 };
 
-// The drawing goes to its own edges, so the camera never passes them; a little is kept back for its sway.
-const SWAY = 0.975;
-const within = (view: Caixa, whole: Caixa, aspect: number): Caixa => {
-  const [tall, wide] = [whole.h, whole.w / aspect];
-  const most = Math.max(tall, wide) / Math.min(tall, wide) < 1.12 ? Math.min(tall, wide) * SWAY : Math.max(tall, wide);
-  const h = Math.min(view.h, most);
+// The camera breathes and drifts by these shares of its view.
+const BREATH = 0.012;
+const DRIFT = 0.006;
+// How far past the frame the drawing is laid, in pixels: at the edge the tremble then carries in more
+// of the drawing, and never the paper behind it.
+const bleedOf = (height: number) => Math.ceil((height * TREMBLE) / 2) + 1;
+// The share of the drawing a view may take, so that its breath, its drift and the bleed stay inside.
+const keptBy = (width: number, height: number) => 1 / (1 + BREATH + 2 * DRIFT + (2 * bleedOf(height)) / Math.min(width, height));
+
+// The drawing goes to its own edges, so the camera never passes them, but for a drawing of another
+// shape than the frame, which stands whole on its paper. A view that would pass an edge by a sliver,
+// a line of bare paper that comes and goes with the drift, stops short of it.
+type Lente = {aspect: number; cabe: number};
+const SLIVER = 1.12;
+const within = (view: Caixa, whole: Caixa, {aspect, cabe}: Lente): Caixa => {
+  const [near, far] = [whole.h, whole.w / aspect].sort((a, b) => a - b);
+  const most = Math.min(view.h, far * cabe);
+  const h = most > near * cabe && most < near * SLIVER ? near * cabe : most;
   const [cx, cy] = centreOf(view);
-  const hold = (centre: number, size: number, from: number, room: number) => (size >= room ? from + room / 2 : Math.max(from + (size / SWAY) / 2, Math.min(from + room - (size / SWAY) / 2, centre)));
+  const hold = (centre: number, size: number, from: number, room: number) => (size >= room ? from + room / 2 : Math.max(from + (size / cabe) / 2, Math.min(from + room - (size / cabe) / 2, centre)));
   return {x: hold(cx, h * aspect, whole.x, whole.w) - (h * aspect) / 2, y: hold(cy, h, whole.y, whole.h) - h / 2, w: h * aspect, h};
 };
 
@@ -111,22 +125,23 @@ export const Desenho: React.FC<PalcoProps> = (props) => {
   return text === null ? null : <Folha text={text} {...props} />;
 };
 
-const cameraDe = (passos: PassoNoTempo[], agora: number, whole: Caixa, aspect: number, boxOf: (id: string) => Caixa | null): Caixa => {
-  let view = within(viewOf(whole, aspect), whole, aspect);
+const cameraDe = (passos: PassoNoTempo[], agora: number, whole: Caixa, lente: Lente, boxOf: (id: string) => Caixa | null): Caixa => {
+  const {aspect} = lente;
+  let view = within(viewOf(whole, aspect), whole, lente);
   for (const passo of passos) {
     if (passo.acao !== 'camera' || agora < passo.inicio) continue;
     const boxes = alvosDe(passo).flatMap((id) => boxOf(id) ?? []);
     const wanted = passo.em ? viewOf({x: passo.em[0] - (passo.raio ?? whole.h / 4), y: passo.em[1] - (passo.raio ?? whole.h / 4), w: 2 * (passo.raio ?? whole.h / 4), h: 2 * (passo.raio ?? whole.h / 4)}, aspect, passo.zoom)
       : boxes.length > 0 ? viewOf(around(boxes), aspect, passo.zoom) : viewOf(whole, aspect, passo.zoom);
-    const next = within(wanted, whole, aspect);
+    const next = within(wanted, whole, lente);
     const k = quantoDe(passo, agora);
     const [from, to] = [centreOf(view), centreOf(next)];
     const h = view.h * (next.h / view.h) ** k;
     view = {x: mix(from[0], to[0], k) - (h * aspect) / 2, y: mix(from[1], to[1], k) - h / 2, w: h * aspect, h};
   }
-  const h = view.h * (1 + 0.012 * Math.sin(agora * 0.4));
+  const h = view.h * (1 + BREATH * Math.sin(agora * 0.4));
   const [cx, cy] = centreOf(view);
-  return {x: cx - (h * aspect) / 2 + view.w * 0.006 * Math.sin(agora * 0.31), y: cy - h / 2 + view.h * 0.006 * Math.sin(agora * 0.27 + 1), w: h * aspect, h};
+  return {x: cx - (h * aspect) / 2 + view.w * DRIFT * Math.sin(agora * 0.31), y: cy - h / 2 + view.h * DRIFT * Math.sin(agora * 0.27 + 1), w: h * aspect, h};
 };
 
 const Folha: React.FC<PalcoProps & {text: string}> = ({text, src, kit, passos, todos, nascem}) => {
@@ -136,7 +151,7 @@ const Folha: React.FC<PalcoProps & {text: string}> = ({text, src, kit, passos, t
   const parts = useRef<{svg: SVGSVGElement; whole: Caixa; ids: Map<string, Parte>} | null>(null);
   const [ready, setReady] = useState(false);
   const {papel, tinta} = paperOf(kit);
-  const aspect = width / height;
+  const bleed = bleedOf(height);
 
   useLayoutEffect(() => {
     if (!host.current) return;
@@ -165,12 +180,13 @@ const Folha: React.FC<PalcoProps & {text: string}> = ({text, src, kit, passos, t
     const {por} = estadoDe(id, passos, agora);
     return {...part.box, x: part.box.x + por[0], y: part.box.y + por[1]};
   };
-  const view = ready && parts.current ? cameraDe(passos, agora, parts.current.whole, aspect, moved) : null;
+  const view = ready && parts.current ? cameraDe(passos, agora, parts.current.whole, {aspect: width / height, cabe: keptBy(width, height)}, moved) : null;
 
   useLayoutEffect(() => {
     if (!parts.current || !view) return;
     const {svg, ids} = parts.current;
-    svg.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
+    const past = (view.h / height) * bleed;
+    svg.setAttribute('viewBox', `${view.x - past} ${view.y - past} ${view.w + 2 * past} ${view.h + 2 * past}`);
     const touched = new Set(todos.flatMap(alvosDe));
     ids.forEach(({node, box, transform, texto}, id) => {
       if (!touched.has(id) && !nascem.has(id)) return;
@@ -197,15 +213,15 @@ const Folha: React.FC<PalcoProps & {text: string}> = ({text, src, kit, passos, t
   const seed = Math.floor(agora * TREMBLES_PER_SECOND) % TREMBLES;
   const colours = {'--papel': papel, '--tinta': tinta, '--destaque': kit.cores.destaque, '--meio': `color-mix(in srgb, ${tinta} 46%, ${papel})`, '--claro': `color-mix(in srgb, ${tinta} 17%, ${papel})`} as React.CSSProperties;
   return (
-    <AbsoluteFill style={{background: papel, ...colours}}>
+    <AbsoluteFill style={{background: papel, overflow: 'hidden', ...colours}}>
       <svg width="0" height="0" style={{position: 'absolute'}}>
         <filter id="traco-vivo" x="0" y="0" width="100%" height="100%">
           <feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" seed={seed + 1} />
-          <feDisplacementMap in="SourceGraphic" scale={height / 240} xChannelSelector="R" yChannelSelector="G" />
+          <feDisplacementMap in="SourceGraphic" scale={height * TREMBLE} xChannelSelector="R" yChannelSelector="G" />
         </filter>
         <filter id="papel-grao" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.55 0.5" numOctaves="3" seed="4" /><feColorMatrix values="0 0 0 0 0.24  0 0 0 0 0.19  0 0 0 0 0.12  0.55 0 0 0 -0.16" /></filter>
       </svg>
-      <div ref={host} style={{position: 'absolute', inset: 0, filter: 'url(#traco-vivo)', ...fontStyle(kit.tipografia.titulo), fontSize: undefined}} />
+      <div ref={host} style={{position: 'absolute', inset: -bleed, filter: 'url(#traco-vivo)', ...fontStyle(kit.tipografia.titulo), fontSize: undefined}} />
       <AbsoluteFill style={{filter: 'url(#papel-grao)', opacity: 0.55, mixBlendMode: 'multiply'}} />
       <AbsoluteFill style={{background: 'radial-gradient(ellipse at 50% 48%, rgba(120, 96, 60, 0) 55%, rgba(120, 96, 60, 0.3) 100%)'}} />
       <Escritos passos={passos} agora={agora} kit={kit} no={no} />
