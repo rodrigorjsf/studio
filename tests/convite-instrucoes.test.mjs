@@ -50,6 +50,7 @@ test('the Motion designer looks at every shot it covers, and never makes one cal
 
 test('whoever gives the second opinion is told the panel is there on purpose', () => {
   const watch = between(read('skills', 'edicao', 'SKILL.md'), '3. **Watch it.**', '4. **A Claude Crítico instead.**');
+  assert.ok(watch.includes('`momentos-do-convite "."'));
   assert.match(watch, /in a Vídeo with a \*\*Convite\*\*[^\n]*on purpose and while the narration goes on/);
   assert.match(read('agents', 'qc-tecnico.md'), /the studio puts it there on purpose[^\n]*here or in the second opinion below/);
 });

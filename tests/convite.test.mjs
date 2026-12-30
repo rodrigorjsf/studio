@@ -103,6 +103,9 @@ test('the side of a mark that is up while the Convite lasts is not free', () => 
   assert.deepEqual(freeWith([said(texto, 106)]), BOTH_SIDES, 'a mark that comes after it left');
   assert.deepEqual(freeWith([said({ ...texto, em: [22, 20] }, 102)]), BOTH_SIDES, 'a mark at the top');
   assert.equal(freeWith([said(circulo, 102)]), undefined, 'a mark across both sides');
+  changePlano(fixture, ({ cenas }) => { cenas[10].tratamento = 'colagem'; });
+  assert.deepEqual(freeWith([said(circulo, 102)]), BOTH_SIDES, 'a mark on the paper of a collage, whose place on screen the studio does not know');
+  changePlano(fixture, ({ cenas }) => { delete cenas[10].tratamento; });
   writeFraming(fixture, { cenas: { 11: { marcas: [said(texto, 102)] } }, ...conviteAt(100) });
   assert.match(momentsOf(fixture).problema, /would cover a mark on the esquerda: write lado "direita"/);
 });

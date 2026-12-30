@@ -23,13 +23,13 @@ No study was found that measured this on YouTube, and the channel's own retentio
 - Wistia, over 80 million videos, found that calls in the middle converted 20.6%, at the start 17% and at the end 11.9%. They are business videos that ask for an address, on another player (<https://www.mediapost.com/publications/article/383025/middle-most-message-where-to-put-ctas-in-videos.html>).
 - YouTube's policy allows it: "You're allowed to encourage viewers to subscribe, hit the like button, share, or leave a comment." Rewards and exchanges are what it forbids (<https://support.google.com/youtube/answer/3399767?hl=en>).
 
-The first two agree on the second half and not the end. The limits are in `template/src/_shared/convite.json`, read by the template and the studio, so that the channel's own numbers can move them.
+vidIQ points at the second half, and Wistia at the middle over the start and the end. Both leave the end out. The limits are in `template/src/_shared/convite.json`, read by the template and the studio, so that the channel's own numbers can move them.
 
 Why the subscription, of the three (read on 2026-12-30):
 
 - It is the one a channel is measured by: "Get 1,000 subscribers with 4,000 qualified watch hours in the last 12 months" is what lets it earn from ads, and neither likes nor bells are asked for (<https://support.google.com/youtube/answer/72851?hl=en>).
 - It goes on working after the Vídeo: "The YouTube channels you've subscribed to help to recommend other videos you may like." A like also counts there, for what it says of one video (<https://support.google.com/youtube/answer/16089387?hl=en>).
-- The bell depends on it: it is offered to who is already subscribed (<https://support.google.com/youtube/answer/9336507?hl=en>).
+- The bell depends on it: "To get all notifications from a subscribed channel, tap the Notification bell" (<https://support.google.com/youtube/answer/4489286?hl=en>).
 
 None of these pages measures the three against each other. That the subscription weighs most is our reading of them.
 

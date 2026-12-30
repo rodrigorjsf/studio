@@ -40,7 +40,7 @@ const THUMB_AT = PADDING + ICON / 2;
 const BUTTON_FROM = PADDING + ICON + GAP;
 const BUTTON_AT = BUTTON_FROM + BUTTON.width / 2;
 const BELL_AT = PANEL.width - PADDING - ICON / 2;
-// Where the pointer presses: past the last letter, so that it hides none.
+// Where the pointer presses: past the last letter of what the button asks, so that it hides none.
 const PRESSED = {x: BUTTON_AT + 134, y: MIDDLE + 14};
 
 const THUMB_PATH = 'M7 10.5 11 2.6c1.5 0 2.7 1.2 2.7 2.7v3.9h5.5c1.3 0 2.3 1.2 2.1 2.5l-1.2 7.6c-.2 1-1 1.7-2.1 1.7H7Z';
