@@ -250,6 +250,10 @@ _Avoid_: licence ledger (in chat), créditos (alone), atribuições
 A short sound the studio makes by calculation (air going by, a rise, a hit, a key, a run of keys, a shutter) and plays under the voice, on a word or on the arrival it belongs to. It is no file and has no licence; the Kit says whether a channel has none, subtle or striking ones.
 _Avoid_: SFX, som de biblioteca, trilha (that is the music)
 
+**Convite**:
+The small animation that asks once for the like, the subscription and the bell in a long Narrado Vídeo, over the picture and with the Narração going on. The studio draws it from the Kit; the Motion designer chooses its moment, a calm stretch of the second half, never over death, victims or a rescue.
+_Avoid_: CTA, chamada para ação, sticker, pop-up
+
 **Notas de retenção**:
 The five marks from 0 to 10 the Crítico de roteiro gives a script, and the Crítico do espectador a Short: hook, being understood alone, emotion, value and ending. The studio weighs them into one total and says which to improve first. They advise and never reject.
 _Avoid_: score, nota do vídeo, retenção (alone: that is what YouTube measures after publication)

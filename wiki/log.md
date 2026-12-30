@@ -863,3 +863,7 @@ Updated concepts/plugin-architecture.md, entities/studio-personas.md and overvie
 ## [2026-12-27] update | a standalone vertical Vídeo of a Narrado Projeto is delivered with no packaging sheet, no thumbnails and no Shorts, because its Kit delivers no 16:9 (plugin 0.13.1, issue #319)
 
 Updated concepts/plugin-architecture.md and overview.md; evidence: plugin/estudio/scripts/lib/kit.mjs, plugin/estudio/scripts/lib/entrega-narrado.mjs, plugin/estudio/scripts/lib/estado.mjs, plugin/estudio/skills/edicao/SKILL.md, tests/entrega-narrado.test.mjs, tests/estado-curtos.test.mjs.
+
+## [2026-12-30] update | a long Narrado Vídeo asks once for the like, the subscription and the bell, over a calm stretch of its second half, with the Narração going on (after plugin 0.13.1, ADR 0039)
+
+Updated concepts/plugin-architecture.md, entities/studio-personas.md and overview.md; evidence: plugin/estudio/template/src/_shared/convite.tsx, plugin/estudio/template/src/_shared/convite.json, plugin/estudio/scripts/lib/convite.mjs, plugin/estudio/scripts/lib/render-narrado.mjs, plugin/estudio/scripts/lib/sons.mjs, plugin/estudio/agents/motion-designer.md, plugin/estudio/agents/guardiao-da-marca.md, docs/adr/0039-a-long-video-asks-once-for-the-like-the-subscription-and-the-bell.md, tests/convite.test.mjs, tests/convite-render.test.mjs, tests/convite-instrucoes.test.mjs; https://vidiq.com/blog/post/youtube-cta/, https://www.mediapost.com/publications/article/383025/middle-most-message-where-to-put-ctas-in-videos.html, https://support.google.com/youtube/answer/3399767?hl=en.
