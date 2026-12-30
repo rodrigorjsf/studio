@@ -47,7 +47,7 @@ export function narradoPackaging({ folder, projetoNome, video, dir, tipo, record
   return {
     report: {
       folha: `${ENTREGA}/${FOLHA_DE_PUBLICACAO}`,
-      ...(sheet.report.fontesSemEndereco && { fontesSemEndereco: sheet.report.fontesSemEndereco.length }),
+      ...(sheet.report.fontesSemEndereco && { fontesSemEndereco: sheet.report.fontesSemEndereco }),
       miniaturas: sheet.report.miniaturas,
       ...(sheet.report.layouts && { layouts: sheet.report.layouts }),
       ...(sheet.report.layoutsFaltando && { layoutsFaltando: sheet.report.layoutsFaltando }),

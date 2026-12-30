@@ -299,7 +299,8 @@ test('when the sources do not fit the description, the ones that back most of th
   assert.equal(out.fontes, 41);
   const listed = out.descricao.split('\n').filter((line) => line.startsWith('- Documento'));
   assert.equal(listed.length + out.fontesSemEndereco.length, 41);
-  assert.ok(listed.length >= 10, `only ${listed.length} sources kept their address`);
+  const nextLine = [...lineOf(out.fontesSemEndereco[0])].length + 1;
+  assert.ok(length + nextLine > 5000 - ' (2)'.length, `${length} characters: one more source had room`);
   assert.deepEqual(listed, sources.map(lineOf).filter((line) => listed.includes(line)), 'in the order the script cites them');
   assert.ok(listed.includes(lineOf(sources[39])), 'the source behind three claims lost its address');
   assert.ok(listed.includes(lineOf(sources[40])), 'the primary source lost its address');
@@ -313,6 +314,21 @@ test('when the sources do not fit the description, the ones that back most of th
   const section = sheet.slice(sheet.indexOf('## Fontes sem endereço na descrição'), sheet.indexOf('## Tags'));
   for (const source of out.fontesSemEndereco) assert.ok(section.includes(lineOf(source)), source.titulo);
   assert.ok(section.includes(`${listed.length} estão nela com o endereço, e estas ${out.fontesSemEndereco.length}`), section);
+});
+
+test('publishers too many for one line end in how many are left, and never take the room of the addresses', () => {
+  const sources = manySources(100).map((source, index) => ({ ...source, editora: `Tribunal de Contas do Estado, Coordenadoria de Fiscalização número ${index}` }));
+  const { dir } = videoParaEmbalar({ claims: claimsOf(sources) });
+  const { out } = folha(dir);
+
+  assert.equal(out.generated, true, JSON.stringify(out));
+  const lines = out.descricao.split('\n');
+  const named = lines.find((line) => line.startsWith('Também consultadas: '));
+  assert.ok([...named].length <= 1000, `${[...named].length} characters`);
+  const [, left] = /; e mais (\d+) fontes$/.exec(named);
+  assert.equal(named.split('; ').length - 1 + Number(left), out.fontesSemEndereco.length);
+  assert.ok(lines.filter((line) => line.startsWith('- Documento')).length >= 10);
+  assert.equal(out.fontesSemEndereco.length + lines.filter((line) => line.startsWith('- Documento')).length, 100);
 });
 
 test('no credit gives way to the sources: the music stays in the description and every picture in the pinned comment', () => {

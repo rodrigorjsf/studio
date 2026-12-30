@@ -36,6 +36,8 @@ const DESCRIPTION_MAX_CHARACTERS = 5000;
 const COMMENT_MAX_CHARACTERS = 10000;
 export const CREDITS_IN_COMMENT = 'Imagens e vídeos: créditos completos no comentário fixado deste vídeo.';
 const OTHER_SOURCES = 'Também consultadas:';
+// The names of the other sources never take the room of an address.
+const OTHER_SOURCES_MAX_CHARACTERS = 1000;
 const CHAPTER_MIN_SECONDS = 10;
 const CHAPTER_MIN_COUNT = 3;
 const SOURCE_FIELDS = ['url', 'titulo', 'editora', 'data'];
@@ -93,11 +95,23 @@ const sourceLine = ({
   titulo, editora, data, url,
 }) => `- ${titulo} (${editora}, ${data}) ${url.trim()}`;
 
-// The publishers of the sources the description names with no address, each once with its count.
+const countOfSources = (count) => `${count} ${count === 1 ? 'fonte' : 'fontes'}`;
+
+// The publishers of the sources the description names with no address, each once with its count,
+// as many as the line takes; the rest are a number at its end.
 function publishersLine(sources) {
   const counted = new Map();
-  for (const { editora } of sources) counted.set(editora.trim(), (counted.get(editora.trim()) ?? 0) + 1);
-  return `${OTHER_SOURCES} ${[...counted].map(([editora, count]) => (count > 1 ? `${editora} (${count})` : editora)).join('; ')}`;
+  for (const { editora } of sources) counted.set(nfc(editora.trim()), (counted.get(nfc(editora.trim())) ?? 0) + 1);
+  const publishers = [...counted];
+  const lineOf = (shown) => {
+    const names = publishers.slice(0, shown).map(([editora, count]) => (count > 1 ? `${editora} (${count})` : editora));
+    const unnamed = publishers.slice(shown).reduce((sum, [, count]) => sum + count, 0);
+    if (unnamed > 0) names.push(shown > 0 ? `e mais ${countOfSources(unnamed)}` : countOfSources(unnamed));
+    return `${OTHER_SOURCES} ${names.join('; ')}`;
+  };
+  let shown = publishers.length;
+  while (shown > 0 && characterCount(lineOf(shown)) > OTHER_SOURCES_MAX_CHARACTERS) shown -= 1;
+  return lineOf(shown);
 }
 
 function creditGaps({ dir, video, entradas }, cenas) {
@@ -181,7 +195,7 @@ function sheetText({
     ...(semEndereco.length > 0 ? [
       '## Fontes sem endereço na descrição',
       '',
-      `As ${fontes} fontes não cabem nos ${DESCRIPTION_MAX_CHARACTERS} caracteres da descrição. ${fontes - semEndereco.length} estão nela com o endereço, e estas ${semEndereco.length} só pelo nome de quem publicou:`,
+      `As ${fontes} fontes não cabem nos ${DESCRIPTION_MAX_CHARACTERS} caracteres da descrição. ${fontes - semEndereco.length} estão nela com o endereço, e estas ${semEndereco.length} sem ele:`,
       '',
       ...semEndereco.map(sourceLine),
       '',

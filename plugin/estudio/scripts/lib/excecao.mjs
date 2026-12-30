@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { BUILDING, nfc } from './estado.mjs';
 import {
-  exceptionsOf, openRejectionsOf, rejectionsOf, rendersOf, sameRenders,
+  exceptionsOf, hasReadableRejections, isAccepted, openRejectionsOf, rejectionsOf, rendersOf, sameRenders,
 } from './excecao-registro.mjs';
 import { QC_INTERNO, REVISAO } from './layout.mjs';
 import { internalTurns, locate } from './revisao.mjs';
@@ -28,9 +28,9 @@ function readRequest(text) {
   if (unknown) return { problem: `${unknown} is not an input of registrar-excecao (${INPUTS.join(', ')})` };
   if (!isText(input.critico)) return { problem: 'critico must name the Crítico that rejected the defect' };
   if (!isText(input.motivo)) return { problem: 'motivo must be the one reason she accepts, word for word as the turn has it' };
-  if (input.pergunta != null && !isText(input.pergunta)) return { problem: 'pergunta must be the question she answered, as she read it, or null when she named the defect herself' };
+  if (input.pergunta !== null && !isText(input.pergunta)) return { problem: 'pergunta must be the question she answered, as she read it, or null when she named the defect herself: a yes says nothing without what it answers' };
   return {
-    critico: input.critico.trim(), motivo: input.motivo.trim(), palavras: isText(input.palavras) ? input.palavras.trim() : null, pergunta: input.pergunta?.trim() ?? null,
+    critico: input.critico.trim(), motivo: input.motivo.trim(), palavras: isText(input.palavras) ? input.palavras.trim() : null, pergunta: input.pergunta === null ? null : input.pergunta.trim(),
   };
 }
 
@@ -54,14 +54,16 @@ export function registrarExcecao(folder, projetoNome, videoNome, requestText) {
   if (problem) return refuse('invalid-turns', { message: problem });
   const last = turnos.at(-1);
   if (!last || last.aprovado) return refuse('not-rejected', { versao: latest });
+  if (!hasReadableRejections(last)) return refuse('invalid-turns', { message: `the last turn of ${REVISAO}/${latest}/${QC_INTERNO} has no reasons to read` });
   const motivos = rejectionsOf(last).filter((rejection) => rejection.critico === CRITICO).map((rejection) => rejection.motivo);
   const motivo = motivos.find((own) => nfc(own) === nfc(request.motivo));
   if (!motivo) return refuse('unknown-reason', { versao: latest, motivos });
-  if (exceptionsOf(last).some((excecao) => excecao.critico === critico && excecao.motivo === motivo)) return refuse('already-accepted', { versao: latest });
   const renders = rendersOf(dir, latest);
-  if (last.renders && !sameRenders(last.renders, renders)) {
+  const judged = [last.renders, ...exceptionsOf(last).map((excecao) => excecao.renders)].filter(Boolean);
+  if (!judged.every((own) => sameRenders(own, renders))) {
     return refuse('render-changed', { versao: latest, message: 'the version was rendered again after the Críticos judged it: they judge the new render first' });
   }
+  if (isAccepted(last, { critico, motivo })) return refuse('already-accepted', { versao: latest });
 
   const excecao = {
     critico, motivo, palavras, pergunta, renders, registradaEm: nowOf().toISOString(), versaoDoPlugin: pluginVersion(),

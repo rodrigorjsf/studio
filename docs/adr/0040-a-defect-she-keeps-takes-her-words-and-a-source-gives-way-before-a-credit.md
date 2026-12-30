@@ -11,13 +11,13 @@ On 2026-12-30 the first long Vídeo of a Narrado Projeto with 41 sources, and on
 
 We decided:
 
-- **An Exceção takes what the person wrote, and nothing else.** `registrar-excecao` needs their `palavras` and refuses `no-words` without them. `aprovar-automatico` refuses the gate `excecao` as `never-automatic` at any Autonomia, as it refuses credits and the Kit. The question they answered is kept beside their words, because "approved" says little without it.
-- **It covers one reason, on one render.** The request repeats the reason of the turn word for word. Every other rejection still holds the version, and `abrir-revisao` lists them in `faltam`. It is bound to the bytes of the version's renders, so a new render goes back to the Críticos.
+- **An Exceção takes what the person wrote, and nothing else.** `registrar-excecao` needs their `palavras` and refuses `no-words` without them. `aprovar-automatico` refuses the gate `excecao` as `never-automatic` at any Autonomia, as it refuses credits and the Kit. The question they answered is kept beside their words, because "approved" says little without it: the request says `null` when the person named the defect on their own, and is refused when it leaves the question out.
+- **It covers one reason, on one render.** The request repeats the reason of the turn word for word. Every other rejection still holds the version, and `abrir-revisao` lists them in `faltam`. It is bound to the bytes of the version's renders, so a new render goes back to the Críticos, and the same defect in it takes a new answer: the caption that was accepted at 0.43 s may come back shorter.
 - **It is written in the turn that rejected the defect.** The verdict stays `reprovado`, with the words beside it. A turn is never rewritten as approved, so the record still says what the Crítico saw and who kept it.
 - **Only the Revisor de plataforma's reasons can be kept.** They are about how the apps show the Vídeo, which is a matter of taste past a point. A reason of the QC técnico is a fault of the file, and the Prova would hold it again at the Entrega. A reason of the Guardião da marca is the Kit, or a picture that contradicts the words. Those are fixed, or reach the person as an escalation, as before.
 - **It does not approve the version.** The review opens and is decided as always. The same words can serve both, recorded twice.
-- **When the sources do not fit, the address of the lesser ones goes, never a credit.** After the credits of the pictures are in the pinned comment, the sources that back the most sentences of the script keep their line, a primary one first among equals, in the order the script cites them. The others are named by who published them, in one line of the same description (`Também consultadas: …`). As many keep their address as the limit takes, and at least one does. No licence asks for a source to be listed, and every licence of a picture or of music asks for its credit.
-- **The sheet says what was left out.** Its section `Fontes sem endereço na descrição` holds the whole line of each, and the command answers them in `fontesSemEndereco`, so the person hears it when the sheet is made and again at the Entrega.
+- **When the sources do not fit, the address of the lesser ones goes, never a credit.** After the credits of the pictures are in the pinned comment, the sources that back the most sentences of the script keep their line, a primary one first among equals, in the order the script cites them. The others are named by who published them, in one line of the same description (`Também consultadas: …`) of at most 1,000 characters, which ends in how many are left when the names are too many. As many keep their address as the limit takes, and at least one does. No licence asks for a source to be listed, while many licences of a picture or of music ask for its credit.
+- **The sheet says what was left out.** Its section `Fontes sem endereço na descrição` holds the whole line of each, and the command answers them in `fontesSemEndereco`, so the person hears it when the sheet is made and again at the Entrega, where `entregar` answers them too.
 - **A sheet that already fits is the same text as before**, to the byte. `entregar` builds the sheet again and compares, so a change in it would hold every Vídeo that has one waiting.
 
 ## Considered options
@@ -31,5 +31,5 @@ We decided:
 ## Consequences
 
 - A turn recorded before this version has no `renders`. Its Exceção is accepted and bound to the bytes the version has at that moment, so a Vídeo that was held can go on after the update.
-- `description-too-long` is now rare: it means that the summary has to be shorter.
+- `description-too-long` is now rare: with the credits of the pictures out, one source left and the names within their line, what is left to shorten is the summary.
 - How much of the script a source backs is counted in sentences of the Dossiê, not in how much they matter.
