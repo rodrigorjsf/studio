@@ -18,7 +18,8 @@ export const FORMATOS = ['9:16', '16:9', '1:1'];
 export const LAYOUT_DA_COLAGEM = 'colagem';
 export const LAYOUTS_DE_MINIATURA = [LAYOUT_DA_COLAGEM, 'objeto-gigante', 'antes-e-depois', 'documento', 'mapa'];
 // no-app: she adds the music herself in Instagram/TikTok (trending audio, no copyright mute).
-const POLITICAS_MUSICA = ['no-app', 'arquivo-dela', 'sem-musica'];
+const TRILHA_PROPRIA = 'trilha-propria';
+const POLITICAS_MUSICA = ['no-app', 'arquivo-dela', 'sem-musica', TRILHA_PROPRIA];
 // The platforms a Projeto posts on; the Social media writes a Texto do post for each of them.
 export const PLATAFORMAS = ['reels', 'tiktok', 'shorts'];
 
@@ -359,6 +360,7 @@ export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
   ctx.check(KIT_SHAPE, kit, '');
   if (isObject(kit) && tem(tipo, 'canal')) ctx.check(checkCanal, kit.canal, '.canal', 'canal' in kit);
   if (isObject(kit) && perspectivaDe(tipo) && !tem(tipo, 'canal') && 'canal' in kit) ctx.problem('.canal', 'is only for a Narrado Projeto');
+  if (kit?.musica?.politica === TRILHA_PROPRIA && perspectivaDe(tipo) && !tem(tipo, TRILHA_PROPRIA)) ctx.problem('.musica.politica', `cannot be "${TRILHA_PROPRIA}": this kind of Projeto makes no music of its own`);
   // The default Formato is the one every Vídeo gets unless she asks, so it must be delivered.
   const formatos = kit?.entregaveis?.formatos;
   if (FORMATOS.includes(kit?.formato) && Array.isArray(formatos) && formatos.length > 0 && !formatos.includes(kit.formato)) {

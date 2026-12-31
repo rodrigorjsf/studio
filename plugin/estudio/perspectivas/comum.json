@@ -22,6 +22,16 @@
       "terminada": false
     },
     {
+      "nome": "Pré-produção",
+      "esperaPorEla": false,
+      "terminada": false
+    },
+    {
+      "nome": "Geração",
+      "esperaPorEla": false,
+      "terminada": false
+    },
+    {
       "nome": "Narração",
       "esperaPorEla": false,
       "terminada": false
@@ -216,6 +226,38 @@
         "roteiro-de-ficcao",
         "aprovar-roteiro-de-ficcao"
       ]
+    },
+    "trilha-propria": {
+      "descricao": "Music of its own: a sound identity, themes with versions asked of a music service, and the cue sheet of each Vídeo.",
+      "recusa": "{tipo}-makes-no-music",
+      "requer": [
+        "tomadas-pagas"
+      ],
+      "comandos": [
+        "medir-musica"
+      ]
+    },
+    "video-gerado": {
+      "descricao": "Vídeos made whole of generated clips: the shot list, the sketch and the check that everything is closed before the first paid shot.",
+      "recusa": "{tipo}-makes-no-clips",
+      "requer": [
+        "historia",
+        "tomadas-pagas"
+      ],
+      "comandos": [
+        "prontidao",
+        "montar-esboco"
+      ]
+    },
+    "tomadas-pagas": {
+      "descricao": "Money spent take by take: each yes of hers with exactly what it covers, and each take judged before the next one.",
+      "recusa": "{tipo}-pays-no-takes",
+      "comandos": [
+        "aprovar-gasto",
+        "gastar-tomada",
+        "avaliar-tomada",
+        "gastos"
+      ]
     }
   },
   "comandosGerais": [
@@ -240,6 +282,10 @@
     "oferecer-conexao-youtube",
     "ler-outliers",
     "registrar-veredito",
+    "registrar-parecer",
+    "registro",
+    "gravar-registro",
+    "aprovar-registro",
     "animacao-local",
     "aceleracao",
     "custo",

@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { APOSTA_RECORD, PROMESSA_RECORD, readEarlierPromises } from './aposta.mjs';
 import { unansweredSections } from './briefing.mjs';
-import { APPROVAL_STATES } from './conferencia.mjs';
 import { fichasOf } from './ficha.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
 import { transcriptProblem, zonaProblem } from './ingest.mjs';
@@ -22,7 +21,7 @@ import { platformReferenceState } from './plataforma.mjs';
 import { priceTableState } from './precos.mjs';
 import { readRascunhos } from './rascunho-issue.mjs';
 import {
-  APROVACOES_AUTOMATICAS, CADERNO, DECISAO, KIT, MARKER, PALAVRAS, PERFIL, PLANO, PROJETO_DOC, PROJETOS, PROMESSAS_ANTERIORES, REVISAO, SCHEMA_VERSION, VIDEO_DOC, VIDEO_KIT, VIDEOS, ZONA_DO_ROSTO,
+  APROVACOES_AUTOMATICAS, CADERNO, DECISAO, KIT, MARKER, PALAVRAS, PERFIL, PLANO, PROJETO_DOC, PROJETOS, PROMESSAS_ANTERIORES, REVISAO, SCHEMA_VERSION, VIDEO_DOC, VIDEO_KIT, VIDEOS, ZONA_DO_ROSTO, REGISTROS_DO_PROJETO, REGISTROS_DO_VIDEO,
 } from './layout.mjs';
 import {
   DISMISSAL_RECORD, EVIDENCE_ORIGIN_RECORD, HISTORY_RECORD, HYPOTHESIS_RECORD, PERFORMANCE_ORIGIN_RECORD, PERFORMANCE_RECORD, PUBLICATION_RECORD, VIDIQ_QUERIES_RECORD,
@@ -31,6 +30,7 @@ import { dueMarkOf, remindersOf } from './lembretes.mjs';
 import { SHORTS_PER_TOPIC } from './limites.mjs';
 import { SCRIPT_INVALID, readScript, scriptState } from './roteiro-de-ficcao.mjs';
 import { seriesOf } from './serie.mjs';
+import { shotsMade } from './tomadas.mjs';
 import { untoldVersionChanges, videoFolderOf } from './versao-do-plugin.mjs';
 import { byName, isIsoDate, isLine, isNonNegativeNumber, nowOf, wholeCount } from './valores.mjs';
 
@@ -180,6 +180,8 @@ export function estado(folder) {
       return null;
     }
   };
+  // The settings and the ledgers that are plain JSON: what they hold is their own commands' to judge.
+  const checkRecords = (dir, names) => names.map((name) => path.join(dir, name)).filter((file) => fs.existsSync(file)).forEach(readJson);
   const readDoc = (file) => {
     try {
       return parseFrontmatter(fs.readFileSync(file, 'utf8'));
@@ -234,6 +236,7 @@ export function estado(folder) {
       else kit = data.aprovadoEm ? 'ok' : 'aguardando-aprovacao';
     }
 
+    checkRecords(dir, REGISTROS_DO_PROJETO);
     const measured = [];
     const dueMarks = [];
     const longVideos = new Set();
@@ -282,10 +285,12 @@ export function estado(folder) {
       const ownKit = path.join(dir, VIDEOS, videoName, VIDEO_KIT);
       const ownKitData = fs.existsSync(ownKit) ? readJson(ownKit) : null;
       if (ownKitData !== null) validateKit(ownKitData, dir, tipo).forEach((message) => fail(ownKit, message));
+      checkRecords(path.join(dir, VIDEOS, videoName), REGISTROS_DO_VIDEO);
       if (tem(tipo, 'historia')) {
         const read = readScript(path.join(dir, VIDEOS, videoName));
         read.problems?.forEach((message) => fail(read.file, message));
         video.roteiro = scriptState(read);
+        if (tem(tipo, 'video-gerado')) video.tomadas = shotsMade(dir, video.id, path.join(dir, VIDEOS, videoName));
       }
       if (!fs.existsSync(doc)) {
         fail(doc, 'missing: every Vídeo needs its document');
@@ -415,6 +420,10 @@ export async function estadoDaSessao(folder) {
   return { ...state, projetos, avisosDeVersao, limpezasLiberadas: await releasedCleanups(folder, projetos) };
 }
 
+// A Vídeo of generated clips with every shot accepted holds nothing else back: what comes next is her
+// montage, outside the studio.
+const allShotsMade = ({ tomadas }) => Boolean(tomadas) && tomadas.planos > 0 && tomadas.aceitos === tomadas.planos;
+
 // One next step, in the order the Esteira needs them: a broken document first, then the
 // Perfil, a first Projeto, an unfinished Grilling (briefing or Kit), a Kit awaiting her approval, a Vídeo waiting for her, a Vídeo in progress,
 // and finally a new Vídeo.
@@ -428,7 +437,7 @@ function nextStep({ errors, perfil, projetos, waiting }) {
   if (unapproved) return { action: 'aprovar-kit', projeto: unapproved.id };
   if (waiting.length > 0) return { action: 'continuar-video', ...waiting[0] };
   for (const projeto of projetos) {
-    const video = projeto.videos.find((v) => v.status && !isFinished(v.status) && v.roteiro !== APPROVAL_STATES.current);
+    const video = projeto.videos.find((v) => v.status && !isFinished(v.status) && !allShotsMade(v));
     if (video) return { action: 'continuar-video', projeto: projeto.id, video: video.id, status: video.status };
   }
   return { action: 'novo-video' };

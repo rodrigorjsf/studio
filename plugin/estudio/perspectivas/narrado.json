@@ -264,6 +264,9 @@
   ],
   "foraDoFluxo": {
     "assistente-de-edicao": "there is no recording to ingest: the Narração brings its own word timings",
+    "autor-de-ficcao": "it invents stories, and this kind tells what happened",
+    "compositor": "the music comes from her licensed tracks",
+    "critico-de-ficcao": "there is no invented story to judge",
     "editor-de-pre-corte": "a locked Narração is never cut",
     "montador-higgsedit": "it montages stretches of her Master, and a Narrado Vídeo pays its images in dollars, never in Higgsfield credits"
   }

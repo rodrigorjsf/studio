@@ -32,20 +32,20 @@ Run `estado`.
 
 Ask how she calls this domain ("Minha Empresa", "Instagram Pessoal", "Minutos Finais"). That name becomes the Projeto's folder name.
 
-Then ask which kind it is, in plain words, recommending **Gravado** unless she already described a faceless channel:
+Then ask which kind it is. Run `perspectivas "."`: it answers the kinds the studio has, in order, each with `escolha`, the sentence that explains it to her. Offer them with those words, recommending the one with `padrao: true` unless what she already described is another. What to keep in mind of each:
 
 - **Gravado** (`gravado`): her Vídeos start from a recording she makes of herself or her screen.
 - **Narrado** (`narrado`): the studio researches the topic, writes the script, narrates it with an AI voice and illustrates it, so she records nothing. A faceless YouTube channel ("canal dark") is a Narrado Projeto.
-- **Ficção** (`ficcao`): invented stories with characters, in one or more series. Tell her in one line how far the studio goes today: series, character sheets and an approved script; drawing and animation are not built yet.
+- **Ficção** (`ficcao`): invented stories with characters, in one or more series. Tell her in one line how far the studio goes today: series, character sheets, script, voices, music, a sketch of the whole story and the generated shots, each expense with her yes; the final montage and the delivery are not built yet.
 
 The kind never changes afterwards. A different kind is a new Projeto. Run `novo-projeto "." "<nome>" "<tipo>"`:
 
 | Result | What to do |
 |---|---|
-| `created: true` | It created `projetos/<nome>/` with the briefing `projeto.md` (its `tipo` and the sections of that kind), a Kit `kit.json` already filled with the defaults of that kind, and the assets folder `kit/`; a Narrado Projeto also gets the music folder `musica/`, and a Ficção one the folders `series/` and `personagens/`. When `resumed` is `true`, it only added the missing pieces. |
+| `created: true` | It created `projetos/<nome>/` with the briefing `projeto.md` (its `tipo` and the sections of that kind), a Kit `kit.json` already filled with the defaults of that kind, and the assets folder `kit/`; a Narrado Projeto also gets the music folder `musica/`, and a Ficção one the folders `series/`, `personagens/`, `vozes/` and `trilha/`. When `resumed` is `true`, it only added the missing pieces. |
 | `reason: "already-exists"` | That Projeto exists. Offer to continue it, or to choose another name. Changing an existing Projeto is `/estudio:editar-projeto`: follow the [editar-projeto skill](../editar-projeto/SKILL.md). |
 | `reason: "invalid-name"` | The name cannot be a folder name (`/ \ : * ? " < > \|`, a leading dot, or empty). Suggest a close alternative. |
-| `reason: "invalid-tipo"` | The kind is not `gravado`, `narrado` or `ficcao`. Ask her again. |
+| `reason: "invalid-tipo"` | The kind is none of those `perspectivas` answers. Ask her again. |
 | `reason: "tipo-differs"` | That Projeto already exists with another kind (`tipo` says which). Continue it as that kind, or choose another name. |
 
 She can have several Projetos in one Estúdio. Each one has its own folder, briefing and Kit, and each one gets its own approval.

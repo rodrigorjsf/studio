@@ -5,13 +5,18 @@
   "ordem": 3,
   "padrao": false,
   "escolha": "Histórias inventadas, com personagens, em uma ou mais séries.",
-  "resumo": "Invented stories with drawn characters, in one or more Séries.",
+  "resumo": "Invented stories with drawn characters, in one or more Séries, made of generated clips with voices and music of their own.",
   "recursos": [
-    "historia"
+    "historia",
+    "tomadas-pagas",
+    "trilha-propria",
+    "video-gerado"
   ],
   "pastas": [
     "series",
-    "personagens"
+    "personagens",
+    "vozes",
+    "trilha"
   ],
   "kit": {
     "formato": "16:9",
@@ -26,7 +31,7 @@
       "contorno": "#000000"
     },
     "musica": {
-      "politica": "arquivo-dela"
+      "politica": "trilha-propria"
     },
     "plataformas": [
       "shorts"
@@ -67,26 +72,93 @@
       "registro": "Fichas de personagem",
       "arquivo": "personagens",
       "comando": "nova-ficha"
+    },
+    {
+      "registro": "Ideias de episódio",
+      "arquivo": "ideias.json",
+      "comando": "gravar-registro"
+    },
+    {
+      "registro": "Continuidade das séries",
+      "arquivo": "continuidade.json",
+      "comando": "gravar-registro"
+    },
+    {
+      "registro": "Voz de cada personagem",
+      "arquivo": "vozes.json",
+      "comando": "gravar-registro"
+    },
+    {
+      "registro": "Trilha: identidade, serviço, cantores e temas",
+      "arquivo": "trilha.json",
+      "comando": "gravar-registro"
+    },
+    {
+      "registro": "Geração: modelos, preços, estilo e método",
+      "arquivo": "geracao.json",
+      "comando": "gravar-registro"
     }
   ],
   "etapas": [
     {
       "status": "Ideia",
-      "fazem": [],
-      "julgam": [],
-      "gates": [],
-      "guia": "skills/novo-video/references/ficcao.md"
+      "fazem": [
+        "autor-de-ficcao"
+      ],
+      "julgam": [
+        "critico-de-ficcao"
+      ],
+      "gates": [
+        "ideia-do-episodio"
+      ],
+      "guia": "skills/novo-video/references/ficcao.md#1-ideia"
     },
     {
       "status": "Roteiro",
-      "fazem": [],
+      "fazem": [
+        "autor-de-ficcao"
+      ],
       "julgam": [
-        "critico-de-roteiro"
+        "critico-de-roteiro",
+        "critico-de-ficcao"
       ],
       "gates": [
+        "continuidade",
         "roteiro-de-ficcao"
       ],
-      "guia": "skills/novo-video/references/ficcao.md"
+      "guia": "skills/novo-video/references/ficcao.md#2-roteiro"
+    },
+    {
+      "status": "Pré-produção",
+      "fazem": [
+        "compositor",
+        "artista-generativo"
+      ],
+      "julgam": [
+        "critico-de-ficcao"
+      ],
+      "gates": [
+        "vozes",
+        "temas-da-trilha",
+        "trilha-do-video",
+        "esboco",
+        "decupagem",
+        "gasto"
+      ],
+      "guia": "skills/novo-video/references/producao-de-ficcao.md#pré-produção"
+    },
+    {
+      "status": "Geração",
+      "fazem": [
+        "artista-generativo"
+      ],
+      "julgam": [
+        "critico-de-ficcao"
+      ],
+      "gates": [
+        "gasto"
+      ],
+      "guia": "skills/novo-video/references/producao-de-ficcao.md#geração"
     },
     {
       "status": "Arquivado",
@@ -98,21 +170,20 @@
   ],
   "foraDoFluxo": {
     "analista-do-canal": "no Vídeo of this kind is published through the studio yet",
-    "animador-3d": "it draws the shots of a shot list on a Narração",
-    "artista-generativo": "no image or clip is generated for a story yet",
+    "animador-3d": "the shots are drawn by the video service, not modelled",
     "assistente-de-edicao": "there is no recording to ingest",
     "critico-de-3d": "no 3D shot is drawn",
-    "critico-do-espectador": "it judges a shot list on a Narração and a rendered preview",
+    "critico-do-espectador": "it judges a shot list on a Narração; the Crítico de ficção reads the shots of a story",
     "diretor-de-arte": "the look of a story is the named styles of its Série",
     "editor-de-pre-corte": "there is no recording to cut",
     "estrategista-de-embalagem": "the Aposta rests on a channel's outliers and demand",
-    "finalizador": "nothing is rendered yet",
-    "guardiao-da-marca": "nothing is rendered yet",
+    "finalizador": "the clips are not montaged by the studio yet",
+    "guardiao-da-marca": "it judges a montaged version, and the clips are not montaged by the studio yet",
     "montador-higgsedit": "it montages stretches of a recording",
-    "motion-designer": "nothing is montaged yet",
+    "motion-designer": "the clips are not montaged by the studio yet",
     "pesquisador-de-arquivo": "a story shows no archive",
-    "qc-tecnico": "nothing is rendered yet",
-    "revisor-de-plataforma": "nothing is rendered yet",
+    "qc-tecnico": "it holds a montaged version, and the clips are not montaged by the studio yet",
+    "revisor-de-plataforma": "it judges a montaged version, and the clips are not montaged by the studio yet",
     "roteirista-estrategista": "it writes the Plano of a recording or of a Narração",
     "social-media": "nothing is delivered yet",
     "verificador-de-fatos": "a story claims no fact"

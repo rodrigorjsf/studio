@@ -626,7 +626,7 @@ function checkSkills(dir, pluginName, errors) {
   }
 }
 
-const REQUIRED_PERSONAS = ['social-media.md', 'verificador-de-fatos.md', 'critico-de-roteiro.md', 'critico-do-espectador.md', 'pesquisador-de-arquivo.md', 'estrategista-de-embalagem.md', 'analista-do-canal.md', 'animador-3d.md', 'critico-de-3d.md'];
+const REQUIRED_PERSONAS = ['social-media.md', 'verificador-de-fatos.md', 'critico-de-roteiro.md', 'critico-do-espectador.md', 'pesquisador-de-arquivo.md', 'estrategista-de-embalagem.md', 'analista-do-canal.md', 'animador-3d.md', 'critico-de-3d.md', 'autor-de-ficcao.md', 'compositor.md', 'critico-de-ficcao.md'];
 const PINNED_PERSONAS = {
   'critico-de-roteiro.md': { model: 'claude-opus-5-6' },
   'critico-do-espectador.md': { model: 'claude-sonnet-5-6' },
@@ -634,6 +634,9 @@ const PINNED_PERSONAS = {
   'analista-do-canal.md': { model: 'claude-opus-5-6', tools: 'Bash, Read' },
   'animador-3d.md': { model: 'claude-opus-5-6', effort: 'xhigh' },
   'critico-de-3d.md': { model: 'claude-opus-5-6', effort: 'xhigh', tools: 'Bash, Read' },
+  'autor-de-ficcao.md': { model: 'claude-opus-5-6', effort: 'medium', tools: 'Bash, Read, Write' },
+  'compositor.md': { model: 'claude-opus-5-6', effort: 'medium', tools: 'Bash, Read' },
+  'critico-de-ficcao.md': { model: 'claude-opus-5-6', effort: 'medium', tools: 'Bash, Read' },
   'pesquisador-de-arquivo.md': {
     model: 'claude-sonnet-5-6', effort: 'medium', tools: 'Bash, Read, Write, WebFetch, WebSearch', color: 'green',
   },

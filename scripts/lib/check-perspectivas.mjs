@@ -68,6 +68,9 @@ function checkOne(dir, name, perspectiva, { shared, personas, criticos, layout }
   for (const key of TEXTS) if (!isText(perspectiva[key])) fail(name, `needs its ${key}`);
   if (`${perspectiva.tipo}.json` !== name) fail(name, `has the tipo ${perspectiva.tipo}: the file is named by it`);
   for (const id of missingFrom(perspectiva.recursos, Object.keys(shared.recursos))) fail(name, `has the Recurso ${id}, which ${SHARED} does not define`);
+  for (const id of perspectiva.recursos) {
+    for (const needed of missingFrom(shared.recursos[id]?.requer ?? [], perspectiva.recursos)) fail(name, `has the Recurso ${id} without ${needed}, which it stands on`);
+  }
   for (const title of duplicatesOf(perspectiva.entrevista)) fail(name, `asks the section ${title} twice`);
   if (perspectiva.entrevista.length === 0) fail(name, 'asks nothing in its entrevista');
   checkStages(dir, name, perspectiva, shared.status.map(({ nome }) => nome), fail);

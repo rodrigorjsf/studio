@@ -1,7 +1,7 @@
 ---
 title: Plugin architecture
 type: concept
-updated: 2026-12-30
+updated: 2026-12-31
 sources: [../sources/youtube-api-policies-2026.md, ../../raw/research/canal-dark/notes/offline-voice.md, ../sources/google-authorization-spike.md, ../sources/estudio-profissional-de-video-report.md, ../sources/grilling-estudio-plugin-2026-09-29.md, ../sources/canal-dark-research.md, ../sources/painel-hooks-probe.md]
 ---
 
@@ -852,3 +852,9 @@ Evidence: `plugin/estudio/scripts/lib/painel-resultado.mjs`, `plugin/estudio/scr
 - **A dropped connection is said as such.** The clocks stop at the moment the connection dropped instead of counting on, and the notice reads `Sem conexão com o Painel desde as <hora>. A lista mostra a última notícia.` followed by the way back; when the connection fails before any news arrived, the notice names no time and no last news (`Sem conexão com o Painel.`), since neither exists. The way back: a closed Painel answers at a new address with a new token, so the page asks her to ask the Diretor for a new link (`me dá o link do Painel`).
 
 Evidence: `plugin/estudio/painel/pagina/painel.js`, `plugin/estudio/painel/pagina/index.html`, `plugin/estudio/painel/pagina/painel.css`, `tests/painel-pagina.test.mjs`.
+
+## Built: Perspectivas, and Ficção as far as its generated shots (after plugin 0.15.0, ADR 0042 and 0043)
+
+About thirty modules asked which kind a Projeto was, and nothing said which personas a kind does not use; adding Ficção had changed 37 files. Each kind is now one file of `plugin/estudio/perspectivas/`, read only by `scripts/lib/perspectiva.mjs`, and every command serves one Recurso of `comum.json` and refuses a kind that lacks it, with the refusal codes that already existed. `scripts/lib/check-perspectivas.mjs` holds the files against the commands, the personas, the Status values and the guides, and `tests/perspectivas.test.mjs` creates a kind that does not exist from one file and drives a Projeto of it. The [developer guide](../../docs/developer-guide.md#perspectivas) says how to add one.
+
+Ficção gained Pré-produção and Geração. What repeats between episodes is kept in records of the Projeto (`ideias.json`, `continuidade.json`, `vozes.json`, `trilha.json`, `geracao.json`) and what belongs to one Vídeo in others (`falas.json`, `trilha-do-video.json`, `esboco.json`, `decupagem.json`), each item approved on its own and tied to a digest. `prontidao` says what is open; `aprovar-gasto`, `gastar-tomada` and `avaliar-tomada` clear and judge each payment, and refuse a shot while anything is open; `montar-esboco` builds the whole story with drawings, lines and music. Not proved yet: no story has been generated with it, and no paid service was called while it was built.

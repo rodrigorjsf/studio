@@ -154,7 +154,10 @@
   "foraDoFluxo": {
     "analista-do-canal": "it explains the numbers of a channel, and a Gravado Projeto has no channel block",
     "animador-3d": "her recording is the picture; 3D shots belong to a shot list on a Narração",
+    "autor-de-ficcao": "it invents stories, and this kind edits what she recorded",
+    "compositor": "she adds the music herself",
     "critico-de-3d": "no 3D shot is drawn",
+    "critico-de-ficcao": "there is no invented story to judge",
     "critico-de-roteiro": "there is no script to judge: she already said it",
     "critico-do-espectador": "it judges a shot list on a Narração and a rendered preview, which a recording has not",
     "estrategista-de-embalagem": "titles, thumbnails and the Aposta belong to a channel",
