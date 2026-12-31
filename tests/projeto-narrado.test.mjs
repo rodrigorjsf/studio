@@ -108,6 +108,11 @@ test('a kind written in the briefing that is not a known kind is reported, and t
   assert.deepEqual(out.errors, [{ file: 'projetos/Canal/projeto.md', message: `tipo "faceless" must be one of: ${TIPOS.join(', ')}` }]);
   assert.equal(out.projetos[0].tipo, null);
   assert.deepEqual(out.nextStep, { action: 'corrigir-erros' });
+
+  addVideo(dir, 'Canal', 'O voo', 'Roteiro');
+  const { reason, message } = run('plano', dir, 'Canal', 'O voo').out;
+  assert.equal(reason, 'invalid-tipo');
+  assert.equal(message, `the tipo in the projeto.md of Canal must be one of: ${TIPOS.join(', ')}`);
 });
 
 test('an interrupted Narrado Projeto resumes as Narrado from its briefing, and a different kind is refused', () => {
