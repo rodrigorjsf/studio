@@ -36,6 +36,7 @@ $model = ModelState
 $vosk = if ((VoskOf $probe) -and (VoskModelState) -eq 'ok') { 'ok' } else { 'missing' }
 $faceDetector = if ((FaceRuntimeOf $probe) -and (FaceDetectorModelState) -eq 'ok') { 'ok' } else { 'missing' }
 $remotion = PinnedPackagesState $Estudio
+$remotionOnComputer = RemotionOnComputer $remotion $tools.node $Estudio
 $speechGpu = if (HasNvidiaGpu) { SpeechGpuOf $probe } else { 'none' }
 $missing = New-Object System.Collections.Generic.List[string]
 foreach ($name in @('node', 'ffmpeg', 'ffprobe', 'python')) {
@@ -48,10 +49,12 @@ if ($vosk -eq 'missing') { $missing.Add('vosk') }
 if ($faceDetector -eq 'missing') { $missing.Add('face-detector') }
 if ($remotion -in @('missing', 'outdated')) { $missing.Add('remotion') }
 
-$result = [ordered]@{ os = 'windows'; missing = [string[]]$missing.ToArray(); tools = $tools; remotion = $remotion; speechGpu = $speechGpu } |
+$result = [ordered]@{ os = 'windows'; missing = [string[]]$missing.ToArray(); tools = $tools; remotion = $remotion; remotionOnComputer = $remotionOnComputer; speechGpu = $speechGpu } |
   ConvertTo-Json -Compress -Depth 3
 if ($Json) {
   $result
+} elseif (($missing -join ' ') -eq 'remotion' -and $remotion -eq 'missing' -and $remotionOnComputer) {
+  'Estúdio setup check (nothing was installed): this computer already has Remotion and this Estúdio is not linked to it yet. The estudio skill links it with the remotion step, which downloads nothing and needs no question.'
 } elseif ($missing.Count -gt 0) {
   "Estúdio setup check (nothing was installed): missing $($missing -join ' '). Before editing, the estudio skill asks the Criadora its one preparation question; never install anything without her yes."
 }

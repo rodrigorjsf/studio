@@ -1,8 +1,8 @@
 ﻿# WHAT  Windows twin of instalar.sh: prepares the computer to edit videos without any admin
 #       password or system window. Portable Node, a static ffmpeg/ffprobe and Python
 #       (through uv) with faster-whisper and the speech model (~1.6 GB, from our GitHub
-#       Release) go into the plugin data folder; the Remotion dependencies go into the
-#       Estúdio folder.
+#       Release) and the Remotion packages go into the plugin data folder, once for every
+#       Estúdio of this computer; an Estúdio's node_modules is a junction to those packages.
 # WHY   The Criadora cannot type a password or answer an OS prompt from the Claude Desktop
 #       Code tab, and must never be sent to a package manager. Claude Code deletes the plugin
 #       data folder on uninstall, so the computer is left clean. Files fetched with
@@ -417,13 +417,24 @@ function InstallVoice {
   RemoveRetiredPiper
 }
 
-function NpmInstall([string]$Node, [string]$NpmCli) {
-  Push-Location -LiteralPath $Estudio
+function NpmInstall([string]$Node, [string]$NpmCli, [string]$Folder) {
+  Push-Location -LiteralPath $Folder
   try {
     if (Test-Path -LiteralPath $NpmCli) { & $Node $NpmCli install --loglevel=error 2>&1 | Out-Null }
     else { & npm install --loglevel=error 2>&1 | Out-Null }
     $LASTEXITCODE -eq 0
   } catch { $false } finally { Pop-Location }
+}
+
+function NpmInstallWithRetries([string]$Node, [string]$NpmCli, [string]$Folder) {
+  foreach ($attempt in 1..$NpmAttempts) {
+    if ($attempt -gt 1) {
+      "Remotion: a internet falhou; esperando um pouco para tentar de novo (tentativa $attempt de $NpmAttempts)…"
+      Start-Sleep -Seconds $NpmPauseSeconds
+    }
+    if (NpmInstall $Node $NpmCli $Folder) { return }
+  }
+  Fail 'baixar o Remotion'
 }
 
 function InstallRemotion {
@@ -439,7 +450,6 @@ function InstallRemotion {
   if (-not $node) { Fail 'preparar o Remotion, porque o Node ainda não está pronto' }
   & $node (Join-Path $PSScriptRoot 'alinhar-remotion.mjs') (Resolve-Path -LiteralPath $Estudio).ProviderPath $TemplatePackage
   if ($LASTEXITCODE -ne 0) { Fail 'atualizar o Remotion' }
-  'Remotion (o editor de animações), dentro da pasta do Estúdio: baixando cerca de 250 MB…'
   $nodeDir = Split-Path -Parent $node
   $npmCli = Join-Path $nodeDir 'node_modules\npm\bin\npm-cli.js'
   $env:Path = "$nodeDir;$env:Path"
@@ -449,16 +459,23 @@ function InstallRemotion {
   $env:npm_config_audit = 'false'
   $env:npm_config_fetch_retries = $NpmFetchRetries
   $env:npm_config_fetch_timeout = $NpmFetchTimeoutMs
-  $ok = $false
-  foreach ($attempt in 1..$NpmAttempts) {
-    if ($attempt -gt 1) {
-      "Remotion: a internet falhou; esperando um pouco para tentar de novo (tentativa $attempt de $NpmAttempts)…"
-      Start-Sleep -Seconds $NpmPauseSeconds
-    }
-    $ok = NpmInstall $node $npmCli
-    if ($ok) { break }
+  $staging = Join-Path $Tmp 'remotion'
+  $prepared = RemotionOnThisComputer $node 'preparar' $Estudio $staging
+  if ($LASTEXITCODE -ne 0) { Fail 'preparar o Remotion' }
+  $linked = 'proprio'
+  if ($prepared -eq 'pronto') { 'Remotion (o editor de animações): este computador já tem; ligando este Estúdio a ele, sem baixar de novo.' }
+  if ($prepared -eq 'baixar') {
+    'Remotion (o editor de animações), guardado uma só vez neste computador para todos os seus Estúdios: baixando cerca de 250 MB…'
+    NpmInstallWithRetries $node $npmCli $staging
   }
-  if (-not $ok) { Fail 'baixar o Remotion' }
+  if ($prepared -ne 'proprio') {
+    $linked = RemotionOnThisComputer $node 'ligar' $Estudio $staging
+    if ($LASTEXITCODE -ne 0) { Fail 'fazer o Remotion funcionar' }
+  }
+  if ($linked -ne 'ligado') {
+    'Remotion (o editor de animações): este Estúdio precisa de uma cópia só dele. Baixando cerca de 250 MB para dentro da pasta…'
+    NpmInstallWithRetries $node $npmCli (Resolve-Path -LiteralPath $Estudio).ProviderPath
+  }
   if ((PinnedPackagesState $Estudio) -ne 'ok') { Fail 'fazer o Remotion funcionar' }
   'Remotion: pronto.'
 }

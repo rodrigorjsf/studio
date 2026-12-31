@@ -6,6 +6,7 @@
 #   runtime\uv\uv.exe                  uv, which provides Python
 #   runtime\uv-python\                 the Python interpreter uv downloads
 #   runtime\python\Scripts\python.exe  a virtual environment holding faster-whisper
+#   runtime\remotion\<version>-...\   the Remotion packages, one copy for every Estudio
 #   modelos\large-v3-turbo\            the speech model's files, downloaded by the Preparação
 #   cache\uv, cache\npm                download caches
 #   tmp\                               partial downloads, removed after each step
@@ -152,6 +153,20 @@ function PinnedPackagesState([string]$Folder) {
     if (-not $installed -or $installed -ne (TemplatePin $name)) { return 'outdated' }
   }
   return 'ok'
+}
+
+# remotion-do-computador.mjs keeps the packages once in the plugin data folder; each Estúdio's
+# node_modules is a junction to them.
+function RemotionOnThisComputer([string]$Node, [string]$Action, [string]$Folder, [string]$Staging) {
+  $place = (Resolve-Path -LiteralPath $Folder).ProviderPath
+  & $Node (Join-Path (Split-Path -Parent $PSScriptRoot) 'remotion-do-computador.mjs') $Action $place $DataDir $TemplatePackage $Staging
+}
+
+# True when the Estúdio lacks its Remotion and the plugin data folder already holds it, so the
+# remotion step downloads nothing.
+function RemotionOnComputer([string]$State, [string]$Node, [string]$Folder) {
+  if ($State -notin @('missing', 'outdated') -or -not $Node -or -not (Test-Path -LiteralPath (Join-Path $Runtime 'remotion'))) { return $false }
+  try { (RemotionOnThisComputer $Node 'estado' $Folder '' 2>$null) -eq 'pronto' } catch { $false }
 }
 
 function SourceFiles([string]$Id) {

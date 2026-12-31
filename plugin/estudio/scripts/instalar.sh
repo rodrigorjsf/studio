@@ -1,8 +1,9 @@
 #!/bin/sh
 # WHAT  Prepares a macOS or Linux computer to edit videos without any admin password or
 #       system window: portable Node, a static ffmpeg/ffprobe, Python (through uv) with
-#       faster-whisper and the speech model (~1.6 GB, from our GitHub Release), all inside the
-#       plugin data folder; then the Remotion dependencies inside the Estúdio folder.
+#       faster-whisper, the speech model (~1.6 GB, from our GitHub Release) and the Remotion
+#       packages, all inside the plugin data folder, once for every Estúdio of this computer; an
+#       Estúdio's node_modules is a link to those packages.
 #       Windows uses instalar.ps1.
 # WHY   The Criadora cannot type a password or answer an OS prompt from the Claude Desktop
 #       Code tab, and must never be sent to a package manager. Claude Code deletes the plugin
@@ -415,9 +416,9 @@ install_voice() {
   if [ "$SYSTEM" = Darwin ]; then install_piper; else remove_retired_piper; fi
 }
 
-npm_install_once() {
+npm_install_once() { # npm_install_once <folder>
   (
-    cd "$ESTUDIO" || exit 1
+    cd "$1" || exit 1
     export PATH="$NODE_DIR:$PATH"
     export npm_config_cache="$DATA_DIR/cache/npm"
     export npm_config_update_notifier=false npm_config_fund=false npm_config_audit=false
@@ -428,14 +429,34 @@ npm_install_once() {
   )
 }
 
-npm_install_with_retries() {
+npm_install_with_retries() { # npm_install_with_retries <folder>
   npm_attempt=1
-  until npm_install_once; do
+  until npm_install_once "$1"; do
     [ "$npm_attempt" -lt "$NPM_ATTEMPTS" ] || return 1
     npm_attempt=$((npm_attempt + 1))
     echo "Remotion: a internet falhou; esperando um pouco para tentar de novo (tentativa $npm_attempt de $NPM_ATTEMPTS)…"
     sleep "$NPM_PAUSE_SECONDS"
   done
+}
+
+# remotion_on_this_computer <estado|preparar|ligar> [<staging folder>]: the packages live once in
+# the plugin data folder and every Estúdio's node_modules is a link to them.
+remotion_on_this_computer() {
+  "$NODE" "$SCRIPT_DIR/remotion-do-computador.mjs" "$1" "$ESTUDIO" "$DATA_DIR" "$TEMPLATE_PACKAGE" "$2"
+}
+
+link_remotion() { # exit 0 linked, 1 when this Estúdio needs a copy of its own
+  staging="$TMP/remotion"
+  prepared=$(remotion_on_this_computer preparar "$staging") || fail "preparar o Remotion"
+  case "$prepared" in
+    pronto) echo "Remotion (o editor de animações): este computador já tem; ligando este Estúdio a ele, sem baixar de novo." ;;
+    baixar)
+      echo "Remotion (o editor de animações), guardado uma só vez neste computador para todos os seus Estúdios: baixando cerca de 250 MB…"
+      npm_install_with_retries "$staging" || fail "baixar o Remotion" ;;
+    *) return 1 ;;
+  esac
+  linked=$(remotion_on_this_computer ligar "$staging") || fail "fazer o Remotion funcionar"
+  [ "$linked" = ligado ]
 }
 
 install_remotion() {
@@ -449,10 +470,12 @@ install_remotion() {
   NODE=$(find_node)
   [ -n "$NODE" ] || fail "preparar o Remotion, porque o Node ainda não está pronto"
   "$NODE" "$SCRIPT_DIR/alinhar-remotion.mjs" "$ESTUDIO" "$TEMPLATE_PACKAGE" || fail "atualizar o Remotion"
-  echo "Remotion (o editor de animações), dentro da pasta do Estúdio: baixando cerca de 250 MB…"
   NODE_DIR=$(dirname "$NODE")
   NPM_CLI="$NODE_DIR/../lib/node_modules/npm/bin/npm-cli.js"
-  npm_install_with_retries || fail "baixar o Remotion"
+  if ! link_remotion; then
+    echo "Remotion (o editor de animações): este Estúdio precisa de uma cópia só dele. Baixando cerca de 250 MB para dentro da pasta…"
+    npm_install_with_retries "$ESTUDIO" || fail "baixar o Remotion"
+  fi
   [ "$(pinned_packages_state "$ESTUDIO")" = ok ] || fail "fazer o Remotion funcionar"
   echo "Remotion: pronto."
 }

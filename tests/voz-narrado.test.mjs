@@ -164,10 +164,20 @@ test('the Grilling and the Kit edit skills name the key test, the narration, the
   const grilling = skillText('novo-projeto', 'SKILL.md');
   const edit = skillText('editar-projeto', 'SKILL.md');
 
-  for (const name of ['test_key', 'narrate', 'escolher-voz', ...PROVIDERS]) {
+  for (const name of ['key_status', 'test_key', 'narrate', 'escolher-voz', ...PROVIDERS]) {
     assert.ok(grilling.includes(name), `the Grilling skill never names ${name}`);
   }
   assert.ok(edit.includes('escolher-voz'), 'the Kit edit skill never names escolher-voz');
+});
+
+test('the keys step looks at what is registered before it asks for any key, and an absent server is never read as an absent key', () => {
+  const grilling = skillText('novo-projeto', 'SKILL.md');
+  const step = grilling.slice(grilling.indexOf("### The channel's keys"), grilling.indexOf("#### When Gemini's money stops"));
+  assert.ok(step.indexOf('Call `key_status`') < step.indexOf('Quais destes serviços de voz você já tem conta?'));
+  assert.match(step, /never that she has to register a key/);
+  const keys = skillText('estudio', 'references', 'chaves.md');
+  assert.match(keys, /never ask her to register one/);
+  assert.match(keys, /Never write "chave do Higgsfield"/);
 });
 
 const MAC_FALLBACK = /On a Mac it downloads about 115 MB more[^\n]*?plainer offline voice\./;

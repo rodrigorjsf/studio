@@ -64,6 +64,13 @@ export function credentialsOf(serviceId, environment) {
   return { key, baseUrl: baseUrl.replace(/\/+$/, '') };
 }
 
+export function keyStatus(environment) {
+  return Object.entries(SERVICES).map(([service, { label, keyVariable }]) => {
+    const registered = !credentialsOf(service, environment).missing;
+    return { service, label, registered, ...(!registered && trimmed(environment[keyVariable]) ? { lacks: 'region' } : {}) };
+  });
+}
+
 export async function testKey(serviceId, environment) {
   const service = SERVICES[serviceId];
   const { key, baseUrl, missing } = credentialsOf(serviceId, environment);

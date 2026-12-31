@@ -9,6 +9,7 @@
 #   runtime/uv/uv                  uv, which provides Python
 #   runtime/uv-python/             the Python interpreter uv downloads
 #   runtime/python/bin/python      a virtual environment holding faster-whisper
+#   runtime/remotion/<version>-…/  the Remotion packages, one copy for every Estúdio
 #   modelos/large-v3-turbo/        the speech model's files, downloaded by the Preparação
 #   partial/speech-model/          a model file cut halfway, continued by the next Preparação
 #   cache/uv, cache/npm            download caches
@@ -176,6 +177,16 @@ pinned_packages_state() {
     if [ -z "$installed" ] || [ "$installed" != "$(template_pin "$package")" ]; then echo outdated; return; fi
   done
   echo ok
+}
+
+# remotion_on_computer <state> <node> <Estúdio>: true when the Estúdio lacks its Remotion and the
+# plugin data folder already holds it, so the remotion step downloads nothing.
+remotion_on_computer() {
+  case "$1" in missing | outdated) ;; *) echo false; return ;; esac
+  if [ -z "$2" ] || [ ! -d "$RUNTIME/remotion" ]; then echo false; return; fi
+  if [ "$("$2" "$SCRIPT_DIR/remotion-do-computador.mjs" estado "$3" "$DATA_DIR" "$TEMPLATE_PACKAGE" 2>/dev/null)" = pronto ]; then echo true
+  else echo false
+  fi
 }
 
 source_files() {

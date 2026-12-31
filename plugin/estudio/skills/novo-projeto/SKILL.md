@@ -160,16 +160,18 @@ Show her the template in plain pt-BR (the length, the pace, the cold open, the a
 
 ### The channel's keys (Narrado only)
 
-The best narration voices come from services that ask for a **key**: a long secret text that proves to the service that the account is hers. Ask for them once the template step is done or skipped, before the voice. She pastes each key once into the plugin's masked configuration (`/plugin configure`), where it is kept in her computer's secure credential store, never in her Estúdio folder, and only the plugin's local services server reads it. These rules hold in every turn of the step:
+The best narration voices come from services that ask for a **key**: a long secret text that proves to the service that the account is hers. This step comes once the template step is done or skipped, before the voice. She pastes each key **once per computer** into the plugin's masked configuration (the Estúdio's page in the plugins menu of Claude Desktop, or `/plugin configure`), where Claude keeps it, never in her Estúdio folder, and only the plugin's local services server reads it. The keys she registered for another Projeto already serve this one: [chaves.md](../estudio/references/chaves.md). These rules hold in every turn of the step:
 
 - **A key never passes through the chat.** Never ask her to type or paste one to you. If one shows up in the chat anyway, tell her to delete it at the service and make a new one; never repeat it and never write it into a file.
-- **You cannot see whether a key is set.** The only check is the `test_key` tool, below.
+- **Look before you ask.** `key_status` says which keys are registered and `test_key` says whether one works. A registered key is never asked for again.
 - **One service at a time, in plain pt-BR**, naming each click as for someone who has never opened that site.
 - **A key she does not want is not a failure.** That service simply offers no voice.
 
-The plugin's local server is named `services`; its tools are `mcp__plugin_estudio_services__test_key` and `mcp__plugin_estudio_services__narrate`. When the session lists neither, the server did not start: run the computer check of the [estudio skill](../estudio/SKILL.md) again. If they are still missing, tell her in one line that the voice step cannot run on this computer now, leave `canal.voz` empty and go on to Plataformas; she can come back through `/estudio:editar-projeto`.
+The plugin's local server is named `services`; its tools here are `mcp__plugin_estudio_services__key_status`, `mcp__plugin_estudio_services__test_key` and `mcp__plugin_estudio_services__narrate`. When the session lists none of them, the server did not start and you do not know which keys she has: find out why and tell her what [chaves.md](../estudio/references/chaves.md#when-the-tool-is-not-in-the-session) says for that case, never that she has to register a key. If it still does not start, leave `canal.voz` empty and go on to Plataformas; she can come back through `/estudio:editar-projeto`.
 
-**1. Which services she has.** Ask one question, multi-select, with her recommendation first: "Quais destes serviços de voz você já tem conta?", offering the services below and "nenhum deles". Ask in the same turn whether she subscribes to the **Google AI Pro** plan. "Decide você" means Azure Speech. When she has no key at all, steer her to **Azure Speech**: its free tier (F0) needs no card to be used and costs nothing. When she refuses every key, or the card that Azure's sign-up may ask for, the **free voice** (`kokoro`, voice `pm_alex`) still narrates, below the voices that ask for a key but at a quality she can publish (section "The free voice" of the voice step). Higgsfield (Nível 2) is not a key here: it stays on its own login connector and nothing changes.
+**1. What is already registered.** Call `key_status`, then `test_key` for each service it says is `registered`. Tell her in one line which ones this Projeto will use, and go to the [voice step](#the-channels-voice-narrado-only) with them when at least one answered `works`: ask only whether she wants to add another service, with "não, seguir com o que já tenho" as the recommendation. A registered key that fails is treated by its `reason` in the table of part 4.
+
+**2. Which services she has.** Only when no registered key works, or she wants another. Ask one question, multi-select, with her recommendation first: "Quais destes serviços de voz você já tem conta?", offering the services below that are not registered and "nenhum deles". Ask in the same turn whether she subscribes to the **Google AI Pro** plan. "Decide você" means Azure Speech. When she has no key at all, steer her to **Azure Speech**: its free tier (F0) needs no card to be used and costs nothing. When she refuses every key, or the card that Azure's sign-up may ask for, the **free voice** (`kokoro`, voice `pm_alex`) still narrates, below the voices that ask for a key but at a quality she can publish (section "The free voice" of the voice step). Higgsfield (Nível 2) is not a key here: it stays on its own login connector and nothing changes.
 
 | Service (`provedor`) | What it gives | Fields to paste in the plugin configuration |
 |---|---|---|
@@ -178,14 +180,14 @@ The plugin's local server is named `services`; its tools are `mcp__plugin_estudi
 | Gemini API (`gemini`) | Voices that follow a spoken direction ("sóbrio, como num documentário"), a few tens of cents a Vídeo. The same key serves the second opinion and the images of later steps. | "Chave da Gemini API" |
 | ElevenLabs (`elevenlabs`) | The premium voices, about USD 2 a Vídeo at list price. A monetized channel needs a paid plan: the free plan is for non-commercial use. | "Chave da ElevenLabs" |
 
-**2. Get each key she chose**, one at a time. The screens change, so name what to look for, and ask her to tell you what she sees when she is lost:
+**3. Get each key she chose**, one at a time. The screens change, so name what to look for, and ask her to tell you what she sees when she is lost:
 
 - **Azure Speech.** (1) Open `portal.azure.com` and sign in, or create the free account; if Microsoft asks for a card only to confirm her identity, say so plainly, and that F0 itself does not bill. (2) Search "Speech" and create a Speech resource. (3) Pricing tier **Free F0**, a region near her (Brazil South is `brazilsouth`), any name. (4) When it is ready, open the resource, then "Keys and Endpoint" ("Chaves e Ponto de Extremidade"), and copy **KEY 1** and the region.
 - **Google Cloud Text-to-Speech.** (1) Open `console.cloud.google.com`, create or pick a project and turn billing on; when she would rather not add a card, go back to Azure. (2) In "APIs and services", enable the **Cloud Text-to-Speech API**. (3) In "Credentials", create an **API key**, restrict it to that API, and copy it.
 - **Gemini API.** (1) Open `aistudio.google.com/apikey` with her Google account. (2) Create an API key and copy it. Tell her in one sentence that on the free tier Google may use what is sent to improve its products, and that a key with billing turned on does not.
 - **ElevenLabs.** (1) Open `elevenlabs.io`, then her account's "API Keys", and create a key (permission to text to speech is enough). (2) The voices she will audition are voices she adds from the Voice Library; each has an ID, shown on the voice's page. Ask for one or two IDs when the voice step comes.
 
-Then she opens `/plugin configure`, chooses the Estúdio plugin, pastes the key into the field named in the table (Azure Speech also needs its region) and saves.
+Then she opens the Estúdio's page in the plugins menu of Claude Desktop (or `/plugin configure` in the terminal, choosing the Estúdio), pastes the key into the field named in the table (Azure Speech also needs its region) and saves. Say that it is once for this computer: her next Projetos will find it there.
 
 **Google AI Pro.** When she subscribes, explain how to claim her monthly Google Cloud credit for the Gemini API, with the facts below (read from Google's pages on 2026-11-30: tell her that the page, `developers.google.com/profile/help/benefits`, wins over this text):
 
@@ -195,7 +197,7 @@ Then she opens `/plugin configure`, chooses the Estúdio plugin, pastes the key 
 4. A credit expires one year after it is granted; unused months accumulate for those 12 months.
 5. Say plainly what is not confirmed: the benefits page does not name Cloud Text-to-Speech, so never promise that the credit pays for Chirp 3 HD (her first invoice will show it), and the page does not confirm that Brazil is eligible: when it does not offer the claim, the Gemini key still works on its free tier.
 
-**3. Test each key right after she saves it.** Call `test_key` with `{"service": "<provedor>"}`. The answer holds `ok`, `reason` and a plain `message`, and never the key. Tell her the result in your own words, and never give the key back to her:
+**4. Test each key right after she saves it.** Call `test_key` with `{"service": "<provedor>"}`. The answer holds `ok`, `reason` and a plain `message`, and never the key. Tell her the result in your own words, and never give the key back to her:
 
 | `reason` | What to say and do |
 |---|---|

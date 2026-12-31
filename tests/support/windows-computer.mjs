@@ -22,7 +22,7 @@ export function pluginMirror(root) {
   const mirror = path.join(root, 'plugin', 'estudio');
   fs.mkdirSync(path.join(mirror, 'scripts', 'lib'), { recursive: true });
   fs.mkdirSync(path.join(mirror, 'template'), { recursive: true });
-  for (const file of ['verificar.ps1', 'instalar.ps1', 'alinhar-remotion.mjs', 'lib/ferramentas.ps1']) fs.copyFileSync(path.join(pluginRoot, 'scripts', file), path.join(mirror, 'scripts', file));
+  for (const file of ['verificar.ps1', 'instalar.ps1', 'alinhar-remotion.mjs', 'remotion-do-computador.mjs', 'lib/ferramentas.ps1', 'lib/pacotes-fixos.mjs', 'lib/remotion-do-computador.mjs', 'lib/ligacao.mjs']) fs.copyFileSync(path.join(pluginRoot, 'scripts', file), path.join(mirror, 'scripts', file));
   fs.copyFileSync(path.join(pluginRoot, 'vendor.json'), path.join(mirror, 'vendor.json'));
   fs.copyFileSync(path.join(pluginRoot, 'template', 'package.json'), path.join(mirror, 'template', 'package.json'));
   return mirror;

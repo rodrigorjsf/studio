@@ -90,6 +90,33 @@ for (const service of SERVICES) {
   });
 }
 
+const registeredIn = (result) => Object.fromEntries(JSON.parse(result.content[0].text).services.map(({ service, registered }) => [service, registered]));
+
+test('the key status says which services have a key, calls none of them and never shows a key', async () => {
+  const [gemini] = SERVICES;
+  const provider = await providerAccepting(gemini, SECRET);
+  const { server } = await openSession(environmentOf(gemini, SECRET, provider.url));
+
+  const result = await callTool(server, 'key_status', {});
+  await server.stop();
+
+  assert.deepEqual(registeredIn(result), { gemini: true, 'google-tts': false, 'azure-speech': false, elevenlabs: false });
+  assert.equal(provider.requests.length, 0);
+  assert.ok(!server.output().stdout.includes(SECRET));
+});
+
+test('the key status of a computer with no key says so for every service', async () => {
+  const { server } = await openSession({ GEMINI_API_KEY: '   ' });
+  assert.deepEqual(registeredIn(await callTool(server, 'key_status', {})), { gemini: false, 'google-tts': false, 'azure-speech': false, elevenlabs: false });
+});
+
+test('an Azure Speech key with no region is not registered, and the key status says what it lacks', async () => {
+  const { server } = await openSession({ AZURE_SPEECH_KEY: SECRET });
+  const { services } = JSON.parse((await callTool(server, 'key_status', {})).content[0].text);
+  const azure = services.find(({ service }) => service === 'azure-speech');
+  assert.deepEqual([azure.registered, azure.lacks], [false, 'region']);
+});
+
 test('a key pasted with spaces or a newline around it is tested without them', async () => {
   const [gemini] = SERVICES;
   const provider = await providerAccepting(gemini, 'good-key-123');
@@ -183,13 +210,13 @@ test('a client asking for a protocol version the server does not know is answere
   assert.equal(answer.result.protocolVersion, '2025-11-25');
 });
 
-test('the tool list holds the key test, the check before spending, the narration, the image, the thumbnails, the video review, the archive search start, poll and conclude and the five YouTube tools, the key test taking the four services and the narration those four and the free voice', async () => {
+test('the tool list holds the key status, the key test, the check before spending, the narration, the image, the thumbnails, the video review, the archive search start, poll and conclude and the five YouTube tools, the key test taking the four services and the narration those four and the free voice', async () => {
   const { server } = await openSession({});
 
   const { result } = await server.request('tools/list', {});
 
-  const [keyTest, , narration] = result.tools;
-  assert.deepEqual(result.tools.map((tool) => tool.name), ['test_key', 'check_before_spending', 'narrate', 'generate_image', 'generate_thumbnails', 'review_video', 'judge_as_viewer', 'start_archive_search', 'poll_archive_search', 'conclude_archive_search', 'youtube_status', 'youtube_connect_start', 'youtube_connect_wait', 'youtube_read_numbers', 'youtube_read_retention', 'youtube_reach_switch_on', 'youtube_read_reach', 'youtube_disconnect']);
+  const [, keyTest, , narration] = result.tools;
+  assert.deepEqual(result.tools.map((tool) => tool.name), ['key_status', 'test_key', 'check_before_spending', 'narrate', 'generate_image', 'generate_thumbnails', 'review_video', 'judge_as_viewer', 'start_archive_search', 'poll_archive_search', 'conclude_archive_search', 'youtube_status', 'youtube_connect_start', 'youtube_connect_wait', 'youtube_read_numbers', 'youtube_read_retention', 'youtube_reach_switch_on', 'youtube_read_reach', 'youtube_disconnect']);
   assert.deepEqual(keyTest.inputSchema.properties.service.enum, SERVICES.map((service) => service.id));
   assert.deepEqual([...narration.inputSchema.properties.provider.enum].sort(), [...SERVICES.map((service) => service.id), 'kokoro'].sort());
 });

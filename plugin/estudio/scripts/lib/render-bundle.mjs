@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { linkFolder, pointsAt } from './ligacao.mjs';
 import { filesUnder } from './pastas.mjs';
 
 export const BUNDLE_FOLDER = '.bundles';
@@ -86,21 +87,13 @@ export async function ensureBundle({ estudio, remotion }) {
   return { directory, key, reused: !moveIntoPlace({ staging, directory }) };
 }
 
-const pointsAt = (link, target) => {
-  try {
-    return path.resolve(fs.readlinkSync(link)) === path.resolve(target);
-  } catch {
-    return false;
-  }
-};
-
 export function linkPublicFolder({ estudio, directory }) {
   const target = path.join(estudio, PUBLIC_FOLDER);
   const link = path.join(directory, PUBLIC_LINK);
   if (pointsAt(link, target)) return;
   fs.rmSync(link, { force: true });
   try {
-    fs.symlinkSync(target, link, 'junction');
+    linkFolder(target, link);
   } catch (error) {
     if (!pointsAt(link, target)) throw error;
   }
