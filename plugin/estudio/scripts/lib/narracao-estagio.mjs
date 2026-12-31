@@ -9,6 +9,7 @@ import {
 import { cleanedHashOf } from './limpeza-registro.mjs';
 import { roundMs } from './medidas.mjs';
 import { wordsWithSpokenForms } from './numeros-por-extenso.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import { narratedLines, sentencesOf } from './roteiro.mjs';
 import { isObject, readJson } from './valores.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
@@ -101,7 +102,7 @@ export function narracaoStage(folder, projetoNome, videoNome, { changes = false,
     projeto, video, dir, tipo,
   } = found;
   const refuse = (reason, extra = {}) => ({ refusal: { reason, projeto, video, ...extra } });
-  if (tipo !== 'narrado') return refuse('not-narrado');
+  if (!tem(tipo, 'narracao')) return refuse(semRecurso(tipo, 'narracao'));
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return { refusal };
   const status = typeof record.status === 'string' ? nfc(record.status) : null;

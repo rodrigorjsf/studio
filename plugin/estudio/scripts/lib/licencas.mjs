@@ -6,6 +6,7 @@ import { narradoProjeto } from './canal.mjs';
 import { nfc } from './estado.mjs';
 import { FOOTAGE_FIELDS, footageShapeProblem, reviewRefusal } from './filmagens.mjs';
 import { KIT, REGISTRO_DE_LICENCAS } from './layout.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import {
   isHttpUrl, isLine, isObject, isText, normalizedWords, parseJsonObject, readJson,
 } from './valores.mjs';
@@ -306,7 +307,7 @@ export function creditosDoVideo(folder, projetoNome, videoNome) {
   const found = findVideo(folder, projetoNome, videoNome);
   if (found.refusal) return { generated: false, ...found.refusal };
   const { projeto, video, tipo, dir } = found;
-  if (tipo !== 'narrado') return { generated: false, reason: 'not-narrado', projeto, video };
+  if (!tem(tipo, 'acervo')) return { generated: false, reason: semRecurso(tipo, 'acervo'), projeto, video };
   const { entradas, problem } = readRegistro(path.resolve(dir, '..', '..'));
   if (problem) return { generated: false, reason: 'invalid-registro', projeto, video, message: problem };
   const used = entradas.filter((entry) => entry.colocacoes.some((place) => nfc(place.video) === video));

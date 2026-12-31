@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { apostaOf } from './aposta.mjs';
-import { BUILDING, isFinished } from './estado.mjs';
+import { BUILDING } from './estado.mjs';
 import {
   CURTO_REFERENCIA, CURTO_VEREDITOS, PLANO, PLANO_VEREDITOS, PREVIA_VEREDITOS, ROTEIRO,
 } from './layout.mjs';
 import { CRITICO_DO_ESPECTADOR_MAX_REJEICOES, SHORT_MAX_SECONDS } from './limites.mjs';
 import { videoPath } from './narracao-estagio.mjs';
 import { marksAnswer, marksProblem, weighedMarks } from './notas-de-retencao.mjs';
+import { isFinished, semRecurso, tem } from './perspectiva.mjs';
 import { currentPreview, firstMinuteOf } from './previa.mjs';
 import {
   addTurnToInternalCounters, afterTurn, costProblem, digestOf, nextStep, refusedWith,
@@ -172,7 +173,7 @@ function openPointOf(turnos, current, etapa = 'plano') {
 }
 
 export function planoJudgement(found, plano) {
-  if (found.tipo !== 'narrado') return { judged: false };
+  if (!tem(found.tipo, 'narracao')) return { judged: false };
   const { record } = readVideoRecord(found);
   if (!record || isShort(record)) return { judged: false };
   const { turnos, problem } = readTurns(found.dir, 'plano');
@@ -255,7 +256,7 @@ export function unfitRecordForVerdict(record, etapa) {
 }
 
 export function unfitForVerdict(found, etapa) {
-  if (found.tipo !== 'narrado') return { reason: 'not-narrado' };
+  if (!tem(found.tipo, 'narracao')) return { reason: semRecurso(found.tipo, 'narracao') };
   const { record, refusal } = readVideoRecord(found);
   return refusal ?? unfitRecordForVerdict(record, etapa);
 }

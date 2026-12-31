@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "tipo": "ficcao",
+  "nome": "Ficção",
+  "ordem": 3,
+  "padrao": false,
+  "escolha": "Histórias inventadas, com personagens, em uma ou mais séries.",
+  "resumo": "Invented stories with drawn characters, in one or more Séries.",
+  "recursos": [
+    "historia"
+  ],
+  "pastas": [
+    "series",
+    "personagens"
+  ],
+  "kit": {
+    "formato": "16:9",
+    "entregaveis": {
+      "formatos": [
+        "16:9",
+        "9:16"
+      ],
+      "overlays": false
+    },
+    "legendas": {
+      "contorno": "#000000"
+    },
+    "musica": {
+      "politica": "arquivo-dela"
+    },
+    "plataformas": [
+      "shorts"
+    ]
+  },
+  "entrevista": [
+    "Universo e público",
+    "Séries",
+    "Regras do canal",
+    "Tom das histórias",
+    "Referências",
+    "Estilos visuais",
+    "Vozes e jeito de falar",
+    "Ritmo",
+    "Legendas",
+    "Cores",
+    "Som",
+    "Música",
+    "Entregáveis"
+  ],
+  "configura": [
+    {
+      "registro": "Briefing do Projeto",
+      "arquivo": "projeto.md",
+      "comando": "novo-projeto"
+    },
+    {
+      "registro": "Kit de marca",
+      "arquivo": "kit.json",
+      "comando": "editar-kit"
+    },
+    {
+      "registro": "Séries",
+      "arquivo": "series",
+      "comando": "nova-serie"
+    },
+    {
+      "registro": "Fichas de personagem",
+      "arquivo": "personagens",
+      "comando": "nova-ficha"
+    }
+  ],
+  "etapas": [
+    {
+      "status": "Ideia",
+      "fazem": [],
+      "julgam": [],
+      "gates": [],
+      "guia": "skills/novo-video/references/ficcao.md"
+    },
+    {
+      "status": "Roteiro",
+      "fazem": [],
+      "julgam": [
+        "critico-de-roteiro"
+      ],
+      "gates": [
+        "roteiro-de-ficcao"
+      ],
+      "guia": "skills/novo-video/references/ficcao.md"
+    },
+    {
+      "status": "Arquivado",
+      "fazem": [],
+      "julgam": [],
+      "gates": [],
+      "guia": "skills/novo-video/references/ficcao.md"
+    }
+  ],
+  "foraDoFluxo": {
+    "analista-do-canal": "no Vídeo of this kind is published through the studio yet",
+    "animador-3d": "it draws the shots of a shot list on a Narração",
+    "artista-generativo": "no image or clip is generated for a story yet",
+    "assistente-de-edicao": "there is no recording to ingest",
+    "critico-de-3d": "no 3D shot is drawn",
+    "critico-do-espectador": "it judges a shot list on a Narração and a rendered preview",
+    "diretor-de-arte": "the look of a story is the named styles of its Série",
+    "editor-de-pre-corte": "there is no recording to cut",
+    "estrategista-de-embalagem": "the Aposta rests on a channel's outliers and demand",
+    "finalizador": "nothing is rendered yet",
+    "guardiao-da-marca": "nothing is rendered yet",
+    "montador-higgsedit": "it montages stretches of a recording",
+    "motion-designer": "nothing is montaged yet",
+    "pesquisador-de-arquivo": "a story shows no archive",
+    "qc-tecnico": "nothing is rendered yet",
+    "revisor-de-plataforma": "nothing is rendered yet",
+    "roteirista-estrategista": "it writes the Plano of a recording or of a Narração",
+    "social-media": "nothing is delivered yet",
+    "verificador-de-fatos": "a story claims no fact"
+  }
+}

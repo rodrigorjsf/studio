@@ -6,8 +6,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PLACEHOLDER } from './briefing.mjs';
 import { approvedProjeto } from './editar.mjs';
-import { COUNTERS, NIVEIS, estado, nfc, statusNames, subfolders, wholeCount } from './estado.mjs';
+import { COUNTERS, NIVEIS, estado, nfc, subfolders, wholeCount } from './estado.mjs';
 import { parseFrontmatter, replaceFrontmatter, writeDocument } from './frontmatter.mjs';
+import {
+  firstStatus, isFinished, perspectivaDe, semRecurso, statusNames, tem,
+} from './perspectiva.mjs';
 import { findProjeto, nameProblem } from './projeto.mjs';
 import { measureZone } from './ingest.mjs';
 import {
@@ -78,11 +81,12 @@ export function createNarradoVideo(projetoDir, video, { status, videoLongo = nul
 
 function novoVideoSemGravacao(projeto, projetoDir, videoNome, recording) {
   const { tipo } = projeto;
-  if (recording !== undefined) return { created: false, reason: `${tipo}-has-no-recording`, projeto: projeto.id };
+  if (recording !== undefined) return { created: false, reason: semRecurso(tipo, 'gravacao'), projeto: projeto.id };
   const video = nfc(videoNome);
   if (projeto.videos.some((v) => v.id === video)) return { created: false, reason: 'already-exists', projeto: projeto.id, video };
-  createNarradoVideo(projetoDir, video, { status: 'Ideia' });
-  return { created: true, projeto: projeto.id, video, tipo, status: 'Ideia', path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}` };
+  const status = firstStatus(tipo);
+  createNarradoVideo(projetoDir, video, { status });
+  return { created: true, projeto: projeto.id, video, tipo, status, path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}` };
 }
 
 export function novoVideo(folder, projetoNome, videoNome, recording) {
@@ -90,7 +94,7 @@ export function novoVideo(folder, projetoNome, videoNome, recording) {
   if (refusal) return { created: false, ...refusal };
   const problem = nameProblem(videoNome);
   if (problem) return { created: false, reason: 'invalid-name', message: problem };
-  if (projeto.tipo !== 'gravado') return novoVideoSemGravacao(projeto, projetoDir, videoNome, recording);
+  if (!tem(projeto.tipo, 'gravacao')) return novoVideoSemGravacao(projeto, projetoDir, videoNome, recording);
   if (recording === undefined) return { created: false, reason: 'recording-required', projeto: projeto.id };
   const source = path.resolve(recording);
   if (!fs.statSync(source, { throwIfNoEntry: false })?.isFile()) return { created: false, reason: 'recording-not-found', recording: source };
@@ -155,14 +159,14 @@ export function findVideoOfAnyKind(folder, projetoNome, videoNome) {
   return { projeto: projeto.id, tipo: projeto.tipo, video: nfc(videoFolder), dir: path.join(videosDir, videoFolder) };
 }
 
-// The same, for the commands of the stages after the script, which exist for a Gravado and a Narrado
-// Vídeo only. A Ficção Vídeo is refused here, in one place, so no command takes it for a Gravado one.
+// The same, for the commands of the `montagem`: a Vídeo of a Perspectiva without that Recurso is refused
+// here, in one place, so no command takes it for a Vídeo it can montage.
 export function findVideo(folder, projetoNome, videoNome) {
   const found = findVideoOfAnyKind(folder, projetoNome, videoNome);
-  if (found.refusal || found.tipo !== 'ficcao') return found;
+  if (found.refusal || tem(found.tipo, 'montagem')) return found;
   return {
     refusal: {
-      reason: 'ficcao-stage-not-built', projeto: found.projeto, video: found.video, message: 'a Ficção Vídeo goes as far as its approved script and character sheets: this stage is not built for fiction yet',
+      reason: semRecurso(found.tipo, 'montagem'), projeto: found.projeto, video: found.video, message: `this stage is not built for a ${perspectivaDe(found.tipo)?.nome ?? found.tipo} Vídeo yet: it goes as far as ${statusNames(found.tipo).findLast((name) => !isFinished(name))}`,
     },
   };
 }
@@ -180,8 +184,8 @@ export const statusOf = (record) => (typeof record.status === 'string' ? nfc(rec
 
 export function findRecordedVideo(folder, projetoNome, videoNome) {
   const found = findVideo(folder, projetoNome, videoNome);
-  if (found.refusal || found.tipo !== 'narrado') return found;
-  return { refusal: { reason: 'narrado-has-no-recording', projeto: found.projeto, video: found.video } };
+  if (found.refusal || tem(found.tipo, 'gravacao')) return found;
+  return { refusal: { reason: semRecurso(found.tipo, 'gravacao'), projeto: found.projeto, video: found.video } };
 }
 
 // The Vídeo document of a found Vídeo (findVideo's {dir, projeto, video}): its text and its
@@ -201,7 +205,7 @@ export function findPublishedNarrado(folder, projetoNome, videoNome, notPublishe
   const { projeto, video } = found;
   const { record, refusal: unreadable } = readVideoRecord(found);
   if (unreadable) return { refusal: unreadable };
-  if (found.tipo !== 'narrado') return { refusal: { reason: 'not-narrado', projeto, video } };
+  if (!tem(found.tipo, 'canal')) return { refusal: { reason: semRecurso(found.tipo, 'canal'), projeto, video } };
   if (record.url == null) return { refusal: { reason: 'not-published', projeto, video, message: notPublishedMessage } };
   return { found, record };
 }

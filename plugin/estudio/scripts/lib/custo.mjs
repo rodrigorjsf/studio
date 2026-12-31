@@ -4,11 +4,12 @@ import {
   approvedInMonth, readInput, stopLimit, videoRecordsIn, videoWithKit,
 } from './creditos.mjs';
 import { curtoJudgement } from './espectador.mjs';
-import { isFinished, nfc, subfolders } from './estado.mjs';
+import { nfc, subfolders } from './estado.mjs';
 import {
   CUSTO_REGISTRO, GENERATED_FILE, GERADOS, KIT, PLANO, PROJETOS, VIDEOS,
 } from './layout.mjs';
 import { wasCleaned } from './limpeza-registro.mjs';
+import { isFinished } from './perspectiva.mjs';
 import { priceTableState } from './precos.mjs';
 import { refusedWith } from './turnos.mjs';
 import {

@@ -4,12 +4,13 @@
 // gets a copy of the Kit it started with (its Kit snapshot, `videos/<vídeo>/kit.json`).
 import fs from 'node:fs';
 import path from 'node:path';
-import { estado, isFinished, nfc, subfolders } from './estado.mjs';
+import { estado, nfc, subfolders } from './estado.mjs';
 import {
   channelAnswerProblems, kitOfShort, plataformasDoKit, validateKit,
 } from './kit.mjs';
 import { KIT, PROJETOS, VIDEO_KIT, VIDEOS } from './layout.mjs';
 import { layoutsWithoutApproval } from './miniatura-aprovacao.mjs';
+import { isFinished, tem } from './perspectiva.mjs';
 import { findProjeto, freezeVideoKits } from './projeto.mjs';
 import { isObject, parseJson, readJson } from './valores.mjs';
 
@@ -56,7 +57,7 @@ export function editarKit(folder, nome, editText) {
   const kitBefore = JSON.parse(fs.readFileSync(kitFile, 'utf8'));
   const kit = merge(kitBefore, edit);
   const errors = validateKit(kit, dir, projeto.tipo);
-  if (errors.length === 0 && projeto.tipo === 'narrado') errors.push(...channelAnswerProblems(kit));
+  if (errors.length === 0 && tem(projeto.tipo, 'canal')) errors.push(...channelAnswerProblems(kit));
   if (errors.length > 0) return { edited: false, reason: 'invalid', projeto: projeto.id, errors };
   const unapproved = layoutsWithoutApproval(dir, kitBefore, kit);
   if (unapproved.length > 0) {

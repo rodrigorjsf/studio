@@ -8,6 +8,7 @@ import {
 import { VARIEDADE } from './layout.mjs';
 import { VARIEDADE_JANELA, VARIEDADE_MIX_TOLERANCIA } from './limites.mjs';
 import { videoPath } from './narracao-estagio.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import { NARRADO_SCENES, round } from './plano-narrado.mjs';
 import { historico } from './publicado.mjs';
 import {
@@ -122,7 +123,7 @@ function situationOf(folder, projetoNome, videoNome) {
   const { projeto, video, dir } = found;
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return { refusal };
-  if (found.tipo !== 'narrado') return { refusal: { reason: 'not-narrado', projeto, video } };
+  if (!tem(found.tipo, 'canal')) return { refusal: { reason: semRecurso(found.tipo, 'canal'), projeto, video } };
   if (isShort(record)) return { refusal: { reason: 'not-long-video', projeto, video, videoLongo: record.videoLongo } };
   const { read, ...history } = historico(folder, projetoNome);
   if (!read) return { refusal: history };

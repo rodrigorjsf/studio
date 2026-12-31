@@ -4,6 +4,7 @@ import { NARRACAO_AUDIO, PACOTE } from './layout.mjs';
 import {
   checksWithStatus, inconclusive, insideVideo, locateRender, pacoteFolderOf, writePacote,
 } from './pacote.mjs';
+import { tem } from './perspectiva.mjs';
 import { works } from './programa.mjs';
 import { scheduledMeasuresOf } from './medidas.mjs';
 import { audioEntries } from './prova-audio.mjs';
@@ -11,7 +12,7 @@ import { brightnessEntry, captionsEntry } from './claridade.mjs';
 import { listenToRender, speechEntry } from './prova-fala.mjs';
 import { frameEntry } from './prova-quadros.mjs';
 import { secondListener, syncEntry } from './prova-sincronia.mjs';
-import { WORDING, masterFileOf, probe } from './qc.mjs';
+import { masterFileOf, probe, wordingOf } from './qc.mjs';
 import { schedulerOfThisComputer } from './scheduler.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 
@@ -19,7 +20,7 @@ const AUDIO_CHECKS = ['loudness', 'clipping', 'silence'];
 const MEASURING_TOOLS_MISSING = 'needs ffmpeg and ffprobe, which are not installed here';
 
 function referenceFile(dir, record, tipo) {
-  return tipo === 'narrado' ? path.join(dir, ...NARRACAO_AUDIO.split('/')) : masterFileOf(dir, record);
+  return tem(tipo, 'narracao') ? path.join(dir, ...NARRACAO_AUDIO.split('/')) : masterFileOf(dir, record);
 }
 
 async function referenceMeasures({
@@ -39,7 +40,7 @@ function audioEntriesOf({
   if (!tools.ffmpeg || !tools.ffprobe) return { entries: AUDIO_CHECKS.map((check) => inconclusive(check, MEASURING_TOOLS_MISSING)), audio: null };
   const audio = measures?.audio ?? null;
   if (!audio) return { entries: AUDIO_CHECKS.map((check) => inconclusive(check, 'ffmpeg could not decode the render\'s audio')), audio: null };
-  return { entries: audioEntries(audio, reference, media.duracao, (WORDING[tipo] ?? WORDING.gravado).source), audio };
+  return { entries: audioEntries(audio, reference, media.duracao, wordingOf(tipo).source), audio };
 }
 
 async function measuredAudioChecks({
@@ -57,13 +58,14 @@ async function runChecks({
   scheduler, tools, modelos, tipo, dir, record, renderFile, media, pacoteFolder,
 }) {
   const measurable = tools.ffmpeg && tools.ffprobe;
+  const narrated = tem(tipo, 'narracao');
   const listening = listenToRender({
     scheduler, python: tools.python, modelos, tipo, dir, renderFile, pacoteFolder,
   });
   const measuring = measurable ? scheduledMeasuresOf({
-    scheduler, ffmpeg: tools.ffmpeg, ffprobe: tools.ffprobe, file: renderFile, videoDir: dir, withPictureChanges: tipo === 'narrado',
+    scheduler, ffmpeg: tools.ffmpeg, ffprobe: tools.ffprobe, file: renderFile, videoDir: dir, withPictureChanges: narrated,
   }) : null;
-  const hearSecond = tipo === 'narrado' && measurable ? secondListener({
+  const hearSecond = narrated && measurable ? secondListener({
     scheduler, tools, modelos, dir, media, measuring, pacoteFolder,
   }) : null;
   const [{ entries, audio }, frames, speech, ...sync] = await Promise.all([
@@ -74,9 +76,9 @@ async function runChecks({
       scheduler, ffmpeg: tools.ffmpeg, renderFile, media, dir, pacoteFolder, tipo,
     }) : inconclusive('frames', MEASURING_TOOLS_MISSING),
     speechEntry({ listening, tipo, hearSecond }),
-    ...(tipo === 'narrado' ? [hearSecond ? syncEntry({ dir, measuring, hearSecond }) : inconclusive('sync', MEASURING_TOOLS_MISSING)] : []),
+    ...(narrated ? [hearSecond ? syncEntry({ dir, measuring, hearSecond }) : inconclusive('sync', MEASURING_TOOLS_MISSING)] : []),
   ]);
-  const pictures = tipo === 'narrado' ? [brightnessEntry({ dir, frames }), await captionsEntry({
+  const pictures = narrated ? [brightnessEntry({ dir, frames }), await captionsEntry({
     scheduler, ffmpeg: tools.ffmpeg, dir, media, frames,
   })].filter(Boolean) : [];
   return { checks: [...entries, frames, ...pictures, speech, ...sync], audio, folhaDeContato: frames.folhaDeContato ?? null };

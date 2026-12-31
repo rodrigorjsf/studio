@@ -5,6 +5,7 @@ import { nfc } from './estado.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { DOSSIE, ROTEIRO } from './layout.mjs';
 import { OWN_SCRIPT_MIN_SECONDS, SHORT_MAX_SECONDS } from './limites.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import { scriptSentences } from './roteiro.mjs';
 import {
   isHttpUrl, isLine, isObject, normalizedWords, parseJson,
@@ -185,7 +186,7 @@ function inspect(folder, projetoNome, videoNome) {
   if (found.refusal) return { refusal: found.refusal };
   const { projeto, video, dir, tipo } = found;
   const refuse = (reason, extra = {}) => ({ refusal: { reason, projeto, video, ...extra } });
-  if (tipo !== 'narrado') return refuse('not-narrado');
+  if (!tem(tipo, 'dossie')) return refuse(semRecurso(tipo, 'dossie'));
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return { refusal };
   const dossieFile = path.join(dir, DOSSIE);

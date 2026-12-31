@@ -16,13 +16,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PLATFORM_REFERENCE, platformReferenceFile, platformRules } from '../plugin/estudio/scripts/lib/plataforma.mjs';
+import { TIPOS, perspectivaDe } from '../plugin/estudio/scripts/lib/perspectiva.mjs';
 import { REPORTED_HOOK_EVENTS } from '../plugin/estudio/scripts/lib/painel-registro.mjs';
+import { checkPerspectivas } from './lib/check-perspectivas.mjs';
 import { filesBelow } from './lib/files-below.mjs';
 import { isText } from '../plugin/estudio/scripts/lib/valores.mjs';
 
 const defaultRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const CRITICOS = new Set(['qc-tecnico', 'guardiao-da-marca', 'revisor-de-plataforma', 'verificador-de-fatos', 'critico-de-roteiro', 'critico-do-espectador', 'critico-de-3d']);
+// Whoever judges in a Perspectiva is a Crítico, in all of them.
+const CRITICOS = new Set(TIPOS.flatMap((tipo) => perspectivaDe(tipo).etapas.flatMap(({ julgam }) => julgam)));
 const EDITING_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
 // The subagent `color` values Claude Code accepts (https://code.claude.com/docs/en/sub-agents).
 const AGENT_COLORS = ['red', 'blue', 'green', 'yellow', 'purple', 'orange', 'pink', 'cyan'];
@@ -79,6 +82,7 @@ function checkPlugin(dir, expectedName, errors) {
   checkRemotionAttribution(dir, expectedName, errors);
   checkHooks(dir, expectedName, errors);
   checkPainelCast(dir, expectedName, errors);
+  checkPerspectivas(dir, expectedName, errors);
 }
 
 const PAINEL_FOLDER = 'painel';

@@ -15,6 +15,7 @@ import {
 import {
   FICHA, IMAGENS_DO_PERSONAGEM, PERSONAGENS, PROJETOS, SERIE, SERIES,
 } from './layout.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import { findProjeto, nameProblem } from './projeto.mjs';
 import { inspectScript, readScript, scriptFingerprint } from './roteiro-de-ficcao.mjs';
 import {
@@ -32,7 +33,7 @@ function ficcaoProjeto(folder, nome) {
   const state = estado(folder);
   const projeto = state.isEstudio && state.projetos?.find((p) => p.id === nfc(nome));
   if (!projeto) return { refusal: { reason: 'unknown-projeto' } };
-  if (projeto.tipo !== 'ficcao') return { refusal: { reason: 'not-ficcao', projeto: projeto.id, tipo: projeto.tipo } };
+  if (!tem(projeto.tipo, 'historia')) return { refusal: { reason: semRecurso(projeto.tipo, 'historia'), projeto: projeto.id, tipo: projeto.tipo } };
   const dir = path.join(folder, PROJETOS, findProjeto(folder, nome));
   return { projeto: projeto.id, dir, series: seriesOf(dir) };
 }

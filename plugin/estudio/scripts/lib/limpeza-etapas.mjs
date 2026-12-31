@@ -9,6 +9,7 @@ import {
 import { cleanedGroupsOf } from './limpeza-registro.mjs';
 import { VIDEOS } from './layout.mjs';
 import { LIMPEZA_DIAS_DO_VIDEO_FINAL, SHORTS_PER_TOPIC } from './limites.mjs';
+import { tem } from './perspectiva.mjs';
 import { dismissedMarksOf } from './registro.mjs';
 import {
   DAY_MS, isHttpUrl, isIsoDate, isObject,
@@ -51,10 +52,10 @@ const daysAfter = (publicadoEm, days) => new Date(Date.parse(publicadoEm) + days
 const isOfUnknownFamily = ({ record, ilegivel }, videos, now) => ilegivel === true
   || (isShort(record) && !isPublished(record, now) && statusOf(record) !== 'Arquivado' && !videos.some((other) => other.video === nfc(record.videoLongo)));
 
-// The images of a Gravado Vídeo serve another Formato or an overlay she may still ask for, so they
+// The images of a Vídeo that has no Shorts serve another Formato or an overlay she may still ask for, so they
 // wait too, though it has no Shorts to wait for.
 function mediaStage({ video, record, tipo }, videos, now) {
-  if (tipo === 'gravado') {
+  if (tipo !== null && !tem(tipo, 'curtos')) {
     const until = daysAfter(record.publicadoEm, LIMPEZA_DIAS_DO_VIDEO_FINAL);
     return now < until ? waits(MIDIAS, 'other-formats-may-come', { aPartirDe: until.toISOString() }) : released(MIDIAS);
   }

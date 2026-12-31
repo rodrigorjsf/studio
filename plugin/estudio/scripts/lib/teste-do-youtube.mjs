@@ -5,6 +5,7 @@ import { MINIATURAS_POR_VIDEO, TESTE_DO_YOUTUBE } from './layout.mjs';
 import { titlesOf } from './miniatura-estilo.mjs';
 import { recordedThumbnails, thumbnailFileOf } from './miniaturas-do-video.mjs';
 import { videoPath } from './narracao-estagio.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import {
   isFile, isIsoDate, isLine, isObject, nowOf, readJson, sameText,
 } from './valores.mjs';
@@ -96,7 +97,7 @@ function keepResult(dir, kind, result) {
 }
 
 function videoRefusal(found, record) {
-  if (found.tipo !== 'narrado') return refuse('not-narrado');
+  if (!tem(found.tipo, 'canal')) return refuse(semRecurso(found.tipo, 'canal'));
   if (isShort(record)) return refuse('not-long-video', { videoLongo: record.videoLongo });
   return record.url == null ? refuse('not-published', { message: 'a test is recorded for a Vídeo she already published: record its link first' }) : null;
 }

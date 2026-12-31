@@ -108,7 +108,7 @@ test('every command of a stage fiction does not have refuses a Ficção Vídeo a
 test('only the modules that work on fiction look up a Vídeo of any kind', () => {
   const lib = path.join(pluginRoot, 'scripts', 'lib');
   const users = fs.readdirSync(lib).filter((file) => fs.readFileSync(path.join(lib, file), 'utf8').includes('findVideoOfAnyKind'));
-  assert.deepEqual(users, ['caderno.mjs', 'ficcao.mjs', 'leituras.mjs', 'veredito.mjs', 'video.mjs']);
+  assert.deepEqual(users, ['caderno.mjs', 'ficcao.mjs', 'fluxo.mjs', 'leituras.mjs', 'veredito.mjs', 'video.mjs']);
 });
 
 test('the refusal of a stage that is not built says so', () => {

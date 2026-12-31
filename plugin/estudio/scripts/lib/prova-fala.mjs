@@ -5,20 +5,23 @@ import {
 import { transcriptProblem } from './ingest.mjs';
 import { PALAVRAS, TRANSCRICAO_DA_PROVA } from './layout.mjs';
 import { inconclusive } from './pacote.mjs';
-import { WORDING as QC_WORDING } from './qc.mjs';
+import { tem } from './perspectiva.mjs';
+import { wordingOf } from './qc.mjs';
 import { speechLanguageOf, transcribeScheduled } from './referencia.mjs';
 import { readJson } from './valores.mjs';
 
 const WORDING = {
-  gravado: {
+  gravacao: {
     reference: 'the Master transcript',
     unusable: `the Master has no usable transcript (${PALAVRAS}): the ingest writes it`,
   },
-  narrado: {
+  narracao: {
     reference: 'the approved script',
     unusable: `the approved script has no usable word list (${PALAVRAS}): the Narração's lock writes it`,
   },
 };
+
+const speechWordingOf = (tipo) => (tem(tipo, 'narracao') ? WORDING.narracao : WORDING.gravacao);
 
 const roundTo = (digits, value) => Math.round(value * 10 ** digits) / 10 ** digits;
 
@@ -82,7 +85,7 @@ async function compare(referenceWords, heardWords, wording, hearSecond) {
 export async function listenToRender({
   scheduler, python, modelos, tipo, dir, renderFile, pacoteFolder,
 }) {
-  const wording = WORDING[tipo] ?? WORDING.gravado;
+  const wording = speechWordingOf(tipo);
   if (!python) return { unfit: inconclusive('speech', 'needs the computer\'s Python with the speech model, which the computer check did not find') };
   const referenceWords = readJson(path.join(dir, PALAVRAS));
   if (referenceWords === undefined || transcriptProblem(referenceWords)) return { unfit: inconclusive('speech', wording.unusable) };
@@ -97,7 +100,7 @@ export async function speechEntry({ listening, tipo, hearSecond = null }) {
   const { unfit, referenceWords, heard } = await listening;
   if (unfit) return unfit;
   if (heard.reason) return inconclusive('speech', `the speech model could not transcribe the render (${heard.reason}): ${heard.message}`);
-  const wording = WORDING[tipo] ?? WORDING.gravado;
-  const entry = await compare(referenceWords, heard.words, { ...wording, clock: (QC_WORDING[tipo] ?? QC_WORDING.gravado).source }, hearSecond);
+  const wording = speechWordingOf(tipo);
+  const entry = await compare(referenceWords, heard.words, { ...wording, clock: wordingOf(tipo).source }, hearSecond);
   return heard.dispositivo ? { ...entry, dispositivo: heard.dispositivo } : entry;
 }

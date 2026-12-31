@@ -11,6 +11,7 @@ import {
 import { videoPath } from './narracao-estagio.mjs';
 import { outdatedSharedFiles } from './modelo.mjs';
 import { isStage, shotsDrawnAt } from './palco.mjs';
+import { tem } from './perspectiva.mjs';
 import { isInsideVideo, NARRADO_FPS } from './plano-narrado.mjs';
 import { concurrencyOfThisComputer } from './render-concurrency.mjs';
 import { currentPreviewPlan, previewPropsFileOf } from './render-previa.mjs';
@@ -277,7 +278,7 @@ export function comandosDeRender(folder, projetoNome, videoNome, requestText, { 
   const refuse = (reason) => ({
     answered: false, reason, ...(REFUSAL_MESSAGES[reason] ? { message: REFUSAL_MESSAGES[reason] } : {}), projeto, video,
   });
-  const narrado = tipo === 'narrado';
+  const narrado = tem(tipo, 'narracao');
   const wantsDelivery = 'versao' in request || 'entrega' in request;
   if (narrado && wantsDelivery) return refuse(request.entrega ? 'narrado-delivery-is-a-copy' : 'narrado-renders-in-parts');
   if (!narrado && request.partes) return refuse('gravado-has-no-parts');
