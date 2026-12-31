@@ -218,6 +218,10 @@ _Avoid_: animatic, Prévia (alone: that is the first minute of a Narrado Vídeo)
 One paid attempt at one thing: a shot, a piece of music, a spoken line or a picture. It is cleared against a yes of the Criadora that names its target, and judged before the next one is paid for.
 _Avoid_: take (in chat), geração, versão
 
+**Acabamento**:
+A Tomada that lifts the accepted Tomada of a shot (an upscale, or the service's own final of its draft) and makes no new one. The lifted file stands for the shot while that Tomada is the accepted one.
+_Avoid_: finalização (that is the Finalizador's work), upscale (in chat), versão final
+
 **Prontidão**:
 The state in which nothing a Ficção Vídeo needs is open, changed after her yes or unread by the Crítico de ficção. No shot is paid for before it.
 _Avoid_: checklist, pronto

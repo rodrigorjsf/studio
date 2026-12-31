@@ -279,6 +279,7 @@ flowchart TD
 - **O que vale para todos os episódios fica escrito uma vez.** A voz de cada personagem, os temas musicais com o pedido que fez cada um, os modelos de geração com o preço e a data em que foi lido, a descrição fixa do desenho e a continuidade de cada série moram em registros do Projeto. O segundo episódio começa com tudo isso pronto e só pergunta o que é novo.
 - **Cada gasto tem o seu sim.** O Diretor diz o que será pago, quanto e quantas tentativas isso cobre. O estúdio recusa uma geração fora do que você disse, uma nova tentativa antes de julgar a anterior e um plano enquanto algo que ele usa ainda está em aberto ou mudou depois da sua aprovação.
 - **O serviço é escolha sua.** O estúdio não prende a história a uma IA de vídeo, voz ou música: qual delas faz cada trabalho, com que limites e a que preço, é configuração do Projeto.
+- **Barato primeiro.** O que é duvidoso é testado em imagem parada ou em baixa resolução. Quando a tomada barata já ficou boa, o estúdio melhora a qualidade dela em vez de gerar outra, com o seu sim para esse gasto também.
 
 ### Os Gates
 
@@ -415,7 +416,14 @@ Para segurar uma versão até o vídeo terminar:
 
 ### Desinstalar
 
-Em **Personalizar → Plugins**, desinstale o **estudio**. Os programas que ele baixou para o computador saem junto. A pasta do seu Estúdio continua onde está, com seus vídeos e os arquivos do Remotion que ele colocou nela (a pasta `node_modules`, que você pode apagar se quiser liberar espaço).
+Em **Personalizar → Plugins**, desinstale o **estudio**. Os programas que ele baixou para o computador saem junto. A pasta do seu Estúdio continua onde está, com seus vídeos. O Remotion, o programa que monta as animações, também sai, porque fica guardado uma vez só no computador e é usado por todos os seus Estúdios; se você instalar o plugin de novo, o Diretor prepara tudo outra vez. (Um Estúdio criado antes da versão 0.16 pode ter a cópia dele dentro da pasta, em `node_modules`, que você pode apagar para liberar espaço.)
+
+### Um computador, vários projetos
+
+- **Os programas são baixados uma vez só.** O Node, o ffmpeg, o modelo de fala e o Remotion ficam guardados junto do plugin, e toda pasta de Estúdio que você abrir neste computador usa os mesmos.
+- **As chaves são cadastradas uma vez só.** O que você cola nas configurações do plugin vale para todos os seus projetos. O Diretor olha o que já está cadastrado antes de pedir uma chave, e nunca vê o valor dela. A Higgsfield não usa chave: você entra com a sua conta pelo conector.
+- **Windows e WSL contam como dois computadores.** Cada um tem a sua instalação, os seus programas e as suas chaves.
+- **Conversas dentro de um projeto do Claude não alcançam as chaves.** Nelas o Claude Desktop não entrega as configurações do plugin para os programas dele. Para usar voz ou imagem com chave, abra a pasta do Estúdio em uma sessão de Código.
 
 ## Comandos que você pode digitar
 
