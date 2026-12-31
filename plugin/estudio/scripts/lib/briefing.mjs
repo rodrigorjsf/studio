@@ -45,7 +45,25 @@ export const NARRADO_BRIEFING_SECTIONS = [
   'Custos e segunda opinião',
 ];
 
-export const briefingSections = (tipo) => (tipo === 'narrado' ? NARRADO_BRIEFING_SECTIONS : BRIEFING_SECTIONS);
+export const FICCAO_BRIEFING_SECTIONS = [
+  'Universo e público',
+  'Séries',
+  'Regras do canal',
+  'Tom das histórias',
+  'Referências',
+  'Estilos visuais',
+  'Vozes e jeito de falar',
+  'Ritmo',
+  'Legendas',
+  'Cores',
+  'Som',
+  'Música',
+  'Entregáveis',
+];
+
+const SECTIONS_BY_TIPO = { gravado: BRIEFING_SECTIONS, narrado: NARRADO_BRIEFING_SECTIONS, ficcao: FICCAO_BRIEFING_SECTIONS };
+
+export const briefingSections = (tipo) => SECTIONS_BY_TIPO[tipo] ?? BRIEFING_SECTIONS;
 
 export function briefingTemplate(nome, createdAt, tipo = DEFAULT_TIPO) {
   const sections = briefingSections(tipo).map((title) => `## ${title}\n\n${PLACEHOLDER}\n`).join('\n');

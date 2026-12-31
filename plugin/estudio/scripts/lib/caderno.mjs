@@ -21,7 +21,7 @@ import { CADERNO, MARKER, PROJETOS } from './layout.mjs';
 import { findProjeto } from './projeto.mjs';
 import { nfc } from './estado.mjs';
 import { oneLine, parseJsonObject } from './valores.mjs';
-import { findVideo } from './video.mjs';
+import { findVideoOfAnyKind } from './video.mjs';
 
 export const CAMADAS = ['estudio', 'projeto'];
 // Section ids as the Diretor passes them, and the heading each one has in the file.
@@ -79,7 +79,7 @@ function locate(folder, input) {
   if (named(projeto) && projetoDir === null) return { refusal: { reason: 'unknown-projeto', projeto } };
   let videoName = null;
   if (video != null) {
-    const found = findVideo(folder, projeto, String(video));
+    const found = findVideoOfAnyKind(folder, projeto, String(video));
     if (found.refusal) return { refusal: { ...found.refusal, video } };
     videoName = found.video;
   }

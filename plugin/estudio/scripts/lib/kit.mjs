@@ -62,6 +62,16 @@ const NARRADO_DEFAULTS = {
   },
 };
 
+// A Ficção Projeto has no `canal` block: its series, characters and rules live in its own files.
+const FICCAO_DEFAULTS = {
+  formato: '16:9',
+  entregaveis: { formatos: ['16:9', '9:16'], overlays: false },
+  musica: { politica: 'arquivo-dela' },
+  plataformas: ['shorts'],
+};
+
+const DEFAULTS_BY_TIPO = { narrado: NARRADO_DEFAULTS, ficcao: FICCAO_DEFAULTS };
+
 const HIGHLIGHTED_WORD = 'palavra-destacada';
 
 // The captions the studio gives a Short, watched on a phone over photographs: large capitals in the
@@ -94,8 +104,9 @@ export function kitOfShort(kit) {
 
 export function defaultKit(tipo = DEFAULT_TIPO) {
   const kit = JSON.parse(fs.readFileSync(DEFAULT_KIT, 'utf8'));
-  if (tipo !== 'narrado') return kit;
-  return { ...kit, legendas: { ...kit.legendas, contorno: '#000000' }, ...structuredClone(NARRADO_DEFAULTS) };
+  const defaults = DEFAULTS_BY_TIPO[tipo];
+  if (!defaults) return kit;
+  return { ...kit, legendas: { ...kit.legendas, contorno: '#000000' }, ...structuredClone(defaults) };
 }
 
 // ---- checkers: each returns null when the value is fine, or a plain problem ----
@@ -385,7 +396,7 @@ export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
   };
   ctx.check(KIT_SHAPE, kit, '');
   if (isObject(kit) && tipo === 'narrado') ctx.check(checkCanal, kit.canal, '.canal', 'canal' in kit);
-  if (isObject(kit) && tipo === 'gravado' && 'canal' in kit) ctx.problem('.canal', 'is only for a Narrado Projeto');
+  if (isObject(kit) && ['gravado', 'ficcao'].includes(tipo) && 'canal' in kit) ctx.problem('.canal', 'is only for a Narrado Projeto');
   // The default Formato is the one every Vídeo gets unless she asks, so it must be delivered.
   const formatos = kit?.entregaveis?.formatos;
   if (FORMATOS.includes(kit?.formato) && Array.isArray(formatos) && formatos.length > 0 && !formatos.includes(kit.formato)) {

@@ -7,6 +7,10 @@
 //   projetos/<projeto>/kit.json      the machine-readable Kit de marca (schema: kit.mjs)
 //   projetos/<projeto>/padroes-3d.json   the numbers its approved 3D shots had (schema: animacao-padroes.mjs)
 //   projetos/<projeto>/kit/          the Kit's assets: logos, fonts, end card, reference images
+//   projetos/<projeto>/series/<série>/serie.json           Ficção only: one series, its world, rules and named styles
+//   projetos/<projeto>/personagens/<nome>/ficha.json       Ficção only: one character's sheet, with her approval of it
+//   projetos/<projeto>/personagens/<nome>/imagens/         the images of that character, study or official
+//   projetos/<projeto>/videos/<vídeo>/roteiro-de-ficcao.json   Ficção only: the script, in scenes and lines, with her approval
 //   projetos/<projeto>/videos/<vídeo>/video.md   the Vídeo document (frontmatter: status, rodada, nivel…)
 //   projetos/<projeto>/videos/<vídeo>/kit.json   the Vídeo's own copy of the Kit (Kit snapshot): when
 //                                    present, the Vídeo follows it instead of the Projeto's Kit, so a
@@ -94,6 +98,12 @@ export const ISSUES = 'issues';
 export const KIT = 'kit.json';
 export const KIT_ASSETS = 'kit';
 export const MUSICA = 'musica';
+export const SERIES = 'series';
+export const SERIE = 'serie.json';
+export const PERSONAGENS = 'personagens';
+export const FICHA = 'ficha.json';
+export const IMAGENS_DO_PERSONAGEM = 'imagens';
+export const ROTEIRO_DE_FICCAO = 'roteiro-de-ficcao.json';
 export const VIDEOS = 'videos';
 export const VIDEO_DOC = 'video.md';
 export const VIDEO_KIT = 'kit.json';
