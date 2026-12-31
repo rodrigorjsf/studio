@@ -83,7 +83,7 @@ Write `roteiro-de-ficcao.json` in the Vídeo's folder, in the shape the [guide o
 
 - **The first 30 seconds belong to this story.** Open on something strange, dear or at risk happening now. What happened before comes later, in one line, or not at all.
 - **Seen, not told.** `imagem` says what is on the screen, in one concrete picture. A feeling is a hand, a look, a thing left on the table. Narration says only what a picture cannot.
-- **One thing at a time.** One action and one camera move for each picture. A shot is made of at least 3 seconds: a scene that wants four events wants four shots, and the time for them.
+- **One thing at a time.** One action and one camera move for each picture. A shot is made of at least 3 seconds: a scene that wants four events wants four shots, and the time for them. What the machines draw badly, and how it is staged instead, is in [what breaks most](../skills/estudio/references/pedido-de-video.md#what-breaks-most-and-how-to-stage-it): write the `imagem` of a throw, a fight or a transformation so that it can be made, and never drop the event because of it.
 - **Lines by ear.** Read each line aloud in your head in the voice of its sheet (`fala.jeito`, `bordoes`, `evita`). About 2.5 words a second fit; a line with a breath before it fits less. People interrupt, stop and answer something else.
 - **Room for music and silence.** Leave at least one moment with nobody speaking before the turn and one after it.
 - **Never a brand, a real person, a song or a character that is somebody else's**, in a line or in a picture.

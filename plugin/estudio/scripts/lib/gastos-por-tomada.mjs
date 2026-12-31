@@ -11,7 +11,7 @@ import { semRecurso, tem } from './perspectiva.mjs';
 import { readiness } from './prontidao.mjs';
 import { contextOf, isCurrent, itemsOf } from './registros.mjs';
 import {
-  BASE, MOEDAS, estimateOf, methodOf, roleItem, shotsOf,
+  ACABAMENTO, BASE, MOEDAS, estimateOf, methodOf, roleItem, shotsOf,
 } from './registros-de-geracao.mjs';
 import { isMade, openBeforeMaking, requestOf } from './registros-de-trilha.mjs';
 import {
@@ -21,11 +21,12 @@ import {
   isFile, isLine, isNonNegativeNumber, isObject, isPositiveCount, isPositiveNumber, isText, nowOf, parseJsonObject,
 } from './valores.mjs';
 
-const TARGET = /^(plano|tema|voz|imagem|teste):(.+)$/;
-const TARGET_FORM = 'as plano:P001, tema:<tema>/<versão>, voz:<personagem>, voz:<personagem>/<candidata>, voz:<personagem>/<fala>, imagem:<name> or teste:<name>';
+const TARGET = /^(plano|acabamento|tema|voz|imagem|teste):(.+)$/;
+const TARGET_FORM = 'as plano:P001, acabamento:P001, tema:<tema>/<versão>, voz:<personagem>, voz:<personagem>/<candidata>, voz:<personagem>/<fala>, imagem:<name> or teste:<name>';
 const APPROVAL_INPUTS = ['para', 'alvos', 'estimado', 'moeda', 'tentativas', 'palavrasDela'];
 const TAKE_INPUTS = ['aprovacao', 'alvo', 'arquivo', 'valor', 'saldo', 'mudou', 'papel', 'segundos', 'pedido', 'parametros'];
-const VERDICT_INPUTS = ['tomada', 'veredito', 'cobrado', 'nota'];
+const VERDICT_INPUTS = ['tomada', 'veredito', 'cobrado', 'nota', 'idNoServico'];
+const CLIPS = ['plano', ACABAMENTO];
 const INSIDE = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\\:]+\.[a-z0-9]{2,4}$/i;
 const PRICE_DIFFERENCE = 0.1;
 const CENT = 1e-9;
@@ -61,8 +62,10 @@ const saveLedger = ({ projetoDir }, ledger) => fs.writeFileSync(ledgerFileOf(pro
 const nextId = (prefix, count) => `${prefix}${String(count + 1).padStart(3, '0')}`;
 
 // Whether a target exists, so a yes is never kept for something no record describes.
+const isShot = (name, { video, ler }) => video !== undefined && Object.hasOwn(ler('decupagem').planos, name);
 const EXISTS = {
-  plano: (name, { video, ler }) => video !== undefined && Object.hasOwn(ler('decupagem').planos, name),
+  plano: isShot,
+  acabamento: isShot,
   tema(name, { tipo, ler }) {
     if (!tem(tipo, 'trilha-propria')) return false;
     const [tema, versao] = name.split('/');
@@ -147,6 +150,24 @@ const PREPARED = {
     return {
       pedido: {
         modelo: papeis[papel].modelo, pedido, evitar, parametros: { ...papeis[papel].parametros, ...parametros }, referencias, quadroInicial, quadroFinal,
+      },
+    };
+  },
+  // It lifts the take she accepted (an upscale, or the service's own final of a draft) and makes no new one.
+  acabamento(name, context, { papel, parametros }) {
+    const geracao = context.ler('geracao');
+    const role = geracao.papeis[papel];
+    if (role?.faz !== ACABAMENTO) return { reason: 'invalid-input', message: `papel must be a role of geracao.json whose faz is ${ACABAMENTO}` };
+    if (![BASE, roleItem(papel)].every((item) => approvedItem('geracao', context, item))) return notReady([`${papel} of geracao.json is not approved`]);
+    const take = acceptedTakeOf(ledgerOf(context.projetoDir), { alvo: shotTarget(name), video: context.video });
+    if (!take) return notReady([`${name} has no accepted take to lift`]);
+    const {
+      id, arquivo, idNoServico, modelo, pedido, evitar, parametros: sent, referencias, quadroInicial, quadroFinal,
+    } = take;
+    return {
+      pedido: { modelo: role.modelo, papel, parametros: { ...role.parametros, ...parametros }, de: { tomada: id, arquivo, ...(idNoServico && { idNoServico }) } },
+      original: {
+        modelo, pedido, evitar, parametros: sent, referencias, quadroInicial, quadroFinal,
       },
     };
   },
@@ -259,6 +280,7 @@ export function gastarTomada(folder, projetoNome, inputText) {
     tomada: take.id,
     tentativa: take.tentativa,
     pedido: prepared.pedido,
+    ...(prepared.original && { original: prepared.original }),
     destino,
     gasto: toCents(gasto + input.valor),
     limite,
@@ -267,8 +289,9 @@ export function gastarTomada(folder, projetoNome, inputText) {
 }
 
 function verdictProblem({
-  tomada, veredito, cobrado, nota,
+  tomada, veredito, cobrado, nota, idNoServico,
 }) {
+  if (idNoServico !== undefined && !isLine(idNoServico)) return 'idNoServico must be the id the service gave this generation';
   if (!isLine(tomada)) return 'tomada must be the id gastar-tomada gave';
   if (!VEREDITOS_DA_TOMADA.includes(veredito)) return `veredito must be one of: ${VEREDITOS_DA_TOMADA.join(', ')}`;
   if (!isNonNegativeNumber(cobrado)) return "cobrado must be what the service charged, read in her account's history";
@@ -285,11 +308,15 @@ export function avaliarTomada(folder, projetoNome, inputText) {
   const ledger = ledgerOf(context.projetoDir);
   const take = ledger.tomadas.find(({ id }) => id === input.tomada);
   if (!take) return refuse('unknown-take');
-  const { veredito, cobrado, nota } = input;
+  const {
+    veredito, cobrado, nota, idNoServico,
+  } = input;
   const made = isFile(path.join(context.projetoDir, ...take.arquivo.split('/')));
   if (veredito === ACEITA && !made) return refuse('no-file', { arquivo: take.arquivo });
-  if (veredito === ACEITA && kindOf(take.alvo) === 'plano' && !isApprovedNow(parecerDe(context, 'tomada', take.id))) return refuse('not-reviewed', { message: 'the Crítico de ficção looks at a shot before it is accepted' });
-  const entry = { ...take, veredito, cobrado, ...(nota && { nota }) };
+  if (veredito === ACEITA && CLIPS.includes(kindOf(take.alvo)) && !isApprovedNow(parecerDe(context, 'tomada', take.id))) return refuse('not-reviewed', { message: 'the Crítico de ficção looks at a shot before it is accepted' });
+  const entry = {
+    ...take, veredito, cobrado, ...(nota && { nota }), ...(idNoServico && { idNoServico }),
+  };
   const tomadas = ledger.tomadas.map((other) => (other.id === take.id ? entry : other));
   saveLedger(context, { ...ledger, tomadas });
   const gasto = spentOn(tomadas.filter(({ aprovacao }) => aprovacao === take.aprovacao));

@@ -118,7 +118,7 @@ export const FORMAS = {
     moeda: 'creditos | dolares',
     papeis: {
       '<papel>': {
-        faz: 'video | imagem', modelo: 'text', quando: 'text: which shots it is for', aceita: 'list of text: what can be sent with a request', duracaoMinSeg: 'number', duracaoMaxSeg: 'number', resolucao: 'text', preco: 'number, for each unidade', unidade: 'segundo | peca', parametros: 'object: what is always sent', conferidoEm: 'date (ISO) the limits and the price were read',
+        faz: 'video | imagem | acabamento: it lifts a take she already accepted', modelo: 'text', quando: 'text: which shots it is for', aceita: 'list of text: what can be sent with a request', duracaoMinSeg: 'number', duracaoMaxSeg: 'number', resolucao: 'text', preco: 'number, for each unidade', unidade: 'segundo | peca', parametros: 'object: what is always sent', conferidoEm: 'date (ISO) the limits and the price were read',
       },
     },
     estilo: { prefixo: 'text in English: the fixed words that open every request', evitar: 'list of text' },

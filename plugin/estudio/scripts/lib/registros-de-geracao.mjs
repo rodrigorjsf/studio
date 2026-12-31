@@ -3,6 +3,7 @@
 // work is done. `esboco` and `decupagem` belong to one Vídeo: the whole story in time before anything is
 // paid for, and the shots, each with its request, its references and what it receives and leaves.
 import path from 'node:path';
+import { requestNotices } from './avisos-do-pedido.mjs';
 import {
   choiceField, insideField, mapField, numberField, onlyKeys, openIn, textField, textListField,
 } from './conferencia.mjs';
@@ -13,7 +14,8 @@ import {
 } from './valores.mjs';
 
 export const MOEDAS = ['creditos', 'dolares'];
-const FAZ = ['video', 'imagem'];
+export const ACABAMENTO = 'acabamento';
+const FAZ = ['video', 'imagem', ACABAMENTO];
 export const UNIDADES = ['segundo', 'peca'];
 const PRICE_STALE_DAYS = 30;
 const PAPEL_FIELDS = ['faz', 'modelo', 'quando', 'aceita', 'duracaoMinSeg', 'duracaoMaxSeg', 'resolucao', 'preco', 'unidade', 'parametros', 'conferidoEm'];
@@ -197,7 +199,8 @@ function shotNotices(shot, { fichas, geracao }) {
     .filter((ficha) => ficha && !shot.quadroInicial && !officialImagesOf(ficha).some((image) => files.includes(image)))
     .map(({ nome }) => ({ code: 'character-without-reference', plano: shot.id, personagem: nome }));
   const minimum = methodOf(geracao).segundosPorPlanoMin;
-  return [...unseen, ...(hasTimes(shot) && rounded(shot.fim - shot.inicio) < minimum ? [{ code: 'short-shot', plano: shot.id, minimo: minimum }] : [])];
+  const isShort = hasTimes(shot) && rounded(shot.fim - shot.inicio) < minimum;
+  return [...unseen, ...(isShort ? [{ code: 'short-shot', plano: shot.id, minimo: minimum }] : []), ...requestNotices(shot, geracao.estilo)];
 }
 
 export const SEQUENCIA = 'sequencia';

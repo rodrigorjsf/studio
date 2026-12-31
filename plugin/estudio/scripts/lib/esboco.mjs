@@ -12,7 +12,7 @@ import { runTool, tail } from './programa.mjs';
 import { contextOf, gravarRegistro } from './registros.mjs';
 import { methodOf, shotsOf } from './registros-de-geracao.mjs';
 import { cuesOf, usesMusic } from './registros-de-trilha.mjs';
-import { acceptedTakeOf, ledgerOf, shotTarget } from './tomadas.mjs';
+import { finalTakeOf, ledgerOf } from './tomadas.mjs';
 import { isFile, isNonNegativeNumber } from './valores.mjs';
 
 const PREVIA = 'previa';
@@ -34,7 +34,7 @@ const extension = (file) => path.extname(file).toLowerCase();
 function pictureOf(shot, { projetoDir, videoDir, video }, ledger) {
   const drawn = PICTURES.map((ext) => path.join(videoDir, PASTA_DO_ESBOCO, `${shot.id}${ext}`));
   const named = [shot.quadroInicial, ...(shot.referencias ?? []).map(({ arquivo }) => arquivo)].filter(Boolean).map((file) => path.join(projetoDir, file));
-  const take = acceptedTakeOf(ledger, { alvo: shotTarget(shot.id), video });
+  const take = finalTakeOf(ledger, { id: shot.id, video });
   return [...(take ? [path.join(projetoDir, take.arquivo)] : []), ...drawn, ...named]
     .find((file) => [...PICTURES, ...CLIPS].includes(extension(file)) && isFile(file)) ?? null;
 }

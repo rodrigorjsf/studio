@@ -30,13 +30,27 @@ export const spentOn = (tomadas) => toCents(tomadas.reduce((sum, take) => sum + 
 export const ACEITA = 'aceita';
 export const VEREDITOS_DA_TOMADA = [ACEITA, 'recusada', 'falhou'];
 
+const SHOT = 'plano:';
+const FINISH = 'acabamento:';
+export const shotTarget = (id) => `${SHOT}${id}`;
+export const finishTarget = (id) => `${FINISH}${id}`;
+
 const targetOf = ({ alvo, video }) => `${video ?? ''}|${alvo}`;
 
-export const takesOf = ({ tomadas }, { alvo, video }) => tomadas.filter((take) => targetOf(take) === targetOf({ alvo, video }));
+// A finish is of the take it lifted: once another take of the shot is the accepted one, it counts no more.
+export function takesOf(ledger, { alvo, video }) {
+  const takes = ledger.tomadas.filter((take) => targetOf(take) === targetOf({ alvo, video }));
+  if (!alvo.startsWith(FINISH)) return takes;
+  const lifted = acceptedTakeOf(ledger, { alvo: shotTarget(alvo.slice(FINISH.length)), video });
+  return takes.filter(({ de }) => lifted !== null && de.tomada === lifted.id);
+}
 
-export const acceptedTakeOf = (ledger, target) => takesOf(ledger, target).findLast(({ veredito }) => veredito === ACEITA) ?? null;
+export function acceptedTakeOf(ledger, target) {
+  return takesOf(ledger, target).findLast(({ veredito }) => veredito === ACEITA) ?? null;
+}
 
-export const shotTarget = (id) => `plano:${id}`;
+// The file that stands for a shot: its accepted take, or that same take once it was lifted.
+export const finalTakeOf = (ledger, { id, video }) => acceptedTakeOf(ledger, { alvo: finishTarget(id), video }) ?? acceptedTakeOf(ledger, { alvo: shotTarget(id), video });
 
 // How many shots of a Vídeo have a take she can use, or null before it has a shot list.
 export function shotsMade(projetoDir, video, videoDir) {

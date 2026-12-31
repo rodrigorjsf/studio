@@ -11,8 +11,9 @@ import {
   PROJETO, SERIE, VIDEO, ficcaoAprovada, ok, roteiro, videoDir, videoEmRoteiro, writeScript,
 } from './support/ficcao.mjs';
 import {
-  PLANOS, aprovar, aprovarGasto, avaliar, gastar, gravar, ler, noProjeto, parecer, prontidao, prontoParaGerar, roteiroAprovado, situacaoDe, trilhaPronta,
+  GERACAO, PLANOS, aprovar, aprovarGasto, avaliar, gastar, gravar, ler, noProjeto, parecer, prontidao, prontoParaGerar, roteiroAprovado, situacaoDe, trilhaPronta,
 } from './support/producao.mjs';
+import { finalTakeOf, ledgerOf } from '../plugin/estudio/scripts/lib/tomadas.mjs';
 
 after(cleanup);
 
@@ -203,6 +204,58 @@ test('a Vídeo with every shot accepted holds nothing else back, and one with a 
   const estado = run('estado', dir).out;
   assert.deepEqual(estado.projetos[0].videos[0].tomadas, { planos: 3, aceitos: 3 });
   assert.deepEqual(estado.nextStep, { action: 'novo-video' });
+});
+
+test('the take she accepted is lifted under its own yes, and the lifted file stands for the shot until that take is refused', () => {
+  const dir = prontoParaGerar();
+  const file = (name) => `videos/${VIDEO}/gerados/${name}.mp4`;
+  const sim = aprovarGasto(dir, { alvos: ['plano:P001', 'acabamento:P001'], estimado: 30 }, VIDEO).aprovacao;
+  const pedir = (extra) => gastar(dir, { aprovacao: sim, alvo: 'acabamento:P001', arquivo: file('P001_1_final'), valor: 2, papel: 'final', ...extra });
+  const aceitar = (tomada, relative, extra = {}) => {
+    noProjeto(dir, relative);
+    ok(parecer(dir, { olhar: 'tomada', alvo: tomada }), 'registered');
+    return avaliar(dir, { tomada, veredito: 'aceita', cobrado: 2, ...extra });
+  };
+  assert.equal(pedir().reason, 'invalid-input');
+  ok(gravar(dir, 'geracao', { papeis: { final: { faz: 'acabamento', modelo: 'subir', quando: 'a tomada aceita', preco: 0.4, unidade: 'segundo', conferidoEm: '2026-12-31', parametros: { resolution: '1080p' } } } }), 'saved');
+  assert.deepEqual(pedir().faltas, ['final of geracao.json is not approved']);
+  ok(aprovar(dir, 'geracao', ['papel:final']), 'approved');
+  assert.deepEqual(pedir().faltas, ['P001 has no accepted take to lift']);
+
+  const tomada = gastar(dir, { aprovacao: sim, alvo: 'plano:P001', arquivo: file('P001_1'), valor: 25 });
+  assert.equal(aceitar(tomada.tomada, file('P001_1'), { idNoServico: 'job-7' }).judged, true);
+  const final = pedir();
+  assert.deepEqual(final.pedido, { modelo: 'subir', papel: 'final', parametros: { resolution: '1080p' }, de: { tomada: tomada.tomada, arquivo: file('P001_1'), idNoServico: 'job-7' } });
+  assert.equal(final.original.pedido, PLANOS.P001.pedido);
+  noProjeto(dir, file('P001_1_final'));
+  assert.equal(avaliar(dir, { tomada: final.tomada, veredito: 'aceita', cobrado: 2 }).reason, 'not-reviewed');
+  assert.equal(aceitar(final.tomada, file('P001_1_final')).judged, true);
+  assert.equal(pedir({ arquivo: file('P001_2_final') }).reason, 'already-accepted');
+  const shown = () => finalTakeOf(ledgerOf(projetoDir(dir, PROJETO)), { id: 'P001', video: VIDEO })?.arquivo ?? null;
+  assert.equal(shown(), file('P001_1_final'));
+
+  assert.equal(avaliar(dir, { tomada: tomada.tomada, veredito: 'recusada', cobrado: 25, nota: 'ela mudou de ideia' }).judged, true);
+  assert.equal(shown(), null);
+  assert.deepEqual(pedir({ arquivo: file('P001_2_final') }).faltas, ['P001 has no accepted take to lift']);
+});
+
+test('the words of a request that waste a take are pointed out before it is paid for', () => {
+  const dir = prontoParaGerar();
+  const { prefixo } = GERACAO.estilo;
+  const avisosDe = (pedido) => {
+    const saved = gravar(dir, 'decupagem', { planos: { P002: { pedido } } }, VIDEO);
+    ok(saved, 'saved');
+    return saved.out.avisos.filter(({ plano, code }) => plano === 'P002' && code !== 'short-shot');
+  };
+  assert.deepEqual(avisosDe(`${prefixo} @Image1 defines Garoa. She looks at the sea; the camera moves slowly in. No text.`), []);
+  assert.deepEqual(avisosDe('An epic drone shot of Garoa, who never looks at the camera').map(({ code, achado }) => [code, achado]), [
+    ['style-not-first', undefined],
+    ['picture-without-a-job', undefined],
+    ['names-camera-gear', 'drone'],
+    ['eyes-on-camera', 'looks at the camera'],
+    ['empty-praise', 'epic'],
+    ['text-not-forbidden', undefined],
+  ]);
 });
 
 test('a ledger that cannot be read is reported and never written over', () => {

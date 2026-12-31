@@ -23,7 +23,7 @@ The order below is the order in which one thing decides the next. Steps 1 to 3 b
 
 1. **The pictures of the characters.** Every character of the script has an approved sheet with an official `rosto` and `corpo`: they are what keeps a face the same from shot to shot. A picture she does not have is drawn by the Artista generativo as `imagem:<name>`, once step 3 is approved, through the money; it is `estudo` until she says it is the one.
 2. **The voices** (`vozes`). One voice for each character that speaks, and no voice for two. Write two or three `candidatas` under the character, have the same line said by each (`voz:<personagem>/<candidata>`, one yes to `voz:<personagem>` covers them) and give her the samples together, saying the service and what each cost. The one she chooses fills the character's own `servico`, `modelo`, `voz`, `parametros` and `amostra`; the others are judged `recusada` with her words. `direito` says why she may use it, and never a real person's voice without that person's consent.
-3. **How it is generated** (`geracao`). Ask her which service she uses and read the models there: `papeis` names each job by what it is for (the main shots, the fast movement, the still), with the model, the limits, the price and `conferidoEm`, the day you read them on the service's own page. `estilo.prefixo` is the fixed description of the drawing that opens every request, in English, taken from the series' style: test it with one still before she approves it. `metodo` starts with the studio's own numbers (drafts up to 10 s, shots of at least 3 s, three tries, 1280x720 at 24 frames): change them when she says so. A price older than 30 days is read again before anything is paid.
+3. **How it is generated** (`geracao`). Look at what she already has before you ask: the keys registered in the plugin serve every Projeto ([chaves.md](../../estudio/references/chaves.md)), and Higgsfield is a connector she signs in to, with no key. Ask her which service she uses and read the models there, on Higgsfield as [its page](../../estudio/references/higgsfield-na-ficcao.md) says: `papeis` names each job by what it is for (the main shots, the simple ones, the still, the `acabamento` that lifts an accepted take), with the model, the limits, the price and `conferidoEm`, the day you read them on the service's own page. `estilo.prefixo` is the fixed description of the drawing that opens every request, in English, taken from the series' style: test it with one still before she approves it. `metodo` starts with the studio's own numbers (drafts up to 10 s, shots of at least 3 s, three tries, 1280x720 at 24 frames): change them when she says so. A price older than 30 days is read again before anything is paid.
 4. **The lines** (`falas`). Record every line of the script in its character's voice, one file each in `falas/`, and write its real length. A line longer than its time in the script (`line-longer-than-its-time`) is settled now: a shorter line, with her yes, or more time. **The voice sets the time of the story**: scenes, music and shots are timed on the recorded lines, never the reverse. She hears them in order and approves.
 5. **The music** (`trilha`). The `compositor` agent writes the identity first (`<tarefa>` `identidade`), which she approves with the service (`motor`), then the themes and versions this Vídeo needs (`temas`). For each version: the `critico-de-ficcao` judges the request (`<olhar>` `trilha`, `<alvo>` `<tema>/<versão>`), she says yes to the money, [the piece is made](#a-piece-of-music), measured, heard by her and approved. A version approved in an earlier Vídeo is used again as it is.
 6. **The cue sheet** (`trilha-do-video`). The `compositor` places each version, with its strength, and names each silence and why (`<tarefa>` `trilha-do-video`). When her Kit says `sem-musica`, steps 5 and 6 do not exist.
@@ -43,13 +43,13 @@ When `prontidao` answers `pronto: true`, tell her so in one line, with the price
 ## Geração
 
 1. **Ask for the money in small steps.** Propose first the one or two shots that would teach the most (the main character's face, the hardest movement), with their price and what a second try would cost. When they come out right, propose the rest in groups she can follow. Each group is one yes.
-2. **Each shot**, by the `artista-generativo` agent, told the shots, the id of the approval and that it works take by take: it clears the take, generates, saves, and hands it back. Then the `critico-de-ficcao` with `<olhar>` `tomada` and the take's id. Then you record the judgment with what the service really charged:
+2. **Each shot**, by the `artista-generativo` agent, told the shots, the id of the approval and that it works take by take: it clears the take, generates, saves, and hands it back. Then the `critico-de-ficcao` with `<olhar>` `tomada` and the take's id. Then you record the judgment with what the service really charged and the id it gave the generation, which a finish asks for:
 
    ```bash
-   "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" avaliar-tomada "." "<projeto>" '{"tomada": "T012", "veredito": "aceita" | "recusada" | "falhou", "cobrado": <what her account shows>, "nota": "<what is wrong>"}'
+   "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" avaliar-tomada "." "<projeto>" '{"tomada": "T012", "veredito": "aceita" | "recusada" | "falhou", "cobrado": <what her account shows>, "idNoServico": "<the id of the generation>", "nota": "<what is wrong>"}'
    ```
 
-   A refused take goes back with its `nota`, and the next one changes **one thing**. Shots that do not touch each other may be made side by side; one that starts from the last frame of another waits for it.
+   A refused take goes back with its `nota`, and the next one changes **one thing**. Shots that do not touch each other may be made side by side; one that starts from the last frame of another waits for it. A shot accepted at a low resolution is lifted at the end, all of them together, as `acabamento:<id>` under a yes that names it.
 3. **Show her as it grows.** After each group, build a run-through with the accepted shots in place of their drawings and give it to her:
 
    ```bash
@@ -71,7 +71,7 @@ Three commands, always in this order. The amounts are in the currency of `geraca
 "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" aprovar-gasto "." "<projeto>" '{"para": "os planos 1 e 2", "alvos": ["plano:P001", "plano:P002"], "estimado": 50, "moeda": "creditos", "tentativas": 1, "palavrasDela": "<her yes>"}' "<nome do vídeo>"
 ```
 
-A target is `plano:<id>`, `tema:<tema>/<versão>`, `voz:<personagem>` (each voice she is to hear for it, and every line it says), `imagem:<name>` or `teste:<name>` (a draft). A `plano` always needs the Vídeo's name. `below-estimate` means the total does not cover the price of those shots; `over-budget`, that it passes the Kit's budget: both are for her to settle.
+A target is `plano:<id>`, `tema:<tema>/<versão>`, `voz:<personagem>` (each voice she is to hear for it, and every line it says), `imagem:<name>`, `teste:<name>` (a draft) or `acabamento:<id>` (the accepted take of that shot, lifted by a role of `geracao` whose `faz` is `acabamento`). A `plano` and an `acabamento` always need the Vídeo's name. `below-estimate` means the total does not cover the price of those shots; `over-budget`, that it passes the Kit's budget: both are for her to settle.
 
 **Each take**, before it is paid for: `gastar-tomada`. It holds the take against that yes and against everything that must be closed, and answers the whole request to send (`pedido`) and where to save it (`destino`). Only `authorized: true` allows it.
 
@@ -92,7 +92,7 @@ A target is `plano:<id>`, `tema:<tema>/<versão>`, `voz:<personagem>` (each voic
 
 ### A piece of music
 
-The `compositor` writes the request; you have it made.
+The `compositor` writes the request; you have it made. When the service is Higgsfield, for a piece of music or for a voice, its price, its charge and a refusal are read as [its page](../../estudio/references/higgsfield-na-ficcao.md#7-after-each-paid-call) says.
 
 1. Clear it: `gastar-tomada` with `{"aprovacao", "alvo": "tema:<tema>/<versão>", "arquivo": "trilha/<tema>-<versão>_1.wav", "valor"}`, the extension the service gives. When her monthly plan already covers the piece, her yes still comes first, with `estimado` and `valor` 0: a charge then stops at `over-limit`.
 2. **`rota` `conector`**: call the service's own tool in her account with `pedido` exactly as answered, and save the file in `destino`. **`rota` `site`**: give her the request in one block to copy, the fields it goes in, and the folder to drop the file in; she may bring more than one, and you save the one she wants to hear first.

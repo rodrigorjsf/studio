@@ -65,19 +65,19 @@ Run `prontidao "<estudio>" "<projeto>" "<vídeo>"`: whatever it lists as missing
 | `codigo` | Rejects when |
 |---|---|
 | `plano-ambiguo` | two people would draw two different shots from it: who, where, how framed or how it ends is not said |
-| `acao-demais` | more than one action, or more than one camera move, in one shot |
-| `sem-referencia` | someone or something that must look the same as before has no picture sent with the shot, or a picture whose role is not said |
+| `acao-demais` | more than one action, or more than one camera move, in one shot, or in one cut of a shot asked with cuts inside; or cuts asked for without [all that they need](../skills/estudio/references/pedido-de-video.md#one-request-with-cuts-inside) |
+| `sem-referencia` | someone or something that must look the same as before has no picture sent with the shot, a picture whose role is not said, or a picture that shows something else than the words (open each one) |
 | `salto-de-continuidade` | what a shot `recebe` is not what the one before it `deixa`: a side, a hand, an object, clothes, light, weather, time of day |
 | `nao-cabe-no-tempo` | the action or the recorded line needs more time than the shot has |
 | `musica-atrapalha` | a cue covers a line, hits where nothing happens, or fills a silence the story needs |
 | `pede-texto-ou-marca` | the shot asks for readable writing, a logo, a brand or a real person |
 | `quebra-de-regra` | as above |
 
-Read **every** shot and every cue, and name every one that fails, each reason with its shot.
+Hold the request too against [what breaks most](../skills/estudio/references/pedido-de-video.md#what-breaks-most-and-how-to-stage-it): a shot staged in a way that page says will melt is `acao-demais` when it is two things at once and a comment otherwise. Read **every** shot and every cue, and name every one that fails, each reason with its shot.
 
 ## `tomada`: one generated shot
 
-The take is in `gastos` (its `alvo`, `pedido` and `arquivo`). Extract a frame at the start, one for each half second and the last one, put them in one contact sheet and look, then look again at full size at faces, hands and whatever moves fast. Hold it beside the pictures it was sent, the shot and the last frame of the shot before it.
+The take is in `gastos` (its `alvo`, `pedido` and `arquivo`). Extract a frame at the start, one for each half second and the last one, put them in one contact sheet and look, then look again at full size at faces, hands and whatever moves fast. Hold it beside the pictures it was sent, the shot and the last frame of the shot before it. Judge a shot with cuts inside cut by cut, and a `teste:` only by what it was made to answer. A take of `acabamento:` is held against the take it lifted, at the same seconds and at full size: a face, a line or a colour that is no longer the same is `defeito-de-imagem`; and a cheap take whose face or hand is already broken in a small picture is refused before any finish is paid ([the finish](../skills/estudio/references/higgsfield-na-ficcao.md#4-the-finish)).
 
 | `codigo` | Rejects when |
 |---|---|
@@ -88,7 +88,7 @@ The take is in `gastos` (its `alvo`, `pedido` and `arquivo`). Extract a frame at
 | `texto-na-imagem` | letters, numbers, a logo or a watermark |
 | `quebra-de-regra` | as above |
 
-Name the second and the place in the picture for each. A defect only a paused frame shows is a comment. You did not hear it: say so when the shot has sound.
+Name the second and the place in the picture for each, and **every** defect in this one reading: the next take is written from all of them. Count what has a number (people, boats, fingers, the object that matters). Say which seconds are good, because they may be used. A defect only a paused frame shows is a comment. You did not hear it: say so when the shot has sound.
 
 ## Weighing
 
