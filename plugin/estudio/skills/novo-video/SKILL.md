@@ -1,6 +1,6 @@
 ---
 name: novo-video
-description: Starts a new Vídeo in the Criadora's Estúdio, from her recording in a Gravado Projeto, or with no recording in a Narrado Projeto (it starts at Ideia). For a recording, stores the Original untouched, runs the short Vídeo briefing in Brazilian Portuguese (only what the Kit de marca does not answer, plus the Nível), has the Assistente de edição transcribe the video and measure the Zona do rosto, names the Prints that would help, and offers the optional Pré-corte when the recording looks untrimmed. Use when she types /estudio:novo-video, brings a new recording ("gravei um vídeo novo", "quero editar esse vídeo"), when `estado` says `novo-video`, or to resume a Vídeo still in `Briefing`; in a Narrado Projeto, when she wants a new Vídeo for the channel, or to resume one in Ideia (her vidIQ outliers, the brainstorm and the topic Gate), Pesquisa or Roteiro (its Dossiê de fontes, its script and the Verificador de fatos).
+description: Starts a new Vídeo in the Criadora's Estúdio, from her recording in a Gravado Projeto, or with no recording in a Narrado or a Ficção Projeto (it starts at Ideia). For a recording, stores the Original untouched, runs the short Vídeo briefing in Brazilian Portuguese (only what the Kit de marca does not answer, plus the Nível), has the Assistente de edição transcribe the video and measure the Zona do rosto, names the Prints that would help, and offers the optional Pré-corte when the recording looks untrimmed. Use when she types /estudio:novo-video, brings a new recording ("gravei um vídeo novo", "quero editar esse vídeo"), when `estado` says `novo-video`, or to resume a Vídeo still in `Briefing`; in a Narrado Projeto, when she wants a new Vídeo for the channel, or to resume one in Ideia (her vidIQ outliers, the brainstorm and the topic Gate), Pesquisa or Roteiro (its Dossiê de fontes, its script and the Verificador de fatos); in a Ficção Projeto, to write a story's script in scenes and lines.
 model: claude-opus-5-6
 effort: high
 ---
@@ -26,6 +26,10 @@ Run `estado`.
 - `isEstudio: false`, or no Projeto with `kit: "ok"` → a Vídeo needs a Projeto whose Kit de marca she approved. Say so in one line and follow the [estudio skill](../estudio/SKILL.md) (it creates the Estúdio or the Projeto first), then come back.
 - A Vídeo already in `Briefing` → resume it instead of starting another: skip to the first step its `estado` entry says is not done (`briefing: "incompleto"` → step 4; `ingest` with a `false` → step 3).
 - The computer check still lists `node`, `python`, `ffmpeg` or `ffprobe` as missing → the ingest cannot run. When this session's installer is still running, [check on it](../estudio/SKILL.md#checking-on-the-installer) before the ingest and, when it still runs, end your turn on one sentence as that section says; otherwise offer [the preparation question](../estudio/SKILL.md#the-preparation-question) before going on.
+
+## Ficção Projeto: a story in scenes
+
+When the Projeto she names has `tipo: "ficcao"` in `estado`, follow [ficcao.md](references/ficcao.md) and none of the sections below: no recording, no outliers, no Dossiê, no narration.
 
 ## Narrado Projeto: a Vídeo with no recording
 
