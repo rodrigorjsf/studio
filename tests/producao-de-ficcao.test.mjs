@@ -8,7 +8,7 @@ import {
   canalAprovado, cleanup, projetoDir, run,
 } from './support/narrado.mjs';
 import {
-  PROJETO, VIDEO, ficcaoAprovada, ok, roteiro, videoDir, writeScript,
+  PROJETO, SERIE, VIDEO, ficcaoAprovada, ok, roteiro, videoDir, videoEmRoteiro, writeScript,
 } from './support/ficcao.mjs';
 import {
   PLANOS, aprovar, aprovarGasto, avaliar, gastar, gravar, ler, noProjeto, parecer, prontidao, prontoParaGerar, roteiroAprovado, situacaoDe, trilhaPronta,
@@ -158,6 +158,20 @@ test('a yes to the voice of a character covers its sample and each of its lines,
   assert.equal(falar('voz:Voz do rádio/F02').reason, 'not-covered');
 });
 
+test('she hears the candidate voices side by side, and the ones left out change nothing she approved', () => {
+  const dir = prontoParaGerar();
+  const candidatas = { a: { servico: 'serviço de voz', voz: 'voz-a' }, b: { servico: 'serviço de voz', voz: 'voz-b', parametros: { velocidade: 0.9 } } };
+  assert.equal(gravar(dir, 'vozes', { vozes: { Jurema: { candidatas } } }).out.saved, true);
+  assert.equal(ler(dir, 'vozes').itens.find(({ item }) => item === 'Jurema').situacao, 'aprovado');
+  const { aprovacao } = aprovarGasto(dir, { para: 'ouvir as vozes', alvos: ['voz:Jurema'], estimado: 2, tentativas: 2 });
+  const takes = ['a', 'b'].map((name) => gastar(dir, {
+    aprovacao, alvo: `voz:Jurema/${name}`, arquivo: `vozes/jurema-${name}.mp3`, valor: 1, pedido: 'Tem alguém aí?',
+  }));
+  assert.deepEqual(takes.map(({ authorized, pedido }) => [authorized, pedido?.voz]), [[true, 'voz-a'], [true, 'voz-b']], JSON.stringify(takes));
+  assert.deepEqual(takes[1].pedido.parametros, { velocidade: 0.9 });
+  assert.equal(aprovarGasto(dir, { para: 'outra voz', alvos: ['voz:Jurema/c'], estimado: 1 }).reason, 'unknown-target');
+});
+
 test('three rejections in a row take the matter to her', () => {
   const dir = ficcaoAprovada();
   ok(gravar(dir, 'ideias', { ideias: { I01: { titulo: 'A onda parada', premissa: 'uma onda não quebra' } } }), 'saved');
@@ -207,4 +221,30 @@ test('the other kinds have none of these records', () => {
   assert.equal(run('registro', dir, id, 'trilha').out.reason, 'narrado-makes-no-music');
   assert.equal(run('registro', dir, id, 'geracao').out.reason, 'narrado-makes-no-clips');
   assert.equal(run('aprovar-gasto', dir, id, '{"para":"x","alvos":["teste:x"],"estimado":1,"moeda":"creditos","palavrasDela":"sim"}').out.reason, 'narrado-pays-no-takes');
+});
+
+// A map asks for a name (`<…>`): the entry under it is sent with a field nobody accepts, and the refusal
+// lists the ones that are.
+const UNKNOWN = 'eclipse';
+const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+
+function assertShape(dir, registro, video, forma, at = []) {
+  const edit = [...at].reverse().reduce((inner, key) => ({ [key]: inner }), { [UNKNOWN]: 1 });
+  const named = Object.keys(forma).some((key) => key.startsWith('<'));
+  if (!named) {
+    const { errors } = gravar(dir, registro, edit, video).out;
+    const listed = errors.map((error) => error.match(new RegExp(`has ${UNKNOWN}, which is not one of: (.*)$`))?.[1]).find(Boolean) ?? assert.fail(`${registro} ${at.join('.')}: ${errors}`);
+    const accepted = listed.split(', ').filter((key) => !['schemaVersion', 'propostas', 'aprovacoes'].includes(key));
+    assert.deepEqual(Object.keys(forma).sort(), accepted.sort(), `${registro} ${at.join('.')}`);
+  }
+  for (const [key, value] of Object.entries(forma)) {
+    if (isObject(value)) assertShape(dir, registro, video, value, [...at, key.startsWith('<') ? SERIE : key]);
+  }
+}
+
+test('registro answers the shape of each record, with every field the record accepts and no other', () => {
+  const dir = videoEmRoteiro();
+  for (const [registro, video] of [['ideias'], ['continuidade'], ['vozes'], ['trilha'], ['geracao'], ['falas', VIDEO], ['trilha-do-video', VIDEO], ['esboco', VIDEO], ['decupagem', VIDEO]]) {
+    assertShape(dir, registro, video, ler(dir, registro, video).forma);
+  }
 });

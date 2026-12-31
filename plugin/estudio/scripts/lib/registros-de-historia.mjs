@@ -21,7 +21,8 @@ const SERIE_FIELDS = ['fim', 'epocas', 'estado', 'pistas', 'episodios'];
 const ESTADO_FIELDS = ['onde', 'corpo', 'leva', 'sabe', 'naoSabe', 'mudou'];
 const PISTA_FIELDS = ['descricao', 'plantadaEm', 'pagaEm', 'como'];
 const EPISODIO_FIELDS = ['titulo', 'video', 'recebe', 'muda', 'deixa', 'virada', 'tracos'];
-const VOZ_FIELDS = ['servico', 'modelo', 'voz', 'parametros', 'idioma', 'amostra', 'direito', 'nota'];
+const VOZ_FIELDS = ['servico', 'modelo', 'voz', 'parametros', 'idioma', 'amostra', 'direito', 'nota', 'candidatas'];
+const CANDIDATA_FIELDS = ['servico', 'modelo', 'voz', 'parametros', 'amostra', 'nota'];
 const FALA_FIELDS = ['arquivo', 'duracaoSeg'];
 const LONGER_THAN_ITS_TIME = 0.15;
 
@@ -137,6 +138,11 @@ const VOICES = {
       textsOf(say, at, voz, ['servico', 'modelo', 'voz', 'idioma', 'direito', 'nota']);
       insideField(say, `${at}.amostra`, voz.amostra);
       if (voz.parametros !== undefined && !isObject(voz.parametros)) say(`${at}.parametros`, 'must be an object');
+      mapField(say, `${at}.candidatas`, voz.candidatas, CANDIDATA_FIELDS, (where, candidata) => {
+        textsOf(say, where, candidata, ['servico', 'modelo', 'voz', 'nota']);
+        insideField(say, `${where}.amostra`, candidata.amostra);
+        if (candidata.parametros !== undefined && !isObject(candidata.parametros)) say(`${where}.parametros`, 'must be an object');
+      });
       const key = `${voz.servico}/${voz.voz}`;
       if (voz.voz && owners.has(key)) say(`${at}.voz`, `is already the voice of ${owners.get(key)}: one voice belongs to one character`);
       owners.set(key, name);
@@ -148,7 +154,8 @@ const VOICES = {
       ...openIn(voz, ['servico', 'voz', 'amostra', 'direito']),
       ...(voz.amostra && !isFile(path.join(projetoDir, voz.amostra)) ? ['amostra (the file does not exist)'] : []),
     ],
-    conteudo: voz,
+    // The voices she heard and did not choose are no part of what she approves.
+    conteudo: { ...voz, candidatas: undefined },
     arquivos: voz.amostra ? [voz.amostra] : [],
   })),
 };

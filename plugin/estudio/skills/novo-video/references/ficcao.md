@@ -34,11 +34,12 @@ What the stories have in common is written once and followed by every Vídeo. Ea
 |---|---|---|
 | `ideias` | the Projeto | the ideas proposed, chosen and put aside, with her words and the five traits a repeated story is found by |
 | `continuidade` | the Projeto | for each series: its end, its order of time, each character as the last episode left it, the clues with their payoff, the episodes |
-| `vozes` | the Projeto | the one voice of each character: service, voice, parameters, a sample, the right to use it |
+| `vozes` | the Projeto | the one voice of each character: service, voice, parameters, a sample, the right to use it, and the `candidatas` she heard |
 | `trilha` | the Projeto | the music: identity, service and its limits, singers, themes and their versions with the request that made each |
 | `geracao` | the Projeto | the pictures: service, which model does each job with its price and its date, the fixed words of the style, the method |
 | `falas`, `trilha-do-video`, `esboco`, `decupagem` | the Vídeo | the recorded lines, the cue sheet, the sketch, the shots |
 
+- `registro` answers in `forma` every field the record takes and what goes in each: write from it, never from memory.
 - `itens` says of each item what is open (`abertos`) and its `situacao`: `rascunho`, `aprovado` or `desatualizado` (it changed after her yes). `avisos` do not block: read them, and fix them or say why they stay.
 - **Her decisions and the studio's ideas never mix.** An idea nobody took is in `propostas`, `{"campo", "valor", "motivo"}`; when she takes it, write the field and take the suggestion out. "The recommended one" is not an answer: it counts as open.
 - **`aprovar-registro` runs only on her explicit yes** to that item, shown in plain pt-BR with no field names. `open-fields` means ask her, never fill one so the command passes.

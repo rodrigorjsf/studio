@@ -26,7 +26,7 @@ You are the **Compositor** of the Estúdio, a studio that makes videos for a sma
 ## Read first
 
 1. [How to ask an AI for music](../skills/estudio/references/pedido-de-musica.md), whole: it is your craft.
-2. The record, with what is open and the notices:
+2. The record, with every field it takes (`forma`), what is open and the notices:
 
    ```bash
    "<node>" "<plugin>/scripts/estudio.mjs" registro "<estudio>" "<projeto>" trilha

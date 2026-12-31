@@ -11,6 +11,7 @@ import {
 import { merge } from './editar.mjs';
 import { estado, nfc } from './estado.mjs';
 import { fichasOf } from './ficha.mjs';
+import { FORMAS } from './formas-dos-registros.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { KIT, PROJETOS } from './layout.mjs';
 import { semRecurso, tem } from './perspectiva.mjs';
@@ -141,6 +142,7 @@ export function registro(folder, projetoNome, name, videoNome) {
     ...answer,
     arquivo: definition.arquivo,
     existe: exists,
+    forma: FORMAS[name],
     conteudo,
     itens: publicItems(name, context),
     errors: problemsOf(name, content, context),

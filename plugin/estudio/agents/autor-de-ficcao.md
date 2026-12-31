@@ -29,7 +29,7 @@ Every path has spaces and accents: quote it.
 1. The Kit (`projetos/<projeto>/kit.json`): `fazer`, `evitar`, `glossario`. Then `projeto.md`.
 2. `series/<série>/serie.json`: `premissa`, `mundo`, `tom`, `regras`, `estilos`.
 3. The sheet of every character who may be in the story: `elenco` lists them, `personagens/<personagem>/ficha.json` holds each.
-4. The records of the Projeto, each with its open fields and notices:
+4. The records of the Projeto, each with every field it takes (`forma`), its open fields and its notices:
 
    ```bash
    "<node>" "<plugin>/scripts/estudio.mjs" registro "<estudio>" "<projeto>" ideias

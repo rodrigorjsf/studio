@@ -15,14 +15,14 @@ Run `prontidao` at the start of every session on such a Vídeo, and before you s
 
 `itens` has one line for each thing that must be closed (`roteiro`, `fichas`, `continuidade`, `vozes`, `falas`, `trilha`, `trilha-do-video`, `esboco`, `geracao`, `decupagem`, `parecer`), its `situacao` (`pronto`, `falta`, `desatualizado`, `nao-se-aplica`) and what is missing. `estimativa` is what the shots cost by the prices in `geracao`; `tomadas`, how many are accepted. Tell her in plain words the two or three things that come next, never the whole list.
 
-The records and how to read, change and approve them are in [ficcao.md](ficcao.md#the-records).
+The records and how to read, change and approve them are in [ficcao.md](ficcao.md#the-records). `registro` answers the shape of each one in `forma`: read it before the first time you write that record.
 
 ## Pré-produção
 
 The order below is the order in which one thing decides the next. Steps 1 to 3 belong to the Projeto: the second Vídeo finds them done, and only what is new is asked.
 
 1. **The pictures of the characters.** Every character of the script has an approved sheet with an official `rosto` and `corpo`: they are what keeps a face the same from shot to shot. A picture she does not have is drawn by the Artista generativo as `imagem:<name>`, once step 3 is approved, through the money; it is `estudo` until she says it is the one.
-2. **The voices** (`vozes`). One voice for each character that speaks, and no voice for two. Offer two or three samples of the same line, saying the service and what it costs; `direito` says why she may use it, and never a real person's voice without that person's consent. She hears and chooses.
+2. **The voices** (`vozes`). One voice for each character that speaks, and no voice for two. Write two or three `candidatas` under the character, have the same line said by each (`voz:<personagem>/<candidata>`, one yes to `voz:<personagem>` covers them) and give her the samples together, saying the service and what each cost. The one she chooses fills the character's own `servico`, `modelo`, `voz`, `parametros` and `amostra`; the others are judged `recusada` with her words. `direito` says why she may use it, and never a real person's voice without that person's consent.
 3. **How it is generated** (`geracao`). Ask her which service she uses and read the models there: `papeis` names each job by what it is for (the main shots, the fast movement, the still), with the model, the limits, the price and `conferidoEm`, the day you read them on the service's own page. `estilo.prefixo` is the fixed description of the drawing that opens every request, in English, taken from the series' style: test it with one still before she approves it. `metodo` starts with the studio's own numbers (drafts up to 10 s, shots of at least 3 s, three tries, 1280x720 at 24 frames): change them when she says so. A price older than 30 days is read again before anything is paid.
 4. **The lines** (`falas`). Record every line of the script in its character's voice, one file each in `falas/`, and write its real length. A line longer than its time in the script (`line-longer-than-its-time`) is settled now: a shorter line, with her yes, or more time. **The voice sets the time of the story**: scenes, music and shots are timed on the recorded lines, never the reverse. She hears them in order and approves.
 5. **The music** (`trilha`). The `compositor` agent writes the identity first (`<tarefa>` `identidade`), which she approves with the service (`motor`), then the themes and versions this Vídeo needs (`temas`). For each version: the `critico-de-ficcao` judges the request (`<olhar>` `trilha`, `<alvo>` `<tema>/<versão>`), she says yes to the money, [the piece is made](#a-piece-of-music), measured, heard by her and approved. A version approved in an earlier Vídeo is used again as it is.
@@ -71,7 +71,7 @@ Three commands, always in this order. The amounts are in the currency of `geraca
 "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" aprovar-gasto "." "<projeto>" '{"para": "os planos 1 e 2", "alvos": ["plano:P001", "plano:P002"], "estimado": 50, "moeda": "creditos", "tentativas": 1, "palavrasDela": "<her yes>"}' "<nome do vídeo>"
 ```
 
-A target is `plano:<id>`, `tema:<tema>/<versão>`, `voz:<personagem>` (its sample, and every line it says), `imagem:<name>` or `teste:<name>` (a draft). A `plano` always needs the Vídeo's name. `below-estimate` means the total does not cover the price of those shots; `over-budget`, that it passes the Kit's budget: both are for her to settle.
+A target is `plano:<id>`, `tema:<tema>/<versão>`, `voz:<personagem>` (each voice she is to hear for it, and every line it says), `imagem:<name>` or `teste:<name>` (a draft). A `plano` always needs the Vídeo's name. `below-estimate` means the total does not cover the price of those shots; `over-budget`, that it passes the Kit's budget: both are for her to settle.
 
 **Each take**, before it is paid for: `gastar-tomada`. It holds the take against that yes and against everything that must be closed, and answers the whole request to send (`pedido`) and where to save it (`destino`). Only `authorized: true` allows it.
 
@@ -99,4 +99,4 @@ The `compositor` writes the request; you have it made.
 3. The `compositor` measures it (`<tarefa>` `medir`). Give her the file with what to listen for, at most three things.
 4. Her answer is the judgment: `avaliar-tomada`, then, on her yes, `aprovar-registro` of `<tema>/<versão>` in `trilha`. A refusal, with her words as the `nota`, goes back to the `compositor`.
 
-The voices follow the same road, with the words to be said in `pedido`: `voz:<personagem>` for the sample she chooses by, `voz:<personagem>/<fala>` for each line of the script. A yes to `voz:<personagem>` covers all of its lines.
+The voices follow the same road, with the words to be said in `pedido`: `voz:<personagem>/<candidata>` for each sample she chooses by, `voz:<personagem>/<fala>` for each line of the script. A yes to `voz:<personagem>` covers them all, within its total: the character must already be in `vozes`.

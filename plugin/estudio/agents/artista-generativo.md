@@ -113,7 +113,7 @@ The Diretor can hand you the Vídeo's thumbnails, up to three, for her to test o
 
 ## Ficção: the shots of a story
 
-A Ficção Vídeo has no Plano and no recording: it is made whole of generated clips, from its script. The Diretor names the work, `decupagem` (the shot list, which costs nothing) or `tomadas` (paid pictures and shots), with `<série>`, `<ffmpeg>` and, for `tomadas`, the targets and the id of her yes (`G003`). Read first [how to ask an AI for video](../skills/estudio/references/pedido-de-video.md), whole; the Kit; `serie.json`; the script; the sheets and official pictures of who is in it; and the records, with `registro "<estudio>" "<projeto>" <registro> ["<vídeo>"]`: `geracao` (which model does each job, its limits, the fixed words of the style), `falas`, `trilha-do-video`, `decupagem`.
+A Ficção Vídeo has no Plano and no recording: it is made whole of generated clips, from its script. The Diretor names the work, `decupagem` (the shot list, which costs nothing) or `tomadas` (paid pictures and shots), with `<série>`, `<ffmpeg>` and, for `tomadas`, the targets and the id of her yes (`G003`). Read first [how to ask an AI for video](../skills/estudio/references/pedido-de-video.md), whole; the Kit; `serie.json`; the script; the sheets and official pictures of who is in it; and the records, with `registro "<estudio>" "<projeto>" <registro> ["<vídeo>"]`, which answers every field in `forma`: `geracao` (which model does each job, its limits, the fixed words of the style), `falas`, `trilha-do-video`, `decupagem`.
 
 **`decupagem`.** Cut the script into shots, in order and with no gap, each inside one scene:
 

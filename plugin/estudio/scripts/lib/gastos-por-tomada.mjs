@@ -22,7 +22,7 @@ import {
 } from './valores.mjs';
 
 const TARGET = /^(plano|tema|voz|imagem|teste):(.+)$/;
-const TARGET_FORM = 'as plano:P001, tema:<tema>/<versão>, voz:<personagem>, voz:<personagem>/<fala>, imagem:<name> or teste:<name>';
+const TARGET_FORM = 'as plano:P001, tema:<tema>/<versão>, voz:<personagem>, voz:<personagem>/<candidata>, voz:<personagem>/<fala>, imagem:<name> or teste:<name>';
 const APPROVAL_INPUTS = ['para', 'alvos', 'estimado', 'moeda', 'tentativas', 'palavrasDela'];
 const TAKE_INPUTS = ['aprovacao', 'alvo', 'arquivo', 'valor', 'saldo', 'mudou', 'papel', 'segundos', 'pedido', 'parametros'];
 const VERDICT_INPUTS = ['tomada', 'veredito', 'cobrado', 'nota'];
@@ -33,8 +33,10 @@ const CENT = 1e-9;
 const kindOf = (alvo) => TARGET.exec(alvo)[1];
 const nameOf = (alvo) => nfc(TARGET.exec(alvo)[2]);
 
-// A yes to the voice of a character covers each of its lines, and each line is a take of its own.
+// A yes to the voice of a character covers each voice she is to hear for it and each of its lines, and
+// each of them is a take of its own.
 const voiceOf = (name) => name.split('/')[0];
+const candidateOf = ({ candidatas = {} }, name) => (Object.hasOwn(candidatas, name) ? candidatas[name] : null);
 const covers = ({ alvos }, alvo) => alvos.includes(alvo) || (kindOf(alvo) === 'voz' && alvos.includes(`voz:${voiceOf(nameOf(alvo))}`));
 
 function readInput(text, accepted, needed) {
@@ -67,9 +69,11 @@ const EXISTS = {
     return Object.hasOwn(ler('trilha').temas[tema]?.versoes ?? {}, versao);
   },
   voz(name, { ler, roteiro }) {
-    const [personagem, fala] = name.split('/');
-    const line = (roteiro?.cenas ?? []).flatMap(({ falas = [] }) => falas).find(({ id }) => id === fala);
-    return Object.hasOwn(ler('vozes').vozes, personagem) && (fala === undefined || line?.quem === personagem);
+    const [personagem, part] = name.split('/');
+    const { vozes } = ler('vozes');
+    if (!Object.hasOwn(vozes, personagem)) return false;
+    const line = (roteiro?.cenas ?? []).flatMap(({ falas = [] }) => falas).find(({ id }) => id === part);
+    return part === undefined || candidateOf(vozes[personagem], part) !== null || line?.quem === personagem;
   },
   imagem: () => true,
   teste: () => true,
@@ -159,7 +163,8 @@ const PREPARED = {
     return faltas.length > 0 ? notReady(faltas) : { pedido: { modelo: motor.modelo, ...requestOf(found), parametros: { ...motor.parametros, ...found.parametros } } };
   },
   voz(name, context, { pedido, parametros }) {
-    const voz = context.ler('vozes').vozes[voiceOf(name)];
+    const own = context.ler('vozes').vozes[voiceOf(name)];
+    const voz = candidateOf(own, name.split('/')[1]) ?? own;
     const faltas = ['servico', 'voz'].filter((key) => !isText(voz[key])).map((key) => `${key} is open`);
     if (faltas.length > 0) return notReady(faltas);
     return isText(pedido) ? { pedido: { modelo: voz.modelo, voz: voz.voz, pedido, parametros: { ...voz.parametros, ...parametros } } } : { reason: 'invalid-input', message: 'pedido must be the words to be said' };
