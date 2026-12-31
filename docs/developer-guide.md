@@ -120,7 +120,7 @@ A new capability is a Recurso: add it to `comum.json` with its commands and its 
 
 ### Adding a persona
 
-`agents/<id>.md`; its entry in `painel/elenco.json` and its picture (`node scripts/compor-personagens.mjs`, see [The cast and the art](#the-cast-and-the-art)); a desk in the room of its area and a place in the lounge (`PLAN` and `LOUNGE_ROWS` of `painel/pagina/cena.mjs`: Arte has the only free desk, and the lounge is full); its sentences in `scripts/lib/painel-personas.mjs`, with the plain words of each code when it is a Crítico; **every** Perspectiva, in a stage or out of the flow; its row in the README and in `wiki/entities/studio-personas.md`; and, when its model or tools matter, `PINNED_PERSONAS` in `scripts/check-plugin.mjs`. The structure check, `tests/readme-esteira.test.mjs` and `tests/painel-cena.test.mjs` name whichever is missing.
+`agents/<id>.md`; its entry in `painel/elenco.json` and its picture (`node scripts/compor-personagens.mjs`, see [The cast and the art](#the-cast-and-the-art)); a desk in the room of its area and a place in the lounge (`PLAN` and `LOUNGE_ROWS` of `painel/pagina/cena.mjs`: Arte has the only free desk, and the lounge is full); its sentences in `scripts/lib/painel-personas.mjs`, with the plain words of each code when it is a Crítico; **every** Perspectiva, in a stage or out of the flow; its row in the README and in `wiki/entities/studio-personas.md`; and, when its model or tools matter, `PINNED_PERSONAS` in `scripts/check-plugin.mjs`. The structure check and the tests `readme-esteira`, `painel-cena` and `verify-estudio-recipe` (a feature file that drives it, or a line under "Not in the map") name whichever is missing.
 
 ### The records of a Ficção Projeto
 

@@ -47,6 +47,9 @@ Status, by run. Verified end to end: first session, Narrado Projeto (keyless pat
 Personas, skills and `services` tools of the plugin that no feature file drives yet. `tests/verify-estudio-recipe.test.mjs` fails when a persona, skill or tool is neither named in a feature file nor listed here, so a new one is either mapped or listed with the reason.
 
 - `artista-generativo`: draws the `ia` shots, which need a Gemini key and a cost Gate; every run is keyless.
+- `autor-de-ficcao`: writes the ideas and scripts of a Ficção Vídeo; no feature file drives a Ficção Projeto yet.
+- `compositor`: writes the music of a Ficção Vídeo; no feature file drives a Ficção Projeto yet, and each piece is paid.
+- `critico-de-ficcao`: judges a Ficção Vídeo; no feature file drives a Ficção Projeto yet.
 - `editor-de-pre-corte`: the Pré-corte of `gravado-precorte`, which the creator refused in run `t124-gravado-b`.
 - `montador-higgsedit`: the Higgsfield edit, which needs a paid account.
 - `youtube_connect_start`: needs her own Google project and her sign-in, which no run holds; the maintainer proves it with her channel in issue #248.
