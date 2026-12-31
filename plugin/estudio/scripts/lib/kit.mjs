@@ -18,8 +18,9 @@ export const FORMATOS = ['9:16', '16:9', '1:1'];
 export const LAYOUT_DA_COLAGEM = 'colagem';
 export const LAYOUTS_DE_MINIATURA = [LAYOUT_DA_COLAGEM, 'objeto-gigante', 'antes-e-depois', 'documento', 'mapa'];
 // no-app: she adds the music herself in Instagram/TikTok (trending audio, no copyright mute).
+// trilha-propria: only a kind of Projeto that makes music of its own.
+const POLITICAS_MUSICA = ['no-app', 'arquivo-dela', 'sem-musica'];
 const TRILHA_PROPRIA = 'trilha-propria';
-const POLITICAS_MUSICA = ['no-app', 'arquivo-dela', 'sem-musica', TRILHA_PROPRIA];
 // The platforms a Projeto posts on; the Social media writes a Texto do post for each of them.
 export const PLATAFORMAS = ['reels', 'tiktok', 'shorts'];
 
@@ -123,6 +124,8 @@ const fraction = (v) => (typeof v === 'number' && v >= 0 && v <= 1 ? null : 'mus
 const fractionAboveZero = (v) => (typeof v === 'number' && v > 0 && v <= 1 ? null : 'must be a fraction of the frame above 0');
 const faceZone = shape({ x: fraction, y: fraction, largura: fraction, altura: fraction });
 const font = shape({ familia: text, peso: weight, arquivo: orNull(asset) });
+
+const politicaDeMusica = (v, { musicaPropria }) => oneOf(musicaPropria ? [...POLITICAS_MUSICA, TRILHA_PROPRIA] : POLITICAS_MUSICA)(v);
 
 const PLATAFORMAS_CHECK = optional(noRepeats(nonEmptyListOf(oneOf(PLATAFORMAS))));
 
@@ -305,7 +308,7 @@ const KIT_SHAPE = shape({
   zonaDoRosto: mapOf(faceZone),
   imagens: shape({ prints: text, interacao: text }),
   som: shape({ efeitos: text }),
-  musica: shape({ politica: oneOf(POLITICAS_MUSICA) }),
+  musica: shape({ politica: politicaDeMusica }),
   entregaveis: shape({ formatos: nonEmptyListOf(oneOf(FORMATOS)), overlays: flag }),
   plataformas: PLATAFORMAS_CHECK,
   creditos: shape({ porVideo: budget, porMes: budget }),
@@ -339,10 +342,11 @@ function titleContrastProblem(cores) {
   return `cores.primaria (${primaria}) and cores.texto (${texto}) are both under ${TITLE_CONTRAST_MIN}:1 contrast against cores.fundo (${fundo}): a title drawn on the background would not be readable`;
 }
 
-function problemsOf(projetoDir) {
+function problemsOf(projetoDir, tipo) {
   const problems = [];
   const ctx = {
     projetoDir,
+    musicaPropria: !perspectivaDe(tipo) || tem(tipo, TRILHA_PROPRIA),
     problem: (where, message) => problems.push(`${where.replace(/^\./, '') || 'kit'} ${message}`),
     check(checker, value, where, present = true) {
       if (!present) return this.problem(where, 'is missing');
@@ -356,11 +360,10 @@ function problemsOf(projetoDir) {
 // Every problem of a parsed kit.json, as plain `field: problem` messages. `projetoDir`
 // is the Projeto folder, where asset paths must resolve.
 export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
-  const { ctx, problems } = problemsOf(projetoDir);
+  const { ctx, problems } = problemsOf(projetoDir, tipo);
   ctx.check(KIT_SHAPE, kit, '');
   if (isObject(kit) && tem(tipo, 'canal')) ctx.check(checkCanal, kit.canal, '.canal', 'canal' in kit);
   if (isObject(kit) && perspectivaDe(tipo) && !tem(tipo, 'canal') && 'canal' in kit) ctx.problem('.canal', 'is only for a Narrado Projeto');
-  if (kit?.musica?.politica === TRILHA_PROPRIA && perspectivaDe(tipo) && !tem(tipo, TRILHA_PROPRIA)) ctx.problem('.musica.politica', `cannot be "${TRILHA_PROPRIA}": this kind of Projeto makes no music of its own`);
   // The default Formato is the one every Vídeo gets unless she asks, so it must be delivered.
   const formatos = kit?.entregaveis?.formatos;
   if (FORMATOS.includes(kit?.formato) && Array.isArray(formatos) && formatos.length > 0 && !formatos.includes(kit.formato)) {

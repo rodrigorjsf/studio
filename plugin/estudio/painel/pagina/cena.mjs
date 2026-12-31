@@ -14,17 +14,17 @@ const DIRECTOR_NAME = 'Diretor';
 
 const PLAN = [
   { area: 'pesquisa', col: 0, row: 2, cols: 5, rows: 5, deskColumns: 2, deskRows: 1 },
-  { area: 'roteiro', col: 5, row: 2, cols: 5, rows: 5, deskColumns: 2, deskRows: 1 },
-  { area: 'narracao', col: 10, row: 2, cols: 3, rows: 5, deskColumns: 0, deskRows: 0 },
-  { area: 'arte', col: 13, row: 2, cols: 8, rows: 5, deskColumns: 3, deskRows: 1 },
+  { area: 'roteiro', col: 5, row: 2, cols: 8, rows: 5, deskColumns: 3, deskRows: 1 },
+  { area: 'narracao', col: 13, row: 2, cols: 3, rows: 5, deskColumns: 1, deskRows: 1 },
+  { area: 'entrega', col: 16, row: 2, cols: 5, rows: 5, deskColumns: 2, deskRows: 1 },
   { area: 'construcao', col: 0, row: 7, cols: 5, rows: 9, deskColumns: 2, deskRows: 2 },
   { area: 'criticos', col: 5, row: 7, cols: 11, rows: 9, deskColumns: 4, deskRows: 2 },
-  { area: 'entrega', col: 16, row: 7, cols: 5, rows: 9, deskColumns: 2, deskRows: 1 },
+  { area: 'arte', col: 16, row: 7, cols: 5, rows: 9, deskColumns: 2, deskRows: 2 },
   { area: HOME, col: 0, row: 16, cols: 21, rows: 5, deskColumns: 2, deskRows: 1 },
 ];
 
 const LOUNGE_FIRST_COLUMN = 5;
-const LOUNGE_ROWS = [{ row: 18, columns: 11 }, { row: 20, columns: 10 }];
+const LOUNGE_ROWS = [{ row: 18, columns: 12 }, { row: 20, columns: 12 }];
 
 const WALL_PROPS = [
   { piece: 'quadro-grande', x: 2 * TILE, y: 0 },
@@ -36,22 +36,16 @@ const WALL_PROPS = [
 ];
 
 const PROPS = [
-  { piece: 'estante', col: 10, row: 3 },
-  { piece: 'microfone', col: 11, row: 5 },
-  { piece: 'planta', col: 10, row: 6 },
-  { piece: 'planta', col: 16, row: 12 },
-  { piece: 'lixeira', col: 20, row: 12 },
-  { piece: 'camera', col: 17, row: 14 },
-  { piece: 'microfone', col: 20, row: 14 },
-  { piece: 'sofa', col: 16, row: 20 },
-  { piece: 'poltrona', col: 18, row: 20 },
-  { piece: 'planta', col: 20, row: 20 },
-  { piece: 'mesa-pequena', col: 17, row: 19 },
-  { piece: 'cafe', col: 18, row: 18, over: true },
+  { piece: 'microfone', col: 15, row: 6 },
+  { piece: 'planta', col: 20, row: 18 },
+  { piece: 'sofa', col: 18, row: 20 },
+  { piece: 'poltrona', col: 20, row: 20 },
+  { piece: 'mesa-pequena', col: 18, row: 19 },
+  { piece: 'cafe', col: 19, row: 18, over: true },
 ];
 
 const PIECE_SIZES = {
-  estante: [32, 16], microfone: [16, 32], planta: [16, 32], lixeira: [16, 16], camera: [16, 32], sofa: [32, 16], poltrona: [16, 16], 'mesa-pequena': [32, 32], cafe: [16, 16],
+  microfone: [16, 32], planta: [16, 32], sofa: [32, 16], poltrona: [16, 16], 'mesa-pequena': [32, 32], cafe: [16, 16],
 };
 
 const key = (tile) => `${tile.col},${tile.row}`;

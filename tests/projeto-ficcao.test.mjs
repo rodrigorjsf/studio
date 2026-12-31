@@ -8,6 +8,7 @@ import {
   briefingOf, canalAprovado, cleanup, cli, estudio, gravadoWithVideo, pluginRoot, projetoDir, readKit, run, writeKit,
 } from './support/narrado.mjs';
 import { recursoDoComando, tem } from '../plugin/estudio/scripts/lib/perspectiva.mjs';
+import { defaultKit, validateKit } from '../plugin/estudio/scripts/lib/kit.mjs';
 import { filesUnder } from './support/files-under.mjs';
 import {
   PROJETO, VIDEO, elencoPronto, ficcaoAprovada, ficcaoCriada, ok, veredito, videoDir, videoEmRoteiro,
@@ -153,4 +154,11 @@ test('a note about a Ficção Vídeo still goes to the Caderno', () => {
   const { out } = run('caderno', dir, JSON.stringify(entry));
   assert.equal(out.reason, undefined, JSON.stringify(out));
   assert.ok(fs.existsSync(videoDir(dir)));
+});
+
+test('music of its own is a choice of the kinds that make it: a Ficção Kit takes it, and a Gravado Kit is not offered it', () => {
+  const kit = (tipo) => ({ ...defaultKit(tipo), musica: { politica: 'trilha-propria' } });
+  const problemOf = (tipo) => validateKit(kit(tipo), pluginRoot, tipo).filter((problem) => problem.startsWith('musica.politica'));
+  assert.deepEqual(problemOf('ficcao'), []);
+  for (const tipo of ['gravado', 'narrado']) assert.deepEqual(problemOf(tipo), ['musica.politica must be one of: no-app, arquivo-dela, sem-musica']);
 });
