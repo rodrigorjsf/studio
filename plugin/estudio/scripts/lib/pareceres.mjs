@@ -6,9 +6,10 @@ import path from 'node:path';
 import { PARECERES } from './layout.mjs';
 import { CRITICO_DE_FICCAO_MAX_REJEICOES } from './limites.mjs';
 import { semRecurso, tem } from './perspectiva.mjs';
+import { holding, writeRecord } from './registro-compartilhado.mjs';
 import { contextOf, itemsOf } from './registros.mjs';
 import { requestOf } from './registros-de-trilha.mjs';
-import { isUnreadable, takeOf } from './tomadas.mjs';
+import { takeOf } from './tomadas.mjs';
 import {
   addTurnToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
 } from './turnos.mjs';
@@ -71,7 +72,8 @@ const OLHARES = {
 export const OLHAR_NAMES = Object.keys(OLHARES);
 
 const fileOf = ({ projetoDir }) => path.join(projetoDir, PARECERES);
-const verdictsOf = (context) => readJson(fileOf(context))?.pareceres ?? [];
+const isDamaged = (file) => fs.existsSync(file) && !Array.isArray(readJson(file)?.pareceres);
+const verdictsOf = (context) => (isDamaged(fileOf(context)) ? [] : readJson(fileOf(context))?.pareceres ?? []);
 
 const sameTarget = ({ olhar, alvo, video }, context) => (entry) => entry.olhar === olhar && entry.alvo === alvo
   && (OLHARES[olhar].doVideo !== true || entry.video === (video ?? context.video));
@@ -113,19 +115,21 @@ export function registrarParecer(folder, projetoNome, inputText, videoNome) {
   const { projeto, tipo, video, videoDir } = context;
   const { recurso = 'historia', doVideo } = OLHARES[olhar];
   if (!tem(tipo, recurso)) return { registered: false, reason: semRecurso(tipo, recurso), projeto, tipo };
-  if (isUnreadable(fileOf(context))) return { registered: false, reason: 'damaged', projeto, arquivo: PARECERES };
   if (doVideo && !video) return { registered: false, reason: 'needs-video', projeto, message: `${olhar} judges one Vídeo: name it` };
   const impressao = OLHARES[olhar].impressao(alvo, context);
   if (impressao === undefined) return { registered: false, reason: 'unknown-target', projeto, olhar, alvo };
-  const earlier = verdictsOf(context);
-  const previous = earlier.filter(sameTarget({ olhar, alvo, video }, context)).at(-1);
-  const { rejeicoesSeguidas, escalado } = afterTurn(previous, { rejeitado: veredito === 'reprovado', limite: CRITICO_DE_FICCAO_MAX_REJEICOES, cede: false });
-  const entry = {
-    olhar, alvo, ...(video && { video }), veredito, motivos, comentarios, impressao, rejeicoesSeguidas, escalado, custo, em: nowOf().toISOString(),
-  };
-  fs.writeFileSync(fileOf(context), `${JSON.stringify({ schemaVersion: 1, pareceres: [...earlier, entry] }, null, 2)}\n`);
-  if (videoDir) addTurnToInternalCounters(videoDir, custo);
-  return {
-    registered: true, projeto, ...(video && { video }), olhar, alvo, veredito, rejeicoesSeguidas, escalado, proximo: nextStep({ veredito, escalado }),
-  };
+  return holding(fileOf(context), () => {
+    if (isDamaged(fileOf(context))) return { registered: false, reason: 'damaged', projeto, arquivo: PARECERES };
+    const earlier = verdictsOf(context);
+    const previous = earlier.filter(sameTarget({ olhar, alvo, video }, context)).at(-1);
+    const { rejeicoesSeguidas, escalado } = afterTurn(previous, { rejeitado: veredito === 'reprovado', limite: CRITICO_DE_FICCAO_MAX_REJEICOES, cede: false });
+    const entry = {
+      olhar, alvo, ...(video && { video }), veredito, motivos, comentarios, impressao, rejeicoesSeguidas, escalado, custo, em: nowOf().toISOString(),
+    };
+    writeRecord(fileOf(context), { schemaVersion: 1, pareceres: [...earlier, entry] });
+    if (videoDir) addTurnToInternalCounters(videoDir, custo);
+    return {
+      registered: true, projeto, ...(video && { video }), olhar, alvo, veredito, rejeicoesSeguidas, escalado, proximo: nextStep({ veredito, escalado }),
+    };
+  });
 }

@@ -9,7 +9,7 @@ import { approvedProjeto } from './editar.mjs';
 import { COUNTERS, NIVEIS, estado, nfc, subfolders, wholeCount } from './estado.mjs';
 import { parseFrontmatter, replaceFrontmatter, writeDocument } from './frontmatter.mjs';
 import {
-  firstStatus, isFinished, perspectivaDe, semRecurso, statusNames, tem,
+  TIPOS, firstStatus, isFinished, perspectivaDe, semRecurso, statusNames, tem,
 } from './perspectiva.mjs';
 import { findProjeto, nameProblem } from './projeto.mjs';
 import { measureZone } from './ingest.mjs';
@@ -164,9 +164,13 @@ export function findVideoOfAnyKind(folder, projetoNome, videoNome) {
 export function findVideo(folder, projetoNome, videoNome) {
   const found = findVideoOfAnyKind(folder, projetoNome, videoNome);
   if (found.refusal || tem(found.tipo, 'montagem')) return found;
+  const perspectiva = perspectivaDe(found.tipo);
+  const message = perspectiva
+    ? `this stage is not built for a ${perspectiva.nome} Vídeo yet: it goes as far as ${statusNames(found.tipo).findLast((name) => !isFinished(name))}`
+    : `the tipo in the projeto.md of ${found.projeto} must be one of: ${TIPOS.join(', ')}`;
   return {
     refusal: {
-      reason: semRecurso(found.tipo, 'montagem'), projeto: found.projeto, video: found.video, message: `this stage is not built for a ${perspectivaDe(found.tipo)?.nome ?? found.tipo} Vídeo yet: it goes as far as ${statusNames(found.tipo).findLast((name) => !isFinished(name))}`,
+      reason: semRecurso(found.tipo, 'montagem'), projeto: found.projeto, video: found.video, message,
     },
   };
 }

@@ -71,6 +71,9 @@ function checkOne(dir, name, perspectiva, { shared, personas, criticos, layout }
   for (const id of perspectiva.recursos) {
     for (const needed of missingFrom(shared.recursos[id]?.requer ?? [], perspectiva.recursos)) fail(name, `has the Recurso ${id} without ${needed}, which it stands on`);
   }
+  const canal = perspectiva.kit?.canal;
+  if (perspectiva.recursos.includes('canal') !== (canal !== undefined)) fail(name, 'needs both or neither: the Recurso canal and the canal block of its kit, which that Recurso reads');
+  if (canal?.pastaDeMusica && !perspectiva.pastas.includes(canal.pastaDeMusica)) fail(name, `keeps its music in ${canal.pastaDeMusica}, which is not one of its pastas`);
   for (const title of duplicatesOf(perspectiva.entrevista)) fail(name, `asks the section ${title} twice`);
   if (perspectiva.entrevista.length === 0) fail(name, 'asks nothing in its entrevista');
   checkStages(dir, name, perspectiva, shared.status.map(({ nome }) => nome), fail);

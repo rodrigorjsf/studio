@@ -26,6 +26,7 @@ In the Estúdio's Remotion template, `src/_shared/kit.ts` loads this file for ev
 | `entregaveis` | `{formatos: non-empty list of Formato, overlays: bool}`; in a Narrado Projeto, a list with no `"16:9"` makes every Vídeo that is no Short a standalone vertical one, with no packaging sheet, no thumbnails and no Shorts | `["9:16"]`, false | Entregáveis |
 | `plataformas` | non-empty list, without repeats, of `"reels"`, `"tiktok"` and `"shorts"`: the apps the Projeto posts on. The Social media writes the Texto do post only for these. **Optional:** a Kit without the field (made before it existed) reads as all three. | `["reels", "tiktok", "shorts"]` | Plataformas (asked after the catalogue, no briefing section) |
 | `creditos` | `{porVideo, porMes}`: Higgsfield credits (0 or more), or `null` when not set | both `null` | Orçamento de créditos |
+| `dolares` | `{porVideo, porMes}`: the same budget for what a Ficção Projeto pays in dollars, take by take, or `null` when not set. **Optional:** a Kit without the field has no ceiling in dollars, and `aprovar-gasto` says so (`no-ceiling`). A Narrado Projeto keeps its own ceiling in `canal.custo`. | absent | Orçamento de créditos |
 | `fazer`, `evitar` | text[] | `[]` | any topic ("sempre…", "nunca…") |
 | `glossario` | text[]: names, brands and jargon the transcription must spell right | `[]` | Negócio, Público |
 | `referencias` | `[{arquivo (asset), nota}]` | `[]` | Referências |

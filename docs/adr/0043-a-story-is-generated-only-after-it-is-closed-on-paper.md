@@ -19,4 +19,6 @@ Three personas are added, which amends ADR 0041: the **Autor de ficção**, beca
 
 - The Esteira of Ficção ends at the accepted Tomadas and a run-through. Montage, internal review and delivery are the next stage to open, and `montagem` is the Recurso it would take.
 - Nobody in the studio can hear. A piece of music is measured (length, loudness, how it starts and ends) and judged by her ear, and the Compositor says so.
+- One yes pays for the number of tries it names, for each target, whatever a try costs. A take that never came and was not charged is not one: the service failed, and nothing was learned from it.
+- A shot that goes on from another names that shot (`continuaDe`) and not a picture. The picture is the last frame of a take that does not exist while she approves the list, and a missing file would have held every shot of the Vídeo.
 - A change to the story during Geração reopens what depends on it, shots included. It is refused loudly, not absorbed.

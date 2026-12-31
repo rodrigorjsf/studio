@@ -46,15 +46,15 @@ Bind each picture to one job, in words, and say what **not** to take from it:
 
 ## The request, part by part
 
-In English, one paragraph, in this order. `estilo.prefixo` of `geracao.json` always comes first, word for word, so every shot is drawn by the same hand (`style-not-first`):
+In English, one paragraph, in this order. The first part is the studio's: when it clears a take it puts `estilo.prefixo` of `geracao.json` in front of your words and joins `estilo.evitar` to the shot's `evitar`, so every shot is drawn by the same hand. Leave both out of `pedido`:
 
-1. **the style**, the fixed words of the Projeto: line, colour, light, how it moves (`hand-drawn 2D animation, clean ink line, flat colours with one soft shadow, animated on twos`). Say what the drawing is, never whose it is like;
+1. **the style**, the fixed words of the Projeto, written once in `geracao`: line, colour, light, how it moves (`hand-drawn 2D animation, clean ink line, flat colours with one soft shadow, animated on twos`). Say what the drawing is, never whose it is like;
 2. **who**, by the name bound to the picture, with two things that never change;
 3. **the one action**, from its first movement to what it leaves (`she leans back, throws her whole weight on the lever, and the lamp turns one notch and stops`), with its speed and its force. A blow with no result is drawn as a miss;
 4. **where and in what light**, the light as a thing of the place (`the lamp behind her, the window to her left`), beside or behind the people, never "well lit";
 5. **the framing and the one camera move**, by its plain name (wide, medium, close-up; locked camera, slow push in, pan left to right, follows her). For an unusual angle, say **where the camera is**, as a place somebody could reach (`at the height of the step, looking up the stairs`);
 6. **what is heard**, when the model makes sound: the line in quotes in its own language, saying the language and the way before it (`In Brazilian Portuguese, tired and low, she says: "…"`), then sounds, each with what makes it. When the voice comes from the recorded lines, `no dialogue, no music`;
-7. **what must not appear**: the words of `estilo.evitar`, in the field the model has for it when there is one, and always `no text, no letters, no logos, no watermark, no subtitles` (`text-not-forbidden`).
+7. **what must not appear**: the list the studio answers in `evitar`, sent in the field the model has for it, or as the last line of the request when it has none. Text is always in it (`text-not-forbidden`): `no text, no letters, no logos, no watermark, no subtitles`.
 
 - **A feeling is two or three visible things**: her hand stops, she breathes out, she does not look up. "Sad" alone is a guess, and "terrified" is a grimace. Each has its cause, and the cause comes first: the noise, then the head that turns. In a wide shot the feeling is in the body, because a small face melts.
 - **Say what is there, not what is not.** Beyond the last line, a list of prohibitions puts the forbidden things in the picture. Name what stands in its place: `the shelf holds only the radio`, never `no books`.
@@ -144,7 +144,7 @@ Look at the take from the first second to the last, beside the shot, and write *
 | limbs melt in fast movement | slower movement, wider framing, or cut before the fast part |
 | the drawing turned into 3D or photo | the style words first and shorter; a first frame in the right drawing; the reference that is not a drawing |
 | letters on things | take the object that carries them out of the shot |
-| it does not join the last shot | the last frame of that take as this one's first frame |
+| it does not join the last shot | the last frame of that take as this one's first frame (`continuaDe`, which she approves with the shot) |
 
 The same fault twice, with the words changed, is not a fault of the words: put the camera elsewhere, change the size of the shot, or show the thing before and after instead of during. Three takes that did not get closer mean the shot is wrong: split it or take it to the Diretor.
 

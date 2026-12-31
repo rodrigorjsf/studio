@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { linkFolder, pointsAt } from './ligacao.mjs';
 import { pinnedGroup, readManifest, templatePins } from './pacotes-fixos.mjs';
+import { isObject, pause } from './valores.mjs';
 
 const COPIES_FOLDER = path.join('runtime', 'remotion');
 const KNOWN_ESTUDIOS = 'estudios.json';
@@ -19,13 +20,9 @@ const RENAME_ATTEMPTS = 20;
 const RENAME_PAUSE_MS = 500;
 const HELD_BY_ANOTHER_PROGRAM = new Set(['EPERM', 'EACCES', 'EBUSY']);
 
-const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-
 const sorted = (value) => (isObject(value)
   ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])]))
   : value);
-
-const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 const entryAt = (place) => fs.lstatSync(place, { throwIfNoEntry: false });
 

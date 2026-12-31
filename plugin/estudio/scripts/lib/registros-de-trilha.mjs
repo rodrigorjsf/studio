@@ -147,7 +147,7 @@ const SOUNDTRACK = {
   },
   itens: (trilha, { projetoDir }) => [
     { item: 'identidade', abertos: openIn(trilha.identidade, ['base', 'instrumentos', 'mixagem']), conteudo: trilha.identidade },
-    { item: 'motor', abertos: openIn(trilha.motor, ['servico', 'modelo', 'rota', 'duracaoMaxSeg', 'direitos', 'conferidoEm']), conteudo: trilha.motor },
+    { item: 'motor', abertos: openIn(trilha.motor, ['servico', 'modelo', 'rota', 'duracaoMaxSeg', 'direitos', 'conferidoEm']), conteudo: { ...trilha.motor, conferidoEm: undefined } },
     ...Object.entries(trilha.cantores).map(([nome, cantor]) => ({ item: `cantor:${nome}`, abertos: openIn(cantor, ['descricao', 'idioma']), conteudo: cantor })),
     ...versionsOf(trilha).map(({ item, versao }) => ({
       item, abertos: [...openBeforeMaking(versao), ...openIn(versao, ['arquivo', 'medidas']), ...missingFile(projetoDir, versao.arquivo)], conteudo: versao, arquivos: versao.arquivo ? [versao.arquivo] : [],

@@ -31,8 +31,13 @@ export function tem(tipo, recurso) {
   return perspectivaDe(tipo)?.recursos.includes(recurso) === true;
 }
 
+const TIPO_DESCONHECIDO = 'invalid-tipo';
+
 // Why a command that needs `recurso` refuses a Projeto of this `tipo`, or null when it does not.
-export const semRecurso = (tipo, recurso) => (tem(tipo, recurso) ? null : RECURSOS[recurso].recusa.replace('{tipo}', tipo));
+export function semRecurso(tipo, recurso) {
+  if (tem(tipo, recurso)) return null;
+  return perspectivaDe(tipo) ? RECURSOS[recurso].recusa.replace('{tipo}', tipo) : TIPO_DESCONHECIDO;
+}
 
 export const recursosDe = (tipo) => perspectivaDe(tipo).recursos.map((id) => ({ id, descricao: RECURSOS[id].descricao }));
 

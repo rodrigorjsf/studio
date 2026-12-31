@@ -10,12 +10,14 @@ export const EMPTY_LEDGER = { schemaVersion: 1, aprovacoes: {}, tomadas: [] };
 
 export const ledgerFileOf = (projetoDir) => path.join(projetoDir, GASTOS);
 
+const isLedger = (kept) => isObject(kept) && isObject(kept.aprovacoes) && Array.isArray(kept.tomadas) && kept.tomadas.every(isObject);
+
 // A ledger that cannot be read is never written over: what was paid for would be lost with it.
-export const isUnreadable = (file) => fs.existsSync(file) && !isObject(readJson(file));
+export const isUnreadableLedger = (projetoDir) => fs.existsSync(ledgerFileOf(projetoDir)) && !isLedger(readJson(ledgerFileOf(projetoDir)));
 
 export function ledgerOf(projetoDir) {
   const kept = readJson(ledgerFileOf(projetoDir));
-  return isObject(kept) ? { ...EMPTY_LEDGER, ...kept } : EMPTY_LEDGER;
+  return isLedger(kept) ? { ...EMPTY_LEDGER, ...kept } : EMPTY_LEDGER;
 }
 
 export const takeOf = (projetoDir, id) => ledgerOf(projetoDir).tomadas.find((take) => take.id === id) ?? null;
@@ -28,7 +30,8 @@ export const paidFor = ({ cobrado, valor }) => cobrado ?? valor;
 export const spentOn = (tomadas) => toCents(tomadas.reduce((sum, take) => sum + paidFor(take), 0));
 
 export const ACEITA = 'aceita';
-export const VEREDITOS_DA_TOMADA = [ACEITA, 'recusada', 'falhou'];
+export const FALHOU = 'falhou';
+export const VEREDITOS_DA_TOMADA = [ACEITA, 'recusada', FALHOU];
 
 const SHOT = 'plano:';
 const FINISH = 'acabamento:';
@@ -51,6 +54,9 @@ export function acceptedTakeOf(ledger, target) {
 
 // The file that stands for a shot: its accepted take, or that same take once it was lifted.
 export const finalTakeOf = (ledger, { id, video }) => acceptedTakeOf(ledger, { alvo: finishTarget(id), video }) ?? acceptedTakeOf(ledger, { alvo: shotTarget(id), video });
+
+// The picture a shot starts from when it continues another one: the last frame of that one's accepted take.
+export const lastFrameOf = ({ arquivo }) => arquivo.replace(/\.[^./]+$/, '_ultimo.png');
 
 // How many shots of a Vídeo have a take she can use, or null before it has a shot list.
 export function shotsMade(projetoDir, video, videoDir) {

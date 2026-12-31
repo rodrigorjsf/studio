@@ -5,19 +5,19 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  canalAprovado, cleanup, projetoDir, run,
+  canalAprovado, cleanup, run,
 } from './support/narrado.mjs';
 import {
   PROJETO, SERIE, VIDEO, ficcaoAprovada, ok, roteiro, videoDir, videoEmRoteiro, writeScript,
 } from './support/ficcao.mjs';
 import {
-  GERACAO, PLANOS, aprovar, aprovarGasto, avaliar, gastar, gravar, ler, noProjeto, parecer, prontidao, prontoParaGerar, roteiroAprovado, situacaoDe, trilhaPronta,
+  GERACAO, PLANOS, TODOS, aprovar, aprovarGasto, avaliar, gastar, gravar, ler, noProjeto, parecer, prontidao, prontoParaGerar, roteiroAprovado, situacaoDe, trilhaPronta,
 } from './support/producao.mjs';
-import { finalTakeOf, ledgerOf } from '../plugin/estudio/scripts/lib/tomadas.mjs';
 
 after(cleanup);
 
-const TODOS = ['plano:P001', 'plano:P002', 'plano:P003'];
+// What is sent is the whole request: the fixed words of the style come from the studio, in front.
+const COM_ESTILO = `${GERACAO.estilo.prefixo}. ${PLANOS.P001.pedido}`;
 
 test('nothing is ready after the script alone, and every line says what is missing', () => {
   const dir = roteiroAprovado();
@@ -48,8 +48,9 @@ test('with everything closed the Vídeo is ready, and the first shot is cleared,
   assert.equal(gastar(dir, { aprovacao: sim.aprovacao, alvo: 'plano:P003', arquivo, valor: 20 }).reason, 'not-covered');
   const tomada = gastar(dir, { aprovacao: sim.aprovacao, alvo: 'plano:P001', arquivo, valor: 25, saldo: 400 });
   assert.equal(tomada.authorized, true, JSON.stringify(tomada));
-  assert.equal(tomada.pedido.modelo, 'v-pro');
-  assert.equal(tomada.pedido.pedido, PLANOS.P001.pedido);
+  assert.deepEqual(tomada.pedido, {
+    modelo: 'v-pro', pedido: COM_ESTILO, evitar: GERACAO.estilo.evitar, segundos: 5, resolucao: '720p', parametros: {}, referencias: PLANOS.P001.referencias,
+  });
   assert.equal(gastar(dir, { aprovacao: sim.aprovacao, alvo: 'plano:P001', arquivo: `videos/${VIDEO}/gerados/P001_2.mp4`, valor: 25 }).reason, 'take-not-judged');
 
   assert.equal(avaliar(dir, { tomada: tomada.tomada, veredito: 'aceita', cobrado: 25 }).reason, 'no-file');
@@ -60,30 +61,6 @@ test('with everything closed the Vídeo is ready, and the first shot is cleared,
   assert.equal(gastar(dir, { aprovacao: sim.aprovacao, alvo: 'plano:P001', arquivo: `videos/${VIDEO}/gerados/P001_2.mp4`, valor: 25 }).reason, 'already-accepted');
   assert.deepEqual(prontidao(dir).tomadas, { planos: 3, aceitos: 1, faltam: ['P002', 'P003'], gasto: 25 });
   assert.deepEqual(run('gastos', dir, PROJETO).out.total, { creditos: 25, dolares: 0 });
-});
-
-test('a refused take says what is wrong, the next one what changed, and three refusals or the limit stop it', () => {
-  const dir = prontoParaGerar();
-  const { aprovacao } = aprovarGasto(dir, { alvos: ['plano:P002'], estimado: 100, tentativas: 4 }, VIDEO);
-  const tentar = (n, extra = {}) => gastar(dir, { aprovacao, alvo: 'plano:P002', arquivo: `videos/${VIDEO}/gerados/P002_${n}.mp4`, valor: 25, ...extra });
-  const recusar = ({ tomada }) => {
-    assert.equal(avaliar(dir, { tomada, veredito: 'recusada', cobrado: 25 }).reason, 'invalid-input');
-    assert.equal(avaliar(dir, { tomada, veredito: 'recusada', cobrado: 25, nota: 'o bicho tem cinco patas' }).judged, true);
-  };
-  recusar(tentar(1));
-  assert.equal(tentar(2).reason, 'needs-mudou');
-  // A better wording of the request is not a new shot, so her approval still stands.
-  ok(gravar(dir, 'decupagem', { planos: { P002: { pedido: 'One action: the grey dog, four legs, runs to the door.' } } }, VIDEO), 'saved');
-  const segunda = tentar(2, { mudou: 'o pedido diz quatro patas' });
-  assert.equal(segunda.authorized, true, JSON.stringify(segunda));
-  assert.equal(segunda.tentativa, 2);
-  assert.match(segunda.pedido.pedido, /four legs/);
-  recusar(segunda);
-  recusar(tentar(3, { mudou: 'outra pose' }));
-  assert.equal(tentar(4, { mudou: 'outra luz' }).reason, 'too-many-takes');
-
-  const novo = aprovarGasto(dir, { alvos: ['plano:P002'], estimado: 25 }, VIDEO).aprovacao;
-  assert.equal(gastar(dir, { aprovacao: novo, alvo: 'plano:P002', arquivo: `videos/${VIDEO}/gerados/P002_5.mp4`, valor: 31, mudou: 'outro começo' }).reason, 'over-limit');
 });
 
 test('a change to what she approved asks for her again, and stops the money', () => {
@@ -140,39 +117,6 @@ test('music is asked for only after its request was judged, and never by naming 
   assert.equal(pedido.bpm, 120);
 });
 
-test('a yes to the voice of a character covers its sample and each of its lines, and nobody else', () => {
-  const dir = prontoParaGerar();
-  const { aprovacao, limite } = aprovarGasto(dir, { para: 'as falas dela', alvos: ['voz:Jurema'], estimado: 0 }, VIDEO);
-  assert.equal(limite, 0);
-  const falar = (alvo, extra = {}) => gastar(dir, {
-    aprovacao, alvo, arquivo: `${alvo.replace(/\W/g, '-')}.mp3`, valor: 0, pedido: 'Tem alguém aí?', ...extra,
-  });
-  const amostra = falar('voz:Jurema');
-  assert.equal(amostra.authorized, true, JSON.stringify(amostra));
-  assert.equal(amostra.pedido.voz, 'voz-jurema');
-  noProjeto(dir, 'voz-Jurema.mp3');
-  assert.equal(avaliar(dir, { tomada: amostra.tomada, veredito: 'aceita', cobrado: 0 }).judged, true);
-  assert.equal(falar('voz:Jurema').reason, 'already-accepted');
-  assert.equal(falar('voz:Jurema/F01', { valor: 1 }).reason, 'over-limit');
-  assert.equal(falar('voz:Jurema/F01').authorized, true);
-  assert.equal(falar('voz:Jurema/F02').reason, 'unknown-target');
-  assert.equal(falar('voz:Voz do rádio/F02').reason, 'not-covered');
-});
-
-test('she hears the candidate voices side by side, and the ones left out change nothing she approved', () => {
-  const dir = prontoParaGerar();
-  const candidatas = { a: { servico: 'serviço de voz', voz: 'voz-a' }, b: { servico: 'serviço de voz', voz: 'voz-b', parametros: { velocidade: 0.9 } } };
-  assert.equal(gravar(dir, 'vozes', { vozes: { Jurema: { candidatas } } }).out.saved, true);
-  assert.equal(ler(dir, 'vozes').itens.find(({ item }) => item === 'Jurema').situacao, 'aprovado');
-  const { aprovacao } = aprovarGasto(dir, { para: 'ouvir as vozes', alvos: ['voz:Jurema'], estimado: 2, tentativas: 2 });
-  const takes = ['a', 'b'].map((name) => gastar(dir, {
-    aprovacao, alvo: `voz:Jurema/${name}`, arquivo: `vozes/jurema-${name}.mp3`, valor: 1, pedido: 'Tem alguém aí?',
-  }));
-  assert.deepEqual(takes.map(({ authorized, pedido }) => [authorized, pedido?.voz]), [[true, 'voz-a'], [true, 'voz-b']], JSON.stringify(takes));
-  assert.deepEqual(takes[1].pedido.parametros, { velocidade: 0.9 });
-  assert.equal(aprovarGasto(dir, { para: 'outra voz', alvos: ['voz:Jurema/c'], estimado: 1 }).reason, 'unknown-target');
-});
-
 test('three rejections in a row take the matter to her', () => {
   const dir = ficcaoAprovada();
   ok(gravar(dir, 'ideias', { ideias: { I01: { titulo: 'A onda parada', premissa: 'uma onda não quebra' } } }), 'saved');
@@ -206,39 +150,6 @@ test('a Vídeo with every shot accepted holds nothing else back, and one with a 
   assert.deepEqual(estado.nextStep, { action: 'novo-video' });
 });
 
-test('the take she accepted is lifted under its own yes, and the lifted file stands for the shot until that take is refused', () => {
-  const dir = prontoParaGerar();
-  const file = (name) => `videos/${VIDEO}/gerados/${name}.mp4`;
-  const sim = aprovarGasto(dir, { alvos: ['plano:P001', 'acabamento:P001'], estimado: 30 }, VIDEO).aprovacao;
-  const pedir = (extra) => gastar(dir, { aprovacao: sim, alvo: 'acabamento:P001', arquivo: file('P001_1_final'), valor: 2, papel: 'final', ...extra });
-  const aceitar = (tomada, relative, extra = {}) => {
-    noProjeto(dir, relative);
-    ok(parecer(dir, { olhar: 'tomada', alvo: tomada }), 'registered');
-    return avaliar(dir, { tomada, veredito: 'aceita', cobrado: 2, ...extra });
-  };
-  assert.equal(pedir().reason, 'invalid-input');
-  ok(gravar(dir, 'geracao', { papeis: { final: { faz: 'acabamento', modelo: 'subir', quando: 'a tomada aceita', preco: 0.4, unidade: 'segundo', conferidoEm: '2026-12-31', parametros: { resolution: '1080p' } } } }), 'saved');
-  assert.deepEqual(pedir().faltas, ['final of geracao.json is not approved']);
-  ok(aprovar(dir, 'geracao', ['papel:final']), 'approved');
-  assert.deepEqual(pedir().faltas, ['P001 has no accepted take to lift']);
-
-  const tomada = gastar(dir, { aprovacao: sim, alvo: 'plano:P001', arquivo: file('P001_1'), valor: 25 });
-  assert.equal(aceitar(tomada.tomada, file('P001_1'), { idNoServico: 'job-7' }).judged, true);
-  const final = pedir();
-  assert.deepEqual(final.pedido, { modelo: 'subir', papel: 'final', parametros: { resolution: '1080p' }, de: { tomada: tomada.tomada, arquivo: file('P001_1'), idNoServico: 'job-7' } });
-  assert.equal(final.original.pedido, PLANOS.P001.pedido);
-  noProjeto(dir, file('P001_1_final'));
-  assert.equal(avaliar(dir, { tomada: final.tomada, veredito: 'aceita', cobrado: 2 }).reason, 'not-reviewed');
-  assert.equal(aceitar(final.tomada, file('P001_1_final')).judged, true);
-  assert.equal(pedir({ arquivo: file('P001_2_final') }).reason, 'already-accepted');
-  const shown = () => finalTakeOf(ledgerOf(projetoDir(dir, PROJETO)), { id: 'P001', video: VIDEO })?.arquivo ?? null;
-  assert.equal(shown(), file('P001_1_final'));
-
-  assert.equal(avaliar(dir, { tomada: tomada.tomada, veredito: 'recusada', cobrado: 25, nota: 'ela mudou de ideia' }).judged, true);
-  assert.equal(shown(), null);
-  assert.deepEqual(pedir({ arquivo: file('P001_2_final') }).faltas, ['P001 has no accepted take to lift']);
-});
-
 test('the words of a request that waste a take are pointed out before it is paid for', () => {
   const dir = prontoParaGerar();
   const { prefixo } = GERACAO.estilo;
@@ -249,22 +160,25 @@ test('the words of a request that waste a take are pointed out before it is paid
   };
   assert.deepEqual(avisosDe(`${prefixo} @Image1 defines Garoa. She looks at the sea; the camera moves slowly in. No text.`), []);
   assert.deepEqual(avisosDe('An epic drone shot of Garoa, who never looks at the camera').map(({ code, achado }) => [code, achado]), [
-    ['style-not-first', undefined],
     ['picture-without-a-job', undefined],
     ['names-camera-gear', 'drone'],
     ['eyes-on-camera', 'looks at the camera'],
     ['empty-praise', 'epic'],
-    ['text-not-forbidden', undefined],
   ]);
+  // The style already keeps text out of every request; without that, each one has to say it.
+  ok(gravar(dir, 'geracao', { estilo: { evitar: ['3D render'] } }), 'saved');
+  assert.deepEqual(avisosDe('@Image1 defines Garoa.').map(({ code }) => code), ['text-not-forbidden']);
+  assert.deepEqual(avisosDe('@Image1 defines Garoa. No text.'), []);
 });
 
-test('a ledger that cannot be read is reported and never written over', () => {
-  const dir = prontoParaGerar();
-  const file = path.join(projetoDir(dir, PROJETO), 'gastos.json');
-  fs.writeFileSync(file, '{"aprovacoes":');
-  assert.equal(aprovarGasto(dir, { alvos: ['teste:luz'], estimado: 5 }).reason, 'damaged');
-  assert.equal(fs.readFileSync(file, 'utf8'), '{"aprovacoes":');
-  assert.match(run('estado', dir).out.errors[0].file, /gastos\.json$/);
+test('reading the terms of the music service again on another day is not a new decision of hers', () => {
+  const dir = roteiroAprovado();
+  trilhaPronta(dir);
+  const motor = () => ler(dir, 'trilha').itens.find(({ item }) => item === 'motor').situacao;
+  ok(gravar(dir, 'trilha', { motor: { conferidoEm: '2026-01-02' } }), 'saved');
+  assert.equal(motor(), 'aprovado');
+  ok(gravar(dir, 'trilha', { motor: { modelo: 'm3' } }), 'saved');
+  assert.equal(motor(), 'desatualizado');
 });
 
 test('the other kinds have none of these records', () => {

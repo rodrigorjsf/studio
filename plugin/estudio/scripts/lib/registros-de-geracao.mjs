@@ -25,7 +25,7 @@ export const METODO_PADRAO = {
   rascunhoSegMax: 10, segundosPorPlanoMin: 3, tentativasMax: 3, tamanho: '1280x720', quadrosPorSegundo: 24,
 };
 const ESBOCO_FIELDS = ['arquivo', 'duracaoSeg', 'comVozes', 'comTrilha', 'observacoes'];
-const PLANO_FIELDS = ['cena', 'inicio', 'fim', 'papel', 'personagens', 'acao', 'camera', 'falas', 'quadroInicial', 'quadroFinal', 'referencias', 'recebe', 'deixa', 'pedido', 'evitar', 'parametros'];
+const PLANO_FIELDS = ['cena', 'inicio', 'fim', 'papel', 'personagens', 'acao', 'camera', 'falas', 'continuaDe', 'quadroInicial', 'quadroFinal', 'referencias', 'recebe', 'deixa', 'pedido', 'evitar', 'parametros'];
 const REFERENCIA_FIELDS = ['arquivo', 'papel'];
 const SAME_MOMENT = 0.05;
 const SKETCH_TOLERANCE_SECONDS = 1;
@@ -131,11 +131,16 @@ const hasTimes = ({ inicio, fim }) => isNonNegativeNumber(inicio) && isNonNegati
 // What the service makes and charges for a shot: whole seconds, and never fewer than the model gives.
 export const generatedSeconds = ({ inicio, fim }, papel) => Math.max(Math.ceil(rounded(fim - inicio)), papel?.duracaoMinSeg ?? 0);
 
+// What one generation of a role costs by the record, or null while its price is not there.
+export function priceOf({ preco, unidade }, segundos) {
+  if (!isNonNegativeNumber(preco) || (unidade !== 'peca' && segundos === undefined)) return null;
+  return unidade === 'peca' ? preco : preco * segundos;
+}
+
 export function estimateOf(shots, { papeis, moeda }) {
   const costOf = (shot) => {
     const papel = papeis[shot.papel];
-    if (!papel || !isNonNegativeNumber(papel.preco) || !hasTimes(shot)) return null;
-    return papel.unidade === 'peca' ? papel.preco : papel.preco * generatedSeconds(shot, papel);
+    return papel && hasTimes(shot) ? priceOf(papel, generatedSeconds(shot, papel)) : null;
   };
   const costs = shots.map((shot) => ({ id: shot.id, custo: costOf(shot) }));
   return {
@@ -146,10 +151,21 @@ export function estimateOf(shots, { papeis, moeda }) {
   };
 }
 
-function shotProblems(say, at, plano, { roteiro, geracao, fichas }) {
+// A shot that goes on from another one starts on the last frame of that one's take, which does not exist
+// while she approves the shot list: she approves the link, and the picture comes with the take.
+function linkProblem({ continuaDe, quadroInicial, inicio }, planos) {
+  if (continuaDe === undefined) return null;
+  if (quadroInicial !== undefined) return 'comes with quadroInicial, and a shot starts from one picture: keep only one of the two';
+  const before = Object.hasOwn(planos, continuaDe) ? planos[continuaDe] : null;
+  return isObject(before) && before.inicio < inicio ? null : 'must be a shot of this list that comes before this one';
+}
+
+function shotProblems(say, at, plano, { roteiro, geracao, fichas, planos }) {
   ['cena', 'papel', 'acao', 'camera', 'recebe', 'deixa', 'pedido'].forEach((key) => textField(say, `${at}.${key}`, plano[key]));
   ['personagens', 'falas', 'evitar'].forEach((key) => textListField(say, `${at}.${key}`, plano[key]));
   ['quadroInicial', 'quadroFinal'].forEach((key) => insideField(say, `${at}.${key}`, plano[key]));
+  const unlinked = linkProblem(plano, planos);
+  if (unlinked) say(`${at}.continuaDe`, unlinked);
   if (plano.parametros !== undefined && !isObject(plano.parametros)) say(`${at}.parametros`, 'must be an object');
   if (plano.referencias !== undefined && !Array.isArray(plano.referencias)) say(`${at}.referencias`, 'must be a list of {arquivo, papel}');
   (Array.isArray(plano.referencias) ? plano.referencias : []).forEach((referencia, index) => {
@@ -196,7 +212,7 @@ const officialImagesOf = ({ nome, ficha }) => (ficha?.imagens ?? []).filter(({ u
 function shotNotices(shot, { fichas, geracao }) {
   const files = filesOf(shot);
   const unseen = (shot.personagens ?? []).map((nome) => fichas.find((ficha) => ficha.nome === nome))
-    .filter((ficha) => ficha && !shot.quadroInicial && !officialImagesOf(ficha).some((image) => files.includes(image)))
+    .filter((ficha) => ficha && !shot.quadroInicial && !shot.continuaDe && !officialImagesOf(ficha).some((image) => files.includes(image)))
     .map(({ nome }) => ({ code: 'character-without-reference', plano: shot.id, personagem: nome }));
   const minimum = methodOf(geracao).segundosPorPlanoMin;
   const isShort = hasTimes(shot) && rounded(shot.fim - shot.inicio) < minimum;
@@ -214,7 +230,7 @@ const SHOT_LIST = {
   vazio: { planos: {} },
   conferir(say, { planos }, context) {
     const geracao = context.ler('geracao');
-    mapField(say, 'planos', planos, PLANO_FIELDS, (at, plano) => shotProblems(say, at, plano, { ...context, geracao }));
+    mapField(say, 'planos', planos, PLANO_FIELDS, (at, plano) => shotProblems(say, at, plano, { ...context, geracao, planos }));
   },
   // The words of a request are the craft of who makes the shot: each paid take keeps the ones it used,
   // so a better wording does not ask for her again. What the shot shows, uses and costs does.

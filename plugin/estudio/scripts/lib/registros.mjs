@@ -16,6 +16,7 @@ import { kitOfVideo } from './kit.mjs';
 import { KIT, PROJETOS } from './layout.mjs';
 import { semRecurso, tem } from './perspectiva.mjs';
 import { findProjeto } from './projeto.mjs';
+import { holding, writeRecord } from './registro-compartilhado.mjs';
 import { GERACAO_RECORDS } from './registros-de-geracao.mjs';
 import { HISTORIA_RECORDS } from './registros-de-historia.mjs';
 import { TRILHA_RECORDS } from './registros-de-trilha.mjs';
@@ -81,17 +82,18 @@ export function contextOf(folder, projetoNome, videoNome) {
 }
 
 const folderOf = (name, context) => (RECORDS[name].doVideo ? context.videoDir : context.projetoDir);
+export const fileOf = (name, context) => path.join(folderOf(name, context), RECORDS[name].arquivo);
 // The files a record names are inside its own folder, unless it says they are inside the Projeto's.
 const filesFolderOf = (name, context) => (RECORDS[name].arquivosDoProjeto ? context.projetoDir : folderOf(name, context));
 
 // A record as it is on disk: `content` is its shape with nothing in it when the file does not exist yet.
 export function readRecord(name, context) {
-  const file = path.join(folderOf(name, context), RECORDS[name].arquivo);
+  const file = fileOf(name, context);
   const empty = { schemaVersion: 1, ...structuredClone(RECORDS[name].vazio) };
   if (!fs.existsSync(file)) return { file, content: empty, exists: false, problems: [] };
   const { value, problem } = parseJson(fs.readFileSync(file, 'utf8'));
   if (problem || !isObject(value)) return { file, content: empty, exists: true, damaged: true, problems: [problem ?? 'must be a JSON object'] };
-  return { file, content: { ...empty, ...value }, exists: true, problems: [] };
+  return { file, content: { ...empty, ...withoutNulls(value) }, exists: true, problems: [] };
 }
 
 function fingerprintOf({ conteudo, arquivos = [] }, dir) {
@@ -158,15 +160,17 @@ export function gravarRegistro(folder, projetoNome, name, editText, videoNome) {
   const locked = Object.keys(edit).find((key) => LOCKED.includes(key));
   const reserved = locked ? `${locked} is written by the studio only` : definition.reservado?.(edit);
   if (reserved) return { saved: false, reason: 'invalid-edit', ...answer, message: reserved };
-  const { file, content: before, damaged, problems } = readRecord(name, context);
-  if (damaged) return { saved: false, reason: 'damaged', ...answer, errors: problems };
-  const content = withoutNulls(merge(before, edit));
-  const errors = problemsOf(name, content, context);
-  if (errors.length > 0) return { saved: false, reason: 'invalid', ...answer, errors };
-  fs.writeFileSync(file, `${JSON.stringify(content, null, 2)}\n`);
-  return {
-    saved: true, ...answer, arquivo: definition.arquivo, itens: publicItems(name, context), avisos: noticesOf(definition, content, context),
-  };
+  return holding(fileOf(name, context), () => {
+    const { file, content: before, damaged, problems } = readRecord(name, context);
+    if (damaged) return { saved: false, reason: 'damaged', ...answer, errors: problems };
+    const content = withoutNulls(merge(before, edit));
+    const errors = problemsOf(name, content, context);
+    if (errors.length > 0) return { saved: false, reason: 'invalid', ...answer, errors };
+    writeRecord(file, content);
+    return {
+      saved: true, ...answer, arquivo: definition.arquivo, itens: publicItems(name, context), avisos: noticesOf(definition, content, context),
+    };
+  });
 }
 
 const ALL = 'todos';
@@ -180,18 +184,20 @@ export function aprovarRegistro(folder, projetoNome, name, requestText, videoNom
   if (problem || !(asked === ALL || (Array.isArray(asked) && asked.length > 0 && asked.every(isLine)))) return { approved: false, reason: 'invalid-request', message: problem ?? NEEDS_ITEMS };
   const { refusal, context, answer } = located(folder, projetoNome, name, videoNome);
   if (refusal) return { approved: false, ...refusal };
-  const { file, content, damaged, problems } = readRecord(name, context);
-  const errors = damaged ? problems : problemsOf(name, content, context);
-  if (errors.length > 0) return { approved: false, reason: 'invalid', ...answer, errors };
-  const items = itemsOf(name, context);
-  const unknown = asked === ALL ? [] : asked.filter((wanted) => !items.some(({ item }) => item === nfc(wanted)));
-  if (unknown.length > 0 || items.length === 0) return { approved: false, reason: 'unknown-item', ...answer, desconhecidos: unknown, itens: items.map(({ item }) => item) };
-  const chosen = items.filter((entry) => (asked === ALL || asked.some((wanted) => nfc(wanted) === entry.item)) && !isCurrent(entry));
-  if (chosen.length === 0) return { approved: false, reason: 'already-approved', ...answer };
-  const open = chosen.filter(({ abertos }) => abertos.length > 0).map(({ item, abertos }) => ({ item, abertos }));
-  if (open.length > 0) return { approved: false, reason: 'open-fields', ...answer, abertos: open };
-  const em = nowOf().toISOString();
-  const aprovacoes = { ...content.aprovacoes, ...Object.fromEntries(chosen.map(({ item, impressao }) => [item, { em, impressao }])) };
-  fs.writeFileSync(file, `${JSON.stringify({ ...content, aprovacoes }, null, 2)}\n`);
-  return { approved: true, ...answer, itens: chosen.map(({ item }) => item), aprovadoEm: em };
+  return holding(fileOf(name, context), () => {
+    const { file, content, damaged, problems } = readRecord(name, context);
+    const errors = damaged ? problems : problemsOf(name, content, context);
+    if (errors.length > 0) return { approved: false, reason: 'invalid', ...answer, errors };
+    const items = itemsOf(name, context);
+    const unknown = asked === ALL ? [] : asked.filter((wanted) => !items.some(({ item }) => item === nfc(wanted)));
+    if (unknown.length > 0 || items.length === 0) return { approved: false, reason: 'unknown-item', ...answer, desconhecidos: unknown, itens: items.map(({ item }) => item) };
+    const chosen = items.filter((entry) => (asked === ALL || asked.some((wanted) => nfc(wanted) === entry.item)) && !isCurrent(entry));
+    if (chosen.length === 0) return { approved: false, reason: 'already-approved', ...answer };
+    const open = chosen.filter(({ abertos }) => abertos.length > 0).map(({ item, abertos }) => ({ item, abertos }));
+    if (open.length > 0) return { approved: false, reason: 'open-fields', ...answer, abertos: open };
+    const em = nowOf().toISOString();
+    const aprovacoes = { ...content.aprovacoes, ...Object.fromEntries(chosen.map(({ item, impressao }) => [item, { em, impressao }])) };
+    writeRecord(file, { ...content, aprovacoes });
+    return { approved: true, ...answer, itens: chosen.map(({ item }) => item), aprovadoEm: em };
+  });
 }

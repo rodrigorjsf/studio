@@ -9,9 +9,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { checkPerspectivas } from '../scripts/lib/check-perspectivas.mjs';
 import {
-  canalAprovado, cleanup, cli, gravadoWithVideo, pluginRoot, projetoDir, run,
+  answerBriefing, answerChannel, briefingOf, canalAprovado, cleanup, cli, gravadoWithVideo, pluginRoot, projetoDir, readKit, run,
 } from './support/narrado.mjs';
 import { elencoPronto, PROJETO, VIDEO, videoEmRoteiro } from './support/ficcao.mjs';
+import {
+  NOMES_COMUNS, ROTEIRO, VOZ, listarNomes,
+} from './support/narracao.mjs';
 import { filesUnder } from './support/files-under.mjs';
 import { newTemporaryFolder } from './support/temporary-folder.mjs';
 
@@ -19,6 +22,7 @@ after(cleanup);
 
 const readPerspectiva = (name, root = pluginRoot) => JSON.parse(fs.readFileSync(path.join(root, 'perspectivas', name), 'utf8'));
 const COMUM = readPerspectiva('comum.json');
+const KINDS = fs.readdirSync(path.join(pluginRoot, 'perspectivas')).filter((name) => name !== 'comum.json');
 
 function packageCopy() {
   const root = path.join(newTemporaryFolder('estudio-perspectivas-'), 'estudio');
@@ -56,6 +60,9 @@ const MISTAKES = [
   ['a guide that moved', editPerspectiva('gravado.json', (p) => { p.etapas[0].guia = 'skills/novo-video/SKILL.md#nowhere'; }), /^gravado\.json the stage Briefing names the guide .*#nowhere, which has no such heading/],
   ['stages out of order', editPerspectiva('narrado.json', (p) => p.etapas.reverse()), /^narrado\.json goes through its stages in another order/],
   ['a Status that does not exist', editPerspectiva('narrado.json', (p) => { p.etapas[1].status = 'Sonho'; }), /^narrado\.json has the stage Sonho/],
+  ['a Recurso without the one it works on', editPerspectiva('narrado.json', (p) => { p.recursos = p.recursos.filter((id) => id !== 'canal'); }), /^narrado\.json has the Recurso narracao without canal, which it stands on/],
+  ['a channel with nothing about it in the Kit', editPerspectiva('narrado.json', (p) => delete p.kit.canal), /^narrado\.json needs both or neither: the Recurso canal and the canal block/],
+  ['a music folder nobody creates', editPerspectiva('narrado.json', (p) => { p.pastas = []; }), /^narrado\.json keeps its music in musica, which is not one of its pastas/],
   ['a Recurso that does not exist', editPerspectiva('narrado.json', (p) => p.recursos.push('telepatia')), /^narrado\.json has the Recurso telepatia/],
   ['a setting whose command is of another kind', editPerspectiva('gravado.json', (p) => { p.configura[1].comando = 'nova-serie'; }), /^gravado\.json configures Kit de marca with nova-serie/],
   ['a file that keeps another name', editPerspectiva('gravado.json', (p) => { p.tipo = 'gravada'; }), /^gravado\.json has the tipo gravada/],
@@ -133,9 +140,9 @@ test('no module of the CLI compares the kind of a Projeto with a name: each asks
 
 test('perspectivas lists the kinds a Projeto can have, with the words to offer each and how far it goes', () => {
   const { perspectivas } = run('perspectivas', '.').out;
-  assert.deepEqual(perspectivas.map(({ tipo }) => tipo), ['gravado', 'narrado', 'ficcao']);
-  assert.deepEqual(perspectivas.map(({ padrao }) => padrao), [true, false, false]);
-  assert.equal(perspectivas[1].vaiAte, 'Publicado');
+  const kinds = KINDS.map((name) => readPerspectiva(name)).sort((a, b) => a.ordem - b.ordem);
+  assert.deepEqual(perspectivas.map(({ tipo, padrao }) => ({ tipo, padrao })), kinds.map(({ tipo, padrao = false }) => ({ tipo, padrao })));
+  assert.equal(perspectivas.find(({ tipo }) => tipo === 'narrado').vaiAte, 'Publicado');
   for (const { escolha } of perspectivas) assert.match(escolha, /\S/);
 });
 
@@ -153,18 +160,17 @@ test('fluxo says who works and who judges at the stage of a Vídeo, what is conf
   assert.equal(run('fluxo', dir, PROJETO, 'Nenhum').out.reason, 'unknown-video');
 });
 
-test('a new Perspectiva is one new file: its Projeto, interview, folders, stages and refusals follow from it', () => {
+test('a new Perspectiva is one new file: its Projeto, interview, folders, stages, narration and refusals follow from it', () => {
   const root = packageCopy();
   const narrado = readPerspectiva('narrado.json');
-  const { canal, ...kitWithoutChannel } = narrado.kit;
   fs.writeFileSync(path.join(root, 'perspectivas', 'aula.json'), JSON.stringify({
     ...narrado,
     tipo: 'aula',
     nome: 'Aula',
     ordem: 9,
-    recursos: ['narracao', 'dossie', 'montagem'],
-    pastas: ['personagens'],
-    kit: { ...kitWithoutChannel, formato: '1:1', entregaveis: { formatos: ['1:1'], overlays: false } },
+    recursos: ['canal', 'narracao', 'dossie', 'montagem'],
+    pastas: [...narrado.pastas, 'personagens'],
+    kit: { ...narrado.kit, formato: '1:1', entregaveis: { formatos: ['1:1'], overlays: false } },
     entrevista: ['Matéria', 'Turma'],
     configura: narrado.configura.slice(0, 2),
     etapas: narrado.etapas.filter(({ status }) => status !== 'Ideia'),
@@ -180,11 +186,14 @@ test('a new Perspectiva is one new file: its Projeto, interview, folders, stages
   assert.equal(inTheCopy('novo-projeto', dir, 'Física', 'aula').created, true);
   const projeto = projetoDir(dir, 'Física');
   assert.ok(fs.existsSync(path.join(projeto, 'personagens')));
-  const briefing = path.join(projeto, 'projeto.md');
-  assert.deepEqual([...fs.readFileSync(briefing, 'utf8').matchAll(/^## (.+)$/gm)].map((m) => m[1]), ['Matéria', 'Turma']);
-  fs.writeFileSync(briefing, fs.readFileSync(briefing, 'utf8').replaceAll('_A preencher na entrevista._', 'respondido'));
-  assert.equal(inTheCopy('aprovar-kit', dir, 'Física').approved, true);
-  assert.equal(JSON.parse(fs.readFileSync(path.join(projeto, 'kit.json'), 'utf8')).formato, '1:1');
+  assert.deepEqual([...briefingOf(dir, 'Física').matchAll(/^## (.+)$/gm)].map((m) => m[1]), ['Matéria', 'Turma']);
+  answerBriefing(dir, 'Física');
+  answerChannel(dir, 'Física');
+  const kit = inTheCopy('aprovar-kit', dir, 'Física');
+  assert.equal(kit.approved, true, JSON.stringify(kit));
+  assert.equal(readKit(dir, 'Física').formato, '1:1');
+
+  assert.equal(inTheCopy('escolher-voz', dir, 'Física', JSON.stringify(VOZ)).chosen, true);
 
   const video = inTheCopy('novo-video', dir, 'Física', 'Aula 1');
   assert.equal(video.status, 'Pesquisa');
@@ -193,6 +202,17 @@ test('a new Perspectiva is one new file: its Projeto, interview, folders, stages
   assert.equal(inTheCopy('dossie', dir, 'Física', 'Aula 1').reason, 'no-dossie');
   assert.equal(inTheCopy('fluxo', dir, 'Física', 'Aula 1').agora.status, 'Pesquisa');
 
-  const channel = inTheCopy('estado', dir).projetos.find(({ id }) => id === 'Minutos Finais');
-  assert.deepEqual(channel, run('estado', dir).out.projetos?.find(({ id }) => id === 'Minutos Finais') ?? channel);
+  // As far as the narration, which reads the voice in the block of the channel.
+  assert.equal(inTheCopy('registrar-video', dir, 'Física', 'Aula 1', '{"status":"Narração"}').recorded, true);
+  const pasta = path.join(projeto, 'videos', 'Aula 1');
+  fs.writeFileSync(path.join(pasta, 'roteiro.md'), ROTEIRO);
+  listarNomes(pasta, { comuns: NOMES_COMUNS });
+  const narracao = inTheCopy('narracao', dir, 'Física', 'Aula 1');
+  assert.equal(narracao.checked, true, JSON.stringify(narracao));
+  assert.equal(narracao.voz.voz, VOZ.voz);
+  assert.ok(narracao.trechos.length > 0);
+  assert.deepEqual(inTheCopy('estado', dir).errors, []);
+  // The kinds that were there answer as before, and the plugin without the new file does not know it.
+  assert.deepEqual(readPerspectiva('narrado.json', root), narrado);
+  assert.equal(run('narracao', dir, 'Física', 'Aula 1').out.reason, 'invalid-tipo');
 });

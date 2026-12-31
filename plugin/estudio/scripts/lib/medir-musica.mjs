@@ -1,12 +1,12 @@
 // `medir-musica`: what the studio can hear of a finished piece without ears: its length, loudness, peak,
 // silences and pulse. It writes them beside the version in `trilha.json`, so what was asked for can be
 // held against what came. Whether the theme is the right one is hers to say, by listening.
-import fs from 'node:fs';
 import path from 'node:path';
 import { semRecurso, tem } from './perspectiva.mjs';
 import { mediaOf } from './medidas.mjs';
 import { runTool } from './programa.mjs';
-import { contextOf, readRecord } from './registros.mjs';
+import { holding, writeRecord } from './registro-compartilhado.mjs';
+import { contextOf, fileOf, readRecord } from './registros.mjs';
 import { sameTempo } from './registros-de-trilha.mjs';
 import { isFile, isLine, nowOf } from './valores.mjs';
 
@@ -117,18 +117,27 @@ export function medirMusica(folder, projetoNome, item, arquivo, ffmpeg, ffprobe)
   if (context.refusal) return { measured: false, ...context.refusal };
   const { projeto, tipo, projetoDir } = context;
   if (!tem(tipo, 'trilha-propria')) return { measured: false, reason: semRecurso(tipo, 'trilha-propria'), projeto, tipo };
-  const { file, content, damaged, problems } = readRecord('trilha', context);
+  const { content, damaged, problems } = readRecord('trilha', context);
   if (damaged) return { measured: false, reason: 'damaged', projeto, errors: problems };
   const [tema, versao] = item.split('/');
-  const found = content.temas[tema]?.versoes?.[versao];
+  const versionIn = ({ temas }) => temas[tema]?.versoes?.[versao];
+  const found = versionIn(content);
   if (!found) return { measured: false, reason: 'unknown-item', projeto, item };
   const source = path.join(projetoDir, ...arquivo.split('/'));
   if (!isFile(source)) return { measured: false, reason: 'no-file', projeto, arquivo };
   const measures = measuresOf(source, ffmpeg, ffprobe);
   if (!measures) return { measured: false, reason: 'unreadable-file', projeto, arquivo };
   const medidas = { ...measures, medidoEm: nowOf().toISOString() };
-  Object.assign(found, { arquivo, medidas });
-  fs.writeFileSync(file, `${JSON.stringify(content, null, 2)}\n`);
+  // Read again: measuring takes seconds, and another agent may have written the record meanwhile.
+  const kept = holding(fileOf('trilha', context), () => {
+    const { file, content: now } = readRecord('trilha', context);
+    const version = versionIn(now);
+    if (!version) return false;
+    Object.assign(version, { arquivo, medidas });
+    writeRecord(file, now);
+    return true;
+  });
+  if (!kept) return { measured: false, reason: 'unknown-item', projeto, item };
   const notice = (condition, code, extra) => (condition ? [{ code, ...extra }] : []);
   return {
     measured: true,

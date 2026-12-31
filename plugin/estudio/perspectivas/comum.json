@@ -96,6 +96,9 @@
     "narracao": {
       "descricao": "The studio narrates: a locked Narração is what every later stage is timed on and measured against.",
       "recusa": "not-narrado",
+      "requer": [
+        "canal"
+      ],
       "comandos": [
         "narracao",
         "montar-narracao",
@@ -124,6 +127,9 @@
     "dossie": {
       "descricao": "Facts held by a Dossiê de fontes, and a script judged against it.",
       "recusa": "not-narrado",
+      "requer": [
+        "narracao"
+      ],
       "comandos": [
         "dossie",
         "aprovar-roteiro"
@@ -163,6 +169,9 @@
     "curtos": {
       "descricao": "Shorts made from the topic of a long Vídeo.",
       "recusa": "not-narrado",
+      "requer": [
+        "narracao"
+      ],
       "comandos": [
         "novo-curto",
         "montar-curto"
@@ -171,6 +180,9 @@
     "acervo": {
       "descricao": "Third-party images, clips and music, each with its licence recorded.",
       "recusa": "not-narrado",
+      "requer": [
+        "canal"
+      ],
       "comandos": [
         "registrar-licenca",
         "importar-musica",

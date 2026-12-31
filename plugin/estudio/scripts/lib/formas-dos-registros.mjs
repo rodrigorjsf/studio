@@ -121,7 +121,7 @@ export const FORMAS = {
         faz: 'video | imagem | acabamento: it lifts a take she already accepted', modelo: 'text', quando: 'text: which shots it is for', aceita: 'list of text: what can be sent with a request', duracaoMinSeg: 'number', duracaoMaxSeg: 'number', resolucao: 'text', preco: 'number, for each unidade', unidade: 'segundo | peca', parametros: 'object: what is always sent', conferidoEm: 'date (ISO) the limits and the price were read',
       },
     },
-    estilo: { prefixo: 'text in English: the fixed words that open every request', evitar: 'list of text' },
+    estilo: { prefixo: 'text in English: the fixed words the studio puts in front of every request', evitar: 'list of text: what no request may bring' },
     metodo: {
       rascunhoSegMax: 'number', segundosPorPlanoMin: 'number', tentativasMax: 'number', tamanho: 'text, as 1280x720', quadrosPorSegundo: 'number',
     },
@@ -132,7 +132,7 @@ export const FORMAS = {
   decupagem: {
     planos: {
       '<P001>': {
-        cena: 'a scene of the script', inicio: 'number: second', fim: 'number: second', papel: 'a role of geracao that makes video', personagens: 'list of names', acao: 'text: the one action', camera: 'text: the framing and the one move', falas: 'list of lines of the script', quadroInicial: 'a file inside the Projeto', quadroFinal: 'a file inside the Projeto', referencias: [{ arquivo: 'a file inside the Projeto', papel: 'text: what the picture is for' }], recebe: 'text: the state it starts from', deixa: 'text: the state it ends in', pedido: 'text: the whole request, in English', evitar: 'list of text', parametros: 'object',
+        cena: 'a scene of the script', inicio: 'number: second', fim: 'number: second', papel: 'a role of geracao that makes video', personagens: 'list of names', acao: 'text: the one action', camera: 'text: the framing and the one move', falas: 'list of lines of the script', continuaDe: 'an earlier shot of this list, whose last frame this one starts from', quadroInicial: 'a file inside the Projeto', quadroFinal: 'a file inside the Projeto', referencias: [{ arquivo: 'a file inside the Projeto', papel: 'text: what the picture is for' }], recebe: 'text: the state it starts from', deixa: 'text: the state it ends in', pedido: 'text in English: the whole request, without the fixed words of the style', evitar: 'list of text: what this shot adds to the exclusions of the style', parametros: 'object',
       },
     },
   },

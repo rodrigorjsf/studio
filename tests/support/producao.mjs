@@ -140,6 +140,8 @@ export const PLANOS = {
   P003: plano('C03', 10, 12, {}),
 };
 
+export const TODOS = Object.keys(PLANOS).map((id) => `plano:${id}`);
+
 export function planosProntos(dir) {
   ok(gravar(dir, 'geracao', GERACAO), 'saved');
   ok(aprovar(dir, 'geracao'), 'approved');

@@ -22,6 +22,8 @@ export const nowOf = (environment = process.env) => new Date(environment.ESTUDIO
 
 export const isPercentage = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
 
+export const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
 export const byName = (a, b) => a.localeCompare(b, 'pt-BR');
 
 export const HOUR_MS = 60 * 60 * 1000;

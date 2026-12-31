@@ -30,7 +30,7 @@ import { dueMarkOf, remindersOf } from './lembretes.mjs';
 import { SHORTS_PER_TOPIC } from './limites.mjs';
 import { SCRIPT_INVALID, readScript, scriptState } from './roteiro-de-ficcao.mjs';
 import { seriesOf } from './serie.mjs';
-import { shotsMade } from './tomadas.mjs';
+import { isUnreadableLedger, ledgerFileOf, shotsMade } from './tomadas.mjs';
 import { untoldVersionChanges, videoFolderOf } from './versao-do-plugin.mjs';
 import { byName, isIsoDate, isLine, isNonNegativeNumber, nowOf, wholeCount } from './valores.mjs';
 
@@ -237,6 +237,7 @@ export function estado(folder) {
     }
 
     checkRecords(dir, REGISTROS_DO_PROJETO);
+    if (isUnreadableLedger(dir) && !errors.some(({ file }) => file === rel(ledgerFileOf(dir)))) fail(ledgerFileOf(dir), 'must hold aprovacoes, an object, and tomadas, a list');
     const measured = [];
     const dueMarks = [];
     const longVideos = new Set();

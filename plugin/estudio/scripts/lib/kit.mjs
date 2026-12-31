@@ -312,6 +312,7 @@ const KIT_SHAPE = shape({
   entregaveis: shape({ formatos: nonEmptyListOf(oneOf(FORMATOS)), overlays: flag }),
   plataformas: PLATAFORMAS_CHECK,
   creditos: shape({ porVideo: budget, porMes: budget }),
+  dolares: optional(shape({ porVideo: dollars, porMes: dollars })),
   fazer: listOf(text),
   evitar: listOf(text),
   glossario: listOf(text),

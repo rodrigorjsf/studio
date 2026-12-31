@@ -11,11 +11,12 @@ import { semRecurso, tem } from './perspectiva.mjs';
 import { readiness } from './prontidao.mjs';
 import { contextOf, isCurrent, itemsOf } from './registros.mjs';
 import {
-  ACABAMENTO, BASE, MOEDAS, estimateOf, methodOf, roleItem, shotsOf,
+  ACABAMENTO, BASE, MOEDAS, estimateOf, generatedSeconds, methodOf, priceOf, roleItem, shotsOf,
 } from './registros-de-geracao.mjs';
+import { holding, writeRecord } from './registro-compartilhado.mjs';
 import { isMade, openBeforeMaking, requestOf } from './registros-de-trilha.mjs';
 import {
-  ACEITA, VEREDITOS_DA_TOMADA, acceptedTakeOf, isUnreadable, ledgerFileOf, ledgerOf, paidFor, shotTarget, spentOn, takesOf, toCents,
+  ACEITA, FALHOU, VEREDITOS_DA_TOMADA, acceptedTakeOf, isUnreadableLedger, lastFrameOf, ledgerFileOf, ledgerOf, paidFor, shotTarget, spentOn, takesOf, toCents,
 } from './tomadas.mjs';
 import {
   isFile, isLine, isNonNegativeNumber, isObject, isPositiveCount, isPositiveNumber, isText, nowOf, parseJsonObject,
@@ -54,10 +55,13 @@ function located(folder, projetoNome, videoNome) {
   if (context.refusal) return context;
   const { projeto, tipo, projetoDir } = context;
   if (!tem(tipo, 'tomadas-pagas')) return { refusal: { reason: semRecurso(tipo, 'tomadas-pagas'), projeto, tipo } };
-  return isUnreadable(ledgerFileOf(projetoDir)) ? { refusal: { reason: 'damaged', projeto, arquivo: GASTOS } } : { context, projeto };
+  return isUnreadableLedger(projetoDir) ? { refusal: { reason: 'damaged', projeto, arquivo: GASTOS } } : { context, projeto };
 }
 
-const saveLedger = ({ projetoDir }, ledger) => fs.writeFileSync(ledgerFileOf(projetoDir), `${JSON.stringify(ledger, null, 2)}\n`);
+const saveLedger = ({ projetoDir }, ledger) => writeRecord(ledgerFileOf(projetoDir), ledger);
+
+// What a target of one Vídeo is refused with when the yes, or the command, names none.
+const OF_ONE_VIDEO = 'a plano, an acabamento and a line of a character are of one Vídeo: aprovar-gasto must name it';
 
 const nextId = (prefix, count) => `${prefix}${String(count + 1).padStart(3, '0')}`;
 
@@ -96,8 +100,7 @@ function approvalProblem({
 const monthOf = (moment) => moment.slice(0, 7);
 
 function ceilingProblem({ kit, video }, ledger, { moeda, estimado, em }) {
-  if (moeda !== 'creditos') return null;
-  const { porVideo = null, porMes = null } = kit?.creditos ?? {};
+  const { porVideo = null, porMes = null } = kit?.[moeda] ?? {};
   const approved = Object.values(ledger.aprovacoes).filter((entry) => entry.moeda === moeda);
   const sum = (entries) => entries.reduce((total, entry) => total + entry.estimado, 0);
   const noVideo = sum(approved.filter((entry) => video !== undefined && entry.video === video));
@@ -115,22 +118,26 @@ export function aprovarGasto(folder, projetoNome, inputText, videoNome) {
   const refuse = (reason, extra = {}) => ({ approved: false, reason, projeto, ...extra });
   const alvos = [...new Set(input.alvos.map((alvo) => `${kindOf(alvo)}:${nameOf(alvo)}`))];
   const unknown = alvos.filter((alvo) => !EXISTS[kindOf(alvo)](nameOf(alvo), context));
-  if (unknown.length > 0) return refuse('unknown-target', { alvos: unknown, message: context.video ? 'no record of the studio describes them' : 'no record describes them; a plano is of one Vídeo: name it' });
+  if (unknown.length > 0) return refuse('unknown-target', { alvos: unknown, message: context.video ? 'no record of the studio describes them' : `no record describes them; ${OF_ONE_VIDEO}` });
   const { tentativas = 1, moeda, estimado } = input;
   const shots = shotsOf(context.video ? context.ler('decupagem') : { planos: {} }).filter(({ id }) => alvos.includes(shotTarget(id)));
   const { total, semPreco, moeda: priced } = estimateOf(shots, context.ler('geracao'));
   if (semPreco.length > 0) return refuse('no-price', { planos: semPreco });
   if (shots.length > 0 && (priced !== moeda || estimado + CENT < total * tentativas)) return refuse('below-estimate', { estimado, moeda, doEstudio: toCents(total * tentativas), moedaDaGeracao: priced });
-  const ledger = ledgerOf(context.projetoDir);
-  const em = nowOf().toISOString();
-  const over = ceilingProblem(context, ledger, { moeda, estimado, em });
-  if (over) return refuse('over-budget', { estimado, ...over });
-  const id = nextId('G', Object.keys(ledger.aprovacoes).length);
-  const entry = {
-    para: input.para, alvos, ...(context.video && { video: context.video }), estimado, moeda, tentativas, palavrasDela: input.palavrasDela.trim(), em,
-  };
-  saveLedger(context, { ...ledger, aprovacoes: { ...ledger.aprovacoes, [id]: entry } });
-  return { approved: true, projeto, aprovacao: id, ...entry, limite: stopLimit(estimado, toCents) };
+  return holding(ledgerFileOf(context.projetoDir), () => {
+    const ledger = ledgerOf(context.projetoDir);
+    const em = nowOf().toISOString();
+    const over = ceilingProblem(context, ledger, { moeda, estimado, em });
+    if (over) return refuse('over-budget', { estimado, moeda, ...over });
+    const id = nextId('G', Object.keys(ledger.aprovacoes).length);
+    const entry = {
+      para: input.para, alvos, ...(context.video && { video: context.video }), estimado, moeda, tentativas, palavrasDela: input.palavrasDela.trim(), em,
+    };
+    saveLedger(context, { ...ledger, aprovacoes: { ...ledger.aprovacoes, [id]: entry } });
+    return {
+      approved: true, projeto, aprovacao: id, ...entry, limite: stopLimit(estimado, toCents), avisos: context.kit?.[moeda] ? [] : [{ code: 'no-ceiling', moeda }],
+    };
+  });
 }
 
 const approvedItem = (name, context, wanted) => {
@@ -140,17 +147,46 @@ const approvedItem = (name, context, wanted) => {
 
 const notReady = (faltas) => ({ reason: 'not-ready', faltas });
 
-// What each kind of target needs before money goes into it, and the request the ledger keeps of it.
+// The words of a request as they are sent: the fixed ones of the style in front, once, and its exclusions
+// beside the shot's own.
+function styled({ estilo }, pedido, evitar = []) {
+  const prefixo = estilo.prefixo?.trim() ?? '';
+  const words = pedido.trim();
+  const opens = prefixo === '' || words.startsWith(prefixo);
+  const exclusions = [...new Set([...(estilo.evitar ?? []), ...evitar])];
+  return {
+    pedido: opens ? words : `${prefixo}${/[.!?:]$/.test(prefixo) ? '' : '.'} ${words}`,
+    ...(exclusions.length > 0 && { evitar: exclusions }),
+  };
+}
+
+// The first picture of a shot: its own, or the last frame of the take she accepted of the shot before.
+function firstFrame({ continuaDe, quadroInicial }, { projetoDir, video }) {
+  if (!continuaDe) return { quadroInicial };
+  const before = acceptedTakeOf(ledgerOf(projetoDir), { alvo: shotTarget(continuaDe), video });
+  if (!before) return { falta: `${continuaDe}, which this shot goes on from, has no accepted take` };
+  const frame = lastFrameOf(before);
+  return isFile(path.join(projetoDir, ...frame.split('/'))) ? { quadroInicial: frame } : { falta: `${frame}: save there the last frame of ${before.id}` };
+}
+
+// What each kind of target needs before money goes into it, the request the ledger keeps of it and what
+// the record says it costs.
 const PREPARED = {
   plano(name, context) {
     const { pronto, itens, shots } = readiness(context);
     if (!pronto) return notReady(itens.filter(({ faltas }) => faltas.length > 0).map(({ item, faltas }) => `${item}: ${faltas[0]}${faltas.length > 1 ? ` (and ${faltas.length - 1} more)` : ''}`));
-    const { papeis } = context.ler('geracao');
-    const { papel, pedido, evitar, parametros, referencias, quadroInicial, quadroFinal } = shots.find(({ id }) => id === name);
+    const geracao = context.ler('geracao');
+    const shot = shots.find(({ id }) => id === name);
+    const { pedido, evitar, parametros, referencias, quadroFinal } = shot;
+    const role = geracao.papeis[shot.papel];
+    const { quadroInicial, falta } = firstFrame(shot, context);
+    if (falta) return notReady([falta]);
+    const segundos = generatedSeconds(shot, role);
     return {
       pedido: {
-        modelo: papeis[papel].modelo, pedido, evitar, parametros: { ...papeis[papel].parametros, ...parametros }, referencias, quadroInicial, quadroFinal,
+        modelo: role.modelo, ...styled(geracao, pedido, evitar), segundos, resolucao: role.resolucao, parametros: { ...role.parametros, ...parametros }, referencias, quadroInicial, quadroFinal,
       },
+      preco: priceOf(role, segundos),
     };
   },
   // It lifts the take she accepted (an upscale, or the service's own final of a draft) and makes no new one.
@@ -162,13 +198,16 @@ const PREPARED = {
     const take = acceptedTakeOf(ledgerOf(context.projetoDir), { alvo: shotTarget(name), video: context.video });
     if (!take) return notReady([`${name} has no accepted take to lift`]);
     const {
-      id, arquivo, idNoServico, modelo, pedido, evitar, parametros: sent, referencias, quadroInicial, quadroFinal,
+      id, arquivo, idNoServico, modelo, pedido, evitar, segundos, resolucao, parametros: sent, referencias, quadroInicial, quadroFinal,
     } = take;
     return {
-      pedido: { modelo: role.modelo, papel, parametros: { ...role.parametros, ...parametros }, de: { tomada: id, arquivo, ...(idNoServico && { idNoServico }) } },
-      original: {
-        modelo, pedido, evitar, parametros: sent, referencias, quadroInicial, quadroFinal,
+      pedido: {
+        modelo: role.modelo, papel, resolucao: role.resolucao, parametros: { ...role.parametros, ...parametros }, de: { tomada: id, arquivo, ...(idNoServico && { idNoServico }) },
       },
+      original: {
+        modelo, pedido, evitar, segundos, resolucao, parametros: sent, referencias, quadroInicial, quadroFinal,
+      },
+      preco: priceOf(role, segundos),
     };
   },
   tema(name, context) {
@@ -202,7 +241,12 @@ function ofRole(context, { papel, pedido, parametros, segundos }, { approved }) 
   if (approved && ![BASE, roleItem(papel)].every((item) => approvedItem('geracao', context, item))) return notReady([`${papel} of geracao.json is not approved`]);
   const longest = methodOf(geracao).rascunhoSegMax;
   if (!approved && role.faz === 'video' && !(isPositiveNumber(segundos) && segundos <= longest)) return { reason: 'invalid-input', message: `segundos must say how long the test is, up to ${longest} s` };
-  return { pedido: { modelo: role.modelo, papel, pedido, parametros: { ...role.parametros, ...parametros }, ...(segundos && { segundos }) } };
+  return {
+    pedido: {
+      modelo: role.modelo, papel, ...styled(geracao, pedido), resolucao: role.resolucao, parametros: { ...role.parametros, ...parametros }, ...(segundos && { segundos }),
+    },
+    preco: priceOf(role, segundos),
+  };
 }
 
 function takeProblem({
@@ -223,17 +267,24 @@ export function gastarTomada(folder, projetoNome, inputText) {
   if (problem) return { authorized: false, reason: 'invalid-input', message: problem };
   const first = located(folder, projetoNome);
   if (first.refusal) return { authorized: false, ...first.refusal };
-  const ledger = ledgerOf(first.context.projetoDir);
-  const { projeto } = first;
+  return holding(ledgerFileOf(first.context.projetoDir), () => clearTake(folder, projetoNome, input, first));
+}
+
+// How many of the tries she said yes to a target has used: one that never came and cost nothing used none.
+const triesUnder = ({ tomadas }, aprovacao, alvo) => tomadas
+  .filter((take) => take.aprovacao === aprovacao && take.alvo === alvo && !(take.veredito === FALHOU && take.cobrado === 0)).length;
+
+function clearTake(folder, projetoNome, input, { context: ofProjeto, projeto }) {
+  const ledger = ledgerOf(ofProjeto.projetoDir);
   const refuse = (reason, extra = {}) => ({ authorized: false, reason, projeto, ...extra });
   const approval = Object.hasOwn(ledger.aprovacoes, input.aprovacao) ? ledger.aprovacoes[input.aprovacao] : null;
   if (!approval) return refuse('no-approval', { aprovacoes: Object.keys(ledger.aprovacoes) });
   const alvo = `${kindOf(input.alvo)}:${nameOf(input.alvo)}`;
   if (!covers(approval, alvo)) return refuse('not-covered', { alvo, alvos: approval.alvos, message: 'one yes never reaches another expense: ask her for this one' });
   const { video } = approval;
-  const context = video === undefined ? first.context : contextOf(folder, projetoNome, video);
+  const context = video === undefined ? ofProjeto : contextOf(folder, projetoNome, video);
   if (context.refusal) return refuse(context.refusal.reason);
-  if (!EXISTS[kindOf(alvo)](nameOf(alvo), context)) return refuse('unknown-target', { alvo });
+  if (!EXISTS[kindOf(alvo)](nameOf(alvo), context)) return refuse('unknown-target', { alvo, message: video === undefined ? `no record describes it; ${OF_ONE_VIDEO}` : 'no record of the studio describes it' });
 
   const earlier = takesOf(ledger, { alvo, video });
   const waiting = earlier.find(({ veredito }) => veredito === null);
@@ -241,13 +292,17 @@ export function gastarTomada(folder, projetoNome, inputText) {
   const accepted = acceptedTakeOf(ledger, { alvo, video });
   if (accepted) return refuse('already-accepted', { tomada: accepted.id, arquivo: accepted.arquivo });
   const judged = earlier.filter(({ veredito }) => veredito === 'recusada');
-  if (judged.length > 0 && !input.mudou) return refuse('needs-mudou', { ultima: judged.at(-1).id, nota: judged.at(-1).nota, message: 'say in mudou the one thing that changes, or the next take teaches nothing' });
   const under = judged.filter(({ aprovacao }) => aprovacao === input.aprovacao).length;
   const { tentativasMax } = methodOf(context.ler('geracao'));
   if (under >= tentativasMax) return refuse('too-many-takes', { recusadas: under, tentativasMax, message: 'stop and take it to her: another way of making it, or a new yes' });
+  const feitas = triesUnder(ledger, input.aprovacao, alvo);
+  if (feitas >= approval.tentativas) return refuse('no-tries-left', { feitas, tentativas: approval.tentativas, message: 'she said yes to that many tries of it: ask her for another one' });
+  if (judged.length > 0 && !input.mudou) return refuse('needs-mudou', { ultima: judged.at(-1).id, nota: judged.at(-1).nota, message: 'say in mudou the one thing that changes, or the next take teaches nothing' });
 
   const prepared = PREPARED[kindOf(alvo)](nameOf(alvo), context, input);
   if (prepared.reason) return refuse(prepared.reason, { alvo, ...prepared });
+  const { preco: noRegistro = null } = prepared;
+  if (input.valor === 0 && noRegistro > 0) return refuse('no-quote', { valor: 0, noRegistro, message: 'ask the service for the price of this call; when her plan covers it, write that price in geracao first' });
   const arquivo = nfc(input.arquivo);
   const destino = path.join(context.projetoDir, ...arquivo.split('/'));
   if (ledger.tomadas.some((take) => take.arquivo === arquivo) || fs.existsSync(destino)) return refuse('duplicate-file', { arquivo });
@@ -256,7 +311,6 @@ export function gastarTomada(folder, projetoNome, inputText) {
   const limite = stopLimit(approval.estimado, toCents);
   if (gasto + input.valor > limite + CENT) return refuse('over-limit', { gasto, valor: input.valor, estimado: approval.estimado, limite, message: `past the approved estimate by more than ${OVERSPEND_MARGIN * 100}%: ask her again` });
 
-  const expected = kindOf(alvo) === 'plano' ? estimateOf(shotsOf(context.ler('decupagem')), context.ler('geracao')).porPlano[nameOf(alvo)] : undefined;
   const take = {
     id: nextId('T', ledger.tomadas.length),
     aprovacao: input.aprovacao,
@@ -284,7 +338,7 @@ export function gastarTomada(folder, projetoNome, inputText) {
     destino,
     gasto: toCents(gasto + input.valor),
     limite,
-    avisos: expected !== undefined && Math.abs(input.valor - expected) > expected * PRICE_DIFFERENCE ? [{ code: 'price-differs', cotado: input.valor, noRegistro: expected }] : [],
+    avisos: noRegistro !== null && Math.abs(input.valor - noRegistro) > noRegistro * PRICE_DIFFERENCE + CENT ? [{ code: 'price-differs', cotado: input.valor, noRegistro }] : [],
   };
 }
 
@@ -304,6 +358,10 @@ export function avaliarTomada(folder, projetoNome, inputText) {
   if (problem) return { judged: false, reason: 'invalid-input', message: problem };
   const { refusal, context, projeto } = located(folder, projetoNome);
   if (refusal) return { judged: false, ...refusal };
+  return holding(ledgerFileOf(context.projetoDir), () => judgeTake(context, projeto, input));
+}
+
+function judgeTake(context, projeto, input) {
   const refuse = (reason, extra = {}) => ({ judged: false, reason, projeto, tomada: input.tomada, ...extra });
   const ledger = ledgerOf(context.projetoDir);
   const take = ledger.tomadas.find(({ id }) => id === input.tomada);
