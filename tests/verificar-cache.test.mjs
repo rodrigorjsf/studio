@@ -139,7 +139,7 @@ test('the answer keeps its shape from the first check to the cached ones', () =>
   const first = machine.check();
   const cached = machine.check();
 
-  assert.deepEqual(Object.keys(first), ['os', 'missing', 'tools', 'remotion', 'speechGpu']);
+  assert.deepEqual(Object.keys(first), ['os', 'missing', 'tools', 'remotion', 'remotionOnComputer', 'speechGpu']);
   assert.deepEqual(Object.keys(first.tools), ['node', 'ffmpeg', 'ffprobe', 'python', 'ytdlp']);
   assert.deepEqual(cached, first);
 });

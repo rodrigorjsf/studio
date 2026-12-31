@@ -16,12 +16,13 @@
 // passes them before submitting; the balance is read again before each one.
 import fs from 'node:fs';
 import path from 'node:path';
-import { isFinished, nfc, subfolders } from './estado.mjs';
+import { nfc, subfolders } from './estado.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
 import {
   GENERATED_FILE, GERADOS, GERADOS_REGISTRO, HIGGSEDIT, HIGGSEDIT_PEDIDOS, HIGGSEDIT_REGISTRO, PLANO, VIDEO_DOC,
 } from './layout.mjs';
 import { kitOfVideo } from './kit.mjs';
+import { isFinished } from './perspectiva.mjs';
 import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
 import { isNonNegativeNumber, isObject, parseJson, readJson } from './valores.mjs';
 

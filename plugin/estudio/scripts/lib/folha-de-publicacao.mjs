@@ -16,6 +16,7 @@ import { hashEvenCleaned } from './limpeza-registro.mjs';
 import { TITULO_MAX_CARACTERES } from './limites.mjs';
 import { layoutPlanOf } from './miniaturas-do-video.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import { beatsOf } from './roteiro.mjs';
 import {
   characterCount, clockOf, isFile, isLine, isObject, isText, normalizedLine, readJson,
@@ -261,7 +262,7 @@ function sheetInputs(folder, projetoNome, videoNome) {
   if (found.refusal) return { refusal: found.refusal };
   const { projeto, video, dir, tipo } = found;
   const refuse = (reason, extra = {}) => ({ refusal: { reason, projeto, video, ...extra } });
-  if (tipo !== 'narrado') return refuse('not-narrado');
+  if (!tem(tipo, 'canal')) return refuse(semRecurso(tipo, 'canal'));
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return { refusal };
   if (isShort(record)) return refuse('not-long-video', { videoLongo: record.videoLongo });

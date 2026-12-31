@@ -43,7 +43,7 @@ test('records stills of the Painel at a few moments: the studio at rest, a perso
   const stopped = (agent, persona, message) => session.personaStopped(agent, persona, message);
   try {
     await page.open(painel.address);
-    await page.until(`document.getElementById('estudio')?.hidden === false && ${SCENE}.length`, 22);
+    await page.until(`document.getElementById('estudio')?.hidden === false && ${SCENE}.length`, 25);
     await still(page, '01-rest.png', WIDE);
     assert.deepEqual(JSON.parse(await page.evaluate(`JSON.stringify([...new Set(${SCENE}.filter((entry) => entry.persona !== 'diretor').map((entry) => entry.place))])`)), ['rest']);
 

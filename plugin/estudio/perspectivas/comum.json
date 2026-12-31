@@ -1,0 +1,308 @@
+{
+  "schemaVersion": 1,
+  "status": [
+    {
+      "nome": "Briefing",
+      "esperaPorEla": true,
+      "terminada": false
+    },
+    {
+      "nome": "Ideia",
+      "esperaPorEla": true,
+      "terminada": false
+    },
+    {
+      "nome": "Pesquisa",
+      "esperaPorEla": false,
+      "terminada": false
+    },
+    {
+      "nome": "Roteiro",
+      "esperaPorEla": false,
+      "terminada": false
+    },
+    {
+      "nome": "Pré-produção",
+      "esperaPorEla": false,
+      "terminada": false
+    },
+    {
+      "nome": "Geração",
+      "esperaPorEla": false,
+      "terminada": false
+    },
+    {
+      "nome": "Narração",
+      "esperaPorEla": false,
+      "terminada": false
+    },
+    {
+      "nome": "Planejamento",
+      "esperaPorEla": false,
+      "terminada": false
+    },
+    {
+      "nome": "Construção",
+      "esperaPorEla": false,
+      "terminada": false
+    },
+    {
+      "nome": "QC interno",
+      "esperaPorEla": false,
+      "terminada": false
+    },
+    {
+      "nome": "Revisão",
+      "esperaPorEla": true,
+      "terminada": false
+    },
+    {
+      "nome": "Ajustes",
+      "esperaPorEla": false,
+      "terminada": false
+    },
+    {
+      "nome": "Aprovado",
+      "esperaPorEla": false,
+      "terminada": false
+    },
+    {
+      "nome": "Entregue",
+      "esperaPorEla": false,
+      "terminada": true
+    },
+    {
+      "nome": "Publicado",
+      "esperaPorEla": false,
+      "terminada": true
+    },
+    {
+      "nome": "Arquivado",
+      "esperaPorEla": false,
+      "terminada": true
+    }
+  ],
+  "recursos": {
+    "gravacao": {
+      "descricao": "Her recording: Original, Master, ingest, transcript, Zona do rosto and Pré-corte.",
+      "recusa": "{tipo}-has-no-recording",
+      "comandos": [
+        "zona-do-rosto",
+        "ingerir",
+        "pausas",
+        "precorte"
+      ]
+    },
+    "narracao": {
+      "descricao": "The studio narrates: a locked Narração is what every later stage is timed on and measured against.",
+      "recusa": "not-narrado",
+      "requer": [
+        "canal"
+      ],
+      "comandos": [
+        "narracao",
+        "montar-narracao",
+        "alinhar-narracao",
+        "aprovar-narracao",
+        "reabrir-trechos",
+        "desfazer-reabertura",
+        "mixar-audio",
+        "partes-do-render",
+        "juntar-render",
+        "previa-do-render",
+        "juntar-previa",
+        "claridade",
+        "momentos-do-convite",
+        "profundidade",
+        "animar",
+        "registrar-critica-3d",
+        "registrar-animador-3d",
+        "numeros-da-cena",
+        "andamento-das-animacoes",
+        "segunda-opiniao",
+        "receber-lista-de-arquivo",
+        "receber-imagens-geradas"
+      ]
+    },
+    "dossie": {
+      "descricao": "Facts held by a Dossiê de fontes, and a script judged against it.",
+      "recusa": "not-narrado",
+      "requer": [
+        "narracao"
+      ],
+      "comandos": [
+        "dossie",
+        "aprovar-roteiro"
+      ]
+    },
+    "canal": {
+      "descricao": "The Kit's `canal` block and what stands on it: topic and Aposta, voice, packaging, thumbnails, the publication sheet, the channel's numbers and variety.",
+      "recusa": "not-narrado",
+      "comandos": [
+        "dissecar",
+        "concluir-dissecacao",
+        "conferir-temas",
+        "conferir-apostas",
+        "escolher-tema",
+        "liberar-consulta-vidiq",
+        "devolver-consulta-vidiq",
+        "trocar-promessa",
+        "registrar-embalagem",
+        "embalagem",
+        "exemplo-de-miniatura",
+        "aprovar-layout",
+        "miniatura",
+        "folha-de-publicacao",
+        "escolher-voz",
+        "registrar-teste",
+        "registrar-tentativa",
+        "registrar-hipotese",
+        "numeros-para-analise",
+        "conferir-analise",
+        "registrar-retencao",
+        "registrar-alcance",
+        "registrar-mudanca",
+        "conferir-variedade",
+        "registrar-variedade"
+      ]
+    },
+    "curtos": {
+      "descricao": "Shorts made from the topic of a long Vídeo.",
+      "recusa": "not-narrado",
+      "requer": [
+        "narracao"
+      ],
+      "comandos": [
+        "novo-curto",
+        "montar-curto"
+      ]
+    },
+    "acervo": {
+      "descricao": "Third-party images, clips and music, each with its licence recorded.",
+      "recusa": "not-narrado",
+      "requer": [
+        "canal"
+      ],
+      "comandos": [
+        "registrar-licenca",
+        "importar-musica",
+        "escolher-musica",
+        "bloco-de-creditos"
+      ]
+    },
+    "montagem": {
+      "descricao": "The stages from the Plano to the published Vídeo, montaged in Remotion.",
+      "recusa": "{tipo}-stage-not-built",
+      "comandos": [
+        "plano",
+        "aprovar-plano",
+        "aprovar-automatico",
+        "conferir-notion",
+        "nova-versao",
+        "abrir-revisao",
+        "decidir-revisao",
+        "entregar",
+        "texto-do-post",
+        "revisar-texto",
+        "arquivar",
+        "publicar",
+        "registrar-desempenho",
+        "prova",
+        "qc",
+        "qc-interno",
+        "registrar-excecao",
+        "comandos-de-render",
+        "registrar-render",
+        "aprovar-creditos",
+        "gastar-creditos",
+        "aprovar-custo",
+        "gastar-custo",
+        "anular-custo",
+        "folha-do-flow",
+        "ingerir-flow",
+        "limpar-publicado",
+        "aprovar-higgsedit",
+        "gastar-higgsedit"
+      ]
+    },
+    "historia": {
+      "descricao": "Invented stories: Séries, Fichas de personagem and a script in scenes, with no fact to prove.",
+      "recusa": "not-ficcao",
+      "comandos": [
+        "nova-serie",
+        "editar-serie",
+        "nova-ficha",
+        "editar-ficha",
+        "aprovar-ficha",
+        "elenco",
+        "roteiro-de-ficcao",
+        "aprovar-roteiro-de-ficcao"
+      ]
+    },
+    "trilha-propria": {
+      "descricao": "Music of its own: a sound identity, themes with versions asked of a music service, and the cue sheet of each Vídeo.",
+      "recusa": "{tipo}-makes-no-music",
+      "requer": [
+        "tomadas-pagas"
+      ],
+      "comandos": [
+        "medir-musica"
+      ]
+    },
+    "video-gerado": {
+      "descricao": "Vídeos made whole of generated clips: the shot list, the sketch and the check that everything is closed before the first paid shot.",
+      "recusa": "{tipo}-makes-no-clips",
+      "requer": [
+        "historia",
+        "tomadas-pagas"
+      ],
+      "comandos": [
+        "prontidao",
+        "montar-esboco"
+      ]
+    },
+    "tomadas-pagas": {
+      "descricao": "Money spent take by take: each yes of hers with exactly what it covers, and each take judged before the next one.",
+      "recusa": "{tipo}-pays-no-takes",
+      "comandos": [
+        "aprovar-gasto",
+        "gastar-tomada",
+        "avaliar-tomada",
+        "gastos"
+      ]
+    }
+  },
+  "comandosGerais": [
+    "estado",
+    "criar",
+    "perspectivas",
+    "fluxo",
+    "atualizar-modelo",
+    "novo-projeto",
+    "aprovar-kit",
+    "editar-kit",
+    "atualizar-kit-video",
+    "novo-video",
+    "registrar-video",
+    "vincular-notion",
+    "resumo-notion",
+    "caderno",
+    "rascunho-issue",
+    "historico",
+    "esquecer-leituras",
+    "conferir-leituras",
+    "oferecer-conexao-youtube",
+    "ler-outliers",
+    "registrar-veredito",
+    "registrar-parecer",
+    "registro",
+    "gravar-registro",
+    "aprovar-registro",
+    "animacao-local",
+    "aceleracao",
+    "custo",
+    "painel",
+    "registrar-painel",
+    "registrar-limpeza"
+  ]
+}

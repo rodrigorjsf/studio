@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -24,6 +25,10 @@ export function runWithEnv(env, ...args) {
 }
 
 export const run = (...args) => runWithEnv({}, ...args);
+
+const execFileAsync = promisify(execFile);
+// The same command while others run, for what two of them do to one file at the same moment.
+export const runAside = async (args) => JSON.parse((await execFileAsync(process.execPath, [cli, ...args], { encoding: 'utf8' })).stdout);
 
 export function estudio() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio narrado '));

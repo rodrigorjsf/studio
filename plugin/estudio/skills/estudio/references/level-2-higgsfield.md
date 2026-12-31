@@ -13,7 +13,7 @@ In Nível 2, besides everything Nível 1 does, the studio **generates images and
 
 ## 1. Connect Higgsfield to Claude
 
-Nível 2 uses Higgsfield only through its official connector, logged in with her own Higgsfield account. There is no key to copy, set or store: never ask her for one, and never write one to a file or show one in the conversation.
+Nível 2 uses Higgsfield only through its official connector, logged in with her own Higgsfield account. There is no key to copy, set or store, here or in the plugin's settings: never ask her for a "chave do Higgsfield", and never write one to a file or show one in the conversation.
 
 ### Sign in with her Higgsfield account
 

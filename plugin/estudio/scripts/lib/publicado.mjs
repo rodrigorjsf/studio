@@ -10,6 +10,7 @@ import { evidenceOf, validationOf } from './evidencia.mjs';
 import { hypothesisOf } from './hipotese.mjs';
 import { PROJETOS, VIDEOS, VIDEO_DOC } from './layout.mjs';
 import { NUMBER_KEYS, pastedNumbersReplaced, performanceOriginsOf, writeNumbers } from './desempenho-origem.mjs';
+import { tem } from './perspectiva.mjs';
 import {
   dismissedMarksOf, isMarkName, isPerformanceSource, MARK_RULE, marksIn, PASTED_SOURCE, PERFORMANCE_RECORD, PERFORMANCE_SOURCE_RULE, READ_SOURCE,
 } from './registro.mjs';
@@ -203,7 +204,7 @@ export function historico(folder, projetoNome) {
       curvaDeRetencao: retentionOf(path.join(videosDir, name)),
       alcance: reachOf(path.join(videosDir, name)),
       mudancas: changesOf(path.join(videosDir, name)),
-      ...(projeto.tipo === 'narrado' && varietyOf(record, path.join(videosDir, name))),
+      ...(tem(projeto.tipo, 'canal') && varietyOf(record, path.join(videosDir, name))),
       path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}`,
     });
   }
@@ -217,6 +218,6 @@ export function historico(folder, projetoNome) {
     tipo: projeto.tipo,
     videos,
     medicao: measurementOf(ordered),
-    ...(projeto.tipo === 'narrado' && { layouts: layoutResultsOf(ordered), calibracao: calibrationOf(ordered, ({ video }) => folders.get(video)) }),
+    ...(tem(projeto.tipo, 'canal') && { layouts: layoutResultsOf(ordered), calibracao: calibrationOf(ordered, ({ video }) => folders.get(video)) }),
   };
 }

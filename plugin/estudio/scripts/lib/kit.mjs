@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KIT, KIT_ASSETS, MUSICA, VIDEO_KIT } from './layout.mjs';
-import { DEFAULT_TIPO } from './tipo.mjs';
+import { DEFAULT_TIPO, perspectivaDe, tem } from './perspectiva.mjs';
 import { NOMES_DE_TOM } from './tom.mjs';
 import { isIsoDate, isLine, isObject, readJson } from './valores.mjs';
 
@@ -18,7 +18,9 @@ export const FORMATOS = ['9:16', '16:9', '1:1'];
 export const LAYOUT_DA_COLAGEM = 'colagem';
 export const LAYOUTS_DE_MINIATURA = [LAYOUT_DA_COLAGEM, 'objeto-gigante', 'antes-e-depois', 'documento', 'mapa'];
 // no-app: she adds the music herself in Instagram/TikTok (trending audio, no copyright mute).
+// trilha-propria: only a kind of Projeto that makes music of its own.
 const POLITICAS_MUSICA = ['no-app', 'arquivo-dela', 'sem-musica'];
+const TRILHA_PROPRIA = 'trilha-propria';
 // The platforms a Projeto posts on; the Social media writes a Texto do post for each of them.
 export const PLATAFORMAS = ['reels', 'tiktok', 'shorts'];
 
@@ -29,48 +31,6 @@ export const plataformasDoKit = (kit) => [...(kit?.plataformas ?? PLATAFORMAS)];
 // Vertical 9:16 and music added by her in the app are the spec's defaults. It lives in the
 // Remotion template, which previews it before any Projeto exists, so both read one file.
 const DEFAULT_KIT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'template', 'src', '_shared', 'kit-padrao.json');
-
-const NARRADO_DEFAULTS = {
-  formato: '16:9',
-  entregaveis: { formatos: ['16:9', '9:16'], overlays: false },
-  musica: { politica: 'arquivo-dela' },
-  plataformas: ['shorts'],
-  canal: {
-    nicho: '',
-    subnicho: '',
-    idioma: 'pt-BR',
-    cadencia: { videosPorSemana: null, horario: '' },
-    template: {
-      duracaoMin: null,
-      palavrasPorMinuto: null,
-      aberturaSeg: null,
-      teseSeg: null,
-      rehookMin: null,
-      arco: [],
-      planosPorMinuto: null,
-      mixDeAtivos: [],
-      loudnessLufs: null,
-      formulaDoTitulo: '',
-    },
-    voz: { provedor: null, voz: null, estilo: '' },
-    visual: {
-      receita: 'C', estilo: '', ancoras: [], tom: 'claro',
-    },
-    pastaDeMusica: MUSICA,
-    custo: { porVideo: null, porMes: null },
-    segundaOpiniaoGemini: false,
-  },
-};
-
-// A Ficção Projeto has no `canal` block: its series, characters and rules live in its own files.
-const FICCAO_DEFAULTS = {
-  formato: '16:9',
-  entregaveis: { formatos: ['16:9', '9:16'], overlays: false },
-  musica: { politica: 'arquivo-dela' },
-  plataformas: ['shorts'],
-};
-
-const DEFAULTS_BY_TIPO = { narrado: NARRADO_DEFAULTS, ficcao: FICCAO_DEFAULTS };
 
 const HIGHLIGHTED_WORD = 'palavra-destacada';
 
@@ -104,9 +64,8 @@ export function kitOfShort(kit) {
 
 export function defaultKit(tipo = DEFAULT_TIPO) {
   const kit = JSON.parse(fs.readFileSync(DEFAULT_KIT, 'utf8'));
-  const defaults = DEFAULTS_BY_TIPO[tipo];
-  if (!defaults) return kit;
-  return { ...kit, legendas: { ...kit.legendas, contorno: '#000000' }, ...structuredClone(defaults) };
+  const { legendas, ...defaults } = structuredClone(perspectivaDe(tipo).kit);
+  return { ...kit, legendas: { ...kit.legendas, ...legendas }, ...defaults };
 }
 
 // ---- checkers: each returns null when the value is fine, or a plain problem ----
@@ -165,6 +124,8 @@ const fraction = (v) => (typeof v === 'number' && v >= 0 && v <= 1 ? null : 'mus
 const fractionAboveZero = (v) => (typeof v === 'number' && v > 0 && v <= 1 ? null : 'must be a fraction of the frame above 0');
 const faceZone = shape({ x: fraction, y: fraction, largura: fraction, altura: fraction });
 const font = shape({ familia: text, peso: weight, arquivo: orNull(asset) });
+
+const politicaDeMusica = (v, { musicaPropria }) => oneOf(musicaPropria ? [...POLITICAS_MUSICA, TRILHA_PROPRIA] : POLITICAS_MUSICA)(v);
 
 const PLATAFORMAS_CHECK = optional(noRepeats(nonEmptyListOf(oneOf(PLATAFORMAS))));
 
@@ -347,10 +308,11 @@ const KIT_SHAPE = shape({
   zonaDoRosto: mapOf(faceZone),
   imagens: shape({ prints: text, interacao: text }),
   som: shape({ efeitos: text }),
-  musica: shape({ politica: oneOf(POLITICAS_MUSICA) }),
+  musica: shape({ politica: politicaDeMusica }),
   entregaveis: shape({ formatos: nonEmptyListOf(oneOf(FORMATOS)), overlays: flag }),
   plataformas: PLATAFORMAS_CHECK,
   creditos: shape({ porVideo: budget, porMes: budget }),
+  dolares: optional(shape({ porVideo: dollars, porMes: dollars })),
   fazer: listOf(text),
   evitar: listOf(text),
   glossario: listOf(text),
@@ -381,12 +343,11 @@ function titleContrastProblem(cores) {
   return `cores.primaria (${primaria}) and cores.texto (${texto}) are both under ${TITLE_CONTRAST_MIN}:1 contrast against cores.fundo (${fundo}): a title drawn on the background would not be readable`;
 }
 
-// Every problem of a parsed kit.json, as plain `field: problem` messages. `projetoDir`
-// is the Projeto folder, where asset paths must resolve.
-export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
+function problemsOf(projetoDir, tipo) {
   const problems = [];
   const ctx = {
     projetoDir,
+    musicaPropria: !perspectivaDe(tipo) || tem(tipo, TRILHA_PROPRIA),
     problem: (where, message) => problems.push(`${where.replace(/^\./, '') || 'kit'} ${message}`),
     check(checker, value, where, present = true) {
       if (!present) return this.problem(where, 'is missing');
@@ -394,9 +355,16 @@ export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
       if (message) this.problem(where, message);
     },
   };
+  return { ctx, problems };
+}
+
+// Every problem of a parsed kit.json, as plain `field: problem` messages. `projetoDir`
+// is the Projeto folder, where asset paths must resolve.
+export function validateKit(kit, projetoDir, tipo = DEFAULT_TIPO) {
+  const { ctx, problems } = problemsOf(projetoDir, tipo);
   ctx.check(KIT_SHAPE, kit, '');
-  if (isObject(kit) && tipo === 'narrado') ctx.check(checkCanal, kit.canal, '.canal', 'canal' in kit);
-  if (isObject(kit) && ['gravado', 'ficcao'].includes(tipo) && 'canal' in kit) ctx.problem('.canal', 'is only for a Narrado Projeto');
+  if (isObject(kit) && tem(tipo, 'canal')) ctx.check(checkCanal, kit.canal, '.canal', 'canal' in kit);
+  if (isObject(kit) && perspectivaDe(tipo) && !tem(tipo, 'canal') && 'canal' in kit) ctx.problem('.canal', 'is only for a Narrado Projeto');
   // The default Formato is the one every Vídeo gets unless she asks, so it must be delivered.
   const formatos = kit?.entregaveis?.formatos;
   if (FORMATOS.includes(kit?.formato) && Array.isArray(formatos) && formatos.length > 0 && !formatos.includes(kit.formato)) {
@@ -432,8 +400,11 @@ export function titleFormulasOf(kit) {
   return isLine(template?.formulaDoTitulo) ? [template.formulaDoTitulo.trim()] : [];
 }
 
-export const thumbnailStyleProblems = (style, projetoDir) => validateKit({ canal: { miniatura: style } }, projetoDir, 'narrado')
-  .filter((problem) => problem.startsWith('canal.miniatura'));
+export function thumbnailStyleProblems(style, projetoDir) {
+  const { ctx, problems } = problemsOf(projetoDir);
+  ctx.check(checkCanal, { miniatura: style }, '.canal');
+  return problems.filter((problem) => problem.startsWith('canal.miniatura'));
+}
 
 export function retiredVoiceOf(kit) {
   const voice = kit?.canal?.voz;

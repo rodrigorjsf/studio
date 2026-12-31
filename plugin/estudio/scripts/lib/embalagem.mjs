@@ -10,6 +10,7 @@ import { EMBALAGEM, MINIATURAS_POR_VIDEO } from './layout.mjs';
 import { phraseRefusal, tidyPhrase } from './miniatura-estilo.mjs';
 import { recordedThumbnails, thumbnailFileOf } from './miniaturas-do-video.mjs';
 import { videoPath } from './narracao-estagio.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import {
   isLine, isObject, sameText,
 } from './valores.mjs';
@@ -105,7 +106,7 @@ function thumbnailSituations(dir, packaging) {
 }
 
 function packagingRefusal(found, record) {
-  if (found.tipo !== 'narrado') return refuse('not-narrado');
+  if (!tem(found.tipo, 'canal')) return refuse(semRecurso(found.tipo, 'canal'));
   if (isShort(record)) return refuse('not-long-video', { videoLongo: record.videoLongo });
   const status = statusOf(record);
   if (!PACKAGING_STATUSES.has(status)) return refuse('not-building', { status, message: 'the packaging is made while the edit is built, reviewed and approved, before the Entrega' });

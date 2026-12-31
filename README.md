@@ -36,15 +36,17 @@ flowchart LR
 - A gravação original nunca é alterada: a edição é feita **por cima** dela, com o áudio original do começo ao fim.
 - Formato padrão: **vertical 9:16** (Reels, TikTok, Shorts). Horizontal 16:9 só se você pedir.
 
-**Histórias animadas (Projeto de Ficção).** Além dos vídeos que partem da sua gravação e dos canais narrados, um Projeto pode ser de **Ficção**: histórias inventadas, com personagens desenhados. Um mesmo Projeto guarda várias **séries** e quantos **heróis** você quiser, e um personagem pode estar em mais de uma série. Cada personagem tem uma **ficha** (quem é, rosto, cabelo, corpo, roupas, jeito de falar, voz e imagens) que guarda só o que você decidiu: as sugestões do estúdio ficam separadas, e a ficha só pode ser aprovada quando nada importante está em aberto. O roteiro é escrito em cenas e falas com o tempo de cada uma, conferido contra as fichas e julgado pelo Crítico de roteiro antes da sua aprovação. Por enquanto a Ficção vai até o roteiro aprovado: desenhar, dar voz e animar ainda não fazem parte do estúdio.
+**Histórias animadas (Projeto de Ficção).** Além dos vídeos que partem da sua gravação e dos canais narrados, um Projeto pode ser de **Ficção**: histórias inventadas, com personagens desenhados. Um mesmo Projeto guarda várias **séries** e quantos **heróis** você quiser, e um personagem pode estar em mais de uma série. Cada personagem tem uma **ficha** (quem é, rosto, cabelo, corpo, roupas, jeito de falar, voz e imagens) que guarda só o que você decidiu: as sugestões do estúdio ficam separadas, e a ficha só pode ser aprovada quando nada importante está em aberto. O roteiro é escrito em cenas e falas com o tempo de cada uma, conferido contra as fichas e julgado pelo Crítico de roteiro antes da sua aprovação. Depois vêm as vozes, a trilha própria, um esboço da história inteira com som e, só então, os planos em vídeo, cada gasto com o seu sim ([Uma história de Ficção](#uma-história-de-ficção)). A montagem final, a mixagem e a entrega de uma história ainda não fazem parte do estúdio.
+
+Cada tipo de Projeto (Gravado, Narrado, Ficção) é uma **Perspectiva**: um arquivo do plugin que diz quais etapas o Vídeo percorre, quem trabalha e quem julga em cada uma, e o que o Projeto guarda como configuração. Um tipo novo é um arquivo novo, e os que já existem não mudam.
 
 ## Quem trabalha em cada etapa
 
-O estúdio é uma equipe. **Só o Diretor fala com você**; as outras **personas** trabalham entre os Gates e nunca te perguntam nada. Toda peça de trabalho passa por um **Crítico** que não é o Autor dela antes de chegar até você, e os Críticos só aprovam ou reprovam: nunca editam. Há sete Críticos: o QC técnico, o Guardião da marca, o Revisor de plataforma, o Verificador de fatos, o Crítico de roteiro, o Crítico do espectador e o Crítico de 3D.
+O estúdio é uma equipe. **Só o Diretor fala com você**; as outras **personas** trabalham entre os Gates e nunca te perguntam nada. Toda peça de trabalho passa por um **Crítico** que não é o Autor dela antes de chegar até você, e os Críticos só aprovam ou reprovam: nunca editam. Há oito Críticos: o QC técnico, o Guardião da marca, o Revisor de plataforma, o Verificador de fatos, o Crítico de roteiro, o Crítico do espectador, o Crítico de 3D e o Crítico de ficção.
 
 ### Quem é quem
 
-Duas personas trabalham na conversa com você (são *skills*, rodando na thread principal do Claude) e vinte são agentes que o Diretor chama e que devolvem um relatório. A coluna **Nível** diz se a persona trabalha no Nível 1, no Nível 2 ou nos dois.
+Duas personas trabalham na conversa com você (são *skills*, rodando na thread principal do Claude) e vinte e três são agentes que o Diretor chama e que devolvem um relatório. A coluna **Nível** diz se a persona trabalha no Nível 1, no Nível 2 ou nos dois.
 
 | Persona | Tipo | Etapa da Esteira | O que faz | Quem chama | O que devolve | Se aprova | Se reprova ou falha | Nível |
 |---|---|---|---|---|---|---|---|---|
@@ -70,6 +72,9 @@ Duas personas trabalham na conversa com você (são *skills*, rodando na thread 
 | **Artista generativo** | agente `artista-generativo` | Construção, antes da primeira versão (num Vídeo Narrado, ao mesmo tempo que a busca de arquivo e o mix de áudio) | gera as imagens e os clipes que o Plano pede na Higgsfield (num Projeto Narrado, as imagens pela API da Gemini, em dólares), sem texto dentro (a frase da miniatura quem desenha é o estúdio, e a arte deixa livre a área escura do estilo), cada geração liberada pelo estúdio antes de ser paga, e cada pedido de imagem da Gemini dizendo a época da cena, o que ainda não existia nela e o número exato de pessoas; as miniaturas, só a cena que recebe do Estrategista de embalagem, sem inventar nenhuma | o Diretor, só depois do Gate de créditos (ou de custo, no Projeto Narrado): nenhuma imagem é gerada antes dele | os arquivos em `gerados/` e o gasto contra o estimado; só o Diretor escreve esses arquivos no Plano, com `receber-imagens-geradas` | o Motion designer monta a edição com eles (num Vídeo Narrado, só quando a busca de arquivo, as imagens e o mix de áudio terminaram) | para quando o gasto passaria de 20% acima do aprovado (o Diretor pergunta a você) e para, relatando, quando o saldo não cobre; quando a Gemini limita os pedidos, espera o limite por minuto passar e, no limite do dia, desenha o resto das imagens daquele Vídeo com o Nano Banana 2.1, pelo mesmo preço, e o Diretor avisa você numa linha; a busca e o mix seguem, e o Diretor o chama de novo só para as imagens que faltam | 2 |
 | **Animador 3D** | agente `animador-3d` | Construção de um Vídeo Narrado, nas cenas 3D do Plano, ao mesmo tempo que a busca de arquivo, as imagens e o mix de áudio | desenha no Blender do seu computador, sem custo, as cenas que mostram o que ninguém filmou: uma ficha com as fontes, o modelo do objeto (feito uma vez e usado em todas as cenas dele), o movimento preso às palavras da Narração, um rascunho, e outra execução completa com o que o Crítico de 3D apontou | o Diretor, só quando o Plano tem cenas 3D e o computador tem o Blender (4.2 ou mais novo); o estúdio nunca instala o Blender | o rascunho ou o clipe de cada cena em `animacoes/`, a ficha e, no fim, o que ficou fraco e o que ninguém conseguiu conferir | o clipe aprovado entra no Plano e o Motion designer monta a edição com ele | trabalha cada ponto do Crítico numa execução nova; quando duas rodadas não melhoram, muda o jeito de fazer; na sexta, defeito só de acabamento segue com a ressalva dita a você | 2 |
 | **Montador Higgsedit** | agente `montador-higgsedit` | Construção, só a pedido | monta no Higgsedit (o editor da Higgsfield) o trecho, ou o Vídeo inteiro, que você pediu por um efeito que só ele tem | o Diretor, só depois do seu pedido e do Gate de custo do Higgsedit | o arquivo em `higgsedit/` e o gasto contra o estimado | passa pelos mesmos Críticos e pelo mesmo QC técnico de qualquer versão | para no limite de +20% e o Diretor pergunta a você; se o Higgsedit não faz o que você pediu, diz isso e propõe o mais parecido no Remotion | 2 |
+| **Autor de ficção** | agente `autor-de-ficcao` | Ideia e Roteiro de uma história de Ficção | propõe três ideias por vez, cada uma com quem quer o quê, a virada, o fim e os cinco traços pelos quais o estúdio acha uma história repetida; escreve o lugar do episódio na série (o que ele recebe, muda e deixa) e o roteiro em cenas e falas, dentro das suas regras e das fichas dos personagens | o Diretor, quando você pede ideias, um episódio novo ou o texto de uma história que ainda não tem um | ideias em `ideias.json`, o episódio em `continuidade.json` e o `roteiro-de-ficcao.json`; o que é palpite dele fica marcado como proposta, nunca como decisão sua | você escolhe a ideia e aprova o episódio e o roteiro | reescreve com os motivos do Crítico de ficção ou do Crítico de roteiro; uma fala que você escreveu só muda com o seu sim | 2 |
+| **Compositor** | agente `compositor` | Pré-produção de uma história de Ficção | escreve a identidade sonora do canal, o tema de cada personagem e as versões dele, a descrição fixa de cada cantor e o pedido exato que vai para a IA de música, com os parâmetros do serviço que você usa; marca onde cada música entra, com que força, e onde fica o silêncio; mede cada peça pronta (duração, volume, começo e fim) | o Diretor, quando a história precisa de um tema ou de uma versão que ainda não existe | tudo em `trilha.json`, para o próximo episódio pedir a mesma música com as mesmas palavras, e a trilha do Vídeo | o Crítico de ficção julga cada pedido antes do gasto, e quem aprova a música é você, ouvindo | muda uma coisa por tentativa, com o motivo guardado; nunca paga nada, nunca cita um artista para imitar e diz que não consegue ouvir a peça | 2 |
+| **Crítico de ficção** (Crítico) | agente `critico-de-ficcao` | Ideia, Roteiro, Pré-produção e Geração de uma história de Ficção | julga com cinco olhares, cada um no último momento em que mudar ainda é barato: o **tema** (repete outra história? tem conflito e virada?), a **continuidade** da série, o pedido da **trilha**, a **prontidão** (o esboço, os planos e as músicas lidos juntos antes do primeiro gasto) e cada **tomada** gerada | o Diretor, um olhar de cada vez | veredito `aprovado` ou `reprovado` com um código por problema, preso ao texto ou ao arquivo que ele leu: se o alvo muda, o veredito deixa de valer | o trabalho segue para você ou para o próximo gasto | os motivos voltam ao Autor, palavra por palavra; depois de três reprovações seguidas o Diretor traz o assunto a você; nunca conserta nada | 2 |
 
 ### Como o trabalho anda entre eles
 
@@ -234,6 +239,48 @@ flowchart TD
 - **Limpeza depois de publicar.** Depois que você diz que publicou e o estúdio confere que o Vídeo está no ar, ele libera o espaço do computador em **três etapas**: os rascunhos da edição e as provas já na publicação; as imagens e a narração quando o Vídeo longo e todos os Shorts dele estão publicados (num Projeto Gravado, 28 dias depois da publicação); e os arquivos entregues depois dos números de 28 dias. Um Short que você arquivou sem entregar sai quando o Vídeo longo dele é publicado. Você vê antes a lista do que sai, com o tamanho, e nada é apagado sem o seu sim. Se quiser, responda uma vez que ele pode limpar sozinho: vale para as duas primeiras etapas do que você publicar dali em diante, sempre com a lista na tela, e os arquivos entregues e os Shorts descartados são perguntados sempre. **O histórico fica**: roteiro, fontes, plano com os prompts, licenças e créditos, custos, decisões, notas dos Críticos, legendas, título, descrição, miniaturas, link, números e uma folha pequena com todas as imagens. A sua gravação, os seus Prints, o Kit e as músicas nunca entram na lista. O que sai não volta: depois das imagens e da narração, refazer o Vídeo ou tirar dele um Short novo pede gerar tudo de novo. No Windows com WSL, o espaço liberado só aparece no disco do Windows depois de compactar o disco virtual, e o estúdio te avisa disso em vez de fazer sozinho.
 - **Nível 2.** O Gate de créditos vem depois do Plano e antes de qualquer geração; num Projeto Narrado, as imagens vêm da API da Gemini e o Gate é de custo em dólares. O Higgsedit só entra se você pedir, com um Gate de custo próprio.
 
+### Uma história de Ficção
+
+Uma história fechada no papel muda de graça; uma gerada em vídeo é paga de novo. Por isso tudo é fechado, ouvido e visto num esboço antes do primeiro plano pago, e nada é escolhido por você: o que era só recomendação conta como em aberto.
+
+```mermaid
+flowchart TD
+  C(["Criadora"]) -->|"uma ideia sua,<br/>ou um pedido de ideias"| AF["Autor de ficção<br/>ideias, episódio e roteiro"]
+  AF --> CF1{"Crítico de ficção<br/>tema e continuidade"}
+  CF1 -->|"reprova: motivos"| AF
+  CF1 -->|"aprova"| GI{"Ideia e episódio ✋"}
+  GI -->|"pedir mudanças"| AF
+  GI -->|"aprovar"| CR{"Crítico de roteiro<br/>aprova o roteiro?"}
+  CR -->|"reprova: motivos"| AF
+  CR -->|"aprova"| GR{"Roteiro ✋"}
+  GR -->|"pedir mudanças"| AF
+  GR -->|"aprovar"| VZ["Diretor<br/>grava as falas: a voz trava o tempo"]
+  VZ --> CO["Compositor<br/>temas, versões, silêncios<br/>e o pedido de cada música"]
+  CO --> AG["Artista generativo<br/>lista de planos: uma ação em cada"]
+  AG --> ES["Esboço da história inteira<br/>desenhos, falas e música no tempo"]
+  ES --> CF2{"Crítico de ficção<br/>leitura de tudo<br/>antes do gasto"}
+  CF2 -->|"reprova: motivos"| AG
+  CF2 -->|"aprova"| GE{"Vozes, música, esboço<br/>e planos ✋"}
+  GE -->|"pedir mudanças"| CO
+  GE -->|"aprovar"| GG{"Cada gasto ✋<br/>um sim cobre só o que ele diz"}
+  GG -->|"sim"| TM["Artista generativo<br/>gera um plano por vez"]
+  TM --> CF3{"Crítico de ficção<br/>julga a tomada"}
+  CF3 -->|"recusa: muda uma coisa"| GG
+  CF3 -->|"aceita"| PV(["Prévia da história<br/>com os planos aceitos"])
+
+  classDef ela fill:#FFE8A3,stroke:#B58A00,color:#111
+  classDef estudio fill:#DCEBFF,stroke:#2A6FDB,color:#111
+  classDef fim fill:#D6F5DD,stroke:#2E8B57,color:#111
+  class C,GI,GR,GE,GG ela
+  class AF,CF1,CR,VZ,CO,AG,ES,CF2,TM,CF3 estudio
+  class PV fim
+```
+
+- **O que vale para todos os episódios fica escrito uma vez.** A voz de cada personagem, os temas musicais com o pedido que fez cada um, os modelos de geração com o preço e a data em que foi lido, a descrição fixa do desenho e a continuidade de cada série moram em registros do Projeto. O segundo episódio começa com tudo isso pronto e só pergunta o que é novo.
+- **Cada gasto tem o seu sim.** O Diretor diz o que será pago, quanto e quantas tentativas isso cobre. O estúdio recusa uma geração fora do que você disse, uma nova tentativa antes de julgar a anterior e um plano enquanto algo que ele usa ainda está em aberto ou mudou depois da sua aprovação.
+- **O serviço é escolha sua.** O estúdio não prende a história a uma IA de vídeo, voz ou música: qual delas faz cada trabalho, com que limites e a que preço, é configuração do Projeto.
+- **Barato primeiro.** O que é duvidoso é testado em imagem parada ou em baixa resolução. Quando a tomada barata já ficou boa, o estúdio melhora a qualidade dela em vez de gerar outra, com o seu sim para esse gasto também.
+
 ### Os Gates
 
 Um **Gate** é um ponto em que o trabalho para até você (ou a sua Autonomia) aprovar.
@@ -253,6 +300,10 @@ Um **Gate** é um ponto em que o trabalho para até você (ou a sua Autonomia) a
 | **Custo em dólares** (Nível 2, Projeto Narrado) | o custo estimado em dólares da voz, das imagens, dos clipes e da revisão, junto do Plano, ao lado do gasto do mês e dos tetos do Kit; com o aviso de que toda estimativa é aproximada quando a tabela de preços do estúdio tem mais de três meses | o Artista generativo pode gerar as imagens pela API da Gemini | o custo passa do teto do Kit por Vídeo ou por mês: nada muda, e ou o Roteirista-estrategista corta imagens, ou você sobe o teto com `/estudio:editar-projeto`. Se a geração parar no limite de +20%, o Gate reabre com o que já foi gasto e o novo total. Nada é gerado sem aprovação. Num Short, o custo das imagens só passa com o veredito do Crítico do espectador, e o ponto em aberto que ele deixou ao ceder aparece junto | Não |
 | **Novo total de créditos** (Nível 2) | o que já foi gerado, o que falta e quanto custa, quando a geração parou no limite de +20% | a geração continua com o novo total aprovado | "seguir sem o que falta" fecha o Gate e o Motion designer monta sem aquelas imagens, com a geração parada; "parar" encerra | Não |
 | **Custo do Higgsedit** (Nível 2, só a pedido) | o custo estimado ao lado do seu saldo, e o aviso de que é uma mudança de escopo | o Montador Higgsedit monta o trecho ou o Vídeo que você pediu | "manter no Remotion": a edição continua no Remotion, sem custo | Não |
+| **Ideia e episódio** (Projeto de Ficção) | as ideias que passaram pelo Crítico de ficção, cada uma em três linhas; depois, o que o episódio recebe, muda e deixa na série | a ideia escolhida fica com as suas palavras, e o Vídeo passa a Roteiro | uma ideia recusada fica guardada com o motivo, para não voltar | Não |
+| **Roteiro da história** (Projeto de Ficção) | as cenas em ordem, cada fala com quem diz, a duração e o que ainda está em aberto nas fichas | o Vídeo passa a Pré-produção | as suas notas voltam ao Autor de ficção, e o texto novo passa de novo pelo Crítico de roteiro | Não |
+| **Vozes, trilha, esboço e planos** (Projeto de Ficção) | as amostras de voz, as falas gravadas, cada música, o esboço da história inteira com som e a lista de planos com o preço | com tudo fechado, o primeiro gasto com vídeo pode ser proposto | só o que você muda reabre, junto com o que depende dele | Não |
+| **Cada gasto** (Projeto de Ficção) | o que será pago, quanto, quantas tentativas isso cobre e quanto sobra do seu saldo | só os itens nomeados, na quantidade de tentativas combinada | nada é gerado; um sim nunca passa para o item seguinte | Não |
 | **Escalada dos Críticos** | uma frase com o que os Críticos e o Autor não conseguiram resolver, e duas opções: ver assim mesmo ou seguir uma direção sua | "ver assim mesmo" abre a sua revisão (ou mostra o Plano ou os Quadros como estão); "uma direção sua" passa o que você disse ao Autor | uma direção sua reabre o loop com três turnos novos. A mesma regra vale no Plano, nos Quadros, na versão e no QC técnico da Entrega | Não |
 | **Sua revisão** (Rodadas) | os stills da versão vNN, com o momento e o que cada um mostra; num Vídeo Narrado longo, a opinião do Crítico do espectador (os pontos em que alguém sairia, com minuto e segundo, como conselho); nas Rodadas seguintes, como cada nota anterior foi aplicada | "aprovar" ou, num Vídeo Gravado, "aprovar com pequenos ajustes" (aplicados antes do render, sem nova Rodada) libera o render final e a Entrega | "pedir mudanças": as suas notas viram uma lista só, uma ideia nova entra como mudança de escopo, e o Motion designer faz uma nova versão numa nova Rodada. É sempre sua: com Autonomia alta o Diretor para aqui para você ver o vídeo antes do final | Não |
 | **Aprendizados do Kit** (depois da Entrega) | até três aprendizados do Vídeo, cada um com "antes → depois" (um padrão dos resultados do canal, visto em pelo menos 3 Vídeos medidos do mesmo formato, vem por aqui, com os Vídeos em que ele se apoia nomeados), mais a opção "nenhum" | só os que você aprova entram no Kit, valendo para os próximos Vídeos | "nenhum" (ou "decide você"): o Kit não muda e o Vídeo é arquivado do mesmo jeito | Não |
@@ -365,7 +416,14 @@ Para segurar uma versão até o vídeo terminar:
 
 ### Desinstalar
 
-Em **Personalizar → Plugins**, desinstale o **estudio**. Os programas que ele baixou para o computador saem junto. A pasta do seu Estúdio continua onde está, com seus vídeos e os arquivos do Remotion que ele colocou nela (a pasta `node_modules`, que você pode apagar se quiser liberar espaço).
+Em **Personalizar → Plugins**, desinstale o **estudio**. Os programas que ele baixou para o computador saem junto. A pasta do seu Estúdio continua onde está, com seus vídeos. O Remotion, o programa que monta as animações, também sai, porque fica guardado uma vez só no computador e é usado por todos os seus Estúdios; se você instalar o plugin de novo, o Diretor prepara tudo outra vez. (Um Estúdio criado antes da versão 0.16 pode ter a cópia dele dentro da pasta, em `node_modules`, que você pode apagar para liberar espaço.)
+
+### Um computador, vários projetos
+
+- **Os programas são baixados uma vez só.** O Node, o ffmpeg, o modelo de fala e o Remotion ficam guardados junto do plugin, e toda pasta de Estúdio que você abrir neste computador usa os mesmos.
+- **As chaves são cadastradas uma vez só.** O que você cola nas configurações do plugin vale para todos os seus projetos. O Diretor olha o que já está cadastrado antes de pedir uma chave, e nunca vê o valor dela. A Higgsfield não usa chave: você entra com a sua conta pelo conector.
+- **Windows e WSL contam como dois computadores.** Cada um tem a sua instalação, os seus programas e as suas chaves.
+- **Conversas dentro de um projeto do Claude não alcançam as chaves.** Nelas o Claude Desktop não entrega as configurações do plugin para os programas dele. Para usar voz ou imagem com chave, abra a pasta do Estúdio em uma sessão de Código.
 
 ## Comandos que você pode digitar
 

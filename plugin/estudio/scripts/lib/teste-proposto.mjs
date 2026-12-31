@@ -1,4 +1,5 @@
 import { hypothesisOf } from './hipotese.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import { TEST_SOURCE_RULE } from './registro.mjs';
 import { isLine, isObject, parseJson } from './valores.mjs';
 import {
@@ -71,7 +72,7 @@ export function registrarTentativa(folder, projetoNome, videoNome, inputText) {
   if (problem) return { recorded: false, reason: 'invalid-input', message: problem };
   const found = findVideo(folder, projetoNome, videoNome);
   if (found.refusal) return { recorded: false, ...found.refusal };
-  if (found.tipo !== 'narrado') return { recorded: false, reason: 'not-narrado', projeto: found.projeto, video: found.video };
+  if (!tem(found.tipo, 'canal')) return { recorded: false, reason: semRecurso(found.tipo, 'canal'), projeto: found.projeto, video: found.video };
   const { record, refusal: unreadable } = readVideoRecord(found);
   if (unreadable) return { recorded: false, ...unreadable };
   return input.remover === true ? takeAttemptBack({ ...found, record }, input.de) : recordAttempt(folder, projetoNome, found, input.de);

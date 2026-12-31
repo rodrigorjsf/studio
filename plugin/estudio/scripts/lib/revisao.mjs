@@ -19,6 +19,7 @@ import {
 import { NOTAS_MD, QC_INTERNO, REVISAO } from './layout.mjs';
 import { shownOpinions } from './opiniao-do-espectador.mjs';
 import { provaProblem, rendersIn } from './pacote.mjs';
+import { tem } from './perspectiva.mjs';
 import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
 import { parseJson } from './valores.mjs';
 
@@ -159,7 +160,7 @@ export function decidirRevisao(folder, projetoNome, videoNome, decisionText) {
 
   const rodada = versionNumber(latest);
   const { decisao, notas, mudancasDeEscopo } = decision;
-  if (decisao === 'aprovar-com-ajustes' && tipo === 'narrado') {
+  if (decisao === 'aprovar-com-ajustes' && tem(tipo, 'narracao')) {
     return { decided: false, reason: 'narrado-delivery-is-a-copy', projeto, video, message: 'the approved render of a Narrado Vídeo is copied, never made again: her notes take pedir-mudancas' };
   }
   const record = { versao: latest, rodada, decisao, notas, mudancasDeEscopo, decididoEm: new Date().toISOString() };

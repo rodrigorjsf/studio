@@ -6,8 +6,9 @@ import path from 'node:path';
 import { briefingTemplate, unansweredSections } from './briefing.mjs';
 import { estado, nfc, subfolders } from './estado.mjs';
 import { channelAnswerProblems, defaultKit } from './kit.mjs';
-import { KIT, KIT_ASSETS, MARKER, MUSICA, PERSONAGENS, PROJETO_DOC, PROJETOS, SERIES, VIDEO_KIT, VIDEOS } from './layout.mjs';
+import { KIT, KIT_ASSETS, MARKER, PROJETO_DOC, PROJETOS, VIDEO_KIT, VIDEOS } from './layout.mjs';
 import { layoutsWithoutApproval } from './miniatura-aprovacao.mjs';
+import { perspectivaDe, tem } from './perspectiva.mjs';
 import { DEFAULT_TIPO, briefingTipo, tipoProblem } from './tipo.mjs';
 
 // A Projeto is a folder named as she calls it ("Minha Empresa"), so the name must be a
@@ -19,8 +20,6 @@ export function nameProblem(nome) {
   if (FORBIDDEN.test(nome)) return 'contains a character a folder name cannot hold';
   return null;
 }
-
-const FOLDERS_BY_TIPO = { narrado: [MUSICA], ficcao: [SERIES, PERSONAGENS] };
 
 // The Projeto's folder name as stored on disk (a Mac may store it decomposed), or null.
 export function findProjeto(folder, nome) {
@@ -52,7 +51,7 @@ export function novoProjeto(folder, nome, requestedTipo) {
     [path.join(dir, KIT), () => `${JSON.stringify(defaultKit(tipo), null, 2)}\n`],
   ];
   const missing = files.filter(([file]) => !fs.existsSync(file));
-  const folders = [KIT_ASSETS, ...(FOLDERS_BY_TIPO[tipo] ?? [])];
+  const folders = [KIT_ASSETS, ...perspectivaDe(tipo).pastas];
   const foldersMissing = folders.filter((name) => !fs.existsSync(path.join(dir, name)));
   if (existing && missing.length === 0 && foldersMissing.length === 0) return { created: false, reason: 'already-exists', projeto };
 
@@ -85,7 +84,7 @@ export function aprovarKit(folder, nome) {
     .map((e) => `${e.file.slice(prefix.length)}: ${e.message}`);
   if (projeto.kit === 'pendente') errors.push(`${KIT}: missing`);
   const dir = path.join(folder, PROJETOS, findProjeto(folder, nome));
-  if (projeto.tipo === 'narrado' && ['aguardando-aprovacao', 'ok'].includes(projeto.kit)) {
+  if (tem(projeto.tipo, 'canal') && ['aguardando-aprovacao', 'ok'].includes(projeto.kit)) {
     const kitToApprove = JSON.parse(fs.readFileSync(path.join(dir, KIT), 'utf8'));
     channelAnswerProblems(kitToApprove).forEach((message) => errors.push(`${KIT}: ${message}`));
     layoutsWithoutApproval(dir, null, kitToApprove).forEach((layout) => errors.push(`${KIT}: canal.miniatura.layouts lists ${layout}, which has no approved example: draw it with exemplo-de-miniatura and record her choice with aprovar-layout`));

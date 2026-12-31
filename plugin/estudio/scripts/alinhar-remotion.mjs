@@ -1,34 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { pinnedGroup, readManifest, templatePins } from './lib/pacotes-fixos.mjs';
 
 const DEPENDENCY_SECTIONS = ['dependencies', 'devDependencies'];
 const JSON_TOKEN_PATTERN = /"(?:[^"\\]|\\.)*"|[{}[\],:]|[^\s"{}[\],:]+/g;
-
-const isRemotionPackage = (name) => name === 'remotion' || name.startsWith('@remotion/');
-
-const pinnedGroup = (name) => {
-  if (isRemotionPackage(name)) return 'remotion';
-  return name === 'typescript' ? 'typescript' : null;
-};
 
 const ANNOUNCEMENTS = {
   remotion: (pin) => `Remotion: as versões do Remotion deste Estúdio agora são as do plugin (${pin}).`,
   typescript: (pin) => `TypeScript: a versão do TypeScript deste Estúdio agora é a do plugin (${pin}).`,
 };
-
-function templatePins(templatePackage) {
-  const { dependencies, devDependencies } = readManifest(templatePackage).manifest;
-  return { remotion: dependencies.remotion, typescript: devDependencies.typescript };
-}
-
-function readManifest(file) {
-  const text = fs.readFileSync(file, 'utf8');
-  try {
-    return { text, manifest: JSON.parse(text.replace(/^﻿/, '')) };
-  } catch {
-    throw new Error(`${file} is not valid JSON`);
-  }
-}
 
 function dependencyVersionSpans(text) {
   const spans = [];

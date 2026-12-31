@@ -23,7 +23,7 @@ The persona that runs the Grilling for the Perfil, a Projeto or a Vídeo.
 _Avoid_: interviewer bot, onboarding wizard
 
 **Crítico**:
-A persona that approves or rejects another persona's output and never edits it; there are seven — QC técnico, Guardião da marca, Revisor de plataforma, Verificador de fatos, Crítico de roteiro, Crítico do espectador, Crítico de 3D.
+A persona that approves or rejects another persona's output and never edits it; there are eight — QC técnico, Guardião da marca, Revisor de plataforma, Verificador de fatos, Crítico de roteiro, Crítico do espectador, Crítico de 3D, Crítico de ficção.
 _Avoid_: reviewer (when the Criadora's review is meant), checker
 
 **Verificador de fatos**:
@@ -45,6 +45,18 @@ _Avoid_: modelador, artista 3D, Artista generativo (that persona makes the AI im
 **Crítico de 3D**:
 The seventh Crítico. It watches each draft and each clip of a cena 3D with one look at a time, movement, facts or light, and rejects what a viewer would notice or what is false. A cena realista gets the three looks, a cena explicativa only the one of the facts. It has no tool to draw with.
 _Avoid_: revisor de animação, Guardião da marca (that Crítico judges the Kit, and the quick maquete)
+
+**Autor de ficção**:
+The Autor of a Ficção Projeto: it proposes the ideas of its stories, writes the place of an episode in its Série and the Roteiro de ficção. What it invents waits as a proposal until the Criadora takes it.
+_Avoid_: roteirista (that is the Roteirista-estrategista, who writes a Plano)
+
+**Compositor**:
+The Autor of a Projeto's own music: its sound identity, the theme of each character and its versions, the request each version is made with, and where each piece enters in a Vídeo. It never pays for a piece and cannot hear one: it measures, and the Criadora listens.
+_Avoid_: músico, produtor musical, IA de música (that is the service)
+
+**Crítico de ficção**:
+The eighth Crítico. It reads a story with one look at a time, each at the last moment a change is still cheap: the idea (`tema`), the episode in its Série (`continuidade`), the request of a piece of music (`trilha`), everything together before the first paid shot (`prontidao`) and each generated take (`tomada`). Its Parecer speaks only of what it read. The words of the script belong to the Crítico de roteiro.
+_Avoid_: editor, revisor de história
 
 **Opinião do espectador**:
 What the Crítico do espectador says about the full render of a version, once the internal Críticos are through: the seconds where a viewer would leave, each with a code of its closed list, the scene of the Plano at that second and one sentence, as advice. It never rejects the version, never adds a turn to the internal loop and never delays her review, which opens the same way with many points, with none and with no opinion at all; she sees the points then, with their minute and second, after what the Críticos said. It is kept with the version and follows the bytes of the render: a new render needs a new one and a byte-for-byte copy keeps it. It is apart from the second opinion of the Pacote de provas, which keeps judging correctness.
@@ -96,6 +108,14 @@ _Avoid_: trust level, automation level
 One domain the Criadora edits for — e.g. her company account, her personal Instagram or a faceless YouTube channel — holding its own briefing, Kit de marca and default technical choices. A Criadora has several.
 _Avoid_: front, frente, brand, channel, client
 
+**Perspectiva**:
+A kind of Projeto as the studio is configured for it, in one file: the stages its Vídeos go through, who makes and who judges in each and what she approves there, the personas that stay out and why, the Recursos it has, and what it stores as configuration. Today: Gravado, Narrado and Ficção. She hears "tipo de projeto".
+_Avoid_: modo, template, plugin, fluxo (that is what a Perspectiva describes)
+
+**Recurso**:
+One capability of the studio that a Perspectiva either has or does not have, such as a Narração, a Dossiê de fontes, music of its own or paid takes. Each command of the studio serves one Recurso, and refuses a Projeto whose Perspectiva does not have it.
+_Avoid_: feature, tipo (a command never asks for the kind)
+
 **Gravado**:
 A Projeto whose Vídeos start from a recording the Criadora makes; each has an Original and a Master.
 _Avoid_: normal, padrão, com rosto
@@ -105,7 +125,7 @@ A Projeto whose Vídeos the studio researches, scripts, narrates by text-to-spee
 _Avoid_: canal dark (in definitions), faceless, automático
 
 **Ficção**:
-A Projeto of invented stories with drawn characters, in one or more Séries, with no recording by the Criadora and no fact to prove. Its Esteira ends, today, at the approved Roteiro de ficção.
+A Projeto of invented stories with drawn characters, in one or more Séries, with no recording by the Criadora and no fact to prove. Its Vídeos are made whole of generated clips, with voices and music of their own. Its Esteira ends, today, at the accepted Tomadas and a Prévia da história.
 _Avoid_: animação (that is a 3D shot of a Narrado Vídeo), desenho, anime
 
 **Série**:
@@ -153,7 +173,7 @@ A vertical Vídeo of a Narrado Projeto made on its own, for Reels or TikTok, wit
 _Avoid_: Short (a Short belongs to a long Vídeo), Reels avulso
 
 **Status**:
-Where a Vídeo stands. Gravado: Briefing, Planejamento, Construção, QC interno, Revisão (rodada N), Ajustes, Aprovado, Entregue, Publicado, Arquivado. Narrado: Ideia, Pesquisa, Roteiro, Narração, then the same from Planejamento on. Ficção: Ideia, Roteiro, Arquivado. Publicado holds the published URL and any performance the Criadora pastes.
+Where a Vídeo stands. Gravado: Briefing, Planejamento, Construção, QC interno, Revisão (rodada N), Ajustes, Aprovado, Entregue, Publicado, Arquivado. Narrado: Ideia, Pesquisa, Roteiro, Narração, then the same from Planejamento on. Ficção: Ideia, Roteiro, Pré-produção, Geração, Arquivado. Publicado holds the published URL and any performance the Criadora pastes.
 _Avoid_: stage (for status), state
 
 ### The material
@@ -181,6 +201,34 @@ _Avoid_: snapshot, export, cache
 **Roteiro de ficção**:
 The script of a Ficção Vídeo: scenes in time, each with what is seen and heard and the lines said in it, checked against the Série and the Fichas de personagem and approved by the Criadora after the Crítico de roteiro.
 _Avoid_: storyboard, decupagem, Plano
+
+**Registro**:
+A stored part of a Ficção Projeto's configuration that every Vídeo of it follows, or of one of its Vídeos: the ideas, the continuity of each Série, the voices, the music, the generation; and the recorded lines, the cue sheet, the Esboço and the Decupagem. Each item is approved by the Criadora on its own, and a change after her yes makes it outdated.
+_Avoid_: Kit de marca (that is the look and the rules), Caderno
+
+**Decupagem**:
+The list of shots of a Ficção Vídeo: one action in each, what it receives and leaves, the pictures it is sent with, and the whole request.
+_Avoid_: Plano (that is the Vídeo of the other kinds), storyboard
+
+**Esboço**:
+The whole story of a Ficção Vídeo in time, with drawings, the recorded lines and the music in place, watched before any shot is paid for. A **Prévia da história** is the same with the accepted Tomadas in place of their drawings.
+_Avoid_: animatic, Prévia (alone: that is the first minute of a Narrado Vídeo), rascunho
+
+**Tomada**:
+One paid attempt at one thing: a shot, a piece of music, a spoken line or a picture. It is cleared against a yes of the Criadora that names its target, and judged before the next one is paid for.
+_Avoid_: take (in chat), geração, versão
+
+**Acabamento**:
+A Tomada that lifts the accepted Tomada of a shot (an upscale, or the service's own final of its draft) and makes no new one. The lifted file stands for the shot while that Tomada is the accepted one.
+_Avoid_: finalização (that is the Finalizador's work), upscale (in chat), versão final
+
+**Prontidão**:
+The state in which nothing a Ficção Vídeo needs is open, changed after her yes or unread by the Crítico de ficção. No shot is paid for before it.
+_Avoid_: checklist, pronto
+
+**Parecer**:
+The recorded answer of the Crítico de ficção about one target with one look, tied to exactly what it read.
+_Avoid_: veredito (that is the verdict inside it), nota
 
 **Dossiê de fontes**:
 The record of every factual claim a Vídeo's script makes, each with the sources that support it: one primary source, or two independent reliable secondary sources. An encyclopedia or a blog points to sources but never counts as one; where sources disagree, the script says so. It also lists the footage of the event the research found free to use, which proves no claim.

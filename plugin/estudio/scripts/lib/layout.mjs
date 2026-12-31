@@ -11,6 +11,12 @@
 //   projetos/<projeto>/personagens/<nome>/ficha.json       Ficção only: one character's sheet, with her approval of it
 //   projetos/<projeto>/personagens/<nome>/imagens/         the images of that character, study or official
 //   projetos/<projeto>/videos/<vídeo>/roteiro-de-ficcao.json   Ficção only: the script, in scenes and lines, with her approval
+//   projetos/<projeto>/{ideias,continuidade,vozes,trilha,geracao}.json   the settings a kind keeps for all its
+//                                    Vídeos, with her approval of each item (registros.mjs); the files they
+//                                    name are in `vozes/` and `trilha/`
+//   projetos/<projeto>/pareceres.json   the Crítico de ficção's verdicts, each with what it judged (pareceres.mjs)
+//   projetos/<projeto>/gastos.json      each expense she approved and every paid take of it (gastos-por-tomada.mjs)
+//   projetos/<projeto>/videos/<vídeo>/{falas,trilha-do-video,esboco,decupagem}.json   the same kind of record, for one Vídeo
 //   projetos/<projeto>/videos/<vídeo>/video.md   the Vídeo document (frontmatter: status, rodada, nivel…)
 //   projetos/<projeto>/videos/<vídeo>/kit.json   the Vídeo's own copy of the Kit (Kit snapshot): when
 //                                    present, the Vídeo follows it instead of the Projeto's Kit, so a
@@ -104,6 +110,23 @@ export const PERSONAGENS = 'personagens';
 export const FICHA = 'ficha.json';
 export const IMAGENS_DO_PERSONAGEM = 'imagens';
 export const ROTEIRO_DE_FICCAO = 'roteiro-de-ficcao.json';
+export const IDEIAS = 'ideias.json';
+export const CONTINUIDADE = 'continuidade.json';
+export const VOZES = 'vozes.json';
+export const PASTA_DE_VOZES = 'vozes';
+export const FALAS = 'falas.json';
+export const TRILHA = 'trilha.json';
+export const PASTA_DA_TRILHA = 'trilha';
+export const TRILHA_DO_VIDEO = 'trilha-do-video.json';
+export const GERACAO = 'geracao.json';
+export const ESBOCO = 'esboco.json';
+export const PASTA_DO_ESBOCO = 'esboco';
+export const DECUPAGEM = 'decupagem.json';
+export const PARECERES = 'pareceres.json';
+export const GASTOS = 'gastos.json';
+// The JSON records of a Projeto and of a Vídeo that `estado` holds readable, whatever the Perspectiva.
+export const REGISTROS_DO_PROJETO = [IDEIAS, CONTINUIDADE, VOZES, TRILHA, GERACAO, PARECERES, GASTOS];
+export const REGISTROS_DO_VIDEO = [FALAS, TRILHA_DO_VIDEO, ESBOCO, DECUPAGEM];
 export const VIDEOS = 'videos';
 export const VIDEO_DOC = 'video.md';
 export const VIDEO_KIT = 'kit.json';

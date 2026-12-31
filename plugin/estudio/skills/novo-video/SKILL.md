@@ -1,6 +1,6 @@
 ---
 name: novo-video
-description: Starts a new Vídeo in the Criadora's Estúdio, from her recording in a Gravado Projeto, or with no recording in a Narrado or a Ficção Projeto (it starts at Ideia). For a recording, stores the Original untouched, runs the short Vídeo briefing in Brazilian Portuguese (only what the Kit de marca does not answer, plus the Nível), has the Assistente de edição transcribe the video and measure the Zona do rosto, names the Prints that would help, and offers the optional Pré-corte when the recording looks untrimmed. Use when she types /estudio:novo-video, brings a new recording ("gravei um vídeo novo", "quero editar esse vídeo"), when `estado` says `novo-video`, or to resume a Vídeo still in `Briefing`; in a Narrado Projeto, when she wants a new Vídeo for the channel, or to resume one in Ideia (her vidIQ outliers, the brainstorm and the topic Gate), Pesquisa or Roteiro (its Dossiê de fontes, its script and the Verificador de fatos); in a Ficção Projeto, to write a story's script in scenes and lines.
+description: Starts a new Vídeo in the Criadora's Estúdio, from her recording in a Gravado Projeto, or with no recording in a Narrado or a Ficção Projeto (it starts at Ideia). For a recording, stores the Original untouched, runs the short Vídeo briefing in Brazilian Portuguese (only what the Kit de marca does not answer, plus the Nível), has the Assistente de edição transcribe the video and measure the Zona do rosto, names the Prints that would help, and offers the optional Pré-corte when the recording looks untrimmed. Use when she types /estudio:novo-video, brings a new recording ("gravei um vídeo novo", "quero editar esse vídeo"), when `estado` says `novo-video`, or to resume a Vídeo still in `Briefing`; in a Narrado Projeto, when she wants a new Vídeo for the channel, or to resume one in Ideia (her vidIQ outliers, the brainstorm and the topic Gate), Pesquisa or Roteiro (its Dossiê de fontes, its script and the Verificador de fatos); in a Ficção Projeto, to find a story, write its script in scenes and lines, close its voices, music, sketch and shots, and generate them.
 model: claude-opus-5-6
 effort: high
 ---
@@ -29,7 +29,7 @@ Run `estado`.
 
 ## Ficção Projeto: a story in scenes
 
-When the Projeto she names has `tipo: "ficcao"` in `estado`, follow [ficcao.md](references/ficcao.md) and none of the sections below: no recording, no outliers, no Dossiê, no narration.
+When the Projeto she names has `tipo: "ficcao"` in `estado`, follow [ficcao.md](references/ficcao.md) for `Ideia` and `Roteiro`, [producao-de-ficcao.md](references/producao-de-ficcao.md) for `Pré-produção` and `Geração`, and none of the sections below: no recording, no outliers, no Dossiê, no narration.
 
 ## Narrado Projeto: a Vídeo with no recording
 

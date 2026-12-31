@@ -38,6 +38,7 @@ import { boxProblem } from './ingest.mjs';
 import { kitOfVideo } from './kit.mjs';
 import { PALAVRAS, PLANO, PRINTS, VIDEO_DOC, ZONA_DO_ROSTO } from './layout.mjs';
 import { wasCleaned } from './limpeza-registro.mjs';
+import { tem } from './perspectiva.mjs';
 import { narradoProblems, narradoShotReference } from './plano-narrado.mjs';
 import { notionLevels } from './notion.mjs';
 import { refusedWith } from './turnos.mjs';
@@ -164,7 +165,7 @@ const NARRADO_FIELDS_WITHOUT_LOOK = ['camera.', 'imagens.', 'canal.'];
 
 function lookGaps(kit, tipo) {
   const isLookField = (field) => !field.startsWith('som.')
-    && (tipo !== 'narrado' || field === 'canal.visual.estilo' || !NARRADO_FIELDS_WITHOUT_LOOK.some((prefix) => field.startsWith(prefix)));
+    && (!tem(tipo, 'narracao') || field === 'canal.visual.estilo' || !NARRADO_FIELDS_WITHOUT_LOOK.some((prefix) => field.startsWith(prefix)));
   return kitGaps(kit).filter(isLookField);
 }
 
@@ -204,7 +205,7 @@ export function plano(folder, projetoNome, videoNome) {
 export function checkedPlano({
   projeto, tipo, video, dir,
 }, data) {
-  const narrado = tipo === 'narrado';
+  const narrado = tem(tipo, 'narracao');
   const reference = narrado ? narradoShotReference(dir) : recordedReference(dir);
   if (reference.reason) return { checked: false, reason: reference.reason, projeto, video };
 

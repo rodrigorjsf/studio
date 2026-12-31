@@ -9,6 +9,7 @@ import { registrarOpiniaoDoEspectador } from './opiniao-do-espectador.mjs';
 import {
   addTurnToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
 } from './turnos.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import { pluginVersion } from './versao-do-plugin.mjs';
 import { readScript, scriptFingerprint } from './roteiro-de-ficcao.mjs';
 import { findVideoOfAnyKind, readVideoRecord } from './video.mjs';
@@ -147,8 +148,8 @@ export function registrarVeredito(folder, projetoNome, videoNome, turnText) {
     projeto, video, dir, tipo, refusal,
   } = findVideoOfAnyKind(folder, projetoNome, videoNome);
   if (refusal) return { recorded: false, ...refusal };
-  const isFiction = tipo === 'ficcao';
-  if (!isFiction && tipo !== 'narrado') return { recorded: false, reason: 'not-narrado', projeto, video };
+  const isFiction = tem(tipo, 'historia');
+  if (!isFiction && !tem(tipo, 'dossie')) return { recorded: false, reason: semRecurso(tipo, 'dossie'), projeto, video };
   if (isFiction && input.critico !== CRITICO_DA_FICCAO) return { recorded: false, reason: 'not-for-ficcao', projeto, video, critico: input.critico };
   if (!isFiction && usesFictionCode(input)) return { recorded: false, reason: 'invalid-turn', message: `${CODIGO_DA_FICCAO} is a failure of a Ficção script only` };
   const impressao = isFiction ? fictionFingerprintOf(dir) : fingerprintOf(dir);

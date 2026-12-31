@@ -6,6 +6,7 @@ import { forgetReadNumbers, performanceOriginsOf, readNumberKeysOf } from './des
 import { estado } from './estado.mjs';
 import { MARKER } from './layout.mjs';
 import { LEITURA_CONFERIR_APOS_DIAS } from './limites.mjs';
+import { tem } from './perspectiva.mjs';
 import { DAY_MS, isIsoDate, isObject, nowOf, parseJson } from './valores.mjs';
 import { findVideo, findVideoOfAnyKind, readVideoRecord, updateVideoRecord } from './video.mjs';
 
@@ -71,9 +72,9 @@ export function conferirLeituras(folder) {
     if (refusal) continue;
     const origins = performanceOriginsOf(record);
     const read = readNumberKeysOf(record);
-    const curveDue = found.tipo === 'narrado' && record.url != null ? retentionDue(found.dir, nowOf(), { numbersRead: read.length > 0 }) : null;
+    const curveDue = tem(found.tipo, 'canal') && record.url != null ? retentionDue(found.dir, nowOf(), { numbersRead: read.length > 0 }) : null;
     if (curveDue) curvas.push({ projeto, video, ...curveDue });
-    const reachToCollect = found.tipo === 'narrado' && record.url != null ? reachDue(found.dir, nowOf()) : null;
+    const reachToCollect = tem(found.tipo, 'canal') && record.url != null ? reachDue(found.dir, nowOf()) : null;
     if (reachToCollect) alcances.push({ projeto, video, ...reachToCollect });
     if (read.length === 0) continue;
     const dates = read.map((key) => origins[key].em).filter((date) => isIsoDate(date)).map((date) => Date.parse(date));

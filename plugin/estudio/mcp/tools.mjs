@@ -6,7 +6,7 @@ import { narrate } from './narration.mjs';
 import { TODAY } from './picture-facts.mjs';
 import { MAX_VARIANTS, THUMBNAIL_ASPECT_RATIO, THUMBNAIL_SIZE, generateThumbnails } from './thumbnails.mjs';
 import { PRICE_DATE, imageCost, reviewListPrices } from './prices.mjs';
-import { SERVICES, testKey } from './services.mjs';
+import { keyStatus, SERVICES, testKey } from './services.mjs';
 import { checkBeforeSpending } from './spending-check.mjs';
 import { VOICES } from './voices.mjs';
 import { MAC_KEEPS_PIPER } from '../scripts/lib/kit.mjs';
@@ -60,6 +60,14 @@ const FACTS_TEXT = 'Every request says the era, what did not exist yet then and 
 const reviewPriceText = `list price of ${PRICE_DATE}: ${reviewPrices.now.perMinute} USD per minute of video plus ${reviewPrices.now.perReview} USD per review, and ${reviewPrices.later.perMinute} USD plus ${reviewPrices.later.perReview} USD from ${reviewPrices.laterFrom}`;
 
 export const tools = [
+  {
+    name: 'key_status',
+    description: 'Says which services already have a key registered in the plugin. A key is registered once per computer and serves every Projeto, so call this before you name a key to her, and never ask for one that is registered. Free: it calls no service and never shows a key. services lists each one with registered, true or false; lacks region means that the Azure Speech key is there and its region is not. It does not say whether a key works: test_key does. Higgsfield is not here, because she signs in to it as a connector and it has no key.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+    async run(_args, environment) {
+      return structured({ services: keyStatus(environment) });
+    },
+  },
   {
     name: 'test_key',
     description: 'Tests the key of one service and says in plain terms whether it works. The answer never contains the key.',

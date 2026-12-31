@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "tipo": "narrado",
+  "nome": "Narrado",
+  "ordem": 2,
+  "padrao": false,
+  "escolha": "O estúdio pesquisa, escreve, narra com voz de IA e ilustra. Você não grava nada: é o canal sem rosto.",
+  "resumo": "The studio researches the topic, writes the script, narrates it by text-to-speech and illustrates it: a faceless channel.",
+  "recursos": [
+    "narracao",
+    "dossie",
+    "canal",
+    "curtos",
+    "acervo",
+    "montagem"
+  ],
+  "pastas": [
+    "musica"
+  ],
+  "kit": {
+    "formato": "16:9",
+    "entregaveis": {
+      "formatos": [
+        "16:9",
+        "9:16"
+      ],
+      "overlays": false
+    },
+    "legendas": {
+      "contorno": "#000000"
+    },
+    "musica": {
+      "politica": "arquivo-dela"
+    },
+    "plataformas": [
+      "shorts"
+    ],
+    "canal": {
+      "nicho": "",
+      "subnicho": "",
+      "idioma": "pt-BR",
+      "cadencia": {
+        "videosPorSemana": null,
+        "horario": ""
+      },
+      "template": {
+        "duracaoMin": null,
+        "palavrasPorMinuto": null,
+        "aberturaSeg": null,
+        "teseSeg": null,
+        "rehookMin": null,
+        "arco": [],
+        "planosPorMinuto": null,
+        "mixDeAtivos": [],
+        "loudnessLufs": null,
+        "formulaDoTitulo": ""
+      },
+      "voz": {
+        "provedor": null,
+        "voz": null,
+        "estilo": ""
+      },
+      "visual": {
+        "receita": "C",
+        "estilo": "",
+        "ancoras": [],
+        "tom": "claro"
+      },
+      "pastaDeMusica": "musica",
+      "custo": {
+        "porVideo": null,
+        "porMes": null
+      },
+      "segundaOpiniaoGemini": false
+    }
+  },
+  "entrevista": [
+    "Nicho e idioma",
+    "Público",
+    "Tom de voz",
+    "Referências",
+    "Cadência",
+    "Receita visual e estilo",
+    "Animações",
+    "Ritmo",
+    "Legendas",
+    "Cores",
+    "Som",
+    "Música",
+    "Entregáveis",
+    "Custos e segunda opinião"
+  ],
+  "configura": [
+    {
+      "registro": "Briefing do Projeto",
+      "arquivo": "projeto.md",
+      "comando": "novo-projeto"
+    },
+    {
+      "registro": "Kit de marca, com o bloco canal",
+      "arquivo": "kit.json",
+      "comando": "editar-kit"
+    },
+    {
+      "registro": "Voz do canal",
+      "arquivo": "kit.json",
+      "comando": "escolher-voz"
+    },
+    {
+      "registro": "Registro de licenças",
+      "arquivo": "licencas.json",
+      "comando": "registrar-licenca"
+    }
+  ],
+  "etapas": [
+    {
+      "status": "Ideia",
+      "fazem": [
+        "estrategista-de-embalagem"
+      ],
+      "julgam": [],
+      "gates": [
+        "tema"
+      ],
+      "guia": "skills/novo-video/SKILL.md#ideia-the-outliers-and-the-topic"
+    },
+    {
+      "status": "Pesquisa",
+      "fazem": [
+        "estrategista-de-embalagem"
+      ],
+      "julgam": [],
+      "gates": [],
+      "guia": "skills/novo-video/SKILL.md#pesquisa-and-roteiro-the-dossiê-and-the-script"
+    },
+    {
+      "status": "Roteiro",
+      "fazem": [],
+      "julgam": [
+        "verificador-de-fatos",
+        "critico-de-roteiro"
+      ],
+      "gates": [
+        "roteiro"
+      ],
+      "guia": "skills/novo-video/SKILL.md#pesquisa-and-roteiro-the-dossiê-and-the-script"
+    },
+    {
+      "status": "Narração",
+      "fazem": [],
+      "julgam": [],
+      "gates": [
+        "narracao"
+      ],
+      "guia": "skills/novo-video/SKILL.md#narração-narrate-listen-fix-a-stretch-lock"
+    },
+    {
+      "status": "Planejamento",
+      "fazem": [
+        "roteirista-estrategista",
+        "diretor-de-arte"
+      ],
+      "julgam": [
+        "guardiao-da-marca",
+        "revisor-de-plataforma",
+        "critico-do-espectador"
+      ],
+      "gates": [
+        "plano",
+        "quadros",
+        "custo"
+      ],
+      "guia": "skills/plano/SKILL.md"
+    },
+    {
+      "status": "Construção",
+      "fazem": [
+        "pesquisador-de-arquivo",
+        "artista-generativo",
+        "animador-3d",
+        "motion-designer",
+        "estrategista-de-embalagem"
+      ],
+      "julgam": [
+        "critico-de-3d",
+        "critico-do-espectador",
+        "guardiao-da-marca",
+        "revisor-de-plataforma",
+        "verificador-de-fatos",
+        "critico-de-roteiro"
+      ],
+      "gates": [],
+      "guia": "skills/edicao/SKILL.md"
+    },
+    {
+      "status": "QC interno",
+      "fazem": [
+        "motion-designer"
+      ],
+      "julgam": [
+        "qc-tecnico",
+        "guardiao-da-marca",
+        "revisor-de-plataforma",
+        "critico-do-espectador"
+      ],
+      "gates": [],
+      "guia": "skills/edicao/SKILL.md"
+    },
+    {
+      "status": "Revisão",
+      "fazem": [],
+      "julgam": [],
+      "gates": [
+        "revisao"
+      ],
+      "guia": "skills/edicao/SKILL.md"
+    },
+    {
+      "status": "Ajustes",
+      "fazem": [
+        "motion-designer"
+      ],
+      "julgam": [],
+      "gates": [],
+      "guia": "skills/edicao/SKILL.md"
+    },
+    {
+      "status": "Aprovado",
+      "fazem": [
+        "finalizador",
+        "social-media",
+        "estrategista-de-embalagem"
+      ],
+      "julgam": [
+        "qc-tecnico",
+        "revisor-de-plataforma"
+      ],
+      "gates": [],
+      "guia": "skills/edicao/SKILL.md"
+    },
+    {
+      "status": "Entregue",
+      "fazem": [],
+      "julgam": [],
+      "gates": [],
+      "guia": "skills/edicao/SKILL.md"
+    },
+    {
+      "status": "Publicado",
+      "fazem": [
+        "analista-do-canal"
+      ],
+      "julgam": [],
+      "gates": [],
+      "guia": "skills/edicao/SKILL.md"
+    },
+    {
+      "status": "Arquivado",
+      "fazem": [],
+      "julgam": [],
+      "gates": [],
+      "guia": "skills/edicao/SKILL.md"
+    }
+  ],
+  "foraDoFluxo": {
+    "assistente-de-edicao": "there is no recording to ingest: the Narração brings its own word timings",
+    "autor-de-ficcao": "it invents stories, and this kind tells what happened",
+    "compositor": "the music comes from her licensed tracks",
+    "critico-de-ficcao": "there is no invented story to judge",
+    "editor-de-pre-corte": "a locked Narração is never cut",
+    "montador-higgsedit": "it montages stretches of her Master, and a Narrado Vídeo pays its images in dollars, never in Higgsfield credits"
+  }
+}

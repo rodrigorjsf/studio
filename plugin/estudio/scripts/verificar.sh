@@ -11,7 +11,9 @@
 #       Defaults: $CLAUDE_PLUGIN_DATA and $CLAUDE_PROJECT_DIR (else the current folder).
 #       Without --json: prints one line for the model when something is missing, nothing
 #       otherwise. With --json: {"os","missing":[…],"tools":{node,ffmpeg,ffprobe,python},
-#       "remotion":"ok|missing|not-an-estudio"}. Always exits 0. "missing" may name node,
+#       "remotion":"ok|missing|outdated|not-an-estudio","remotionOnComputer":true|false}, the last
+#       one true when this Estúdio's Remotion is missing or outdated and the plugin data folder
+#       already holds the one it needs. Always exits 0. "missing" may name node,
 #       ffmpeg, ffprobe, python, remotion and speech-model (a model file is absent from the
 #       model folder).
 #       On Windows (Git Bash) it hands over to verificar.ps1.
@@ -49,6 +51,7 @@ VOSK_MODEL=$(vosk_model_state)
 FACE_RUNTIME=$(face_runtime_of_probed_python)
 FACE_MODEL=$(face_detector_model_state)
 REMOTION=$(pinned_packages_state "$ESTUDIO")
+REMOTION_ON_COMPUTER=$(remotion_on_computer "$REMOTION" "$NODE" "$ESTUDIO")
 if has_nvidia_gpu; then SPEECH_GPU=$(speech_gpu_of_probed_python); else SPEECH_GPU=none; fi
 
 MISSING=
@@ -68,11 +71,13 @@ json_text() {
 
 LIST=
 for item in $MISSING; do LIST="$LIST${LIST:+, }\"$item\""; done
-RESULT=$(printf '{"os": "%s", "missing": [%s], "tools": {"node": %s, "ffmpeg": %s, "ffprobe": %s, "python": %s, "ytdlp": %s}, "remotion": "%s", "speechGpu": "%s"}' \
-  "$OS_ID" "$LIST" "$(json_text "$NODE")" "$(json_text "$FFMPEG")" "$(json_text "$FFPROBE")" "$(json_text "$PYTHON")" "$(json_text "$YTDLP")" "$REMOTION" "$SPEECH_GPU")
+RESULT=$(printf '{"os": "%s", "missing": [%s], "tools": {"node": %s, "ffmpeg": %s, "ffprobe": %s, "python": %s, "ytdlp": %s}, "remotion": "%s", "remotionOnComputer": %s, "speechGpu": "%s"}' \
+  "$OS_ID" "$LIST" "$(json_text "$NODE")" "$(json_text "$FFMPEG")" "$(json_text "$FFPROBE")" "$(json_text "$PYTHON")" "$(json_text "$YTDLP")" "$REMOTION" "$REMOTION_ON_COMPUTER" "$SPEECH_GPU")
 
 if [ -n "$JSON" ]; then
   printf '%s\n' "$RESULT"
+elif [ "$MISSING" = " remotion" ] && [ "$REMOTION" = missing ] && [ "$REMOTION_ON_COMPUTER" = true ]; then
+  echo "Estúdio setup check (nothing was installed): this computer already has Remotion and this Estúdio is not linked to it yet. The estudio skill links it with the remotion step, which downloads nothing and needs no question."
 elif [ -n "$MISSING" ]; then
   echo "Estúdio setup check (nothing was installed): missing$MISSING. Before editing, the estudio skill asks the Criadora its one preparation question; never install anything without her yes."
 fi

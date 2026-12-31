@@ -24,6 +24,7 @@ import {
   lockOf, openedOnFirstWord, videoPath, wordsOfStretch,
 } from './narracao-estagio.mjs';
 import { isStage } from './palco.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import { isInsideVideo, narradoShotReference } from './plano-narrado.mjs';
 import { nameProblem } from './projeto.mjs';
 import { roundMs } from './medidas.mjs';
@@ -129,14 +130,14 @@ function longVideoOf(folder, projetoNome, longoNome) {
   if (found.refusal) return { refusal: found.refusal };
   const { projeto, video, dir, tipo } = found;
   const refuse = (reason, extra = {}) => ({ refusal: { reason, projeto, video, ...extra } });
-  if (tipo !== 'narrado') return refuse('not-narrado');
+  if (!tem(tipo, 'curtos')) return refuse(semRecurso(tipo, 'curtos'));
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return { refusal };
   if (isShort(record)) return refuse('not-long-video', { videoLongo: record.videoLongo });
   const reference = narradoShotReference(dir);
   if (reference.reason) return refuse(reference.reason);
   return {
-    projeto, video, dir, palavras: reference.palavras, lock: reference.lock,
+    projeto, tipo, video, dir, palavras: reference.palavras, lock: reference.lock,
   };
 }
 
@@ -428,7 +429,7 @@ export function novoCurto(folder, projetoNome, longoNome, curtoNome, requestText
     projeto: long.projeto,
     video,
     videoLongo: long.video,
-    tipo: 'narrado',
+    tipo: long.tipo,
     status: 'Planejamento',
     ...promise,
     path: `projetos/${long.projeto}/videos/${video}`,
@@ -462,7 +463,7 @@ function shortStage(folder, projetoNome, curtoNome) {
   if (found.refusal) return { refusal: found.refusal };
   const { projeto, video, dir, tipo } = found;
   const refuse = (reason, extra = {}) => ({ refusal: { reason, projeto, video, ...extra } });
-  if (tipo !== 'narrado') return refuse('not-narrado');
+  if (!tem(tipo, 'curtos')) return refuse(semRecurso(tipo, 'curtos'));
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return { refusal };
   if (!isShort(record)) return refuse('not-curto');

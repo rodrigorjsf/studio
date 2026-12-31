@@ -40,10 +40,25 @@
       "area": "construcao",
       "look": { "body": "flat", "skin": "Dark", "hair": { "part": "bowl_cut", "color": "#221e1e" }, "top": { "part": "tshirt", "color": "#36b3c7" }, "jacket": { "part": "open_shirt", "colorway": "Original" }, "pants": { "part": "jeans", "colorway": "Original" }, "shoes": { "part": "sneakers", "colorway": "Black" } }
     },
+    "autor-de-ficcao": {
+      "name": "Autor de ficção",
+      "area": "roteiro",
+      "look": { "body": "bust", "skin": "Dark", "hair": { "part": "mop", "color": "#342218" }, "top": { "part": "long_sleeved_shirt", "color": "#e58fb8" }, "pants": { "part": "jeans", "colorway": "Original" }, "shoes": { "part": "boots", "colorway": "Black" } }
+    },
+    "compositor": {
+      "name": "Compositor",
+      "area": "narracao",
+      "look": { "body": "flat", "skin": "Dark", "hair": { "part": "low_ponytail", "color": "#221e1e" }, "top": { "part": "turtleneck", "color": "#e0b53a" }, "jacket": { "part": "blazer", "color": "#5a4a1e" }, "pants": { "part": "jeans", "colorway": "Navy" }, "shoes": { "part": "sneakers", "colorway": "White" } }
+    },
     "critico-de-3d": {
       "name": "Crítico de 3D",
       "area": "criticos",
       "look": { "body": "bust", "skin": "Dark", "hair": { "part": "low_ponytail", "color": "#6b6b6b" }, "top": { "part": "turtleneck", "color": "#d8d3c8" }, "jacket": { "part": "blazer", "color": "#3f9e5a" }, "pants": { "part": "jeans", "colorway": "Navy" }, "shoes": { "part": "boots", "colorway": "Black" }, "shades": { "part": "glasses", "colorway": "White" } }
+    },
+    "critico-de-ficcao": {
+      "name": "Crítico de ficção",
+      "area": "criticos",
+      "look": { "body": "flat", "skin": "Tan", "hair": { "part": "spiky", "color": "#6b6b6b" }, "top": { "part": "turtleneck", "color": "#8a5bd0" }, "jacket": { "part": "blazer", "color": "#3a2c58" }, "pants": { "part": "jeans", "colorway": "Navy" }, "shoes": { "part": "boots", "colorway": "Black" }, "shades": { "part": "glasses", "colorway": "Tortoise" } }
     },
     "critico-de-roteiro": {
       "name": "Crítico de roteiro",

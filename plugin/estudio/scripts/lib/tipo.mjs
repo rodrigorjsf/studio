@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import { parseFrontmatter } from './frontmatter.mjs';
+import { DEFAULT_TIPO, TIPOS } from './perspectiva.mjs';
 
-export const TIPOS = ['gravado', 'narrado', 'ficcao'];
-export const DEFAULT_TIPO = 'gravado';
+export { DEFAULT_TIPO, TIPOS };
 
 export const tipoProblem = (value) => (TIPOS.includes(value) ? null : `must be one of: ${TIPOS.join(', ')}`);
 

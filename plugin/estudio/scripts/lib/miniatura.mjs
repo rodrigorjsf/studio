@@ -12,6 +12,7 @@ import { styledRequest } from './miniatura-estilo.mjs';
 import { DOCUMENT_LAYOUT } from './miniatura-layouts.mjs';
 import { recordThumbnail } from './miniaturas-do-video.mjs';
 import { videoPath } from './narracao-estagio.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import { runTool, works } from './programa.mjs';
 import { isLine } from './valores.mjs';
 import { findVideo } from './video.mjs';
@@ -139,7 +140,7 @@ export async function miniatura(folder, projetoNome, videoNome, requestText, ffm
   if (found.refusal) return { made: false, ...found.refusal };
   const { projeto, video, dir, tipo } = found;
   const refuse = (reason, extra = {}) => ({ made: false, reason, projeto, video, ...extra });
-  if (tipo !== 'narrado') return refuse('not-narrado');
+  if (!tem(tipo, 'canal')) return refuse(semRecurso(tipo, 'canal'));
   if (!works(ffmpeg, '-version') || !works(ffprobe, '-version')) return refuse('no-ffmpeg');
 
   const styled = styledRequest(found, input);

@@ -60,3 +60,41 @@ export function approvalState(aprovacao, impressao) {
   if (!aprovacao) return APPROVAL_STATES.none;
   return aprovacao.impressao === impressao ? APPROVAL_STATES.current : APPROVAL_STATES.stale;
 }
+
+// An object whose keys are the names of its entries, each entry an object with the accepted fields.
+export function mapField(say, where, value, fields, check = () => {}) {
+  if (value === undefined) return;
+  if (!isObject(value)) {
+    say(where, 'must be an object, one entry per name');
+    return;
+  }
+  for (const [name, entry] of Object.entries(value)) {
+    const at = `${where}.${name}`;
+    if (!isLine(name)) say(where, 'has an entry with no name');
+    if (onlyKeys(say, at, entry, fields)) check(at, entry, name);
+  }
+}
+
+export function numberField(say, where, value, { min = 0, max = Infinity } = {}) {
+  if (value === undefined) return;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+    say(where, max === Infinity ? `must be a number, ${min} or more` : `must be a number from ${min} to ${max}`);
+  }
+}
+
+export function choiceField(say, where, value, choices) {
+  if (value !== undefined && !choices.includes(value)) say(where, `must be one of: ${choices.join(', ')}`);
+}
+
+const INSIDE = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\\:]+$/;
+
+// A file kept inside the folder of the record, as a relative path. Whether it exists is another question.
+export function insideField(say, where, value) {
+  if (value !== undefined && !(isLine(value) && INSIDE.test(value))) say(where, 'must be the path of a file inside this folder, as trilha/tema.wav');
+}
+
+const isBlank = (value) => value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
+  || (Array.isArray(value) && value.length === 0);
+
+// The keys of an entry nobody decided yet.
+export const openIn = (entry, keys, prefix = '') => keys.filter((key) => isBlank(entry?.[key])).map((key) => `${prefix}${key}`);

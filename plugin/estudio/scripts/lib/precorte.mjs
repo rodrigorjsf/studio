@@ -10,7 +10,7 @@ import { transcriptProblem } from './ingest.mjs';
 import {
   MASTER, PALAVRAS, PRECORTE_MAPA, TRANSCRICAO_ORIGINAL, TRANSCRIPT_MD, VIDEO_DOC,
 } from './layout.mjs';
-import { statusNames } from './estado.mjs';
+import { TIPOS, statusNames, tem } from './perspectiva.mjs';
 import { findRecordedVideo, readVideoRecord } from './video.mjs';
 import { parseJson } from './valores.mjs';
 import { runTool } from './programa.mjs';
@@ -58,8 +58,8 @@ export function pausas(folder, projetoNome, videoNome, ffprobe) {
 // The Pré-corte is Esteira step 3, between the ingest and the Plano: only a Vídeo still before
 // `Planejamento` may be cut. Once the Plano is timed on the Master, the Master is locked
 // (`locked-final-cut`) and never cut again.
-const GRAVADO_STATUSES = statusNames('gravado');
-const CUTTABLE = new Set(GRAVADO_STATUSES.slice(0, GRAVADO_STATUSES.indexOf('Planejamento')));
+const statusesBeforeThePlano = (tipo) => statusNames(tipo).slice(0, statusNames(tipo).indexOf('Planejamento'));
+const CUTTABLE = new Set(TIPOS.filter((tipo) => tem(tipo, 'gravacao')).flatMap(statusesBeforeThePlano));
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 const mmss = (t) => `${String(Math.floor(t / 60)).padStart(2, '0')}:${(t % 60).toFixed(3).padStart(6, '0')}`;
 

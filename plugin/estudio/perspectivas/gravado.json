@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "tipo": "gravado",
+  "nome": "Gravado",
+  "ordem": 1,
+  "padrao": true,
+  "escolha": "Você grava o vídeo (você ou a sua tela) e o estúdio edita: corta, legenda, anima e entrega.",
+  "resumo": "Her Vídeos start from a recording she makes of herself or her screen.",
+  "recursos": [
+    "gravacao",
+    "montagem"
+  ],
+  "pastas": [],
+  "kit": {},
+  "entrevista": [
+    "Negócio",
+    "Público",
+    "Tom de voz",
+    "Referências",
+    "Comportamento de câmera",
+    "Enquadramento",
+    "Prints",
+    "Interação com imagens",
+    "Animações",
+    "Ritmo",
+    "Legendas",
+    "Cores",
+    "Som",
+    "Música",
+    "Entregáveis",
+    "Orçamento de créditos"
+  ],
+  "configura": [
+    {
+      "registro": "Briefing do Projeto",
+      "arquivo": "projeto.md",
+      "comando": "novo-projeto"
+    },
+    {
+      "registro": "Kit de marca",
+      "arquivo": "kit.json",
+      "comando": "editar-kit"
+    }
+  ],
+  "etapas": [
+    {
+      "status": "Briefing",
+      "fazem": [
+        "assistente-de-edicao",
+        "editor-de-pre-corte"
+      ],
+      "julgam": [],
+      "gates": [
+        "pre-corte"
+      ],
+      "guia": "skills/novo-video/SKILL.md"
+    },
+    {
+      "status": "Planejamento",
+      "fazem": [
+        "roteirista-estrategista",
+        "diretor-de-arte"
+      ],
+      "julgam": [
+        "guardiao-da-marca",
+        "revisor-de-plataforma"
+      ],
+      "gates": [
+        "plano",
+        "quadros",
+        "creditos"
+      ],
+      "guia": "skills/plano/SKILL.md"
+    },
+    {
+      "status": "Construção",
+      "fazem": [
+        "artista-generativo",
+        "motion-designer",
+        "montador-higgsedit"
+      ],
+      "julgam": [],
+      "gates": [
+        "higgsedit"
+      ],
+      "guia": "skills/edicao/SKILL.md"
+    },
+    {
+      "status": "QC interno",
+      "fazem": [
+        "motion-designer"
+      ],
+      "julgam": [
+        "qc-tecnico",
+        "guardiao-da-marca",
+        "revisor-de-plataforma"
+      ],
+      "gates": [],
+      "guia": "skills/edicao/SKILL.md"
+    },
+    {
+      "status": "Revisão",
+      "fazem": [],
+      "julgam": [],
+      "gates": [
+        "revisao"
+      ],
+      "guia": "skills/edicao/SKILL.md"
+    },
+    {
+      "status": "Ajustes",
+      "fazem": [
+        "motion-designer"
+      ],
+      "julgam": [],
+      "gates": [],
+      "guia": "skills/edicao/SKILL.md"
+    },
+    {
+      "status": "Aprovado",
+      "fazem": [
+        "finalizador",
+        "social-media"
+      ],
+      "julgam": [
+        "qc-tecnico",
+        "revisor-de-plataforma"
+      ],
+      "gates": [],
+      "guia": "skills/edicao/SKILL.md"
+    },
+    {
+      "status": "Entregue",
+      "fazem": [],
+      "julgam": [],
+      "gates": [],
+      "guia": "skills/edicao/SKILL.md"
+    },
+    {
+      "status": "Publicado",
+      "fazem": [],
+      "julgam": [],
+      "gates": [],
+      "guia": "skills/edicao/SKILL.md"
+    },
+    {
+      "status": "Arquivado",
+      "fazem": [],
+      "julgam": [],
+      "gates": [],
+      "guia": "skills/edicao/SKILL.md"
+    }
+  ],
+  "foraDoFluxo": {
+    "analista-do-canal": "it explains the numbers of a channel, and a Gravado Projeto has no channel block",
+    "animador-3d": "her recording is the picture; 3D shots belong to a shot list on a Narração",
+    "autor-de-ficcao": "it invents stories, and this kind edits what she recorded",
+    "compositor": "she adds the music herself",
+    "critico-de-3d": "no 3D shot is drawn",
+    "critico-de-ficcao": "there is no invented story to judge",
+    "critico-de-roteiro": "there is no script to judge: she already said it",
+    "critico-do-espectador": "it judges a shot list on a Narração and a rendered preview, which a recording has not",
+    "estrategista-de-embalagem": "titles, thumbnails and the Aposta belong to a channel",
+    "pesquisador-de-arquivo": "the picture is hers; no archive shot is asked for",
+    "verificador-de-fatos": "a recorded Vídeo claims nothing the studio has to prove"
+  }
+}

@@ -23,10 +23,10 @@ One topic is one section of `projeto.md`, with the same heading.
 | 9 | Legendas | On or off, style, size, color, position. | `legendas`, `tipografia` |
 | 10 | Cores | The channel's colors: primary, highlight, background, text. | `cores` |
 | 11 | Som | Sound effects and silence: none, subtle or striking. | `som.efeitos` |
-| 12 | Música | Where the music comes from. She must have the right to use it. | `musica.politica` stays `arquivo-dela` |
+| 12 | Música | Where the music comes from: made for the stories by the studio with a music AI, theme by theme (`trilha-propria`), files she has the right to use (`arquivo-dela`), or none (`sem-musica`). Which service makes it is asked later, with the first story that needs it. | `musica.politica` |
 | 13 | Entregáveis | 16:9 for a long story, 9:16 for a Short, or both. Logo and end card. | `formato`, `entregaveis`, `ativos` |
 
-A Ficção Kit has no `canal` block. Never ask which program or service will draw or animate: the studio has no such stage yet, and nothing here depends on one.
+A Ficção Kit has no `canal` block. Never ask here which program or service will draw, animate, speak or sing: that is settled once, in the records of the Projeto, at [the Pré-produção](../../novo-video/references/producao-de-ficcao.md#pré-produção) of the first story, when it can be tried.
 
 ## The series
 

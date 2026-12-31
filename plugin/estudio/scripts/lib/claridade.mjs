@@ -12,6 +12,7 @@ import { captionProblem, captionsNeedAPicture, unreadableCaptions } from './lege
 import { CLIP_FILE, ENQUADRAMENTO, IMAGE_FILE, PLANO } from './layout.mjs';
 import { CLARIDADE_ALVO, CLARIDADE_MINIMA_DA_CENA, CLARIDADE_MINIMA_DO_VIDEO } from './limites.mjs';
 import { inconclusive } from './pacote.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
 import { works } from './programa.mjs';
 import {
@@ -131,7 +132,7 @@ export async function claridade(folder, projetoNome, videoNome, ffmpeg) {
   const { projeto, tipo, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
   if (refusal) return { measured: false, ...refusal };
   const refuse = (reason, extra = {}) => ({ measured: false, reason, projeto, video, ...extra });
-  if (tipo !== 'narrado') return refuse('not-narrado');
+  if (!tem(tipo, 'narracao')) return refuse(semRecurso(tipo, 'narracao'));
   const { record, refusal: unreadable } = readVideoRecord({ dir, projeto, video });
   if (unreadable) return refuse(unreadable.reason, { message: unreadable.message });
   if (!works(ffmpeg, '-version')) return refuse('no-ffmpeg');

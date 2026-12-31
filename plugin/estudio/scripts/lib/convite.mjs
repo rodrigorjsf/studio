@@ -15,6 +15,7 @@ import {
 import { roundMs } from './medidas.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { openerOf } from './palco.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import { beatsOf, scriptSentences, scriptWordsIn } from './roteiro.mjs';
 import { clockOf, isObject, readJson } from './valores.mjs';
 import { findVideo, isShort, readVideoRecord } from './video.mjs';
@@ -205,7 +206,7 @@ export function momentosDoConvite(folder, projetoNome, videoNome) {
   if (found.refusal) return { answered: false, ...found.refusal };
   const { projeto, video, dir, tipo } = found;
   const refuse = (reason) => ({ answered: false, reason, projeto, video });
-  if (tipo !== 'narrado') return refuse('not-narrado');
+  if (!tem(tipo, 'narracao')) return refuse(semRecurso(tipo, 'narracao'));
   if (!lockOf(dir)) return refuse('narracao-not-locked');
   const context = contextOf(dir);
   if (!context) return refuse('no-plano');

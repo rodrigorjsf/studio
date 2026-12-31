@@ -7,6 +7,7 @@ import {
   addVideo, answerBriefing, answerChannel, briefingOf, canalAprovado, canalNarrado, cleanup, cli, errorMessages, estudio,
   KOKORO_KIT_VOICE, PIPER_KIT_VOICE, PIPER_VOICE_REPORTED, kitFile, projetoDir, readKit, repoRoot, run, runWithEnv, writeKit,
 } from './support/narrado.mjs';
+import { TIPOS } from '../plugin/estudio/scripts/lib/perspectiva.mjs';
 
 const onAMac = { NODE_OPTIONS: `--import ${JSON.stringify(path.join(repoRoot, 'tests', 'support', 'pretend-mac.mjs'))}` };
 
@@ -85,7 +86,7 @@ test('a kind the studio does not know is refused and creates nothing', () => {
   const dir = estudio();
   const { code, out } = run('novo-projeto', dir, 'Canal', 'faceless');
   assert.equal(code, 0);
-  assert.deepEqual(out, { created: false, reason: 'invalid-tipo', message: 'must be one of: gravado, narrado, ficcao' });
+  assert.deepEqual(out, { created: false, reason: 'invalid-tipo', message: `must be one of: ${TIPOS.join(', ')}` });
   assert.deepEqual(fs.readdirSync(path.join(dir, 'projetos')), []);
 });
 
@@ -104,9 +105,14 @@ test('a kind written in the briefing that is not a known kind is reported, and t
   fs.writeFileSync(file, briefingOf(dir, 'Canal').replace('tipo: narrado', 'tipo: faceless'));
 
   const { out } = run('estado', dir);
-  assert.deepEqual(out.errors, [{ file: 'projetos/Canal/projeto.md', message: 'tipo "faceless" must be one of: gravado, narrado, ficcao' }]);
+  assert.deepEqual(out.errors, [{ file: 'projetos/Canal/projeto.md', message: `tipo "faceless" must be one of: ${TIPOS.join(', ')}` }]);
   assert.equal(out.projetos[0].tipo, null);
   assert.deepEqual(out.nextStep, { action: 'corrigir-erros' });
+
+  addVideo(dir, 'Canal', 'O voo', 'Roteiro');
+  const { reason, message } = run('plano', dir, 'Canal', 'O voo').out;
+  assert.equal(reason, 'invalid-tipo');
+  assert.equal(message, `the tipo in the projeto.md of Canal must be one of: ${TIPOS.join(', ')}`);
 });
 
 test('an interrupted Narrado Projeto resumes as Narrado from its briefing, and a different kind is refused', () => {

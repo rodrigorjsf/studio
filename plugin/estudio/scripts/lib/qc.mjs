@@ -23,6 +23,7 @@ import { measuresOf, mediaOf, roundMs } from './medidas.mjs';
 import { lockOf } from './narracao-estagio.mjs';
 import { FECHAMENTO_FRAMES, NARRADO_FPS, arrivalsOf } from './entradas.mjs';
 import { isNumber } from './gatilho.mjs';
+import { DEFAULT_TIPO, tem } from './perspectiva.mjs';
 import { readJson } from './valores.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 
@@ -68,14 +69,16 @@ export function durationProblem(media, reference, source = 'the Master') {
   return `lasts ${roundMs(media.duracao)} s, ${source} ${roundMs(reference.duracao)} s (more than one frame apart)`;
 }
 
-export const WORDING = {
-  gravado: {
+const WORDING = {
+  gravacao: {
     source: 'the Master', loudnessAgainst: 'the Master', voice: 'her original audio', playedOnce: 'her voice must play once, as recorded', exception: ', where the Master does not',
   },
-  narrado: {
+  narracao: {
     source: 'the Narração', loudnessAgainst: 'the Kit target', voice: 'the Narração', playedOnce: 'the Narração and its music bed must play once, mixed to the Kit target', exception: '',
   },
 };
+
+export const wordingOf = (tipo) => (tem(tipo, 'narracao') ? WORDING.narracao : WORDING.gravacao);
 
 // The stretches of a Narrado Plano's cards, adjacent cards joined: a card is the Kit background
 // with its words on it, and a dark Kit background with a short title reads as black to
@@ -115,15 +118,15 @@ function narradoQcReference(dir) {
 export const masterFileOf = (dir, record) => (typeof record.master === 'string' ? path.join(dir, ...record.master.split('/')) : null);
 
 export function referenceOf(ffmpeg, ffprobe, dir, record, tipo) {
-  if (tipo === 'narrado') return narradoQcReference(dir);
+  if (tem(tipo, 'narracao')) return narradoQcReference(dir);
   const masterFile = masterFileOf(dir, record);
   const master = masterFile && measure(ffmpeg, ffprobe, masterFile, dir);
   return master ? { reference: master, name: record.master } : { refusal: { reason: 'probe-failed', master: record.master ?? null } };
 }
 
 // The reasons one measured render fails against the measured Master: [{check, message}].
-export function renderProblems(render, reference, tipo = 'gravado') {
-  const wording = WORDING[tipo];
+export function renderProblems(render, reference, tipo = DEFAULT_TIPO) {
+  const wording = wordingOf(tipo);
   const problems = [];
   const fail = (check, message) => problems.push({ check, message });
   const duration = durationProblem(render, reference, wording.source);
@@ -170,7 +173,7 @@ export function qc(folder, projetoNome, videoNome, renderPath, ffmpeg, ffprobe) 
   if (!fs.existsSync(renderFile)) return refuse('no-render', { render: renderFile });
   const { reference, name: referenceName, refusal: noReference } = referenceOf(ffmpeg, ffprobe, dir, record, tipo);
   if (noReference) return refuse(noReference.reason, noReference);
-  const medido = measure(ffmpeg, ffprobe, renderFile, dir, { withPictureChanges: tipo === 'narrado' });
+  const medido = measure(ffmpeg, ffprobe, renderFile, dir, { withPictureChanges: tem(tipo, 'narracao') });
   if (!medido) return refuse('probe-failed', { render: renderFile });
   const problemas = renderProblems(medido, reference, tipo);
   return {

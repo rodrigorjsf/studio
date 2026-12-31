@@ -7,6 +7,7 @@ import {
   compositionIdProblem, EDIT_FINGERPRINT, KIT_ASSETS, renderFileOf, REVISAO, versionNameProblem,
 } from './layout.mjs';
 import { filesUnder } from './pastas.mjs';
+import { tem } from './perspectiva.mjs';
 import { findVideo, readVideoRecord } from './video.mjs';
 import {
   isFile, isObject, nowOf, readJson,
@@ -101,7 +102,7 @@ export function registrarRender(folder, projetoNome, videoNome, versao, composic
   if (context.refusal) return { registered: false, ...context.refusal };
   const { projeto, video, dir, tipo, record, kit } = context;
   const refuse = (reason, extra = {}) => ({ registered: false, reason, projeto, video, versao, ...extra });
-  if (tipo === 'narrado') return refuse('narrado-has-no-composition');
+  if (tem(tipo, 'narracao')) return refuse('narrado-has-no-composition');
   if (!fs.statSync(path.join(dir, REVISAO, versao), { throwIfNoEntry: false })?.isDirectory()) return refuse('no-version');
   const arquivo = renderFileOf(`${REVISAO}/${versao}`, video, kit.formato);
   const render = absolute(dir, arquivo);

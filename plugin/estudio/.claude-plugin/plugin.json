@@ -1,6 +1,6 @@
 {
   "name": "estudio",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Estúdio de edição de vídeo: o Diretor conduz cada vídeo do briefing à entrega, com Remotion (grátis) e Higgsfield (opcional).",
   "author": {
     "name": "Rodrigo França"
@@ -11,19 +11,19 @@
     "gemini_api_key": {
       "type": "string",
       "title": "Chave da Gemini API",
-      "description": "Opcional. Chave da API do Gemini (Google AI Studio): voz, imagens e a segunda opinião sobre o vídeo.",
+      "description": "Opcional. Chave da API do Gemini (Google AI Studio): voz, imagens e a segunda opinião sobre o vídeo. Vale para todos os seus projetos neste computador.",
       "sensitive": true
     },
     "google_tts_api_key": {
       "type": "string",
       "title": "Chave do Google Cloud Text-to-Speech",
-      "description": "Opcional. Chave do Google Cloud para as vozes Chirp 3 HD.",
+      "description": "Opcional. Chave do Google Cloud para as vozes Chirp 3 HD. Vale para todos os seus projetos neste computador.",
       "sensitive": true
     },
     "azure_speech_key": {
       "type": "string",
       "title": "Chave do Azure Speech",
-      "description": "Opcional. Chave de um recurso Azure Speech; o plano gratuito F0 não pede cartão.",
+      "description": "Opcional. Chave de um recurso Azure Speech; o plano gratuito F0 não pede cartão. Vale para todos os seus projetos neste computador.",
       "sensitive": true
     },
     "azure_speech_region": {
@@ -34,7 +34,7 @@
     "elevenlabs_api_key": {
       "type": "string",
       "title": "Chave da ElevenLabs",
-      "description": "Opcional. Chave da ElevenLabs para as vozes premium.",
+      "description": "Opcional. Chave da ElevenLabs para as vozes premium. Vale para todos os seus projetos neste computador.",
       "sensitive": true
     },
     "google_client_id": {

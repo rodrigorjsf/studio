@@ -6,6 +6,7 @@ import {
   ENQUADRAMENTO, FOLHA_DE_CONTATO, IMAGE_FILE, PLANO, QUADROS_DA_PROVA,
 } from './layout.mjs';
 import { inconclusive, insideVideo } from './pacote.mjs';
+import { tem } from './perspectiva.mjs';
 import { isInsideVideo } from './plano-narrado.mjs';
 import { roundMs } from './medidas.mjs';
 import { outputOf, runToolAsync } from './programa.mjs';
@@ -392,7 +393,7 @@ function judgedShots({
 export async function frameEntry({
   scheduler, ffmpeg, renderFile, media, dir, pacoteFolder, tipo,
 }) {
-  const narrado = tipo === 'narrado';
+  const narrado = tem(tipo, 'narracao');
   const scenes = planoScenes(dir, narrado);
   if (scenes.length === 0) return inconclusive('frames', 'the Vídeo has no Plano with scenes (plano.json) to hold the frames against');
   const folder = path.join(dir, ...pacoteFolder.split('/'), QUADROS_DA_PROVA);

@@ -7,6 +7,8 @@ import path from 'node:path';
 import {
   briefingOf, canalAprovado, cleanup, cli, estudio, gravadoWithVideo, pluginRoot, projetoDir, readKit, run, writeKit,
 } from './support/narrado.mjs';
+import { recursoDoComando, tem } from '../plugin/estudio/scripts/lib/perspectiva.mjs';
+import { defaultKit, validateKit } from '../plugin/estudio/scripts/lib/kit.mjs';
 import { filesUnder } from './support/files-under.mjs';
 import {
   PROJETO, VIDEO, elencoPronto, ficcaoAprovada, ficcaoCriada, ok, veredito, videoDir, videoEmRoteiro,
@@ -20,7 +22,7 @@ test('a Ficção Projeto is created with its own interview, folders for series a
   assert.equal(kit.formato, '16:9');
   assert.deepEqual(kit.entregaveis.formatos, ['16:9', '9:16']);
   assert.equal('canal' in kit, false);
-  for (const folder of ['series', 'personagens', 'kit']) assert.ok(fs.statSync(path.join(projetoDir(dir, PROJETO), folder)).isDirectory());
+  for (const folder of ['series', 'personagens', 'vozes', 'trilha', 'kit']) assert.ok(fs.statSync(path.join(projetoDir(dir, PROJETO), folder)).isDirectory());
   assert.equal(fs.existsSync(path.join(projetoDir(dir, PROJETO), 'musica')), false);
   assert.deepEqual([...briefingOf(dir, PROJETO).matchAll(/^## (.+)$/gm)].map((m) => m[1]), [
     'Universo e público', 'Séries', 'Regras do canal', 'Tom das histórias', 'Referências', 'Estilos visuais',
@@ -47,7 +49,7 @@ test('the other kinds report no series and no characters', () => {
   assert.equal('personagens' in projeto, false);
 });
 
-test('a Ficção Vídeo takes no recording, starts at Ideia and moves only to Roteiro or Arquivado', () => {
+test('a Ficção Vídeo takes no recording, starts at Ideia and moves only through its own stages', () => {
   const dir = ficcaoAprovada();
   assert.deepEqual(run('novo-video', dir, PROJETO, VIDEO, cli).out, { created: false, reason: 'ficcao-has-no-recording', projeto: PROJETO });
   const created = ok(run('novo-video', dir, PROJETO, VIDEO), 'created');
@@ -56,22 +58,24 @@ test('a Ficção Vídeo takes no recording, starts at Ideia and moves only to Ro
   for (const status of ['Pesquisa', 'Narração', 'Planejamento', 'Construção', 'Briefing', 'Entregue']) {
     const { out } = run('registrar-video', dir, PROJETO, VIDEO, JSON.stringify({ status }));
     assert.equal(out.recorded, false, status);
-    assert.equal(out.message, 'status must be one of: Ideia, Roteiro, Arquivado');
+    assert.equal(out.message, 'status must be one of: Ideia, Roteiro, Pré-produção, Geração, Arquivado');
   }
   ok(run('registrar-video', dir, PROJETO, VIDEO, '{"status":"Roteiro"}'), 'recorded');
 });
 
-test('an approved Ficção script does not hold back the Vídeos of the other Projetos', () => {
+test('an approved Ficção script is still the next step: its voices, music and shots come after it', () => {
   const dir = videoEmRoteiro();
   assert.equal(run('estado', dir).out.nextStep.video, VIDEO);
   ok(veredito(dir), 'recorded');
   ok(run('aprovar-roteiro-de-ficcao', dir, PROJETO, VIDEO), 'approved');
-  assert.deepEqual(run('estado', dir).out.nextStep, { action: 'novo-video' });
+  assert.equal(run('estado', dir).out.nextStep.video, VIDEO);
 });
 
-const COMMANDS_FOR_A_FICCAO_VIDEO = new Set([
-  'novo-video', 'registrar-video', 'atualizar-kit-video', 'registrar-veredito', 'roteiro-de-ficcao', 'aprovar-roteiro-de-ficcao',
-]);
+// A command of a Recurso this kind has, or of every kind, may answer; the others must refuse.
+const isOfAnotherKind = (name) => {
+  const recurso = recursoDoComando(name);
+  return recurso !== null && !tem('ficcao', recurso);
+};
 const VIDEO_ARGUMENTS = ['"<vídeo>"', '"<vídeo longo>"', '"<curto>"'];
 const NOT_BUILT = 'ficcao-stage-not-built';
 
@@ -80,7 +84,7 @@ function videoCommands() {
   return error.replace('usage: estudio.mjs ', '').split(' | ')
     .map((line) => line.match(/"<[^>]*>"|<[^>]*>|'<json>'|\S+/g))
     .map(([name, , ...args]) => ({ name, args: args.map((arg) => arg.replace(/^\[|\]$/g, '')) }))
-    .filter(({ name, args }) => args.some((arg) => VIDEO_ARGUMENTS.includes(arg)) && !COMMANDS_FOR_A_FICCAO_VIDEO.has(name));
+    .filter(({ name, args }) => args.some((arg) => VIDEO_ARGUMENTS.includes(arg)) && isOfAnotherKind(name));
 }
 
 const digestsOf = (dir) => Object.fromEntries(filesUnder(dir)
@@ -108,7 +112,7 @@ test('every command of a stage fiction does not have refuses a Ficção Vídeo a
 test('only the modules that work on fiction look up a Vídeo of any kind', () => {
   const lib = path.join(pluginRoot, 'scripts', 'lib');
   const users = fs.readdirSync(lib).filter((file) => fs.readFileSync(path.join(lib, file), 'utf8').includes('findVideoOfAnyKind'));
-  assert.deepEqual(users, ['caderno.mjs', 'ficcao.mjs', 'leituras.mjs', 'veredito.mjs', 'video.mjs']);
+  assert.deepEqual(users, ['caderno.mjs', 'ficcao.mjs', 'fluxo.mjs', 'leituras.mjs', 'registros.mjs', 'veredito.mjs', 'video.mjs']);
 });
 
 test('the refusal of a stage that is not built says so', () => {
@@ -150,4 +154,11 @@ test('a note about a Ficção Vídeo still goes to the Caderno', () => {
   const { out } = run('caderno', dir, JSON.stringify(entry));
   assert.equal(out.reason, undefined, JSON.stringify(out));
   assert.ok(fs.existsSync(videoDir(dir)));
+});
+
+test('music of its own is a choice of the kinds that make it: a Ficção Kit takes it, and a Gravado Kit is not offered it', () => {
+  const kit = (tipo) => ({ ...defaultKit(tipo), musica: { politica: 'trilha-propria' } });
+  const problemOf = (tipo) => validateKit(kit(tipo), pluginRoot, tipo).filter((problem) => problem.startsWith('musica.politica'));
+  assert.deepEqual(problemOf('ficcao'), []);
+  for (const tipo of ['gravado', 'narrado']) assert.deepEqual(problemOf(tipo), ['musica.politica must be one of: no-app, arquivo-dela, sem-musica']);
 });

@@ -4,6 +4,7 @@ import {
   apostaOf, apostaProblem, readEarlierPromises, tidyAposta,
 } from './aposta.mjs';
 import { PROMESSAS_ANTERIORES } from './layout.mjs';
+import { semRecurso, tem } from './perspectiva.mjs';
 import { isLine, nowOf, parseJsonObject } from './valores.mjs';
 import {
   findVideo, readVideoRecord, statusOf, updateVideoRecord,
@@ -34,7 +35,7 @@ export function trocarPromessa(folder, projetoNome, videoNome, inputText) {
   const refuse = (reason, extra = {}) => ({
     replaced: false, reason, projeto, video, ...extra,
   });
-  if (tipo !== 'narrado') return refuse('not-narrado');
+  if (!tem(tipo, 'canal')) return refuse(semRecurso(tipo, 'canal'));
   const { record, refusal } = readVideoRecord(found);
   if (refusal) return { replaced: false, ...refusal };
   const status = statusOf(record);
