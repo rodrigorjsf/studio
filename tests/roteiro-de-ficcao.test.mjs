@@ -91,6 +91,24 @@ test('the script is approved only with the verdict of the Crítico de roteiro on
   assert.equal(approve(dir).reason, 'already-approved');
 });
 
+test('a script shown to her waits for her until she approves it', () => {
+  const dir = videoEmRoteiro();
+  ok(veredito(dir), 'recorded');
+  assert.deepEqual(run('estado', dir).out.waiting, []);
+  ok(run('registrar-video', dir, PROJETO, VIDEO, '{"gate":"aberto"}'), 'recorded');
+  assert.deepEqual(run('estado', dir).out.waiting, [{ projeto: PROJETO, video: VIDEO, status: 'Roteiro' }]);
+  assert.equal(approve(dir).approved, true);
+  assert.deepEqual(run('estado', dir).out.waiting, []);
+});
+
+test('a Ficção Vídeo can be archived', () => {
+  const dir = videoEmRoteiro();
+  ok(run('registrar-video', dir, PROJETO, VIDEO, '{"status":"Arquivado"}'), 'recorded');
+  const { waiting, nextStep } = run('estado', dir).out;
+  assert.deepEqual(waiting, []);
+  assert.deepEqual(nextStep, { action: 'novo-video' });
+});
+
 test('a change after her approval makes the script stale until she approves it again', () => {
   const dir = videoEmRoteiro();
   ok(veredito(dir), 'recorded');

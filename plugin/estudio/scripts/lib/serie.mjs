@@ -11,7 +11,7 @@ import {
 } from './conferencia.mjs';
 import { nfc, subfolders } from './estado.mjs';
 import { SERIE, SERIES } from './layout.mjs';
-import { parseJson } from './valores.mjs';
+import { isObject, parseJson } from './valores.mjs';
 
 export const SERIE_FIELDS = ['premissa', 'mundo', 'tom', 'regras', 'estilos'];
 export const REGRAS_FIELDS = ['sempre', 'nunca'];
@@ -51,7 +51,7 @@ function readSerie(projetoDir, folderName) {
   if (!fs.existsSync(file)) return { nome, file, problems: [`${SERIE} is missing`] };
   const { value, problem } = parseJson(fs.readFileSync(file, 'utf8'));
   const problems = problem ? [problem] : serieProblems(value, nome);
-  return problems.length > 0 ? { nome, file, problems } : { nome, file, serie: value, problems };
+  return problems.length > 0 ? { nome, file, problems, lida: isObject(value) ? value : null } : { nome, file, serie: value, lida: value, problems };
 }
 
 export const seriesOf = (projetoDir) => subfolders(path.join(projetoDir, SERIES)).map((name) => readSerie(projetoDir, name));

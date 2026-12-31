@@ -109,6 +109,31 @@ test('an image outside the folder of the character, or a series the Projeto lack
   assert.match(edit(dir, 'Jurema', { series: ['Outra Coisa'] }).errors[0], /names "Outra Coisa", which this Projeto does not have/);
 });
 
+test('a sheet whose image or series is gone can still be edited back to health, and is not approved before that', () => {
+  const dir = elencoPronto();
+  addImage(dir, 'Jurema', 'estudo.png');
+  edit(dir, 'Jurema', { imagens: [{ arquivo: 'imagens/estudo.png', uso: 'estudo', vista: 'rosto' }] });
+  ok(run('aprovar-ficha', dir, PROJETO, 'Jurema'), 'approved');
+  fs.rmSync(path.join(personagemDir(dir, 'Jurema'), 'imagens', 'estudo.png'));
+  assert.equal(run('aprovar-ficha', dir, PROJETO, 'Jurema').out.reason, 'damaged');
+  assert.equal(edit(dir, 'Jurema', { papel: 'heroína' }).reason, 'invalid');
+  assert.equal(edit(dir, 'Jurema', { imagens: [] }).situacao, 'aprovado');
+  fs.rmSync(path.join(projetoDir(dir, PROJETO), 'series', OUTRA_SERIE), { recursive: true });
+  assert.equal(run('estado', dir).out.errors.length, 1);
+  assert.equal(edit(dir, 'Garoa', { series: [SERIE] }).edited, true);
+  assert.deepEqual(run('estado', dir).out.errors, []);
+});
+
+test('a series with a wrong field can be edited back to health', () => {
+  const dir = ficcaoAprovada();
+  serieCriada(dir);
+  const file = path.join(projetoDir(dir, PROJETO), 'series', SERIE, 'serie.json');
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(fs.readFileSync(file, 'utf8')), tom: 3 }));
+  assert.equal(run('estado', dir).out.errors.length, 1);
+  assert.equal(run('editar-serie', dir, PROJETO, SERIE, '{"tom":"leve"}').out.edited, true);
+  assert.deepEqual(run('estado', dir).out.errors, []);
+});
+
 test('a damaged sheet is reported by estado and refused by the commands, never overwritten', () => {
   const dir = ficcaoAprovada();
   serieCriada(dir);

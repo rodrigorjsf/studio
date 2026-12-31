@@ -4,6 +4,8 @@ A **Ficção** Projeto tells invented stories with drawn characters: she records
 
 Everything here is hers to invent. The studio may suggest, always marked as a suggestion, and never writes a suggestion where a decision goes. When she already has notes, a wiki or a script, read what she points to first, take what it settles and ask only what is still open.
 
+In the commands below, `<node>` is `tools.node` of the computer check, or plain `node`, as in the [novo-projeto skill](../SKILL.md).
+
 ## The catalogue
 
 One topic is one section of `projeto.md`, with the same heading.
@@ -88,5 +90,7 @@ Ask about at most three or four open fields at a time, from `abertos`, starting 
 | `reason: "damaged"` | The file cannot be read; `errors` says why. Tell her in one line, never delete it. |
 
 A later change of a decided field, or of an official picture, makes the approval `desatualizado`. Show her what changed and ask again.
+
+A sheet or a series that names a deleted image or series is reported by `estado` in `errors`; repair it with an edit that takes that name out. To rename a character, whose first name may be provisional, rename its folder and the `nome` inside `ficha.json` together, then its name in the scripts that use it; an approved sheet then needs her approval again.
 
 `elenco` lists every series and sheet, with `situacao` (`rascunho`, `aprovado`, `desatualizado`), `abertos` and `propostas`. The approval of a sheet is always hers, whatever her Autonomia.

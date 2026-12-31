@@ -28,7 +28,7 @@ import { nfc, subfolders } from './estado.mjs';
 import { FICHA, IMAGENS_DO_PERSONAGEM, PERSONAGENS } from './layout.mjs';
 import { rulesField } from './serie.mjs';
 import { digestOf } from './turnos.mjs';
-import { isFile, isLine, isText, parseJson } from './valores.mjs';
+import { isFile, isLine, isObject, isText, parseJson } from './valores.mjs';
 
 export const FORMAS = ['pessoa', 'criatura', 'animal'];
 const GROUPS = {
@@ -149,6 +149,8 @@ export function fichaProblems(ficha, { nome, dir, series }) {
   return problems;
 }
 
+export const fichaState = (ficha, dir) => approvalState(ficha.aprovacao, fichaFingerprint(ficha, dir));
+
 const bytesDigest = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 // What she approves: the decided fields and the official images. A new suggestion or a study image
@@ -160,6 +162,8 @@ export function fichaFingerprint(ficha, dir) {
   return digestOf(JSON.stringify({ ...decided, imagens: official }));
 }
 
+// `lida` is what the file holds when it can be read at all, so an edit can repair a sheet whose only
+// trouble is an image or a series that is gone. `ficha` is there only for a sheet with no problem.
 function readFicha(projetoDir, folderName, series) {
   const nome = nfc(folderName);
   const dir = path.join(projetoDir, PERSONAGENS, folderName);
@@ -167,11 +171,10 @@ function readFicha(projetoDir, folderName, series) {
   if (!fs.existsSync(file)) return { nome, dir, file, problems: [`${FICHA} is missing`] };
   const { value, problem } = parseJson(fs.readFileSync(file, 'utf8'));
   const problems = problem ? [problem] : fichaProblems(value, { nome, dir, series });
-  if (problems.length > 0) return { nome, dir, file, problems };
+  if (problems.length > 0) return { nome, dir, file, problems, lida: isObject(value) ? value : null };
   const abertos = openFields(value);
-  const state = approvalState(value.aprovacao, fichaFingerprint(value, dir));
   return {
-    nome, dir, file, ficha: value, problems, abertos, situacao: state,
+    nome, dir, file, ficha: value, lida: value, problems, abertos, situacao: fichaState(value, dir),
   };
 }
 

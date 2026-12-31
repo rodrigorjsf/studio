@@ -73,7 +73,13 @@ Its answer to you is read as in [the script's turns](../SKILL.md#pesquisa-and-ro
 
 ## Her approval
 
-Show her the story in plain pt-BR: the scenes in order, each line with who says it, the length, and what is still open in the sheets. Ask one question: "aprovar" or "pedir mudanças". On her explicit yes:
+Open the Gate first, so `estado` says the script waits for her even when the session ends here:
+
+```bash
+"<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" registrar-video "." "<projeto>" "<nome do vídeo>" '{"gate": "aberto"}'
+```
+
+Show her the story in plain pt-BR: the scenes in order, each line with who says it, the length, and what is still open in the sheets. When the Crítico de roteiro rejected the script twice and gave way, say its open point in one line now, before she answers, above all a `quebra-de-regra`: it is her rule. Ask one question: "aprovar" or "pedir mudanças". On her explicit yes:
 
 ```bash
 "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" aprovar-roteiro-de-ficcao "." "<projeto>" "<nome do vídeo>"
@@ -81,9 +87,11 @@ Show her the story in plain pt-BR: the scenes in order, each line with who says 
 
 | Result | What to do |
 |---|---|
-| `approved: true` | The script is approved, and the Vídeo stays in `Roteiro`. Say any `pontoEmAberto` and `avisos` in one line each, and that the next stage of fiction does not exist in the studio yet. |
+| `approved: true` | The script is approved, and the Vídeo stays in `Roteiro`. Say any `avisos` in one line each, and that the next stage of fiction does not exist in the studio yet. |
 | `reason: "not-ready"`, `"invalid-roteiro"`, `"no-roteiro"` | Fix what `problemas` or `errors` names, and get a new verdict. |
 | `reason: "no-verdict"`, `"verdict-outdated"`, `"verdict-rejected"` | The Crítico de roteiro has not approved this text. Go back to it. |
 | `reason: "not-roteiro"`, `"already-approved"` | Run `estado` and say where it stands. |
 
 This approval is always hers, whatever her Autonomia. A change after it makes the script `desatualizado` in `estado`: verdict and approval again.
+
+When she gives a story up, or is done with it, `registrar-video` with `{"status": "Arquivado"}` puts it away; `arquivar` belongs to the other kinds.

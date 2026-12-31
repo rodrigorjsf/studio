@@ -149,7 +149,7 @@ function castProblems(script, series, fichas) {
   for (const entry of cast) {
     if (!entry.dir) found.push(problem('no-sheet', `${JSON.stringify(entry.nome)} has no character sheet: create it with nova-ficha, or list it in vozes when it is only heard`, { personagem: entry.nome }));
     else if (!entry.ficha) found.push(problem('invalid-sheet', `the sheet cannot be read: ${entry.problems.join('; ')}`, { personagem: entry.nome }));
-    else if (serie && !entry.ficha.series.includes(serie.nome)) found.push(problem('not-in-serie', `the sheet does not list the series ${JSON.stringify(serie.nome)}`, { personagem: entry.nome }));
+    else if (serie && !entry.ficha.series?.includes(serie.nome)) found.push(problem('not-in-serie', `the sheet does not list the series ${JSON.stringify(serie.nome)}`, { personagem: entry.nome }));
   }
   return { found, cast };
 }
