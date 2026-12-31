@@ -10,7 +10,8 @@ import {
   addTurnToInternalCounters, afterTurn, costProblem, digestOf, nextStep,
 } from './turnos.mjs';
 import { pluginVersion } from './versao-do-plugin.mjs';
-import { findVideo, readVideoRecord } from './video.mjs';
+import { readScript, scriptFingerprint } from './roteiro-de-ficcao.mjs';
+import { findVideoOfAnyKind, readVideoRecord } from './video.mjs';
 import {
   isObject, nowOf, parseJson, readJson, wholeCount,
 } from './valores.mjs';
@@ -25,6 +26,10 @@ const CRITICOS = {
     daNotas: true,
   },
 };
+// A story claims no fact, so the script of a Ficção Vídeo has one Crítico. It gets one more failure:
+// a line or a scene that breaks a rule she wrote in the Kit, the series or a character's sheet.
+const CRITICO_DA_FICCAO = 'critico-de-roteiro';
+const CODIGO_DA_FICCAO = 'quebra-de-regra';
 const INPUTS = ['critico', 'veredito', 'motivos', 'notas', 'custo'];
 
 function digestOfFile(dir, name) {
@@ -40,8 +45,16 @@ function digestOfPromise(dir) {
 
 const fingerprintOf = (dir) => ({ roteiro: digestOfFile(dir, ROTEIRO), dossie: digestOfFile(dir, DOSSIE), promessa: digestOfPromise(dir) });
 
+function fictionFingerprintOf(dir) {
+  const { script } = readScript(dir);
+  return { roteiro: script ? scriptFingerprint(script) : null, dossie: null, promessa: null };
+}
+
+const usesFictionCode = ({ veredito, motivos }) => veredito === 'reprovado' && motivos.some((motivo) => motivo.startsWith(`${CODIGO_DA_FICCAO}:`));
+
 function rejectionCodeProblem(critico, kept) {
-  const { codigos = [] } = CRITICOS[critico];
+  const { codigos: own = [] } = CRITICOS[critico];
+  const codigos = critico === CRITICO_DA_FICCAO ? [...own, CODIGO_DA_FICCAO] : own;
   const withoutCode = kept.find((motivo) => !codigos.some((codigo) => motivo.startsWith(`${codigo}:`)));
   if (codigos.length === 0 || !withoutCode) return null;
   return `every reason of a rejection of ${critico} starts with the code of its failure and a colon (${codigos.join(', ')}), then the quoted sentence: "${withoutCode}" does not; anything else is a comment, and a comment never rejects`;
@@ -84,7 +97,7 @@ const isTurn = (turn) => isObject(turn)
   && Array.isArray(turn.motivos)
   && isObject(turn.impressao)
   && typeof turn.impressao.roteiro === 'string'
-  && typeof turn.impressao.dossie === 'string'
+  && (turn.impressao.dossie === null || typeof turn.impressao.dossie === 'string')
   && wholeCount(turn.rejeicoesSeguidas)
   && typeof turn.escalado === 'boolean';
 
@@ -96,9 +109,8 @@ function readTurns(dir) {
   return { turnos: saved.turnos };
 }
 
-function verdictRefusal(dir, turnos) {
-  const current = fingerprintOf(dir);
-  for (const critico of Object.keys(CRITICOS)) {
+function verdictRefusal(turnos, current, criticos) {
+  for (const critico of criticos) {
     const last = turnos.findLast((turn) => turn.critico === critico);
     if (!last) return { reason: 'no-verdict', critico };
     const mudou = ['roteiro', 'dossie', 'promessa'].filter((part) => (last.impressao[part] ?? null) !== current[part]);
@@ -111,14 +123,18 @@ function verdictRefusal(dir, turnos) {
 
 const openPointReasonsOf = (turn) => (turn?.cedeu === true && turn.veredito === 'reprovado' ? turn.motivos : []);
 
-export function scriptJudgement(dir) {
+function judgementOf(dir, current, criticos) {
   const { turnos, problem } = readTurns(dir);
   if (problem) return { refusal: { reason: 'invalid-turns', message: problem }, pontoEmAberto: [] };
   return {
-    refusal: verdictRefusal(dir, turnos),
-    pontoEmAberto: Object.keys(CRITICOS).flatMap((critico) => openPointReasonsOf(turnos.findLast((turn) => turn.critico === critico))),
+    refusal: verdictRefusal(turnos, current, criticos),
+    pontoEmAberto: criticos.flatMap((critico) => openPointReasonsOf(turnos.findLast((turn) => turn.critico === critico))),
   };
 }
+
+export const scriptJudgement = (dir) => judgementOf(dir, fingerprintOf(dir), Object.keys(CRITICOS));
+
+export const fictionJudgement = (dir) => judgementOf(dir, fictionFingerprintOf(dir), [CRITICO_DA_FICCAO]);
 
 export function registrarVeredito(folder, projetoNome, videoNome, turnText) {
   const { critico, etapa } = parseJson(turnText).value ?? {};
@@ -129,12 +145,15 @@ export function registrarVeredito(folder, projetoNome, videoNome, turnText) {
   if (input.problem) return { recorded: false, reason: 'invalid-turn', message: input.problem };
   const {
     projeto, video, dir, tipo, refusal,
-  } = findVideo(folder, projetoNome, videoNome);
+  } = findVideoOfAnyKind(folder, projetoNome, videoNome);
   if (refusal) return { recorded: false, ...refusal };
-  if (tipo !== 'narrado') return { recorded: false, reason: 'not-narrado', projeto, video };
-  const impressao = fingerprintOf(dir);
+  const isFiction = tipo === 'ficcao';
+  if (!isFiction && tipo !== 'narrado') return { recorded: false, reason: 'not-narrado', projeto, video };
+  if (isFiction && input.critico !== CRITICO_DA_FICCAO) return { recorded: false, reason: 'not-for-ficcao', projeto, video, critico: input.critico };
+  if (!isFiction && usesFictionCode(input)) return { recorded: false, reason: 'invalid-turn', message: `${CODIGO_DA_FICCAO} is a failure of a Ficção script only` };
+  const impressao = isFiction ? fictionFingerprintOf(dir) : fingerprintOf(dir);
   if (impressao.roteiro === null) return { recorded: false, reason: 'no-roteiro', projeto, video };
-  if (impressao.dossie === null) return { recorded: false, reason: 'no-dossie', projeto, video };
+  if (!isFiction && impressao.dossie === null) return { recorded: false, reason: 'no-dossie', projeto, video };
   const { turnos, problem } = readTurns(dir);
   if (problem) return { recorded: false, reason: 'invalid-turns', projeto, video, message: problem };
 

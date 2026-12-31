@@ -65,6 +65,7 @@ function videoDocument(nome, {
   return writeDocument(record, `# ${nome}\n\n${body}`);
 }
 
+// A Vídeo with no recording of hers: a Narrado or a Ficção one.
 export function createNarradoVideo(projetoDir, video, { status, videoLongo = null, promise = null }) {
   const dir = path.join(projetoDir, VIDEOS, video);
   fs.mkdirSync(dir, { recursive: true });
@@ -75,12 +76,13 @@ export function createNarradoVideo(projetoDir, video, { status, videoLongo = nul
   return dir;
 }
 
-function novoVideoNarrado(projeto, projetoDir, videoNome, recording) {
-  if (recording !== undefined) return { created: false, reason: 'narrado-has-no-recording', projeto: projeto.id };
+function novoVideoSemGravacao(projeto, projetoDir, videoNome, recording) {
+  const { tipo } = projeto;
+  if (recording !== undefined) return { created: false, reason: `${tipo}-has-no-recording`, projeto: projeto.id };
   const video = nfc(videoNome);
   if (projeto.videos.some((v) => v.id === video)) return { created: false, reason: 'already-exists', projeto: projeto.id, video };
   createNarradoVideo(projetoDir, video, { status: 'Ideia' });
-  return { created: true, projeto: projeto.id, video, tipo: 'narrado', status: 'Ideia', path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}` };
+  return { created: true, projeto: projeto.id, video, tipo, status: 'Ideia', path: `${PROJETOS}/${projeto.id}/${VIDEOS}/${video}` };
 }
 
 export function novoVideo(folder, projetoNome, videoNome, recording) {
@@ -88,7 +90,7 @@ export function novoVideo(folder, projetoNome, videoNome, recording) {
   if (refusal) return { created: false, ...refusal };
   const problem = nameProblem(videoNome);
   if (problem) return { created: false, reason: 'invalid-name', message: problem };
-  if (projeto.tipo === 'narrado') return novoVideoNarrado(projeto, projetoDir, videoNome, recording);
+  if (projeto.tipo !== 'gravado') return novoVideoSemGravacao(projeto, projetoDir, videoNome, recording);
   if (recording === undefined) return { created: false, reason: 'recording-required', projeto: projeto.id };
   const source = path.resolve(recording);
   if (!fs.statSync(source, { throwIfNoEntry: false })?.isFile()) return { created: false, reason: 'recording-not-found', recording: source };
@@ -142,7 +144,8 @@ function recordProblem(record) {
 
 // The Vídeo `videoNome` of the Projeto `projetoNome`, with its folder on disk (a Mac may
 // store names decomposed), or the refusal to return.
-export function findVideo(folder, projetoNome, videoNome) {
+// Of any kind: only for a caller that works on a Ficção Vídeo too.
+export function findVideoOfAnyKind(folder, projetoNome, videoNome) {
   const { projeto, videosDir, refusal } = findProjetoVideos(folder, projetoNome);
   if (refusal) return { refusal };
   const videoFolder = subfolders(videosDir).find((name) => nfc(name) === nfc(videoNome));
@@ -150,6 +153,18 @@ export function findVideo(folder, projetoNome, videoNome) {
     return { refusal: { reason: 'unknown-video', projeto: projeto.id } };
   }
   return { projeto: projeto.id, tipo: projeto.tipo, video: nfc(videoFolder), dir: path.join(videosDir, videoFolder) };
+}
+
+// The same, for the commands of the stages after the script, which exist for a Gravado and a Narrado
+// Vídeo only. A Ficção Vídeo is refused here, in one place, so no command takes it for a Gravado one.
+export function findVideo(folder, projetoNome, videoNome) {
+  const found = findVideoOfAnyKind(folder, projetoNome, videoNome);
+  if (found.refusal || found.tipo !== 'ficcao') return found;
+  return {
+    refusal: {
+      reason: 'ficcao-stage-not-built', projeto: found.projeto, video: found.video, message: 'a Ficção Vídeo goes as far as its approved script and character sheets: this stage is not built for fiction yet',
+    },
+  };
 }
 
 export function findProjetoVideos(folder, projetoNome) {
@@ -217,7 +232,7 @@ export function registrarVideo(folder, projetoNome, videoNome, recordText, guard
   if (notJson) return { recorded: false, reason: 'invalid-record', message: notJson };
   const problem = recordProblem(record);
   if (problem) return { recorded: false, reason: 'invalid-record', message: problem };
-  const { projeto, tipo, video, dir, refusal } = findVideo(folder, projetoNome, videoNome);
+  const { projeto, tipo, video, dir, refusal } = findVideoOfAnyKind(folder, projetoNome, videoNome);
   if (refusal) return { recorded: false, ...refusal };
   const allowed = statusNames(tipo);
   if ('status' in record && !allowed.includes(record.status)) {

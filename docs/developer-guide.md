@@ -47,6 +47,11 @@ flowchart TB
 - **The Criadora's data never lives in the plugin** (its root is replaced on every update). It lives
   in her Estúdio folder, marked by `estudio.json`; the layout is documented at the top of
   `plugin/estudio/scripts/lib/layout.mjs`.
+- **Three kinds of Projeto** (`TIPOS` in `scripts/lib/tipo.mjs`): `gravado`, `narrado` and `ficcao`
+  ([ADR 0041](adr/0041-fiction-is-a-third-kind-and-its-characters-are-data-of-the-projeto.md)). `findVideo` in
+  `scripts/lib/video.mjs` refuses a Ficção Vídeo, so a command works on fiction only when its module calls
+  `findVideoOfAnyKind` on purpose. `tests/projeto-ficcao.test.mjs` runs every other Vídeo command against a Ficção
+  Vídeo and lists the modules that may call it: opening a later stage means changing both lists.
 - `docs/archive/hf_api.py` is the upstream Higgsfield Cloud API-key script, kept for reference only.
   ADR 0002 dropped that path; nothing runs it and the package may not name it.
 

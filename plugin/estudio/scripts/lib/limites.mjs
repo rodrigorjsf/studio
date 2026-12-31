@@ -35,3 +35,4 @@ export const LIMPEZA_DIAS_DO_VIDEO_FINAL = 28;
 export const NARRACOES_GEMINI_POR_DIA = 100;
 export const PESSOAS_CONTADAS_MAX = 20;
 export const AUSENTES_MAX = 12;
+export const FALA_PALAVRAS_POR_SEGUNDO_MAX = 4;

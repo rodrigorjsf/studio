@@ -35,9 +35,9 @@ An **asset** is a path from the Projeto folder into its `kit/` folder, with `/` 
 
 ## The channel block of a Narrado Projeto
 
-A Projeto is **Gravado** or **Narrado**. The kind is written once, as `tipo` in the frontmatter of the briefing `projeto.md` (`novo-projeto` writes it); a briefing without `tipo` is a Gravado Projeto, with no migration. `estado` reports it as `tipo` on each Projeto, and it is not a Kit field: `editar-kit` refuses to change it.
+A Projeto is **Gravado**, **Narrado** or **Ficção**. The kind is written once, as `tipo` in the frontmatter of the briefing `projeto.md` (`novo-projeto` writes it); a briefing without `tipo` is a Gravado Projeto, with no migration. `estado` reports it as `tipo` on each Projeto, and it is not a Kit field: `editar-kit` refuses to change it.
 
-A Narrado Kit holds a `canal` block with the channel's settings. A Gravado Kit must not have one (`estado` reports `canal is only for a Narrado Projeto`), and a Narrado Kit must have it (`canal is missing`). `novo-projeto` writes the block with the defaults below, plus the Narrado defaults of the fields around it: `formato` `"16:9"`, `entregaveis.formatos` `["16:9", "9:16"]` (the long Vídeo and its Shorts), `plataformas` `["shorts"]` and `musica.politica` `"arquivo-dela"`.
+A Narrado Kit holds a `canal` block with the channel's settings. A Gravado or a Ficção Kit must not have one (`estado` reports `canal is only for a Narrado Projeto`), and a Narrado Kit must have it (`canal is missing`). `novo-projeto` writes the block with the defaults below, plus the Narrado defaults of the fields around it: `formato` `"16:9"`, `entregaveis.formatos` `["16:9", "9:16"]` (the long Vídeo and its Shorts), `plataformas` `["shorts"]` and `musica.politica` `"arquivo-dela"`.
 
 | Field | Type | Default | Grilling topic that fills it |
 |---|---|---|---|

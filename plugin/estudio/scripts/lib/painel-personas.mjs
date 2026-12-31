@@ -20,6 +20,7 @@ const SCRIPT_CRITIC_CODES = {
   'sem-gancho': 'sem gancho',
   'sem-promessa': 'sem promessa',
   'promessa-nao-paga': 'promessa não paga',
+  'quebra-de-regra': 'quebra de uma regra sua',
 };
 
 const VIEWER_CRITIC_CODES = {

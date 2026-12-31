@@ -6,7 +6,7 @@ import path from 'node:path';
 import { briefingTemplate, unansweredSections } from './briefing.mjs';
 import { estado, nfc, subfolders } from './estado.mjs';
 import { channelAnswerProblems, defaultKit } from './kit.mjs';
-import { KIT, KIT_ASSETS, MARKER, MUSICA, PROJETO_DOC, PROJETOS, VIDEO_KIT, VIDEOS } from './layout.mjs';
+import { KIT, KIT_ASSETS, MARKER, MUSICA, PERSONAGENS, PROJETO_DOC, PROJETOS, SERIES, VIDEO_KIT, VIDEOS } from './layout.mjs';
 import { layoutsWithoutApproval } from './miniatura-aprovacao.mjs';
 import { DEFAULT_TIPO, briefingTipo, tipoProblem } from './tipo.mjs';
 
@@ -19,6 +19,8 @@ export function nameProblem(nome) {
   if (FORBIDDEN.test(nome)) return 'contains a character a folder name cannot hold';
   return null;
 }
+
+const FOLDERS_BY_TIPO = { narrado: [MUSICA], ficcao: [SERIES, PERSONAGENS] };
 
 // The Projeto's folder name as stored on disk (a Mac may store it decomposed), or null.
 export function findProjeto(folder, nome) {
@@ -50,7 +52,7 @@ export function novoProjeto(folder, nome, requestedTipo) {
     [path.join(dir, KIT), () => `${JSON.stringify(defaultKit(tipo), null, 2)}\n`],
   ];
   const missing = files.filter(([file]) => !fs.existsSync(file));
-  const folders = [KIT_ASSETS, ...(tipo === 'narrado' ? [MUSICA] : [])];
+  const folders = [KIT_ASSETS, ...(FOLDERS_BY_TIPO[tipo] ?? [])];
   const foldersMissing = folders.filter((name) => !fs.existsSync(path.join(dir, name)));
   if (existing && missing.length === 0 && foldersMissing.length === 0) return { created: false, reason: 'already-exists', projeto };
 

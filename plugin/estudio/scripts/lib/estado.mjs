@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { APOSTA_RECORD, PROMESSA_RECORD, readEarlierPromises } from './aposta.mjs';
 import { unansweredSections } from './briefing.mjs';
+import { APPROVAL_STATES } from './conferencia.mjs';
+import { fichasOf } from './ficha.mjs';
 import { parseFrontmatter } from './frontmatter.mjs';
 import { transcriptProblem, zonaProblem } from './ingest.mjs';
 import {
@@ -24,6 +26,8 @@ import {
 } from './registro.mjs';
 import { dueMarkOf, remindersOf } from './lembretes.mjs';
 import { SHORTS_PER_TOPIC } from './limites.mjs';
+import { SCRIPT_INVALID, readScript, scriptState } from './roteiro-de-ficcao.mjs';
+import { seriesOf } from './serie.mjs';
 import { untoldVersionChanges, videoFolderOf } from './versao-do-plugin.mjs';
 import { byName, isIsoDate, isLine, isNonNegativeNumber, nowOf, wholeCount } from './valores.mjs';
 
@@ -60,7 +64,10 @@ export const COUNTERS = ['perguntas', 'gates', 'aprovacoesAutomaticas', 'turnosI
 export const STATUS_NAMES = [...STATUSES.keys()];
 export const BUILDING = new Set(['Construção', 'QC interno', 'Ajustes']);
 const NARRADO_ONLY_STATUSES = ['Ideia', 'Pesquisa', 'Roteiro', 'Narração'];
+// A Ficção Vídeo stops at its approved script: the stages after it are not built for fiction yet.
+const FICCAO_STATUSES = ['Ideia', 'Roteiro', 'Arquivado'];
 export const statusNames = (tipo) => STATUS_NAMES.filter((name) => {
+  if (tipo === 'ficcao') return FICCAO_STATUSES.includes(name);
   if (tipo === 'narrado') return name !== 'Briefing';
   if (tipo === 'gravado') return !NARRADO_ONLY_STATUSES.includes(name);
   return true;
@@ -305,6 +312,11 @@ export function estado(folder) {
       const ownKit = path.join(dir, VIDEOS, videoName, VIDEO_KIT);
       const ownKitData = fs.existsSync(ownKit) ? readJson(ownKit) : null;
       if (ownKitData !== null) validateKit(ownKitData, dir, tipo).forEach((message) => fail(ownKit, message));
+      if (tipo === 'ficcao') {
+        const read = readScript(path.join(dir, VIDEOS, videoName));
+        read.problems?.forEach((message) => fail(read.file, message));
+        video.roteiro = scriptState(read);
+      }
       if (!fs.existsSync(doc)) {
         fail(doc, 'missing: every Vídeo needs its document');
         return video;
@@ -344,7 +356,7 @@ export function estado(folder) {
     if (tipo === 'narrado') addShortsStillToMake(videos, longVideos);
     reminders.push(...remindersOf(nfc(name), dueMarks));
     return {
-      id: nfc(name), tipo, briefing: briefingState, kit, ...(vozAposentada ? { vozAposentada } : {}), caderno: cadernoOf(dir), notion: notion(dir), videos, metricas: metrics(measured),
+      id: nfc(name), tipo, briefing: briefingState, kit, ...(vozAposentada ? { vozAposentada } : {}), caderno: cadernoOf(dir), notion: notion(dir), videos, metricas: metrics(measured), ...(tipo === 'ficcao' && castOf(dir, fail)),
     };
   });
 
@@ -372,6 +384,18 @@ export function estado(folder) {
     nextStep: nextStep({ errors, perfil, projetos, waiting }),
   };
 }
+
+// The series and the characters of a Ficção Projeto, with how far each sheet is.
+const castOf = (dir, fail) => {
+  const series = seriesOf(dir);
+  const names = series.map(({ nome }) => nome);
+  const fichas = fichasOf(dir, names);
+  [...series, ...fichas].forEach(({ file, problems }) => problems.forEach((message) => fail(file, message)));
+  return {
+    series: names,
+    personagens: fichas.map(({ nome, situacao, abertos }) => ({ nome, situacao: situacao ?? SCRIPT_INVALID, abertos: abertos?.length ?? null })),
+  };
+};
 
 function addShortsStillToMake(videos, longVideos) {
   videos
@@ -435,7 +459,7 @@ function nextStep({ errors, perfil, projetos, waiting }) {
   if (unapproved) return { action: 'aprovar-kit', projeto: unapproved.id };
   if (waiting.length > 0) return { action: 'continuar-video', ...waiting[0] };
   for (const projeto of projetos) {
-    const video = projeto.videos.find((v) => v.status && !STATUSES.get(v.status).finished);
+    const video = projeto.videos.find((v) => v.status && !STATUSES.get(v.status).finished && v.roteiro !== APPROVAL_STATES.current);
     if (video) return { action: 'continuar-video', projeto: projeto.id, video: video.id, status: video.status };
   }
   return { action: 'novo-video' };

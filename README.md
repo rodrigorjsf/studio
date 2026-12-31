@@ -36,6 +36,8 @@ flowchart LR
 - A gravação original nunca é alterada: a edição é feita **por cima** dela, com o áudio original do começo ao fim.
 - Formato padrão: **vertical 9:16** (Reels, TikTok, Shorts). Horizontal 16:9 só se você pedir.
 
+**Histórias animadas (Projeto de Ficção).** Além dos vídeos que partem da sua gravação e dos canais narrados, um Projeto pode ser de **Ficção**: histórias inventadas, com personagens desenhados. Um mesmo Projeto guarda várias **séries** e quantos **heróis** você quiser, e um personagem pode estar em mais de uma série. Cada personagem tem uma **ficha** (quem é, rosto, cabelo, corpo, roupas, jeito de falar, voz e imagens) que guarda só o que você decidiu: as sugestões do estúdio ficam separadas, e a ficha só pode ser aprovada quando nada importante está em aberto. O roteiro é escrito em cenas e falas com o tempo de cada uma, conferido contra as fichas e julgado pelo Crítico de roteiro antes da sua aprovação. Por enquanto a Ficção vai até o roteiro aprovado: desenhar, dar voz e animar ainda não fazem parte do estúdio.
+
 ## Quem trabalha em cada etapa
 
 O estúdio é uma equipe. **Só o Diretor fala com você**; as outras **personas** trabalham entre os Gates e nunca te perguntam nada. Toda peça de trabalho passa por um **Crítico** que não é o Autor dela antes de chegar até você, e os Críticos só aprovam ou reprovam: nunca editam. Há sete Críticos: o QC técnico, o Guardião da marca, o Revisor de plataforma, o Verificador de fatos, o Crítico de roteiro, o Crítico do espectador e o Crítico de 3D.

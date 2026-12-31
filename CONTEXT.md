@@ -104,6 +104,18 @@ _Avoid_: normal, padrão, com rosto
 A Projeto whose Vídeos the studio researches, scripts, narrates by text-to-speech and illustrates, with no recording by the Criadora — e.g. a faceless YouTube channel. Each topic yields one long horizontal Vídeo and three Shorts, or one Vídeo vertical avulso when the Kit delivers no 16:9.
 _Avoid_: canal dark (in definitions), faceless, automático
 
+**Ficção**:
+A Projeto of invented stories with drawn characters, in one or more Séries, with no recording by the Criadora and no fact to prove. Its Esteira ends, today, at the approved Roteiro de ficção.
+_Avoid_: animação (that is a 3D shot of a Narrado Vídeo), desenho, anime
+
+**Série**:
+One line of stories of a Ficção Projeto: its premise, its world, its own rules and its named styles. A Projeto holds several, and a character may be in more than one.
+_Avoid_: temporada, playlist, universo
+
+**Ficha de personagem**:
+The sheet of one character of a Ficção Projeto: who it is, how it looks, dresses and speaks, its rules and its images. It holds only what the Criadora decided; a suggestion of the studio waits apart, and an undecided field stays open and holds back her approval, which ends when a decided field or an official image changes.
+_Avoid_: bíblia, model sheet, perfil (that is the Criadora's)
+
 **Kit de marca**:
 The Projeto's persisted visual and sonic identity: colors, fonts, caption style, motion style, default Formato, music policy, credit budget and assets. Loaded before every Plano.
 _Avoid_: brand kit (in chat), style guide, template
@@ -141,7 +153,7 @@ A vertical Vídeo of a Narrado Projeto made on its own, for Reels or TikTok, wit
 _Avoid_: Short (a Short belongs to a long Vídeo), Reels avulso
 
 **Status**:
-Where a Vídeo stands. Gravado: Briefing, Planejamento, Construção, QC interno, Revisão (rodada N), Ajustes, Aprovado, Entregue, Publicado, Arquivado. Narrado: Ideia, Pesquisa, Roteiro, Narração, then the same from Planejamento on. Publicado holds the published URL and any performance the Criadora pastes.
+Where a Vídeo stands. Gravado: Briefing, Planejamento, Construção, QC interno, Revisão (rodada N), Ajustes, Aprovado, Entregue, Publicado, Arquivado. Narrado: Ideia, Pesquisa, Roteiro, Narração, then the same from Planejamento on. Ficção: Ideia, Roteiro, Arquivado. Publicado holds the published URL and any performance the Criadora pastes.
 _Avoid_: stage (for status), state
 
 ### The material
@@ -165,6 +177,10 @@ _Avoid_: Notion integration, source, doc, fonte
 **Resumo Notion**:
 The dated summary of what the studio took from the linked Páginas Notion, stored with the Projeto or Vídeo; the only form in which Notion content reaches the personas.
 _Avoid_: snapshot, export, cache
+
+**Roteiro de ficção**:
+The script of a Ficção Vídeo: scenes in time, each with what is seen and heard and the lines said in it, checked against the Série and the Fichas de personagem and approved by the Criadora after the Crítico de roteiro.
+_Avoid_: storyboard, decupagem, Plano
 
 **Dossiê de fontes**:
 The record of every factual claim a Vídeo's script makes, each with the sources that support it: one primary source, or two independent reliable secondary sources. An encyclopedia or a blog points to sources but never counts as one; where sources disagree, the script says so. It also lists the footage of the event the research found free to use, which proves no claim.

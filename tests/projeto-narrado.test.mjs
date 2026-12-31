@@ -81,11 +81,11 @@ test('a Projeto created without a kind, or as gravado, is a Gravado Projeto with
   assert.deepEqual(state.projetos.map((p) => [p.id, p.tipo]), [['Minha Empresa', 'gravado'], ['Pessoal', 'gravado']]);
 });
 
-test('a kind that is neither gravado nor narrado is refused and creates nothing', () => {
+test('a kind the studio does not know is refused and creates nothing', () => {
   const dir = estudio();
   const { code, out } = run('novo-projeto', dir, 'Canal', 'faceless');
   assert.equal(code, 0);
-  assert.deepEqual(out, { created: false, reason: 'invalid-tipo', message: 'must be one of: gravado, narrado' });
+  assert.deepEqual(out, { created: false, reason: 'invalid-tipo', message: 'must be one of: gravado, narrado, ficcao' });
   assert.deepEqual(fs.readdirSync(path.join(dir, 'projetos')), []);
 });
 
@@ -104,7 +104,7 @@ test('a kind written in the briefing that is not a known kind is reported, and t
   fs.writeFileSync(file, briefingOf(dir, 'Canal').replace('tipo: narrado', 'tipo: faceless'));
 
   const { out } = run('estado', dir);
-  assert.deepEqual(out.errors, [{ file: 'projetos/Canal/projeto.md', message: 'tipo "faceless" must be one of: gravado, narrado' }]);
+  assert.deepEqual(out.errors, [{ file: 'projetos/Canal/projeto.md', message: 'tipo "faceless" must be one of: gravado, narrado, ficcao' }]);
   assert.equal(out.projetos[0].tipo, null);
   assert.deepEqual(out.nextStep, { action: 'corrigir-erros' });
 });

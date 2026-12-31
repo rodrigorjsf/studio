@@ -7,7 +7,7 @@ import { estado } from './estado.mjs';
 import { MARKER } from './layout.mjs';
 import { LEITURA_CONFERIR_APOS_DIAS } from './limites.mjs';
 import { DAY_MS, isIsoDate, isObject, nowOf, parseJson } from './valores.mjs';
-import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
+import { findVideo, findVideoOfAnyKind, readVideoRecord, updateVideoRecord } from './video.mjs';
 
 const OFFERED_FIELD = 'conexaoYoutubeOferecidaEm';
 const SCOPE_FIELDS = ['projeto', 'video'];
@@ -29,7 +29,7 @@ export function esquecerLeituras(folder, inputText) {
   if (!estado(folder).isEstudio) return { forgotten: false, ...NOT_ESTUDIO };
   const { scope, problem } = scopeOf(inputText);
   if (problem) return { forgotten: false, reason: 'invalid-input', message: problem };
-  const targets = scope ? [findVideo(folder, scope.projeto, scope.video)] : videosOf(folder).map(({ projeto, video }) => findVideo(folder, projeto, video));
+  const targets = scope ? [findVideo(folder, scope.projeto, scope.video)] : videosOf(folder).map(({ projeto, video }) => findVideoOfAnyKind(folder, projeto, video));
   const refused = targets.find((target) => target.refusal)?.refusal;
   if (refused) return { forgotten: false, ...refused };
   const videos = [];
@@ -66,7 +66,7 @@ export function conferirLeituras(folder) {
   const curvas = [];
   const alcances = [];
   for (const { projeto, video } of videosOf(folder)) {
-    const found = findVideo(folder, projeto, video);
+    const found = findVideoOfAnyKind(folder, projeto, video);
     const { record, refusal } = readVideoRecord(found);
     if (refusal) continue;
     const origins = performanceOriginsOf(record);
