@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        reaches: [render, ffmpeg]
+        reaches: [render, ffmpeg-1, ffmpeg-2, ffmpeg-3]
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
