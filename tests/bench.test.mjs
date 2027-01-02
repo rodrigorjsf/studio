@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { needsRender } from './support/tools.mjs';
+import { needsRender, tools } from './support/tools.mjs';
 
 export const resourceClasses = ['render'];
 
@@ -13,6 +13,8 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const bench = path.join(repoRoot, 'scripts', 'bench.mjs');
 const { measureCommand, nvidiaBusyShare } = await import(path.join(repoRoot, 'scripts', 'bench', 'measure.mjs'));
 const { busyShare, waitForQuiet } = await import(path.join(repoRoot, 'scripts', 'bench', 'quiet.mjs'));
+
+const needsRenderAndPython = tools.python ? needsRender : { skip: 'no provisioned Python (set ESTUDIO_DADOS to an installed plugin data folder)' };
 
 const roots = [];
 after(() => roots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
@@ -297,7 +299,7 @@ test('a repeated step keeps the median of its runs, the runs themselves and how 
   assert.ok(step.wallSpread >= 0);
 });
 
-test('with a tone for speech, the Narrado fixture is still built and measured, and the steps that need words are skipped', needsRender, () => {
+test('with a tone for speech, the Narrado fixture is still built and measured, and the steps that need words are skipped', needsRenderAndPython, () => {
   const cache = temporaryFolder();
 
   const { code, result } = runBench(['--only', 'mixar-audio,transcricao-processador,prova-narrado,narracao-voz-gratis,narracao-do-roteiro,ingestao-gravado', '--speech', 'tone', '--narrado-seconds', '4'], { ESTUDIO_BENCH_CACHE: cache });

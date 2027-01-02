@@ -1,0 +1,68 @@
+name: render
+
+# The `check` workflow has no ffmpeg, so a green `check` says nothing about the picture or the sound.
+# This one runs the tests that skip there: on a pull request that touches the video, the ones that
+# need ffmpeg and a browser; every night, the whole suite with every program of the Preparação.
+on:
+  pull_request:
+    paths:
+      - 'plugin/estudio/template/**'
+      - 'plugin/estudio/scripts/**'
+      - 'tests/**'
+      - 'package-lock.json'
+      - '.github/workflows/render.yml'
+  schedule:
+    - cron: '37 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pull-request:
+    if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        reaches: [render, ffmpeg]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx remotion browser ensure
+      - name: Install the studio's own ffmpeg
+        run: |
+          sh plugin/estudio/scripts/instalar.sh ffmpeg "$RUNNER_TEMP/estudio"
+          echo "$RUNNER_TEMP/estudio/runtime/ffmpeg" >> "$GITHUB_PATH"
+      # Without them every test below would skip and the job would be green for nothing.
+      - run: ffmpeg -version && ffprobe -version
+      - run: node scripts/test-each.mjs $(node scripts/real-tool-tests.mjs ${{ matrix.reaches }})
+
+  whole-suite:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx remotion browser ensure
+      # About 2 GB of programs and speech models, kept until an installer or a pinned file changes.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/estudio/test-dados
+          key: test-dados-${{ runner.os }}-${{ hashFiles('plugin/estudio/scripts/instalar.sh', 'plugin/estudio/scripts/lib/ferramentas.sh', 'plugin/estudio/vendor.json') }}
+      - run: node scripts/test-env.mjs prepare
+      - run: node scripts/test-each.mjs

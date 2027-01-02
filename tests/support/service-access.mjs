@@ -5,6 +5,10 @@ export const SERVICE_ACCESS = {
   elevenlabs: { keyVariable: 'ELEVENLABS_API_KEY', baseUrlVariable: 'ESTUDIO_ELEVENLABS_BASE_URL', keyHeader: 'xi-api-key', environment: {} },
 };
 
+// Gemini's list prices double on 2027-01-01 (mcp/prices.mjs): the prices the tests state are the
+// ones of this day, whatever day the tests run on.
+export const PRICED_ON = { ESTUDIO_NOW: '2026-12-10T12:00:00.000Z' };
+
 export function environmentOf(service, key, providerUrl) {
-  return { ...service.environment, [service.keyVariable]: key, [service.baseUrlVariable]: providerUrl };
+  return { ...PRICED_ON, ...service.environment, [service.keyVariable]: key, [service.baseUrlVariable]: providerUrl };
 }

@@ -141,7 +141,10 @@ test('a Vídeo folder whose gerados is a file is refused before anyone is called
   assert.equal(provider.heardRequests.length, 0);
 });
 
-test('a reference image that cannot be read is refused, naming the file', async () => {
+const runsAsRoot = process.getuid?.() === 0;
+const needsUnreadableFiles = runsAsRoot ? { skip: 'root reads every file: needs another user' } : {};
+
+test('a reference image that cannot be read is refused, naming the file', needsUnreadableFiles, async () => {
   const folder = newVideoFolder();
   const reference = path.join(folder, 'ancora.png');
   fs.writeFileSync(reference, PNG_BYTES);
