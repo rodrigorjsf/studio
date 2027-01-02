@@ -7,12 +7,16 @@
 //   abrir-revisao   her review of that version opens: Status Revisão, Rodada N, Gate open
 //   decidir-revisao her decision: Aprovado (with or without small changes) or Ajustes
 //
-// `rodada` in the Vídeo document is the number of the version on show, so it also counts the
+// A version the studio redid by itself (versao-refeita.mjs) closes without her decision.
+//
+// `rodada` in the Vídeo document is the Rodada of the version on show, so it also counts the
 // Rodadas. Approving with small changes does not open another Rodada: the fixes are applied
 // before the render and listed in the decision.
 import fs from 'node:fs';
 import path from 'node:path';
-import { BUILDING, DECISIONS, decisionFile, nfc, versionName, versionNumber, versions } from './estado.mjs';
+import {
+  BUILDING, DECISIONS, decisionFile, nfc, REDONE_BY_STUDIO, versionName, versionNumber, versions,
+} from './estado.mjs';
 import {
   exceptionProblem, exceptionsOf, hasSoundExceptions, standingExceptions,
 } from './excecao-registro.mjs';
@@ -21,7 +25,7 @@ import { shownOpinions } from './opiniao-do-espectador.mjs';
 import { provaProblem, rendersIn } from './pacote.mjs';
 import { tem } from './perspectiva.mjs';
 import { findVideo, readVideoRecord, updateVideoRecord } from './video.mjs';
-import { parseJson } from './valores.mjs';
+import { parseJson, readJson } from './valores.mjs';
 
 // The Vídeo's folder, Status, Gate and latest version, or the refusal to return.
 export function locate(folder, projetoNome, videoNome) {
@@ -33,6 +37,11 @@ export function locate(folder, projetoNome, videoNome) {
   const pending = latest !== null && !fs.existsSync(decisionFile(found.dir, latest));
   return { ...found, status: typeof record.status === 'string' ? nfc(record.status) : null, gate: record.gate ?? null, latest, pending };
 }
+
+// The Rodada her review of `versao` belongs to: one more than the versions she decided, since a
+// version the studio redid by itself never cost her a round of notes.
+export const roundOf = (dir, versao) => 1 + versions(dir)
+  .filter((name) => name !== versao && DECISIONS.includes(readJson(decisionFile(dir, name))?.decisao)).length;
 
 // The internal Crítico turns on the version `versao` (`qc-interno`): {turnos} (none yet: []) or
 // {problem} when the record is damaged, which must never read as a fresh start of the loop.
@@ -80,7 +89,7 @@ export function abrirRevisao(folder, projetoNome, videoNome) {
   const folderRelative = `${REVISAO}/${latest}`;
   const proof = provaProblem(dir, folderRelative, rendersIn(dir, folderRelative));
   if (proof.reason) return { opened: false, projeto, video, versao: latest, ...proof };
-  const rodada = versionNumber(latest);
+  const rodada = roundOf(dir, latest);
   const { data, message } = updateVideoRecord(dir, (current) => {
     current.status = 'Revisão';
     current.rodada = rodada;
@@ -100,7 +109,7 @@ export function abrirRevisao(folder, projetoNome, videoNome) {
 // Her notes as one list: trimmed, blanks dropped, and a note she repeated (same words, any
 // case or spacing) kept once, in the order she first said it.
 const noteKey = (note) => nfc(note).toLowerCase().replace(/\s+/g, ' ').trim();
-function consolidate(notes, without = new Set()) {
+export function consolidate(notes, without = new Set()) {
   const seen = new Set(without);
   return notes.map((note) => note.trim()).filter((note) => {
     if (note === '' || seen.has(noteKey(note))) return false;
@@ -109,7 +118,9 @@ function consolidate(notes, without = new Set()) {
   });
 }
 
-const DECISION_WORDS = { aprovar: 'aprovar', 'aprovar-com-ajustes': 'aprovar com pequenos ajustes', 'pedir-mudancas': 'pedir mudanças' };
+const DECISION_WORDS = {
+  aprovar: 'aprovar', 'aprovar-com-ajustes': 'aprovar com pequenos ajustes', 'pedir-mudancas': 'pedir mudanças', [REDONE_BY_STUDIO]: 'refeita pelo estúdio, antes da sua decisão',
+};
 
 // notas.md: the consolidated list as she reads it, in pt-BR.
 function notesDocument({ versao, rodada, decisao, notas, mudancasDeEscopo }) {
@@ -118,6 +129,12 @@ function notesDocument({ versao, rodada, decisao, notas, mudancasDeEscopo }) {
     ...mudancasDeEscopo.map((m) => `${m} (mudança de escopo: é uma ideia nova, não um ajuste, e leva mais tempo)`),
   ].map((line, i) => `${i + 1}. ${line}`);
   return `# Notas da rodada ${rodada} (${versao})\n\nDecisão: ${DECISION_WORDS[decisao]}\n\n${lines.length > 0 ? lines.join('\n') : 'Sem notas.'}\n`;
+}
+
+// A decided version is closed: its list for her, and the record the next version starts from.
+export function closeVersion(dir, record) {
+  fs.writeFileSync(path.join(dir, REVISAO, record.versao, NOTAS_MD), notesDocument(record));
+  fs.writeFileSync(decisionFile(dir, record.versao), `${JSON.stringify(record, null, 2)}\n`);
 }
 
 const isTextList = (v) => v === undefined || (Array.isArray(v) && v.every((item) => typeof item === 'string'));
@@ -158,7 +175,7 @@ export function decidirRevisao(folder, projetoNome, videoNome, decisionText) {
   if (refusal) return { decided: false, ...refusal };
   if (status !== 'Revisão' || !pending) return { decided: false, reason: 'not-in-review', projeto, video, status };
 
-  const rodada = versionNumber(latest);
+  const rodada = roundOf(dir, latest);
   const { decisao, notas, mudancasDeEscopo } = decision;
   if (decisao === 'aprovar-com-ajustes' && tem(tipo, 'narracao')) {
     return { decided: false, reason: 'narrado-delivery-is-a-copy', projeto, video, message: 'the approved render of a Narrado Vídeo is copied, never made again: her notes take pedir-mudancas' };
@@ -170,9 +187,7 @@ export function decidirRevisao(folder, projetoNome, videoNome, decisionText) {
     current.gates = (current.gates ?? 0) + 1;
   });
   if (!data) return { decided: false, reason: 'invalid-document', projeto, video, message };
-  const pasta = path.join(dir, REVISAO, latest);
-  fs.writeFileSync(path.join(pasta, NOTAS_MD), notesDocument(record));
-  fs.writeFileSync(decisionFile(dir, latest), `${JSON.stringify(record, null, 2)}\n`);
+  closeVersion(dir, record);
   return {
     decided: true,
     projeto,

@@ -6,6 +6,7 @@ import { kitFileOfVideo } from './kit.mjs';
 import {
   AUDIO_MIXADO, AUDIO_MIXADO_REGISTRO, ENQUADRAMENTO, KIT_ASSETS, PALAVRAS, PLANO, PREVIA_REGISTRO,
 } from './layout.mjs';
+import { renderEndIn } from './fim-do-render.mjs';
 import { PREVIA_SEGUNDOS } from './limites.mjs';
 import { lockOf, videoPath } from './narracao-estagio.mjs';
 import { filesUnder } from './pastas.mjs';
@@ -22,7 +23,8 @@ const WAV_FIRST_CHUNK_OFFSET = 12;
 const WAV_FORMAT_BYTES = 16;
 const READ_BYTES = 1 << 20;
 
-export const previewFramesOf = (durationSeconds) => Math.min(Math.round(durationSeconds * NARRADO_FPS), PREVIA_SEGUNDOS * NARRADO_FPS);
+// A Vídeo shorter than a minute is previewed whole, its closing included.
+export const previewFramesOf = (end) => Math.min(end.quadros, PREVIA_SEGUNDOS * NARRADO_FPS);
 
 function wavLayoutOf(head) {
   let format = null;
@@ -87,7 +89,7 @@ export function firstMinuteOf(folder, dir) {
   const document = readJson(videoPath(dir, PLANO));
   const lock = lockOf(dir);
   if (!isObject(document) || !Array.isArray(document.cenas) || !lock) return null;
-  const frames = previewFramesOf(lock.duracaoSeg);
+  const frames = previewFramesOf(renderEndIn(dir, lock));
   const seconds = frames / NARRADO_FPS;
   const shots = document.cenas.filter((cena) => cena.inicio < seconds);
   const projetoDir = path.join(dir, '..', '..');

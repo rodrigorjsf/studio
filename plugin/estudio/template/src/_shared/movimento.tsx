@@ -127,17 +127,12 @@ export const Chegada: React.FC<{entrada: Entrada; frames: number; index: number;
 };
 
 // The end of a shot that meets the next one at the cut: it fades to black before a shot that
-// rises out of black, and burns to white in the last frames before a flash. The last shot of the
-// Vídeo fades to black.
-// The Vídeo's last shot has no next one: it closes by fading to black over its last
-// FECHAMENTO_FRAMES, as the music fades out under it.
-export const FECHAMENTO_FRAMES = 30;
-
-export const Saida: React.FC<{proxima: Entrada | 'fim' | null; frames: number; children: React.ReactNode}> = ({proxima, frames, children}) => {
+// rises out of black, and burns to white in the last frames before a flash.
+export const Saida: React.FC<{proxima: Entrada | null; frames: number; children: React.ReactNode}> = ({proxima, frames, children}) => {
   const frame = useCurrentFrame();
   const durationInFrames = useShotFrames();
-  if (proxima !== 'preto' && proxima !== 'flash' && proxima !== 'fim') return <AbsoluteFill>{children}</AbsoluteFill>;
-  const length = proxima === 'preto' ? frames : proxima === 'fim' ? FECHAMENTO_FRAMES : FLASH_OUT_FRAMES;
+  if (proxima !== 'preto' && proxima !== 'flash') return <AbsoluteFill>{children}</AbsoluteFill>;
+  const length = proxima === 'preto' ? frames : FLASH_OUT_FRAMES;
   const amount = interpolate(frame, [durationInFrames - length, durationInFrames], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.in(Easing.quad)});
   return (
     <AbsoluteFill>
@@ -145,6 +140,16 @@ export const Saida: React.FC<{proxima: Entrada | 'fim' | null; frames: number; c
       <AbsoluteFill style={{background: proxima === 'flash' ? '#FFFFFF' : '#000000', opacity: amount}} />
     </AbsoluteFill>
   );
+};
+
+// The closing of the Vídeo, over the picture and the captions: nothing is darkened before its first
+// frame, and its last one is black. The scripts own its length (fim-do-render.mjs): 0 draws none.
+export const Fechamento: React.FC<{frames: number}> = ({frames}) => {
+  const frame = useCurrentFrame();
+  const {durationInFrames} = useVideoConfig();
+  if (frames <= 0) return null;
+  const last = durationInFrames - 1;
+  return <AbsoluteFill style={{background: '#000000', opacity: interpolate(frame, [last - frames, last], [0, 1], {extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.in(Easing.quad)})}} />;
 };
 
 const CAMERA_ZOOM: Record<Exclude<Camera, 'deriva'>, number> = {aproximar: 0.16, afastar: 0.22, panoramica: 0.12, parado: 0.02, tremor: 0.1};

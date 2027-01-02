@@ -153,7 +153,7 @@ test('a published file whose length differs from the Entrega is told and no scen
 
   const answer = registrarRetencao(fixture.dir, curveInput(curveWith(LONG_CLIFFS), { duracaoPublicadaSeg: 600 - differing }));
 
-  assert.deepEqual(answer.curvaDeRetencao.arquivoPublicado, { duracaoSeg: 600 - differing, entregaSeg: 600, igual: false });
+  assert.deepEqual(answer.curvaDeRetencao.arquivoPublicado, { duracaoSeg: 600 - differing, entregaSeg: 601, igual: false });
   assert.equal(answer.curvaDeRetencao.motivoSemCena, 'comprimento-diferente');
   assert.equal(answer.curvaDeRetencao.quedas.length, 3);
   assert.ok(answer.curvaDeRetencao.quedas.every(({ cena }) => cena === null));

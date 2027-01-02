@@ -19,6 +19,7 @@ import {
 after(cleanup);
 
 const SECONDS = 8;
+const CLOSING = 1;
 const SAMPLE_RATE = 24000;
 const TARGET_LUFS = -16;
 const MUSIC_REQUEST = {
@@ -61,7 +62,7 @@ function importTrack(dir) {
 const mix = (dir, ...extra) => run('mixar-audio', dir, PROJETO, VIDEO, tools.ffmpeg, tools.ffprobe, ...extra).out;
 const mixedFile = (dir) => path.join(projetoDir(dir, PROJETO), 'videos', VIDEO, 'construcao', 'audio.wav');
 
-test('the Narração and the music bed become one file, at the Kit target loudness, as long as the Narração', needsFfmpeg, () => {
+test('the Narração and the music bed become one file, at the Kit target loudness, as long as the Narração and its closing', needsFfmpeg, () => {
   const { dir } = construindo();
   const track = importTrack(dir);
   const out = mix(dir, JSON.stringify({ musica: track.arquivo }));
@@ -71,7 +72,7 @@ test('the Narração and the music bed become one file, at the Kit target loudne
 
   const [audio] = streamsOf(mixedFile(dir));
   assert.deepEqual([audio.codec_name, Number(audio.sample_rate), audio.channels], ['pcm_s16le', 48000, 2]);
-  assert.ok(Math.abs(Number(audio.duration) - SECONDS) <= 1 / 30, `lasts ${audio.duration} s, the Narração ${SECONDS} s`);
+  assert.ok(Math.abs(Number(audio.duration) - (SECONDS + CLOSING)) <= 1 / 30, `lasts ${audio.duration} s, the render ${SECONDS + CLOSING} s`);
   const { integrated, truePeak } = loudnessOf(mixedFile(dir));
   assert.ok(Math.abs(integrated - TARGET_LUFS) <= 1, `${integrated} LUFS, the target ${TARGET_LUFS}`);
   assert.ok(truePeak <= -0.5, `true peak ${truePeak} dBTP`);
@@ -210,6 +211,19 @@ function pedirSons(fixture, sons) {
 }
 
 const mixProblem = ({ video }) => mixedAudioProblem(video, JSON.parse(fs.readFileSync(path.join(video, 'narracao', 'narracao.json'), 'utf8')));
+
+test('a mix from before the closing, as long as the Narração alone, is stale by its length and is made again with the same track', needsFfmpeg, () => {
+  const fixture = construindo();
+  const track = importTrack(fixture.dir);
+  assert.equal(mix(fixture.dir, JSON.stringify({ musica: track.arquivo })).mixed, true);
+  const registro = path.join(fixture.video, 'construcao', 'audio.json');
+  const record = JSON.parse(fs.readFileSync(registro, 'utf8'));
+  fs.writeFileSync(registro, JSON.stringify({ ...record, duracaoSeg: record.duracaoSeg - 1 }));
+
+  assert.deepEqual(mixProblem(fixture), { reason: 'stale-mix', mudou: ['duracao'] });
+  assert.equal(mix(fixture.dir, '{"manterMusica": true}').musica.id, track.id);
+  assert.equal(mixProblem(fixture), null);
+});
 
 // The voice is silent until second 3, so what is heard before it is the sound effect.
 test('a sound of the framing is heard on its word, and the voice keeps the target loudness', needsFfmpeg, () => {

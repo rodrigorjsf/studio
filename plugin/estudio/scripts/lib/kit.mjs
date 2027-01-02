@@ -238,7 +238,7 @@ const CANAL_SHAPE = shape({
     receita: oneOf(VISUAL_RECIPES), estilo: text, ancoras: listOf(asset), tom: optional(oneOf(NOMES_DE_TOM)),
   }),
   pastaDeMusica: musicFolder,
-  custo: shape({ porVideo: dollars, porMes: dollars }),
+  custo: shape({ porVideo: dollars, porMes: dollars, tetoDoGoogle: optional(dollars) }),
   segundaOpiniaoGemini: flag,
   convite: optional(flag),
   miniatura: optional(checkThumbnailStyle),

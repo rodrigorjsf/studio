@@ -448,6 +448,10 @@ _Avoid_: brand preview, style frame
 What the studio observed in a rendered Vídeo before calling it ready — frames from every shot, the rendered speech set against the script or the Master, the audio measurements — handed to the Criadora with it. A check that could not run is shown as inconclusive, never as passed.
 _Avoid_: QC report, relatório, evidências (alone)
 
+**Trabalho**:
+A long render or animation that runs on its own on the Criadora's computer and goes on when the session that started it ends. Its record says how it stands: running, finished, failed, stopped with no mark, or cancelled.
+_Avoid_: job, processo, tarefa, background task
+
 **Exceção**:
 One defect the Revisor de plataforma rejected in a version that the Criadora chose to keep, such as a caption that is short because the voice is fast there. It takes her own written words, covers that defect on that render alone and stays recorded beside the rejection; no Autonomia gives it for her. It does not approve the version.
 _Avoid_: waiver, override, ressalva, aprovação com ressalvas

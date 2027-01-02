@@ -87,6 +87,12 @@ export function standingSpends(estudio) {
   };
 }
 
+// The monthly spend cap she told the studio she set on her Google project, or null.
+export const googleCapOf = (kit) => {
+  const cap = kit?.canal?.custo?.tetoDoGoogle;
+  return isNonNegativeNumber(cap) ? cap : null;
+};
+
 // What is left of the approved estimate and its margin. The Kit's ceilings, which can stop the Vídeo
 // earlier, are not looked at. Null while no cost is approved.
 export const leftToSpend = (record) => (costApproved(record)

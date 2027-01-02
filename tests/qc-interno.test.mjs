@@ -31,14 +31,15 @@ const VIDEO = 'Dica rápida';
 
 // A fresh Estúdio (a path with spaces and accents, as on her Mac) with one approved Projeto and
 // one Vídeo in Construção whose first version (v01) has its stills: what the Críticos judge.
-function versaoParaJulgar() {
+function versaoParaJulgar({ autonomia = 'média' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'estúdio qc interno '));
   tempRoots.push(root);
   const dir = path.join(root, 'Meu Estúdio');
   fs.mkdirSync(dir);
   fs.writeFileSync(path.join(dir, 'estudio.json'), '{"schemaVersion": 1}\n');
   fs.mkdirSync(path.join(dir, 'projetos'));
-  fs.copyFileSync(path.join(repoRoot, 'tests', 'fixtures', 'estudios', 'valido', 'perfil.md'), path.join(dir, 'perfil.md'));
+  const perfil = fs.readFileSync(path.join(repoRoot, 'tests', 'fixtures', 'estudios', 'valido', 'perfil.md'), 'utf8');
+  fs.writeFileSync(path.join(dir, 'perfil.md'), perfil.replace('autonomia: média', `autonomia: ${autonomia}`));
   run('novo-projeto', dir, PROJETO);
   const briefing = path.join(dir, 'projetos', PROJETO, 'projeto.md');
   fs.writeFileSync(briefing, fs.readFileSync(briefing, 'utf8').replaceAll('_A preencher na entrevista._', 'Respondido.'));
@@ -151,6 +152,59 @@ test('an approved version is not judged again, and its review then opens as usua
   const { out } = run('abrir-revisao', dir, PROJETO, VIDEO);
   assert.equal(out.opened, true, JSON.stringify(out));
   assert.equal(noEstado(dir).status, 'Revisão');
+});
+
+const DEFEITOS = ['A legenda some aos 12 s', 'O nome na placa está errado'];
+const DECISAO = 'Refazer a v01 por causa da placa, em vez de mostrar com o erro.';
+const refazer = (dir, pedido = { defeitos: DEFEITOS, decisao: DECISAO }) => run('refazer-versao', dir, PROJETO, VIDEO, JSON.stringify(pedido)).out;
+
+test('under Autonomia alta a defect the studio found in an approved version opens the next one with no question to her, and it is still her first Rodada', () => {
+  const { dir, video } = versaoParaJulgar({ autonomia: 'alta' });
+  registrar(dir, turno({}));
+  const out = refazer(dir);
+  assert.equal(out.redone, true, JSON.stringify(out));
+  assert.deepEqual([out.versao, out.status, out.revisaoRetirada, out.defeitos], ['v01', 'Ajustes', false, DEFEITOS]);
+  const record = JSON.parse(fs.readFileSync(path.join(video, 'revisao', 'v01', 'decisao.json'), 'utf8'));
+  assert.deepEqual([record.decisao, record.notas, record.motivo], ['refeita-pelo-estudio', DEFEITOS, DECISAO]);
+  assert.match(fs.readFileSync(path.join(video, 'revisao', 'v01', 'notas.md'), 'utf8'), /refeita pelo estúdio[\s\S]*1\. A legenda some/);
+  const state = noEstado(dir);
+  assert.deepEqual([state.versao, state.waitingForCriadora], [{ nome: 'v01', decisao: 'refeita-pelo-estudio' }, false]);
+  assert.deepEqual(state.aprovacoesAutomaticas.map(({ gate, decisao }) => [gate, decisao]), [['decisao', DECISAO]]);
+  assert.deepEqual(run('estado', dir).out.problems ?? [], []);
+
+  const next = run('nova-versao', dir, PROJETO, VIDEO).out;
+  assert.deepEqual([next.versao, next.criada], ['v02', true]);
+  fs.writeFileSync(path.join(next.pasta, '01-abertura.png'), 'still');
+  fs.writeFileSync(path.join(next.pasta, 'render.mp4'), 'render 2');
+  run('prova', dir, PROJETO, VIDEO, 'revisao/v02/render.mp4', '', '', '', '');
+  registrar(dir, turno({}));
+  const review = run('abrir-revisao', dir, PROJETO, VIDEO).out;
+  assert.deepEqual([review.versao, review.rodada], ['v02', 1], JSON.stringify(review));
+});
+
+test('a review already open and not answered is withdrawn when the studio redoes its version', () => {
+  const { dir } = versaoParaJulgar({ autonomia: 'alta' });
+  registrar(dir, turno({}));
+  assert.equal(run('abrir-revisao', dir, PROJETO, VIDEO).out.opened, true);
+  assert.deepEqual([refazer(dir).revisaoRetirada, noEstado(dir).status, noEstado(dir).waitingForCriadora], [true, 'Ajustes', false]);
+});
+
+test('the studio redoes only an approved version she has not decided, under alta, and says what was wrong', () => {
+  const media = versaoParaJulgar();
+  registrar(media.dir, turno({}));
+  assert.equal(refazer(media.dir).reason, 'not-eligible');
+  assert.equal(noEstado(media.dir).status, 'QC interno');
+
+  const { dir } = versaoParaJulgar({ autonomia: 'alta' });
+  assert.equal(refazer(dir).reason, 'version-open');
+  registrar(dir, turno({}));
+  for (const pedido of [{ decisao: DECISAO }, { defeitos: [], decisao: DECISAO }, { defeitos: DEFEITOS }]) {
+    assert.equal(refazer(dir, pedido).reason, 'invalid-request', JSON.stringify(pedido));
+  }
+  run('abrir-revisao', dir, PROJETO, VIDEO);
+  run('decidir-revisao', dir, PROJETO, VIDEO, '{"decisao": "aprovar"}');
+  assert.equal(refazer(dir).reason, 'not-building');
+  assert.deepEqual(noEstado(dir).aprovacoesAutomaticas, []);
 });
 
 test('a malformed turn is refused and nothing is recorded', () => {

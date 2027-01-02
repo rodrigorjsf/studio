@@ -31,6 +31,7 @@ import { SHORTS_PER_TOPIC } from './limites.mjs';
 import { SCRIPT_INVALID, readScript, scriptState } from './roteiro-de-ficcao.mjs';
 import { seriesOf } from './serie.mjs';
 import { isUnreadableLedger, ledgerFileOf, shotsMade } from './tomadas.mjs';
+import { jobsToTell } from './trabalhos-registro.mjs';
 import { untoldVersionChanges, videoFolderOf } from './versao-do-plugin.mjs';
 import { byName, isIsoDate, isLine, isNonNegativeNumber, nowOf, wholeCount } from './valores.mjs';
 
@@ -41,6 +42,9 @@ const isIgnorable = (name) => name.startsWith('.') || IGNORABLE.has(name);
 export const NIVEIS = new Set([1, 2]);
 // Her three decisions on a version of the edit, at the review Gate.
 export const DECISIONS = ['aprovar', 'aprovar-com-ajustes', 'pedir-mudancas'];
+// The studio's own: it found a defect in a version its Críticos had approved and she had not decided.
+export const REDONE_BY_STUDIO = 'refeita-pelo-estudio';
+const VERSION_DECISIONS = [...DECISIONS, REDONE_BY_STUDIO];
 // The Vídeo document's metric counters: questions asked, Gates opened, Gates Autonomia approved,
 // and the internal Crítico loop's turns with what they cost (tokens and seconds of persona runs).
 export const COUNTERS = ['perguntas', 'gates', 'aprovacoesAutomaticas', 'turnosInternos', 'tokensInternos', 'segundosInternos'];
@@ -273,8 +277,8 @@ export function estado(folder) {
       if (latest) {
         const file = decisionFile(path.join(dir, VIDEOS, videoName), latest);
         const decided = fs.existsSync(file) ? readJson(file) : null;
-        if (decided !== null && !DECISIONS.includes(decided?.decisao)) fail(file, `decisao must be one of: ${DECISIONS.join(', ')}`);
-        video.versao = { nome: latest, decisao: DECISIONS.includes(decided?.decisao) ? decided.decisao : null };
+        if (decided !== null && !VERSION_DECISIONS.includes(decided?.decisao)) fail(file, `decisao must be one of: ${VERSION_DECISIONS.join(', ')}`);
+        video.versao = { nome: latest, decisao: VERSION_DECISIONS.includes(decided?.decisao) ? decided.decisao : null };
       }
       // The Gates the Diretor approved on her behalf (`aprovar-automatico`), so he can always tell her.
       const automatic = readAutomaticApprovals(path.join(dir, VIDEOS, videoName));
@@ -351,8 +355,12 @@ export function estado(folder) {
     .filter((d) => d.decisao === null)
     .map(({ id, tipo, titulo, arquivo }) => ({ id, tipo, titulo, arquivo }));
 
+  const trabalhos = jobsToTell(folder);
+
   return {
     folder, isEstudio, isEmpty, errors, perfil, painel: browserReach(), caderno: cadernoOf(folder), projetos, waiting, aprendizadosPendentes, rascunhosPendentes, lembretesDeNumeros: reminders,
+    // The renders that run on their own or ended badly, only when there are any.
+    ...(trabalhos.length > 0 && { trabalhos }),
     // The bundled platform reference of the Texto do post: `desatualizada` once its newest `sourced:` date is over 6 months old.
     referenciaDePlataforma: platformReferenceState(),
     tabelaDePrecos: priceTableState(),

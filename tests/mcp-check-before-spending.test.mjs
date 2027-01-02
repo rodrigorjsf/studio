@@ -205,6 +205,34 @@ test('the room the work needs under the cap is what the Vídeo may still spend, 
   assert.equal(spent.faltaNesteVideo, 0);
 });
 
+test('the cap she told the studio is held against the month\'s Gemini payments, before the first image', async () => {
+  const dir = canalComVideo();
+  canalAprovado('Outro canal', dir);
+  assert.equal(run('novo-video', dir, 'Outro canal', 'Vajont').out.created, true);
+  writeLedger(videoDir(dir, 'Outro canal', 'Vajont'), [
+    paid('imagem', '2026-12-02T10:00:00.000Z', { usd: 6.5 }),
+    paid('imagem', '2026-12-02T10:00:00.000Z', { usd: 40, anuladoEm: '2026-12-02T10:01:00.000Z' }),
+    paid('imagem', '2026-12-02T10:00:00.000Z', { usd: 40, servico: 'elevenlabs' }),
+    // Still November for Google, whose month starts at 08:00 UTC.
+    paid('imagem', '2026-12-01T07:59:59.000Z', { usd: 40 }),
+  ]);
+  const { server } = await gemini(TAKEN);
+  const setCosts = (custo) => assert.equal(run('editar-kit', dir, PROJETO, JSON.stringify({ canal: { custo } })).out.edited, true);
+  const tetoNow = async () => resultOf(await check(server, videoDir(dir))).teto;
+
+  assert.equal(await tetoNow(), undefined);
+  setCosts({ tetoDoGoogle: 10 });
+  assert.deepEqual(await tetoNow(), { doGoogle: 10, gastoNoMes: 6.5, sobra: 3.5 });
+  setCosts({ porVideo: 4, porMes: 32 });
+  assert.deepEqual(await tetoNow(), {
+    doGoogle: 10, gastoNoMes: 6.5, sobra: 3.5, precisa: 4, cobre: false, tetoMinimo: 11,
+  });
+  approveCost(videoDir(dir), { estimado: 3, gasto: 0.4 });
+  assert.deepEqual(await tetoNow(), {
+    doGoogle: 10, gastoNoMes: 6.5, sobra: 3.5, precisa: 3.2, cobre: true,
+  });
+});
+
 test('a Vídeo whose record cannot be read is named, a broken entry is passed over, and the count goes on', async () => {
   const dir = canalComVideo();
   assert.equal(run('novo-video', dir, PROJETO, 'Joelma').out.created, true);

@@ -8,7 +8,7 @@ import { batchOf } from './support/render-batch.mjs';
 import { PROJETO } from './support/construcao.mjs';
 import { SHORT, curtoEmConstrucao } from './support/curto.mjs';
 import {
-  needsFfmpeg, needsRender, streamsOf, tools,
+  needsFfmpeg, needsRender, pictureColors, streamsOf, tools,
 } from './support/tools.mjs';
 
 export const resourceClasses = ['render'];
@@ -60,6 +60,20 @@ test('a chunk of a Short renders from its own folder in 9:16, muted, as many fra
   await runBatch(dir, { videos: [videos[0]], codificacao });
   const [picture, ...others] = streamsOf(out);
   assert.deepEqual([picture.codec_type, picture.width, picture.height, Number(picture.nb_frames), others.length], ['video', 1080, 1920, 30, 0]);
+});
+
+test('a Short ends on its last shot, as bright as it was: nothing closes to black before the loop starts again', needsRender, async () => {
+  const { dir, video } = curtoEmConstrucao();
+  assert.equal(mix(dir).mixed, true);
+  const planned = plan(dir, { quadrosPorParte: 30 });
+  const last = planned.partes.at(-1);
+  const { videos, codificacao } = batchOf(askRenderCommands(dir, PROJETO, SHORT, { partes: true }).comando);
+
+  await runBatch(dir, { videos: [videos.at(-1)], codificacao });
+
+  const levels = pictureColors(path.join(video, ...last.arquivo.split('/'))).map(([red, green, blue]) => red + green + blue);
+  assert.ok(levels[0] > 60, `the last shot is at ${levels[0]}`);
+  assert.ok(Math.abs(levels.at(-1) - levels[0]) <= 12, `it goes from ${levels[0]} to ${levels.at(-1)}`);
 });
 
 test('a Short\'s render is refused while the long Vídeo renders, draws nothing, and goes on once that render has ended', needsRender, async () => {

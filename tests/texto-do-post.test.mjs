@@ -11,12 +11,14 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import * as narrado from './support/narrado.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = path.join(repoRoot, 'plugin', 'estudio', 'scripts', 'estudio.mjs');
 
 const tempRoots = [];
 after(() => tempRoots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
+after(narrado.cleanup);
 
 function run(...args) {
   const r = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
@@ -290,4 +292,94 @@ test('checking the text leaves it untouched', () => {
   const before = fs.readFileSync(textoFile(dir), 'utf8');
   check(dir);
   assert.equal(fs.readFileSync(textoFile(dir), 'utf8'), before);
+});
+
+// A Vídeo of a channel, whose pictures and music come with a credit their licence asks for.
+const CANAL = 'Minutos Finais';
+const CURTO = 'O mapa antigo';
+const FOTO = {
+  arquivo: `videos/${CURTO}/ativos/mapa.jpg`, tipo: 'imagem', fonte: 'wikimedia-commons',
+  urls: { pagina: 'https://commons.wikimedia.org/wiki/File:Mapa.jpg', arquivo: null },
+  licenca: 'CC-BY-SA-4.0', urlDaLicenca: 'https://commons.wikimedia.org/wiki/File:Mapa.jpg#Licensing', textoDaLicenca: 'CC BY-SA 4.0',
+  credito: 'Maria Souza, mapa #12 / Wikimedia Commons / CC BY-SA 4.0', usoComercial: true, somenteHotlink: false, modificado: true,
+  colocacoes: [{ video: CURTO, onde: 'abertura' }],
+};
+
+function curtoComCreditos(...pedidos) {
+  const dir = narrado.canalAprovado(CANAL);
+  assert.equal(run('novo-video', dir, CANAL, CURTO).out.created, true);
+  const projeto = path.join(dir, 'projetos', CANAL);
+  comPlataformas(path.join(projeto, 'kit.json'), ['reels', 'tiktok', 'shorts']);
+  for (const pedido of pedidos) {
+    fs.mkdirSync(path.dirname(path.join(projeto, pedido.arquivo)), { recursive: true });
+    fs.writeFileSync(path.join(projeto, pedido.arquivo), pedido.arquivo);
+    const { out } = run('registrar-licenca', dir, CANAL, JSON.stringify(pedido));
+    assert.equal(out.recorded, true, JSON.stringify(out));
+  }
+  const { bloco } = run('bloco-de-creditos', dir, CANAL, CURTO).out;
+  const file = path.join(projeto, 'videos', CURTO, 'entrega', 'texto-do-post.md');
+  const conferir = (markdown) => {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, markdown);
+    return run('texto-do-post', dir, CANAL, CURTO).out;
+  };
+  return { bloco, conferir };
+}
+const comBloco = (bloco, trocar = (secao) => secao) => `# Texto do post\n\n${Object.entries(SECOES).map(([p, secao]) => `${trocar(secao, p)}\n${bloco}\n`).join('\n')}`;
+
+test('every platform carries every line of the credits block; a `#` in a credit is no hashtag', () => {
+  const { bloco, conferir } = curtoComCreditos(FOTO, { ...FOTO, arquivo: `videos/${CURTO}/ativos/porto.jpg`, credito: 'João Lima / Wikimedia Commons / CC BY-SA 4.0' });
+  assert.match(bloco, /#12.*#Licensing/);
+
+  // Five hashtags are Instagram's most: with the `#` of a credit among them there would be more.
+  const ready = conferir(comBloco(bloco, (secao, p) => (p === 'reels' ? secao.replace('#marketingdeconteudo #planejamento #empreendedorismo', tags(5)) : secao)));
+  assert.deepEqual(ready.problemas, []);
+  assert.equal(ready.creditos, 2);
+
+  const [, primeira, segunda] = bloco.split('\n').map((line) => line.replace(/^- /, ''));
+  const older = conferir(TODAS);
+  assert.equal(older.pronto, false);
+  assert.deepEqual(
+    older.problemas.map((problema) => [problema.split(':')[0], problema.includes(primeira), problema.includes(segunda)]),
+    ['reels', 'tiktok', 'shorts'].flatMap((p) => [[p, true, false], [p, false, true]]),
+  );
+  // A line of the block that was touched is a line that is missing.
+  const touched = conferir(comBloco(bloco).replace(segunda, 'João Lima'));
+  assert.equal(touched.problemas.length, 1, touched.problemas.join(' | '));
+  assert.match(touched.problemas[0], /^reels: lacks the credit "João Lima \/ Wikimedia/);
+});
+
+test('a section of credits alone has no text', () => {
+  const { bloco, conferir } = curtoComCreditos(FOTO);
+  const { problemas } = conferir(comBloco(bloco).replace(SECOES.tiktok, '## TikTok\n'));
+  assert.deepEqual(problemas, ['tiktok: has no text']);
+});
+
+test('a section over what its app takes is refused with the excess, the credits counted and never the ones to cut', () => {
+  const { bloco, conferir } = curtoComCreditos(FOTO);
+  for (const [platform, max] of [['reels', 2200], ['tiktok', 4000], ['shorts', 5000]]) {
+    const post = `Planejar sem enrolação\n\n${bloco}`;
+    const secao = (size) => comBloco(bloco).replace(
+      `${SECOES[platform]}\n${bloco}`,
+      `${SECOES[platform].match(/^## .*\n(?:\n\*\*Título.*\n)?/)[0]}\n${'a'.repeat(size - post.length)}${post}`,
+    );
+    assert.deepEqual(conferir(secao(max)).problemas, [], platform);
+    const { problemas } = conferir(secao(max + 7));
+    assert.equal(problemas.length, 1, problemas.join(' | '));
+    assert.match(problemas[0], new RegExp(`^${platform}: has ${max + 7} characters, 7 over the ${max}.*never the credits`));
+  }
+});
+
+test('credits that pass the limit by themselves are said, since no shorter text solves them', () => {
+  const { bloco, conferir } = curtoComCreditos({ ...FOTO, credito: `Maria Souza ${'e equipe '.repeat(250)}` });
+  const { problemas } = conferir(comBloco(bloco));
+  assert.equal(problemas.length, 1, problemas.join(' | '));
+  assert.match(problemas[0], /^reels: .*credits alone are \d+.*report it/);
+});
+
+test('a Vídeo of a channel with nothing to credit is checked as a Gravado one', () => {
+  const { bloco, conferir } = curtoComCreditos();
+  assert.equal(bloco, null);
+  const { pronto, creditos } = conferir(TODAS);
+  assert.deepEqual([pronto, creditos], [true, 0]);
 });

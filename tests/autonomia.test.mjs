@@ -206,3 +206,26 @@ test('estado lists the automatic approvals of each Vídeo, so the Diretor can al
   const { aprovacoesAutomaticas } = videoDoEstado(dir);
   assert.deepEqual(aprovacoesAutomaticas.map((a) => [a.gate, a.autonomia]), [['plano-e-quadros', 'alta']]);
 });
+
+// autonomia.md says which stops stay hers under any Autonomia. A skill that keeps another one hers
+// ("only on her yes") stops a Diretor whose Perfil already said to go on.
+const ONLY_SHE = /only she (can|may) (reopen|approve|decide|choose|change)|her own (written )?yes|\bonly (on|with|after) her (own )?(written )?(yes|answer|approval|words)|only when she (approves|says yes(?! during))|choice on a card is not enough/i;
+const HERS = /\bKit\b|credit|Higgsedit|Pré-corte|issue|drafts?\b|hypothes|hipotese|her answer|download|program\b|Exceção|excecao|niche|nichoConfirmado|mesmoAssim|topic-covered|pm_alex|living photo|notice|aviso|on air/i;
+// A Ficção Projeto has its own rule: every expense and every record waits for her.
+const FICCAO = /ficcao|pedido-de-video/;
+
+// A sentence is read with the one before it, which often names what the yes is for.
+const sentencesKeptHers = (text) => text.split(/\n|(?<=[.;:!?|])\s+/)
+  .filter((sentence, i, all) => ONLY_SHE.test(sentence) && !HERS.test(`${all[i - 1] ?? ''} ${sentence}`));
+
+test('no skill keeps for her a stop that autonomia.md lets the Diretor decide', () => {
+  const skills = path.join(repoRoot, 'plugin', 'estudio', 'skills');
+  const kept = fs.readdirSync(skills, { recursive: true })
+    .filter((name) => name.endsWith('.md') && !FICCAO.test(name) && path.basename(name) !== 'autonomia.md')
+    .flatMap((name) => sentencesKeptHers(fs.readFileSync(path.join(skills, name), 'utf8')).map((sentence) => `${name}: ${sentence}`));
+  assert.deepEqual(kept, [], 'point the sentence at references/autonomia.md, or add the stop to what stays hers there');
+});
+
+test('a sentence that keeps a reopened stretch for her is caught', () => {
+  assert.equal(sentencesKeptHers('Only she can reopen the Narração. Tell her which stretches, and wait for her own written yes; a choice on a card is not enough.').length, 3);
+});

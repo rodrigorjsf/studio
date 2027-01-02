@@ -9,6 +9,7 @@ import { previaJudgement } from './espectador.mjs';
 import { nfc } from './estado.mjs';
 import { framingRefusal } from './enquadramento.mjs';
 import { clipDrawingRefusal } from './filmagens.mjs';
+import { renderEndIn, renderEndOf } from './fim-do-render.mjs';
 import { NARRADO_FPS, ONE_FRAME, SHOT_KINDS_WITH_FILE } from './plano-narrado.mjs';
 import { copiesAreCurrent, makeRenderCopies, shotsDrawingCopies } from './fotos-de-render.mjs';
 import {
@@ -43,7 +44,6 @@ export const FRAME_SIZES = {
 };
 
 const partName = (number, digits) => `parte-${String(number).padStart(digits, '0')}.mp4`;
-const framesOf = (seconds) => Math.round(seconds * NARRADO_FPS);
 export const compositionOf = (record) => (isShort(record) ? SHORT_COMPOSITION : COMPOSITION);
 
 export function buildContext(folder, projetoNome, videoNome, stage = narradoBuildStage(folder, projetoNome, videoNome)) {
@@ -59,7 +59,7 @@ export function buildContext(folder, projetoNome, videoNome, stage = narradoBuil
   const mixProblem = mixedAudioProblem(dir, lock);
   if (mixProblem) return refuse(mixProblem.reason, mixProblem);
   return {
-    projeto, video, dir, document, lock, folder, projetoNome, composition: compositionOf(record),
+    projeto, video, dir, document, lock, folder, projetoNome, composition: compositionOf(record), end: renderEndOf(record, lock),
   };
 }
 
@@ -123,7 +123,10 @@ function framesPerPartOf(requestText) {
   return { framesPerPart: value.quadrosPorParte ?? FRAMES_PER_PART };
 }
 
-export const narradoProps = (projeto, video) => ({ projeto, video, formato: null });
+// The composition is handed the closing, and reads the rest of the Vídeo by itself.
+export const narradoProps = ({ dir, projeto, video }) => ({
+  projeto, video, formato: null, fechamento: renderEndIn(dir)?.fechamento ?? 0,
+});
 
 export const renderPropsFileOf = (dir, plan) => ((plan?.fotos?.length ?? 0) > 0 ? videoPath(dir, PROPS_DO_RENDER) : null);
 
@@ -133,7 +136,7 @@ function writeRenderProps({ dir, projeto, video, document }, copies) {
     fs.rmSync(file, { force: true });
     return;
   }
-  const props = { ...narradoProps(projeto, video), cenas: shotsDrawingCopies(document.cenas, copies) };
+  const props = { ...narradoProps({ dir, projeto, video }), cenas: shotsDrawingCopies(document.cenas, copies) };
   fs.writeFileSync(file, `${JSON.stringify(props)}\n`);
 }
 
@@ -146,7 +149,9 @@ export function fullRenderJudgement(folder, { projeto, video, dir }) {
 export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, requestText) {
   const context = buildContext(folder, projetoNome, videoNome);
   if (context.refusal) return { planned: false, ...context.refusal };
-  const { projeto, video, dir, lock, composition, document } = context;
+  const {
+    projeto, video, dir, composition, document, end,
+  } = context;
   const judgement = fullRenderJudgement(folder, context);
   if (judgement.refusal) return { planned: false, ...judgement.refusal };
   const { framesPerPart, refusal } = framesPerPartOf(requestText);
@@ -170,7 +175,7 @@ export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, 
 
   forgetOldMaps(dir);
   const semProfundidade = shotsWithoutDepth(dir, document.cenas);
-  const totalFrames = framesOf(lock.duracaoSeg);
+  const totalFrames = end.quadros;
   const partes = partsPlan(totalFrames, framesPerPart);
   const folderOfParts = videoPath(dir, PARTES_DO_RENDER);
   fs.mkdirSync(folderOfParts, { recursive: true });
@@ -181,6 +186,7 @@ export function partesDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe, 
     composicao: composition,
     fps: NARRADO_FPS,
     quadros: totalFrames,
+    fechamento: end.fechamento,
     quadrosPorParte: framesPerPart,
     planoSha256: sha256Of(videoPath(dir, PLANO)),
     audioSha256: sha256Of(videoPath(dir, AUDIO_MIXADO)),
@@ -286,6 +292,7 @@ export function currentPartsPlan(dir) {
     && (plan.enquadramentoSha256 ?? null) === framingHashOf(dir)
     && (plan.profundidadeSha256 ?? null) === depthMapsHash(dir)
     && (plan.palcosSha256 ?? null) === stagesHash(dir)
+    && plan.fechamento === renderEndIn(dir)?.fechamento
     && copiesAreCurrent(dir, plan.fotos ?? []);
   return current ? { plan } : { reason: 'stale-partes' };
 }

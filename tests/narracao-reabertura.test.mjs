@@ -17,6 +17,7 @@ after(() => {
 });
 
 const PEDIDO = 'Regrave o trecho 2, a voz trocou uma palavra.';
+const DECISAO = 'Regravar o trecho 2, que trocou uma palavra, em vez de seguir com ela.';
 const reabrir = (dir, request) => run('reabrir-trechos', dir, PROJETO, VIDEO, JSON.stringify(request)).out;
 const aprovar = (dir) => run('aprovar-narracao', dir, PROJETO, VIDEO).out;
 const stage = (dir) => run('narracao', dir, PROJETO, VIDEO).out;
@@ -25,8 +26,8 @@ const lockRecordOf = (dir) => JSON.parse(fs.readFileSync(narracaoFile(dir, 'narr
 const frames = (seconds) => Math.round(seconds * 24000);
 
 // Stretches of 3.6, 2 and 1.2 s: the second speaks from 4.5 s to 6.5 s, the third from 7.8 s.
-function narracaoTravada() {
-  const dir = videoNarrando();
+function narracaoTravada({ autonomia = null } = {}) {
+  const dir = videoNarrando({ autonomia });
   narrarTudo(dir);
   assemble(dir);
   speech.align(dir, heardByStretch());
@@ -139,6 +140,28 @@ test('undoing a reopening puts the locked Narração back byte for byte, and the
   assert.equal(run('desfazer-reabertura', dir, PROJETO, VIDEO).out.reason, 'not-reopened');
 });
 
+test('under Autonomia alta the recorded decision reopens a stretch in place of her words, and the lock keeps it', needsShell, () => {
+  const dir = narracaoTravada({ autonomia: 'alta' });
+  const opened = reabrir(dir, { trechos: [2], decisao: DECISAO });
+  assert.equal(opened.reopened, true, JSON.stringify(opened));
+  assert.deepEqual(run('estado', dir).out.projetos[0].videos[0].aprovacoesAutomaticas.map(({ gate, decisao }) => [gate, decisao]), [['decisao', DECISAO]]);
+  assert.deepEqual([stage(dir).reaberta.decisao, stage(dir).reaberta.pedido], [DECISAO, undefined]);
+
+  narrar(dir, 2, 2);
+  assemble(dir);
+  speech.align(dir, narratedAgainHeard(2));
+  assert.equal(aprovar(dir).approved, true);
+  const [correction] = lockRecordOf(dir).correcoes;
+  assert.deepEqual([correction.trechos, correction.decisao, 'pedido' in correction], [[2], DECISAO, false]);
+});
+
+test('a decision reopens nothing when her Autonomia is not alta, and nothing is recorded', needsShell, () => {
+  const dir = narracaoTravada();
+  assert.equal(reabrir(dir, { trechos: [2], decisao: DECISAO }).reason, 'not-eligible');
+  assert.equal(fs.existsSync(narracaoFile(dir, 'reabertura.json')), false);
+  assert.deepEqual(run('estado', dir).out.projetos[0].videos[0].aprovacoesAutomaticas, []);
+});
+
 test('reopening needs a lock, her words, stretches that exist, an open edit, and one reopening at a time', needsShell, () => {
   const unlocked = videoNarrando();
   narrarTudo(unlocked);
@@ -146,7 +169,7 @@ test('reopening needs a lock, her words, stretches that exist, an open edit, and
   assert.equal(reabrir(unlocked, { trechos: [2], pedido: PEDIDO }).reason, 'narracao-not-locked');
 
   const dir = narracaoTravada();
-  for (const request of [{ trechos: [2] }, { trechos: [], pedido: PEDIDO }, { trechos: [9], pedido: PEDIDO }, { trechos: [2, 2], pedido: PEDIDO }]) {
+  for (const request of [{ trechos: [2] }, { trechos: [], pedido: PEDIDO }, { trechos: [9], pedido: PEDIDO }, { trechos: [2, 2], pedido: PEDIDO }, { trechos: [2], pedido: PEDIDO, decisao: DECISAO }]) {
     assert.equal(reabrir(dir, request).reason, 'invalid-request', JSON.stringify(request));
   }
   assert.equal(fs.existsSync(narracaoFile(dir, 'reabertura.json')), false);

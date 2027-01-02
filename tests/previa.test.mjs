@@ -31,7 +31,7 @@ test('the preview is the first 60 seconds of a longer Vídeo, planned as one mut
   }
 });
 
-test('a Vídeo shorter than a minute is previewed whole', needsFfmpeg, () => {
+test('a Vídeo shorter than a minute is previewed whole, its closing included', needsFfmpeg, () => {
   const prepared = longVideo({
     duracao: SHORT_SECONDS,
     cenas: [
@@ -43,13 +43,14 @@ test('a Vídeo shorter than a minute is previewed whole', needsFfmpeg, () => {
   });
   const planned = planPreview(prepared.dir);
   assert.equal(planned.planned, true, JSON.stringify(planned));
-  assert.deepEqual([planned.quadros, planned.duracaoSeg], [SHORT_SECONDS * FRAME_RATE, SHORT_SECONDS]);
+  const lasts = SHORT_SECONDS + 1;
+  assert.deepEqual([planned.quadros, planned.duracaoSeg], [lasts * FRAME_RATE, lasts]);
   fakeMutedPreview(prepared, planned);
   const joined = joinPreview(prepared.dir);
   assert.equal(joined.joined, true, JSON.stringify(joined));
   const [picture, sound] = [streamsOf(inVideo(prepared.video, joined.arquivo)).find(({ codec_type: type }) => type === 'video'), streamsOf(inVideo(prepared.video, joined.arquivo)).find(({ codec_type: type }) => type === 'audio')];
-  assert.equal(Number(picture.nb_frames), SHORT_SECONDS * FRAME_RATE);
-  assert.ok(Math.abs(Number(sound.duration) - SHORT_SECONDS) <= 1 / FRAME_RATE, `sound lasts ${sound.duration} s`);
+  assert.equal(Number(picture.nb_frames), lasts * FRAME_RATE);
+  assert.ok(Math.abs(Number(sound.duration) - lasts) <= 1 / FRAME_RATE, `sound lasts ${sound.duration} s`);
 });
 
 test('the render command of the preview draws frames 0 to 1799 of the composition, muted, and nothing else', needsFfmpeg, () => {

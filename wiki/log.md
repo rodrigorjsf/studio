@@ -891,3 +891,7 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/ga
 ## [2027-01-02] update | a quick check before each push, CI that runs what a change needs, the tests with the real programs, a prepared cloud container, coding standards for the reviewer and a version only for a change to the package
 
 Updated concepts/plugin-architecture.md; evidence: scripts/check.mjs, scripts/lib/test-files.mjs, scripts/ci-plan.mjs, scripts/lib/real-tool-tests.mjs, scripts/cloud-setup.mjs, scripts/check-version-bump.mjs, .githooks/pre-push, .github/workflows/render.yml, CODING_STANDARDS.md, docs/cloud-container.md, tests/support/service-access.mjs, tests/slow-tests.json.
+
+## [2027-01-02] update | under Autonomia `alta` the studio fixes what it found itself, a long render outlives the session, the cap set at Google is held against the cost, a long Vídeo closes after its last word and a Short does not, and every Texto do post carries its credits (plugin 0.17.0, ADR 0046, ADR 0015 amended, issues #277, #278 and #287)
+
+Updated concepts/plugin-architecture.md and concepts/post-copy.md; evidence: plugin/estudio/scripts/lib/versao-refeita.mjs, plugin/estudio/scripts/lib/trabalhos.mjs, plugin/estudio/mcp/spending-check.mjs, plugin/estudio/scripts/lib/fim-do-render.mjs, plugin/estudio/scripts/lib/texto-do-post.mjs, tests/autonomia.test.mjs, tests/trabalhos.test.mjs, tests/mcp-check-before-spending.test.mjs, tests/render-narrado.test.mjs, tests/texto-do-post.test.mjs.
