@@ -887,3 +887,7 @@ Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/re
 ## [2026-12-31] update | a yes to a paid take pays for the tries it names, the whole request goes out with the style in it, and the records of a Ficção Projeto are written under a lock (after plugin 0.15.0, ADR 0043 and 0045)
 
 Updated concepts/plugin-architecture.md; evidence: plugin/estudio/scripts/lib/gastos-por-tomada.mjs, plugin/estudio/scripts/lib/registros-de-geracao.mjs, plugin/estudio/scripts/lib/registro-compartilhado.mjs, plugin/estudio/scripts/lib/tomadas.mjs, plugin/estudio/perspectivas/comum.json, scripts/lib/check-perspectivas.mjs, tests/gastos-por-tomada.test.mjs, tests/perspectivas.test.mjs.
+
+## [2027-01-02] update | a quick check before each push, CI that runs what a change needs, the tests with the real programs, a prepared cloud container, coding standards for the reviewer and a version only for a change to the package
+
+Updated concepts/plugin-architecture.md; evidence: scripts/check.mjs, scripts/lib/test-files.mjs, scripts/ci-plan.mjs, scripts/lib/real-tool-tests.mjs, scripts/cloud-setup.mjs, scripts/check-version-bump.mjs, .githooks/pre-push, .github/workflows/render.yml, CODING_STANDARDS.md, docs/cloud-container.md, tests/support/service-access.mjs, tests/slow-tests.json.

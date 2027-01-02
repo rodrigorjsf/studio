@@ -7,8 +7,13 @@ The video-director persona lives inside the plugin (`plugin/estudio/skills/estud
 - Start with [docs/developer-guide.md](docs/developer-guide.md): layout, commands, packaging rules, how to release.
 - Vocabulary: [CONTEXT.md](CONTEXT.md). Decisions: [docs/adr/](docs/adr/). User-facing overview: [README.md](README.md); the Criadora is its example persona, not the only user.
 - Edit only what ships under `plugin/estudio/`; the package must not reference repo docs outside it.
-- Before calling work done: `node scripts/check.mjs` is green (tests, typecheck, plugin structure, wiki and raw integrity); CI runs it on every PR.
-  A change confined to `raw/` and `wiki/` is done when `node scripts/check-wiki.mjs .` passes; CI runs the full gate on the PR.
+- In a cloud container, run `node scripts/cloud-setup.mjs` before anything else; what fails there and is not your change: [docs/cloud-container.md](docs/cloud-container.md).
+- Before you create or change a document an agent reads (this file, a skill, a persona, a reference, a guide), load `writing-for-agents`, the maintainer's personal skill.
+- Reviewing a change: hold it against [CODING_STANDARDS.md](CODING_STANDARDS.md).
+- Before a push: `node scripts/check.mjs --quick` (under a minute).
+- Before calling work done: what `node scripts/ci-plan.mjs origin/main` asks for is green. `gate=full` is `node scripts/check.mjs` (tests, typecheck, plugin structure, wiki and raw integrity), `gate=quick` is the quick check plus the test files it lists. CI runs the same on the PR.
+  A PR that changes a file under `plugin/estudio/` raises `version` in its `plugin.json`, at least the patch: an installed copy updates only when it changes. Any other PR leaves it alone.
+  A change confined to `raw/` and `wiki/` is done when `node scripts/check-wiki.mjs .` passes.
 
 ## Agent skills
 

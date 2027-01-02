@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { slowTestFilesIn, testFilesIn } from '../scripts/lib/test-files.mjs';
 import { spawnAndCollect } from './support/spawn-and-collect.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -13,11 +14,11 @@ const check = path.join(repoRoot, 'scripts', 'check.mjs');
 const roots = [];
 after(() => roots.forEach((root) => fs.rmSync(root, { recursive: true, force: true })));
 
-function plan({ prepared }) {
+function plan({ prepared, flags = [] }) {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'estudio-check-'));
   roots.push(folder);
   if (prepared) fs.writeFileSync(path.join(folder, '.preparado'), 'test\n');
-  const r = spawnSync(process.execPath, [check, '--print-steps'], {
+  const r = spawnSync(process.execPath, [check, ...flags, '--print-steps'], {
     cwd: repoRoot, encoding: 'utf8', env: { ...process.env, ESTUDIO_TEST_DADOS: folder },
   });
   assert.equal(r.status, 0, r.stderr);
@@ -46,6 +47,33 @@ test('the other steps follow the tests, the test classes check among them', () =
   assert.deepEqual(names, ['tests', 'typecheck', 'split layouts', 'plugin structure', 'test classes', 'wiki and raw']);
 });
 
+const filesOf = (steps) => steps[0][1].filter((argument) => argument.endsWith('.test.mjs'));
+
+test('the quick gate runs every step, with all the test files but the slow ones, whatever is prepared', () => {
+  const slow = slowTestFilesIn(repoRoot);
+  for (const prepared of [true, false]) {
+    const { steps, stderr } = plan({ prepared, flags: ['--quick'] });
+
+    assert.deepEqual(steps.map(([name]) => name), ['quick tests', 'typecheck', 'split layouts', 'plugin structure', 'test classes', 'wiki and raw']);
+    assert.deepEqual(filesOf(steps), testFilesIn(repoRoot).filter((file) => !slow.includes(file)));
+    assert.equal(stderr, '', 'the quick gate never promised the real-tool tests');
+  }
+});
+
+test('every file of the slow list exists, once and in order, so a renamed test is never lost from the quick gate', () => {
+  const slow = slowTestFilesIn(repoRoot);
+
+  assert.deepEqual(slow.filter((file) => !testFilesIn(repoRoot).includes(file)), []);
+  assert.deepEqual(slow, [...new Set(slow)].sort());
+});
+
+test('an option the gate does not know is refused, so a mistyped --quick never starts the whole suite', () => {
+  const r = spawnSync(process.execPath, [check, '--quik'], { cwd: repoRoot, encoding: 'utf8' });
+
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /unknown option --quik.*--quick/s);
+});
+
 const IDLE_STEP = '';
 
 function standInGate(testEachSource) {
@@ -57,6 +85,7 @@ function standInGate(testEachSource) {
   };
   fs.mkdirSync(path.join(root, 'scripts'));
   fs.copyFileSync(check, path.join(root, 'scripts', 'check.mjs'));
+  write('scripts/lib/test-files.mjs', fs.readFileSync(path.join(repoRoot, 'scripts', 'lib', 'test-files.mjs'), 'utf8'));
   write('scripts/test-env.mjs', "process.exit(process.argv[2] === 'folder' ? 0 : 1);\n");
   write('scripts/test-each.mjs', testEachSource);
   for (const step of ['check-split-layouts', 'check-plugin', 'check-test-classes', 'check-wiki']) write(`scripts/${step}.mjs`, IDLE_STEP);

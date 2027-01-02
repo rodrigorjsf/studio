@@ -1,0 +1,14 @@
+#!/bin/sh
+# The quick check before every push. Turn it on in a checkout with: git config core.hooksPath .githooks
+# A push that only deletes a remote branch sends no code and is not checked.
+none=0000000000000000000000000000000000000000
+sends=
+while read -r _ sha _ _; do
+  [ "$sha" = "$none" ] || sends=yes
+done
+[ -n "$sends" ] || exit 0
+cd "$(git rev-parse --show-toplevel)" || exit 1
+# From a linked worktree git hands GIT_DIR to this hook, and the tests' own git commands would then
+# write to this repository instead of their temporary folders.
+unset $(git rev-parse --local-env-vars)
+exec node scripts/check.mjs --quick
