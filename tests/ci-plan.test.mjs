@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { planFor } from '../scripts/ci-plan.mjs';
 import { realToolTestsIn } from '../scripts/lib/real-tool-tests.mjs';
-import { slowTestFilesIn, testFilesIn } from '../scripts/lib/test-files.mjs';
+import { quickTestFilesIn, slowTestFilesIn, testFilesIn } from '../scripts/lib/test-files.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const plan = (...changed) => planFor(repoRoot, changed);
@@ -31,7 +31,7 @@ test('a change to what the studio runs on, or to what every test builds on, asks
 
   for (const file of [
     'plugin/estudio/scripts/lib/qc.mjs', 'plugin/estudio/template/src/_shared/kit.ts', 'plugin/estudio/hosts.json',
-    'tests/support/tools.mjs', 'tests/fixtures/x.json', 'package.json', 'package-lock.json', 'tsconfig.json',
+    'tests/support/tools.mjs', 'tests/fixtures/x.json', 'tests/painel-eventos/x.json', 'package.json', 'package-lock.json', 'tsconfig.json',
   ]) {
     const { gate, tests, render: drawn, ...jobs } = plan('README.md', file);
     assert.deepEqual([gate, tests, drawn], ['full', [], render], file);
@@ -41,19 +41,27 @@ test('a change to what the studio runs on, or to what every test builds on, asks
 });
 
 test('a document of the repo, a workflow or a hook asks for the quick gate alone', () => {
-  assert.deepEqual(plan('docs/developer-guide.md', 'wiki/log.md', 'CLAUDE.md', '.github/workflows/check.yml', '.githooks/pre-push'), NOTHING_MORE);
+  assert.deepEqual(plan('docs/cloud-container.md', 'wiki/concepts/plugin-architecture.md', '.github/workflows/check.yml', '.githooks/pre-push'), NOTHING_MORE);
 });
 
-test('a document the plugin ships asks for the slow tests that read documents too, and draws nothing', () => {
-  const { tests, ...rest } = plan('plugin/estudio/skills/edicao/SKILL.md');
+test('a document the plugin ships asks for every slow test that reads documents, the ones that need the real programs too', () => {
+  const { gate, tests, ...jobs } = plan('plugin/estudio/agents/critico-do-espectador.md');
 
-  assert.deepEqual(rest, { gate: 'quick', ...NO_JOB });
+  assert.equal(gate, 'quick');
+  assert.ok(Object.values(jobs).flat().includes('tests/mcp-judge-render.test.mjs'));
   assert.ok(tests.includes('tests/plugin-structure.test.mjs'));
   assert.ok(tests.length < slowTestFilesIn(repoRoot).length);
 });
 
 test('a script of the repo asks for its own slow test, and a changed test file for itself, with the real programs when it uses them', () => {
-  assert.deepEqual(plan('scripts/bench.mjs').tests, ['tests/bench.test.mjs']);
+  for (const [script, test] of [
+    ['scripts/bench.mjs', 'tests/bench.test.mjs'], ['scripts/bench/x.mjs', 'tests/bench.test.mjs'], ['scripts/espelhar-rosto.sh', 'tests/espelhar-rosto.test.mjs'],
+    ['scripts/check-plugin.mjs', 'tests/plugin-structure.test.mjs'], ['CLAUDE.md', 'tests/plugin-structure.test.mjs'],
+  ]) {
+    const { tests, gate } = plan(script);
+    assert.equal(gate, 'quick');
+    assert.ok([...tests, ...quickTestFilesIn(repoRoot)].includes(test), `${script}: ${tests}`);
+  }
   assert.deepEqual(plan('tests/curto-render.test.mjs'), { ...NOTHING_MORE, tests: ['tests/curto-render.test.mjs'], render: ['tests/curto-render.test.mjs'] });
   assert.deepEqual(plan('tests/gone.test.mjs', 'scripts/gone.mjs'), NOTHING_MORE);
 });
@@ -66,4 +74,9 @@ test('the command prints one line for each output the workflows read, and needs 
   assert.deepEqual(lines.map((line) => line.split('=')[0]), ['gate', 'tests', ...jobs]);
   for (const output of ['gate', 'tests']) assert.ok(workflow('check.yml').includes(`steps.plan.outputs.${output}`), output);
   assert.equal(command().status, 2);
+});
+
+test('a plan that fails stops the job: both workflows run it with pipefail, and only the word quick leaves the whole gate out', () => {
+  for (const name of ['check.yml', 'render.yml']) assert.match(workflow(name), /- id: plan\n +shell: bash\n +run: node scripts\/ci-plan\.mjs /, name);
+  assert.match(workflow('check.yml'), /- if: steps\.plan\.outputs\.gate != 'quick'\n +run: node scripts\/check\.mjs\n/);
 });

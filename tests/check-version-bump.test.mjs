@@ -41,6 +41,10 @@ test('the same version or an older one fails, and the message names the file to 
   }
 });
 
+test('a new file of the package counts before it is added to git', () => {
+  assert.equal(checked('0.16.1', '0.16.1', { changed: 'plugin/estudio/novo.mjs' }).code, 1);
+});
+
 test('a change outside the package needs no version', () => {
   const { code, text } = checked('0.16.1', '0.16.1', { changed: 'README.md' });
 

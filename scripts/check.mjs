@@ -50,10 +50,6 @@ if (given.includes('--print-steps')) {
   process.exit(0);
 }
 
-if (!fs.existsSync(tsc)) {
-  process.stderr.write('check: node_modules is missing; run `npm ci`, or `node scripts/cloud-setup.mjs` in a cloud container\n');
-}
-
 const showsItsOwnProgress = (name) => name === 'tests' && perFileRunner;
 
 let failed = 0;
@@ -66,6 +62,10 @@ for (const [name, [cmd, ...args]] of steps) {
     if (!live) process.stderr.write(`\n--- ${name} output ---\n${r.stdout ?? ''}${r.stderr ?? ''}${r.error ? String(r.error) : ''}\n`);
   }
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`);
+}
+// Looked at last: in a linked worktree the tests' step links the main checkout's packages.
+if (!fs.existsSync(tsc)) {
+  process.stderr.write('check: node_modules is missing; run `npm ci`, or `node scripts/cloud-setup.mjs` in a cloud container\n');
 }
 // exitCode, not exit(): exit() drops what a pipe has not taken yet, cutting a failure's output at 64 KB.
 process.exitCode = failed ? 1 : 0;

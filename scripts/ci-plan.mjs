@@ -5,24 +5,26 @@
 //   render=<files>, ffmpeg-1=<files> to ffmpeg-3=<files>
 //                     the test files each job of the `render` workflow runs with the real programs
 // A file the studio runs on, or that every test builds on, asks for everything. Any other change (a
-// document, the repo's own scripts, a workflow, a test file) asks for the quick gate and its own tests.
+// document, the repo's own scripts, a workflow, a test file) asks for the quick gate and the slow tests
+// that cover it: the test file itself, the one named after the script, the ones that name the file,
+// and, for a document the plugin ships, every one that reads documents.
 // The nightly `render` run holds the whole suite, whatever a change skipped.
-// Usage: node scripts/ci-plan.mjs <base ref>   (lines of $GITHUB_OUTPUT)
-import { execFileSync } from 'node:child_process';
+// Usage: node scripts/ci-plan.mjs <base ref>   (lines of $GITHUB_OUTPUT; files not yet added to git count)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { realToolTestsIn } from './lib/real-tool-tests.mjs';
+import { changedFiles } from './lib/changed-files.mjs';
 import { slowTestFilesIn } from './lib/test-files.mjs';
 
 const PACKAGE = 'plugin/estudio/';
-const SHARED = /^(?:package(?:-lock)?\.json|tsconfig\.json|tests\/(?:support|fixtures)\/.*)$/;
+const SHARED = /^(?:package(?:-lock)?\.json|tsconfig\.json|tests\/(?!slow-tests\.json$|.*\.test\.mjs$).*)$/;
 const READS_DOCUMENTS = /\.md\b/;
 
 const isDocument = (file) => file.endsWith('.md');
 const asksForEverything = (file) => SHARED.test(file) || (file.startsWith(PACKAGE) && !isDocument(file));
 const FFMPEG_JOBS = 3; // the ffmpeg files take about half an hour in one job
-const ownTestOf = (file) => file.replace(/^scripts\/(?:lib\/)?(.+)\.mjs$/, 'tests/$1.test.mjs');
+const ownTestOf = (file) => file.replace(/^scripts\/(?:lib\/)?([^/.]+).*$/, 'tests/$1.test.mjs');
 
 function jobsOf({ render, ffmpeg }, asked = () => true) {
   const jobs = { render: render.filter(asked) };
@@ -35,12 +37,13 @@ export function planFor(root, changed) {
   if (changed.some(asksForEverything)) return { gate: 'full', tests: [], ...jobsOf(groups) };
   const covering = new Set(changed.map(ownTestOf));
   const shippedDocument = changed.some((file) => file.startsWith(PACKAGE));
-  const readsDocuments = (file) => READS_DOCUMENTS.test(fs.readFileSync(path.join(root, file), 'utf8'));
-  return {
-    gate: 'quick',
-    tests: slowTestFilesIn(root).filter((file) => covering.has(file) || (shippedDocument && readsDocuments(file))),
-    ...jobsOf(groups, (file) => covering.has(file)),
+  const names = changed.map((file) => new RegExp(`(?<![\\w.-])${path.basename(file).replaceAll('.', '\\.')}(?!\\w)`));
+  const covers = (file) => {
+    if (covering.has(file)) return true;
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    return names.some((name) => name.test(source)) || (shippedDocument && READS_DOCUMENTS.test(source));
   };
+  return { gate: 'quick', tests: slowTestFilesIn(root).filter(covers), ...jobsOf(groups, covers) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -50,6 +53,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     process.exit(2);
   }
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-  const changed = execFileSync('git', ['diff', '--name-only', '--no-renames', '-z', base], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
-  for (const [name, value] of Object.entries(planFor(root, changed))) console.log(`${name}=${[value].flat().join(' ')}`);
+  for (const [name, value] of Object.entries(planFor(root, changedFiles(root, base)))) console.log(`${name}=${[value].flat().join(' ')}`);
 }

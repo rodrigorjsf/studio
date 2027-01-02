@@ -14,6 +14,8 @@ const BROWSERS = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
 const SHELL_FOLDER = /^chromium_headless_shell-(\d+)$/;
 
 function packages() {
+  // `npm ci` through the link would empty the main checkout's packages.
+  if (fs.lstatSync(path.join(root, 'node_modules'), { throwIfNoEntry: false })?.isSymbolicLink()) return "the main checkout's, through a link";
   const changed = (file) => fs.statSync(path.join(root, file), { throwIfNoEntry: false })?.mtimeMs ?? 0;
   const installed = changed(path.join('node_modules', '.package-lock.json'));
   if (installed && installed >= changed('package-lock.json')) return 'already installed';

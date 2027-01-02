@@ -89,6 +89,20 @@ test('packages older than the lockfile are installed again, so a container that 
   assert.match(fs.readFileSync(path.join(root, 'npm-was-asked'), 'utf8'), /^ci /);
 });
 
+test('packages that are a link to the main checkout are left alone, however old: npm would empty the other side', onPosix, () => {
+  const { root, write } = checkout();
+  write('main/.package-lock.json', '{}');
+  write('package-lock.json', '{}');
+  fs.utimesSync(path.join(root, 'main', '.package-lock.json'), 1, 1);
+  fs.symlinkSync(path.join(root, 'main'), path.join(root, 'node_modules'), 'dir');
+  write('bin/npm', '#!/bin/sh\necho "$@" > npm-was-asked\n', 0o755);
+
+  const { out } = setUp(root, { CLAUDE_CODE_REMOTE: 'true', PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}` });
+
+  assert.match(out, /packages: the main checkout's, through a link/);
+  assert.equal(fs.existsSync(path.join(root, 'npm-was-asked')), false);
+});
+
 test('a step that fails is named with its reason, the next ones still run and the exit says so', onPosix, () => {
   const { root, write } = checkout();
   write('node_modules/.package-lock.json', '{}');

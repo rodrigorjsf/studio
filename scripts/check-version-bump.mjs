@@ -5,6 +5,7 @@
 // Usage: node scripts/check-version-bump.mjs <base ref>
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import { changedFiles } from './lib/changed-files.mjs';
 
 const PACKAGE = 'plugin/estudio';
 const MANIFEST = `${PACKAGE}/.claude-plugin/plugin.json`;
@@ -22,7 +23,7 @@ if (!base || shown.status !== 0) {
   console.error(`check-version-bump: cannot read ${MANIFEST} at "${base ?? ''}"; usage: node scripts/check-version-bump.mjs <base ref>\n${shown.stderr ?? ''}`);
   process.exit(2);
 }
-if (spawnSync('git', ['diff', '--quiet', base, '--', PACKAGE]).status === 0) {
+if (!changedFiles(process.cwd(), base).some((file) => file.startsWith(`${PACKAGE}/`))) {
   console.log(`check-version-bump: nothing under ${PACKAGE} changes, so the version stays`);
   process.exit(0);
 }
