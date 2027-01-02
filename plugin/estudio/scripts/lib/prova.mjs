@@ -6,7 +6,8 @@ import {
 } from './pacote.mjs';
 import { tem } from './perspectiva.mjs';
 import { works } from './programa.mjs';
-import { scheduledMeasuresOf } from './medidas.mjs';
+import { madeEndIn } from './fim-do-render.mjs';
+import { SILENCE_MIN_SECONDS, scheduledMeasuresOf } from './medidas.mjs';
 import { audioEntries } from './prova-audio.mjs';
 import { brightnessEntry, captionsEntry } from './claridade.mjs';
 import { listenToRender, speechEntry } from './prova-fala.mjs';
@@ -31,7 +32,14 @@ async function referenceMeasures({
   const measures = await scheduledMeasuresOf({
     scheduler, ffmpeg: tools.ffmpeg, ffprobe: tools.ffprobe, file, videoDir: dir,
   });
-  return measures?.audio ?? null;
+  return measures?.audio ? withClosing(dir, tipo, measures.audio) : null;
+}
+
+// The closing of a Narrado Vídeo with no music is silent, on top of the silence its Narração ends on.
+function withClosing(dir, tipo, audio) {
+  const end = tem(tipo, 'narracao') ? madeEndIn(dir) : null;
+  if (!end || end.fechamento === 0) return audio;
+  return { ...audio, silencios: [...(audio.silencios ?? []), { inicio: end.narracaoSeg - SILENCE_MIN_SECONDS, fim: end.segundos }] };
 }
 
 function audioEntriesOf({

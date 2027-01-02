@@ -275,7 +275,9 @@ const FOUR_SECOND_SHOTS = [
   { tipo: 'arquivo', inicio: 2, fim: 4, visual: 'foto azul', fonte: 'wikimedia-commons', busca: 'azul', ativo: 'ativos/azul.png', gatilho: { indice: 4, palavra: 'palavra4' } },
 ];
 const fourSecondVideo = () => videoComRender({ duracao: 4, cenas: FOUR_SECOND_SHOTS });
-const propsOf = (projeto, video) => ({ projeto, video, formato: null });
+const propsOf = (projeto, video) => ({
+  projeto, video, formato: null, fechamento: video === SHORT ? 0 : 30,
+});
 function planejandoComRemotion() {
   const planned = videoPlanejando();
   installRemotionCliStandIn(planned.dir);
@@ -300,7 +302,7 @@ const partItem = (video, number, intervalo, composicao = 'NarradoLongo', projeto
 test('a long Narrado Vídeo answers one command that renders every part of its part plan, muted and in its frame range, with the same encoding', needsFfmpeg, () => {
   const { dir, video } = fourSecondVideo();
   assert.equal(mix(dir, LONGO).mixed, true);
-  const planned = planParts(dir, LONGO, 60);
+  const planned = planParts(dir, LONGO, 75);
   assert.equal(planned.partes.length, 2, JSON.stringify(planned));
   const answer = askNarrado(dir, { partes: true });
   assert.equal(answer.answered, true, JSON.stringify(answer));
@@ -314,7 +316,7 @@ test('a long Narrado Vídeo answers one command that renders every part of its p
   assert.ok(answer.comando.startsWith(driverCommandStart(dir)), answer.comando);
   assert.deepEqual(batchOf(answer.comando), {
     estudio: dir,
-    videos: [partItem(video, 1, [0, 59]), partItem(video, 2, [60, 119])],
+    videos: [partItem(video, 1, [0, 74]), partItem(video, 2, [75, 149])],
     codificacao: { aceleracao: answer.aceleracao.aceleracao, bitrate: '8M', narrado: true },
   });
   assert.equal(JSON.stringify(answer).includes('remotion-cli'), false);
@@ -327,7 +329,7 @@ const MEASURED_PART_PEAK_RAM_MB = {
 test('the parts of a Narrado Vídeo are sized by the RAM a part needs, which is less than a Gravado version needs', needsFfmpeg, () => {
   const { dir } = fourSecondVideo();
   assert.equal(mix(dir, LONGO).mixed, true);
-  assert.equal(planParts(dir, LONGO, 60).planned, true);
+  assert.equal(planParts(dir, LONGO, 75).planned, true);
   const concurrencyOf = (processors, freeRamMb) => comandos(dir, { partes: true }, {
     projeto: CANAL, video: LONGO, processors, freeRamMb,
   }).concorrencia;
@@ -361,7 +363,7 @@ test('the key stills of a Short are drawn by the vertical composition and those 
   const still = { arquivo: 'quadros/A.png', quadro: 60 };
   const short = askNarrado(dir, { quadros: [still] }, SHORT);
   assert.deepEqual(batchOf(short.comando).quadros, [{
-    arquivo: 'quadros/A.png', destino: path.join(video, '..', SHORT, 'quadros', 'A.png'), composicao: 'NarradoCurto', quadro: 60, props: { projeto: CANAL, video: SHORT, formato: null },
+    arquivo: 'quadros/A.png', destino: path.join(video, '..', SHORT, 'quadros', 'A.png'), composicao: 'NarradoCurto', quadro: 60, props: { projeto: CANAL, video: SHORT, formato: null, fechamento: 0 },
   }]);
   const long = askNarrado(dir, { quadros: [still] });
   assert.deepEqual(batchOf(long.comando).quadros.map(({ composicao }) => composicao), ['NarradoLongo']);
@@ -371,7 +373,7 @@ test('a Narrado still can add props of its own to the ones the composition alway
   const { dir } = planejandoComRemotion();
   const cenas = [{ tipo: 'cartao', inicio: 0, fim: 2, texto: 'Dia 1' }];
   const answer = askNarrado(dir, { quadros: [{ arquivo: 'quadros/A.png', quadro: 12, props: { cenas } }] });
-  assert.deepEqual(batchOf(answer.comando).quadros[0].props, { projeto: CANAL, video: LONGO, formato: null, cenas });
+  assert.deepEqual(batchOf(answer.comando).quadros[0].props, { projeto: CANAL, video: LONGO, formato: null, fechamento: 30, cenas });
 });
 
 test('parts are not answered before the Vídeo has a part plan', () => {
@@ -383,7 +385,7 @@ test('parts are not answered before the Vídeo has a part plan', () => {
 test('parts are not answered from a part plan the Plano or the mixed audio has outgrown', needsFfmpeg, () => {
   const { dir, video } = fourSecondVideo();
   assert.equal(mix(dir, LONGO).mixed, true);
-  assert.equal(planParts(dir, LONGO, 60).planned, true);
+  assert.equal(planParts(dir, LONGO, 75).planned, true);
   fs.appendFileSync(path.join(video, 'plano.json'), ' ');
   const answer = askNarrado(dir, { partes: true });
   assert.deepEqual([answer.answered, answer.reason], [false, 'stale-partes']);
@@ -422,7 +424,7 @@ test('the stills and the version of a Gravado Vídeo are answered as one command
 test('the stills and the parts of a Narrado Vídeo are answered as one command', needsFfmpeg, () => {
   const { dir } = fourSecondVideo();
   assert.equal(mix(dir, LONGO).mixed, true);
-  assert.equal(planParts(dir, LONGO, 60).planned, true);
+  assert.equal(planParts(dir, LONGO, 75).planned, true);
   const answer = askNarrado(dir, { quadros: [{ arquivo: 'quadros/A.png', quadro: 12 }], partes: true });
   assert.deepEqual(answer.arquivos, ['quadros/A.png', 'construcao/partes/parte-01.mp4', 'construcao/partes/parte-02.mp4']);
   const batch = batchOf(answer.comando);

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readInput } from './creditos.mjs';
+import { renderEndIn } from './fim-do-render.mjs';
 import { CURVA_DE_RETENCAO, PLANO } from './layout.mjs';
 import { RETENCAO_DIFERENCA_DO_ARQUIVO_SEGUNDOS, RETENCAO_NOVA_TENTATIVA_DIAS, LEITURA_CONFERIR_APOS_DIAS } from './limites.mjs';
 import { narradoShotReference } from './plano-narrado.mjs';
@@ -79,10 +80,13 @@ function inputProblem(input) {
 function sceneSourceOf(dir, publishedSeconds) {
   const reference = narradoShotReference(dir, { evenCleaned: true });
   if (reference.reason) return { entregaSeg: null, reason: reference.reason };
-  if (!isSameLength(reference.duracao, publishedSeconds)) return { entregaSeg: reference.duracao, reason: DIFFERENT_LENGTH };
+  // A long Vídeo delivered before the studio gave it a closing lasts its Narração alone.
+  const lengths = [renderEndIn(dir, reference.lock).segundos, reference.duracao];
+  const entregaSeg = lengths.find((seconds) => isSameLength(seconds, publishedSeconds)) ?? lengths[0];
+  if (!isSameLength(entregaSeg, publishedSeconds)) return { entregaSeg, reason: DIFFERENT_LENGTH };
   const scenes = scenesOf(readJson(path.join(dir, PLANO)));
-  if (scenes.length === 0) return { entregaSeg: reference.duracao, reason: 'no-plano' };
-  return { entregaSeg: reference.duracao, scenes, palavras: reference.palavras };
+  if (scenes.length === 0) return { entregaSeg, reason: 'no-plano' };
+  return { entregaSeg, scenes, palavras: reference.palavras };
 }
 
 function messageOf({ faltam, source }) {

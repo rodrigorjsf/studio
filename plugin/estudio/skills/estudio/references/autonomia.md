@@ -9,7 +9,7 @@ Her Perfil's `autonomia` (in `estado`) decides who closes each stop of a Vídeo.
 
 ## What you decide under `alta`
 
-Each stop runs through one command, which records it, counts it and lists it in the Vídeo's `aprovacoes-automaticas.json`:
+Each stop runs through one command, unless its row names another, which records it, counts it and lists it in the Vídeo's `aprovacoes-automaticas.json`:
 
 ```bash
 "<node>" "${CLAUDE_PLUGIN_ROOT}/scripts/estudio.mjs" aprovar-automatico "." "<projeto>" "<nome do vídeo>" "<gate>" '{"decisao": "<one pt-BR line: what you chose and the alternative>"}'
@@ -25,7 +25,9 @@ Each stop runs through one command, which records it, counts it and lists it in 
 | The Plano and Quadros | `plano-e-quadros`, or `plano` then `quadros` | The recommended direction and Quadro. |
 | The cost in dollars | `custo` | Within the Kit's ceilings only; add `"custoEstimado"` to replace the Plano's. |
 | The internal review's escalation | `escalada` | Follow the Críticos' recommended direction, once per version. |
-| Any other question a skill would ask her (a Short's script and voice cost, a pace, reopening a locked stretch, another picture for a shot during the build, a taste call), except a program to download onto her computer, such as the depth of the photos, which always waits for her own yes | `decisao` | Choose the recommended option. A Short's decision carries its own `pontoEmAberto` when its Crítico de roteiro yielded. |
+| A word the voice got wrong after the Narração was locked | `decisao`, recorded by `reabrir-trechos` itself | Send the one line as `decisao` in its request ([novo-video](../../novo-video/SKILL.md#reopening-a-few-stretches-after-the-lock)). |
+| A defect the studio finds in a version its Críticos approved, before she decides it | `decisao`, recorded by `refazer-versao` itself | Make the next version and show her what changed ([edicao](../../edicao/SKILL.md#a-defect-found-after-the-críticos-approved)). |
+| Any other question a skill would ask her (a Short's script and voice cost, a pace, another picture for a shot during the build, a taste call), except a program to download onto her computer, such as the depth of the photos, which always waits for her own yes | `decisao` | Choose the recommended option. A Short's decision carries its own `pontoEmAberto` when its Crítico de roteiro yielded. |
 
 Never ask her these with a typed approval sentence. A refusal hands the stop back to her, as the skill describes: `over-budget` and `no-ceiling` (the cost passes the Kit's ceiling, or the Kit has none), `already-decided` (the version escalated a second time: open her review and name the open point), `not-eligible` (her Autonomia is not `alta`), `aposta-is-hers` (her Perfil keeps the Aposta hers, the topic and a promise the research killed, see below), `outside-niche` (the topic is `fora`, see below). The script's `roteiro` stop refuses `no-verdict`, `verdict-outdated`, `verdict-rejected` and `verdict-doubts` at any Autonomia: those go back to the Crítico they name in `critico`, not to her ([novo-video](../../novo-video/SKILL.md#pesquisa-and-roteiro-the-dossiê-and-the-script)).
 

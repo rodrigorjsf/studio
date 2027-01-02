@@ -15,7 +15,7 @@ import {
 } from './narracao-estagio.mjs';
 import { roundMs } from './medidas.mjs';
 import { pendingPlanText } from './narracao-pendentes.mjs';
-import { closeReopening, fittedNarration, reopenedStretches } from './narracao-reabertura.mjs';
+import { closeReopening, fittedNarration, reopenedStretches, whoReopened } from './narracao-reabertura.mjs';
 import { checkPronunciation } from './pronuncia.mjs';
 import { nowOf, readJson } from './valores.mjs';
 import { registrarVideo } from './video.mjs';
@@ -127,7 +127,7 @@ export function narracao(folder, projetoNome, videoNome) {
     montada: assembled,
     alinhada: assembled && alignmentOf(dir, trechos).alignment !== undefined,
     travada: locked ? lockShown(dir, locked) : null,
-    reaberta: reaberta ? { abertaEm: reaberta.abertaEm, pedido: reaberta.pedido, trechos: reopenedStretches(dir, reaberta, trechos) } : null,
+    reaberta: reaberta ? { abertaEm: reaberta.abertaEm, ...whoReopened(reaberta), trechos: reopenedStretches(dir, reaberta, trechos) } : null,
   };
 }
 
@@ -222,7 +222,7 @@ function relock(folder, names, { dir, locked, reaberta, alignment }) {
   const aprovadoEm = nowOf().toISOString();
   const { duracaoSeg } = readJson(videoPath(dir, NARRACAO_MAPA));
   const correcoes = [...(Array.isArray(locked.correcoes) ? locked.correcoes : []), {
-    trechos: reaberta.trechos, pedido: reaberta.pedido, abertaEm: reaberta.abertaEm, aprovadoEm, sha256Anterior: locked.sha256,
+    trechos: reaberta.trechos, ...whoReopened(reaberta), abertaEm: reaberta.abertaEm, aprovadoEm, sha256Anterior: locked.sha256,
   }];
   fs.writeFileSync(videoPath(dir, PALAVRAS), `${JSON.stringify(openedOnFirstWord(alignment.palavras), null, 1)}\n`);
   fs.writeFileSync(videoPath(dir, NARRACAO_REGISTRO), lockRecord(alignment, duracaoSeg, { aprovadoEm, voz: locked.voz ?? null, correcoes }));

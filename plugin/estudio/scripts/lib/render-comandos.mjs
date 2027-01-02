@@ -111,7 +111,7 @@ function stillsOf({
   dir, projeto, video, narrado, composition,
 }, stills, plan) {
   const context = {
-    dir, narrado, composition, plan, baseProps: narrado ? narradoProps(projeto, video) : {}, propsFile: renderPropsFileOf(dir, plan),
+    dir, narrado, composition, plan, baseProps: narrado ? narradoProps({ dir, projeto, video }) : {}, propsFile: renderPropsFileOf(dir, plan),
   };
   return stills.map((still) => stillEntry(context, still));
 }
@@ -124,7 +124,7 @@ function partsOf({
     arquivo,
     destino: videoPath(dir, arquivo),
     composicao: plan.composicao,
-    ...propsEntryOf(narradoProps(projeto, video), propsFile),
+    ...propsEntryOf(narradoProps({ dir, projeto, video }), propsFile),
     codec: 'h264',
     mudo: true,
     intervalo: [de, ate],
@@ -172,6 +172,17 @@ function deliveryOf({
   return answer;
 }
 
+// What the driver runs for an answer, for who starts it with no shell (trabalhos.mjs). It is kept
+// off the answer itself, whose `comando` already holds it.
+const argumentsOfAnswers = new WeakMap();
+export const driverArgumentsOf = (answer) => argumentsOfAnswers.get(answer);
+
+function withDriver(answer, folder, batch) {
+  argumentsOfAnswers.set(answer, [RENDER_DRIVER, `--lote=${JSON.stringify(batch)}`]);
+  answer.comando = driverCommand(folder, batch);
+  return answer;
+}
+
 const driverCommand = (folder, batch) => `cd ${doubleQuoted(folder)} && ${doubleQuoted(process.execPath)} ${doubleQuoted(RENDER_DRIVER)} --lote=${singleQuoted(JSON.stringify(batch))}`;
 
 function previewAnswerOf({
@@ -185,24 +196,23 @@ function previewAnswerOf({
     arquivo: preview.mudo,
     destino: videoPath(dir, preview.mudo),
     composicao: preview.composicao,
-    ...propsEntryOf(narradoProps(projeto, video), previewPropsFileOf(dir, preview)),
+    ...propsEntryOf(narradoProps({ dir, projeto, video }), previewPropsFileOf(dir, preview)),
     codec: 'h264',
     mudo: true,
     intervalo: [0, preview.quadros - 1],
   };
-  return {
-    answer: {
-      answered: true,
-      projeto,
-      video,
-      ...answered,
-      previa: {
-        arquivo: preview.arquivo, mudo: preview.mudo, quadros: preview.quadros, duracaoSeg: preview.duracaoSeg,
-      },
-      comando: driverCommand(folder, { estudio: folder, videos: [item], codificacao }),
-      arquivos: [preview.mudo],
+  const answer = {
+    answered: true,
+    projeto,
+    video,
+    ...answered,
+    previa: {
+      arquivo: preview.arquivo, mudo: preview.mudo, quadros: preview.quadros, duracaoSeg: preview.duracaoSeg,
     },
   };
+  withDriver(answer, folder, { estudio: folder, videos: [item], codificacao });
+  answer.arquivos = [preview.mudo];
+  return { answer };
 }
 
 function answerOf(context, request, environment) {
@@ -239,7 +249,7 @@ function answerOf(context, request, environment) {
   }
   if (videos.length > 0) Object.assign(batch, { videos, codificacao });
   if (copies.length > 0) batch.copias = copies;
-  answer.comando = driverCommand(folder, batch);
+  withDriver(answer, folder, batch);
   answer.arquivos = [...copies, ...(batch.quadros ?? []), ...videos].map(({ arquivo }) => arquivo);
   return { answer };
 }

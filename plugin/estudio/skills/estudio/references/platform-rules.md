@@ -34,7 +34,8 @@ Some official pages (TikTok Creator Academy, the Instagram Help Center) render a
 - [official] Instagram's head, Adam Mosseri, has said hashtags do not improve reach but help search (2022, 2024, 2025), so a few specific hashtags are enough. Reported by the press. sourced: 2026-09-30 <https://www.digitalinformationworld.com/2025/02/adam-mosseri-declares-hashtags-useless.html>
 - [study] A Metricool study of 24.36 million Instagram posts from 375,118 accounts (January to February 2025 against 2026, published 2026-06-16) found posts with at least one hashtag had 31.70% fewer views and 33.89% fewer interactions than average. Correlational, so it does not prove hashtags hurt. sourced: 2026-09-30 <https://metricool.com/press-release-instagram-study-2026/>
 - [marketing] Use 3 to 6 relevant hashtags on TikTok, broad and niche together (the Social media keeps to 3 to 5); TikTok sets no hashtag-count cap of its own. sourced: 2026-09-30 <https://metricool.com/tiktok-hashtags/>
-- [marketing] The TikTok caption limit is 4,000 characters (it was 2,200). sourced: 2026-09-30 <https://typecount.com/blog/tiktok-caption-character-limit>
+- [official] Instagram takes a caption of at most 2,200 characters, credits included: "Maximum 2200 characters, 30 hashtags, and 20 @ tags" (Meta's reference for publishing a Reel; its 30 hashtags are older than the cap of 5 above). The `texto-do-post` check refuses a longer section. sourced: 2027-01-02 <https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media>
+- [marketing] The TikTok caption limit is 4,000 characters (it was 2,200). The check refuses a longer section. sourced: 2026-09-30 <https://typecount.com/blog/tiktok-caption-character-limit>
 - [marketing] Above the Instagram cap, the post is reportedly blocked or the extra hashtags dropped, with caption and comment hashtags counted together. Unverified. sourced: 2026-09-30 <https://creatorlanehq.com/blog/instagram-5-hashtag-limit-2026>
 
 ## Forbidden filler hashtags
@@ -44,7 +45,7 @@ Some official pages (TikTok Creator Academy, the Instagram Help Center) render a
 
 ## YouTube Shorts title and description
 
-- [official] The Shorts description holds up to 5,000 characters and helps search. sourced: 2026-09-30 <https://support.google.com/youtube/answer/12948449?hl=en>
+- [official] The Shorts description holds up to 5,000 characters and helps search. The check refuses a longer one. sourced: 2026-09-30 <https://support.google.com/youtube/answer/12948449?hl=en>
 - [official] YouTube Help: "Video titles have a character limit of 100 characters and cannot include invalid characters." The `texto-do-post` check rejects a longer Shorts title. sourced: 2026-09-30 <https://support.google.com/youtube/answer/57407?hl=en>
 - [marketing] Write the Shorts title as a human hook plus the keyword, with the hook in the first ~40 characters (the part visible in the feed) and no hashtags in the title. No YouTube page states the ~40 characters; it comes from marketing guides. sourced: 2026-09-30 <https://support.google.com/youtube/answer/12948449?hl=en>
 - [official] Put 2 to 3 relevant hashtags and one sentence of context in the Shorts description: YouTube shows a video's hashtags above its title, taken from the description. sourced: 2026-09-30 <https://support.google.com/youtube/answer/6390658?hl=en>
@@ -64,7 +65,7 @@ These rules are for the Texto do post. On the picture of a long YouTube video, t
 ## Honest claims
 
 - [official] Never write misleading or clickbait claims, invented numbers or fake urgency: YouTube's spam policy and Instagram's recommendation guidelines both penalise them. Take every claim from what the Criadora said in the video. sourced: 2026-09-30 <https://support.google.com/youtube/answer/2801973?hl=en>
-- [official] Never word an original video as a repost ("créditos: @x"): TikTok marks unoriginal reuploads ineligible for the For You feed and Instagram penalises aggregator reposting. sourced: 2026-09-30 <https://www.engadget.com/2160560/instagrams-recommendation-algorithm-will-penalize-unoriginal-photo-and-carousel-posts/>
+- [official] Never word an original video as a repost ("créditos: @x"; the credits block of its pictures and music is something else, and always goes in): TikTok marks unoriginal reuploads ineligible for the For You feed and Instagram penalises aggregator reposting. sourced: 2026-09-30 <https://www.engadget.com/2160560/instagrams-recommendation-algorithm-will-penalize-unoriginal-photo-and-carousel-posts/>
 
 ## Check before posting
 

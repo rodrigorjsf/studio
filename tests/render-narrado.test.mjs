@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { cleanup, keepForCleanup, run } from './support/narrado.mjs';
-import { askRenderCommands, runAnswered } from './support/comandos.mjs';
+import { askRenderCommands, runAnswered, runBatch } from './support/comandos.mjs';
+import { batchOf } from './support/render-batch.mjs';
 import { filesUnder } from './support/files-under.mjs';
 import { lateAudioFfmpeg } from './support/late-audio-ffmpeg.mjs';
 import { loggingFfmpeg } from './support/ffmpeg-log.mjs';
@@ -14,14 +15,16 @@ import {
 } from './support/construcao.mjs';
 import { toneSamples } from './support/narracao.mjs';
 import {
-  failingFfmpegScript, ffmpeg, needsFfmpeg, needsRender, streamsOf, tools,
+  failingFfmpegScript, ffmpeg, needsFfmpeg, needsRender, pictureColors, streamsOf, tools,
 } from './support/tools.mjs';
 
 export const resourceClasses = ['render'];
 
 after(cleanup);
 
-const SECONDS = 4;
+// Three seconds of Narração and the second the picture takes to close.
+const NARRATION_SECONDS = 3;
+const SECONDS = NARRATION_SECONDS + 1;
 const SAMPLE_RATE = 24000;
 const FRAME_RATE = 30;
 const PART_FRAMES = 60;
@@ -30,19 +33,19 @@ const BOUNDARY_SECONDS = BOUNDARY_FRAME / FRAME_RATE;
 const DESTINO = 'revisao/v01/Pompeia 16x9.mp4';
 const SHOTS = [
   { tipo: 'arquivo', inicio: 0, fim: 2, visual: 'foto verde', fonte: 'wikimedia-commons', busca: 'verde', ativo: 'ativos/verde.png', gatilho: { indice: 0, palavra: 'palavra0' } },
-  { tipo: 'arquivo', inicio: 2, fim: 4, visual: 'foto azul', fonte: 'wikimedia-commons', busca: 'azul', ativo: 'ativos/azul.png', gatilho: { indice: 4, palavra: 'palavra4' } },
+  { tipo: 'arquivo', inicio: 2, fim: NARRATION_SECONDS, visual: 'foto azul', fonte: 'wikimedia-commons', busca: 'azul', ativo: 'ativos/azul.png', gatilho: { indice: 4, palavra: 'palavra4' } },
 ];
-const QUIET_KIT = { legendas: { ativas: false } };
+const QUIET_KIT = { legendas: { ativas: false }, canal: { template: { planosPorMinuto: 40, loudnessLufs: -16 } } };
 
 function silenceThenTone() {
-  const samples = new Int16Array(SECONDS * SAMPLE_RATE);
-  samples.set(toneSamples(SECONDS - BOUNDARY_SECONDS, 440, SAMPLE_RATE), BOUNDARY_SECONDS * SAMPLE_RATE);
+  const samples = new Int16Array(NARRATION_SECONDS * SAMPLE_RATE);
+  samples.set(toneSamples(NARRATION_SECONDS - BOUNDARY_SECONDS, 440, SAMPLE_RATE), BOUNDARY_SECONDS * SAMPLE_RATE);
   return samples;
 }
 
 function fixture(options = {}) {
   return videoComRender({
-    duracao: SECONDS, cenas: SHOTS, kit: QUIET_KIT, samples: silenceThenTone(), sampleRate: SAMPLE_RATE, ...options,
+    duracao: NARRATION_SECONDS, cenas: SHOTS, kit: QUIET_KIT, samples: silenceThenTone(), sampleRate: SAMPLE_RATE, ...options,
   });
 }
 
@@ -86,12 +89,6 @@ function fakeParts(prepared, options) {
   prepared.planned.partes.forEach((part) => fakePart(inVideo(prepared.video, part.arquivo), options));
 }
 
-function pictureColors(file) {
-  const r = spawnSync(tools.ffmpeg, ['-v', 'error', '-i', file, '-an', '-vf', 'scale=1:1,format=rgb24', '-f', 'rawvideo', '-'], { encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 });
-  assert.equal(r.status, 0, String(r.stderr));
-  return Array.from({ length: r.stdout.length / 3 }, (_, frame) => [...r.stdout.subarray(frame * 3, frame * 3 + 3)]);
-}
-
 function audioOnsetSeconds(file) {
   const [{ start_time: startTime }] = streamsOf(file, 'codec_type,start_time').filter((stream) => stream.codec_type === 'audio');
   const r = spawnSync(tools.ffmpeg, ['-v', 'error', '-i', file, '-vn', '-ac', '1', '-f', 's16le', '-ar', '48000', '-'], { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 });
@@ -132,6 +129,32 @@ test('muted chunks joined with the pre-mixed audio keep the picture and the soun
   assert.equal(firstBlue, BOUNDARY_FRAME, `the picture changes at frame ${firstBlue}, the chunk boundary is frame ${BOUNDARY_FRAME}`);
   const onset = audioOnsetSeconds(rendered.file);
   assert.ok(Math.abs(onset - firstBlue / FRAME_RATE) <= 1 / FRAME_RATE, `the voice starts at ${onset} s, the picture changes at ${firstBlue / FRAME_RATE} s`);
+});
+
+const CLOSING_FRAME = NARRATION_SECONDS * FRAME_RATE;
+const brightness = ([red, green, blue]) => red + green + blue;
+
+function assertClosesToBlack(colors, closingFrame) {
+  const lit = brightness(colors[closingFrame - 1]);
+  assert.ok(lit > 60, `the last frame of the Narração is ${colors[closingFrame - 1]}`);
+  for (const frame of [closingFrame - 15, closingFrame - 5]) assert.ok(Math.abs(brightness(colors[frame]) - lit) <= 12, `frame ${frame} is ${colors[frame]}: the picture darkens while the voice still speaks`);
+  const middle = brightness(colors[closingFrame + 15]);
+  assert.ok(middle > 12 && middle < lit - 12, `half way through the closing the picture is ${colors[closingFrame + 15]}`);
+  assert.ok(brightness(colors.at(-1)) <= 6, `the last frame is ${colors.at(-1)}`);
+}
+
+test('a long Vídeo stays lit until its Narração ends, then closes to black in the second after it', needsRender, () => {
+  assertClosesToBlack(pictureColors(rendered.file), CLOSING_FRAME);
+});
+
+test('a last shot whose clip ends with the Narração holds its last frame while the picture closes', needsRender, async () => {
+  const { dir, video } = withClip('1920x1080', NARRATION_SECONDS - BOUNDARY_SECONDS);
+  const [, last] = plan(dir).partes;
+  const { videos, codificacao } = batchOf(askRenderCommands(dir, PROJETO, VIDEO, { partes: true }).comando);
+
+  await runBatch(dir, { videos: [videos[1]], codificacao });
+
+  assertClosesToBlack(pictureColors(inVideo(video, last.arquivo)), CLOSING_FRAME - BOUNDARY_FRAME);
 });
 
 test('the picture is never re-encoded: the joined file holds the packets of the chunks, one after the other', needsRender, () => {
@@ -265,6 +288,14 @@ test('chunks of a Plano or an audio that changed since the plan are stale, and a
   fs.writeFileSync(planoFile, `${fs.readFileSync(planoFile, 'utf8')}\n`);
   assert.equal(join(stale.dir).reason, 'stale-partes');
 
+  const beforeTheClosing = readyToRender();
+  fakeParts(beforeTheClosing);
+  const partsFile = inVideo(beforeTheClosing.video, 'construcao/partes.json');
+  const { fechamento, ...older } = JSON.parse(fs.readFileSync(partsFile, 'utf8'));
+  assert.equal(fechamento, 30);
+  fs.writeFileSync(partsFile, JSON.stringify(older));
+  assert.equal(join(beforeTheClosing.dir).reason, 'stale-partes');
+
   const reframed = readyToRender();
   fakeParts(reframed);
   fs.mkdirSync(inVideo(reframed.video, 'construcao'), { recursive: true });
@@ -313,7 +344,7 @@ function withClip(size, seconds, framing, clip = FOOTAGE) {
 }
 
 test('the plan of the chunks refuses an archive clip that would freeze before its shot ends or blur stretched over the frame', needsFfmpeg, () => {
-  const short = plan(withClip('1920x1080', 1).dir);
+  const short = plan(withClip('1920x1080', 0.5).dir);
   assert.equal(short.reason, 'clips-not-ready');
   assert.deepEqual(short.cenas.map(({ cena, ativo, problema }) => [cena, ativo, problema]), [[2, 'ativos/azul.mp4', 'clip-too-short']]);
 
@@ -332,7 +363,7 @@ test('a 3D clip a Short shows for longer than it lasts is refused like an archiv
     tipo: 'animacao', nivel: 'explicativa', modelo: 'barco', entende: 'o barco vira', medidas: ['24 m (laudo, p. 3)'], inicio, fim, visual, gatilho, ativo: 'ativos/azul.mp4',
   };
 
-  const short = plan(withClip('1920x1080', 1, undefined, drawn).dir);
+  const short = plan(withClip('1920x1080', 0.5, undefined, drawn).dir);
 
   assert.deepEqual([short.reason, short.cenas.map(({ cena, problema }) => [cena, problema])], ['clips-not-ready', [[2, 'clip-too-short']]]);
   assert.equal(plan(withClip('1920x1080', 2.5, undefined, drawn).dir).planned, true);

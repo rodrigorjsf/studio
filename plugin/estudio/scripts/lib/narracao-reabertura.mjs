@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Of } from '../../mcp/file-hash.mjs';
 import { decodeAudio, edgeSilence, fadedEdges } from '../../mcp/wav.mjs';
+import { aprovarAutomatico } from './autonomia.mjs';
 import {
   NARRACAO, NARRACAO_ALINHAMENTO, NARRACAO_ANTERIOR, NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_REABERTURA,
 } from './layout.mjs';
@@ -15,8 +16,8 @@ import {
 
 // A Narração is locked once she approves it, and everything after it (the Plano's Palavras-gatilho,
 // the mix, the render) is timed on it. A word the voice got wrong is found later, often by the
-// second opinion on the finished render. Reopening lets only the stretches she names be narrated
-// again: each new take is fitted into the place its stretch had, so every other stretch keeps its
+// second opinion on the finished render. Reopening lets only the named stretches be narrated again,
+// on her words (`pedido`) or, under Autonomia alta, on the Diretor's recorded `decisao`: each new take is fitted into the place its stretch had, so every other stretch keeps its
 // exact samples and seconds, and the Narração is locked again on her approval.
 
 // Statuses where the edit is still open: once she approved a version, the narration under it stays.
@@ -27,16 +28,22 @@ const MIN_GAP_SECONDS = 0.25;
 const anteriorOf = (arquivo) => `${NARRACAO_ANTERIOR}/${path.posix.basename(arquivo)}`;
 const KEPT = [NARRACAO_AUDIO, NARRACAO_MAPA, NARRACAO_ALINHAMENTO];
 
+// Who asked for a reopening, as its record keeps it: her words, or the Diretor's decision.
+export const whoReopened = ({ pedido, decisao }) => (decisao ? { decisao } : { pedido });
+
+const WHO_ASKS = 'pedido (her own words asking for it) or, under Autonomia alta, decisao (one pt-BR line: what you chose and the alternative)';
+
 function requestOf(text, trechos) {
-  const { value, problem } = parseJsonObject(text, 'trechos (the ids of the stretches to narrate again) and pedido (her words asking for it)');
+  const { value, problem } = parseJsonObject(text, `trechos (the ids of the stretches to narrate again) and ${WHO_ASKS}`);
   if (problem) return { problem };
   const ids = value.trechos;
   if (!Array.isArray(ids) || ids.length === 0 || !ids.every(Number.isInteger)) return { problem: 'trechos must be a list of stretch ids, as narracao lists them' };
   if (new Set(ids).size !== ids.length) return { problem: 'trechos names a stretch twice' };
-  if (!isText(value.pedido)) return { problem: 'pedido must hold her own words asking to narrate these stretches again' };
+  if (isText(value.pedido) === isText(value.decisao)) return { problem: `say who asks, in exactly one of the two: ${WHO_ASKS}` };
   const desconhecidos = ids.filter((id) => !trechos.some((trecho) => trecho.id === id));
   if (desconhecidos.length > 0) return { problem: `no stretch with the id ${desconhecidos.join(', ')}` };
-  return { ids: [...ids].sort((a, b) => a - b), pedido: value.pedido.trim() };
+  const quem = isText(value.pedido) ? { pedido: value.pedido.trim() } : { decisao: value.decisao.trim() };
+  return { ids: [...ids].sort((a, b) => a - b), quem };
 }
 
 const copy = (dir, from, to) => {
@@ -59,8 +66,12 @@ export function reabrirTrechos(folder, projetoNome, videoNome, requestText) {
   const { reason } = intactLock(dir);
   if (reason) return refuse(reason);
   if (assemblyProblem(dir, trechos)) return refuse('stale-assembly');
-  const { ids, pedido, problem } = requestOf(requestText, trechos);
+  const { ids, quem, problem } = requestOf(requestText, trechos);
   if (problem) return refuse('invalid-request', { message: problem });
+  if (quem.decisao) {
+    const { approved, ...refusal } = aprovarAutomatico(folder, projetoNome, videoNome, 'decisao', JSON.stringify(quem));
+    if (!approved) return { reopened: false, ...refusal };
+  }
 
   const chosen = trechos.filter(({ id }) => ids.includes(id));
   for (const kept of KEPT) copy(dir, kept, anteriorOf(kept));
@@ -69,7 +80,7 @@ export function reabrirTrechos(folder, projetoNome, videoNome, requestText) {
   fs.writeFileSync(videoPath(dir, NARRACAO_REABERTURA), `${JSON.stringify({
     schemaVersion: 1,
     abertaEm,
-    pedido,
+    ...quem,
     trechos: ids,
     arquivos: chosen.map(({ arquivo }) => arquivo),
     travaAnterior: { aprovadoEm: locked.aprovadoEm, sha256: locked.sha256 },

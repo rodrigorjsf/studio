@@ -39,12 +39,12 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 | `frame-rate` | it does not run at a constant 30 fps |
 | `audio-tracks` | it does not carry exactly one audio track (her original audio, once) |
 | `loudness` | its integrated loudness is more than 1.5 LU away from the Master's (her voice doubled, dropped or re-mixed) |
-| `black-frames` | it holds black for 0.5 s or more where the Master does not; in a Narrado Vídeo, anywhere outside its cards (a dark card with a short title reads as black and is the planned picture, with the fade to black before a card that comes out of black, and the arrival of the shot after a card), and in the last second, where the last shot fades to black to close the Vídeo |
+| `black-frames` | it holds black for 0.5 s or more where the Master does not; in a Narrado Vídeo, anywhere outside its cards (a dark card with a short title reads as black and is the planned picture, with the fade to black before a card that comes out of black, and the arrival of the shot after a card), and, in a long one, in the second of closing after the Narração, where the last shot fades to black |
 | `frozen-frames` | its picture stands still for 2 s or more where the Master does not |
 
 Loudness (LUFS) and true peak (dBTP) are measured and reported, never changed: report both numbers, render and Master. A refusal (`reason`: `no-render`, `probe-failed`, `unknown-video`) is a failed check too: report it as it is.
 
-**A Narrado Vídeo** has no Master: `qc` holds the render against its Narração (`master` in the answer is `narracao/narracao.wav`) and against the loudness target of its Kit (`canal.template.loudnessLufs`, -14 when the Kit has none). The checks are the same: the render lasts as long as the Narração, one audio track (the Narração and its music bed mixed, once), loudness within 1.5 LU of the target, and no black or frozen stretch at all. The messages say "the Narração" and "the Kit target". `narracao-not-locked` means the Narração is not locked: report it.
+**A Narrado Vídeo** has no Master: `qc` holds the render against its Narração (`master` in the answer is `narracao/narracao.wav`) and against the loudness target of its Kit (`canal.template.loudnessLufs`, -14 when the Kit has none). The checks are the same: the render lasts as long as the Narração and, in a long Vídeo, one second of closing after it, one audio track (the Narração and its music bed mixed, once), loudness within 1.5 LU of the target, and no black or frozen stretch at all. The messages say "the Narração" and "the Kit target". `narracao-not-locked` means the Narração is not locked: report it.
 
 `verificacaoManual` always holds `photosensitivity`: flashes are not measured. Pass it on as a check left to a person; never call it passed.
 

@@ -67,3 +67,10 @@ export function texturedImage(file, size = '1920x1080') {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=${size}:r=1:d=1`, '-frames:v', '1', file);
 }
+
+// The mean color of each frame, [red, green, blue] from 0 to 255.
+export function pictureColors(file) {
+  const r = spawnSync(tools.ffmpeg, ['-v', 'error', '-i', file, '-an', '-vf', 'scale=1:1,format=rgb24', '-f', 'rawvideo', '-'], { encoding: 'buffer', maxBuffer: 16 * 1024 * 1024 });
+  assert.equal(r.status, 0, String(r.stderr));
+  return Array.from({ length: r.stdout.length / 3 }, (_, frame) => [...r.stdout.subarray(frame * 3, frame * 3 + 3)]);
+}

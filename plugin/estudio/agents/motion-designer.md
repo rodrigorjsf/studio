@@ -24,7 +24,7 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 | `<versao>` | the version folder to fill, from `nova-versao` (e.g. `<vídeo>/revisao/v02`) |
 | `<plugin>` | the plugin's root folder |
 | `<node>`, `<ffmpeg>`, `<ffprobe>` | the programs from the computer check (`<ffmpeg>` only a Narrado Vídeo needs) |
-| her notes | Ajustes only: the consolidated list of the previous version (`revisao/vNN/decisao.json`), or, for a Gravado Vídeo, the small fixes of an approval with changes |
+| her notes | Ajustes only: the consolidated list of the previous version (`revisao/vNN/decisao.json`; the studio's own list of defects when its `decisao` is `refeita-pelo-estudio`), or, for a Gravado Vídeo, the small fixes of an approval with changes |
 
 ## Read first
 
@@ -61,7 +61,7 @@ The Diretor's message holds, as absolute paths (quote every one: they carry spac
 
 ## The Remotion commands
 
-One command answers every Remotion command you run, the stills included. It owns the composition id, the output paths and every option of a render: the encoder this computer's Remotion can open (the NVIDIA card, VideoToolbox on a Mac, else software), the video bitrate and the concurrency. Ask it for what you render, and run the one `comando` it answers exactly as it is: never add, drop or change an option. The answer holds one `comando` for the whole request: in one process, with one browser, it draws every still, renders the version or every part one after another (never two renders at once) and, for a version, records its edit fingerprint. Ask for everything one round needs in one request, so you spend one command and one turn on it.
+One command answers every Remotion command you run, the stills included. It owns the composition id, the output paths and every option of a render: the encoder this computer's Remotion can open (the NVIDIA card, VideoToolbox on a Mac, else software), the video bitrate and the concurrency. Ask it for what you render, and run the one `comando` it answers exactly as it is: never add, drop or change an option. A full render (`versao` or `partes`) goes through `iniciar-trabalho` instead, which takes the same request and outlives this session ([trabalhos.md](../skills/estudio/references/trabalhos.md)). The answer holds one `comando` for the whole request: in one process, with one browser, it draws every still, renders the version or every part one after another (never two renders at once) and, for a version, records its edit fingerprint. Ask for everything one round needs in one request, so you spend one command and one turn on it.
 
 ```bash
 "<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '<json>'
@@ -84,7 +84,7 @@ Never edit the template's shared code (`src/_shared/`): a template upgrade repla
 ```
 
 - `modo` `cobrir` (default): the file fills the frame; `foco` `[x%, y%]` is the part kept and `ate` slides it there by the shot's end (a pan over a panorama or a portrait photo). `inteiro`: the whole file is shown, on the Kit's `fundo` or on a blurred copy of itself (`fundo` `desfocado`); `clarear` lets a picture on black melt into a dark background; `area` `livre` keeps it above or below the caption band.
-- `zoom`: how much the slow move grows the picture (0 holds it still); an `ia` shot is drawn in 1K, 1376 px wide, unless its scene in the Plano has `"tamanho": "2K"`, so keep its `zoom` at 0.15 or less and tell the Diretor when a shot needs a deeper move than its image holds; `escurecer` (0 to 1): how dark the shot ends.
+- `zoom`: how much the slow move grows the picture (0 holds it still); an `ia` shot is drawn in 1K, 1376 px wide, unless its scene in the Plano has `"tamanho": "2K"`, so keep its `zoom` at 0.15 or less and tell the Diretor when a shot needs a deeper move than its image holds; `escurecer` (0 to 1): how dark the shot ends. Leave it out of the last shot: a long Vídeo keeps that shot lit to the last word of the Narração and then closes to black by itself, in one second more, and a Short ends on it at full light, so that it loops.
 - **An archive clip** (`midia` `video` in the Plano) plays muted at its own speed: `foco` crops it, and no `zoom` or `camera` moves it. `modo` `inteiro` with `escala` (0 to 1, the share of the frame it takes) shows footage too small to fill the frame, small and sharp on the Kit's background: a clip is never drawn at more than twice its size, so a 640x360 one must be framed so, and a wide 1280x720 one in a vertical frame. `partes-do-render` and `previa-do-render` refuse with `clips-not-ready` what would freeze or blur, each shot with its `problema`: `clip-too-enlarged` (write `modo` `inteiro` and an `escala` up to its `escalaMaxima`), `clip-too-short` or `clip-unreadable` (report it: the Diretor changes the shot or its file).
 - **Never let a clip pass for what it is not.** The Plano says it in `registro`. An `ilustracao` whose words tell what happened to the people, the boat or the place of the story gets `"aviso": "Imagem ilustrativa"`, a note in the top right corner for the whole shot; where the words speak of the sea or the rain in general, it needs none. An `acontecimento` gets a `rotulo` with its place and, in `linha`, its `gravadoEm`, unless the words over it say when it was filmed.
 - `tom` is the light of the pictures, at the top for the whole Vídeo and inside a shot for that shot alone (the shot's wins). Always set the top one, to the Kit's `canal.visual.tom`, or to `"claro"` when the Kit has none:
@@ -210,10 +210,10 @@ Ask for the moments once the framing of every shot is written, because its `clim
    "<node>" "<plugin>/scripts/estudio.mjs" partes-do-render "<estudio>" "<projeto>" "<nome do vídeo>" "<ffmpeg>" "<ffprobe>"
    ```
 
-2. Ask for the parts of that plan and run the `comando` of the answer, which renders every part one after another, each muted and in its frame range (`partes` lists them with their `arquivo`):
+2. Render the parts of that plan as a Trabalho, one after another, each muted and in its frame range, and follow it to its end as [trabalhos.md](../skills/estudio/references/trabalhos.md) says:
 
    ```bash
-   "<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"partes": true}'
+   "<node>" "<plugin>/scripts/estudio.mjs" iniciar-trabalho "<estudio>" '{"tipo": "render", "projeto": "<projeto>", "video": "<nome do vídeo>", "pedido": {"partes": true}}'
    ```
 
    `reason` `no-partes-plan` or `stale-partes` means the chunks were not planned, or the Plano, the audio or the framing changed since: plan them again.
@@ -244,10 +244,10 @@ Look at every still: her face free (eyes, mouth, outline), text inside the Área
 
 ## Render the version in full
 
-The QC técnico checks every version before she sees its stills, on the whole edit. Render it in full into `<versao>`, in the Kit's Formato (`9x16` unless the Kit says otherwise), with no `--frames` and no speed change. Ask for `versao` and run the `comando` of the answer. It renders the version and then records the version's edit fingerprint (the composition and its code, its props, the Kit, the fonts and the assets it draws), which lets the Entrega copy this render when she approves it as it is: run it as it is, and render a version with no other command. Its `registro` line says whether the fingerprint was recorded (`registered`); a refusal there leaves the render as it is and only means the Entrega renders again:
+The QC técnico checks every version before she sees its stills, on the whole edit. Render it in full into `<versao>`, in the Kit's Formato (`9x16` unless the Kit says otherwise), with no `--frames` and no speed change. Ask for `versao` as a Trabalho and follow it to its end as [trabalhos.md](../skills/estudio/references/trabalhos.md) says. It renders the version and then records the version's edit fingerprint (the composition and its code, its props, the Kit, the fonts and the assets it draws), which lets the Entrega copy this render when she approves it as it is: render a version with no other command. Its `registro` line says whether the fingerprint was recorded (`registered`); a refusal there leaves the render as it is and only means the Entrega renders again:
 
 ```bash
-"<node>" "<plugin>/scripts/estudio.mjs" comandos-de-render "<estudio>" "<projeto>" "<nome do vídeo>" '{"composicao": "<slug>", "versao": "<version name>"}'
+"<node>" "<plugin>/scripts/estudio.mjs" iniciar-trabalho "<estudio>" '{"tipo": "render", "projeto": "<projeto>", "video": "<nome do vídeo>", "pedido": {"composicao": "<slug>", "versao": "<version name>"}}'
 ```
 
 ## Ajustes: her notes

@@ -5,13 +5,19 @@
 // Gemini has no call that reads the Prepay balance or the spend cap (the billing pages, read
 // 2026-12-25), and the free call of a key test answers with an empty balance too. So the check is
 // the smallest paid request there is: it is refused when the balance is empty or a cap was reached
-// (limits.mjs). It proves the money is not over, never that it is enough.
+// (limits.mjs). It proves the money is not over, never that it is enough. When she told the studio
+// the cap she set at Google (the Kit's canal.custo.tetoDoGoogle), what the Estúdio recorded this
+// month is held against it, so a cap too low for the Vídeo is known before its first image.
 import path from 'node:path';
-import { leftToSpend, standingSpends } from '../scripts/lib/custo.mjs';
-import { PROJETOS, VIDEO_DOC, VIDEOS } from '../scripts/lib/layout.mjs';
+import {
+  ceilingsOf, googleCapOf, leftToSpend, standingSpends,
+} from '../scripts/lib/custo.mjs';
+import {
+  KIT, PROJETOS, VIDEO_DOC, VIDEOS,
+} from '../scripts/lib/layout.mjs';
 import { NARRACOES_GEMINI_POR_DIA } from '../scripts/lib/limites.mjs';
 import {
-  isFile, isIsoDate, nowOf, wholeCount,
+  isFile, isIsoDate, isNonNegativeNumber, nowOf, readJson, wholeCount,
 } from '../scripts/lib/valores.mjs';
 import { readVideoRecord } from '../scripts/lib/video.mjs';
 import { API_REVISION, INTERACTIONS_PATH } from './gemini-interactions.mjs';
@@ -34,6 +40,8 @@ const pacificCalendar = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Los_Angeles', year: 'numeric', month: '2-digit', day: '2-digit',
 });
 const pacificDayOf = (date) => pacificCalendar.format(date);
+const pacificMonthOf = (date) => pacificDayOf(date).slice(0, 7);
+const cents = (usd) => Math.round(usd * 100) / 100;
 
 // The minute the Pacific day after `now` starts, found by the calendar itself: a day of a clock
 // change has 23 or 25 hours.
@@ -65,11 +73,12 @@ function estudioOf(folder) {
   return path.dirname(projetos);
 }
 
+const geminiSpends = (spends) => spends.filter(({ servico, registradoEm }) => GEMINI_SERVICE.test(String(servico ?? '').trim()) && isIsoDate(registradoEm));
+
 function narrationsOf({ spends, unread }, now, narrations) {
   const today = pacificDayOf(now);
-  const hoje = spends.filter(({ categoria, servico, registradoEm }) => categoria === 'voz'
-    && GEMINI_SERVICE.test(String(servico ?? '').trim()) && isIsoDate(registradoEm)
-    && pacificDayOf(new Date(registradoEm)) === today).length;
+  const hoje = geminiSpends(spends)
+    .filter(({ categoria, registradoEm }) => categoria === 'voz' && pacificDayOf(new Date(registradoEm)) === today).length;
   const restantes = Math.max(0, NARRACOES_GEMINI_POR_DIA - hoje);
   return {
     hoje,
@@ -78,6 +87,26 @@ function narrationsOf({ spends, unread }, now, narrations) {
     ...(narrations === undefined ? {} : { pedidas: narrations, cabem: narrations <= restantes }),
     voltaEm: herClock(nextPacificDay(now)),
     ...(unread.length === 0 ? {} : { naoLidos: unread }),
+  };
+}
+
+// The cap is the Google project's, so every Projeto's payments count against it, and it is read from
+// the Projeto's Kit as it stands today, never from the copy a Vídeo started with. `precisa` is what
+// is left of the Vídeo's approved cost or, before that, the Kit's ceiling for one Vídeo.
+function capOf({ kit, spends, now, faltaNesteVideo }) {
+  const doGoogle = googleCapOf(kit);
+  if (doGoogle === null) return null;
+  const month = pacificMonthOf(now);
+  const gastoNoMes = cents(geminiSpends(spends)
+    .filter(({ registradoEm }) => pacificMonthOf(new Date(registradoEm)) === month)
+    .reduce((total, { usd }) => total + (isNonNegativeNumber(usd) ? usd : 0), 0));
+  const sobra = cents(Math.max(0, doGoogle - gastoNoMes));
+  const precisa = faltaNesteVideo ?? ceilingsOf(kit).porVideo;
+  return {
+    doGoogle,
+    gastoNoMes,
+    sobra,
+    ...(precisa === null ? {} : { precisa, cobre: sobra >= precisa, ...(sobra >= precisa ? {} : { tetoMinimo: Math.ceil(gastoNoMes + precisa) }) }),
   };
 }
 
@@ -113,9 +142,13 @@ export async function checkBeforeSpending({ folder, narrations }, environment) {
   if (narrations !== undefined && !wholeCount(narrations)) throw refuseInput('narrations must be how many stretches are about to be narrated, a whole number.');
   const { record } = readVideoRecord({ dir: folder });
   const faltaNesteVideo = record ? leftToSpend(record) : null;
+  const paid = standingSpends(estudio);
+  const now = nowOf(environment);
+  const teto = capOf({ kit: readJson(path.join(folder, '..', '..', KIT)), spends: paid.spends, now, faltaNesteVideo });
   return {
     ...await askGemini(environment),
-    narracoes: narrationsOf(standingSpends(estudio), nowOf(environment), narrations),
+    narracoes: narrationsOf(paid, now, narrations),
     ...(faltaNesteVideo === null ? {} : { faltaNesteVideo }),
+    ...(teto === null ? {} : { teto }),
   };
 }

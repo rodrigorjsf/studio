@@ -9,7 +9,7 @@ import { SERVICE_ACCESS, environmentOf } from './support/service-access.mjs';
 import { cleanup } from './support/narrado.mjs';
 import { CODIGOS_DO_ESPECTADOR } from './support/espectador.mjs';
 import {
-  LENGTH_SECONDS, inVideo, point, recordOpinion,
+  RENDER_SECONDS, inVideo, point, recordOpinion,
 } from './support/opiniao.mjs';
 import { realRender, videoWithRender } from './support/render-judged.mjs';
 import { needsFfmpeg, withFfmpeg } from './support/tools.mjs';
@@ -96,7 +96,7 @@ test('agy has two minutes and ten seconds for each second of the render, and the
   await judgeRender(agy, { environment: { ESTUDIO_AGY_TIMEOUT_MS: '45000' } });
 
   const [scaled, configured] = agy.tasks().map((task) => argumentOf(task, '--print-timeout'));
-  assert.deepEqual([scaled, configured], [`${120 + LENGTH_SECONDS * 10}s`, '45s']);
+  assert.deepEqual([scaled, configured], [`${120 + RENDER_SECONDS * 10}s`, '45s']);
 });
 
 test('an answer with no points is an opinion, and a Vídeo that is fine gets one too', async () => {
@@ -107,7 +107,7 @@ test('an answer with no points is an opinion, and a Vídeo that is fine gets one
 
 for (const [label, agy, reason] of [
   ['agy that says it could not open the video', () => standInAgy({ opinion: { ...NOTHING_TO_SAY, watched: false } }), 'unwatched'],
-  ['agy that names a second after the end of the Vídeo', () => standInAgy({ opinion: { ...LEAVES, pontos: [point('sem-valor', LENGTH_SECONDS)] } }), 'unreadable'],
+  ['agy that names a second after the end of the Vídeo', () => standInAgy({ opinion: { ...LEAVES, pontos: [point('sem-valor', RENDER_SECONDS)] } }), 'unreadable'],
   ['agy that names a scene and no second', () => standInAgy({ opinion: { ...LEAVES, pontos: [{ codigo: 'sem-valor', cena: 3, motivo: 'nada' }] } }), 'unreadable'],
   ['agy that answers with a verdict and reasons, as it does for the Plano and the preview', () => standInAgy({
     opinion: {
@@ -119,7 +119,7 @@ for (const [label, agy, reason] of [
 ]) {
   test(`${label}: Claude judges the same render "sem assistir" from frames, the words and the sound, and the Gemini API hears nothing`, needsFfmpeg, async () => {
     const chosen = agy();
-    const fixture = videoWithRender({ bytes: realRender(LENGTH_SECONDS) });
+    const fixture = videoWithRender({ bytes: realRender(RENDER_SECONDS) });
 
     const { answer, provider } = await judgeRender(chosen, { fixture, environment: withFfmpeg(chosen) });
 
@@ -127,9 +127,9 @@ for (const [label, agy, reason] of [
     assert.equal(provider.requests.length, 0);
     const inputs = inputsOf(answer);
     assert.equal(inputs.etapa, 'render');
-    assert.equal(inputs.duracaoSeg, LENGTH_SECONDS);
+    assert.equal(inputs.duracaoSeg, RENDER_SECONDS);
     assert.equal(fs.existsSync(path.join(answer.folder, 'video.mp4')), false, 'Claude cannot read a video: it gets frames');
-    assert.deepEqual(inputs.quadros.map(({ segundo }) => segundo), Array.from({ length: LENGTH_SECONDS / FRAME_EVERY_SECONDS }, (_, index) => index * FRAME_EVERY_SECONDS));
+    assert.deepEqual(inputs.quadros.map(({ segundo }) => segundo), Array.from({ length: Math.round(RENDER_SECONDS / FRAME_EVERY_SECONDS) }, (_, index) => index * FRAME_EVERY_SECONDS));
     for (const { arquivo } of inputs.quadros) assert.ok(fs.statSync(path.join(answer.folder, arquivo)).size > 0, arquivo);
     assert.deepEqual(Object.keys(inputs.medidas).sort(), ['congelados', 'loudnessIntegrado', 'pretos', 'silencios']);
     assert.deepEqual(inputs.cenas.map(({ cena }) => cena), [1, 2, 3, 4], 'the whole shot list');
@@ -140,7 +140,7 @@ for (const [label, agy, reason] of [
 test('a long render gets no more than a hundred frames, spaced further apart', needsFfmpeg, async () => {
   const chosen = noAgy();
   const seconds = 1000;
-  const fixture = videoWithRender({ duracao: seconds, bytes: realRender(seconds, { size: '64x64', rate: 1 }) });
+  const fixture = videoWithRender({ duracao: seconds - 1, bytes: realRender(seconds, { size: '64x64', rate: 1 }) });
 
   const { answer } = await judgeRender(chosen, { fixture, environment: withFfmpeg(chosen) });
 
@@ -170,7 +170,7 @@ test('a render larger than agy can open reaches agy as a copy under its limit, a
 
 test('a render too long to fit even as a copy never reaches agy: Claude judges it from frames, and says why', needsFfmpeg, async () => {
   const agy = standInAgy({ opinion: LEAVES });
-  const fixture = videoWithRender({ bytes: realRender(LENGTH_SECONDS) });
+  const fixture = videoWithRender({ bytes: realRender(RENDER_SECONDS) });
 
   const { answer } = await judgeRender(agy, { fixture, environment: { ...withFfmpeg(agy), ESTUDIO_AGY_MAX_BYTES: '1000' } });
 
@@ -239,7 +239,7 @@ test('the tool lists the render stage and the render it takes', async () => {
 
 test('the persona names every input of the render run', needsFfmpeg, async () => {
   const chosen = noAgy();
-  const fixture = videoWithRender({ bytes: realRender(LENGTH_SECONDS) });
+  const fixture = videoWithRender({ bytes: realRender(RENDER_SECONDS) });
   const { answer } = await judgeRender(chosen, { fixture, environment: withFfmpeg(chosen) });
   const inputs = inputsOf(answer);
   const names = [...Object.keys(inputs), ...Object.keys(inputs.cenas[0]), ...Object.keys(inputs.quadros[0]), ...Object.keys(inputs.medidas), 'video', 'pontos'];

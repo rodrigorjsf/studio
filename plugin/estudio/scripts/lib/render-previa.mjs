@@ -38,7 +38,7 @@ function writePreviewProps({ dir, projeto, video, document }, copies) {
     return;
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, `${JSON.stringify({ ...narradoProps(projeto, video), cenas: shotsDrawingCopies(document.cenas, copies) })}\n`);
+  fs.writeFileSync(file, `${JSON.stringify({ ...narradoProps({ dir, projeto, video }), cenas: shotsDrawingCopies(document.cenas, copies) })}\n`);
 }
 
 export function previaDoRender(folder, projetoNome, videoNome, ffmpeg, ffprobe) {

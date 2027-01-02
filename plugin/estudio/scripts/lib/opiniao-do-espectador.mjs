@@ -5,6 +5,7 @@ import {
   CODIGOS_DO_ESPECTADOR, ESPECTADOR, ETAPA_DA_OPINIAO, OPINION_PLACE, placedProblem, planoToJudge, readViewerTurnFields, secondProblemOf, secondsOutsideProblem, unfitForVerdict,
 } from './espectador.mjs';
 import { nfc, versions } from './estado.mjs';
+import { madeEndIn } from './fim-do-render.mjs';
 import {
   OPINIAO_DO_ESPECTADOR, REVISAO, VERSION_NAME, matches,
 } from './layout.mjs';
@@ -44,7 +45,7 @@ export function judgedRender(dir) {
   const { plano, reason } = planoToJudge(dir);
   if (reason) return { reason };
   const lock = lockOf(dir);
-  return lock ? { plano, duracaoSeg: lock.duracaoSeg } : { reason: 'narracao-not-locked' };
+  return lock ? { plano, duracaoSeg: madeEndIn(dir, lock).segundos } : { reason: 'narracao-not-locked' };
 }
 
 export const momentOf = (segundo) => `${Math.floor(segundo / SECONDS_PER_MINUTE)}:${String(segundo % SECONDS_PER_MINUTE).padStart(2, '0')}`;

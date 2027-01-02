@@ -34,3 +34,9 @@ Amended 2026-12-17 ([spec #225](https://github.com/rodrigorjsf/studio/issues/225
 - **Nothing else changes.** `baixa` and `média` never read the option, and every other stop under `alta` (the script, the Narração, the Plano and Quadros, the cost within the ceilings, the escalation, any other decision) stays the Diretor's.
 
 Cost: a Criadora who trusts the Estrategista de embalagem has to say so once, in her Perfil, before `alta` is result first again from the topic on.
+
+Amended 2027-01-02: two stops still asked for a yes that `alta` had already given. A locked stretch was narrated again only on words she typed, and a defect the studio found after its Críticos approved a version waited for her review, so each cost a day when she was away. We decided:
+
+- **The studio fixes what the studio found.** Under `alta`, `reabrir-trechos` takes the Diretor's `decisao` in place of her `pedido`, and `refazer-versao` closes an approved version with its `defeitos` and opens the next one, withdrawing a review she has not answered. Both record the decision themselves, and her review says what was redone and why.
+- **The table says which command records a stop.** A skill names a stop of `autonomia.md` and never repeats who decides it; `tests/autonomia.test.mjs` fails when a skill says a stop of that table needs her yes.
+- **Her review stays hers.** Nothing approves a version for her, and one she already approved is changed only by her.

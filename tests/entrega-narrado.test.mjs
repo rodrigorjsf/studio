@@ -16,7 +16,8 @@ import {
 
 after(cleanup);
 
-const SECONDS = 6;
+// The Narração of the fixture, 6 s, and the second of closing after it, which a Short does not have.
+const SECONDS = 7;
 const TARGET_LUFS = -16;
 const ONE_BEAT = [{ titulo: 'Abertura', palavras: 12 }];
 let root;
@@ -265,12 +266,12 @@ const COLLAGE_AND_TWO = ['colagem', 'objeto-gigante', 'mapa'];
 
 const VERTICAL_ONLY = { formato: '9:16', entregaveis: { formatos: ['9:16'] }, plataformas: ['reels'] };
 
-function verticalAprovado({ kit = VERTICAL_ONLY } = {}) {
+function verticalAprovado({ kit = VERTICAL_ONLY, seconds = SECONDS } = {}) {
   const prepared = videoParaEmbalar({ beats: ONE_BEAT, thumbnails: [], kit });
   const { video, dir } = prepared;
   const render = 'entrega/Pompeia 9x16.mp4';
   fs.mkdirSync(path.join(video, 'entrega'), { recursive: true });
-  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=1080x1920:r=30:d=${SECONDS}`, '-i', tone, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', path.join(video, ...render.split('/')));
+  ffmpeg('-f', 'lavfi', '-i', `testsrc2=s=1080x1920:r=30:d=${SECONDS}`, '-i', tone, '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-t', String(seconds), path.join(video, ...render.split('/')));
   run('prova', dir, PROJETO, VIDEO, render, tools.ffmpeg, tools.ffprobe, '', '');
   return prepared;
 }
@@ -301,7 +302,7 @@ test('a standalone vertical Vídeo with a thumbnail style in its Kit is not aske
 });
 
 test('a Short, which names its long Vídeo, is delivered with no sheet and no thumbnails under a Kit that also delivers 16:9', needsFfmpeg, () => {
-  const { dir, video } = verticalAprovado({ kit: {} });
+  const { dir, video } = verticalAprovado({ seconds: SECONDS - 1, kit: {} });
   const document = path.join(video, 'video.md');
   fs.writeFileSync(document, fs.readFileSync(document, 'utf8').replace(/^status: .*$/m, (status) => `${status}\nvideoLongo: O dia de Pompeia`));
   const out = entregar(dir);

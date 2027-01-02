@@ -100,8 +100,10 @@ const wordsSpokenIn = (palavras, { inicio, fim }) => palavras
   .map(({ w }) => w)
   .join(' ');
 
+// The closing of a long Vídeo is drawn over its last shot, so a second in it is that shot's.
 export function sceneAt(scenes, palavras, second) {
-  const found = scenes.find(({ cena }) => cena.inicio <= second && second < cena.fim);
+  const last = scenes.at(-1);
+  const found = scenes.find(({ cena }) => cena.inicio <= second && second < cena.fim) ?? (last && second >= last.cena.fim ? last : null);
   if (!found) return null;
   const { numero, cena } = found;
   return {

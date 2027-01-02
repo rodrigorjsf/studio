@@ -2,7 +2,8 @@
 // Criadora sees its stills, and on every MP4 of the Entrega before it is delivered (`entregar`
 // runs the same checks, so a failed QC always blocks delivery). It holds one render against the
 // Vídeo's Master and fails it, with one reason per check, when:
-//   - duration      it does not last as long as the Master, within one frame of the render;
+//   - duration      it does not last as long as the Master, within one frame of the render (a
+//                   Narrado Vídeo: as its Narração and its closing, fim-do-render.mjs);
 //   - resolution    its frame is not the canvas of an Estúdio Formato (9:16 1080×1920,
 //                   16:9 1920×1080, 1:1 1080×1080), the sizes the Remotion template renders;
 //   - frame-rate    it does not run at the edit's 30 frames per second, constant;
@@ -21,7 +22,8 @@ import { kitOfVideo, loudnessTargetOf } from './kit.mjs';
 import { ENQUADRAMENTO, NARRACAO_AUDIO, PLANO } from './layout.mjs';
 import { measuresOf, mediaOf, roundMs } from './medidas.mjs';
 import { lockOf } from './narracao-estagio.mjs';
-import { FECHAMENTO_FRAMES, NARRADO_FPS, arrivalsOf } from './entradas.mjs';
+import { NARRADO_FPS, arrivalsOf } from './entradas.mjs';
+import { madeEndIn } from './fim-do-render.mjs';
 import { isNumber } from './gatilho.mjs';
 import { DEFAULT_TIPO, tem } from './perspectiva.mjs';
 import { readJson } from './valores.mjs';
@@ -64,7 +66,8 @@ const within = (s, c) => s.inicio >= c.inicio - 1 / EDICAO_FPS - 0.001 && s.fim 
 
 // Why a file does not last as long as the Master, within one frame of the file itself plus a
 // millisecond for the rounding of the timestamps; null when it does.
-export function durationProblem(media, reference, source = 'the Master') {
+export function durationProblem(media, reference, ofWhat = 'the Master') {
+  const source = reference.fechamentoSeg > 0 ? `${ofWhat} and its closing` : ofWhat;
   if (Math.abs(media.duracao - reference.duracao) <= 1 / media.fps + 0.001) return null;
   return `lasts ${roundMs(media.duracao)} s, ${source} ${roundMs(reference.duracao)} s (more than one frame apart)`;
 }
@@ -84,8 +87,9 @@ export const wordingOf = (tipo) => (tem(tipo, 'narracao') ? WORDING.narracao : W
 // with its words on it, and a dark Kit background with a short title reads as black to
 // blackdetect, so black held inside a card is the planned picture, never a fault. A card's
 // stretch takes in the fade to black before it when it comes out of black, and the arrival of the
-// shot after it (a dissolve still shows the card under it; a rise out of black is black).
-function cardStretches(dir) {
+// shot after it (a dissolve still shows the card under it; a rise out of black is black). A card
+// that is the last shot holds until the render ends.
+function cardStretches(dir, end) {
   const cenas = readJson(path.join(dir, PLANO))?.cenas;
   if (!Array.isArray(cenas)) return [];
   const arrivals = arrivalsOf(cenas, kitOfVideo(dir), readJson(path.join(dir, ENQUADRAMENTO)));
@@ -94,7 +98,7 @@ function cardStretches(dir) {
     if (cena?.tipo !== 'cartao' || !isNumber(cena.inicio) || !isNumber(cena.fim) || cena.fim <= cena.inicio) continue;
     const next = arrivals[index + 1];
     const inicio = cena.inicio - arrivals[index].antes / NARRADO_FPS;
-    const fim = cena.fim + (next ? next.quadros / NARRADO_FPS : 0);
+    const fim = next ? cena.fim + next.quadros / NARRADO_FPS : Math.max(cena.fim, end.segundos);
     const last = joined[joined.length - 1];
     if (last && inicio <= last.fim + 0.001) last.fim = Math.max(last.fim, fim);
     else joined.push({ inicio, fim });
@@ -105,11 +109,12 @@ function cardStretches(dir) {
 function narradoQcReference(dir) {
   const lock = lockOf(dir);
   if (!lock) return { refusal: { reason: 'narracao-not-locked' } };
+  const end = madeEndIn(dir, lock);
   return {
     reference: {
-      duracao: lock.duracaoSeg, faixasDeAudio: 1, loudnessIntegrado: loudnessTargetOf(kitOfVideo(dir)), pretos: [], congelados: [],
-      // The last shot's fade to black closes the Vídeo: black there is planned, as on a card.
-      cartoes: [...cardStretches(dir), { inicio: lock.duracaoSeg - FECHAMENTO_FRAMES / NARRADO_FPS, fim: lock.duracaoSeg }],
+      duracao: end.segundos, fechamentoSeg: roundMs(end.segundos - end.narracaoSeg), faixasDeAudio: 1, loudnessIntegrado: loudnessTargetOf(kitOfVideo(dir)), pretos: [], congelados: [],
+      // The closing of a long Vídeo goes to black, planned as on a card. A Short has none.
+      cartoes: [...cardStretches(dir, end), ...(end.pretoDesde === null ? [] : [{ inicio: end.pretoDesde, fim: end.segundos }])],
     },
     name: NARRACAO_AUDIO,
   };

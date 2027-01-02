@@ -13,7 +13,7 @@ import {Maquete} from './maquete';
 import {Marca, Marcas, NoQuadro} from './marcas';
 import {Tom, TomEscolhido, sombraDe, tomDaCena} from './tom';
 import {
-  Camara, CartaoAnimado, Chegada, LABEL_TOP_SHARE, RotuloDeLugar, TituloAnimado, DesenhoVetorial, Movimento, Pelicula, PlanoDe, Pulso, Saida, Textura, cameraOf, entradaFrames, entradaOf, overlapOf, useShotFrames,
+  Camara, CartaoAnimado, Chegada, Fechamento, LABEL_TOP_SHARE, RotuloDeLugar, TituloAnimado, DesenhoVetorial, Movimento, Pelicula, PlanoDe, Pulso, Saida, Textura, cameraOf, entradaFrames, entradaOf, overlapOf, useShotFrames,
 } from './movimento';
 import {Passo, nascidosDe, passosDoPalco} from './palco';
 
@@ -89,6 +89,8 @@ export type Mapas = Record<string, {arquivo: string}>;
 export type NarradoProps = KitProps & {
   video: string;
   duracao?: number;
+  // The frames the last shot holds after the Narração, closing to black. Handed by the scripts.
+  fechamento?: number;
   cenas?: NarradoScene[];
   legenda?: Word[];
   enquadramento?: Enquadramentos;
@@ -127,7 +129,7 @@ const narradoMetadataIn = (formato: Formato) => async <P extends NarradoProps>(p
     ...base,
     ...DIMENSIONS[formato],
     fps: NARRADO_FPS,
-    durationInFrames: Math.max(1, Math.round(duracao * NARRADO_FPS)),
+    durationInFrames: Math.max(1, Math.round(duracao * NARRADO_FPS) + (props.fechamento ?? 0)),
     props: {...base.props, duracao, cenas, legenda, enquadramento, palavras, mapas},
   };
 };
@@ -389,7 +391,7 @@ const Shot: React.FC<ShotProps> = ({cenas, index, projeto, video, kit, enquadram
 // dissolves the shots that set no arrival of their own.
 export const isFusao = (transicao: string) => /\bfus/.test(transicao.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase());
 
-export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], legenda = [], kit = DEFAULT_KIT, enquadramento = {}, palavras = [], mapas = {}}) => {
+export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], legenda = [], kit = DEFAULT_KIT, enquadramento = {}, palavras = [], mapas = {}, fechamento = 0}) => {
   useKitFonts(kit, projeto);
   const {fps, durationInFrames} = useVideoConfig();
   const fusaoDoKit = isFusao(kit.movimento.transicao);
@@ -403,13 +405,13 @@ export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], leg
         const from = Math.round(cena.inicio * fps);
         const last = index === cenas.length - 1;
         const proxima = last ? null : entradas[index + 1];
-        const end = last || proxima === null ? Math.round(cena.fim * fps) : Math.min(durationInFrames, Math.round(cena.fim * fps) + overlapOf(proxima, fade));
+        const end = last ? durationInFrames : proxima === null ? Math.round(cena.fim * fps) : Math.min(durationInFrames, Math.round(cena.fim * fps) + overlapOf(proxima, fade));
         const entrada = index === 0 ? 'corte' : entradas[index];
         return (
           <Sequence key={`${cena.inicio}-${index}`} from={from} durationInFrames={Math.max(1, end - from)}>
             <PlanoDe frames={Math.max(1, end - from)}>
             <Chegada entrada={entrada} frames={entradaFrames(entrada, fade)} index={index} kit={kit}>
-              <Saida proxima={last ? 'fim' : proxima} frames={proxima ? entradaFrames(proxima, fade) : 0}>
+              <Saida proxima={proxima} frames={proxima ? entradaFrames(proxima, fade) : 0}>
                 <FalasDoPlano palavras={palavras} inicio={from}>
                   <Shot cenas={cenas} index={index} projeto={projeto} video={video} kit={kit} enquadramento={enquadramento} mapas={mapas} />
                 </FalasDoPlano>
@@ -426,6 +428,7 @@ export const Narrado: React.FC<NarradoProps> = ({projeto, video, cenas = [], leg
         </Sequence>
       ) : null}
       <KitCaptions kit={kit} palavras={legenda} sombra />
+      <Fechamento frames={fechamento} />
     </AbsoluteFill>
   );
 };

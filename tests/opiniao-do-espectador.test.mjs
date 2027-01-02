@@ -6,7 +6,7 @@ import { CUSTO_DO_ESPECTADOR, ESPECTADOR } from './support/espectador.mjs';
 import { cleanup, run } from './support/narrado.mjs';
 import { PROJETO, VIDEO } from './support/construcao.mjs';
 import {
-  LENGTH_SECONDS, OPINION_FILE, buildVersion, decide, documentOf, inVideo, openReview, opinionFileOf, opinionOnDisk, point, recordOpinion, stateOf, videoBeingBuilt,
+  OPINION_FILE, RENDER_SECONDS, buildVersion, decide, documentOf, inVideo, openReview, opinionFileOf, opinionOnDisk, point, recordOpinion, stateOf, videoBeingBuilt,
 } from './support/opiniao.mjs';
 
 after(cleanup);
@@ -34,15 +34,16 @@ test('a point is refused when its second is outside the Vídeo, is no whole seco
   const version = buildVersion(prepared);
   const refused = (pontos) => recordOpinion(prepared.dir, version.render, pontos);
 
-  for (const segundo of [LENGTH_SECONDS, LENGTH_SECONDS + 1, 600, -1, 12.5, '12', null]) {
+  for (const segundo of [RENDER_SECONDS, RENDER_SECONDS + 1, 600, -1, 12.5, '12', null]) {
     const out = refused([point('trecho-parado', segundo)]);
     assert.deepEqual([out.recorded, out.reason], [false, 'invalid-turn'], `segundo ${segundo}: ${JSON.stringify(out)}`);
   }
-  assert.match(refused([point('trecho-parado', LENGTH_SECONDS)]).message, /segundo 75 is not in the Vídeo, which lasts 75 s/);
+  assert.match(refused([point('trecho-parado', RENDER_SECONDS)]).message, /segundo 76 is not in the Vídeo, which lasts 76 s/);
   assert.match(refused([{ codigo: 'trecho-parado', motivo: 'parado' }]).message, /pontos\[0\]\.segundo must be the second of the Vídeo/);
   assert.equal(fs.existsSync(opinionFileOf(prepared, 'v01')), false);
 
-  assert.equal(refused([point('trecho-parado', LENGTH_SECONDS - 1)]).recorded, true);
+  const inTheClosing = refused([point('trecho-parado', RENDER_SECONDS - 1)]);
+  assert.deepEqual([inTheClosing.recorded, inTheClosing.pontos[0].cena], [true, 4]);
 });
 
 test('a point with a code outside the four, with a scene of its own, or with no reason is refused, and each of the four codes is accepted', () => {

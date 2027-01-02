@@ -201,6 +201,7 @@
         "nova-versao",
         "abrir-revisao",
         "decidir-revisao",
+        "refazer-versao",
         "entregar",
         "texto-do-post",
         "revisar-texto",
@@ -303,6 +304,9 @@
     "custo",
     "painel",
     "registrar-painel",
-    "registrar-limpeza"
+    "registrar-limpeza",
+    "iniciar-trabalho",
+    "trabalhos",
+    "parar-trabalho"
   ]
 }

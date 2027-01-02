@@ -8,6 +8,8 @@ import { CUSTO_DO_ESPECTADOR, ESPECTADOR } from './espectador.mjs';
 import { canalAprovado, run } from './narrado.mjs';
 
 export const LENGTH_SECONDS = 75;
+// The Narração and the second the picture takes to close after it.
+export const RENDER_SECONDS = LENGTH_SECONDS + 1;
 export const RENDER_NAME = 'render.mp4';
 export const OPINION_FILE = 'opiniao-do-espectador.json';
 export const STILLS = ['01-abertura.png', '02-numero.png'];

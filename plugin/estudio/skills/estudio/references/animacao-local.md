@@ -208,14 +208,7 @@ What comes back in `medidas`, for stills and rehearsals too:
 | `{"cenas": [12], "rascunho": true}` | the draft: the whole movement at half size, its sheet and one frame at the size of the clip |
 | `{"cenas": [12]}` | the clip, when its turn came |
 
-A still takes seconds. A draft of eight seconds takes about six minutes with Cycles on a good card and its clip half an hour to an hour; a rehearsal of one second takes about one. In EEVEE the draft of a maquette takes under two minutes and its clip six to twenty. Moving water costs several times more. Every answer has `segundosDeRender`. So start a draft and a clip in the background, with the answer in a file and the longest `timeout` the tool takes (7200000: the usual half hour would stop a clip midway), and wait for it in steps of a few minutes:
-
-```bash
-"<node>" "<plugin>/scripts/estudio.mjs" animar … '{"cenas": [12], "rascunho": true}' > "<temporary file>" & echo $! > "<temporary file>.pid"; wait      # run in the background
-timeout 540 bash -c 'while [ ! -s "<temporary file>" ] && kill -0 "$(cat "<temporary file>.pid")"; do sleep 5; done'; cat "<temporary file>"             # again until it answers
-```
-
-`No such process` with no answer means that the drawing was stopped: ask for it again, and never go on waiting.
+A still takes seconds. A draft of eight seconds takes about six minutes with Cycles on a good card and its clip half an hour to an hour; a rehearsal of one second takes about one. In EEVEE the draft of a maquette takes under two minutes and its clip six to twenty. Moving water costs several times more. Every answer has `segundosDeRender`. So a draft and a clip are each a Trabalho, which goes on when this session ends: start it with `iniciar-trabalho` and follow it to its end as [trabalhos.md](trabalhos.md) says, its `saida` being the answer of `animar`.
 
 A shot whose files did not change is not drawn again (`reaproveitada`), a new clip gets a new name (`12_barco_v2.mp4`), and a run that stopped goes on from the frame where it was when you ask for it again. Every answer names the graphics card in `placa`, and an `aviso` when Blender named none.
 

@@ -5,6 +5,7 @@ import { jsonDigestOf, sha256Of } from '../../mcp/file-hash.mjs';
 import { encodeWav } from '../../mcp/wav.mjs';
 import { narradoBuildStage } from './construcao-narrado.mjs';
 import { nfc } from './estado.mjs';
+import { renderEndIn } from './fim-do-render.mjs';
 import { kitOfVideo, loudnessTargetOf } from './kit.mjs';
 import {
   AUDIO_MIXADO, AUDIO_MIXADO_REGISTRO, CONSTRUCAO, NARRACAO_AUDIO,
@@ -35,9 +36,10 @@ const BUFFER_BYTES = 64 * 1024 * 1024;
 
 const asStereo = `aresample=${MIX_SAMPLE_RATE},aformat=sample_fmts=fltp:channel_layouts=stereo`;
 
-// The voice first: the mix lasts as long as it. The music is ducked by the voice alone, so a
-// sound effect never pushes the music down.
+// The voice first, with silence after it until the render ends: the mix lasts as long as it. The
+// music is ducked by the voice alone, so a sound effect never pushes the music down.
 function mixGraph(seconds, { music, sounds }) {
+  const voice = `[0:a]${asStereo},apad=whole_dur=${seconds}`;
   const fadeOutAt = Math.max(0, seconds - MUSIC_FADE_SECONDS);
   const layers = [
     ...(music === null ? [] : [{
@@ -49,9 +51,9 @@ function mixGraph(seconds, { music, sounds }) {
     }]),
     ...(sounds === null ? [] : [{ label: '[sons]', steps: [`[${sounds}:a]${asStereo}[sons]`] }]),
   ];
-  if (layers.length === 0) return `[0:a]${asStereo}[mix]`;
+  if (layers.length === 0) return `${voice}[mix]`;
   return [
-    `[0:a]${asStereo}${music === null ? '[voz2]' : ',asplit=2[voz1][voz2]'}`,
+    `${voice}${music === null ? '[voz2]' : ',asplit=2[voz1][voz2]'}`,
     ...layers.flatMap(({ steps }) => steps),
     `[voz2]${layers.map(({ label }) => label).join('')}amix=inputs=${layers.length + 1}:duration=first:normalize=0:dropout_transition=0[mix]`,
   ].join(';');
@@ -126,11 +128,13 @@ function requestedMusic(context, request) {
 const soundsRecordOf = ({ nivel, sons }) => (sons.length === 0 ? null : { nivel, tocados: sons });
 
 // Why the mixed audio is not the one this Vídeo asks for now, or null: the Narração, the mixed
-// file and the sound effects of the framing file all have to be the ones of the last mix.
+// file, the end of the render and the sound effects of the framing file all have to be the ones of
+// the last mix.
 export function mixedAudioProblem(dir, lock) {
   const record = readJson(videoPath(dir, AUDIO_MIXADO_REGISTRO));
   if (!record || !fs.existsSync(videoPath(dir, AUDIO_MIXADO))) return { reason: 'not-mixed' };
   if (record.narracaoSha256 !== lock.sha256 || record.arquivoSha256 !== sha256Of(videoPath(dir, AUDIO_MIXADO))) return { reason: 'stale-mix' };
+  if (!(Math.abs(record.duracaoSeg - renderEndIn(dir, lock).segundos) <= ONE_FRAME)) return { reason: 'stale-mix', mudou: ['duracao'] };
   const sounds = soundsOfVideo(dir);
   if (sounds.problemas.length > 0) return { reason: 'invalid-sons', problemas: sounds.problemas };
   return isDeepStrictEqual(record.sons ?? null, soundsRecordOf(sounds)) ? null : { reason: 'stale-mix', mudou: ['sons'] };
@@ -138,19 +142,19 @@ export function mixedAudioProblem(dir, lock) {
 
 // The sounds as one track, each as loud as its Kit asks over the measured loudness of the voice.
 function writeSounds({
-  ffmpeg, dir, lock, sounds, target,
+  ffmpeg, dir, end, sounds, target,
 }) {
   if (sounds.sons.length === 0) return { file: null };
   const voice = measureLoudnorm(ffmpeg, videoPath(dir, NARRACAO_AUDIO), target);
   if (!voice) return { failure: 'silent-mix' };
   const file = videoPath(dir, SOUNDS_TRACK);
-  fs.writeFileSync(file, encodeWav(soundTrack(withPeaks(sounds.sons, sounds.nivel, Number(voice.input_i)), lock.duracaoSeg), SOUND_SAMPLE_RATE));
+  fs.writeFileSync(file, encodeWav(soundTrack(withPeaks(sounds.sons, sounds.nivel, Number(voice.input_i)), end.segundos), SOUND_SAMPLE_RATE));
   return { file };
 }
 
 // The mix takes its place only when it is right: one that fails leaves the last good one there.
 function produceMix({
-  ffmpeg, ffprobe, dir, lock, music, sounds, target,
+  ffmpeg, ffprobe, dir, end, music, sounds, target,
 }) {
   fs.mkdirSync(videoPath(dir, CONSTRUCAO), { recursive: true });
   const raw = videoPath(dir, RAW_MIX);
@@ -164,11 +168,11 @@ function produceMix({
     return { failure: { reason, extra } };
   };
   written = writeSounds({
-    ffmpeg, dir, lock, sounds, target,
+    ffmpeg, dir, end, sounds, target,
   });
   if (written.failure) return failed(written.failure);
   const mixed = renderRawMix({
-    ffmpeg, narration: videoPath(dir, NARRACAO_AUDIO), music: music?.file ?? null, sounds: written.file, seconds: lock.duracaoSeg, raw,
+    ffmpeg, narration: videoPath(dir, NARRACAO_AUDIO), music: music?.file ?? null, sounds: written.file, seconds: end.segundos, raw,
   });
   if (written.file) fs.rmSync(written.file, { force: true });
   if (mixed.status !== 0) return failed('mix-failed');
@@ -183,7 +187,7 @@ function produceMix({
     ffmpeg, ffprobe, file: output, videoDir: dir,
   });
   const duracaoSeg = outputMeasures?.media.duracao ?? null;
-  if (duracaoSeg === null || Math.abs(duracaoSeg - lock.duracaoSeg) > ONE_FRAME) return failed('duration-off', { duracaoSeg, narracao: lock.duracaoSeg });
+  if (duracaoSeg === null || Math.abs(duracaoSeg - end.segundos) > ONE_FRAME) return failed('duration-off', { duracaoSeg, render: end.segundos });
   const integrated = outputMeasures.audio.loudnessIntegrado ?? null;
   if (integrated === null || Math.abs(integrated - target) > LOUDNESS_TOLERANCE_LU) {
     return failed('loudness-off-target', { alvo: target, medido: integrated });
@@ -257,7 +261,7 @@ export function mixarAudio(folder, projetoNome, videoNome, ffmpeg, ffprobe, requ
 
   const target = loudnessTargetOf(kit);
   const made = produceMix({
-    ffmpeg, ffprobe, dir, lock, music, sounds, target,
+    ffmpeg, ffprobe, dir, end: renderEndIn(dir, lock), music, sounds, target,
   });
   if (made.failure) return refuse(made.failure.reason, made.failure.extra);
   recordMix({
