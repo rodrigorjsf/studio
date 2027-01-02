@@ -27,7 +27,9 @@ test('the render workflow asks for both groups, by the names the script knows', 
   for (const group of groups.split(', ')) assert.equal(list(group).status, 0, group);
 });
 
-test('a group it does not know is refused, so the workflow never falls back to the whole suite', () => {
+test('a group it does not know is refused, and the workflow stops there instead of running the whole suite', () => {
   assert.equal(list('sound').status, 2);
   assert.equal(list().status, 2);
+  const workflow = fs.readFileSync(path.join(repoRoot, '.github', 'workflows', 'render.yml'), 'utf8');
+  assert.match(workflow, /^ +files=\$\(node scripts\/real-tool-tests\.mjs /m);
 });

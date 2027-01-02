@@ -14,7 +14,9 @@ const BROWSERS = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
 const SHELL_FOLDER = /^chromium_headless_shell-(\d+)$/;
 
 function packages() {
-  if (fs.existsSync(path.join(root, 'node_modules', '.package-lock.json'))) return 'already installed';
+  const changed = (file) => fs.statSync(path.join(root, file), { throwIfNoEntry: false })?.mtimeMs ?? 0;
+  const installed = changed(path.join('node_modules', '.package-lock.json'));
+  if (installed && installed >= changed('package-lock.json')) return 'already installed';
   const r = spawnSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: root, encoding: 'utf8' });
   if (r.status !== 0) throw new Error(`npm ci failed: ${(r.stderr || String(r.error ?? '')).trim().slice(-400)}`);
   return 'installed';
@@ -31,7 +33,8 @@ function shippedShell() {
   return folder;
 }
 
-// Remotion's own module says where it looks for its browser; its download host is blocked here.
+// Remotion's own module says where it looks for its browser, from the folder the program runs in; its
+// download host is blocked here.
 function browser() {
   const fetcher = createRequire(path.join(root, 'package.json'))(
     path.join(root, 'node_modules', '@remotion', 'renderer', 'dist', 'browser', 'BrowserFetcher.js'),
@@ -57,6 +60,7 @@ function prePush() {
 
 const STEPS = [['packages', packages], ['browser', browser], ['pre-push', prePush]];
 
+process.chdir(root);
 if (process.env.CLAUDE_CODE_REMOTE !== 'true') {
   console.log('cloud-setup: not a cloud container, nothing to do');
 } else {

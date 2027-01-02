@@ -8,4 +8,7 @@ while read -r _ sha _ _; do
 done
 [ -n "$sends" ] || exit 0
 cd "$(git rev-parse --show-toplevel)" || exit 1
+# From a linked worktree git hands GIT_DIR to this hook, and the tests' own git commands would then
+# write to this repository instead of their temporary folders.
+unset $(git rev-parse --local-env-vars)
 exec node scripts/check.mjs --quick

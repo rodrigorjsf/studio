@@ -2,13 +2,17 @@ name: render
 
 # The `check` workflow has no ffmpeg, so a green `check` says nothing about the picture or the sound.
 # This one runs the tests that skip there: on a pull request that touches the video, the ones that
-# need ffmpeg and a browser; every night, the whole suite with every program of the Preparação.
+# need ffmpeg and a browser; every night, the whole suite with the programs `test-env.mjs` prepares.
 on:
   pull_request:
     paths:
       - 'plugin/estudio/template/**'
       - 'plugin/estudio/scripts/**'
+      - 'plugin/estudio/mcp/**'
+      - 'plugin/estudio/perspectivas/**'
       - 'tests/**'
+      - 'scripts/**'
+      - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/render.yml'
   schedule:
@@ -45,7 +49,10 @@ jobs:
           echo "$RUNNER_TEMP/estudio/runtime/ffmpeg" >> "$GITHUB_PATH"
       # Without them every test below would skip and the job would be green for nothing.
       - run: ffmpeg -version && ffprobe -version
-      - run: node scripts/test-each.mjs $(node scripts/real-tool-tests.mjs ${{ matrix.reaches }})
+      # A list that failed must stop the job: with no file named, test-each runs the whole suite.
+      - run: |
+          files=$(node scripts/real-tool-tests.mjs ${{ matrix.reaches }})
+          node scripts/test-each.mjs $files
 
   whole-suite:
     if: github.event_name != 'pull_request'
@@ -59,10 +66,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx remotion browser ensure
-      # About 2 GB of programs and speech models, kept until an installer or a pinned file changes.
-      - uses: actions/cache@v4
+      # About 2 GB of programs and speech models, kept until an installer or a pinned file changes,
+      # and saved before the tests, so a red test does not throw the download away.
+      - uses: actions/cache/restore@v4
+        id: programs
         with:
           path: ~/.cache/estudio/test-dados
-          key: test-dados-${{ runner.os }}-${{ hashFiles('plugin/estudio/scripts/instalar.sh', 'plugin/estudio/scripts/lib/ferramentas.sh', 'plugin/estudio/vendor.json') }}
+          key: test-dados-${{ runner.os }}-${{ hashFiles('scripts/test-env.mjs', 'plugin/estudio/scripts/instalar.sh', 'plugin/estudio/scripts/lib/ferramentas.sh', 'plugin/estudio/vendor.json') }}
       - run: node scripts/test-env.mjs prepare
+      - uses: actions/cache/save@v4
+        if: steps.programs.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/estudio/test-dados
+          key: ${{ steps.programs.outputs.cache-primary-key }}
       - run: node scripts/test-each.mjs

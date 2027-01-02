@@ -7,7 +7,7 @@ export const testFilesIn = (root) => fs.globSync('tests/**/*.test.mjs', { cwd: r
 
 const slowTestsFile = (root) => path.join(root, 'tests', 'slow-tests.json');
 
-export const slowTestFilesIn = (root) => JSON.parse(fs.readFileSync(slowTestsFile(root), 'utf8')).files;
+export const slowTestFilesIn = (root) => JSON.parse(fs.readFileSync(slowTestsFile(root), 'utf8'));
 
 export function quickTestFilesIn(root) {
   const slow = new Set(slowTestFilesIn(root));

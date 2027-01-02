@@ -21,5 +21,5 @@ Report each finding with the file and line, what goes wrong for the person who e
 
 - **Every kind and both lengths.** Ask what it does to a Gravado, a Narrado, a Ficção, a long Vídeo and a Short. Silence about one of them is a finding.
 - **The test fails without the change.** Undo the fix and run the test. A test that stays green proves nothing.
-- **A claim about the picture or the sound needs the picture or the sound.** A render test that was skipped does not count as passed: read the skip lines, or the `render` check of the PR.
+- **A claim about the picture or the sound needs the picture or the sound.** A skipped test does not count as passed: read the `skipped` lines in the log of the PR's `render` check.
 - **Nothing of hers leaves.** The repo is public: no title, script, name or path of a real Vídeo in code, tests, docs or the PR.

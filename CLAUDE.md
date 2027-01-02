@@ -8,7 +8,7 @@ The video-director persona lives inside the plugin (`plugin/estudio/skills/estud
 - Vocabulary: [CONTEXT.md](CONTEXT.md). Decisions: [docs/adr/](docs/adr/). User-facing overview: [README.md](README.md); the Criadora is its example persona, not the only user.
 - Edit only what ships under `plugin/estudio/`; the package must not reference repo docs outside it.
 - In a cloud container, run `node scripts/cloud-setup.mjs` before anything else; what fails there and is not your change: [docs/cloud-container.md](docs/cloud-container.md).
-- Before you create or change a document an agent reads (this file, a skill, a persona, a reference, a guide), load the `writing-for-agents` skill.
+- Before you create or change a document an agent reads (this file, a skill, a persona, a reference, a guide), load `writing-for-agents`, the maintainer's personal skill.
 - Reviewing a change: hold it against [CODING_STANDARDS.md](CODING_STANDARDS.md).
 - Before a push: `node scripts/check.mjs --quick` (under a minute).
 - Before calling work done: `node scripts/check.mjs` is green (tests, typecheck, plugin structure, wiki and raw integrity); CI runs it on every PR.

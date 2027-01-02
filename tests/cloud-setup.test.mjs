@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { withoutGitVariables } from './support/git.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const roots = [];
@@ -13,7 +14,7 @@ after(() => roots.forEach((root) => fs.rmSync(root, { recursive: true, force: tr
 const onPosix = process.platform === 'win32' ? { skip: 'the pre-push check and the cloud container are POSIX' } : {};
 
 function git(cwd, ...args) {
-  const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, encoding: 'utf8' });
+  const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, env: withoutGitVariables(process.env), encoding: 'utf8' });
   return { ...r, text: `${r.stdout}${r.stderr}` };
 }
 
@@ -27,14 +28,14 @@ function checkout() {
   };
   git(root, 'init', '-q', '-b', 'main');
   write('scripts/cloud-setup.mjs', fs.readFileSync(path.join(repoRoot, 'scripts', 'cloud-setup.mjs'), 'utf8'));
-  write('.githooks/pre-push', fs.readFileSync(path.join(repoRoot, '.githooks', 'pre-push'), 'utf8').replaceAll('\r\n', '\n'), 0o755);
+  write('.githooks/pre-push', fs.readFileSync(path.join(repoRoot, '.githooks', 'pre-push'), 'utf8'), 0o755);
   return { root, write };
 }
 
 const REMOTION_STAND_IN = `
 const fs = require('node:fs');
 const path = require('node:path');
-const versionFolder = path.join(__dirname, '..', '..', '..', '..', '.remotion', 'chrome-headless-shell', 'v1');
+const versionFolder = path.join(process.cwd(), 'node_modules', '.remotion', 'chrome-headless-shell', 'v1');
 const executablePath = path.join(versionFolder, 'linux64', 'chrome-headless-shell-linux64', 'chrome-headless-shell');
 exports.getPlatform = () => 'linux64';
 exports.getExpectedVersion = () => 'v1';
@@ -42,7 +43,7 @@ exports.getRevisionInfo = () => ({ executablePath, local: fs.existsSync(path.joi
 `;
 
 function setUp(root, environment) {
-  const r = spawnSync(process.execPath, [path.join(root, 'scripts', 'cloud-setup.mjs')], { encoding: 'utf8', env: { ...process.env, ...environment } });
+  const r = spawnSync(process.execPath, [path.join(root, 'scripts', 'cloud-setup.mjs')], { encoding: 'utf8', env: { ...withoutGitVariables(process.env), ...environment } });
   return { code: r.status, out: r.stdout + r.stderr };
 }
 
@@ -75,6 +76,19 @@ test('in a cloud container it links the browser that is already there to where R
   assert.match(second.out, /browser: already linked/);
 });
 
+test('packages older than the lockfile are installed again, so a container that pulled a new one is not left behind', onPosix, () => {
+  const { root, write } = checkout();
+  write('node_modules/.package-lock.json', '{}');
+  write('package-lock.json', '{}');
+  fs.utimesSync(path.join(root, 'node_modules', '.package-lock.json'), 1, 1);
+  write('bin/npm', '#!/bin/sh\necho "$@" > npm-was-asked\n', 0o755);
+
+  const { out } = setUp(root, { CLAUDE_CODE_REMOTE: 'true', PATH: `${path.join(root, 'bin')}${path.delimiter}${process.env.PATH}` });
+
+  assert.match(out, /packages: installed/);
+  assert.match(fs.readFileSync(path.join(root, 'npm-was-asked'), 'utf8'), /^ci /);
+});
+
 test('a step that fails is named with its reason, the next ones still run and the exit says so', onPosix, () => {
   const { root, write } = checkout();
   write('node_modules/.package-lock.json', '{}');
@@ -90,7 +104,7 @@ test('a step that fails is named with its reason, the next ones still run and th
 
 function pushable(gateExit) {
   const { root, write } = checkout();
-  write('scripts/check.mjs', `console.log('gate ' + process.argv.slice(2).join(' '));\nprocess.exit(${gateExit});\n`);
+  write('scripts/check.mjs', `console.log('gate ' + process.argv.slice(2).join(' ') + ' in ' + process.cwd() + ', GIT_DIR ' + process.env.GIT_DIR);\nprocess.exit(${gateExit});\n`);
   git(root, 'add', '-A');
   git(root, 'commit', '-qm', 'first');
   git(root, 'branch', 'finished');
@@ -115,6 +129,18 @@ test('a push runs the quick gate first, and a red gate stops it', onPosix, () =>
   assert.ok(green.remoteHas('main'));
   assert.notEqual(stopped.status, 0);
   assert.ok(!red.remoteHas('main'), stopped.text);
+});
+
+test('a push from a linked worktree checks that worktree, and hands the gate no git variable of the push', onPosix, () => {
+  const { root, remoteHas } = pushable(0);
+  const worktree = path.join(root, 'linked');
+  git(root, 'worktree', 'add', '-q', '-b', 'feature', worktree);
+
+  const sent = git(worktree, 'push', 'origin', 'feature');
+
+  assert.equal(sent.status, 0, sent.text);
+  assert.ok(sent.text.includes(`gate --quick in ${worktree}, GIT_DIR undefined`), sent.text);
+  assert.ok(remoteHas('feature'));
 });
 
 test('a push that only deletes a remote branch sends no code, so the gate does not run', onPosix, () => {
