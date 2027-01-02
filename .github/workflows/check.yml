@@ -1,5 +1,7 @@
 name: check
 
+# Runs what the change needs and no more (scripts/ci-plan.mjs): the whole gate when a file the studio
+# runs on changes, the quick one for a document, a script of the repo or a workflow.
 on:
   pull_request:
   push:
@@ -10,20 +12,34 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
+      # The first parent of the merge commit GitHub checks out is the branch the pull request goes to.
       - uses: actions/checkout@v4
-      - run: git fetch --depth=1 origin "$GITHUB_BASE_REF"
-      - run: node scripts/check-version-bump.mjs FETCH_HEAD
+        with:
+          fetch-depth: 2
+      - run: node scripts/check-version-bump.mjs HEAD^1
 
   check:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
+      - id: plan
+        run: node scripts/ci-plan.mjs HEAD^1 | tee -a "$GITHUB_OUTPUT"
       # Download Remotion's headless browser once; parallel render tests racing to fetch it fail with ETXTBSY.
-      - run: npx remotion browser ensure
+      - if: steps.plan.outputs.gate == 'full' || steps.plan.outputs.tests != ''
+        run: npx remotion browser ensure
       # Tests that need ffmpeg, Python, the speech model or the `claude` CLI skip with their reason.
-      - run: node scripts/check.mjs
+      - if: steps.plan.outputs.gate == 'full'
+        run: node scripts/check.mjs
+      - if: steps.plan.outputs.gate == 'quick'
+        run: node scripts/check.mjs --quick
+      - if: steps.plan.outputs.tests != ''
+        env:
+          FILES: ${{ steps.plan.outputs.tests }}
+        run: node scripts/test-each.mjs $FILES

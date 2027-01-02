@@ -1,20 +1,18 @@
 name: render
 
 # The `check` workflow has no ffmpeg, so a green `check` says nothing about the picture or the sound.
-# This one runs the tests that skip there: on a pull request that touches the video, the ones that
-# need ffmpeg and a browser; every night, the whole suite with the programs `test-env.mjs` prepares.
+# This one runs the tests that skip there: on a pull request, the ones of them that
+# the change needs (scripts/ci-plan.mjs); every night, the whole suite with the programs `test-env.mjs` prepares.
 on:
   pull_request:
     paths:
-      - 'plugin/estudio/template/**'
-      - 'plugin/estudio/scripts/**'
-      - 'plugin/estudio/mcp/**'
-      - 'plugin/estudio/perspectivas/**'
+      - 'plugin/estudio/**'
+      - '!plugin/estudio/**.md'
       - 'tests/**'
       - 'scripts/**'
       - 'package.json'
       - 'package-lock.json'
-      - '.github/workflows/render.yml'
+      - 'tsconfig.json'
   schedule:
     - cron: '37 6 * * *'
   workflow_dispatch:
@@ -37,22 +35,29 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx remotion browser ensure
+      - id: plan
+        run: node scripts/ci-plan.mjs HEAD^1 | tee -a "$GITHUB_OUTPUT"
+      - if: steps.plan.outputs[matrix.reaches] != ''
+        run: npx remotion browser ensure
       - name: Install the studio's own ffmpeg
+        if: steps.plan.outputs[matrix.reaches] != ''
         run: |
           sh plugin/estudio/scripts/instalar.sh ffmpeg "$RUNNER_TEMP/estudio"
           echo "$RUNNER_TEMP/estudio/runtime/ffmpeg" >> "$GITHUB_PATH"
       # Without them every test below would skip and the job would be green for nothing.
-      - run: ffmpeg -version && ffprobe -version
-      # A list that failed must stop the job: with no file named, test-each runs the whole suite.
-      - run: |
-          files=$(node scripts/real-tool-tests.mjs ${{ matrix.reaches }})
-          node scripts/test-each.mjs $files
+      - if: steps.plan.outputs[matrix.reaches] != ''
+        run: ffmpeg -version && ffprobe -version
+      - if: steps.plan.outputs[matrix.reaches] != ''
+        env:
+          FILES: ${{ steps.plan.outputs[matrix.reaches] }}
+        run: node scripts/test-each.mjs $FILES
 
   whole-suite:
     if: github.event_name != 'pull_request'

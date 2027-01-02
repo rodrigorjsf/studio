@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// Fails when the plugin's version is not above the one of the branch a pull request goes to.
-// An installed copy is updated only when the version changes, so every merge raises it.
+// Fails when a change touches a file the plugin ships and leaves the plugin's version as it was. An
+// installed copy is updated only when the version changes. A change to anything else (the repo's
+// documents, scripts, tests and workflows) needs no version: nobody's studio works differently.
 // Usage: node scripts/check-version-bump.mjs <base ref>
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 
-const MANIFEST = 'plugin/estudio/.claude-plugin/plugin.json';
+const PACKAGE = 'plugin/estudio';
+const MANIFEST = `${PACKAGE}/.claude-plugin/plugin.json`;
 const [, , base] = process.argv;
 
 const numbersOf = (version) => version.split('.').map(Number);
@@ -19,6 +21,10 @@ const shown = spawnSync('git', ['show', `${base}:${MANIFEST}`], { encoding: 'utf
 if (!base || shown.status !== 0) {
   console.error(`check-version-bump: cannot read ${MANIFEST} at "${base ?? ''}"; usage: node scripts/check-version-bump.mjs <base ref>\n${shown.stderr ?? ''}`);
   process.exit(2);
+}
+if (spawnSync('git', ['diff', '--quiet', base, '--', PACKAGE]).status === 0) {
+  console.log(`check-version-bump: nothing under ${PACKAGE} changes, so the version stays`);
+  process.exit(0);
 }
 const before = JSON.parse(shown.stdout).version;
 const now = JSON.parse(fs.readFileSync(MANIFEST, 'utf8')).version;
