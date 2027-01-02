@@ -12,6 +12,7 @@ The video-director persona lives inside the plugin (`plugin/estudio/skills/estud
 - Reviewing a change: hold it against [CODING_STANDARDS.md](CODING_STANDARDS.md).
 - Before a push: `node scripts/check.mjs --quick` (under a minute).
 - Before calling work done: `node scripts/check.mjs` is green (tests, typecheck, plugin structure, wiki and raw integrity); CI runs it on every PR.
+  Every PR raises `version` in `plugin/estudio/.claude-plugin/plugin.json`, at least the patch: an installed copy updates only when it changes.
   A change confined to `raw/` and `wiki/` is done when `node scripts/check-wiki.mjs .` passes; CI runs the full gate on the PR.
 
 ## Agent skills

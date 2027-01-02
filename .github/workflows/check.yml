@@ -6,6 +6,14 @@ on:
     branches: [main]
 
 jobs:
+  version:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: git fetch --depth=1 origin "$GITHUB_BASE_REF"
+      - run: node scripts/check-version-bump.mjs FETCH_HEAD
+
   check:
     runs-on: ubuntu-latest
     steps:
